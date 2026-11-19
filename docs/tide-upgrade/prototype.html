@@ -182,6 +182,7 @@ section.sec { display: flex; flex-direction: column; gap: 14px; scroll-margin-to
 .trigger { height: 40px; width: 100%; display: flex; align-items: center; gap: 8px; border-radius: var(--r-row); border: 1px solid var(--line-strong);
   background: var(--surface); padding: 0 10px 0 12px; cursor: pointer; text-align: left; }
 .trigger span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trigger .place-dot { flex: none; }
 .trigger svg { color: var(--ink-3); transition: rotate var(--t-press) var(--ease); }
 .trigger[aria-expanded="true"] svg { rotate: 180deg; }
 .trigger[aria-expanded="true"] { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint); }
@@ -352,9 +353,9 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
 .cal { width: 300px; padding: 12px; }
 .cal-inline { background: var(--bg); border-radius: var(--r-tile); padding: 12px; width: min(320px, 100%); }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 600; }
-.cal-head button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; color: var(--ink); }
-.cal-head button:hover { background: var(--sunken); }
-.cal-head button:disabled { color: var(--ink-3); opacity: 0.4; cursor: not-allowed; background: transparent; }
+.cal-head > button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; color: var(--ink); }
+.cal-head > button:hover { background: var(--sunken); }
+.cal-head > button:disabled { color: var(--ink-3); opacity: 0.4; cursor: not-allowed; background: transparent; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; }
 .cal-dow { font-size: 11px; font-weight: 600; color: var(--ink-3); text-align: center; padding: 4px 0; letter-spacing: 0.04em; }
 .cal-d { height: 38px; border: 0; background: transparent; border-radius: 50%; font-variant-numeric: tabular-nums; cursor: pointer; color: var(--ink); position: relative; font-size: 13px; font-weight: 500; }
@@ -367,6 +368,17 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
 .cal-d[aria-disabled="true"] { color: var(--ink-3); opacity: 0.4; cursor: not-allowed; background: transparent; }
 .cal-d .avail { position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent-text); }
 .cal-d[aria-pressed="true"] .avail { background: var(--accent-on); }
+.cal-pick { display: inline-flex; gap: 2px; }
+.cal-dd { border: 0; background: transparent; font-weight: 600; border-radius: var(--r-pill); height: 32px; padding: 0 8px 0 12px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--ink); font-variant-numeric: tabular-nums; transition: background-color var(--t-press) var(--ease); }
+.cal-dd:hover { background: var(--sunken); }
+.cal-dd svg { color: var(--ink-3); transition: rotate var(--t-press) var(--ease); }
+.cal-dd[aria-expanded="true"] { background: var(--accent-tint); color: var(--accent-text); }
+.cal-dd[aria-expanded="true"] svg { rotate: 180deg; color: inherit; }
+.cal-menu { position: absolute; top: 50px; left: 50%; translate: -50% 0; width: 180px; max-height: 248px; overflow-y: auto; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-float); padding: 6px; z-index: 5; outline: none; }
+.cal-menu.y { width: 120px; }
+.cal-menu .opt { min-height: 34px; font-variant-numeric: tabular-nums; }
+.cal-menu .opt[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+.cal-inline { position: relative; }
 .week-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x mandatory; }
 .wday { flex: none; width: 66px; height: 78px; border-radius: var(--r-tile); border: 1px solid var(--line-strong); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; scroll-snap-align: start; color: var(--ink); transition: background-color var(--t-press) var(--ease); }
 .wday b { font-size: 20px; line-height: 24px; font-variant-numeric: tabular-nums; }
@@ -789,7 +801,7 @@ tr.sel td { background: var(--accent-tint); }
       <div class="sec-head">
         <div class="overline"><i style="background:var(--area-readings)"></i>Date and time · never a native date input</div>
         <h2>One field for the day and the time</h2>
-        <p class="lede">The day in words with a calendar, a typed 24-hour time that accepts 0810, 8.10 or 8:10 and says what it read, and quick picks. The calendar works by keyboard: arrows move a day or a week, Page Up and Page Down move a month, Home and End go to the week's edges.</p>
+        <p class="lede">The day in words with a calendar, a typed 24-hour time that accepts 0810, 8.10 or 8:10 and says what it read, and quick picks. The calendar works by keyboard: arrows move a day or a week, Page Up and Page Down move a month (with Shift, a year), Home and End go to the week's edges. The month and year in the header are dropdowns, so another year is two clicks away.</p>
       </div>
       <div class="grid-2">
         <div class="card">
@@ -942,8 +954,8 @@ tr.sel td { background: var(--accent-tint); }
     <section class="sec" id="tether">
       <div class="sec-head">
         <div class="overline"><i style="background:var(--area-team)"></i>Tide patterns · from Tether and the desks</div>
-        <h2>The patient band, the day, the ticket</h2>
-        <p class="lede">These are Tide's own pieces, not library components. They keep their look and take library behaviour underneath: the ticket's turn is a button, the cascade's cards are disclosures, the danger interrupt is a Base UI alert dialog that stays light in every theme.</p>
+        <h2>The patient band and the ticket</h2>
+        <p class="lede">These are Tide's own pieces, not library components. They keep their look and take library behaviour underneath: the ticket's turn is a button, the danger interrupt is a Base UI alert dialog that stays light in every theme.</p>
       </div>
       <div class="pband" role="region" aria-label="Patient">
         <div><div class="who">Example patient B</div><div class="meta">Male · 61 · Illustrative, no real patient</div></div>
@@ -951,17 +963,7 @@ tr.sel td { background: var(--accent-tint); }
         <span class="pill"><span data-i="tri"></span>Allergy recorded</span>
         <div class="right"><button class="btn btn-outline btn-s" type="button" data-toast="Opening the record">Record</button><button class="btn btn-accent btn-s" type="button" data-toast="Visit started">Start visit</button></div>
       </div>
-      <div class="grid-2">
-        <div class="card">
-          <h3>Day cascade</h3><p class="card-sub">Tone follows time, not topic. Tap a card for its detail.</p>
-          <div class="demo"><div class="cascade" id="cascade">
-            <button class="cc k1" type="button" aria-expanded="false" style="z-index:6"><span class="t"><span>08:00</span><span>Done</span></span><b>Register at reception</b><span class="more"><span>Your ticket was printed at desk 2.</span></span></button>
-            <button class="cc k2" type="button" aria-expanded="false" style="z-index:5"><span class="t"><span>08:30</span><span>Done</span></span><b>Triage</b><span class="more"><span>Readings taken by the triage nurse.</span></span></button>
-            <button class="cc now" type="button" aria-expanded="true" style="z-index:4"><span class="t"><span>Now</span><span>Room 2</span></span><b>See the doctor</b><span class="more"><span>Wait to be called. We save your place in line.</span></span></button>
-            <button class="cc next" type="button" aria-expanded="false" style="z-index:3"><span class="t"><span>Next</span><span>Laboratory</span></span><b>Blood test</b><span class="more"><span>If the doctor asks for one.</span></span></button>
-            <button class="cc later" type="button" aria-expanded="false" style="z-index:2"><span class="t"><span>Later</span><span>Pharmacy</span></span><b>Collect medicines</b><span class="more"><span>Bring your ticket.</span></span></button>
-          </div></div>
-        </div>
+      <div class="stack">
         <div class="card">
           <h3>Ticket, stage bar and the call</h3><p class="card-sub">Tap the ticket to turn it. The stage bar moves as the visit moves.</p>
           <div class="demo">
@@ -1718,56 +1720,118 @@ tr.sel td { background: var(--accent-tint); }
   const TODAY = d0(new Date());
   const dow = (d) => DOW[(d.getDay() + 6) % 7];
   const short = (d) => `${dow(d)} ${d.getDate()} ${MSH[d.getMonth()]}`;
-  const words = (d) => { const n = Math.round((d - TODAY) / 864e5); return n === 0 ? `Today, ${short(d)}` : n === -1 ? `Yesterday, ${short(d)}` : n === 1 ? `Tomorrow, ${short(d)}` : short(d); };
+  const words = (d) => { const n = Math.round((d - TODAY) / 864e5); return n === 0 ? `Today, ${short(d)}` : n === -1 ? `Yesterday, ${short(d)}` : n === 1 ? `Tomorrow, ${short(d)}` : d.getFullYear() === TODAY.getFullYear() ? short(d) : `${short(d)} ${d.getFullYear()}`; };
   const longDay = (d) => `${dow(d)} ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
 
-  // A keyboard-first month grid. opts: { sel(): Date|null, range(): [a,b]|null, off(d), avail(d), pick(d), hover(d), min, max }
+  // A keyboard-first month grid. The header holds two compact dropdowns, month and year; the days stay in view.
+  // opts: { sel(): Date|null, range(): [a,b]|null, off(d), avail(d), pick(d), hover(d), min, max }
+  let calN = 0;
   function Calendar(host, opts) {
     let view = new Date((opts.sel() || TODAY).getFullYear(), (opts.sel() || TODAY).getMonth(), 1);
     let focus = opts.sel() || TODAY;
+    let menu = null; let act = 0; let typed = ''; let typedT;
+    const uid = 'cal' + (++calN);
+    const minY = opts.min ? opts.min.getFullYear() : TODAY.getFullYear() - 100;
+    const maxY = opts.max ? opts.max.getFullYear() : TODAY.getFullYear() + 10;
+    const monthOff = (y, m) => (opts.min && new Date(y, m + 1, 0) < opts.min) || (opts.max && new Date(y, m, 1) > opts.max);
+    const clamp = (d) => (opts.min && d < opts.min ? opts.min : opts.max && d > opts.max ? opts.max : d);
+    const items = () => {
+      if (menu === 'm') return MON.map((m, i) => ({ v: i, label: m, off: monthOff(view.getFullYear(), i), on: i === view.getMonth() }));
+      const a = []; for (let y = maxY; y >= minY; y--) a.push({ v: y, label: String(y), off: false, on: y === view.getFullYear() }); return a;
+    };
     function render(moveFocus) {
       const first = new Date(view.getFullYear(), view.getMonth(), 1);
       const start = addD(first, -((first.getDay() + 6) % 7));
       const prevOff = opts.min && new Date(view.getFullYear(), view.getMonth(), 0) < opts.min;
       const nextOff = opts.max && new Date(view.getFullYear(), view.getMonth() + 1, 1) > opts.max;
       const r = opts.range ? opts.range() : null;
-      let h = `<div class="cal-head"><button type="button" data-nav="-1" aria-label="Previous month" ${prevOff ? 'disabled' : ''}>${icon('chevL', 16)}</button><span aria-live="polite">${MON[view.getMonth()]} ${view.getFullYear()}</span><button type="button" data-nav="1" aria-label="Next month" ${nextOff ? 'disabled' : ''}>${icon('chevR', 16)}</button></div><div class="cal-grid" role="group" aria-label="${MON[view.getMonth()]}">`;
+      let h = `<div class="cal-head"><button type="button" data-nav="-1" aria-label="Previous month" ${prevOff ? 'disabled' : ''}>${icon('chevL', 16)}</button>`
+        + `<span class="cal-pick"><button type="button" class="cal-dd" data-menu="m" aria-haspopup="listbox" aria-expanded="${menu === 'm'}" aria-controls="${uid}-l" aria-label="Month: ${MON[view.getMonth()]}">${MON[view.getMonth()]}${icon('chev', 14)}</button>`
+        + `<button type="button" class="cal-dd" data-menu="y" aria-haspopup="listbox" aria-expanded="${menu === 'y'}" aria-controls="${uid}-l" aria-label="Year: ${view.getFullYear()}">${view.getFullYear()}${icon('chev', 14)}</button></span>`
+        + `<button type="button" data-nav="1" aria-label="Next month" ${nextOff ? 'disabled' : ''}>${icon('chevR', 16)}</button></div>`
+        + `<div class="cal-grid" role="group" aria-label="${MON[view.getMonth()]} ${view.getFullYear()}">`;
       h += DOW.map((x) => `<span class="cal-dow" aria-hidden="true">${x.slice(0, 2)}</span>`).join('');
       for (let i = 0; i < 42; i++) {
         const d = addD(start, i); const out = d.getMonth() !== view.getMonth();
         const off = opts.off(d); const on = r ? (same(d, r[0]) || same(d, r[1])) : same(d, opts.sel());
         const inR = r && r[0] && r[1] && d > r[0] && d < r[1];
         const cls = ['cal-d', out && 'out', same(d, TODAY) && 'today', inR && 'in-range', r && r[1] && same(d, r[0]) && !same(r[0], r[1]) && 'r-a', r && r[1] && same(d, r[1]) && !same(r[0], r[1]) && 'r-b'].filter(Boolean).join(' ');
-        h += `<button type="button" class="${cls}" data-d="${ymd(d)}" tabindex="${same(d, focus) ? 0 : -1}" aria-pressed="${on}" aria-label="${longDay(d)}${opts.avail && opts.avail(d) ? ', clinic day' : ''}${same(d, TODAY) ? ', today' : ''}${off ? ', not available' : ''}" ${off ? 'aria-disabled="true"' : ''}>${d.getDate()}${opts.avail && opts.avail(d) && !off ? '<span class="avail"></span>' : ''}</button>`;
+        h += `<button type="button" class="${cls}" data-d="${ymd(d)}" tabindex="${same(d, focus) && !menu ? 0 : -1}" aria-pressed="${on}" aria-label="${longDay(d)}${opts.avail && opts.avail(d) ? ', clinic day' : ''}${same(d, TODAY) ? ', today' : ''}${off ? ', not available' : ''}" ${off ? 'aria-disabled="true"' : ''}>${d.getDate()}${opts.avail && opts.avail(d) && !off ? '<span class="avail"></span>' : ''}</button>`;
       }
-      host.innerHTML = h + '</div>';
-      if (moveFocus) $(`[data-d="${ymd(focus)}"]`, host)?.focus();
+      h += '</div>';
+      if (menu) {
+        h += `<div class="cal-menu ${menu}" role="listbox" tabindex="-1" id="${uid}-l" aria-label="${menu === 'm' ? 'Month' : 'Year'}" aria-activedescendant="${uid}-o${act}">`
+          + items().map((it, i) => `<div class="opt${i === act ? ' active' : ''}" role="option" id="${uid}-o${i}" data-o="${i}" aria-selected="${it.on}" ${it.off ? 'aria-disabled="true"' : ''}>${it.label}</div>`).join('') + '</div>';
+      }
+      host.innerHTML = h;
+      if (menu) { const l = $('.cal-menu', host); l.focus({ preventScroll: true }); $(`#${uid}-o${act}`, host)?.scrollIntoView({ block: 'center' }); }
+      else if (moveFocus) $(`[data-d="${ymd(focus)}"]`, host)?.focus();
+    }
+    const mark = () => {
+      $$('.cal-menu .opt', host).forEach((o, i) => o.classList.toggle('active', i === act));
+      $('.cal-menu', host)?.setAttribute('aria-activedescendant', `${uid}-o${act}`);
+      $(`#${uid}-o${act}`, host)?.scrollIntoView({ block: 'nearest' });
+    };
+    const openMenu = (k) => { menu = k; act = Math.max(0, items().findIndex((x) => x.on)); render(); };
+    const closeMenu = () => { const k = menu; menu = null; render(false); $(`[data-menu="${k}"]`, host)?.focus(); };
+    function choose(i) {
+      const it = items()[i]; if (!it || it.off) return;
+      const k = menu;
+      if (k === 'm') view = new Date(view.getFullYear(), it.v, 1);
+      else {
+        view = new Date(it.v, view.getMonth(), 1);
+        if (opts.min && new Date(view.getFullYear(), view.getMonth() + 1, 0) < opts.min) view = new Date(opts.min.getFullYear(), opts.min.getMonth(), 1);
+        if (opts.max && view > opts.max) view = new Date(opts.max.getFullYear(), opts.max.getMonth(), 1);
+      }
+      focus = clamp(new Date(view.getFullYear(), view.getMonth(), Math.min(focus.getDate(), new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate())));
+      menu = null; render(false); $(`[data-menu="${k}"]`, host)?.focus();
     }
     const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-    const moveTo = (d) => { if (opts.min && d < opts.min) d = opts.min; if (opts.max && d > opts.max) d = opts.max; focus = d; if (d.getMonth() !== view.getMonth() || d.getFullYear() !== view.getFullYear()) view = new Date(d.getFullYear(), d.getMonth(), 1); render(true); opts.hover && opts.hover(d); };
+    const moveTo = (d) => { d = clamp(d); focus = d; if (d.getMonth() !== view.getMonth() || d.getFullYear() !== view.getFullYear()) view = new Date(d.getFullYear(), d.getMonth(), 1); render(true); opts.hover && opts.hover(d); };
     host.addEventListener('click', (e) => {
+      const dd = e.target.closest('[data-menu]');
+      if (dd) { menu === dd.dataset.menu ? closeMenu() : openMenu(dd.dataset.menu); return; }
+      const o = e.target.closest('[data-o]'); if (o) { choose(+o.dataset.o); return; }
+      if (menu) { if (!e.target.closest('.cal-menu')) { menu = null; render(false); } return; }
       const nav = e.target.closest('[data-nav]');
-      if (nav) { view = new Date(view.getFullYear(), view.getMonth() + +nav.dataset.nav, 1); focus = new Date(view); render(false); return; }
+      if (nav) { view = new Date(view.getFullYear(), view.getMonth() + +nav.dataset.nav, 1); focus = clamp(new Date(view)); render(false); return; }
       const b = e.target.closest('[data-d]'); if (b && b.getAttribute('aria-disabled') !== 'true') { focus = parse(b.dataset.d); opts.pick(focus); }
     });
-    host.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-d]'); if (b && opts.hover && b.getAttribute('aria-disabled') !== 'true') opts.hover(parse(b.dataset.d)); });
+    host.addEventListener('pointermove', (e) => { const o = e.target.closest('[data-o]'); if (o && +o.dataset.o !== act) { act = +o.dataset.o; mark(); } });
+    host.addEventListener('pointerover', (e) => { if (menu) return; const b = e.target.closest('[data-d]'); if (b && opts.hover && b.getAttribute('aria-disabled') !== 'true') opts.hover(parse(b.dataset.d)); });
     host.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (e.target.closest('.cal-menu')) {
+        const n = items().length;
+        if (k === 'ArrowDown') { e.preventDefault(); act = Math.min(n - 1, act + 1); mark(); }
+        else if (k === 'ArrowUp') { e.preventDefault(); act = Math.max(0, act - 1); mark(); }
+        else if (k === 'Home') { e.preventDefault(); act = 0; mark(); }
+        else if (k === 'End') { e.preventDefault(); act = n - 1; mark(); }
+        else if (k === 'Enter' || k === ' ') { e.preventDefault(); choose(act); }
+        else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); }
+        else if (k === 'Tab') { e.preventDefault(); closeMenu(); }
+        else if (k.length === 1) {
+          typed += k.toLowerCase(); clearTimeout(typedT); typedT = setTimeout(() => (typed = ''), 700);
+          const j = items().findIndex((x) => x.label.toLowerCase().startsWith(typed)); if (j >= 0) { act = j; mark(); }
+        }
+        return;
+      }
+      if (e.target.closest('[data-menu]') && (k === 'ArrowDown' || k === 'ArrowUp')) { e.preventDefault(); openMenu(e.target.closest('[data-menu]').dataset.menu); return; }
       if (!e.target.closest('[data-d]')) return;
-      const k = e.key; let d = null;
+      let d = null;
       if (k === 'ArrowRight') d = addD(focus, 1); else if (k === 'ArrowLeft') d = addD(focus, -1);
       else if (k === 'ArrowDown') d = addD(focus, 7); else if (k === 'ArrowUp') d = addD(focus, -7);
       else if (k === 'Home') d = addD(focus, -((focus.getDay() + 6) % 7)); else if (k === 'End') d = addD(focus, 6 - ((focus.getDay() + 6) % 7));
-      else if (k === 'PageUp') d = new Date(focus.getFullYear(), focus.getMonth() - 1, Math.min(focus.getDate(), 28));
-      else if (k === 'PageDown') d = new Date(focus.getFullYear(), focus.getMonth() + 1, Math.min(focus.getDate(), 28));
+      else if (k === 'PageUp' || k === 'PageDown') { const n = (k === 'PageUp' ? -1 : 1) * (e.shiftKey ? 12 : 1); d = new Date(focus.getFullYear(), focus.getMonth() + n, Math.min(focus.getDate(), 28)); }
       if (d) { e.preventDefault(); moveTo(d); }
     });
-    return { render, show(d) { focus = d || opts.sel() || TODAY; view = new Date(focus.getFullYear(), focus.getMonth(), 1); render(true); } };
+    return { render, show(d) { menu = null; focus = d || opts.sel() || TODAY; view = new Date(focus.getFullYear(), focus.getMonth(), 1); render(true); } };
   }
 
   // 1 · Date and time in one field
   let dtDay = TODAY, dtTime = null;
   const dtBtn = $('#dtDay'), dtPop = $('#dtPop'), dtIn = $('#dtTime'), dtRead = $('#dtRead');
-  const cal1 = Calendar(dtPop, { sel: () => dtDay, off: (d) => d > TODAY, min: addD(TODAY, -365), max: TODAY, pick: (d) => { dtDay = d; hidePop(dtPop, dtBtn, true); dtSync(); } });
+  const cal1 = Calendar(dtPop, { sel: () => dtDay, off: (d) => d > TODAY, min: new Date(TODAY.getFullYear() - 5, 0, 1), max: TODAY, pick: (d) => { dtDay = d; hidePop(dtPop, dtBtn, true); dtSync(); } });
   dtBtn.addEventListener('click', () => { if (dtPop.hidden) { showPop(dtPop, dtBtn); cal1.show(dtDay); } else hidePop(dtPop, dtBtn); });
   dtPop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); hidePop(dtPop, dtBtn, true); } });
   function parseTime(s) {
@@ -1907,7 +1971,6 @@ tr.sel td { background: var(--accent-tint); }
   $$('#acc .acc-h').forEach((h) => h.addEventListener('click', () => { const open = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(open)); $('#' + h.getAttribute('aria-controls')).classList.toggle('open', open); }));
 
   /* ════ Tether patterns ════ */
-  $$('#cascade .cc').forEach((c) => c.addEventListener('click', () => c.setAttribute('aria-expanded', String(c.getAttribute('aria-expanded') !== 'true'))));
   const ticket = $('#ticket');
   ticket.addEventListener('click', () => { const f = ticket.classList.toggle('flip'); ticket.setAttribute('aria-label', f ? 'Your ticket, showing the code. Turn it back.' : 'Your ticket. Turn it to show the code.'); });
   // An illustrative grid, not a scannable code.
