@@ -331,6 +331,202 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
 .libs td, .libs th { padding: 10px 14px; }
 .libs th { background: var(--bg); }
 
+/* ── Fixed bands (navy in both themes) ── */
+:root { --pband: #1b2540; --pband-2: #24304f; --c2: #2f4a6d; --c3: #296a89; --c-next: #a7f3e4; }
+:root[data-theme="dark"] { --pband: #24304f; --pband-2: #2f3d5f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pband: #24304f; --pband-2: #2f3d5f; } }
+
+/* ── Date and time ── */
+.dt-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+.day-btn { height: 40px; border-radius: var(--r-row); border: 1px solid var(--line-strong); background: var(--surface); padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
+.day-btn svg { color: var(--ink-3); }
+.day-btn[aria-expanded="true"] { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint); }
+.time-in { width: 104px; font-variant-numeric: tabular-nums; }
+.read-as { font-size: 12px; color: var(--ink-3); min-height: 16px; display: flex; gap: 6px; align-items: center; }
+.read-as.err { color: var(--ink); }
+.read-as.err svg { color: var(--caution-fg); }
+.qchip { height: 30px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; color: var(--ink); transition: background-color var(--t-press) var(--ease); }
+.qchip:hover { background: var(--sunken); }
+.qchip[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent-text); color: var(--accent-text); }
+.value-line { font-size: 12px; color: var(--ink-3); }
+.cal { width: 300px; padding: 12px; }
+.cal-inline { background: var(--bg); border-radius: var(--r-tile); padding: 12px; width: min(320px, 100%); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 600; }
+.cal-head button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; color: var(--ink); }
+.cal-head button:hover { background: var(--sunken); }
+.cal-head button:disabled { color: var(--ink-3); opacity: 0.4; cursor: not-allowed; background: transparent; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; }
+.cal-dow { font-size: 11px; font-weight: 600; color: var(--ink-3); text-align: center; padding: 4px 0; letter-spacing: 0.04em; }
+.cal-d { height: 38px; border: 0; background: transparent; border-radius: 50%; font-variant-numeric: tabular-nums; cursor: pointer; color: var(--ink); position: relative; font-size: 13px; font-weight: 500; }
+.cal-d:hover { background: var(--sunken); }
+.cal-d.out { color: var(--ink-3); }
+.cal-d.today { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.cal-d.in-range { background: var(--accent-tint); color: var(--accent-text); border-radius: 0; }
+.cal-d[aria-pressed="true"] { background: var(--accent); color: var(--accent-on); font-weight: 700; }
+.cal-d.r-a { border-radius: 50% 0 0 50%; } .cal-d.r-b { border-radius: 0 50% 50% 0; } .cal-d.r-a.r-b { border-radius: 50%; }
+.cal-d[aria-disabled="true"] { color: var(--ink-3); opacity: 0.4; cursor: not-allowed; background: transparent; }
+.cal-d .avail { position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent-text); }
+.cal-d[aria-pressed="true"] .avail { background: var(--accent-on); }
+.week-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x mandatory; }
+.wday { flex: none; width: 66px; height: 78px; border-radius: var(--r-tile); border: 1px solid var(--line-strong); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; scroll-snap-align: start; color: var(--ink); transition: background-color var(--t-press) var(--ease); }
+.wday b { font-size: 20px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.wday span { font-size: 12px; color: var(--ink-2); }
+.wday small { font-size: 11px; color: var(--ink-3); }
+.wday[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--accent-on); }
+.wday[aria-pressed="true"] span, .wday[aria-pressed="true"] small { color: var(--accent-on); }
+.wday:disabled { cursor: not-allowed; border-style: dashed; background: transparent; color: var(--ink-3); }
+
+/* ── Form kit ── */
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 5px 0; }
+.check input { appearance: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; flex: none; margin: 0; cursor: pointer; transition: background-color var(--t-press) var(--ease); }
+.check input:checked, .check input:indeterminate { background: var(--accent-text); border-color: var(--accent-text); }
+.check input:checked::after { content: ""; width: 14px; height: 14px; background: var(--surface); -webkit-mask: var(--check) center/14px no-repeat; mask: var(--check) center/14px no-repeat; }
+.check input:indeterminate::after { content: ""; width: 10px; height: 2px; background: var(--surface); border-radius: 1px; }
+.check-kids { padding-left: 30px; }
+.radio-cards { display: grid; gap: 8px; }
+.rcard { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--r-tile); border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer; transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease); }
+.rcard:has(input:checked) { border-color: var(--accent-text); background: var(--accent-tint); }
+.rcard:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rcard input { appearance: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-strong); margin: 0; flex: none; background: var(--surface); transition: border-width var(--t-press) var(--ease); }
+.rcard input:checked { border: 6px solid var(--accent-text); }
+.rcard input:focus-visible { outline: none; }
+.rcard b { display: block; font-size: 14px; }
+.rcard span { color: var(--ink-2); font-size: 13px; }
+.rcard .tag-r { margin-left: auto; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-pill); height: 40px; background: var(--surface); }
+.stepper:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint); }
+.stepper button { width: 38px; height: 38px; border: 0; background: transparent; border-radius: 50%; cursor: pointer; display: grid; place-items: center; color: var(--ink); }
+.stepper button:hover { background: var(--sunken); }
+.stepper button:disabled { color: var(--ink-3); cursor: not-allowed; background: transparent; }
+.stepper input { width: 60px; border: 0; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; background: transparent; outline: none; height: 100%; }
+.stepper .u { padding-right: 4px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.pre { padding: 0 10px 0 12px; color: var(--ink); font-weight: 600; background: var(--sunken); height: 100%; display: grid; place-items: center; font-size: 13px; }
+.otp { display: flex; gap: 8px; flex-wrap: wrap; }
+.otp input { width: 44px; height: 52px; text-align: center; font-family: var(--mono); font-size: 22px; font-weight: 600; border-radius: var(--r-row); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+.otp input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint); }
+.otp.ok input { border-color: var(--accent-text); }
+.drop { border: 1.5px dashed var(--line-strong); border-radius: var(--r-tile); padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--ink-2); transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease); }
+.drop.over { border-color: var(--accent-text); background: var(--accent-tint); }
+.files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.files li { display: flex; align-items: center; gap: 10px; background: var(--bg); border-radius: var(--r-row); padding: 6px 6px 6px 12px; font-size: 13px; min-width: 0; }
+.files li span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files li .sz { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.count-line { font-size: 12px; color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+.acc-i { border-top: 1px solid var(--line); }
+.acc-i:last-child { border-bottom: 1px solid var(--line); }
+.acc-h { width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 2px; border: 0; background: transparent; font-weight: 600; cursor: pointer; text-align: left; color: var(--ink); }
+.acc-h svg { margin-left: auto; color: var(--ink-3); transition: rotate var(--t-rise) var(--ease); }
+.acc-h[aria-expanded="true"] svg { rotate: 180deg; }
+.acc-p { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-rise) var(--ease); }
+.acc-p.open { grid-template-rows: 1fr; }
+.acc-p > div { overflow: hidden; }
+.acc-p-in { padding: 0 2px 14px; color: var(--ink-2); font-size: 13px; }
+
+/* ── Tether patterns ── */
+.pband { border-radius: var(--r-card); background: var(--pband); color: #fff; padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+.pband .who { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.pband .meta { color: #e8ecf3; font-size: 13px; }
+.pband .ids { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 13px; color: #e8ecf3; }
+.pband .ids b { color: #fff; font-family: var(--mono); font-weight: 600; letter-spacing: 0.03em; margin-left: 4px; }
+.pband .pill { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.pband .pill svg { color: #fcd34d; }
+.pband .right { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.pband .btn-outline { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+.pband .btn-outline:hover { background: rgba(255, 255, 255, 0.1); }
+.cascade { display: flex; flex-direction: column; width: min(380px, 100%); }
+.cc { border-radius: var(--r-sheet); padding: 16px 20px 48px; color: #fff; margin-top: -32px; position: relative; cursor: pointer; text-align: left; border: 0; width: 100%; font: inherit; display: flex; flex-direction: column; gap: 2px; }
+.cc:first-child { margin-top: 0; }
+.cc:last-child { padding-bottom: 18px; }
+.cc .t { font-size: 13px; opacity: 0.88; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; gap: 8px; }
+.cc b { font-size: 18px; line-height: 24px; font-weight: 600; }
+.cc .more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-rise) var(--ease); }
+.cc .more > span { overflow: hidden; font-size: 13px; opacity: 0.9; }
+.cc[aria-expanded="true"] .more { grid-template-rows: 1fr; }
+.cc.k1 { background: #1b2540; } .cc.k2 { background: var(--c2); } .cc.k3 { background: var(--c3); }
+.cc.now { background: var(--accent); color: #1b2540; box-shadow: var(--shadow-accent); }
+.cc.next { background: var(--c-next); color: #1b2540; }
+.cc.later { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.ticket-wrap { perspective: 1200px; width: min(330px, 100%); }
+.ticket { position: relative; display: block; height: 210px; transform-style: preserve-3d; transition: transform var(--t-move) var(--ease); cursor: pointer; border: 0; background: transparent; width: 100%; padding: 0; font: inherit; color: var(--ink); border-radius: var(--r-phone); }
+.ticket.flip { transform: rotateY(180deg); }
+.t-face { position: absolute; inset: 0; border-radius: var(--r-phone); backface-visibility: hidden; -webkit-backface-visibility: hidden; background: var(--surface); box-shadow: var(--shadow-card); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; text-align: left; overflow: hidden; }
+.t-face .perf { border-top: 2px dashed var(--line); margin: 2px -20px; }
+.t-back { transform: rotateY(180deg); align-items: center; justify-content: center; }
+:root.rm .ticket { transform: none; } :root.rm .t-back { transform: none; opacity: 0; transition: opacity 150ms; } :root.rm .ticket.flip .t-back { opacity: 1; } :root.rm .ticket.flip .t-front { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ticket { transform: none !important; } .t-back { transform: none; opacity: 0; } .ticket.flip .t-back { opacity: 1; } .ticket.flip .t-front { opacity: 0; } }
+.t-code { font-family: var(--mono); font-size: 26px; line-height: 30px; font-weight: 600; letter-spacing: 0.08em; }
+.qr { display: grid; grid-template-columns: repeat(21, 5px); grid-auto-rows: 5px; padding: 8px; background: #fff; border-radius: 8px; }
+.qr i { background: #1b2540; } .qr i.o { background: transparent; }
+.stages { display: flex; gap: 4px; }
+.stage { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stage i { height: 6px; border-radius: 3px; background: var(--sunken); transition: background-color var(--t-rise) var(--ease); }
+.stage.done i { background: var(--navy); } .stage.now i { background: var(--accent); }
+.stage span { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage.now span { color: var(--ink); font-weight: 600; }
+.called { background: var(--pband); color: #fff; border-radius: var(--r-tile); padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+.called .ping { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.25); }
+.called b { display: block; font-size: 16px; }
+.called span { color: #e8ecf3; font-size: 13px; }
+.force-light { --bg: #f6f7f9; --surface: #ffffff; --raised: #ffffff; --sunken: #e4e7ee; --ink: #1b2540; --ink-2: #4a5574; --ink-3: #5f6987; --line: #dde1e9; --line-strong: #c5cbd8; --navy: #1b2540; --on-navy: #fff; --focus: #0d9488; --critical-bg: #fee2e2; --critical-fg: #b91c1c; color: var(--ink); color-scheme: light; }
+.danger-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.danger-list li { background: var(--bg); border-radius: var(--r-row); padding: 12px 14px; font-weight: 600; }
+
+/* ── Data ── */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.fchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.fchip { height: 32px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
+.fchip .tnum { color: var(--ink-3); font-weight: 500; }
+.fchip[aria-pressed="true"] { background: var(--navy); color: var(--on-navy); border-color: transparent; }
+.fchip[aria-pressed="true"] .tnum { color: inherit; opacity: 0.8; }
+th .sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; border-radius: 6px; }
+th .sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+th .sort svg { opacity: 0.35; transition: rotate var(--t-press) var(--ease), opacity var(--t-press) var(--ease); }
+th[aria-sort] .sort svg { opacity: 1; }
+th[aria-sort="descending"] .sort svg { rotate: 180deg; }
+td.cb, th.cb { width: 44px; padding-right: 0; }
+tr.sel td { background: var(--accent-tint); }
+.bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--band); color: var(--on-band); border-radius: var(--r-pill); padding: 5px 6px 5px 16px; font-weight: 600; font-size: 13px; }
+.bulk .btn { height: 30px; font-size: 13px; }
+.bulk .btn-ghost { color: var(--band-accent); }
+.bulk .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); flex-wrap: wrap; }
+.chart-wrap { position: relative; }
+.chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.chart:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 8px; }
+.chart text { fill: var(--ink-3); font-size: 11px; font-family: var(--sans); }
+.readout { font-size: 13px; color: var(--ink); min-height: 20px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tl { list-style: none; margin: 0; padding: 0; position: relative; }
+.tl li { display: grid; grid-template-columns: 48px 18px minmax(0, 1fr); gap: 8px; padding-bottom: 14px; position: relative; }
+.tl li::before { content: ""; position: absolute; left: 64px; top: 14px; bottom: -2px; width: 1px; background: var(--line); }
+.tl li:last-child::before { display: none; }
+.tl .tm { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.tl .dt { width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-strong); margin: 5px auto 0; position: relative; z-index: 1; }
+.tl .dt.on { border-color: var(--navy); background: var(--navy); }
+.tl b { display: block; font-size: 13px; }
+.tl span { color: var(--ink-2); font-size: 12px; }
+.ro { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; position: relative; }
+.ro li { display: flex; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-row); padding: 8px 12px 8px 6px; transition: transform var(--t-rise) var(--ease), box-shadow var(--t-press) var(--ease); user-select: none; }
+.ro li.lifted { box-shadow: var(--shadow-float); border-color: var(--accent-text); transition: box-shadow var(--t-press) var(--ease); z-index: 2; position: relative; }
+.ro .grip { width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; cursor: grab; display: grid; place-items: center; color: var(--ink-3); touch-action: none; }
+.ro .grip:hover { background: var(--sunken); }
+.ro li .tnum { margin-left: auto; color: var(--ink-3); font-size: 12px; }
+
+/* ── States ── */
+.state-card { background: var(--bg); border-radius: var(--r-tile); padding: 18px; min-height: 150px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.state-card .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--sunken); display: grid; place-items: center; color: var(--ink-2); }
+.state-card b { font-size: 15px; }
+.state-card p { color: var(--ink-2); font-size: 13px; max-width: 52ch; }
+.bone { background: var(--sunken); border-radius: 8px; height: 14px; animation: bone 1.4s ease-in-out infinite; }
+@keyframes bone { 50% { opacity: 0.55; } }
+.avatars { display: flex; gap: 8px; flex-wrap: wrap; }
+.mono-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; background: var(--area-visits); }
+.empties { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.empty-k { border: 1px dashed var(--line-strong); border-radius: var(--r-tile); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.empty-k code { font-size: 12px; color: var(--ink-3); }
+.empty-k span { font-size: 13px; color: var(--ink-2); }
+
+.drop label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* ── Reduced motion: fades only ── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-property: opacity, background-color, border-color, color !important; animation: none !important; }
@@ -372,6 +568,11 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
     <a href="#decisions">Rulings<span class="dot"></span></a>
     <a href="#tokens">Tokens<span class="dot"></span></a>
     <a href="#foundations">Foundations<span class="dot"></span></a>
+    <a href="#dates">Date and time<span class="dot"></span></a>
+    <a href="#forms">Field kit<span class="dot"></span></a>
+    <a href="#tether">Tide patterns<span class="dot"></span></a>
+    <a href="#data">Data<span class="dot"></span></a>
+    <a href="#states">States<span class="dot"></span></a>
     <a href="#toasts">Toasts<span class="dot"></span></a>
     <a href="#drawers">Drawers<span class="dot"></span></a>
     <a href="#command">Command menu<span class="dot"></span></a>
@@ -383,22 +584,22 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
     <div class="hero">
       <div class="overline"><i style="background:var(--area-me)"></i>Design system · Phase 0 prototype</div>
       <h1>Tide, rebuilt on proven libraries</h1>
-      <p class="lede">Base UI for behaviour, Sonner for toasts, Vaul for phone sheets, a ⌘K menu and NumberFlow for counts, all reskinned to Tide. Every control here works by keyboard. The library behaviour is reproduced in plain script so you can try it before anything is installed. Rows marked <span class="demo-tag">Example</span> are sample data, not patients.</p>
+      <p class="lede">Base UI for behaviour and phone sheets, Sonner for toasts, a ⌘K menu and NumberFlow for counts, all reskinned to Tide, with the field kit, date and time, Tether's patterns, data and the six honest states. Every control here works by keyboard. The library behaviour is reproduced in plain script so you can try it before anything is installed. Rows marked <span class="demo-tag">Example</span> are sample data, not patients.</p>
     </div>
 
     <!-- Rulings -->
     <section class="sec" id="decisions">
       <div class="sec-head">
         <div class="overline"><i style="background:var(--area-me)"></i>Before Phase 1</div>
-        <h2>Five rulings the brief needs from you</h2>
+        <h2>Five rulings, accepted 19 Nov 2026</h2>
         <p class="lede">The brief conflicts with signed ADRs in these places. Each shows the recommendation the prototype already follows.</p>
       </div>
       <div class="decisions">
-        <div class="decision"><div class="row"><span class="num">1</span><b>Vaul drawers</b></div><p>ADR 0161 says no side sheets or drawers; ADR 0341 allows bottom sheets on the patient phone.</p><div class="pick"><span data-i="check"></span>Vaul at phone width only. Desks keep the centred EditorDialog.</div></div>
-        <div class="decision"><div class="row"><span class="num">2</span><b>cmdk</b></div><p>The ⌘K bar is already Base UI Combobox + Dialog, used by admin and hospital-admin.</p><div class="pick"><span data-i="check"></span>Keep Base UI, reskin, add patients, medicines and places. No cmdk.</div></div>
-        <div class="decision"><div class="row"><span class="num">3</span><b>Resus toast</b></div><p>The resus desk toast is "no library" by its signed build spec (10 s, Undo and Edit).</p><div class="pick"><span data-i="check"></span>Leave resus alone. Sonner everywhere else.</div></div>
-        <div class="decision"><div class="row"><span class="num">4</span><b>Mono numbers</b></div><p>Tide uses Geist Mono for identifiers only. The brief asks for mono doses and vitals.</p><div class="pick"><span data-i="check"></span>Mono for MRNs and codes. Doses and vitals stay Figtree, tabular.</div></div>
-        <div class="decision"><div class="row"><span class="num">5</span><b>317 native selects</b></div><p>Spread across 142 files, including clinical forms.</p><div class="pick"><span data-i="check"></span>Ship the Tide Select, then migrate workspace by workspace behind a ratchet.</div></div>
+        <div class="decision"><div class="row"><span class="num">1</span><b>Vaul drawers</b></div><p>ADR 0161 says no side sheets or drawers; ADR 0341 allows bottom sheets on the patient phone.</p><div class="pick"><span data-i="check"></span>Accepted: a bottom sheet at phone width only, on Base UI Drawer (no Vaul, no Radix). Desks keep the centred EditorDialog.</div></div>
+        <div class="decision"><div class="row"><span class="num">2</span><b>cmdk</b></div><p>The ⌘K bar is already Base UI Combobox + Dialog, used by admin and hospital-admin.</p><div class="pick"><span data-i="check"></span>Accepted: keep Base UI, reskin to Tide. No cmdk.</div></div>
+        <div class="decision"><div class="row"><span class="num">3</span><b>Resus toast</b></div><p>The resus desk toast is "no library" by its signed build spec (10 s, Undo and Edit).</p><div class="pick"><span data-i="check"></span>Accepted: resus keeps its own. Sonner everywhere else.</div></div>
+        <div class="decision"><div class="row"><span class="num">4</span><b>Mono numbers</b></div><p>Tide uses Geist Mono for identifiers only. The brief asks for mono doses and vitals.</p><div class="pick"><span data-i="check"></span>Accepted: mono for MRNs and codes only.</div></div>
+        <div class="decision"><div class="row"><span class="num">5</span><b>317 native selects</b></div><p>Spread across 142 files, including clinical forms.</p><div class="pick"><span data-i="check"></span>Accepted: Tide Select ships now; workspaces migrate behind a ratchet.</div></div>
       </div>
     </section>
 
@@ -583,6 +784,290 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
       </div>
     </section>
 
+    <!-- Dates -->
+    <section class="sec" id="dates">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-readings)"></i>Date and time · never a native date input</div>
+        <h2>One field for the day and the time</h2>
+        <p class="lede">The day in words with a calendar, a typed 24-hour time that accepts 0810, 8.10 or 8:10 and says what it read, and quick picks. The calendar works by keyboard: arrows move a day or a week, Page Up and Page Down move a month, Home and End go to the week's edges.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Sample taken</h3><p class="card-sub">Past only. Quick picks for the common answers.</p>
+          <div class="demo">
+            <div class="field">
+              <span class="lbl" id="dt-lbl">When was the sample taken?</span>
+              <div class="dt-row">
+                <div class="anchor">
+                  <button class="day-btn" type="button" id="dtDay" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="dt-lbl dtDay"><span data-i="cal"></span><span id="dtDayTxt">Today</span><span data-i="chev"></span></button>
+                  <div class="pop cal" id="dtPop" role="dialog" aria-label="Choose a day" hidden></div>
+                </div>
+                <div><label for="dtTime" class="sr">Time, 24-hour</label><input id="dtTime" class="input time-in" inputmode="numeric" placeholder="HH:MM" aria-describedby="dtRead"></div>
+              </div>
+              <div class="read-as" id="dtRead" aria-live="polite"></div>
+              <div class="row" role="group" aria-label="Quick picks">
+                <button class="qchip" type="button" data-ago="0">Now</button>
+                <button class="qchip" type="button" data-ago="15">15 min ago</button>
+                <button class="qchip" type="button" data-ago="60">1 hour ago</button>
+                <button class="qchip" type="button" data-ago="yest">Yesterday</button>
+              </div>
+              <div class="value-line">Saved as <span class="mono" id="dtValue">—</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Book a day</h3><p class="card-sub">The doctor's clinic days only, up to 60 days ahead (ADR 0403).</p>
+          <div class="demo">
+            <div class="row" style="justify-content:space-between"><span class="lbl" style="font-weight:600" id="wk-lbl">Choose a day</span><span class="demo-tag">Example clinic days: Mon, Wed, Thu</span></div>
+            <div class="week-strip" id="weekStrip" role="group" aria-labelledby="wk-lbl"></div>
+            <div class="row">
+              <div class="anchor">
+                <button class="btn btn-ghost btn-s" type="button" id="moreDays" aria-haspopup="dialog" aria-expanded="false"><span data-i="cal"></span>More days</button>
+                <div class="pop cal" id="morePop" role="dialog" aria-label="Choose a clinic day" hidden></div>
+              </div>
+            </div>
+            <div class="field"><span class="lbl">Session</span>
+              <div class="tabs" role="radiogroup" aria-label="Session" id="sessTabs" style="align-self:flex-start">
+                <span class="tab-ind" id="sessInd" aria-hidden="true"></span>
+                <button class="tab" role="radio" aria-checked="true" aria-selected="true" type="button">Morning</button>
+                <button class="tab" role="radio" aria-checked="false" aria-selected="false" type="button" tabindex="-1">Afternoon</button>
+              </div>
+            </div>
+            <div class="note"><span data-i="info"></span><span id="bookSum">Choose a day.</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Report period</h3><p class="card-sub">A range: pick the first day, then the last. Nothing after today.</p>
+          <div class="demo">
+            <div class="row" role="group" aria-label="Period quick picks" id="rangeQuick">
+              <button class="qchip" type="button" data-r="today">Today</button>
+              <button class="qchip" type="button" data-r="7" aria-pressed="true">Last 7 days</button>
+              <button class="qchip" type="button" data-r="month">This month</button>
+              <button class="qchip" type="button" data-r="custom">Choose dates</button>
+            </div>
+            <div class="cal-inline" id="rangeCal" hidden></div>
+            <div class="value-line" style="font-size:14px;color:var(--ink)" id="rangeSum" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Forms -->
+    <section class="sec" id="forms">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-visits)"></i>The field kit · Base UI field, checkbox, radio, number, OTP</div>
+        <h2>Forms that say what they read</h2>
+        <p class="lede">Chips for four or fewer choices, numbers with locked units, a phone field that shows the number it understood, and a sign-in code that takes a paste. Errors say what to fix, with an icon and a word, never colour alone.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>Checkbox and switch</h3><p class="card-sub">A parent shows "some" when only part is ticked.</p>
+          <div class="demo">
+            <label class="check"><input type="checkbox" id="cbAll"><span><b>Send all reminders</b></span></label>
+            <div class="check-kids">
+              <label class="check"><input type="checkbox" class="cbKid" checked><span>The day before the visit</span></label>
+              <label class="check"><input type="checkbox" class="cbKid"><span>On the morning of the visit</span></label>
+              <label class="check"><input type="checkbox" class="cbKid"><span>When I am called</span></label>
+            </div>
+            <label class="switch"><input type="checkbox" checked> Discreet messages</label>
+            <p class="why" style="margin-top:-6px">Messages never name a medicine or a condition. Phones are shared.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Radio cards</h3><p class="card-sub">The Tether pay choice: one card per way to pay.</p>
+          <div class="demo">
+            <fieldset class="radio-cards" style="border:0;padding:0;margin:0">
+              <legend class="sr">How will you pay?</legend>
+              <label class="rcard"><input type="radio" name="pay" checked><span><b>Mobile money</b><span>Pay on your phone before the visit</span></span></label>
+              <label class="rcard"><input type="radio" name="pay"><span><b>At the desk</b><span>Cash or card when you arrive</span></span></label>
+              <label class="rcard"><input type="radio" name="pay"><span><b>Insurance</b><span>We check your cover first</span></span><span class="pill pill-plain tag-r">Needs a card</span></label>
+            </fieldset>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Number with a unit</h3><p class="card-sub">The unit is locked. Out-of-range says the range.</p>
+          <div class="demo">
+            <div class="field"><span class="lbl" id="wt-lbl">Weight</span>
+              <div class="stepper" role="group" aria-labelledby="wt-lbl">
+                <button type="button" id="wtDown" aria-label="Less">−</button>
+                <input id="wtIn" value="64.5" inputmode="decimal" aria-labelledby="wt-lbl" aria-describedby="wtErr">
+                <span class="u">kg</span>
+                <button type="button" id="wtUp" aria-label="More">+</button>
+              </div>
+              <div class="read-as" id="wtErr" aria-live="polite"></div>
+            </div>
+            <div class="field"><label for="phIn">Phone number</label>
+              <div class="unit-wrap"><span class="pre">+256</span><input id="phIn" inputmode="tel" placeholder="7XX XXX XXX" autocomplete="tel-national" aria-describedby="phRead"></div>
+              <div class="read-as" id="phRead" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Sign-in code</h3><p class="card-sub">Six boxes, auto-advance, paste fills all six. Base UI OTP field.</p>
+          <div class="demo">
+            <div class="otp" id="otp" role="group" aria-label="6-digit code">
+              <input inputmode="numeric" maxlength="1" aria-label="Digit 1" autocomplete="one-time-code"><input inputmode="numeric" maxlength="1" aria-label="Digit 2"><input inputmode="numeric" maxlength="1" aria-label="Digit 3"><input inputmode="numeric" maxlength="1" aria-label="Digit 4"><input inputmode="numeric" maxlength="1" aria-label="Digit 5"><input inputmode="numeric" maxlength="1" aria-label="Digit 6">
+            </div>
+            <div class="read-as" id="otpRead" aria-live="polite">We sent a code by SMS. Any six digits work here.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Attachments and notes</h3><p class="card-sub">Drop a file or choose one. Files stay on this page.</p>
+          <div class="demo">
+            <div class="drop" id="drop"><span data-i="upload"></span><span>Drop a referral letter or a photo of a result</span>
+              <label class="btn btn-outline btn-s" style="cursor:pointer">Choose a file<input type="file" id="fileIn" multiple accept="image/*,.pdf" class="sr"></label></div>
+            <ul class="files" id="files"></ul>
+            <div class="field"><label for="noteIn">Note for the reception desk</label><textarea id="noteIn" class="input" maxlength="280" placeholder="Optional"></textarea><div class="count-line" id="noteCount">0 / 280</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Accordion</h3><p class="card-sub">Base UI Accordion. One open at a time is optional.</p>
+          <div class="demo" id="acc">
+            <div class="acc-i"><button class="acc-h" type="button" aria-expanded="true" aria-controls="ap1" id="ah1">What to bring<span data-i="chev"></span></button><div class="acc-p open" id="ap1" role="region" aria-labelledby="ah1"><div><div class="acc-p-in">Your ticket, any medicines you take, and results from other hospitals.</div></div></div></div>
+            <div class="acc-i"><button class="acc-h" type="button" aria-expanded="false" aria-controls="ap2" id="ah2">If you are late<span data-i="chev"></span></button><div class="acc-p" id="ap2" role="region" aria-labelledby="ah2"><div><div class="acc-p-in">We keep your place for 30 minutes after you are called. After that, ask at the desk.</div></div></div></div>
+            <div class="acc-i"><button class="acc-h" type="button" aria-expanded="false" aria-controls="ap3" id="ah3">Paying<span data-i="chev"></span></button><div class="acc-p" id="ap3" role="region" aria-labelledby="ah3"><div><div class="acc-p-in">Mobile money, cash at the desk or insurance. You get a receipt each time.</div></div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tether patterns -->
+    <section class="sec" id="tether">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-team)"></i>Tide patterns · from Tether and the desks</div>
+        <h2>The patient band, the day, the ticket</h2>
+        <p class="lede">These are Tide's own pieces, not library components. They keep their look and take library behaviour underneath: the ticket's turn is a button, the cascade's cards are disclosures, the danger interrupt is a Base UI alert dialog that stays light in every theme.</p>
+      </div>
+      <div class="pband" role="region" aria-label="Patient">
+        <div><div class="who">Example patient B</div><div class="meta">Male · 61 · Illustrative, no real patient</div></div>
+        <div class="ids"><span>MRN<b>MS-004-219</b></span><span>Member<b>K7M-42Q</b></span></div>
+        <span class="pill"><span data-i="tri"></span>Allergy recorded</span>
+        <div class="right"><button class="btn btn-outline btn-s" type="button" data-toast="Opening the record">Record</button><button class="btn btn-accent btn-s" type="button" data-toast="Visit started">Start visit</button></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Day cascade</h3><p class="card-sub">Tone follows time, not topic. Tap a card for its detail.</p>
+          <div class="demo"><div class="cascade" id="cascade">
+            <button class="cc k1" type="button" aria-expanded="false" style="z-index:6"><span class="t"><span>08:00</span><span>Done</span></span><b>Register at reception</b><span class="more"><span>Your ticket was printed at desk 2.</span></span></button>
+            <button class="cc k2" type="button" aria-expanded="false" style="z-index:5"><span class="t"><span>08:30</span><span>Done</span></span><b>Triage</b><span class="more"><span>Readings taken by the triage nurse.</span></span></button>
+            <button class="cc now" type="button" aria-expanded="true" style="z-index:4"><span class="t"><span>Now</span><span>Room 2</span></span><b>See the doctor</b><span class="more"><span>Wait to be called. We save your place in line.</span></span></button>
+            <button class="cc next" type="button" aria-expanded="false" style="z-index:3"><span class="t"><span>Next</span><span>Laboratory</span></span><b>Blood test</b><span class="more"><span>If the doctor asks for one.</span></span></button>
+            <button class="cc later" type="button" aria-expanded="false" style="z-index:2"><span class="t"><span>Later</span><span>Pharmacy</span></span><b>Collect medicines</b><span class="more"><span>Bring your ticket.</span></span></button>
+          </div></div>
+        </div>
+        <div class="card">
+          <h3>Ticket, stage bar and the call</h3><p class="card-sub">Tap the ticket to turn it. The stage bar moves as the visit moves.</p>
+          <div class="demo">
+            <div class="ticket-wrap">
+              <button class="ticket" type="button" id="ticket" aria-label="Your ticket. Turn it to show the code.">
+                <span class="t-face t-front">
+                  <span class="row" style="justify-content:space-between"><span class="overline"><i style="background:var(--area-visits)"></i>Visit ticket</span><span class="demo-tag">Example</span></span>
+                  <span class="t-code">K7M-42Q</span>
+                  <span style="color:var(--ink-2)">Thu 20 Nov · Outpatients · Morning</span>
+                  <span class="perf"></span>
+                  <span class="row" style="justify-content:space-between;color:var(--ink-3);font-size:13px"><span>Tap to turn</span><span data-i="rotate"></span></span>
+                </span>
+                <span class="t-face t-back"><span class="qr" id="qr" aria-hidden="true"></span><span style="font-size:13px;color:var(--ink-2)">Show this at the desk · illustrative code</span></span>
+              </button>
+            </div>
+            <div class="stages" id="stages" aria-label="Visit progress"></div>
+            <div class="called" id="called" hidden role="status"><span class="ping"></span><span><b>You've been called</b><span>Go to room 2. We keep your place for 30 minutes.</span></span></div>
+            <div class="row"><button class="btn btn-outline btn-s" type="button" id="stageNext">Move the visit on</button><button class="btn btn-outline btn-s" type="button" data-open="dlgDanger"><span data-i="tri"></span>Danger interrupt</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data -->
+    <section class="sec" id="data">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-medicines)"></i>Data · tables, charts, timelines, ordering</div>
+        <h2>Lists you can sort, select and act on</h2>
+        <p class="lede">Sort by any column, filter by status, select rows for a bulk action, page through. The chart moves by keyboard and reads each point aloud; the list reorders by drag or with Space and the arrow keys.</p>
+      </div>
+      <div class="card" style="padding-bottom:0">
+        <div class="toolbar">
+          <div class="field with-icon" style="flex:1;min-width:220px;max-width:340px"><label for="qIn" class="sr">Search the queue</label><span data-i="search"></span><input id="qIn" class="input input-pill" placeholder="Search name or MRN"></div>
+          <div class="fchips" id="fchips" role="group" aria-label="Status"></div>
+        </div>
+        <div id="bulkWrap" style="margin-top:12px" hidden><div class="bulk" role="region" aria-label="Selection"><span id="bulkN"></span><span style="flex:1"></span><button class="btn btn-ghost" type="button" id="bulkPrint">Print wristbands</button><button class="btn btn-ghost" type="button" id="bulkMove">Move to a ward</button><button class="btn btn-ghost" type="button" id="bulkClear">Clear</button></div></div>
+        <div class="table-wrap">
+          <table id="qTable">
+            <thead><tr>
+              <th class="cb"><label class="check" style="padding:0"><input type="checkbox" id="selAll" aria-label="Select all on this page"></label></th>
+              <th data-k="mrn"><button class="sort" type="button">MRN<span data-i="chevUp"></span></button></th>
+              <th data-k="name"><button class="sort" type="button">Patient<span data-i="chevUp"></span></button></th>
+              <th data-k="t" aria-sort="ascending"><button class="sort" type="button">Arrived<span data-i="chevUp"></span></button></th>
+              <th data-k="place"><button class="sort" type="button">Place<span data-i="chevUp"></span></button></th>
+              <th data-k="st"><button class="sort" type="button">Status<span data-i="chevUp"></span></button></th>
+            </tr></thead>
+            <tbody id="qBody"></tbody>
+          </table>
+        </div>
+        <div class="pager" style="margin:0 -20px"><span id="pgInfo" aria-live="polite"></span><span class="row"><button class="btn btn-outline btn-s" type="button" id="pgPrev">Previous</button><button class="btn btn-outline btn-s" type="button" id="pgNext">Next</button></span></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="row" style="justify-content:space-between"><div><h3>Blood pressure, 14 days</h3><p class="card-sub">Target below 140/90. Focus the chart and use the arrow keys.</p></div><span class="demo-tag">Illustrative</span></div>
+          <div class="demo chart-wrap"><svg class="chart" id="chart" viewBox="0 0 640 240" tabindex="0" role="img" aria-label="Blood pressure readings over 14 days" aria-describedby="chartRead"></svg><div class="readout" id="chartRead" aria-live="polite"></div></div>
+        </div>
+        <div class="card">
+          <h3>Today's clinic order</h3><p class="card-sub">Drag the grip, or focus it and press Space, then the arrows, then Space.</p>
+          <div class="demo"><ol class="ro" id="ro" aria-describedby="roHelp"></ol><p class="sr" id="roHelp">Press Space to lift a session, the arrow keys to move it, Space to drop, Escape to cancel.</p><p class="read-as" id="roLive" aria-live="assertive"></p></div>
+        </div>
+        <div class="card">
+          <h3>Activity</h3><p class="card-sub">Roles, not names. Newest first. Amber only with a word.</p>
+          <ol class="tl demo">
+            <li><span class="tm">09:42</span><span class="dt on"></span><span><b>Result released</b><span>Laboratory · full blood count</span></span></li>
+            <li><span class="tm">09:15</span><span class="dt on"></span><span><b>Order changed</b><span>Doctor · <span class="pill pill-caution" style="height:20px"><span data-i="tri"></span>Changed since printing</span></span></span></li>
+            <li><span class="tm">08:51</span><span class="dt"></span><span><b>Triage done</b><span>Triage nurse · priority set</span></span></li>
+            <li><span class="tm">08:42</span><span class="dt"></span><span><b>Registered</b><span>Reception · desk 2</span></span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- States -->
+    <section class="sec" id="states">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-me)"></i>Honest states · works on 2G</div>
+        <h2>Every screen draws six states</h2>
+        <p class="lede">Loading, nothing yet, couldn't load, no signal, waiting to send, done. Offline and loading are grey, never amber or red.</p>
+      </div>
+      <div class="card">
+        <div class="tabs" role="tablist" aria-label="State" id="stTabs">
+          <span class="tab-ind" id="stInd" aria-hidden="true"></span>
+          <button class="tab" role="tab" aria-selected="true" aria-controls="s1" id="st1">Loading</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="s2" id="st2" tabindex="-1">Nothing yet</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="s3" id="st3" tabindex="-1">Couldn't load</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="s4" id="st4" tabindex="-1">No signal</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="s5" id="st5" tabindex="-1">Waiting to send</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="s6" id="st6" tabindex="-1">Done</button>
+        </div>
+        <div class="demo">
+          <div class="state-card" role="tabpanel" id="s1" aria-labelledby="st1" aria-busy="true"><span class="sr">Loading your readings</span><div class="bone" style="width:40%"></div><div class="bone" style="width:75%"></div><div class="bone" style="width:60%"></div></div>
+          <div class="state-card" role="tabpanel" id="s2" aria-labelledby="st2" hidden><span class="ic"><span data-i="plus"></span></span><b>No readings yet</b><p>Add your first blood pressure reading and it shows here, with your target beside it.</p><button class="btn btn-accent btn-s" type="button" style="align-self:flex-start" data-toast="Opening a new reading">Add a reading</button></div>
+          <div class="state-card" role="tabpanel" id="s3" aria-labelledby="st3" hidden><span class="ic"><span data-i="info"></span></span><b>Couldn't load your readings</b><p>The server didn't answer. Your readings are safe. Try again in a moment.</p><button class="btn btn-outline btn-s" type="button" style="align-self:flex-start" data-toast="Trying again">Try again</button></div>
+          <div class="state-card" role="tabpanel" id="s4" aria-labelledby="st4" hidden><span class="ic"><span data-i="wifiOff"></span></span><b>No signal</b><p>You're seeing readings from 08:10. New ones load when you're back online.</p></div>
+          <div class="state-card" role="tabpanel" id="s5" aria-labelledby="st5" hidden><span class="ic"><span data-i="clock"></span></span><b>2 readings waiting to send</b><p>They're saved on this phone and send by themselves when you have signal.</p></div>
+          <div class="state-card" role="tabpanel" id="s6" aria-labelledby="st6" hidden><span class="ic"><span data-i="check"></span></span><b>Sent to your care team</b><p>Your doctor sees it at your next visit. If you feel unwell now, use Help.</p></div>
+          <div class="empties">
+            <div class="empty-k"><code>empty</code><span>The list exists and has nothing in it: "No visits booked".</span></div>
+            <div class="empty-k"><code>no_data</code><span>We have never had this: "No weight recorded".</span></div>
+            <div class="empty-k"><code>not_set</code><span>Someone must set it first: "Clinic days not set".</span></div>
+          </div>
+          <div class="row"><span class="lbl" style="font-weight:600">Monograms until a photo exists</span><div class="avatars"><span class="mono-av" aria-label="Example patient A">EA</span><span class="mono-av" style="background:var(--area-team)" aria-label="Care team">CT</span><span class="mono-av" style="background:var(--area-me)" aria-label="You">ME</span></div></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Toasts -->
     <section class="sec" id="toasts">
       <div class="sec-head">
@@ -605,7 +1090,7 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
     <!-- Drawers -->
     <section class="sec" id="drawers">
       <div class="sec-head">
-        <div class="overline"><i style="background:var(--area-visits)"></i>Specialist · Vaul</div>
+        <div class="overline"><i style="background:var(--area-visits)"></i>Specialist · Base UI Drawer, Vaul-style gestures</div>
         <h2>A bottom sheet on the phone, a dialog on the desk</h2>
         <p class="lede">Open Filters and drag the sheet by its handle. Flick it down to close, or let go above the line to snap back. Switch to Desk to see the same content in the centred dialog the desk uses instead.</p>
       </div>
@@ -635,13 +1120,13 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
             <div class="field"><span class="lbl">Open Filters as</span>
               <div class="tabs" role="radiogroup" aria-label="Open Filters as" id="modeTabs" style="align-self:flex-start">
                 <span class="tab-ind" id="modeInd" aria-hidden="true"></span>
-                <button class="tab" role="radio" aria-checked="true" aria-selected="true" data-mode="phone" type="button">Phone · Vaul</button>
+                <button class="tab" role="radio" aria-checked="true" aria-selected="true" data-mode="phone" type="button">Phone · Drawer</button>
                 <button class="tab" role="radio" aria-checked="false" aria-selected="false" data-mode="desk" type="button" tabindex="-1">Desk · EditorDialog</button>
               </div>
             </div>
             <p class="drag-readout" id="dragReadout" aria-live="polite"></p>
-            <div class="note"><span data-i="info"></span><span>Vaul's README marks it unmaintained and it brings a Radix dialog into a Base UI app. If you prefer, the same gesture can sit on Base UI's dialog. The emergency sheet keeps no flick-to-close.</span></div>
-            <span class="lib">vaul ≈ 6 kB + Radix dialog ≈ 12 kB · lazy, phone only</span>
+            <div class="note"><span data-i="info"></span><span>Base UI 1.5 ships its own Drawer with drag and flick, so Vaul (unmaintained, Radix-based) is not needed. The emergency sheet keeps no flick-to-close.</span></div>
+            <span class="lib">Base UI Drawer · 0 kB new · phone only</span>
           </div>
         </div>
       </div>
@@ -695,7 +1180,7 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
             <tbody>
               <tr><td>Button, input, select, combobox, dialog, menu, tabs, popover, tooltip</td><td>shadcn on Base UI, reskinned</td><td><code>components/ui/*</code></td></tr>
               <tr><td>Toast</td><td>Sonner</td><td>One <code>&lt;Toaster/&gt;</code> per shell</td></tr>
-              <tr><td>Phone bottom sheet</td><td>Vaul (if ruled), phone width only</td><td><code>components/ui/drawer.tsx</code></td></tr>
+              <tr><td>Phone bottom sheet</td><td>Base UI Drawer, phone width only</td><td><code>components/ui/drawer.tsx</code></td></tr>
               <tr><td>⌘K search</td><td>Base UI Combobox + Dialog</td><td><code>components/medsync/command-bar.tsx</code></td></tr>
               <tr><td>Changing aggregate count</td><td>NumberFlow</td><td><code>components/ui/count.tsx</code></td></tr>
               <tr><td>Critical result, drug interaction</td><td>Blocking dialog or inline banner, never a toast</td><td><code>critical-live.tsx</code>, <code>caution-notice.tsx</code></td></tr>
@@ -770,6 +1255,16 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
   </div>
 </div>
 
+<!-- Danger interrupt: forced light in every theme -->
+<div class="scrim" id="dlgDanger" hidden data-blocking>
+  <div class="dlg dlg-medium force-light" role="alertdialog" aria-modal="true" aria-labelledby="dgT" aria-describedby="dgD">
+    <div class="dlg-head"><h2 id="dgT">Before you go on: do you have any of these now?</h2></div>
+    <div class="dlg-body"><p id="dgD" style="color:var(--ink-2);margin-bottom:12px">Illustrative. The real list is the CSO-signed symptom catalogue. This stays light in dark mode and needs an answer.</p>
+      <ul class="danger-list"><li>[Danger sign 1]</li><li>[Danger sign 2]</li><li>[Danger sign 3]</li></ul></div>
+    <div class="dlg-foot"><button class="btn btn-outline" type="button" data-close data-autofocus>I have none of these</button><button class="btn btn-emergency" type="button" data-close data-toast="Prototype: Help opens the emergency flow">Get help now</button></div>
+  </div>
+</div>
+
 <section class="toaster" aria-label="Notifications (Alt+T)" tabindex="-1" id="toaster"><ol id="toastList" aria-live="polite" aria-relevant="additions text"></ol></section>
 
 <script>
@@ -804,6 +1299,13 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
     zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
     wifiOff: '<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>',
     loader: '<path d="M21 12a9 9 0 1 1-6.22-8.56"/>',
+    cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    chevL: '<path d="m15 18-6-6 6-6"/>', chevR: '<path d="m9 18 6-6-6-6"/>', chevUp: '<path d="m18 15-6-6-6 6"/>',
+    tri: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+    rotate: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+    file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+    grip: '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   };
   const icon = (n, s = 18, cls = '') => `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -1203,6 +1705,316 @@ textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inher
   const bps = ['138/86', '142/88', '131/82', '136/84'];
   let bpi = 0;
   $('#b4').addEventListener('click', () => { bpi = (bpi + 1) % bps.length; $('#bp').innerHTML = `${bps[bpi]}<small>mmHg</small>`; });
+
+  /* ════ Dates ════ */
+  const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const MSH = MON.map((m) => m.slice(0, 3));
+  const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const d0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const same = (a, b) => a && b && a.getTime() === b.getTime();
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const TODAY = d0(new Date());
+  const dow = (d) => DOW[(d.getDay() + 6) % 7];
+  const short = (d) => `${dow(d)} ${d.getDate()} ${MSH[d.getMonth()]}`;
+  const words = (d) => { const n = Math.round((d - TODAY) / 864e5); return n === 0 ? `Today, ${short(d)}` : n === -1 ? `Yesterday, ${short(d)}` : n === 1 ? `Tomorrow, ${short(d)}` : short(d); };
+  const longDay = (d) => `${dow(d)} ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+
+  // A keyboard-first month grid. opts: { sel(): Date|null, range(): [a,b]|null, off(d), avail(d), pick(d), hover(d), min, max }
+  function Calendar(host, opts) {
+    let view = new Date((opts.sel() || TODAY).getFullYear(), (opts.sel() || TODAY).getMonth(), 1);
+    let focus = opts.sel() || TODAY;
+    function render(moveFocus) {
+      const first = new Date(view.getFullYear(), view.getMonth(), 1);
+      const start = addD(first, -((first.getDay() + 6) % 7));
+      const prevOff = opts.min && new Date(view.getFullYear(), view.getMonth(), 0) < opts.min;
+      const nextOff = opts.max && new Date(view.getFullYear(), view.getMonth() + 1, 1) > opts.max;
+      const r = opts.range ? opts.range() : null;
+      let h = `<div class="cal-head"><button type="button" data-nav="-1" aria-label="Previous month" ${prevOff ? 'disabled' : ''}>${icon('chevL', 16)}</button><span aria-live="polite">${MON[view.getMonth()]} ${view.getFullYear()}</span><button type="button" data-nav="1" aria-label="Next month" ${nextOff ? 'disabled' : ''}>${icon('chevR', 16)}</button></div><div class="cal-grid" role="group" aria-label="${MON[view.getMonth()]}">`;
+      h += DOW.map((x) => `<span class="cal-dow" aria-hidden="true">${x.slice(0, 2)}</span>`).join('');
+      for (let i = 0; i < 42; i++) {
+        const d = addD(start, i); const out = d.getMonth() !== view.getMonth();
+        const off = opts.off(d); const on = r ? (same(d, r[0]) || same(d, r[1])) : same(d, opts.sel());
+        const inR = r && r[0] && r[1] && d > r[0] && d < r[1];
+        const cls = ['cal-d', out && 'out', same(d, TODAY) && 'today', inR && 'in-range', r && r[1] && same(d, r[0]) && !same(r[0], r[1]) && 'r-a', r && r[1] && same(d, r[1]) && !same(r[0], r[1]) && 'r-b'].filter(Boolean).join(' ');
+        h += `<button type="button" class="${cls}" data-d="${ymd(d)}" tabindex="${same(d, focus) ? 0 : -1}" aria-pressed="${on}" aria-label="${longDay(d)}${opts.avail && opts.avail(d) ? ', clinic day' : ''}${same(d, TODAY) ? ', today' : ''}${off ? ', not available' : ''}" ${off ? 'aria-disabled="true"' : ''}>${d.getDate()}${opts.avail && opts.avail(d) && !off ? '<span class="avail"></span>' : ''}</button>`;
+      }
+      host.innerHTML = h + '</div>';
+      if (moveFocus) $(`[data-d="${ymd(focus)}"]`, host)?.focus();
+    }
+    const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    const moveTo = (d) => { if (opts.min && d < opts.min) d = opts.min; if (opts.max && d > opts.max) d = opts.max; focus = d; if (d.getMonth() !== view.getMonth() || d.getFullYear() !== view.getFullYear()) view = new Date(d.getFullYear(), d.getMonth(), 1); render(true); opts.hover && opts.hover(d); };
+    host.addEventListener('click', (e) => {
+      const nav = e.target.closest('[data-nav]');
+      if (nav) { view = new Date(view.getFullYear(), view.getMonth() + +nav.dataset.nav, 1); focus = new Date(view); render(false); return; }
+      const b = e.target.closest('[data-d]'); if (b && b.getAttribute('aria-disabled') !== 'true') { focus = parse(b.dataset.d); opts.pick(focus); }
+    });
+    host.addEventListener('pointerover', (e) => { const b = e.target.closest('[data-d]'); if (b && opts.hover && b.getAttribute('aria-disabled') !== 'true') opts.hover(parse(b.dataset.d)); });
+    host.addEventListener('keydown', (e) => {
+      if (!e.target.closest('[data-d]')) return;
+      const k = e.key; let d = null;
+      if (k === 'ArrowRight') d = addD(focus, 1); else if (k === 'ArrowLeft') d = addD(focus, -1);
+      else if (k === 'ArrowDown') d = addD(focus, 7); else if (k === 'ArrowUp') d = addD(focus, -7);
+      else if (k === 'Home') d = addD(focus, -((focus.getDay() + 6) % 7)); else if (k === 'End') d = addD(focus, 6 - ((focus.getDay() + 6) % 7));
+      else if (k === 'PageUp') d = new Date(focus.getFullYear(), focus.getMonth() - 1, Math.min(focus.getDate(), 28));
+      else if (k === 'PageDown') d = new Date(focus.getFullYear(), focus.getMonth() + 1, Math.min(focus.getDate(), 28));
+      if (d) { e.preventDefault(); moveTo(d); }
+    });
+    return { render, show(d) { focus = d || opts.sel() || TODAY; view = new Date(focus.getFullYear(), focus.getMonth(), 1); render(true); } };
+  }
+
+  // 1 · Date and time in one field
+  let dtDay = TODAY, dtTime = null;
+  const dtBtn = $('#dtDay'), dtPop = $('#dtPop'), dtIn = $('#dtTime'), dtRead = $('#dtRead');
+  const cal1 = Calendar(dtPop, { sel: () => dtDay, off: (d) => d > TODAY, min: addD(TODAY, -365), max: TODAY, pick: (d) => { dtDay = d; hidePop(dtPop, dtBtn, true); dtSync(); } });
+  dtBtn.addEventListener('click', () => { if (dtPop.hidden) { showPop(dtPop, dtBtn); cal1.show(dtDay); } else hidePop(dtPop, dtBtn); });
+  dtPop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); hidePop(dtPop, dtBtn, true); } });
+  function parseTime(s) {
+    s = s.trim(); if (!s) return null;
+    let h, m; const sep = s.match(/^(\d{1,2})[:.\s](\d{1,2})$/);
+    if (sep) { h = +sep[1]; m = +sep[2]; }
+    else if (/^\d{1,4}$/.test(s)) { if (s.length <= 2) { h = +s; m = 0; } else { h = +s.slice(0, s.length - 2); m = +s.slice(-2); } }
+    else return 'bad';
+    return h < 24 && m < 60 ? [h, m] : 'bad';
+  }
+  function dtSync(fromTyping) {
+    const t = parseTime(dtIn.value);
+    $('#dtDayTxt').textContent = words(dtDay);
+    dtRead.classList.remove('err');
+    if (t === 'bad') { dtRead.classList.add('err'); dtRead.innerHTML = `${icon('tri', 14)}<span>Check the time. Use 24-hour, like 08:10 or 14:30.</span>`; $('#dtValue').textContent = '—'; return; }
+    if (!t) { dtRead.textContent = 'Type the time, for example 0810.'; $('#dtValue').textContent = '—'; return; }
+    dtTime = t; const full = new Date(dtDay.getFullYear(), dtDay.getMonth(), dtDay.getDate(), t[0], t[1]);
+    if (full > new Date()) { dtRead.classList.add('err'); dtRead.innerHTML = `${icon('tri', 14)}<span>That's later than now. A sample can't be taken in the future.</span>`; $('#dtValue').textContent = '—'; return; }
+    dtRead.textContent = `Read as ${pad(t[0])}:${pad(t[1])}`;
+    if (!fromTyping) dtIn.value = `${pad(t[0])}:${pad(t[1])}`;
+    $('#dtValue').textContent = `${ymd(dtDay)}T${pad(t[0])}:${pad(t[1])}`;
+  }
+  dtIn.addEventListener('input', () => { $$('[data-ago]').forEach((q) => q.setAttribute('aria-pressed', 'false')); dtSync(true); });
+  dtIn.addEventListener('blur', () => dtSync(false));
+  $$('[data-ago]').forEach((q) => q.addEventListener('click', () => {
+    const n = new Date();
+    if (q.dataset.ago === 'yest') { dtDay = addD(TODAY, -1); if (!dtIn.value) dtIn.value = '08:00'; }
+    else { const a = new Date(n.getTime() - +q.dataset.ago * 60000); dtDay = d0(a); dtIn.value = `${pad(a.getHours())}:${pad(a.getMinutes())}`; }
+    $$('[data-ago]').forEach((x) => x.setAttribute('aria-pressed', String(x === q))); dtSync();
+  }));
+  dtSync();
+
+  // 2 · Booking: clinic days only, 60-day window
+  const clinic = (d) => [1, 3, 4].includes(d.getDay());
+  const bMin = addD(TODAY, 1), bMax = addD(TODAY, 60);
+  let bDay = null; let sess = 'Morning';
+  const strip = $('#weekStrip');
+  function stripRender() {
+    let h = '';
+    for (let i = 1; i <= 14; i++) { const d = addD(TODAY, i); const ok = clinic(d); h += `<button class="wday" type="button" aria-pressed="${same(d, bDay)}" ${ok ? '' : 'disabled'} aria-label="${longDay(d)}${ok ? '' : ', no clinic'}" data-d="${ymd(d)}"><span>${dow(d)}</span><b>${d.getDate()}</b><small>${ok ? MSH[d.getMonth()] : 'No clinic'}</small></button>`; }
+    strip.innerHTML = h;
+  }
+  const bookSum = () => { $('#bookSum').textContent = bDay ? `${longDay(bDay)}, ${sess.toLowerCase()}. We save your place in line. We cannot tell you the hour.` : 'Choose a day.'; };
+  strip.addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const [y, m, d] = b.dataset.d.split('-').map(Number); bDay = new Date(y, m - 1, d); stripRender(); $(`[data-d="${b.dataset.d}"]`, strip).focus(); bookSum(); });
+  const moreBtn = $('#moreDays'), morePop = $('#morePop');
+  const cal2 = Calendar(morePop, { sel: () => bDay, off: (d) => d < bMin || d > bMax || !clinic(d), avail: clinic, min: bMin, max: bMax, pick: (d) => { bDay = d; hidePop(morePop, moreBtn, true); stripRender(); bookSum(); } });
+  moreBtn.addEventListener('click', () => { if (morePop.hidden) { showPop(morePop, moreBtn); cal2.show(bDay || bMin); } else hidePop(morePop, moreBtn); });
+  morePop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); hidePop(morePop, moreBtn, true); } });
+  tabset($('#sessTabs'), $('#sessInd'), (t) => { sess = t.textContent.trim(); bookSum(); });
+  stripRender(); bookSum();
+
+  // 3 · Range
+  let rA = addD(TODAY, -6), rB = TODAY, rHover = null, picking = false;
+  const rangeCal = $('#rangeCal');
+  const cal3 = Calendar(rangeCal, {
+    sel: () => rA, range: () => picking && rHover ? (rHover < rA ? [rHover, rA] : [rA, rHover]) : [rA, rB], off: (d) => d > TODAY, max: TODAY,
+    pick: (d) => { if (!picking) { rA = d; rB = null; picking = true; } else { if (d < rA) [rA, rB] = [d, rA]; else rB = d; picking = false; } cal3.render(true); rangeSum(); },
+    hover: (d) => { if (picking && !same(d, rHover)) { rHover = d; cal3.render(rangeCal.contains(document.activeElement)); } },
+  });
+  function rangeSum() {
+    if (!rB) { $('#rangeSum').textContent = `From ${short(rA)}. Now choose the last day.`; return; }
+    const n = Math.round((rB - rA) / 864e5) + 1;
+    $('#rangeSum').innerHTML = `<b>${rA.getDate()} ${MSH[rA.getMonth()]} – ${rB.getDate()} ${MSH[rB.getMonth()]} ${rB.getFullYear()}</b> · <span class="tnum">${n}</span> day${n > 1 ? 's' : ''}`;
+  }
+  $$('[data-r]').forEach((q) => q.addEventListener('click', () => {
+    $$('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String(x === q)));
+    const r = q.dataset.r; picking = false; rangeCal.hidden = r !== 'custom';
+    if (r === 'today') { rA = rB = TODAY; } else if (r === '7') { rA = addD(TODAY, -6); rB = TODAY; } else if (r === 'month') { rA = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1); rB = TODAY; }
+    else { cal3.show(rA); }
+    rangeSum();
+  }));
+  rangeSum();
+
+  /* ════ Forms ════ */
+  const kids = $$('.cbKid'), all = $('#cbAll');
+  const syncAll = () => { const n = kids.filter((k) => k.checked).length; all.checked = n === kids.length; all.indeterminate = n > 0 && n < kids.length; };
+  all.addEventListener('change', () => { kids.forEach((k) => k.checked = all.checked); syncAll(); });
+  kids.forEach((k) => k.addEventListener('change', syncAll)); syncAll();
+
+  const wtIn = $('#wtIn'), wtErr = $('#wtErr'), WMIN = 0.5, WMAX = 300;
+  function wtCheck() {
+    const raw = wtIn.value.trim().replace(',', '.'); const v = Number(raw);
+    wtErr.classList.remove('err'); wtErr.textContent = '';
+    $('#wtDown').disabled = !(v > WMIN); $('#wtUp').disabled = !(v < WMAX);
+    if (raw === '') return;
+    if (!Number.isFinite(v)) { wtErr.classList.add('err'); wtErr.innerHTML = `${icon('tri', 14)}<span>Check the number. Use digits, like 64.5.</span>`; }
+    else if (v < WMIN || v > WMAX) { wtErr.classList.add('err'); wtErr.innerHTML = `${icon('tri', 14)}<span>Check the weight. We accept ${WMIN} to ${WMAX} kg.</span>`; }
+  }
+  const wtStep = (s) => { const v = Number(wtIn.value) || 0; wtIn.value = String(Math.min(WMAX, Math.max(WMIN, Math.round((v + s) * 10) / 10))); wtCheck(); };
+  $('#wtDown').addEventListener('click', () => wtStep(-0.5)); $('#wtUp').addEventListener('click', () => wtStep(0.5));
+  wtIn.addEventListener('input', wtCheck);
+  wtIn.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp') { e.preventDefault(); wtStep(0.5); } if (e.key === 'ArrowDown') { e.preventDefault(); wtStep(-0.5); } });
+  wtCheck();
+
+  const phIn = $('#phIn'), phRead = $('#phRead');
+  phIn.addEventListener('input', () => {
+    let d = phIn.value.replace(/\D/g, ''); if (d.startsWith('256')) d = d.slice(3); if (d.startsWith('0')) d = d.slice(1); d = d.slice(0, 9);
+    phIn.value = [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(' ');
+    phRead.classList.remove('err');
+    if (!d) phRead.textContent = '';
+    else if (d.length < 9) phRead.textContent = `${9 - d.length} more digit${9 - d.length > 1 ? 's' : ''}`;
+    else if (!/^7/.test(d)) { phRead.classList.add('err'); phRead.innerHTML = `${icon('tri', 14)}<span>Check the number. Ugandan mobiles start with 7 after +256.</span>`; }
+    else phRead.textContent = `Read as +256 ${phIn.value}`;
+  });
+
+  const otpIns = $$('#otp input'), otpRead = $('#otpRead');
+  const otpCheck = async () => {
+    const code = otpIns.map((i) => i.value).join('');
+    if (code.length < 6) { $('#otp').classList.remove('ok'); return; }
+    otpRead.textContent = 'Checking the code…'; await wait(700);
+    $('#otp').classList.add('ok'); otpRead.innerHTML = `${icon('check', 14)}<span>Code accepted.</span>`; toast('Signed in');
+  };
+  otpIns.forEach((inp, i) => {
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(-1); if (inp.value && otpIns[i + 1]) otpIns[i + 1].focus(); otpCheck(); });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !inp.value && otpIns[i - 1]) { otpIns[i - 1].focus(); otpIns[i - 1].value = ''; e.preventDefault(); }
+      if (e.key === 'ArrowLeft' && otpIns[i - 1]) { e.preventDefault(); otpIns[i - 1].focus(); }
+      if (e.key === 'ArrowRight' && otpIns[i + 1]) { e.preventDefault(); otpIns[i + 1].focus(); }
+    });
+    inp.addEventListener('focus', () => inp.select());
+    inp.addEventListener('paste', (e) => { e.preventDefault(); const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); [...d].forEach((c, j) => otpIns[j].value = c); otpIns[Math.min(d.length, 5)].focus(); otpCheck(); });
+  });
+
+  const drop = $('#drop'), filesEl = $('#files'); let files = [];
+  const kb = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} kB`;
+  const filesRender = () => {
+    filesEl.innerHTML = files.map((f, i) => `<li>${icon('file', 16)}<span>${esc(f.name)}</span><span class="sz">${kb(f.size)}</span><button class="btn btn-ghost btn-s icon-btn" style="width:30px" type="button" data-rm="${i}" aria-label="Remove ${esc(f.name)}">${icon('x', 14)}</button></li>`).join('');
+    $$('[data-rm]', filesEl).forEach((b) => b.addEventListener('click', () => { const f = files[+b.dataset.rm]; files.splice(+b.dataset.rm, 1); filesRender(); toast(`Removed ${f.name}`, { icon: 'info', action: { label: 'Undo', onClick: () => { files.push(f); filesRender(); } } }); }));
+  };
+  const addFiles = (list) => { const big = [...list].filter((f) => f.size > 10485760); files.push(...[...list].filter((f) => f.size <= 10485760)); filesRender(); if (big.length) toast(`${big.length} file over 10 MB not added`, { icon: 'info' }); };
+  $('#fileIn').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+  const noteIn = $('#noteIn'); noteIn.addEventListener('input', () => $('#noteCount').textContent = `${noteIn.value.length} / 280`);
+
+  $$('#acc .acc-h').forEach((h) => h.addEventListener('click', () => { const open = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(open)); $('#' + h.getAttribute('aria-controls')).classList.toggle('open', open); }));
+
+  /* ════ Tether patterns ════ */
+  $$('#cascade .cc').forEach((c) => c.addEventListener('click', () => c.setAttribute('aria-expanded', String(c.getAttribute('aria-expanded') !== 'true'))));
+  const ticket = $('#ticket');
+  ticket.addEventListener('click', () => { const f = ticket.classList.toggle('flip'); ticket.setAttribute('aria-label', f ? 'Your ticket, showing the code. Turn it back.' : 'Your ticket. Turn it to show the code.'); });
+  // An illustrative grid, not a scannable code.
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const finder = (r, c) => { const inBox = (r0, c0) => r >= r0 && r < r0 + 7 && c >= c0 && c < c0 + 7; const box = (r0, c0) => { const y = r - r0, x = c - c0; return y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4); }; if (inBox(0, 0)) return box(0, 0); if (inBox(0, 14)) return box(0, 14); if (inBox(14, 0)) return box(14, 0); return null; };
+  let qr = ''; for (let r = 0; r < 21; r++) for (let c = 0; c < 21; c++) { const f = finder(r, c); qr += `<i class="${(f === null ? rnd() > 0.5 : f) ? '' : 'o'}"></i>`; }
+  $('#qr').innerHTML = qr;
+  const STAGES = ['Registered', 'Triage', 'Doctor', 'Lab', 'Pharmacy', 'Done']; let stage = 2;
+  const stagesRender = () => {
+    $('#stages').innerHTML = STAGES.map((s, i) => `<div class="stage ${i < stage ? 'done' : i === stage ? 'now' : ''}"><i></i><span>${i < stage ? '✓ ' : ''}${s}</span></div>`).join('');
+    $('#stages').setAttribute('aria-label', `Visit progress: ${STAGES[stage]}, step ${stage + 1} of ${STAGES.length}`);
+    $('#called').hidden = STAGES[stage] !== 'Doctor';
+  };
+  $('#stageNext').addEventListener('click', () => { stage = (stage + 1) % STAGES.length; stagesRender(); });
+  stagesRender();
+
+  /* ════ Data: queue table ════ */
+  const PLACES = ['Ward 4', 'Emergency unit', 'Paediatrics', 'Outpatients', 'Maternity'];
+  const STS = ['Waiting', 'With doctor', 'At the lab', 'Done'];
+  const rows = Array.from({ length: 48 }, (_, i) => ({ id: i, mrn: `MS-004-${String(200 + ((i * 37) % 97)).padStart(3, '0')}`, name: `Example patient ${pad(i + 1)}`, t: 450 + i * 9 + ((i * 7) % 5), place: PLACES[(i * 3) % 5], st: STS[(i * 5 + (i > 30 ? 3 : 0)) % 4] }));
+  const tbl = { k: 't', dir: 1, st: 'All', q: '', page: 0, sel: new Set() }; const PER = 8;
+  const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  const visible = () => rows.filter((r) => (tbl.st === 'All' || r.st === tbl.st) && (r.name + ' ' + r.mrn).toLowerCase().includes(tbl.q)).sort((a, b) => (a[tbl.k] > b[tbl.k] ? 1 : a[tbl.k] < b[tbl.k] ? -1 : 0) * tbl.dir);
+  function tblRender() {
+    const v = visible(); const pages = Math.max(1, Math.ceil(v.length / PER)); tbl.page = Math.min(tbl.page, pages - 1);
+    const slice = v.slice(tbl.page * PER, tbl.page * PER + PER);
+    $('#fchips').innerHTML = ['All', ...STS].map((s) => `<button class="fchip" type="button" aria-pressed="${tbl.st === s}" data-st="${s}">${s}<span class="tnum">${s === 'All' ? rows.length : rows.filter((r) => r.st === s).length}</span></button>`).join('');
+    $('#qBody').innerHTML = slice.length ? slice.map((r) => `<tr class="${tbl.sel.has(r.id) ? 'sel' : ''}"><td class="cb"><label class="check" style="padding:0"><input type="checkbox" data-id="${r.id}" ${tbl.sel.has(r.id) ? 'checked' : ''} aria-label="Select ${r.name}"></label></td><td class="mono">${r.mrn}</td><td>${r.name}</td><td class="tnum">${hhmm(r.t)}</td><td><span class="row" style="gap:6px"><span class="place-dot"></span>${r.place}</span></td><td><span class="pill pill-plain">${r.st === 'Done' ? icon('check', 13) : ''}${r.st}</span></td></tr>`).join('')
+      : `<tr><td colspan="6"><div class="stack" style="padding:18px 0;gap:6px"><b>No one matches</b><span style="color:var(--ink-2)">Nothing for “${esc(tbl.q)}” in ${tbl.st === 'All' ? 'the queue' : tbl.st.toLowerCase()}.</span><button class="btn btn-outline btn-s" type="button" id="clearF" style="align-self:flex-start">Clear filters</button></div></td></tr>`;
+    $('#pgInfo').textContent = v.length ? `${tbl.page * PER + 1}–${Math.min(v.length, tbl.page * PER + PER)} of ${v.length}` : '0 of 0';
+    $('#pgPrev').setAttribute('aria-disabled', String(tbl.page === 0)); $('#pgNext').setAttribute('aria-disabled', String(tbl.page >= pages - 1));
+    const onPage = slice.filter((r) => tbl.sel.has(r.id)).length; const sa = $('#selAll'); sa.checked = slice.length > 0 && onPage === slice.length; sa.indeterminate = onPage > 0 && onPage < slice.length;
+    $('#bulkWrap').hidden = tbl.sel.size === 0; $('#bulkN').textContent = `${tbl.sel.size} selected`;
+    $$('#qTable th[data-k]').forEach((th) => { if (th.dataset.k === tbl.k) th.setAttribute('aria-sort', tbl.dir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort'); });
+    $('#clearF')?.addEventListener('click', () => { tbl.q = ''; tbl.st = 'All'; $('#qIn').value = ''; tblRender(); $('#qIn').focus(); });
+  }
+  $('#fchips').addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (!b) return; tbl.st = b.dataset.st; tbl.page = 0; tblRender(); $(`[data-st="${b.dataset.st}"]`).focus(); });
+  $('#qIn').addEventListener('input', (e) => { tbl.q = e.target.value.trim().toLowerCase(); tbl.page = 0; tblRender(); });
+  $$('#qTable th[data-k] .sort').forEach((b) => b.addEventListener('click', () => { const k = b.parentElement.dataset.k; tbl.dir = tbl.k === k ? -tbl.dir : 1; tbl.k = k; tblRender(); }));
+  $('#qBody').addEventListener('change', (e) => { const id = e.target.dataset.id; if (id === undefined) return; e.target.checked ? tbl.sel.add(+id) : tbl.sel.delete(+id); tblRender(); });
+  $('#selAll').addEventListener('change', (e) => { const v = visible().slice(tbl.page * PER, tbl.page * PER + PER); v.forEach((r) => e.target.checked ? tbl.sel.add(r.id) : tbl.sel.delete(r.id)); tblRender(); });
+  $('#pgPrev').addEventListener('click', () => { if (tbl.page > 0) { tbl.page--; tblRender(); } });
+  $('#pgNext').addEventListener('click', () => { if ($('#pgNext').getAttribute('aria-disabled') !== 'true') { tbl.page++; tblRender(); } });
+  $('#bulkClear').addEventListener('click', () => { tbl.sel.clear(); tblRender(); $('#qIn').focus(); });
+  $('#bulkPrint').addEventListener('click', () => toast(`${tbl.sel.size} wristband${tbl.sel.size > 1 ? 's' : ''} sent to the printer`));
+  $('#bulkMove').addEventListener('click', () => toast('Prototype: moving opens the ward picker', { icon: 'info' }));
+  tblRender();
+
+  /* ════ Data: readings chart ════ */
+  const SYS = [132, 136, 129, 141, 138, 134, 146, 139, 133, 128, 137, 143, 135, 131];
+  const DIA = [84, 86, 82, 90, 86, 85, 92, 88, 84, 80, 86, 91, 85, 83];
+  const svg = $('#chart'); const W = 640, H = 240, L = 40, R = 16, T = 16, B = 30;
+  const xs = (i) => L + (i * (W - L - R)) / (SYS.length - 1); const ys = (v) => T + ((170 - v) * (H - T - B)) / (170 - 60);
+  let cIdx = SYS.length - 1;
+  function chartRender() {
+    const line = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+    let g = '';
+    [60, 90, 120, 140, 170].forEach((v) => { g += `<line x1="${L}" x2="${W - R}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)" stroke-width="1" ${v === 140 || v === 90 ? 'stroke-dasharray="4 4" stroke="var(--line-strong)"' : ''}/><text x="${L - 8}" y="${ys(v) + 4}" text-anchor="end">${v}</text>`; });
+    g += `<text x="${W - R}" y="${ys(140) - 6}" text-anchor="end">target 140</text><text x="${W - R}" y="${ys(90) - 6}" text-anchor="end">target 90</text>`;
+    SYS.forEach((_, i) => { if (i % 2 === 0 || i === SYS.length - 1) { const d = addD(TODAY, i - SYS.length + 1); g += `<text x="${xs(i)}" y="${H - 8}" text-anchor="middle">${d.getDate()} ${MSH[d.getMonth()]}</text>`; } });
+    g += `<line x1="${xs(cIdx)}" x2="${xs(cIdx)}" y1="${T}" y2="${H - B}" stroke="var(--line-strong)" stroke-width="1"/>`;
+    g += `<path d="${line(SYS)}" fill="none" stroke="var(--navy)" stroke-width="2" stroke-linejoin="round"/><path d="${line(DIA)}" fill="none" stroke="var(--ink-3)" stroke-width="2" stroke-linejoin="round"/>`;
+    SYS.forEach((v, i) => { const hi = v >= 140 || DIA[i] >= 90; const on = i === cIdx;
+      g += `<circle cx="${xs(i)}" cy="${ys(v)}" r="${on ? 6 : hi ? 5 : 3.5}" fill="${hi ? 'var(--caution-bg)' : 'var(--surface)'}" stroke="${hi ? 'var(--caution-fg)' : 'var(--navy)'}" stroke-width="2"/>`;
+      g += `<circle cx="${xs(i)}" cy="${ys(DIA[i])}" r="${on ? 5 : 3}" fill="var(--surface)" stroke="var(--ink-3)" stroke-width="2"/>`; });
+    svg.innerHTML = g;
+    const d = addD(TODAY, cIdx - SYS.length + 1); const hi = SYS[cIdx] >= 140 || DIA[cIdx] >= 90;
+    $('#chartRead').innerHTML = `<b class="tnum">${short(d)} · ${SYS[cIdx]}/${DIA[cIdx]} <small style="color:var(--ink-3);font-weight:500">mmHg</small></b>${hi ? `<span class="pill pill-caution">${icon('tri', 13)}Above your target of 140/90</span>` : `<span class="pill pill-stable">${icon('check', 13)}In your range</span>`}`;
+  }
+  svg.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') cIdx = Math.min(SYS.length - 1, cIdx + 1); else if (e.key === 'ArrowLeft') cIdx = Math.max(0, cIdx - 1); else if (e.key === 'Home') cIdx = 0; else if (e.key === 'End') cIdx = SYS.length - 1; else return; e.preventDefault(); chartRender(); });
+  svg.addEventListener('pointermove', (e) => { const r = svg.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * W; const i = Math.round(((x - L) / (W - L - R)) * (SYS.length - 1)); const n = Math.max(0, Math.min(SYS.length - 1, i)); if (n !== cIdx) { cIdx = n; chartRender(); } });
+  chartRender();
+
+  /* ════ Data: reorder (dnd kit behaviour) ════ */
+  let sessions = ['Diabetes clinic · 08:00', 'Hypertension clinic · 09:30', 'Eye clinic · 11:00', 'Antenatal clinic · 14:00'];
+  const ro = $('#ro'), roLive = $('#roLive'); let lifted = -1, liftFrom = -1;
+  const roRender = (focusI) => {
+    ro.innerHTML = sessions.map((s, i) => `<li class="${i === lifted ? 'lifted' : ''}" data-i="${i}"><button class="grip" type="button" aria-label="Move ${s.split(' · ')[0]}, position ${i + 1} of ${sessions.length}" aria-pressed="${i === lifted}">${icon('grip', 18)}</button><span>${s}</span><span class="tnum">${i + 1}</span></li>`).join('');
+    if (focusI !== undefined) $$('.grip', ro)[focusI]?.focus();
+  };
+  const move = (from, to) => { const [x] = sessions.splice(from, 1); sessions.splice(to, 0, x); };
+  ro.addEventListener('keydown', (e) => {
+    const g = e.target.closest('.grip'); if (!g) return; const i = +g.closest('li').dataset.i; const name = sessions[i].split(' · ')[0];
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (lifted < 0) { lifted = i; liftFrom = i; roLive.textContent = `Lifted ${name}. Use the arrow keys, then Space to drop.`; } else { roLive.textContent = `Dropped ${name} at position ${i + 1}.`; lifted = -1; } roRender(i); }
+    else if (lifted >= 0 && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const to = Math.max(0, Math.min(sessions.length - 1, i + (e.key === 'ArrowUp' ? -1 : 1))); if (to !== i) { move(i, to); lifted = to; roLive.textContent = `${name}, position ${to + 1} of ${sessions.length}.`; roRender(to); } }
+    else if (lifted >= 0 && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); move(i, liftFrom); lifted = -1; roLive.textContent = `Cancelled. ${name} is back at position ${liftFrom + 1}.`; roRender(liftFrom); }
+  });
+  let drag = null;
+  ro.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('.grip'); if (!g || e.button !== 0) return;
+    const li = g.closest('li'); const items = $$('li', ro);
+    drag = { li, from: +li.dataset.i, y0: e.clientY, h: li.offsetHeight + 6, items, to: +li.dataset.i, moved: false };
+    li.classList.add('lifted'); g.setPointerCapture(e.pointerId);
+  });
+  ro.addEventListener('pointermove', (e) => {
+    if (!drag) return; const dy = e.clientY - drag.y0; if (Math.abs(dy) > 3) drag.moved = true;
+    drag.li.style.transform = `translateY(${dy}px)`;
+    const to = Math.max(0, Math.min(sessions.length - 1, drag.from + Math.round(dy / drag.h))); drag.to = to;
+    drag.items.forEach((it, j) => { if (it === drag.li) return; let s = 0; if (drag.from < to && j > drag.from && j <= to) s = -drag.h; if (drag.from > to && j < drag.from && j >= to) s = drag.h; it.style.transform = s ? `translateY(${s}px)` : ''; });
+  });
+  const dragEnd2 = () => { if (!drag) return; const { from, to, moved } = drag; drag = null; if (moved) { move(from, to); roLive.textContent = `${sessions[to].split(' · ')[0]} moved to position ${to + 1}.`; } roRender(); };
+  ro.addEventListener('pointerup', dragEnd2); ro.addEventListener('pointercancel', dragEnd2);
+  roRender();
+
+  /* ════ States ════ */
+  tabset($('#stTabs'), $('#stInd'));
+
 
   /* Rail: mark the section in view */
   const links = $$('.rail a');
