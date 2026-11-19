@@ -1,0 +1,1213 @@
+<title>MedSync Tide Libraries</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: a desk page — sticky section rail on the left, one card per component family, live demos inside. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --raised: #ffffff; --sunken: #e4e7ee;
+  --ink: #1b2540; --ink-2: #4a5574; --ink-3: #5f6987;
+  --line: #dde1e9; --line-strong: #c5cbd8;
+  --accent: #2dd4bf; --accent-pressed: #14b8a6; --accent-on: #1b2540; --accent-text: #0f766e; --accent-tint: #ccfbf1;
+  --focus: #0d9488;
+  --navy: #1b2540; --on-navy: #ffffff; --band: #1b2540; --on-band: #ffffff; --on-band-2: #e8ecf3; --band-accent: #5eead4;
+  --area-readings: #0284c7; --area-medicines: #7c3aed; --area-visits: #a21caf; --area-team: #4f46e5; --area-me: #64748b;
+  --stable-bg: #dcfce7; --stable-fg: #15803d;
+  --caution-bg: #fef3c7; --caution-fg: #92400e;
+  --critical-bg: #fee2e2; --critical-fg: #b91c1c;
+  --pending-bg: #e4e7ee; --pending-fg: #4a5574;
+  --emergency: #dc2626; --on-emergency: #ffffff;
+  --scrim: rgba(18, 26, 44, 0.42);
+  --shadow-card: 0 1px 2px rgba(27, 37, 64, 0.06), 0 10px 24px -14px rgba(27, 37, 64, 0.22);
+  --shadow-float: 0 2px 6px rgba(27, 37, 64, 0.08), 0 16px 36px -12px rgba(27, 37, 64, 0.32);
+  --shadow-accent: 0 8px 22px -6px rgba(45, 212, 191, 0.65);
+  --shadow-emergency: 0 6px 16px -6px rgba(220, 38, 38, 0.6);
+  --sans: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --r-sm: 10px; --r-md: 14px; --r-row: 12px; --r-tile: 16px; --r-card: 18px; --r-phone: 22px; --r-sheet: 28px; --r-pill: 999px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-press: 150ms; --t-rise: 250ms; --t-move: 400ms;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b1120; --surface: #151d30; --raised: #2f3d5f; --sunken: #1c2539;
+  --ink: #e8ecf3; --ink-2: #a9b2c7; --ink-3: #8f99b3; --line: #2c3650; --line-strong: #3a4562;
+  --accent-pressed: #5eead4; --accent-text: #5eead4; --accent-tint: rgba(45, 212, 191, 0.16); --focus: #5eead4;
+  --navy: #e8ecf3; --on-navy: #1b2540; --band: #2f3d5f;
+  --area-readings: #7dd3fc; --area-medicines: #a78bfa; --area-visits: #e879f9; --area-team: #a5b4fc; --area-me: #94a3b8;
+  --stable-bg: #052e16; --stable-fg: #4ade80; --caution-bg: #451a03; --caution-fg: #fcd34d;
+  --critical-bg: #450a0a; --critical-fg: #fca5a5; --pending-bg: #222c42; --pending-fg: #a9b2c7;
+  --scrim: rgba(3, 6, 14, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 36px -12px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0b1120; --surface: #151d30; --raised: #2f3d5f; --sunken: #1c2539;
+  --ink: #e8ecf3; --ink-2: #a9b2c7; --ink-3: #8f99b3; --line: #2c3650; --line-strong: #3a4562;
+  --accent-pressed: #5eead4; --accent-text: #5eead4; --accent-tint: rgba(45, 212, 191, 0.16); --focus: #5eead4;
+  --navy: #e8ecf3; --on-navy: #1b2540; --band: #2f3d5f;
+  --area-readings: #7dd3fc; --area-medicines: #a78bfa; --area-visits: #e879f9; --area-team: #a5b4fc; --area-me: #94a3b8;
+  --stable-bg: #052e16; --stable-fg: #4ade80; --caution-bg: #451a03; --caution-fg: #fcd34d;
+  --critical-bg: #450a0a; --critical-fg: #fca5a5; --pending-bg: #222c42; --pending-fg: #a9b2c7;
+  --scrim: rgba(3, 6, 14, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 36px -12px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--sans); font-size: 14px; line-height: 20px; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.mono { font-family: var(--mono); font-weight: 500; letter-spacing: 0.02em; }
+.tnum { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Top bar ── */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px; }
+.topbar-in { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.01em; margin-right: auto; }
+.mark-disc { width: 30px; height: 30px; border-radius: 50%; background: var(--band); display: grid; place-items: center; color: var(--accent); }
+.mark small { font-weight: 500; color: var(--ink-3); font-size: 13px; }
+.search-pill { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 14px; min-width: 220px;
+  border-radius: var(--r-pill); background: var(--surface); border: 1px solid var(--line-strong); color: var(--ink-3); cursor: pointer; }
+.search-pill span { flex: 1; text-align: left; }
+kbd { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--sunken); border-radius: 6px; padding: 1px 6px; }
+
+/* ── Buttons (Tide pills) ── */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px;
+  border-radius: var(--r-pill); border: 1px solid transparent; font-weight: 600; font-size: 14px; line-height: 1; cursor: pointer; white-space: nowrap;
+  transition: scale var(--t-press) var(--ease), background-color var(--t-press) var(--ease), filter var(--t-press) var(--ease); user-select: none; }
+.btn:active { scale: 0.96; }
+.btn svg { flex: none; }
+.btn-s { height: 30px; padding: 0 12px; font-size: 13px; }
+.btn-l { height: 52px; padding: 0 24px; font-size: 16px; }
+.btn-accent { background: var(--accent); color: var(--accent-on); box-shadow: var(--shadow-accent); }
+.btn-accent:hover { background: var(--accent-pressed); }
+.btn-navy { background: var(--navy); color: var(--on-navy); }
+.btn-navy:hover { filter: brightness(1.12); }
+.btn-soft { background: var(--accent-tint); color: var(--accent-text); }
+.btn-outline { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+.btn-outline:hover { background: var(--sunken); }
+.btn-ghost { background: transparent; color: var(--accent-text); padding: 0 10px; }
+.btn-ghost:hover { background: var(--accent-tint); }
+.btn-emergency { background: var(--emergency); color: var(--on-emergency); box-shadow: var(--shadow-emergency); }
+.btn[aria-disabled="true"] { background: var(--sunken); color: var(--ink-3); box-shadow: none; border-color: transparent; cursor: not-allowed; }
+.btn[aria-disabled="true"]:active { scale: 1; }
+.icon-btn { width: 36px; padding: 0; }
+.why { font-size: 13px; color: var(--ink-3); margin-top: 6px; }
+
+/* ── Page frame ── */
+.page { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px 96px; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 68px); align-self: start; background: var(--surface); border-radius: var(--r-sheet);
+  box-shadow: var(--shadow-float); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; }
+.rail a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--r-row); color: var(--ink-2); text-decoration: none; font-weight: 500; }
+.rail a:hover { background: var(--sunken); color: var(--ink); }
+.rail a .dot { width: 6px; height: 6px; border-radius: 50%; background: transparent; margin-left: auto; }
+.rail a.on { color: var(--ink); font-weight: 600; }
+.rail a.on .dot { background: var(--accent); }
+.rail .rail-h { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 4px 12px 8px; }
+main { min-width: 0; display: flex; flex-direction: column; gap: 40px; }
+.hero { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
+.overline { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 8px; }
+.overline i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.hero h1 { font-size: 36px; line-height: 40px; font-weight: 500; letter-spacing: -0.03em; max-width: 22ch; }
+.lede { color: var(--ink-2); font-size: 15px; line-height: 22px; max-width: 68ch; }
+section.sec { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 80px; }
+.sec-head { display: flex; flex-direction: column; gap: 6px; }
+.sec-head h2 { font-size: 24px; line-height: 28px; font-weight: 500; letter-spacing: -0.02em; }
+.lib { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r-pill); padding: 2px 10px; }
+.card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 20px; min-width: 0; }
+.card h3 { font-size: 16px; line-height: 22px; font-weight: 600; }
+.card-sub { color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.demo { margin-top: 16px; display: flex; flex-direction: column; gap: 14px; }
+.note { font-size: 13px; color: var(--ink-2); background: var(--sunken); border-radius: var(--r-row); padding: 10px 12px; display: flex; gap: 8px; }
+.note svg { flex: none; margin-top: 2px; color: var(--ink-3); }
+.demo-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); border: 1px dashed var(--line-strong); border-radius: var(--r-pill); padding: 1px 8px; }
+
+/* ── Decisions ── */
+.decisions { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.decision { background: var(--surface); border-radius: var(--r-tile); box-shadow: var(--shadow-card); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.decision b { font-size: 15px; }
+.decision p { color: var(--ink-2); font-size: 13px; line-height: 19px; }
+.decision .pick { display: flex; gap: 6px; align-items: flex-start; color: var(--ink); font-weight: 600; font-size: 13px; }
+.decision .pick svg { color: var(--accent-text); flex: none; margin-top: 2px; }
+.num { width: 22px; height: 22px; border-radius: 50%; background: var(--band); color: var(--on-band); font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; }
+
+/* ── Tokens ── */
+.swatches { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.sw { border-radius: var(--r-tile); overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+.sw-chip { height: 54px; }
+.sw-b { padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; }
+.sw-b b { font-size: 13px; }
+.sw-b span { font-size: 12px; color: var(--ink-3); }
+.radii { display: flex; flex-wrap: wrap; gap: 12px; }
+.radius { width: 92px; display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); text-align: center; }
+.radius div { width: 72px; height: 56px; background: var(--accent-tint); border: 1.5px solid var(--accent-text); border-top-left-radius: var(--rv); }
+.type-scale { display: flex; flex-direction: column; gap: 4px; }
+.type-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.type-row:last-child { border-bottom: 0; }
+.type-row span:first-child { font-size: 12px; color: var(--ink-3); }
+
+/* ── Fields ── */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label, .field .lbl { font-size: 13px; font-weight: 600; color: var(--ink); }
+.field .hint { font-size: 12px; color: var(--ink-3); }
+.input { height: 40px; border-radius: var(--r-row); border: 1px solid var(--line-strong); background: var(--surface); padding: 0 12px; width: 100%; color: var(--ink);
+  transition: border-color var(--t-press) var(--ease), box-shadow var(--t-press) var(--ease); }
+.input::placeholder { color: var(--ink-3); }
+.input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint); }
+.input-pill { border-radius: var(--r-pill); padding-left: 38px; }
+.with-icon { position: relative; }
+.with-icon > svg { position: absolute; left: 13px; top: 11px; color: var(--ink-3); pointer-events: none; }
+.unit-wrap { display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-row); background: var(--surface); height: 40px; overflow: hidden; }
+.unit-wrap:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint); }
+.unit-wrap input { border: 0; height: 100%; flex: 1; min-width: 0; padding: 0 12px; background: transparent; outline: none; font-variant-numeric: tabular-nums; }
+.unit-wrap span { padding: 0 12px; color: var(--ink-2); font-weight: 600; background: var(--sunken); height: 100%; display: grid; place-items: center; font-size: 13px; }
+
+/* ── Select / combobox / menu / popover ── */
+.anchor { position: relative; }
+.trigger { height: 40px; width: 100%; display: flex; align-items: center; gap: 8px; border-radius: var(--r-row); border: 1px solid var(--line-strong);
+  background: var(--surface); padding: 0 10px 0 12px; cursor: pointer; text-align: left; }
+.trigger span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trigger svg { color: var(--ink-3); transition: rotate var(--t-press) var(--ease); }
+.trigger[aria-expanded="true"] svg { rotate: 180deg; }
+.trigger[aria-expanded="true"] { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint); }
+.pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 100%; background: var(--raised); border-radius: var(--r-md);
+  box-shadow: var(--shadow-float); padding: 6px; transform-origin: top left; border: 1px solid var(--line);
+  opacity: 0; scale: 0.97; translate: 0 -4px; transition: opacity var(--t-press) var(--ease), scale var(--t-press) var(--ease), translate var(--t-press) var(--ease); }
+.pop.open { opacity: 1; scale: 1; translate: 0 0; }
+.pop.right { left: auto; right: 0; transform-origin: top right; }
+.opt { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: var(--r-sm); cursor: pointer; color: var(--ink); }
+.opt[aria-selected="true"]::after, .opt[aria-checked="true"]::after { content: ""; margin-left: auto; width: 16px; height: 16px; flex: none;
+  background: currentColor; -webkit-mask: var(--check) center/16px no-repeat; mask: var(--check) center/16px no-repeat; color: var(--accent-text); }
+.opt.active { background: var(--sunken); }
+.opt .sub { color: var(--ink-3); font-size: 12px; }
+.opt svg { color: var(--ink-3); flex: none; }
+.sep { height: 1px; background: var(--line); margin: 6px 4px; }
+.place-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--area-visits); flex: none; }
+.empty-row { padding: 12px 10px; color: var(--ink-2); font-size: 13px; }
+.picked { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-tint); color: var(--accent-text); border-radius: var(--r-pill); padding: 4px 6px 4px 12px; font-weight: 600; font-size: 13px; }
+.picked button { border: 0; background: transparent; color: inherit; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+
+/* ── Tabs ── */
+.tabs { position: relative; display: inline-flex; background: var(--sunken); border-radius: var(--r-pill); padding: 4px; gap: 2px; max-width: 100%; overflow-x: auto; }
+.tab { position: relative; z-index: 1; height: 32px; padding: 0 14px; border: 0; background: transparent; border-radius: var(--r-pill); font-weight: 600; color: var(--ink-2); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.tab[aria-selected="true"] { color: var(--accent-on); }
+.tab .count { font-size: 12px; color: inherit; opacity: 0.85; }
+.tab-ind { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: var(--r-pill); background: var(--accent); transition: translate var(--t-rise) var(--ease), width var(--t-rise) var(--ease); }
+.tab-panel { margin-top: 14px; color: var(--ink-2); font-size: 13px; }
+
+/* ── Tooltip ── */
+.tip { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 4px; background: var(--band); color: var(--on-band); font-size: 13px; font-weight: 500;
+  padding: 5px 10px; border-radius: var(--r-sm); white-space: nowrap; pointer-events: none; opacity: 0; z-index: 40;
+  transition: opacity var(--t-press) var(--ease), translate var(--t-press) var(--ease); }
+.tip.open { opacity: 1; translate: -50% 0; }
+
+/* ── Pills ── */
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pill svg { width: 13px; height: 13px; }
+.pill-plain { background: var(--sunken); color: var(--ink-2); }
+.pill-caution { background: var(--caution-bg); color: var(--caution-fg); }
+.pill-stable { background: var(--stable-bg); color: var(--stable-fg); }
+.pill-critical { background: var(--critical-bg); color: var(--critical-fg); }
+.pill-place { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+
+/* ── Table ── */
+.table-wrap { overflow-x: auto; margin: 14px -20px -20px; border-top: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 13px; }
+th { text-align: left; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 10px 20px; background: var(--bg); }
+td { padding: 11px 20px; border-top: 1px solid var(--line); vertical-align: middle; }
+tbody tr { transition: background-color var(--t-press) var(--ease); }
+tbody tr:hover { background: var(--bg); }
+
+/* ── Dialogs (EditorDialog) ── */
+.scrim { position: fixed; inset: 0; z-index: 60; background: var(--scrim); display: grid; place-items: center; padding: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  opacity: 0; transition: opacity var(--t-rise) var(--ease); }
+.scrim.open { opacity: 1; }
+.dlg { background: var(--raised); border-radius: var(--r-sheet); box-shadow: var(--shadow-float); width: min(920px, 100%); max-height: calc(100svh - 32px); overflow: auto;
+  display: flex; flex-direction: column; scale: 0.97; transition: scale var(--t-rise) var(--ease); }
+.scrim.open .dlg { scale: 1; }
+.dlg-medium { width: min(640px, 100%); }
+.dlg-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px 12px; }
+.dlg-head h2 { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; flex: 1; }
+.dlg-body { padding: 4px 24px 20px; }
+.dlg-cols { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.sect-n { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 10px; }
+.crit-head { background: var(--critical-bg); color: var(--critical-fg); border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: 18px 24px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; color: var(--ink); cursor: pointer;
+  transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease); }
+.chip[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent-text); color: var(--accent-text); }
+textarea.input { height: 96px; padding: 10px 12px; resize: vertical; font: inherit; }
+
+/* ── Toaster (Sonner behaviour, Tide skin) ── */
+.toaster { position: fixed; z-index: 80; left: 50%; translate: -50% 0; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: min(420px, calc(100vw - 32px)); }
+.toaster ol { list-style: none; margin: 0; padding: 0; position: relative; }
+.toast { position: absolute; left: 0; right: 0; bottom: 0; background: var(--band); color: var(--on-band); border-radius: var(--r-md); box-shadow: var(--shadow-float);
+  overflow: hidden; touch-action: none;
+  transition: transform var(--t-move) var(--ease), opacity var(--t-rise) var(--ease), height var(--t-rise) var(--ease); }
+.toast-in { display: flex; align-items: center; gap: 10px; padding: 12px 8px 12px 16px; font-weight: 600; font-size: 14px; transition: opacity var(--t-press) var(--ease); }
+.toast-in > span { flex: 1; min-width: 0; }
+.toast-in svg.lead { color: var(--band-accent); flex: none; }
+.toast .t-act { border: 0; background: transparent; color: var(--band-accent); font-weight: 700; height: 32px; padding: 0 10px; border-radius: var(--r-pill); cursor: pointer; }
+.toast .t-act:hover { background: rgba(255,255,255,0.08); }
+.toast .t-x { border: 0; background: transparent; color: var(--on-band-2); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; opacity: 0.8; }
+.spin { animation: spin 900ms linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+
+/* ── Phone + drawer (Vaul behaviour) ── */
+.phone-wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.phone { position: relative; width: min(340px, 100%); height: 620px; border-radius: 38px; background: var(--bg); border: 8px solid var(--band); overflow: hidden; flex: none; box-shadow: var(--shadow-float); }
+.phone-scr { height: 100%; overflow: auto; padding: 22px 16px 16px; display: flex; flex-direction: column; gap: 12px; transition: scale var(--t-move) var(--ease), border-radius var(--t-move) var(--ease); transform-origin: top center; }
+.phone h3 { font-size: 26px; line-height: 30px; font-weight: 500; letter-spacing: -0.02em; }
+.visit { background: var(--surface); border-radius: var(--r-phone); box-shadow: var(--shadow-card); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.visit b { font-size: 16px; }
+.visit span { color: var(--ink-2); font-size: 14px; }
+.p-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity var(--t-move) var(--ease); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--raised); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow-float);
+  padding: 8px 18px 22px; transform: translateY(100%); transition: transform var(--t-move) var(--ease); touch-action: none; display: flex; flex-direction: column; gap: 14px; }
+.sheet.dragging, .p-scrim.dragging { transition: none; }
+.handle { width: 44px; height: 5px; border-radius: 3px; background: var(--line-strong); margin: 4px auto 2px; cursor: grab; }
+.sheet h4 { margin: 0; font-size: 18px; font-weight: 600; }
+.sheet .btn { width: 100%; }
+.drag-readout { font-size: 12px; color: var(--ink-3); min-height: 16px; }
+
+/* ── Command menu ── */
+.cmd-scrim { place-items: start center; padding-top: 12vh; }
+.cmd { width: min(600px, 100%); background: var(--raised); border-radius: var(--r-sheet); box-shadow: var(--shadow-float); overflow: hidden; scale: 0.97; transition: scale var(--t-press) var(--ease); display: flex; flex-direction: column; max-height: 70svh; }
+.scrim.open .cmd { scale: 1; }
+.cmd-in { display: flex; align-items: center; gap: 10px; padding: 0 18px; height: 56px; border-bottom: 1px solid var(--line); }
+.cmd-in svg { color: var(--ink-3); flex: none; }
+.cmd-in input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 16px; height: 100%; }
+.cmd-list { overflow: auto; padding: 8px; flex: 1; }
+.cmd-group { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 10px 10px 6px; display: flex; align-items: center; gap: 8px; }
+.cmd-group i { width: 6px; height: 6px; border-radius: 50%; }
+.cmd .opt { min-height: 42px; }
+.cmd .opt .mono { color: var(--ink-3); font-size: 12px; margin-left: auto; }
+.cmd-foot { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 18px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12px; background: var(--bg); }
+.cmd-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.offline-row { display: flex; gap: 10px; align-items: flex-start; margin: 4px 2px 6px; padding: 10px 12px; border-radius: var(--r-row); background: var(--pending-bg); color: var(--pending-fg); font-size: 13px; }
+.sk { height: 14px; border-radius: 7px; background: var(--sunken); margin: 14px 10px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink-2); }
+.switch input { appearance: none; width: 36px; height: 22px; border-radius: 11px; background: var(--line-strong); position: relative; cursor: pointer; transition: background-color var(--t-press) var(--ease); margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: translate var(--t-press) var(--ease); }
+.switch input:checked { background: var(--accent-text); }
+.switch input:checked::after { translate: 14px 0; }
+
+/* ── Numbers (NumberFlow behaviour) ── */
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.kpi { background: var(--bg); border-radius: var(--r-tile); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.kpi .lbl { font-size: 13px; color: var(--ink-2); font-weight: 500; }
+.kpi .val { font-size: 30px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 6px; }
+.kpi .val small { font-size: 13px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
+.kpi.clinical { background: var(--surface); border: 1px solid var(--line-strong); }
+.flow { display: inline-flex; height: 34px; overflow: hidden; }
+.dg { display: inline-block; height: 34px; overflow: hidden; }
+.dg-col { display: flex; flex-direction: column; transition: transform 600ms var(--ease); }
+.dg-col span { height: 34px; line-height: 34px; text-align: center; }
+.sym { display: inline-block; }
+
+/* ── Rules ── */
+.rules { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.rule { background: var(--surface); border-radius: var(--r-tile); box-shadow: var(--shadow-card); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.rule b { font-size: 15px; }
+.rule p { color: var(--ink-2); font-size: 13px; line-height: 19px; }
+.libs { width: 100%; border-collapse: collapse; min-width: 560px; }
+.libs td, .libs th { padding: 10px 14px; }
+.libs th { background: var(--bg); }
+
+/* ── Reduced motion: fades only ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-property: opacity, background-color, border-color, color !important; animation: none !important; }
+  .btn:active { scale: 1; }
+}
+:root.rm *, :root.rm *::before, :root.rm *::after { transition-property: opacity, background-color, border-color, color !important; animation: none !important; }
+:root.rm .btn:active { scale: 1; }
+
+@media (max-width: 1023px) {
+  .page { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: static; flex-direction: row; overflow-x: auto; border-radius: var(--r-tile); padding: 6px; box-shadow: var(--shadow-card); }
+  .rail .rail-h { display: none; }
+  .rail a { white-space: nowrap; }
+  .rail a .dot { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .search-pill { min-width: 0; flex: 1; order: 3; width: 100%; }
+  .hero h1 { font-size: 30px; line-height: 34px; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .card { padding: 16px; }
+  .table-wrap { margin: 14px -16px -16px; }
+  .type-row { grid-template-columns: 84px minmax(0, 1fr); }
+}
+</style>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="mark"><span class="mark-disc"><span data-i="plus"></span></span><span>MedSync Tide <small>on libraries · prototype</small></span></div>
+    <button class="search-pill" id="openCmd" type="button" aria-label="Search patients, medicines, places and actions"><span data-i="search"></span><span>Search</span><kbd id="kbdHint">⌘K</kbd></button>
+    <label class="switch" title="Simulate prefers-reduced-motion"><input type="checkbox" id="rmToggle"> Reduce motion</label>
+    <button class="btn btn-outline icon-btn" id="themeBtn" type="button" aria-label="Switch to dark theme"><span data-i="moon"></span></button>
+    <button class="btn btn-emergency" id="emBtn" type="button"><span data-i="siren"></span>Emergency</button>
+  </div>
+</header>
+
+<div class="page">
+  <nav class="rail" aria-label="Sections">
+    <div class="rail-h">Tide upgrade</div>
+    <a href="#decisions">Rulings<span class="dot"></span></a>
+    <a href="#tokens">Tokens<span class="dot"></span></a>
+    <a href="#foundations">Foundations<span class="dot"></span></a>
+    <a href="#toasts">Toasts<span class="dot"></span></a>
+    <a href="#drawers">Drawers<span class="dot"></span></a>
+    <a href="#command">Command menu<span class="dot"></span></a>
+    <a href="#numbers">Numbers<span class="dot"></span></a>
+    <a href="#rules">Rulebook<span class="dot"></span></a>
+  </nav>
+
+  <main>
+    <div class="hero">
+      <div class="overline"><i style="background:var(--area-me)"></i>Design system · Phase 0 prototype</div>
+      <h1>Tide, rebuilt on proven libraries</h1>
+      <p class="lede">Base UI for behaviour, Sonner for toasts, Vaul for phone sheets, a ⌘K menu and NumberFlow for counts, all reskinned to Tide. Every control here works by keyboard. The library behaviour is reproduced in plain script so you can try it before anything is installed. Rows marked <span class="demo-tag">Example</span> are sample data, not patients.</p>
+    </div>
+
+    <!-- Rulings -->
+    <section class="sec" id="decisions">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-me)"></i>Before Phase 1</div>
+        <h2>Five rulings the brief needs from you</h2>
+        <p class="lede">The brief conflicts with signed ADRs in these places. Each shows the recommendation the prototype already follows.</p>
+      </div>
+      <div class="decisions">
+        <div class="decision"><div class="row"><span class="num">1</span><b>Vaul drawers</b></div><p>ADR 0161 says no side sheets or drawers; ADR 0341 allows bottom sheets on the patient phone.</p><div class="pick"><span data-i="check"></span>Vaul at phone width only. Desks keep the centred EditorDialog.</div></div>
+        <div class="decision"><div class="row"><span class="num">2</span><b>cmdk</b></div><p>The ⌘K bar is already Base UI Combobox + Dialog, used by admin and hospital-admin.</p><div class="pick"><span data-i="check"></span>Keep Base UI, reskin, add patients, medicines and places. No cmdk.</div></div>
+        <div class="decision"><div class="row"><span class="num">3</span><b>Resus toast</b></div><p>The resus desk toast is "no library" by its signed build spec (10 s, Undo and Edit).</p><div class="pick"><span data-i="check"></span>Leave resus alone. Sonner everywhere else.</div></div>
+        <div class="decision"><div class="row"><span class="num">4</span><b>Mono numbers</b></div><p>Tide uses Geist Mono for identifiers only. The brief asks for mono doses and vitals.</p><div class="pick"><span data-i="check"></span>Mono for MRNs and codes. Doses and vitals stay Figtree, tabular.</div></div>
+        <div class="decision"><div class="row"><span class="num">5</span><b>317 native selects</b></div><p>Spread across 142 files, including clinical forms.</p><div class="pick"><span data-i="check"></span>Ship the Tide Select, then migrate workspace by workspace behind a ratchet.</div></div>
+      </div>
+    </section>
+
+    <!-- Tokens -->
+    <section class="sec" id="tokens">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-me)"></i>Tokens · one map for shadcn</div>
+        <h2>The three things that carry the personality</h2>
+        <p class="lede">These replace shadcn's stock radius, greys and font in one theme block. Switch to dark to see Tide Navy.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Colour: one action, the rest hold</h3>
+          <p class="card-sub">Lagoon acts. Navy holds. Red is a safety property.</p>
+          <div class="swatches demo">
+            <div class="sw"><div class="sw-chip" style="background:var(--accent)"></div><div class="sw-b"><b>accent · lagoon</b><span>--primary</span></div></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--ink)"></div><div class="sw-b"><b>ink · navy</b><span>--foreground</span></div></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--ink-2)"></div><div class="sw-b"><b>ink-2</b><span>--muted-foreground</span></div></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--bg);border-bottom:1px solid var(--line)"></div><div class="sw-b"><b>ground</b><span>--background</span></div></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--sunken)"></div><div class="sw-b"><b>sunken</b><span>--muted</span></div></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--line-strong)"></div><div class="sw-b"><b>line-strong</b><span>--input · --border</span></div></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--accent-tint)"></div><div class="sw-b"><b>accent-tint</b><span>--accent</span></div></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--emergency)"></div><div class="sw-b"><b>emergency</b><span>--destructive, Help only</span></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Radius and type</h3>
+          <p class="card-sub">Desk density. The phone takes 22px cards and 52px pills.</p>
+          <div class="demo">
+            <div class="radii">
+              <div class="radius"><div style="--rv:10px"></div>10 · tags</div>
+              <div class="radius"><div style="--rv:12px"></div>12 · rows, fields</div>
+              <div class="radius"><div style="--rv:14px"></div>14 · menus, toasts</div>
+              <div class="radius"><div style="--rv:18px"></div>18 · desk cards</div>
+              <div class="radius"><div style="--rv:28px"></div>28 · dialogs, sheets</div>
+              <div class="radius"><div style="--rv:999px"></div>pill · buttons, chips</div>
+            </div>
+            <div class="type-scale">
+              <div class="type-row"><span>Page title 24</span><span style="font-size:24px;line-height:28px;font-weight:500;letter-spacing:-0.02em">Ward 4 · Medical</span></div>
+              <div class="type-row"><span>Heading 18</span><span style="font-size:18px;font-weight:600">Waiting for review</span></div>
+              <div class="type-row"><span>Body 14</span><span>Arrived 08:42, seen at triage 08:51.</span></div>
+              <div class="type-row"><span>Identifier · mono</span><span class="mono">MRN MS-004-218</span></div>
+              <div class="type-row"><span>Reading · tabular</span><span class="tnum" style="font-size:24px;font-weight:600">138/86 <small style="font-size:13px;color:var(--ink-3);font-weight:500">mmHg</small></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Foundations -->
+    <section class="sec" id="foundations">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-readings)"></i>Foundations · shadcn on Base UI</div>
+        <h2>Buttons, fields, pickers, tabs, menus, dialogs</h2>
+        <p class="lede">Same props as today; only the skin changes. Tab through them: every one shows the 2px focus ring.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>Button</h3><p class="card-sub">One lagoon fill per region. A disabled button always says why.</p>
+          <div class="demo">
+            <div class="row">
+              <button class="btn btn-accent" type="button" data-toast="Visit started">Start visit</button>
+              <button class="btn btn-navy" type="button" data-toast="Sent to the queue">Send to queue</button>
+              <button class="btn btn-soft" type="button" data-toast="Draft kept">Keep draft</button>
+              <button class="btn btn-outline" type="button" data-toast="Copied">Copy</button>
+              <button class="btn btn-ghost" type="button" data-toast="Changed">Change</button>
+            </div>
+            <div class="row">
+              <button class="btn btn-accent btn-s" type="button" data-toast="Added"><span data-i="plus"></span>Add</button>
+              <button class="btn btn-outline btn-s" type="button" data-toast="Filtered"><span data-i="filter"></span>Filter</button>
+              <div class="anchor" id="tipAnchor">
+                <button class="btn btn-outline icon-btn btn-s" style="width:30px" type="button" aria-label="Copy MRN" aria-describedby="tip1" id="tipBtn"><span data-i="copy"></span></button>
+                <div class="tip" role="tooltip" id="tip1">Copy MRN</div>
+              </div>
+            </div>
+            <div>
+              <button class="btn btn-accent" type="button" aria-disabled="true" aria-describedby="why1">Discharge</button>
+              <p class="why" id="why1">Needs the discharge summary signed first.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Input</h3><p class="card-sub">Pill search, fields at 12px, numbers with a locked unit.</p>
+          <div class="demo">
+            <div class="field with-icon"><label for="f-search" class="sr">Search the queue</label><span data-i="search"></span><input id="f-search" class="input input-pill" placeholder="Search the queue by name or MRN"></div>
+            <div class="field"><label for="f-name">Next of kin</label><input id="f-name" class="input" placeholder="Full name"></div>
+            <div class="field"><label for="f-temp">Temperature</label><div class="unit-wrap"><input id="f-temp" inputmode="decimal" placeholder="0.0" aria-describedby="f-temp-u"><span id="f-temp-u">°C</span></div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Select and combobox</h3><p class="card-sub">Pick by name. Arrow keys, Home, End, type to jump.</p>
+          <div class="demo">
+            <div class="field">
+              <span class="lbl" id="sel-lbl">Admit to</span>
+              <div class="anchor">
+                <button class="trigger" type="button" id="selBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="sel-lbl selBtn"><span class="place-dot"></span><span id="selVal">Ward 4 · Medical</span><span data-i="chev"></span></button>
+                <div class="pop" id="selPop" role="listbox" tabindex="-1" aria-labelledby="sel-lbl" hidden></div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="cbInput" id="cb-lbl">Medicine</label>
+              <div class="anchor with-icon">
+                <span data-i="search"></span>
+                <input id="cbInput" class="input input-pill" role="combobox" aria-expanded="false" aria-controls="cbPop" aria-autocomplete="list" autocomplete="off" placeholder="Type a generic name">
+                <div class="pop" id="cbPop" role="listbox" aria-labelledby="cb-lbl" hidden></div>
+              </div>
+              <div id="cbPicked" class="row"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Tabs</h3><p class="card-sub">Segments on a sunken track; the selected one is lagoon. Counts stay in ink.</p>
+          <div class="demo">
+            <div class="tabs" role="tablist" aria-label="Queue" id="tabs">
+              <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
+              <button class="tab" role="tab" id="t1" aria-selected="true" aria-controls="p1">Waiting <span class="count tnum">12</span></button>
+              <button class="tab" role="tab" id="t2" aria-selected="false" aria-controls="p2" tabindex="-1">With doctor <span class="count tnum">5</span></button>
+              <button class="tab" role="tab" id="t3" aria-selected="false" aria-controls="p3" tabindex="-1">Done today <span class="count tnum">31</span></button>
+            </div>
+            <div class="tab-panel" role="tabpanel" id="p1" aria-labelledby="t1">Patients who have been triaged and are waiting to be called.</div>
+            <div class="tab-panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>Patients currently in a consultation room.</div>
+            <div class="tab-panel" role="tabpanel" id="p3" aria-labelledby="t3" hidden>Visits closed since 00:00.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Dropdown menu and popover</h3><p class="card-sub">Menus return focus to their button. Plum marks a place, never a button.</p>
+          <div class="demo">
+            <div class="row">
+              <div class="anchor">
+                <button class="btn btn-outline" type="button" id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="menuPop">More<span data-i="chev"></span></button>
+                <div class="pop" id="menuPop" role="menu" aria-labelledby="menuBtn" hidden style="width:240px">
+                  <div class="opt" role="menuitem" tabindex="-1"><span data-i="printer"></span>Print wristband</div>
+                  <div class="opt" role="menuitem" tabindex="-1"><span data-i="move"></span>Move to another ward</div>
+                  <div class="opt" role="menuitem" tabindex="-1"><span data-i="merge"></span>Merge duplicate record</div>
+                  <div class="sep" role="separator"></div>
+                  <div class="opt" role="menuitem" tabindex="-1"><span data-i="x"></span>Close the visit</div>
+                </div>
+              </div>
+              <div class="anchor">
+                <button class="pill pill-place" style="height:36px;padding:0 14px;cursor:pointer;font-size:13px" type="button" id="popBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="popPop"><span class="place-dot"></span>Ward 4 · Medical</button>
+                <div class="pop" id="popPop" role="dialog" aria-label="Ward 4 details" hidden style="width:260px;padding:14px">
+                  <div class="stack" style="gap:8px">
+                    <div class="overline"><i style="background:var(--area-visits)"></i>Place</div>
+                    <b style="font-size:15px">Ward 4 · Medical</b>
+                    <p style="color:var(--ink-2);font-size:13px">Beds and the nurse in charge come from the ward board when wired.</p>
+                    <button class="btn btn-outline btn-s" type="button" data-toast="Opening the ward board">Open ward board</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Dialog</h3><p class="card-sub">Centred and landscape (EditorDialog). Focus is trapped and comes back.</p>
+          <div class="demo">
+            <div class="row">
+              <button class="btn btn-accent" type="button" data-open="dlgEdit">Edit visit</button>
+              <button class="btn btn-outline" type="button" data-open="dlgCrit"><span data-i="octagon"></span>Simulate a critical result</button>
+            </div>
+            <div class="note"><span data-i="info"></span><span>A critical result is never a toast. It is a blocking dialog you acknowledge, in the CSO-owned critical colours with the word "Critical".</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><div><h3>Table</h3><p class="card-sub">13px cells, dates as 19 NOV 2026, identifiers in mono. Wide tables scroll inside the card.</p></div><span class="demo-tag">Example rows</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>MRN</th><th>Patient</th><th>Arrived</th><th>Place</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead>
+            <tbody>
+              <tr><td class="mono">MS-004-218</td><td>Example patient A · F, 34</td><td class="tnum">19 NOV 2026 · 08:42</td><td><span class="row" style="gap:6px"><span class="place-dot"></span>Ward 4</span></td><td><span class="pill pill-plain">Waiting</span></td><td><button class="btn btn-ghost btn-s" type="button" data-toast="Called to room 2">Call</button></td></tr>
+              <tr><td class="mono">MS-004-219</td><td>Example patient B · M, 61</td><td class="tnum">19 NOV 2026 · 08:55</td><td><span class="row" style="gap:6px"><span class="place-dot"></span>Emergency unit</span></td><td><span class="pill pill-plain"><span data-i="check"></span>With doctor</span></td><td><button class="btn btn-ghost btn-s" type="button" data-toast="Opened the record">Open</button></td></tr>
+              <tr><td class="mono">MS-004-224</td><td>Example patient C · F, 8</td><td class="tnum">19 NOV 2026 · 09:10</td><td><span class="row" style="gap:6px"><span class="place-dot"></span>Paediatrics</span></td><td><span class="pill pill-caution"><span data-i="clock"></span>Overdue review</span></td><td><button class="btn btn-ghost btn-s" type="button" data-toast="Opened the record">Open</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toasts -->
+    <section class="sec" id="toasts">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-team)"></i>Specialist · Sonner</div>
+        <h2>Toasts that stack and wait for you</h2>
+        <p class="lede">One toaster at the foot of the screen, clear of a dialog's buttons. Press a few to stack them, hover or focus to fan them out (the timer pauses), swipe one down to dismiss. Alt+T jumps to them. Toasts are grey and navy only: never red, amber or green.</p>
+      </div>
+      <div class="card">
+        <div class="row">
+          <button class="btn btn-outline" type="button" id="tSaved">Saved</button>
+          <button class="btn btn-outline" type="button" id="tUndo">Removed, with Undo</button>
+          <button class="btn btn-outline" type="button" id="tPromise">Send to pharmacy</button>
+          <button class="btn btn-outline" type="button" id="tBurst">Stack three</button>
+          <span class="lib">sonner ≈ 9 kB gz · one &lt;Toaster/&gt; per shell</span>
+        </div>
+        <div class="demo"><div class="note"><span data-i="info"></span><span>Replaces the hand-built <code>Toast</code> in <code>components/tide/controls.tsx</code>, <code>LandingToast</code> and about 16 <code>setToast</code> callers. The resus desk keeps its own (ruling 3).</span></div></div>
+      </div>
+    </section>
+
+    <!-- Drawers -->
+    <section class="sec" id="drawers">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-visits)"></i>Specialist · Vaul</div>
+        <h2>A bottom sheet on the phone, a dialog on the desk</h2>
+        <p class="lede">Open Filters and drag the sheet by its handle. Flick it down to close, or let go above the line to snap back. Switch to Desk to see the same content in the centred dialog the desk uses instead.</p>
+      </div>
+      <div class="card">
+        <div class="phone-wrap">
+          <div class="phone" id="phone">
+            <div class="phone-scr" id="phoneScr">
+              <div class="row" style="justify-content:space-between"><div class="overline"><i style="background:var(--area-visits)"></i>Visits</div><span class="demo-tag">Example</span></div>
+              <h3>Your visits</h3>
+              <button class="btn btn-outline" type="button" id="filtersBtn" style="align-self:flex-start;height:44px"><span data-i="filter"></span>Filters</button>
+              <div class="visit"><b>Diabetes review</b><span>Thu 20 Nov · 10:30 · Outpatients</span></div>
+              <div class="visit"><b>Eye clinic</b><span>Tue 25 Nov · 09:00 · Eye clinic</span></div>
+              <div class="visit"><b>Blood test</b><span>Mon 1 Dec · 08:00 · Laboratory</span></div>
+            </div>
+            <div class="p-scrim" id="pScrim" hidden></div>
+            <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+              <div class="handle" aria-hidden="true"></div>
+              <h4 id="sheetTitle">Filter visits</h4>
+              <div class="stack" style="gap:8px"><span class="lbl" style="font-weight:600">When</span>
+                <div class="chips"><button class="chip" type="button" aria-pressed="true">Upcoming</button><button class="chip" type="button" aria-pressed="false">Past</button></div></div>
+              <div class="stack" style="gap:8px"><span class="lbl" style="font-weight:600">Clinic</span>
+                <div class="chips"><button class="chip" type="button" aria-pressed="false">Outpatients</button><button class="chip" type="button" aria-pressed="false">Eye clinic</button><button class="chip" type="button" aria-pressed="false">Laboratory</button></div></div>
+              <button class="btn btn-navy btn-l" type="button" id="sheetApply">Show 3 visits</button>
+            </div>
+          </div>
+          <div class="stack" style="flex:1;min-width:240px">
+            <div class="field"><span class="lbl">Open Filters as</span>
+              <div class="tabs" role="radiogroup" aria-label="Open Filters as" id="modeTabs" style="align-self:flex-start">
+                <span class="tab-ind" id="modeInd" aria-hidden="true"></span>
+                <button class="tab" role="radio" aria-checked="true" aria-selected="true" data-mode="phone" type="button">Phone · Vaul</button>
+                <button class="tab" role="radio" aria-checked="false" aria-selected="false" data-mode="desk" type="button" tabindex="-1">Desk · EditorDialog</button>
+              </div>
+            </div>
+            <p class="drag-readout" id="dragReadout" aria-live="polite"></p>
+            <div class="note"><span data-i="info"></span><span>Vaul's README marks it unmaintained and it brings a Radix dialog into a Base UI app. If you prefer, the same gesture can sit on Base UI's dialog. The emergency sheet keeps no flick-to-close.</span></div>
+            <span class="lib">vaul ≈ 6 kB + Radix dialog ≈ 12 kB · lazy, phone only</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Command -->
+    <section class="sec" id="command">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-readings)"></i>Command menu · ⌘K</div>
+        <h2>Find a patient, a medicine, a place or an action</h2>
+        <p class="lede">Press <kbd id="kbdHint2">⌘K</kbd> anywhere, or the search pill. The index loads on first open, not with the page. Offline, patient search says so and places and actions still work.</p>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div class="row"><button class="btn btn-accent" type="button" id="openCmd2"><span data-i="search"></span>Open the menu</button>
+          <label class="switch"><input type="checkbox" id="offlineToggle"> Simulate offline</label></div>
+          <span class="lib">Base UI Combobox + Dialog · 0 kB new (cmdk ≈ 5 kB if ruled)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Numbers -->
+    <section class="sec" id="numbers">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-medicines)"></i>Specialist · NumberFlow</div>
+        <h2>Counts move; clinical numbers never do</h2>
+        <p class="lede">Aggregate counts roll to their new value so a change is noticed. A dose, a vital, a lab value or a prescription price renders at once. A number caught mid-roll could be misread.</p>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><h3>Today at the desk</h3><span class="demo-tag">Example</span></div>
+        <div class="kpis demo">
+          <div class="kpi"><span class="lbl">Waiting at triage</span><span class="val"><span class="flow" id="n1" data-v="12"></span><small>patients</small></span><button class="btn btn-outline btn-s" type="button" id="b1" style="align-self:flex-start">Call next patient</button></div>
+          <div class="kpi"><span class="lbl">Beds free · Ward 4</span><span class="val"><span class="flow" id="n2" data-v="7"></span><small>of 32</small></span><button class="btn btn-outline btn-s" type="button" id="b2" style="align-self:flex-start">Admit one</button></div>
+          <div class="kpi"><span class="lbl">Amoxicillin 500 mg on hand</span><span class="val"><span class="flow" id="n3" data-v="1240"></span><small>capsules</small></span><button class="btn btn-outline btn-s" type="button" id="b3" style="align-self:flex-start">Receive 480</button></div>
+          <div class="kpi clinical"><span class="lbl">Blood pressure · clinical</span><span class="val tnum" id="bp">138/86<small>mmHg</small></span><button class="btn btn-outline btn-s" type="button" id="b4" style="align-self:flex-start">New reading</button></div>
+        </div>
+        <div class="demo"><div class="note"><span data-i="info"></span><span>The blood-pressure tile changes instantly by rule. With reduced motion on, the counts swap without rolling. <span class="lib">@number-flow/react ≈ 6 kB · lazy on dashboards</span></span></div></div>
+      </div>
+    </section>
+
+    <!-- Rules -->
+    <section class="sec" id="rules">
+      <div class="sec-head">
+        <div class="overline"><i style="background:var(--area-me)"></i>TIDE.md · the rulebook</div>
+        <h2>Which library for which job</h2>
+      </div>
+      <div class="card">
+        <div class="table-wrap" style="margin:0;border-top:0">
+          <table class="libs">
+            <thead><tr><th>Need</th><th>Use</th><th>Where it lives</th></tr></thead>
+            <tbody>
+              <tr><td>Button, input, select, combobox, dialog, menu, tabs, popover, tooltip</td><td>shadcn on Base UI, reskinned</td><td><code>components/ui/*</code></td></tr>
+              <tr><td>Toast</td><td>Sonner</td><td>One <code>&lt;Toaster/&gt;</code> per shell</td></tr>
+              <tr><td>Phone bottom sheet</td><td>Vaul (if ruled), phone width only</td><td><code>components/ui/drawer.tsx</code></td></tr>
+              <tr><td>⌘K search</td><td>Base UI Combobox + Dialog</td><td><code>components/medsync/command-bar.tsx</code></td></tr>
+              <tr><td>Changing aggregate count</td><td>NumberFlow</td><td><code>components/ui/count.tsx</code></td></tr>
+              <tr><td>Critical result, drug interaction</td><td>Blocking dialog or inline banner, never a toast</td><td><code>critical-live.tsx</code>, <code>caution-notice.tsx</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="rules">
+        <div class="rule"><b>NumberFlow is for counts</b><p>Queue, beds, stock on hand, dashboard totals. Never a dose, a vital, a lab value or a price on a prescription.</p></div>
+        <div class="rule"><b>One standout per page</b><p>At most one animated or interactive showpiece, on marketing pages only. The clinical app has none: no beams, particles or 3D cards.</p></div>
+        <div class="rule"><b>No side borders</b><p>No coloured left-edge bars on cards, rows, toasts or alerts. Strip them from anything imported. State is a pill with an icon and a word.</p></div>
+        <div class="rule"><b>Add a component in Tide</b><p>Run the shadcn CLI so the code lands in <code>components/ui</code>, then swap radius, colour and type to Tide tokens. Never wrap a package you can't edit.</p></div>
+        <div class="rule"><b>Motion with a reason</b><p>150 ms presses, 250 ms rises, 400 ms moves, one ease. Reduced motion fades only.</p></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Edit visit dialog -->
+<div class="scrim" id="dlgEdit" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgEditT">
+    <div class="dlg-head"><h2 id="dlgEditT">Edit visit</h2><button class="btn btn-outline icon-btn" type="button" data-close aria-label="Close"><span data-i="x"></span></button></div>
+    <div class="dlg-body">
+      <div class="dlg-cols">
+        <div><div class="sect-n"><span class="num">1</span>Visit</div>
+          <div class="stack">
+            <div class="field"><label for="d-reason">Reason for visit</label><input id="d-reason" class="input" value="Review of blood sugar" data-autofocus></div>
+            <div class="field"><span class="lbl">Seen by</span><div class="chips"><button class="chip" type="button" aria-pressed="true">Doctor</button><button class="chip" type="button" aria-pressed="false">Clinical officer</button><button class="chip" type="button" aria-pressed="false">Nurse</button></div></div>
+          </div></div>
+        <div><div class="sect-n"><span class="num">2</span>Notes</div>
+          <div class="field"><label for="d-notes">Note for the next clinician</label><textarea id="d-notes" class="input" placeholder="Optional"></textarea></div></div>
+      </div>
+    </div>
+    <div class="dlg-foot"><button class="btn btn-outline" type="button" data-close>Cancel</button><button class="btn btn-accent" type="button" id="dlgSave">Save changes</button></div>
+  </div>
+</div>
+
+<!-- Critical alert -->
+<div class="scrim" id="dlgCrit" hidden data-blocking>
+  <div class="dlg dlg-medium" role="alertdialog" aria-modal="true" aria-labelledby="critT" aria-describedby="critD">
+    <div class="crit-head"><span data-i="octagon"></span><span id="critT">Critical result</span></div>
+    <div class="dlg-body" style="padding-top:18px">
+      <div class="stack">
+        <div class="row" style="justify-content:space-between"><b style="font-size:16px">Example patient B · <span class="mono">MS-004-219</span></b><span class="demo-tag">Example</span></div>
+        <p id="critD" style="color:var(--ink-2)">Potassium. The value and unit show here in full, exactly as the lab released them, and never animate. This dialog stays until someone acknowledges it; Escape does not close it.</p>
+      </div>
+    </div>
+    <div class="dlg-foot"><button class="btn btn-navy" type="button" data-close data-autofocus>Acknowledge and open the result</button></div>
+  </div>
+</div>
+
+<!-- Command menu -->
+<div class="scrim cmd-scrim" id="cmd" hidden>
+  <div class="cmd" role="dialog" aria-modal="true" aria-label="Search MedSync">
+    <div class="cmd-in"><span data-i="search"></span>
+      <input id="cmdInput" role="combobox" aria-expanded="true" aria-controls="cmdList" aria-autocomplete="list" autocomplete="off" placeholder="Search patients, medicines, places, actions" data-autofocus>
+      <kbd>esc</kbd></div>
+    <div class="cmd-list" id="cmdList" role="listbox" aria-label="Results"></div>
+    <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></div>
+  </div>
+</div>
+
+<!-- Desk version of the filters -->
+<div class="scrim" id="dlgFilters" hidden>
+  <div class="dlg dlg-medium" role="dialog" aria-modal="true" aria-labelledby="dfT">
+    <div class="dlg-head"><h2 id="dfT">Filter visits</h2><button class="btn btn-outline icon-btn" type="button" data-close aria-label="Close"><span data-i="x"></span></button></div>
+    <div class="dlg-body"><div class="dlg-cols">
+      <div class="field"><span class="lbl">When</span><div class="chips"><button class="chip" type="button" aria-pressed="true" data-autofocus>Upcoming</button><button class="chip" type="button" aria-pressed="false">Past</button></div></div>
+      <div class="field"><span class="lbl">Clinic</span><div class="chips"><button class="chip" type="button" aria-pressed="false">Outpatients</button><button class="chip" type="button" aria-pressed="false">Eye clinic</button><button class="chip" type="button" aria-pressed="false">Laboratory</button></div></div>
+    </div></div>
+    <div class="dlg-foot"><button class="btn btn-outline" type="button" data-close>Cancel</button><button class="btn btn-accent" type="button" data-close data-toast="Showing 3 visits">Show 3 visits</button></div>
+  </div>
+</div>
+
+<section class="toaster" aria-label="Notifications (Alt+T)" tabindex="-1" id="toaster"><ol id="toastList" aria-live="polite" aria-relevant="additions text"></ol></section>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduced = () => root.classList.contains('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? Math.min(ms, 150) : ms));
+
+  /* Icons (Lucide outlines, 1.75 stroke) */
+  const P = {
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>',
+    plus: '<path d="M5 12h14M12 5v14"/>',
+    filter: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    octagon: '<path d="M12 16h.01M12 8v4"/><path d="M15.31 2a2 2 0 0 1 1.42.59l4.68 4.68A2 2 0 0 1 22 8.69v6.62a2 2 0 0 1-.59 1.42l-4.68 4.68a2 2 0 0 1-1.42.59H8.69a2 2 0 0 1-1.42-.59l-4.68-4.68A2 2 0 0 1 2 15.31V8.69a2 2 0 0 1 .59-1.42l4.68-4.68A2 2 0 0 1 8.69 2z"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    siren: '<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M18.5 4.5 18 5M2 12h1M12 2v1M4.93 4.93l.7.7M12 12v6"/>',
+    printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+    move: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    merge: '<path d="m8 6 4-4 4 4M12 2v10.3a4 4 0 0 1-1.17 2.87L4 22M20 22l-5-5"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+    pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+    pin: '<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+    zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    wifiOff: '<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2-1.52M2 8.82a15 15 0 0 1 4.18-2.64M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>',
+    loader: '<path d="M21 12a9 9 0 1 1-6.22-8.56"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  };
+  const icon = (n, s = 18, cls = '') => `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
+  $$('[data-i]').forEach((el) => { el.outerHTML = icon(el.dataset.i, el.closest('.pill') ? 13 : 18); });
+  root.style.setProperty('--check', `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>')}")`);
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  if (!isMac) { $('#kbdHint').textContent = 'Ctrl K'; $('#kbdHint2').textContent = 'Ctrl K'; }
+
+  /* Theme + reduced motion */
+  const themeBtn = $('#themeBtn');
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const syncTheme = () => { const d = isDark(); themeBtn.innerHTML = icon(d ? 'sun' : 'moon'); themeBtn.setAttribute('aria-label', d ? 'Switch to light theme' : 'Switch to dark theme'); };
+  themeBtn.addEventListener('click', () => { root.dataset.theme = isDark() ? 'light' : 'dark'; syncTheme(); });
+  syncTheme();
+  const rmToggle = $('#rmToggle');
+  rmToggle.checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (rmToggle.checked) root.classList.add('rm');
+  rmToggle.addEventListener('change', () => root.classList.toggle('rm', rmToggle.checked));
+
+  /* ── Toaster: Sonner behaviour ── */
+  const list = $('#toastList'); const toasterEl = $('#toaster');
+  let toasts = []; let expanded = false; let paused = false; let tid = 0;
+  const GAP = 10;
+  function layout() {
+    const nat = toasts.map((t) => t.inner.offsetHeight);
+    const front = nat[0] || 0;
+    let acc = 0;
+    toasts.forEach((t, i) => {
+      const li = t.el; li.style.zIndex = String(100 - i);
+      if (expanded) {
+        li.style.height = nat[i] + 'px';
+        li.style.transform = `translateY(${-acc}px)`;
+        acc += nat[i] + GAP;
+        t.inner.style.opacity = '1';
+      } else {
+        li.style.height = (i === 0 ? front : front) + 'px';
+        li.style.transform = reduced() ? 'none' : `translateY(${-i * 12}px) scale(${1 - i * 0.05})`;
+        t.inner.style.opacity = i === 0 ? '1' : '0';
+      }
+      li.style.opacity = i < 3 ? '1' : '0';
+      li.inert = !expanded && i > 0;
+    });
+    list.style.height = (expanded ? Math.max(acc - GAP, 0) : front + Math.min(toasts.length - 1, 2) * 12) + 'px';
+  }
+  function startTimer(t) {
+    if (t.loading) return;
+    clearTimeout(t.timer);
+    if (paused) return;
+    t.started = Date.now();
+    t.timer = setTimeout(() => dismiss(t), t.remaining);
+  }
+  function pauseAll() { if (paused) return; paused = true; toasts.forEach((t) => { if (t.started && !t.loading) { clearTimeout(t.timer); t.remaining -= Date.now() - t.started; t.started = 0; } }); }
+  function resumeAll() { if (!paused) return; paused = false; toasts.forEach(startTimer); }
+  function dismiss(t) {
+    if (!toasts.includes(t)) return;
+    clearTimeout(t.timer);
+    toasts = toasts.filter((x) => x !== t);
+    t.el.style.opacity = '0';
+    t.el.style.transform = reduced() ? 'none' : `translateY(${(t.dy || 0) + 24}px)`;
+    setTimeout(() => t.el.remove(), 260);
+    if (!toasts.length) { expanded = false; paused = false; }
+    layout();
+  }
+  function render(t) {
+    t.inner.innerHTML = `${t.loading ? icon('loader', 18, 'lead spin') : (t.icon ? icon(t.icon, 18, 'lead') : '')}<span>${t.msg}</span>${t.action ? `<button class="t-act" type="button">${t.action.label}</button>` : ''}<button class="t-x" type="button" aria-label="Dismiss">${icon('x', 16)}</button>`;
+    const act = t.inner.querySelector('.t-act');
+    if (act) act.addEventListener('click', () => { t.action.onClick(); dismiss(t); });
+    t.inner.querySelector('.t-x').addEventListener('click', () => dismiss(t));
+  }
+  function toast(msg, opts = {}) {
+    const li = document.createElement('li'); li.className = 'toast'; li.tabIndex = 0;
+    const inner = document.createElement('div'); inner.className = 'toast-in'; li.appendChild(inner);
+    const t = { id: ++tid, msg, el: li, inner, action: opts.action, icon: opts.icon || 'check', loading: !!opts.loading, remaining: opts.duration || 4000 };
+    render(t);
+    li.style.opacity = '0'; li.style.transform = reduced() ? 'none' : 'translateY(24px)';
+    list.appendChild(li); toasts.unshift(t);
+    li.getBoundingClientRect();
+    requestAnimationFrame(() => layout());
+    swipe(t);
+    startTimer(t);
+    return t;
+  }
+  toast.update = (t, msg, opts = {}) => { t.msg = msg; t.loading = false; t.icon = opts.icon || 'check'; t.remaining = 4000; render(t); layout(); startTimer(t); };
+  function swipe(t) {
+    let y0 = null;
+    t.el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; y0 = e.clientY; t.el.setPointerCapture(e.pointerId); t.el.style.transition = 'none'; });
+    t.el.addEventListener('pointermove', (e) => { if (y0 === null) return; t.dy = Math.max(0, e.clientY - y0); const i = toasts.indexOf(t); const base = expanded ? toasts.slice(0, i).reduce((a, x) => a + x.inner.offsetHeight + GAP, 0) : 0; t.el.style.transform = `translateY(${t.dy - base}px)`; t.el.style.opacity = String(Math.max(0.2, 1 - t.dy / 120)); });
+    const end = () => { if (y0 === null) return; y0 = null; t.el.style.transition = ''; if ((t.dy || 0) > 45) dismiss(t); else { t.dy = 0; layout(); } };
+    t.el.addEventListener('pointerup', end); t.el.addEventListener('pointercancel', end);
+  }
+  const setExpanded = (v) => { if (expanded === v) return; expanded = v; v ? pauseAll() : resumeAll(); layout(); };
+  toasterEl.addEventListener('mouseenter', () => setExpanded(true));
+  toasterEl.addEventListener('mouseleave', () => { if (!toasterEl.contains(document.activeElement)) setExpanded(false); });
+  toasterEl.addEventListener('focusin', () => setExpanded(true));
+  toasterEl.addEventListener('focusout', (e) => { if (!toasterEl.contains(e.relatedTarget) && !toasterEl.matches(':hover')) setExpanded(false); });
+  document.addEventListener('visibilitychange', () => document.hidden ? pauseAll() : (!expanded && resumeAll()));
+  document.addEventListener('keydown', (e) => { if (e.altKey && (e.code === 'KeyT')) { e.preventDefault(); const f = toasts[0]; if (f) f.el.focus(); } });
+
+  $$('[data-toast]').forEach((b) => b.addEventListener('click', () => toast(b.dataset.toast)));
+  $('#emBtn').addEventListener('click', () => toast('Prototype: Emergency is not wired on this page', { icon: 'info' }));
+  $('#tSaved').addEventListener('click', () => toast('Observations saved'));
+  $('#tUndo').addEventListener('click', () => toast('Removed from the queue', { icon: 'info', action: { label: 'Undo', onClick: () => toast('Back in the queue', { icon: 'undo' }) } }));
+  $('#tPromise').addEventListener('click', async () => { const t = toast('Sending to pharmacy…', { loading: true }); await wait(1600); toast.update(t, 'Sent to pharmacy'); });
+  $('#tBurst').addEventListener('click', async () => { toast('Wristband printed'); await wait(220); toast('Next of kin added'); await wait(220); toast('Visit moved to Ward 4'); });
+
+  /* ── Modal manager: focus trap + return ── */
+  const stack = [];
+  const focusables = (el) => $$('a[href],button:not([disabled]),input:not([disabled]),textarea,select,[tabindex]:not([tabindex="-1"])', el).filter((x) => !x.hidden && x.offsetParent !== null && !x.closest('[hidden]'));
+  function openModal(id, opener) {
+    const el = $('#' + id); if (!el || !el.hidden) return;
+    el.hidden = false; el.getBoundingClientRect(); el.classList.add('open');
+    stack.push({ el, opener: opener || document.activeElement });
+    document.body.style.overflow = 'hidden';
+    const first = $('[data-autofocus]', el) || focusables(el)[0];
+    if (first) first.focus();
+    el.dispatchEvent(new Event('modal:open'));
+  }
+  function closeModal(el) {
+    const i = stack.findIndex((s) => s.el === el); if (i < 0) return;
+    const { opener } = stack.splice(i, 1)[0];
+    el.classList.remove('open');
+    setTimeout(() => { el.hidden = true; }, reduced() ? 150 : 250);
+    if (!stack.length) document.body.style.overflow = '';
+    if (opener && opener.focus) opener.focus();
+  }
+  $$('.scrim').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target === el && !el.hasAttribute('data-blocking')) closeModal(el);
+      const c = e.target.closest('[data-close]'); if (c) closeModal(el);
+    });
+  });
+  $$('[data-open]').forEach((b) => b.addEventListener('click', () => openModal(b.dataset.open, b)));
+  $('#dlgSave').addEventListener('click', () => { closeModal($('#dlgEdit')); toast('Visit saved', { action: { label: 'Undo', onClick: () => toast('Change undone', { icon: 'undo' }) } }); });
+  $$('.chip').forEach((c) => c.addEventListener('click', () => {
+    const group = c.parentElement; const single = group.children.length <= 2 || group.closest('.dlg-cols > div:first-child');
+    if (single) $$('.chip', group).forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+    else c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'));
+  }));
+
+  /* Generic trap + escape, for modals and the phone sheet */
+  document.addEventListener('keydown', (e) => {
+    const top = stack[stack.length - 1];
+    if (!top) return;
+    if (e.key === 'Escape') {
+      if (top.el.hasAttribute('data-blocking')) { e.preventDefault(); return; }
+      if (top.el.id === 'sheet') { closeSheet(); return; }
+      if (document.querySelector('.pop.open')) return;
+      closeModal(top.el); return;
+    }
+    if (e.key === 'Tab') {
+      const f = focusables(top.el); if (!f.length) return;
+      const a = f[0], z = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      else if (!top.el.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+    }
+  });
+
+  /* ── Popups (select, combobox, menu, popover) ── */
+  const openPops = new Set();
+  function showPop(pop, trigger) { pop.hidden = false; pop.getBoundingClientRect(); pop.classList.add('open'); trigger && trigger.setAttribute('aria-expanded', 'true'); openPops.add({ pop, trigger }); }
+  function hidePop(pop, trigger, refocus) {
+    pop.classList.remove('open'); trigger && trigger.setAttribute('aria-expanded', 'false');
+    setTimeout(() => { if (!pop.classList.contains('open')) pop.hidden = true; }, 160);
+    openPops.forEach((p) => { if (p.pop === pop) openPops.delete(p); });
+    if (refocus && trigger) trigger.focus();
+  }
+  document.addEventListener('pointerdown', (e) => { openPops.forEach(({ pop, trigger }) => { if (!pop.contains(e.target) && !(trigger && trigger.contains(e.target))) hidePop(pop, trigger); }); });
+
+  // Select
+  const wards = ['Ward 4 · Medical', 'Ward 5 · Surgical', 'Emergency unit', 'Paediatrics', 'Maternity', 'High dependency unit'];
+  let selIdx = 0, selActive = 0;
+  const selBtn = $('#selBtn'), selPop = $('#selPop');
+  selPop.innerHTML = wards.map((w, i) => `<div class="opt" role="option" id="so${i}" aria-selected="${i === 0}"><span class="place-dot"></span>${w}</div>`).join('');
+  const selOpts = $$('.opt', selPop);
+  const selMark = () => { selOpts.forEach((o, i) => o.classList.toggle('active', i === selActive)); selPop.setAttribute('aria-activedescendant', 'so' + selActive); selOpts[selActive].scrollIntoView({ block: 'nearest' }); };
+  const selOpen = () => { selActive = selIdx; showPop(selPop, selBtn); selMark(); selPop.focus(); };
+  const selChoose = (i) => { selIdx = i; selOpts.forEach((o, j) => o.setAttribute('aria-selected', String(j === i))); $('#selVal').textContent = wards[i]; hidePop(selPop, selBtn, true); };
+  selBtn.addEventListener('click', () => selPop.hidden ? selOpen() : hidePop(selPop, selBtn));
+  selBtn.addEventListener('keydown', (e) => { if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); selOpen(); } });
+  selOpts.forEach((o, i) => { o.addEventListener('click', () => selChoose(i)); o.addEventListener('pointermove', () => { selActive = i; selMark(); }); });
+  let typed = '', typedT;
+  selPop.addEventListener('keydown', (e) => {
+    const n = selOpts.length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); selActive = Math.min(n - 1, selActive + 1); selMark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); selActive = Math.max(0, selActive - 1); selMark(); }
+    else if (e.key === 'Home') { e.preventDefault(); selActive = 0; selMark(); }
+    else if (e.key === 'End') { e.preventDefault(); selActive = n - 1; selMark(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selChoose(selActive); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hidePop(selPop, selBtn, true); }
+    else if (e.key === 'Tab') { hidePop(selPop, selBtn); }
+    else if (e.key.length === 1) { typed += e.key.toLowerCase(); clearTimeout(typedT); typedT = setTimeout(() => typed = '', 600); const j = wards.findIndex((w) => w.toLowerCase().startsWith(typed)); if (j >= 0) { selActive = j; selMark(); } }
+  });
+
+  // Combobox (medicine picker)
+  const meds = ['Amoxicillin 500 mg capsule', 'Amlodipine 5 mg tablet', 'Artemether/lumefantrine 20/120 mg tablet', 'Ceftriaxone 1 g injection', 'Insulin, soluble 100 IU/mL vial', 'Magnesium sulfate 50% injection', 'Metformin 500 mg tablet', 'Oral rehydration salts sachet', 'Paracetamol 500 mg tablet', 'Zinc 20 mg dispersible tablet'];
+  const cbIn = $('#cbInput'), cbPop = $('#cbPop'); let cbItems = [], cbActive = -1;
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function cbRender() {
+    const q = cbIn.value.trim().toLowerCase();
+    cbItems = meds.filter((m) => m.toLowerCase().includes(q)).sort((a, b) => a.toLowerCase().indexOf(q) - b.toLowerCase().indexOf(q));
+    cbActive = cbItems.length ? 0 : -1;
+    cbPop.innerHTML = cbItems.length ? cbItems.map((m, i) => `<div class="opt" role="option" id="co${i}" aria-selected="false">${icon('pill', 16)}<span>${esc(m)}</span></div>`).join('') : `<div class="empty-row">No medicine matches “${esc(cbIn.value)}”. Try the generic name.</div>`;
+    $$('.opt', cbPop).forEach((o, i) => { o.addEventListener('pointerdown', (e) => e.preventDefault()); o.addEventListener('click', () => cbChoose(i)); o.addEventListener('pointermove', () => { cbActive = i; cbMark(); }); });
+    cbMark();
+  }
+  function cbMark() { $$('.opt', cbPop).forEach((o, i) => o.classList.toggle('active', i === cbActive)); if (cbActive >= 0) { cbIn.setAttribute('aria-activedescendant', 'co' + cbActive); $('#co' + cbActive).scrollIntoView({ block: 'nearest' }); } else cbIn.removeAttribute('aria-activedescendant'); }
+  function cbChoose(i) {
+    const m = cbItems[i]; if (!m) return;
+    $('#cbPicked').innerHTML = `<span class="picked">${esc(m)}<button type="button" aria-label="Remove ${esc(m)}">${icon('x', 14)}</button></span>`;
+    $('#cbPicked button').addEventListener('click', () => { $('#cbPicked').innerHTML = ''; cbIn.focus(); });
+    cbIn.value = ''; hidePop(cbPop, cbIn);
+  }
+  cbIn.addEventListener('focus', () => { cbRender(); showPop(cbPop, cbIn); });
+  cbIn.addEventListener('input', () => { cbRender(); if (cbPop.hidden) showPop(cbPop, cbIn); });
+  cbIn.addEventListener('blur', () => hidePop(cbPop, cbIn));
+  cbIn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (cbPop.hidden) { cbRender(); showPop(cbPop, cbIn); } else { cbActive = Math.min(cbItems.length - 1, cbActive + 1); cbMark(); } }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); cbActive = Math.max(0, cbActive - 1); cbMark(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (!cbPop.hidden) cbChoose(cbActive); }
+    else if (e.key === 'Escape') { if (!cbPop.hidden) { e.stopPropagation(); hidePop(cbPop, cbIn); } else cbIn.value = ''; }
+  });
+
+  // Menu
+  const menuBtn = $('#menuBtn'), menuPop = $('#menuPop'); const items = $$('[role="menuitem"]', menuPop);
+  const menuFocus = (i) => { items.forEach((x, j) => x.classList.toggle('active', j === i)); items[i].focus(); };
+  const menuOpen = (i = 0) => { showPop(menuPop, menuBtn); menuFocus(i); };
+  menuBtn.addEventListener('click', () => menuPop.hidden ? menuOpen() : hidePop(menuPop, menuBtn));
+  menuBtn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); menuOpen(0); } if (e.key === 'ArrowUp') { e.preventDefault(); menuOpen(items.length - 1); } });
+  items.forEach((it, i) => {
+    const act = () => { hidePop(menuPop, menuBtn, true); toast(it.textContent.trim() === 'Close the visit' ? 'Prototype: closing a visit asks to confirm first' : it.textContent.trim(), { icon: 'info' }); };
+    it.addEventListener('click', act);
+    it.addEventListener('pointermove', () => menuFocus(i));
+    it.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); menuFocus((i + 1) % items.length); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); menuFocus((i - 1 + items.length) % items.length); }
+      else if (e.key === 'Home') { e.preventDefault(); menuFocus(0); }
+      else if (e.key === 'End') { e.preventDefault(); menuFocus(items.length - 1); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hidePop(menuPop, menuBtn, true); }
+      else if (e.key === 'Tab') { hidePop(menuPop, menuBtn); }
+    });
+  });
+
+  // Popover
+  const popBtn = $('#popBtn'), popPop = $('#popPop');
+  popBtn.addEventListener('click', () => { if (popPop.hidden) { showPop(popPop, popBtn); focusables(popPop)[0]?.focus(); } else hidePop(popPop, popBtn); });
+  popPop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); hidePop(popPop, popBtn, true); } });
+
+  // Tooltip
+  const tipBtn = $('#tipBtn'), tip = $('#tip1'); let tipT;
+  const tipShow = (d) => { clearTimeout(tipT); tipT = setTimeout(() => tip.classList.add('open'), d); };
+  const tipHide = () => { clearTimeout(tipT); tip.classList.remove('open'); };
+  tipBtn.addEventListener('pointerenter', () => tipShow(400)); tipBtn.addEventListener('pointerleave', tipHide);
+  tipBtn.addEventListener('focus', () => tipShow(0)); tipBtn.addEventListener('blur', tipHide);
+  tipBtn.addEventListener('keydown', (e) => { if (e.key === 'Escape') tipHide(); });
+  tipBtn.addEventListener('click', () => { tipHide(); toast('MRN copied'); });
+
+  // Tabs (sliding lagoon segment)
+  function tabset(container, ind, onSelect) {
+    const tabs = $$('[role="tab"],[role="radio"]', container);
+    const place = (t) => { ind.style.width = t.offsetWidth + 'px'; ind.style.translate = t.offsetLeft + 'px 0'; };
+    const select = (t, focus) => {
+      tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', String(on)); if (x.getAttribute('role') === 'radio') x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; const p = x.getAttribute('aria-controls'); if (p) $('#' + p).hidden = !on; });
+      place(t); if (focus) t.focus(); onSelect && onSelect(t);
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t));
+      t.addEventListener('keydown', (e) => {
+        let j = null;
+        if (e.key === 'ArrowRight') j = (i + 1) % tabs.length; else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = tabs.length - 1;
+        if (j !== null) { e.preventDefault(); select(tabs[j], true); }
+      });
+    });
+    const sel = () => tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0];
+    ind.style.transition = 'none'; place(sel()); requestAnimationFrame(() => ind.style.transition = '');
+    addEventListener('resize', () => place(sel()));
+    document.fonts && document.fonts.ready.then(() => place(sel()));
+  }
+  tabset($('#tabs'), $('#tabInd'));
+  let mode = 'phone';
+  tabset($('#modeTabs'), $('#modeInd'), (t) => { mode = t.dataset.mode; });
+
+  /* ── Phone sheet: Vaul behaviour ── */
+  const sheet = $('#sheet'), pScrim = $('#pScrim'), scr = $('#phoneScr'), readout = $('#dragReadout');
+  let sheetOpen = false;
+  function openSheet(opener) {
+    sheet.hidden = false; pScrim.hidden = false; sheet.getBoundingClientRect();
+    sheet.style.transform = 'translateY(0)'; pScrim.style.opacity = '1';
+    if (!reduced()) { scr.style.scale = '0.96'; }
+    sheetOpen = true; stack.push({ el: sheet, opener });
+    setTimeout(() => $('.chip', sheet).focus(), reduced() ? 0 : 200);
+    readout.textContent = 'Sheet open. Drag the handle down, or press Escape.';
+  }
+  function closeSheet() {
+    if (!sheetOpen) return; sheetOpen = false;
+    sheet.style.transform = 'translateY(100%)'; pScrim.style.opacity = '0'; scr.style.scale = '1';
+    const i = stack.findIndex((s) => s.el === sheet); const s = stack.splice(i, 1)[0];
+    setTimeout(() => { sheet.hidden = true; pScrim.hidden = true; }, reduced() ? 150 : 400);
+    s && s.opener && s.opener.focus();
+    readout.textContent = 'Sheet closed.';
+  }
+  $('#filtersBtn').addEventListener('click', (e) => mode === 'desk' ? openModal('dlgFilters', e.currentTarget) : openSheet(e.currentTarget));
+  pScrim.addEventListener('click', closeSheet);
+  $('#sheetApply').addEventListener('click', () => { closeSheet(); toast('Showing 3 visits'); });
+  // drag
+  let d = null;
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') && !e.target.closest('.handle')) return;
+    d = { y0: e.clientY, t0: performance.now(), last: e.clientY, lastT: performance.now(), dy: 0, h: sheet.offsetHeight };
+    sheet.setPointerCapture(e.pointerId); sheet.classList.add('dragging'); pScrim.classList.add('dragging');
+  });
+  sheet.addEventListener('pointermove', (e) => {
+    if (!d) return;
+    let dy = e.clientY - d.y0;
+    if (dy < 0) dy = -Math.sqrt(-dy) * 2; // rubber-band upward
+    d.v = (e.clientY - d.last) / Math.max(1, performance.now() - d.lastT); d.last = e.clientY; d.lastT = performance.now();
+    d.dy = dy; sheet.style.transform = `translateY(${dy}px)`;
+    pScrim.style.opacity = String(Math.max(0, 1 - Math.max(0, dy) / d.h));
+    readout.textContent = `Dragged ${Math.round(Math.max(0, dy))} px of ${d.h}. Release past ${Math.round(d.h * 0.25)} px, or flick, to close.`;
+  });
+  const dragEnd = () => {
+    if (!d) return; sheet.classList.remove('dragging'); pScrim.classList.remove('dragging');
+    const flick = (d.v || 0) > 0.45; const far = d.dy > d.h * 0.25;
+    if (flick || far) closeSheet(); else { sheet.style.transform = 'translateY(0)'; pScrim.style.opacity = '1'; readout.textContent = 'Snapped back.'; }
+    d = null;
+  };
+  sheet.addEventListener('pointerup', dragEnd); sheet.addEventListener('pointercancel', dragEnd);
+
+  /* ── Command menu ── */
+  const cmdData = [
+    { g: 'Patients', dot: 'var(--area-readings)', online: true, items: [['Example patient A', 'MS-004-218', 'user'], ['Example patient B', 'MS-004-219', 'user'], ['Example patient C', 'MS-004-224', 'user']] },
+    { g: 'Medicines', dot: 'var(--area-medicines)', online: true, items: meds.slice(0, 6).map((m) => [m, '', 'pill']) },
+    { g: 'Places', dot: 'var(--area-visits)', items: [['Ward 4 · Medical', '', 'pin'], ['Emergency unit', '', 'pin'], ['Pharmacy', '', 'pin'], ['Laboratory', '', 'pin'], ['Reception', '', 'pin']] },
+    { g: 'Actions', dot: 'var(--area-me)', items: [['Start triage', '', 'zap'], ['Book a visit', '', 'zap'], ['Receive stock', '', 'zap'], ['Print a wristband', '', 'zap']] },
+  ];
+  const cmdEl = $('#cmd'), cmdIn = $('#cmdInput'), cmdList = $('#cmdList');
+  let loaded = false, flat = [], cAct = 0;
+  const offline = () => $('#offlineToggle').checked;
+  function cmdRender() {
+    if (!loaded) { cmdList.innerHTML = '<div class="cmd-group">Loading search…</div><div class="sk" style="width:70%"></div><div class="sk" style="width:55%"></div><div class="sk" style="width:62%"></div>'; return; }
+    const q = cmdIn.value.trim().toLowerCase(); flat = []; let html = '';
+    if (offline()) html += `<div class="offline-row">${icon('wifiOff', 16)}<span>You're offline. Patient and medicine search need a connection; places and actions still work.</span></div>`;
+    cmdData.forEach((grp) => {
+      if (grp.online && offline()) return;
+      const hits = grp.items.filter(([l, s]) => (l + ' ' + s).toLowerCase().includes(q));
+      if (!hits.length) return;
+      html += `<div class="cmd-group" role="presentation"><i style="background:${grp.dot}"></i>${grp.g}</div>`;
+      hits.forEach(([l, s, ic]) => { const i = flat.length; flat.push(l); html += `<div class="opt" role="option" id="cm${i}" aria-selected="false">${icon(ic, 16)}<span>${esc(l)}</span>${s ? `<span class="mono">${s}</span>` : ''}</div>`; });
+    });
+    if (!flat.length) html += `<div class="empty-row">Nothing matches “${esc(cmdIn.value)}”.${offline() ? ' Patients can be found once you are back online.' : ''}</div>`;
+    cmdList.innerHTML = html; cAct = 0;
+    $$('.opt', cmdList).forEach((o, i) => { o.addEventListener('click', () => cmdGo(i)); o.addEventListener('pointermove', () => { if (cAct !== i) { cAct = i; cmdMark(); } }); });
+    cmdMark();
+  }
+  function cmdMark() { $$('.opt', cmdList).forEach((o, i) => o.classList.toggle('active', i === cAct)); const a = $('#cm' + cAct); if (a) { cmdIn.setAttribute('aria-activedescendant', a.id); a.scrollIntoView({ block: 'nearest' }); } else cmdIn.removeAttribute('aria-activedescendant'); }
+  function cmdGo(i) { const l = flat[i]; if (!l) return; closeModal(cmdEl); toast(`Opening ${l}`, { icon: 'info' }); }
+  function cmdOpen(opener) {
+    if (!cmdEl.hidden) return;
+    cmdIn.value = ''; openModal('cmd', opener); cmdRender();
+    if (!loaded) setTimeout(() => { loaded = true; cmdRender(); }, 450);
+  }
+  cmdIn.addEventListener('input', cmdRender);
+  cmdIn.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); cAct = Math.min(flat.length - 1, cAct + 1); cmdMark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); cAct = Math.max(0, cAct - 1); cmdMark(); }
+    else if (e.key === 'Home') { e.preventDefault(); cAct = 0; cmdMark(); }
+    else if (e.key === 'End') { e.preventDefault(); cAct = flat.length - 1; cmdMark(); }
+    else if (e.key === 'Enter') { e.preventDefault(); cmdGo(cAct); }
+  });
+  $('#openCmd').addEventListener('click', (e) => cmdOpen(e.currentTarget));
+  $('#openCmd2').addEventListener('click', (e) => cmdOpen(e.currentTarget));
+  $('#offlineToggle').addEventListener('change', () => toast($('#offlineToggle').checked ? 'Offline simulated' : 'Back online', { icon: $('#offlineToggle').checked ? 'wifiOff' : 'check' }));
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdEl.hidden ? cmdOpen(document.activeElement) : closeModal(cmdEl); } });
+
+  /* ── NumberFlow behaviour ── */
+  const fmt = (n) => n.toLocaleString('en-GB');
+  function flowTo(el, v) {
+    const s = fmt(v); el.setAttribute('aria-label', s); el.dataset.v = v;
+    const prev = el.dataset.s || '';
+    if (prev.length !== s.length || reduced()) {
+      el.innerHTML = [...s].map((c) => /\d/.test(c) ? `<span class="dg" aria-hidden="true"><span class="dg-col" style="transform:translateY(${-+c * 34}px)">${'0123456789'.split('').map((x) => `<span>${x}</span>`).join('')}</span></span>` : `<span class="sym" aria-hidden="true">${c}</span>`).join('');
+      if (reduced() && prev) { el.style.opacity = '0.3'; requestAnimationFrame(() => { el.style.transition = 'opacity 150ms'; el.style.opacity = '1'; }); }
+    } else {
+      const cols = $$('.dg-col', el); let k = 0;
+      [...s].forEach((c) => { if (/\d/.test(c)) { cols[k].style.transform = `translateY(${-+c * 34}px)`; k++; } });
+    }
+    el.dataset.s = s;
+  }
+  ['n1', 'n2', 'n3'].forEach((id) => flowTo($('#' + id), +$('#' + id).dataset.v));
+  const bump = (id, dlt, min = 0) => { const el = $('#' + id); flowTo(el, Math.max(min, +el.dataset.v + dlt)); };
+  $('#b1').addEventListener('click', () => { bump('n1', -1); });
+  $('#b2').addEventListener('click', () => { bump('n2', -1); });
+  $('#b3').addEventListener('click', () => { bump('n3', 480); });
+  const bps = ['138/86', '142/88', '131/82', '136/84'];
+  let bpi = 0;
+  $('#b4').addEventListener('click', () => { bpi = (bpi + 1) % bps.length; $('#bp').innerHTML = `${bps[bpi]}<small>mmHg</small>`; });
+
+  /* Rail: mark the section in view */
+  const links = $$('.rail a');
+  const io = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); }), { rootMargin: '-30% 0px -60% 0px' });
+  $$('section.sec').forEach((s) => io.observe(s));
+  links[0].classList.add('on');
+})();
+</script>
