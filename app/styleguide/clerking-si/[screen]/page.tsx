@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { TideScope } from "@/components/medsync/tide-scope";
 import { DX_CATALOGUE, DX_SIGNOFF, dxTermUuid } from "@/lib/clerking/impression/load";
 import { v2Payload } from "@/tests/clerking/fixtures";
 import { withPlanFixture } from "@/tests/clerking/plan-fixtures";
@@ -11,13 +12,26 @@ import { FixtureDesk } from "../_components/fixture-desk";
  * Development fixture (D-SI-29): the v2 clerking desk on steps 08 and 09 from the synthetic test
  * fixtures, for screenshots, axe and Playwright: `summary`, `impression`, `plan` (Patient Three-3 with two
  * diagnoses), `-empty`, and `-f1` … `-f4` for the prompt's patients. Off unless MEDSYNC_FIXTURES=1; no database, no
- * patient data (Patient Three-3 is synthetic).
+ * patient data (Patient Three-3 is synthetic). `-tether`: the desk in Tether's layout (ADR 0532), as on the Tether host.
  */
 export const metadata: Metadata = { title: "Clerking fixture", robots: { index: false } };
 
 const SCREENS = ["summary", "impression", "plan"] as const;
 
-export default async function Page({ params }: { params: Promise<{ screen: string }> }) {
+export default async function Page(props: { params: Promise<{ screen: string }> }) {
+  const desk = await Screen(props);
+  if (!(await props.params).screen.split("-").includes("tether")) return desk;
+  // The same wrapper as the encounter page on the Tether host (desk-page.tsx).
+  return (
+    <TideScope group="doctor" force>
+      <div data-tether-desk="" className="contents">
+        {desk}
+      </div>
+    </TideScope>
+  );
+}
+
+async function Screen({ params }: { params: Promise<{ screen: string }> }) {
   if (process.env.MEDSYNC_FIXTURES !== "1") notFound();
   const { screen } = await params;
   const parts = screen.split("-");
