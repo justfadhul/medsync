@@ -698,6 +698,7 @@ describe("Set 6 · date and time", () => {
       /aria-selected="true"[^>]*><button[^>]*aria-label="Thursday 3 December 2026/,
     );
     expect(out).toContain('aria-label="Previous month"');
+    expect(out).toContain('aria-label="December 2026. Choose a month or year"');
   });
 
   it("DateField is named by its Field and shows the day in words; MemorableDate is a group of three labelled boxes", () => {

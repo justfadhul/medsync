@@ -118,10 +118,29 @@ const NAV = cn(
   STATE,
 );
 
+/** A month or year in the month and year views: 12 to a page, three across, in the day grid's own box. */
+const PICK = cn(
+  "text-pw-ink relative grid min-h-12 cursor-pointer place-items-center rounded-full text-[0.9375rem] font-semibold tabular-nums",
+  "in-data-[density=desk]:min-h-9 in-data-[density=desk]:text-[0.8125rem]",
+  "aria-pressed:bg-pw-act aria-pressed:text-pw-on-act",
+  "disabled:text-pw-ink-4 disabled:cursor-not-allowed disabled:after:hidden",
+  FOCUS,
+  STATE,
+);
+/** The day grid's box: seven rows of 44 px (32 at the desk) and their 2 px gaps, so every view is the same size. */
+const VIEW_BOX =
+  "h-[20.25rem] w-[20.25rem] in-data-[density=desk]:h-[15rem] in-data-[density=desk]:w-[15rem]";
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => fmt(isoOf(2026, i + 1, 1), { month: "short" }));
+const MONTHS_LONG = Array.from({ length: 12 }, (_, i) =>
+  fmt(isoOf(2026, i + 1, 1), { month: "long" }),
+);
+
 /**
  * A month to pick a day from. The chosen day is filled and bold; today has a ring and says "today". Days outside the
  * range are pale; days a rule closes are also struck through; both say "not available", so no state is colour
- * alone.
+ * alone. The month's name is a button (owner comment, 28 Nov 2026): it opens the twelve months, whose year opens
+ * twelve years, so a far month or year is two taps away. Every view keeps the same box; Escape steps back a view.
  */
 export function Calendar({
   value,
@@ -143,11 +162,16 @@ export function Calendar({
   const chosen = value !== undefined ? value : inner;
   const [focus, setFocus] = useState<ISODate>(chosen ?? (min && now < min ? min : now));
   const [moved, setMoved] = useState(false);
+  const [view, setView] = useState<"days" | "months" | "years">("days");
   const grid = useRef<HTMLTableElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
-    if (moved) grid.current?.querySelector<HTMLButtonElement>(`[data-iso="${focus}"]`)?.focus();
-  }, [focus, moved]);
+    if (!moved) return;
+    if (view === "days")
+      grid.current?.querySelector<HTMLButtonElement>(`[data-iso="${focus}"]`)?.focus();
+    else box.current?.querySelector<HTMLButtonElement>("[data-here]")?.focus();
+  }, [focus, moved, view]);
 
   const { y, m } = partsOf(focus);
   const days = monthGrid(focus);
@@ -158,6 +182,15 @@ export function Calendar({
     setMoved(true);
     setFocus(iso);
   };
+  const show = (v: typeof view) => {
+    setMoved(true);
+    setView(v);
+  };
+  const minY = min ? partsOf(min).y : -Infinity;
+  const maxY = max ? partsOf(max).y : Infinity;
+  const monthOff = (mm: number) =>
+    (min != null && isoOf(y, mm + 1, 0) < min) || (max != null && isoOf(y, mm, 1) > max);
+  const decade = Math.floor(y / 12) * 12;
   const pick = (iso: ISODate) => {
     if (blocked(iso, rules)) return;
     setInner(iso);
@@ -180,105 +213,213 @@ export function Calendar({
     go(to());
   };
 
+  const head =
+    view === "days"
+      ? {
+          prev: ["Previous month", prevOk, () => go(addMonths(focus, -1))] as const,
+          next: ["Next month", nextOk, () => go(addMonths(focus, 1))] as const,
+        }
+      : view === "months"
+        ? {
+            prev: ["Previous year", y - 1 >= minY, () => go(addMonths(focus, -12))] as const,
+            next: ["Next year", y + 1 <= maxY, () => go(addMonths(focus, 12))] as const,
+          }
+        : {
+            prev: ["Earlier years", decade - 1 >= minY, () => go(addMonths(focus, -144))] as const,
+            next: ["Later years", decade + 12 <= maxY, () => go(addMonths(focus, 144))] as const,
+          };
   return (
-    <div className={cn("flex w-max max-w-full flex-col gap-2", className)}>
+    <div
+      ref={box}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && view !== "days") {
+          e.preventDefault();
+          e.stopPropagation();
+          show(view === "years" ? "months" : "days");
+        }
+      }}
+      className={cn("flex w-max max-w-full flex-col gap-2", className)}
+    >
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          aria-label="Previous month"
-          disabled={!prevOk}
-          onClick={() => go(addMonths(focus, -1))}
+          aria-label={head.prev[0]}
+          disabled={!head.prev[1]}
+          onClick={head.prev[2]}
           className={NAV}
         >
           <ChevronLeftIcon {...ICON} />
         </button>
-        <h2
-          id={titleId}
-          aria-live="polite"
-          className="text-pw-ink m-0 text-[1.0625rem] font-semibold in-data-[density=desk]:text-sm"
-        >
-          {monthName}
+        <h2 id={titleId} aria-live="polite" className="m-0">
+          {view === "years" ? (
+            <span className="text-pw-ink block px-3 py-1.5 text-[1.0625rem] font-semibold tabular-nums in-data-[density=desk]:text-sm">
+              {decade} to {decade + 11}
+            </span>
+          ) : (
+            <button
+              type="button"
+              aria-label={
+                view === "days" ? `${monthName}. Choose a month or year` : `${y}. Choose a year`
+              }
+              onClick={() => show(view === "days" ? "months" : "years")}
+              className={cn(
+                "text-pw-ink relative inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[1.0625rem] font-semibold tabular-nums",
+                "in-data-[density=desk]:px-2 in-data-[density=desk]:py-1 in-data-[density=desk]:text-sm [&_svg]:size-4",
+                FOCUS,
+                STATE,
+              )}
+            >
+              {view === "days" ? monthName : y}
+              <ChevronDownIcon {...ICON} className="text-pw-ink-3" />
+            </button>
+          )}
         </h2>
         <button
           type="button"
-          aria-label="Next month"
-          disabled={!nextOk}
-          onClick={() => go(addMonths(focus, 1))}
+          aria-label={head.next[0]}
+          disabled={!head.next[1]}
+          onClick={head.next[2]}
           className={NAV}
         >
           <ChevronRightIcon {...ICON} />
         </button>
       </div>
-      <table
-        ref={grid}
-        role="grid"
-        aria-labelledby={titleId}
-        onKeyDown={onKey}
-        className="border-separate border-spacing-0.5"
-      >
-        <thead>
-          <tr>
-            {WEEKDAYS.map(([s, l]) => (
-              <th
-                key={s}
-                scope="col"
-                abbr={l}
-                className="text-pw-ink-3 size-11 p-0 text-center text-[0.75rem] font-semibold in-data-[density=desk]:size-8 in-data-[density=desk]:text-[0.6875rem]"
+      {view === "months" ? (
+        <div
+          role="group"
+          aria-labelledby={titleId}
+          className={cn("grid grid-cols-3 content-center gap-2 px-1", VIEW_BOX)}
+        >
+          {MONTHS.map((name, i) => {
+            const here = i + 1 === m;
+            return (
+              <button
+                key={name}
+                type="button"
+                data-here={here || undefined}
+                aria-pressed={here}
+                aria-label={`${MONTHS_LONG[i]} ${y}`}
+                disabled={monthOff(i + 1)}
+                onClick={() => {
+                  const last = new Date(Date.UTC(y, i + 1, 0)).getUTCDate();
+                  setFocus(isoOf(y, i + 1, Math.min(partsOf(focus).d, last)));
+                  show("days");
+                }}
+                className={cn(
+                  PICK,
+                  partsOf(now).y === y &&
+                    partsOf(now).m === i + 1 &&
+                    !here &&
+                    "ring-pw-ink-3 ring-1 ring-inset",
+                )}
               >
-                {s}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: 6 }, (_, w) => (
-            <tr key={w}>
-              {days.slice(w * 7, w * 7 + 7).map((iso) => {
-                const inMonth = partsOf(iso).m === m;
-                if (!inMonth)
-                  return (
-                    <td
-                      key={iso}
-                      aria-hidden
-                      className="size-11 p-0 in-data-[density=desk]:size-8"
-                    />
-                  );
-                const off = blocked(iso, rules);
-                // Outside the range (past days, too far ahead) is pale; a day a rule closes is also struck through.
-                const closed = !!isDateDisabled?.(iso);
-                const sel = iso === chosen;
-                const isToday = iso === now;
-                return (
-                  <td key={iso} role="gridcell" aria-selected={sel} className="p-0">
-                    <button
-                      type="button"
-                      data-iso={iso}
-                      tabIndex={iso === focus ? 0 : -1}
-                      aria-disabled={off || undefined}
-                      aria-label={`${longDate(iso)}${isToday ? ", today" : ""}${off ? ", not available" : ""}`}
-                      onClick={() => {
-                        setFocus(iso);
-                        pick(iso);
-                      }}
-                      className={cn(
-                        "relative grid size-11 cursor-pointer place-items-center rounded-full text-[0.9375rem] tabular-nums",
-                        "in-data-[density=desk]:size-8 in-data-[density=desk]:text-[0.8125rem]",
-                        FOCUS,
-                        sel ? "bg-pw-act text-pw-on-act font-semibold" : cn("text-pw-ink", STATE),
-                        isToday && !sel && "ring-pw-ink-3 font-semibold ring-1 ring-inset",
-                        off && "text-pw-ink-4 cursor-not-allowed after:hidden",
-                        closed && "line-through",
-                      )}
-                    >
-                      {partsOf(iso).d}
-                    </button>
-                  </td>
-                );
-              })}
+                {name}
+              </button>
+            );
+          })}
+        </div>
+      ) : view === "years" ? (
+        <div
+          role="group"
+          aria-labelledby={titleId}
+          className={cn("grid grid-cols-3 content-center gap-2 px-1", VIEW_BOX)}
+        >
+          {Array.from({ length: 12 }, (_, i) => decade + i).map((yy) => {
+            const here = yy === y;
+            return (
+              <button
+                key={yy}
+                type="button"
+                data-here={here || undefined}
+                aria-pressed={here}
+                disabled={yy < minY || yy > maxY}
+                onClick={() => {
+                  const last = new Date(Date.UTC(yy, m, 0)).getUTCDate();
+                  setFocus(isoOf(yy, m, Math.min(partsOf(focus).d, last)));
+                  show("months");
+                }}
+                className={cn(
+                  PICK,
+                  partsOf(now).y === yy && !here && "ring-pw-ink-3 ring-1 ring-inset",
+                )}
+              >
+                {yy}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <table
+          ref={grid}
+          role="grid"
+          aria-labelledby={titleId}
+          onKeyDown={onKey}
+          className="border-separate border-spacing-0.5"
+        >
+          <thead>
+            <tr>
+              {WEEKDAYS.map(([s, l]) => (
+                <th
+                  key={s}
+                  scope="col"
+                  abbr={l}
+                  className="text-pw-ink-3 size-11 p-0 text-center text-[0.75rem] font-semibold in-data-[density=desk]:size-8 in-data-[density=desk]:text-[0.6875rem]"
+                >
+                  {s}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {Array.from({ length: 6 }, (_, w) => (
+              <tr key={w}>
+                {days.slice(w * 7, w * 7 + 7).map((iso) => {
+                  const inMonth = partsOf(iso).m === m;
+                  if (!inMonth)
+                    return (
+                      <td
+                        key={iso}
+                        aria-hidden
+                        className="size-11 p-0 in-data-[density=desk]:size-8"
+                      />
+                    );
+                  const off = blocked(iso, rules);
+                  // Outside the range (past days, too far ahead) is pale; a day a rule closes is also struck through.
+                  const closed = !!isDateDisabled?.(iso);
+                  const sel = iso === chosen;
+                  const isToday = iso === now;
+                  return (
+                    <td key={iso} role="gridcell" aria-selected={sel} className="p-0">
+                      <button
+                        type="button"
+                        data-iso={iso}
+                        tabIndex={iso === focus ? 0 : -1}
+                        aria-disabled={off || undefined}
+                        aria-label={`${longDate(iso)}${isToday ? ", today" : ""}${off ? ", not available" : ""}`}
+                        onClick={() => {
+                          setFocus(iso);
+                          pick(iso);
+                        }}
+                        className={cn(
+                          "relative grid size-11 cursor-pointer place-items-center rounded-full text-[0.9375rem] tabular-nums",
+                          "in-data-[density=desk]:size-8 in-data-[density=desk]:text-[0.8125rem]",
+                          FOCUS,
+                          sel ? "bg-pw-act text-pw-on-act font-semibold" : cn("text-pw-ink", STATE),
+                          isToday && !sel && "ring-pw-ink-3 font-semibold ring-1 ring-inset",
+                          off && "text-pw-ink-4 cursor-not-allowed after:hidden",
+                          closed && "line-through",
+                        )}
+                      >
+                        {partsOf(iso).d}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
