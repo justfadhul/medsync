@@ -7,24 +7,32 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
+  addMonths,
   Band,
   Button,
   buttonClass,
+  Calendar,
   Card,
   CardButton,
   Checkbox,
   CheckboxGroup,
+  checkDate,
   ChipGroup,
   CodeField,
   Combobox,
+  compactNumber,
   convertUnit,
+  DateField,
   Field,
   groupPhone,
   IconButton,
   Input,
   isExactConversion,
   KitRoot,
+  MemorableDate,
+  monthGrid,
   NumberInput,
+  Pager,
   phoneDigits,
   PhoneField,
   RadioCards,
@@ -32,11 +40,15 @@ import {
   RichTextarea,
   Segments,
   Select,
+  slotLabel,
+  StatCard,
   StatusTag,
   Switch,
+  Table,
   Tabs,
   Tag,
   Textarea,
+  TimeSlots,
   UNITS,
 } from "@/components/tether-kit";
 
@@ -642,5 +654,153 @@ describe("Set 5 · menus and lookups", () => {
     expect(src).toContain("<BaseTooltip.Provider delay={400}");
     expect(src).toContain("<BasePopover.Title");
     expect(src).toContain('aria-label="Close"');
+  });
+});
+
+describe("Set 6 · date and time", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+  it("dates are plain ISO days: month ends clamp, leap years count, six weeks from a Monday", () => {
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2028-01-31", 1)).toBe("2028-02-29");
+    expect(addMonths("2026-12-15", 1)).toBe("2027-01-15");
+    const g = monthGrid("2026-12-03");
+    expect(g).toHaveLength(42);
+    expect(g[0]).toBe("2026-11-30");
+  });
+
+  it("a memorable date is only a real date", () => {
+    expect(checkDate("27", "3", "1990")).toBe("1990-03-27");
+    expect(checkDate("29", "2", "2024")).toBe("2024-02-29");
+    expect(checkDate("29", "2", "2023")).toBeNull();
+    expect(checkDate("31", "4", "1990")).toBeNull();
+    expect(checkDate("3", "13", "1990")).toBeNull();
+    expect(checkDate("3", "3", "90")).toBeNull();
+  });
+
+  it("times read as said: 9:30 am, 2:00 pm, 12:15 pm", () => {
+    expect(slotLabel("09:30")).toBe("9:30 am");
+    expect(slotLabel("14:00")).toBe("2:00 pm");
+    expect(slotLabel("12:15")).toBe("12:15 pm");
+  });
+
+  it("the calendar is a labelled grid of six weeks; a blocked day says so in words", () => {
+    const out = html(
+      createElement(Calendar, {
+        defaultValue: "2026-12-03",
+        isDateDisabled: (d: string) => d === "2026-12-06",
+      }),
+    );
+    expect(out).toContain('role="grid"');
+    expect(out.match(/<tr>/g)).toHaveLength(7);
+    expect(out).toContain('aria-label="Sunday 6 December 2026, not available"');
+    expect(out).toMatch(
+      /aria-selected="true"[^>]*><button[^>]*aria-label="Thursday 3 December 2026/,
+    );
+    expect(out).toContain('aria-label="Previous month"');
+  });
+
+  it("DateField is named by its Field and shows the day in words; MemorableDate is a group of three labelled boxes", () => {
+    const df = html(
+      createElement(
+        Field,
+        { label: "Day of visit" } as ComponentProps<typeof Field>,
+        createElement(DateField, { defaultValue: "2026-12-03" }),
+      ),
+    );
+    expect(df).toContain("Thu 3 Dec 2026");
+    expect(df).toMatch(/aria-labelledby="[^"]+-label [^"]+"/);
+    const md = html(
+      createElement(
+        Field,
+        { label: "Date of birth" } as ComponentProps<typeof Field>,
+        createElement(MemorableDate, {}),
+      ),
+    );
+    expect(md).toContain('role="group"');
+    for (const w of ["Day", "Month", "Year"]) expect(md).toContain(`>${w}</label>`);
+    expect(md).toContain('autoComplete="bday-year"');
+  });
+
+  it("a taken slot stays in place, named taken", () => {
+    const out = html(
+      createElement(TimeSlots, {
+        label: "Time",
+        slots: [{ time: "09:00" }, { time: "09:30", taken: true }, { time: "14:00" }],
+      }),
+    );
+    expect(out).toContain('aria-label="9:30 am, taken"');
+    expect(out).toContain("Morning");
+    expect(out).toContain("Afternoon");
+  });
+});
+
+describe("Set 7 · data", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const rows = [
+    { id: "1", name: "Patient A", time: "09:00", waited: 12 },
+    { id: "2", name: "Patient B", time: "09:30", waited: 4 },
+  ];
+  const cols = [
+    { key: "name", header: "Name", sortable: true },
+    { key: "time", header: "Time", sortable: true },
+    { key: "waited", header: "Waited (min)", numeric: true, sortable: true },
+  ];
+
+  it("a table has a caption, sortable headers that say so, and a named box per row", () => {
+    const out = html(
+      createElement(Table<(typeof rows)[number]>, {
+        caption: "Today's queue",
+        columns: cols,
+        rows,
+        selectable: true,
+        rowLabel: (r) => r.name,
+        defaultSort: { key: "waited", dir: "descending" },
+      }),
+    );
+    expect(out).toContain("<caption");
+    expect(out).toContain('aria-sort="descending"');
+    expect(out.match(/aria-sort="none"/g)).toHaveLength(2);
+    expect(out).toContain('aria-label="Select all rows"');
+    expect(out).toContain('aria-label="Select Patient A"');
+    expect(out.indexOf("Patient A")).toBeLessThan(out.indexOf("Patient B"));
+  });
+
+  it("an empty table says so in words", () =>
+    expect(
+      html(
+        createElement(Table, {
+          caption: "x",
+          columns: cols,
+          rows: [],
+          empty: "No one is waiting.",
+        }),
+      ),
+    ).toContain("No one is waiting."));
+
+  it("big numbers stay short; changes are words, never red or green", () => {
+    expect(compactNumber(1284)).toBe("1,284");
+    expect(compactNumber(12900)).toBe("12.9K");
+    expect(compactNumber(4200000)).toBe("4.2M");
+    const out = html(
+      createElement(StatCard, {
+        label: "Visits today",
+        value: 42,
+        change: { by: -3, period: "last Tuesday" },
+      }),
+    );
+    expect(out).toContain("3 fewer than last Tuesday");
+    expect(out).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
+  });
+
+  it("the pager says where the rows are", () => {
+    const out = html(
+      createElement(Pager, { page: 2, pageSize: 20, total: 134, onPageChange: () => {} }),
+    );
+    expect(out).toContain('aria-label="Pages"');
+    expect(out).toMatch(
+      /Showing <!-- -->21<!-- --> to <!-- -->40<!-- --> of <!-- -->134|Showing 21 to 40 of 134/,
+    );
+    expect(out).toMatch(/Page <!-- -->2<!-- --> of <!-- -->7|Page 2 of 7/);
   });
 });

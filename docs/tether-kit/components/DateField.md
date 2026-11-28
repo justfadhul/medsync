@@ -1,0 +1,5 @@
+# DateField and Calendar
+
+A day to come, near today: a visit, a follow-up. `DateField` shows the day in words ("Thu 3 Dec 2026") and opens on quick picks (Today, Tomorrow, In a week, or your own) over the month. `Calendar` is the month on its own. Behaviour: Base UI Popover and the kit's own grid (the APG date-picker grid): arrows by day and week, Page Up and Down by month (Shift: by year), Home and End to the week's ends; the month's name is spoken when it changes.
+
+Dates are ISO strings ("2026-12-03"), worked out in UTC, so a day never shifts across a time zone. `min`, `max` and `isDateDisabled` limit the choice: days outside the range are pale, days a rule closes are also struck through, and every one says "not available" aloud; say why in the hint. Today has a ring and says "today"; the chosen day is filled. Every month shows six weeks, so the grid never changes height. Put a DateField in a `Field`: it is named by the Field's label and the day chosen. For a day long past, use `MemorableDate`.

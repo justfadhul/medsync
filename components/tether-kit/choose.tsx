@@ -47,7 +47,7 @@ import { useDensity } from "./root";
 
 // ─── Group words: a label, a hint and an error for a set of choices ─────────────────────────────────
 
-interface GroupWords {
+export interface GroupWords {
   /** What is being chosen, as a short noun phrase or question. */
   label: ReactNode;
   hint?: ReactNode;
@@ -60,7 +60,7 @@ interface GroupWords {
   className?: string;
 }
 
-function useGroupIds(words: GroupWords) {
+export function useGroupIds(words: GroupWords) {
   const id = useId();
   const labelId = `${id}-label`;
   const hintId = words.hint ? `${id}-hint` : undefined;
@@ -77,7 +77,7 @@ function useGroupIds(words: GroupWords) {
   };
 }
 
-function GroupShell({
+export function GroupShell({
   words,
   ids,
   children,
@@ -410,7 +410,7 @@ export function RadioCards<T extends string>({
 
 // ─── Checkbox and CheckboxGroup ─────────────────────────────────────────────────────────────────────
 
-const BOX = cn(
+export const BOX = cn(
   "group/box border-pw-line-strong bg-pw-surface text-pw-on-act relative mt-0.5 grid size-[1.375rem] shrink-0 cursor-pointer place-items-center rounded-[6px] border-2",
   "in-data-[density=desk]:mt-px in-data-[density=desk]:size-[1.125rem] in-data-[density=desk]:rounded-[5px]",
   "data-[checked]:border-pw-act data-[checked]:bg-pw-act data-[indeterminate]:border-pw-act data-[indeterminate]:bg-pw-act",

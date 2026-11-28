@@ -1,0 +1,463 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useId, useMemo, useState } from "react";
+import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MinusIcon,
+  MoveRightIcon,
+  TrendingDownIcon,
+  TrendingUpIcon,
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
+import { buttonClass } from "./button";
+import { BOX } from "./choose";
+import { FOCUS, ICON } from "./core";
+import { CARD_SURFACE } from "./surface";
+
+/**
+ * Set 7 · Data (docs/tether-kit/gate-a-proposal.md). The kit's own Table on Base UI Checkbox, a Pager and a StatCard.
+ *
+ *   rows to scan, sort and act on together ........ Table (sort by a column, select rows, act on the selection)
+ *   more rows than one screen ...................... Pager under the Table
+ *   one number that matters, with its change ....... StatCard
+ *
+ * The table is for desks first. On a phone it scrolls sideways inside its card and the page never does. A bulk bar
+ * takes the toolbar's place when rows are selected, at the same height and on one row (it scrolls sideways on a
+ * phone rather than wrapping), so selecting never moves the table. Numbers
+ * in columns are tabular and right-aligned; a big number on its own is proportional. Nothing here is red, amber or
+ * green: a change is an arrow and words.
+ */
+
+// ─── Table ──────────────────────────────────────────────────────────────────────────────────────────
+
+export interface Column<R> {
+  key: string;
+  header: string;
+  /** What the cell shows; defaults to `row[key]`. */
+  cell?: (row: R) => ReactNode;
+  /** What the column sorts by; defaults to `row[key]`. Give it to make the column sortable. */
+  sortValue?: (row: R) => string | number;
+  sortable?: boolean;
+  /** Numbers: right-aligned and tabular. */
+  numeric?: boolean;
+}
+
+type Sort = { key: string; dir: "ascending" | "descending" } | null;
+
+const TH =
+  "text-pw-ink-2 bg-pw-surface-2 border-pw-line h-11 border-b px-4 text-left text-[0.8125rem] font-semibold whitespace-normal in-data-[density=desk]:h-9 in-data-[density=desk]:px-3 in-data-[density=desk]:text-xs";
+const TD =
+  "border-pw-line h-14 border-b px-4 align-middle text-[0.9375rem] in-data-[density=desk]:h-10 in-data-[density=desk]:px-3 in-data-[density=desk]:text-sm";
+
+function Box({
+  checked,
+  indeterminate,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <BaseCheckbox.Root
+      checked={checked}
+      indeterminate={indeterminate}
+      onCheckedChange={(c) => onChange(c)}
+      aria-label={label}
+      className={cn(BOX, "mt-0")}
+    >
+      <BaseCheckbox.Indicator className="grid place-items-center [&_svg]:size-4 in-data-[density=desk]:[&_svg]:size-3.5">
+        <CheckIcon {...ICON} strokeWidth={3} className="group-data-[indeterminate]/box:hidden" />
+        <MinusIcon
+          {...ICON}
+          strokeWidth={3}
+          className="hidden group-data-[indeterminate]/box:block"
+        />
+      </BaseCheckbox.Indicator>
+    </BaseCheckbox.Root>
+  );
+}
+
+/**
+ * Rows to scan, sort and act on. `caption` names the table for screen readers. With `selectable`, each row gets a
+ * box named for that row ("Select Amina Nakato"), the header a box for all; `bulk` receives the chosen ids and draws
+ * the actions shown in place of the toolbar.
+ */
+export function Table<R extends { id: string }>({
+  caption,
+  columns,
+  rows,
+  rowLabel,
+  selectable,
+  bulk,
+  toolbar,
+  empty = "Nothing to show yet.",
+  defaultSort = null,
+  className,
+}: {
+  caption: string;
+  columns: readonly Column<R>[];
+  rows: readonly R[];
+  /** Names a row for its select box: the patient's name, the visit's time. */
+  rowLabel?: (row: R) => string;
+  selectable?: boolean;
+  /** The actions for the selected rows. `clear` empties the selection. */
+  bulk?: (ids: string[], clear: () => void) => ReactNode;
+  /** What the toolbar holds when nothing is selected: a search, a filter, a count. */
+  toolbar?: ReactNode;
+  /** Shown in place of rows when there are none. */
+  empty?: ReactNode;
+  defaultSort?: Sort;
+  className?: string;
+}) {
+  const [sort, setSort] = useState<Sort>(defaultSort);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const captionId = useId();
+  const read = (row: R, c: Column<R>) =>
+    c.sortValue ? c.sortValue(row) : ((row as Record<string, unknown>)[c.key] as string | number);
+  const sorted = useMemo(() => {
+    if (!sort) return rows;
+    const c = columns.find((x) => x.key === sort.key);
+    if (!c) return rows;
+    const out = [...rows].sort((a, b) => {
+      const x = read(a, c);
+      const y = read(b, c);
+      const n =
+        typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x).localeCompare(String(y), "en", { numeric: true, sensitivity: "base" });
+      return sort.dir === "ascending" ? n : -n;
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read is pure over its arguments
+  }, [rows, columns, sort]);
+  const all = rows.length > 0 && rows.every((r) => chosen.has(r.id));
+  const some = !all && rows.some((r) => chosen.has(r.id));
+  const ids = rows.filter((r) => chosen.has(r.id)).map((r) => r.id);
+  const clear = () => setChosen(new Set());
+  const toggle = (id: string, on: boolean) =>
+    setChosen((s) => {
+      const n = new Set(s);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const label = (r: R) => (rowLabel ? rowLabel(r) : r.id);
+
+  return (
+    // One grid track, `minmax(0, 120rem)`: the table fills its column and scrolls inside its card; it never takes
+    // its width from its rows, so a long row never pushes the page wide.
+    <div className={cn("grid w-full min-w-0 grid-cols-[minmax(0,120rem)]", className)}>
+      <section
+        aria-labelledby={captionId}
+        className={cn(CARD_SURFACE, "flex min-w-0 flex-col overflow-hidden p-0")}
+      >
+        {toolbar || selectable ? (
+          <div
+            className={cn(
+              "border-pw-line flex min-h-16 [scrollbar-width:none] items-center gap-3 overflow-x-auto border-b px-4 py-2 in-data-[density=desk]:min-h-[3.25rem] in-data-[density=desk]:px-3 in-data-[density=desk]:py-1.5 [&>*]:shrink-0",
+              ids.length > 0 && "bg-pw-accent-tint",
+            )}
+          >
+            {ids.length > 0 ? (
+              <>
+                <span className="text-pw-ink text-[0.9375rem] font-semibold in-data-[density=desk]:text-sm">
+                  {ids.length} selected
+                </span>
+                <div className="flex items-center gap-2">{bulk?.(ids, clear)}</div>
+                <button
+                  type="button"
+                  onClick={clear}
+                  className={cn(buttonClass("quiet", "s"), "ml-auto")}
+                >
+                  Clear selection
+                </button>
+              </>
+            ) : (
+              toolbar
+            )}
+            <span className="sr-only" aria-live="polite">
+              {ids.length > 0 ? `${ids.length} selected` : ""}
+            </span>
+          </div>
+        ) : null}
+        <div className="min-w-0 overflow-x-auto overscroll-x-contain">
+          <table className="w-full border-separate border-spacing-0">
+            <caption id={captionId} className="sr-only">
+              {caption}
+            </caption>
+            <thead>
+              <tr>
+                {selectable ? (
+                  <th
+                    scope="col"
+                    className={cn(
+                      TH,
+                      "w-12 px-0 text-center in-data-[density=desk]:w-10 in-data-[density=desk]:px-0",
+                    )}
+                  >
+                    <span className="inline-grid place-items-center">
+                      <Box
+                        checked={all}
+                        indeterminate={some}
+                        label="Select all rows"
+                        onChange={(on) =>
+                          setChosen(on ? new Set(rows.map((r) => r.id)) : new Set())
+                        }
+                      />
+                    </span>
+                  </th>
+                ) : null}
+                {columns.map((c) => {
+                  const on = sort?.key === c.key ? sort.dir : undefined;
+                  const canSort = c.sortable || !!c.sortValue;
+                  return (
+                    <th
+                      key={c.key}
+                      scope="col"
+                      aria-sort={on ?? (canSort ? "none" : undefined)}
+                      className={cn(TH, c.numeric && "text-right")}
+                    >
+                      {canSort ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSort(
+                              on === "ascending"
+                                ? { key: c.key, dir: "descending" }
+                                : on === "descending"
+                                  ? null
+                                  : { key: c.key, dir: "ascending" },
+                            )
+                          }
+                          className={cn(
+                            "text-pw-ink-2 pointer-fine:hover:text-pw-ink -mx-1 inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-1 py-0.5 font-semibold",
+                            on && "text-pw-ink",
+                            c.numeric && "flex-row-reverse",
+                            FOCUS,
+                          )}
+                        >
+                          {c.header}
+                          <span aria-hidden className="[&_svg]:size-3.5">
+                            {on === "ascending" ? (
+                              <ArrowUpIcon {...ICON} />
+                            ) : on === "descending" ? (
+                              <ArrowDownIcon {...ICON} />
+                            ) : (
+                              <ArrowUpDownIcon {...ICON} className="opacity-50" />
+                            )}
+                          </span>
+                        </button>
+                      ) : (
+                        c.header
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={columns.length + (selectable ? 1 : 0)}
+                    className="text-pw-ink-2 px-4 py-10 text-center text-[0.9375rem] in-data-[density=desk]:text-sm"
+                  >
+                    {empty}
+                  </td>
+                </tr>
+              ) : (
+                sorted.map((r) => {
+                  const on = chosen.has(r.id);
+                  return (
+                    <tr
+                      key={r.id}
+                      aria-selected={selectable ? on : undefined}
+                      className={cn(
+                        "text-pw-ink transition-colors duration-150",
+                        on ? "bg-pw-accent-tint" : "pointer-fine:hover:bg-pw-surface-2",
+                        "last:[&>td]:border-b-0",
+                      )}
+                    >
+                      {selectable ? (
+                        <td
+                          className={cn(
+                            TD,
+                            "w-12 px-0 text-center in-data-[density=desk]:w-10 in-data-[density=desk]:px-0",
+                          )}
+                        >
+                          <span className="inline-grid place-items-center">
+                            <Box
+                              checked={on}
+                              label={`Select ${label(r)}`}
+                              onChange={(v) => toggle(r.id, v)}
+                            />
+                          </span>
+                        </td>
+                      ) : null}
+                      {columns.map((c) => (
+                        <td key={c.key} className={cn(TD, c.numeric && "text-right tabular-nums")}>
+                          {c.cell ? c.cell(r) : String((r as Record<string, unknown>)[c.key] ?? "")}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ─── Pager ──────────────────────────────────────────────────────────────────────────────────────────
+
+/** Where the rows are and the way to the next and previous pages: "Showing 21 to 40 of 134". */
+export function Pager({
+  page,
+  pageSize,
+  total,
+  onPageChange,
+}: {
+  /** From 1. */
+  page: number;
+  pageSize: number;
+  total: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  const nf = new Intl.NumberFormat("en");
+  return (
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3">
+      <p
+        className="text-pw-ink-2 m-0 text-[0.9375rem] tabular-nums in-data-[density=desk]:text-sm"
+        aria-live="polite"
+      >
+        Showing {nf.format(from)} to {nf.format(to)} of {nf.format(total)}
+      </p>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+          className={cn(buttonClass("outline", "s", page <= 1), "disabled:cursor-not-allowed")}
+        >
+          <ChevronLeftIcon {...ICON} />
+          Previous
+        </button>
+        <span className="text-pw-ink-2 px-1 text-[0.875rem] tabular-nums in-data-[density=desk]:text-xs">
+          Page {page} of {pages}
+        </span>
+        <button
+          type="button"
+          disabled={page >= pages}
+          onClick={() => onPageChange(page + 1)}
+          className={cn(buttonClass("outline", "s", page >= pages), "disabled:cursor-not-allowed")}
+        >
+          Next
+          <ChevronRightIcon {...ICON} />
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+// ─── StatCard ───────────────────────────────────────────────────────────────────────────────────────
+
+/** 1,284 below ten thousand; 12.9K, 4.2M above, so a big number stays short. */
+export function compactNumber(n: number): string {
+  return Math.abs(n) < 10000
+    ? new Intl.NumberFormat("en").format(n)
+    : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+}
+
+/**
+ * One number that matters, with its change: "Visits today, 42, 6 more than last Tuesday". The change is an arrow and
+ * words in ink, never red or green (those mean health in Tether). `hero` makes it the page's one big figure.
+ */
+export function StatCard({
+  label,
+  value,
+  unit,
+  change,
+  hint,
+  hero,
+  className,
+}: {
+  /** Sentence case, no colon: "Visits today". */
+  label: string;
+  value: number;
+  /** After the number: "min", "%". */
+  unit?: string;
+  /** Against a named period: { by: 6, period: "last Tuesday" }. */
+  change?: { by: number; period: string; noun?: [string, string] };
+  hint?: ReactNode;
+  /** The one big figure on a page. */
+  hero?: boolean;
+  className?: string;
+}) {
+  const [more, fewer] = change?.noun ?? ["more", "fewer"];
+  const words = change
+    ? change.by === 0
+      ? `Same as ${change.period}`
+      : `${compactNumber(Math.abs(change.by))} ${change.by > 0 ? more : fewer} than ${change.period}`
+    : null;
+  const Icon = change
+    ? change.by > 0
+      ? TrendingUpIcon
+      : change.by < 0
+        ? TrendingDownIcon
+        : MoveRightIcon
+    : null;
+  return (
+    <section
+      className={cn(
+        CARD_SURFACE,
+        "flex min-w-0 flex-col gap-1 p-5 in-data-[density=desk]:p-4",
+        className,
+      )}
+    >
+      <h3 className="text-pw-ink-2 m-0 text-[0.9375rem] font-semibold in-data-[density=desk]:text-[0.8125rem]">
+        {label}
+      </h3>
+      <p
+        className={cn(
+          "text-pw-ink m-0 leading-none font-semibold tracking-tight",
+          hero
+            ? "text-[3rem] in-data-[density=desk]:text-[2.5rem]"
+            : "text-[2rem] in-data-[density=desk]:text-[1.75rem]",
+        )}
+      >
+        {compactNumber(value)}
+        {unit ? (
+          <span className="text-pw-ink-2 ml-1 text-[0.45em] font-semibold tracking-normal">
+            {unit}
+          </span>
+        ) : null}
+      </p>
+      {words && Icon ? (
+        <p className="text-pw-ink-2 m-0 mt-1 inline-flex items-center gap-1.5 text-[0.875rem] in-data-[density=desk]:text-xs">
+          <Icon {...ICON} className="size-4 shrink-0" />
+          {words}
+        </p>
+      ) : null}
+      {hint ? (
+        <p className="text-pw-ink-3 m-0 text-[0.8125rem] in-data-[density=desk]:text-xs">{hint}</p>
+      ) : null}
+    </section>
+  );
+}
