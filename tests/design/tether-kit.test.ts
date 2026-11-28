@@ -51,6 +51,7 @@ import {
   Textarea,
   timesBetween,
   TimeSlots,
+  trendTone,
   UNITS,
   WeeklyHours,
 } from "@/components/tether-kit";
@@ -143,7 +144,10 @@ describe("Tether kit carries the laws", () => {
           ? src.replaceAll("pw-critical-text", "")
           : f === "interrupt.tsx"
             ? src.replace("bg-pw-critical-tint text-pw-critical-text", "")
-            : src;
+            : // A stat's trend is a health meaning (owner ruling, 28 Nov 2026): better green, worse amber or red.
+              f === "data.tsx"
+              ? src.replace(/(?:bg|text)-pw-(?:stable|caution|critical)-(?:tint|text)/g, "")
+              : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -820,6 +824,29 @@ describe("Set 7 · data", () => {
     );
     expect(out).toContain("3 fewer than last Tuesday");
     expect(out).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
+  });
+
+  it("a trend is coloured by which way is better for that number, with a word, never colour alone", () => {
+    expect(trendTone(-1.7, "down")).toEqual({ tone: "better", word: "better" }); // weight falling, when it should
+    expect(trendTone(7, "down")).toEqual({ tone: "caution", word: "worse" }); // blood pressure rising
+    expect(trendTone(-3, "up", "critical")).toEqual({ tone: "critical", word: "worse" }); // oxygen falling
+    expect(trendTone(5, "up")).toEqual({ tone: "better", word: "better" }); // haemoglobin rising in anaemia
+    expect(trendTone(120, undefined)).toEqual({ tone: "neutral", word: null }); // no better way
+    expect(trendTone(0, "down")).toEqual({ tone: "neutral", word: null });
+    const out = html(
+      createElement(StatCard, {
+        label: "Weight",
+        value: 92.4,
+        unit: "kg",
+        previous: 94.1,
+        better: "down",
+        format: (n: number) => n.toFixed(1),
+      }),
+    );
+    expect(out).toContain("from 94.1 kg");
+    expect(out).toContain("bg-pw-stable-tint");
+    expect(out).toContain("better");
+    expect(out).toContain("1.81%");
   });
 
   it("the pager says where the rows are", () => {

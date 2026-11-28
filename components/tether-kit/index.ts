@@ -73,4 +73,4 @@ export {
   type QuickPick,
   type Slot,
 } from "./dates";
-export { Table, Pager, StatCard, compactNumber, type Column } from "./data";
+export { Table, Pager, StatCard, compactNumber, trendTone, type Column, type Better } from "./data";

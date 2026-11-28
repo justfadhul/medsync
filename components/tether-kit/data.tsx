@@ -385,78 +385,191 @@ export function compactNumber(n: number): string {
     : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
+/** Which way a number should move: weight in someone losing weight should fall; haemoglobin in anaemia should rise. */
+export type Better = "up" | "down";
+
+const TONE = {
+  better: "bg-pw-stable-tint text-pw-stable-text",
+  caution: "bg-pw-caution-tint text-pw-caution-text",
+  critical: "bg-pw-critical-tint text-pw-critical-text",
+  neutral: "bg-pw-surface-3 text-pw-ink-2",
+} as const;
+const TONE_TEXT = {
+  better: "text-pw-stable-text",
+  caution: "text-pw-caution-text",
+  critical: "text-pw-critical-text",
+  neutral: "text-pw-ink",
+} as const;
+
 /**
- * One number that matters, with its change: "Visits today, 42, 6 more than last Tuesday". The change is an arrow and
- * words in ink, never red or green (those mean health in Tether). `hero` makes it the page's one big figure.
+ * How a change reads: better (green) when it moves the way it should, worse when it does not (amber, or red only
+ * where `worse` says a fall or rise is dangerous), and neutral (grey) when no way is better or nothing changed.
+ */
+export function trendTone(
+  by: number,
+  better?: Better,
+  worse: "caution" | "critical" = "caution",
+): { tone: keyof typeof TONE; word: string | null } {
+  if (!better || by === 0) return { tone: "neutral", word: null };
+  const good = (by > 0 && better === "up") || (by < 0 && better === "down");
+  return good ? { tone: "better", word: "better" } : { tone: worse, word: "worse" };
+}
+
+/**
+ * One number that matters and how it has moved (after the owner's reference, 28 Nov 2026): the label, the number
+ * with "from" what it was, and a tinted pill with the trend. `better` says which way is good for this number, and
+ * the pill is green when it moves that way and amber when it does not (red only with `worse="critical"`, where the
+ * move is dangerous: oxygen saturation falling). A number with no better way stays grey. The arrow gives the
+ * direction and a word ("better", "worse") gives the meaning, so colour is never alone.
  */
 export function StatCard({
   label,
   value,
   unit,
+  format = compactNumber,
+  previous,
   change,
+  better,
+  worse,
+  signed,
+  icon,
+  size = "l",
   hint,
-  hero,
   className,
 }: {
-  /** Sentence case, no colon: "Visits today". */
+  /** Sentence case, no colon: "Weight". */
   label: string;
   value: number;
-  /** After the number: "min", "%". */
+  /** After the number: "kg", "%", "min". */
   unit?: string;
-  /** Against a named period: { by: 6, period: "last Tuesday" }. */
+  /** How the number is written; compact by default (12.9K). */
+  format?: (n: number) => string;
+  /** The value it is compared with; the pill shows the change in per cent: "from 94.1 kg". */
+  previous?: number;
+  /** Instead of `previous`, a change in units against a named period: { by: 6, period: "last Tuesday" }. */
   change?: { by: number; period: string; noun?: [string, string] };
+  /** Which way is good for this number. Leave out when neither is. */
+  better?: Better;
+  /** How a move the wrong way reads: amber by default, red where it is dangerous. */
+  worse?: "caution" | "critical";
+  /** The value is itself a change ("+ 2.1 kg"): it shows its sign and takes the trend's colour. */
+  signed?: boolean;
+  /** A small symbol in a round tile, for a desk dashboard. */
+  icon?: ReactNode;
+  /** l: a headline figure; m: a dashboard figure; s: a compact one, no trend pill. */
+  size?: "l" | "m" | "s";
   hint?: ReactNode;
-  /** The one big figure on a page. */
-  hero?: boolean;
   className?: string;
 }) {
+  const sep = unit === "%" ? "" : " ";
+  const by = previous != null ? value - previous : (change?.by ?? 0);
+  const has = previous != null || change != null;
+  const { tone, word } = trendTone(signed ? value : by, better, worse);
+  const pct = previous != null && previous !== 0 ? Math.abs((by / Math.abs(previous)) * 100) : null;
+  const Arrow = by > 0 ? TrendingUpIcon : by < 0 ? TrendingDownIcon : MoveRightIcon;
   const [more, fewer] = change?.noun ?? ["more", "fewer"];
-  const words = change
-    ? change.by === 0
-      ? `Same as ${change.period}`
-      : `${compactNumber(Math.abs(change.by))} ${change.by > 0 ? more : fewer} than ${change.period}`
-    : null;
-  const Icon = change
-    ? change.by > 0
-      ? TrendingUpIcon
-      : change.by < 0
-        ? TrendingDownIcon
-        : MoveRightIcon
-    : null;
+  const direction = by > 0 ? "Up" : by < 0 ? "Down" : "No change";
+  const pillText = pct != null ? `${pct.toFixed(2)}%` : change ? format(Math.abs(change.by)) : "";
+  const shown = signed
+    ? `${value > 0 ? "+ " : value < 0 ? "- " : ""}${format(Math.abs(value))}`
+    : format(value);
+  const from =
+    previous != null
+      ? `from ${format(previous)}${unit ? `${sep}${unit}` : ""}`
+      : change
+        ? change.by === 0
+          ? `same as ${change.period}`
+          : `${format(Math.abs(change.by))} ${change.by > 0 ? more : fewer} than ${change.period}`
+        : null;
+  const big = size === "l";
+  const small = size === "s";
   return (
     <section
       className={cn(
         CARD_SURFACE,
-        "flex min-w-0 flex-col gap-1 p-5 in-data-[density=desk]:p-4",
+        // The pill sits at the right when there is room, and drops below when the card is narrow.
+        "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2",
+        big
+          ? "p-6 in-data-[density=desk]:p-5"
+          : small
+            ? "p-3 in-data-[density=desk]:p-2.5"
+            : "p-5 in-data-[density=desk]:p-4",
         className,
       )}
     >
-      <h3 className="text-pw-ink-2 m-0 text-[0.9375rem] font-semibold in-data-[density=desk]:text-[0.8125rem]">
-        {label}
-      </h3>
-      <p
-        className={cn(
-          "text-pw-ink m-0 leading-none font-semibold tracking-tight",
-          hero
-            ? "text-[3rem] in-data-[density=desk]:text-[2.5rem]"
-            : "text-[2rem] in-data-[density=desk]:text-[1.75rem]",
-        )}
-      >
-        {compactNumber(value)}
-        {unit ? (
-          <span className="text-pw-ink-2 ml-1 text-[0.45em] font-semibold tracking-normal">
-            {unit}
-          </span>
-        ) : null}
-      </p>
-      {words && Icon ? (
-        <p className="text-pw-ink-2 m-0 mt-1 inline-flex items-center gap-1.5 text-[0.875rem] in-data-[density=desk]:text-xs">
-          <Icon {...ICON} className="size-4 shrink-0" />
-          {words}
-        </p>
+      {icon ? (
+        <span
+          aria-hidden
+          className="bg-pw-surface-3 text-pw-ink-2 grid size-12 shrink-0 place-items-center rounded-full in-data-[density=desk]:size-10 [&_svg]:size-5"
+        >
+          {icon}
+        </span>
       ) : null}
-      {hint ? (
-        <p className="text-pw-ink-3 m-0 text-[0.8125rem] in-data-[density=desk]:text-xs">{hint}</p>
+      <div className="flex min-w-[9rem] flex-1 flex-col gap-1">
+        <h3
+          className={cn(
+            "text-pw-ink-3 m-0 font-medium",
+            small
+              ? "text-[0.8125rem] in-data-[density=desk]:text-xs"
+              : "text-[0.9375rem] in-data-[density=desk]:text-[0.8125rem]",
+          )}
+        >
+          {label}
+        </h3>
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span
+            className={cn(
+              "leading-none font-semibold tracking-tight",
+              signed ? TONE_TEXT[tone] : "text-pw-ink",
+              big
+                ? "text-[2.25rem] in-data-[density=desk]:text-[2rem]"
+                : small
+                  ? "text-[1.125rem] in-data-[density=desk]:text-base"
+                  : "text-[1.75rem] in-data-[density=desk]:text-[1.5rem]",
+            )}
+          >
+            {shown}
+            {unit ? (
+              <span
+                className={cn(
+                  "text-pw-ink-3 text-[0.5em] font-semibold tracking-normal",
+                  sep && "ml-1",
+                )}
+              >
+                {unit}
+              </span>
+            ) : null}
+          </span>
+          {from && !small ? (
+            <span className="text-pw-ink-3 text-[0.8125rem] in-data-[density=desk]:text-xs">
+              {from}
+              {word ? (
+                <span className={cn("font-semibold", TONE_TEXT[tone])}> · {word}</span>
+              ) : null}
+            </span>
+          ) : signed && word ? (
+            <span className={cn("text-[0.8125rem] font-semibold", TONE_TEXT[tone])}>{word}</span>
+          ) : null}
+        </p>
+        {hint ? (
+          <p className="text-pw-ink-3 m-0 text-[0.8125rem] in-data-[density=desk]:text-xs">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+      {has && !small && !signed ? (
+        <span
+          className={cn(
+            "ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-[8px] px-2 py-1 text-[0.875rem] font-semibold tabular-nums",
+            "in-data-[density=desk]:text-[0.8125rem]",
+            TONE[tone],
+          )}
+        >
+          <Arrow {...ICON} strokeWidth={2.2} className="size-4" />
+          <span className="sr-only">{direction} </span>
+          {pillText}
+          {word ? <span className="sr-only">, {word}</span> : null}
+        </span>
       ) : null}
     </section>
   );
