@@ -81,7 +81,9 @@ describe("Tether kit is tokens only", () => {
     /\b(?:bg|text|border|ring|outline|fill|stroke|shadow|from|to|via)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)\b/;
   for (const f of files) {
     const src = readFileSync(join(KIT, f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-    it(`${f}: no hex colours`, () => expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/));
+    // flags.tsx draws national flags in their own colours: the one exemption from the hex rule.
+    if (f !== "flags.tsx")
+      it(`${f}: no hex colours`, () => expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/));
     it(`${f}: no Tailwind palette colours`, () => expect(src).not.toMatch(PALETTE));
   }
 });
@@ -178,6 +180,14 @@ describe("Set 1.1: the state system and its fixes", () => {
       "[--pw-surface-3:var(--pw-band-glass)]",
     ])
       expect(out, remap).toContain(remap);
+  });
+
+  it("an unknown size or tone falls back to the default, so a typo never strips a button's shape", () => {
+    const bad = buttonClass("outline", "sm" as unknown as Parameters<typeof buttonClass>[1]);
+    expect(bad).toContain("min-h-[52px]");
+    expect(buttonClass("nope" as unknown as Parameters<typeof buttonClass>[0])).toContain(
+      "bg-pw-act",
+    );
   });
 
   it("long labels wrap instead of overflowing; nothing in the kit forbids wrapping", () => {
@@ -575,6 +585,15 @@ describe("Set 4 · interrupting: centred, titled, safe by default, grey toasts",
 });
 
 describe("Set 5 · menus and lookups", () => {
+  it("flags: only national colours, only in flags.tsx, and always hidden from screen readers", () => {
+    const flags = readFileSync("components/tether-kit/flags.tsx", "utf8");
+    expect(flags).toContain("aria-hidden");
+    for (const f of readdirSync("components/tether-kit").filter(
+      (n) => n !== "flags.tsx" && /\.tsx?$/.test(n),
+    ))
+      expect(readFileSync(join("components/tether-kit", f), "utf8"), f).not.toMatch(/fill="#/);
+  });
+
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
   const src = readFileSync("components/tether-kit/lookup.tsx", "utf8");
 
@@ -611,6 +630,11 @@ describe("Set 5 · menus and lookups", () => {
     );
     expect(out).toContain('role="combobox"');
     expect(out).toContain('aria-label="Show all"');
+  });
+
+  it("combobox chips scroll in one row, and Escape never clears the choices", () => {
+    expect(src).toMatch(/BaseCombobox\.Chips[\s\S]{0,400}overflow-x-auto/);
+    expect(src).toContain('if (e.key === "Escape" && !open) e.preventBaseUIHandler();');
   });
 
   it("menus never colour an item red; tooltips wait 400 ms; popovers have a title and a close", () => {

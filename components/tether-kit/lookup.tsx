@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactElement, ReactNode } from "react";
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Input as BaseInput } from "@base-ui/react/input";
 import { Menu as BaseMenu } from "@base-ui/react/menu";
@@ -23,6 +23,7 @@ import {
   STATE,
 } from "./core";
 import { useFrameState } from "./field";
+import { Flag } from "./flags";
 import { useDensity } from "./root";
 
 /**
@@ -95,6 +96,31 @@ export function Combobox({
       ? (Array.isArray(v) ? v : v ? [v] : []).map(find).filter((o): o is LookupOption => !!o)
       : find(Array.isArray(v) ? v[0] : v);
   const controlled = value !== undefined;
+  // Several choices sit in one row that scrolls sideways (owner ruling, 28 Nov 2026): the field never grows a
+  // second line. A new chip scrolls the row to its end, so the typing place stays in view; a mouse wheel scrolls
+  // the row sideways.
+  const strip = useRef<HTMLDivElement>(null);
+  const toEnd = () =>
+    requestAnimationFrame(() => {
+      const el = strip.current;
+      if (el) el.scrollLeft = el.scrollWidth;
+    });
+  // Escape closes the list and nothing more. Base UI clears every choice on Escape when the list is closed; with
+  // several chosen, one stray key would lose them all, so Clear and Backspace stay the ways to remove.
+  const [open, setOpen] = useState(false);
+  const input = (
+    <BaseCombobox.Input
+      placeholder={placeholder}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !open) e.preventBaseUIHandler();
+      }}
+      className={cn(
+        FIELD_CONTROL,
+        "px-1 in-data-[density=desk]:px-1",
+        multiple ? "min-w-[8rem] shrink-0 grow" : "min-w-[8rem]",
+      )}
+    />
+  );
   return (
     <div className={cn("grid w-full min-w-0 grid-cols-[minmax(0,40rem)]", className)}>
       <BaseCombobox.Root
@@ -104,28 +130,37 @@ export function Combobox({
         itemToStringValue={(o: LookupOption) => o.value}
         isItemEqualToValue={(a: LookupOption, b: LookupOption) => a.value === b.value}
         {...(controlled ? { value: toItems(value) } : { defaultValue: toItems(defaultValue) })}
-        onValueChange={(v: LookupOption | LookupOption[] | null) =>
-          onValueChange?.(Array.isArray(v) ? v.map((o) => o.value) : (v?.value ?? null))
-        }
+        onValueChange={(v: LookupOption | LookupOption[] | null) => {
+          if (multiple) toEnd();
+          onValueChange?.(Array.isArray(v) ? v.map((o) => o.value) : (v?.value ?? null));
+        }}
         disabled={disabled}
+        onOpenChange={setOpen}
       >
         <BaseCombobox.InputGroup
           {...frame}
-          className={cn(FIELD_FRAME, FIELD_SIZE, "flex-wrap items-center gap-1.5 pr-1.5 pl-3")}
+          className={cn(FIELD_FRAME, FIELD_SIZE, "items-center gap-1.5 pr-1.5 pl-3")}
         >
           <SearchIcon
             {...ICON}
             className="text-pw-ink-3 size-5 shrink-0 in-data-[density=desk]:size-4"
           />
           {multiple ? (
-            <BaseCombobox.Chips className="contents">
+            <BaseCombobox.Chips
+              ref={strip}
+              onWheel={(e) => {
+                if (strip.current && Math.abs(e.deltaY) > Math.abs(e.deltaX))
+                  strip.current.scrollLeft += e.deltaY;
+              }}
+              className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 self-stretch overflow-x-auto overscroll-x-contain [contain:inline-size] [&::-webkit-scrollbar]:hidden"
+            >
               <BaseCombobox.Value>
                 {(chosen: LookupOption[]) =>
                   chosen.map((o) => (
                     <BaseCombobox.Chip
                       key={o.value}
                       aria-label={o.label}
-                      className="bg-pw-surface-3 text-pw-ink inline-flex min-h-8 items-center gap-1 rounded-full py-0.5 pr-1 pl-3 text-[0.9375rem] font-semibold in-data-[density=desk]:min-h-6 in-data-[density=desk]:text-[0.8125rem]"
+                      className="bg-pw-surface-3 text-pw-ink inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full py-0.5 pr-1 pl-3 text-[0.9375rem] font-semibold in-data-[density=desk]:min-h-6 in-data-[density=desk]:text-[0.8125rem]"
                     >
                       {o.label}
                       <BaseCombobox.ChipRemove
@@ -142,12 +177,11 @@ export function Combobox({
                   ))
                 }
               </BaseCombobox.Value>
+              {input}
             </BaseCombobox.Chips>
-          ) : null}
-          <BaseCombobox.Input
-            placeholder={placeholder}
-            className={cn(FIELD_CONTROL, "min-w-[8rem] px-1 in-data-[density=desk]:px-1")}
-          />
+          ) : (
+            input
+          )}
           <BaseCombobox.Clear
             aria-label="Clear"
             className={cn(
@@ -529,12 +563,16 @@ export function PhoneField({
           disabled={disabled}
           aria-label={`Country code: ${c.name}, +${c.code}. Change the country`}
           className={cn(
-            "text-pw-ink-2 bg-pw-surface-2 border-pw-line relative inline-flex shrink-0 cursor-pointer items-center gap-1 border-r px-3 text-[0.9375rem] font-semibold tabular-nums",
+            "text-pw-ink-2 bg-pw-surface-2 border-pw-line relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-r px-3 text-[0.9375rem] font-semibold tabular-nums",
             "in-data-[density=desk]:px-2.5 in-data-[density=desk]:text-[0.8125rem] [&_svg]:size-4 in-data-[density=desk]:[&_svg]:size-3.5",
             "focus-visible:outline-pw-focus outline-none focus-visible:outline-2 focus-visible:-outline-offset-4",
             STATE,
           )}
         >
+          <Flag
+            country={c.id}
+            className="h-[0.9rem] w-[1.35rem] shrink-0 in-data-[density=desk]:h-3 in-data-[density=desk]:w-[1.125rem]"
+          />
           +{c.code}
           <ChevronDownIcon {...ICON} />
         </BaseMenu.Trigger>
@@ -557,6 +595,10 @@ export function PhoneField({
               >
                 {COUNTRIES.map((x) => (
                   <BaseMenu.RadioItem key={x.id} value={x.id} closeOnClick className={POPUP_ROW}>
+                    <Flag
+                      country={x.id}
+                      className="h-4 w-6 shrink-0 in-data-[density=desk]:h-3 in-data-[density=desk]:w-[1.125rem]"
+                    />
                     <span className="min-w-0 flex-1">{x.name}</span>
                     <span className="text-pw-ink-2 tabular-nums">+{x.code}</span>
                     <BaseMenu.RadioItemIndicator className="text-pw-accent-text">

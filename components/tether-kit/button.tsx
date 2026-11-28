@@ -59,8 +59,9 @@ export function buttonClass(
     PRESS,
     STATE,
     FOCUS,
-    SIZE[size],
-    off ? OFF : TONE[tone],
+    // An unknown size or tone (a typo from plain JavaScript) falls back to the default instead of losing its shape.
+    SIZE[size] ?? SIZE.l,
+    off ? OFF : (TONE[tone] ?? TONE.primary),
     wide && "w-full",
   );
 }
