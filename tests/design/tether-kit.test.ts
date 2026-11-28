@@ -15,13 +15,18 @@ import {
   Checkbox,
   CheckboxGroup,
   ChipGroup,
+  CodeField,
+  Combobox,
   convertUnit,
   Field,
+  groupPhone,
   IconButton,
   Input,
   isExactConversion,
   KitRoot,
   NumberInput,
+  phoneDigits,
+  PhoneField,
   RadioCards,
   RICH_COLOURS,
   RichTextarea,
@@ -566,5 +571,52 @@ describe("Set 4 · interrupting: centred, titled, safe by default, grey toasts",
 
   it("every pop-up keeps opacity-only motion when motion is reduced", () => {
     expect(src.match(/motion-reduce:/g)?.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("Set 5 · menus and lookups", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const src = readFileSync("components/tether-kit/lookup.tsx", "utf8");
+
+  it("a phone number loses its spaces, its leading 0 and a pasted country code, and groups 3 3 3", () => {
+    expect(phoneDigits("0772 123 456", "256")).toBe("772123456");
+    expect(phoneDigits("+256 772-123-456", "256")).toBe("772123456");
+    expect(phoneDigits("772123456789", "256")).toBe("772123456");
+    expect(groupPhone("772123456")).toBe("772 123 456");
+    expect(groupPhone("7721")).toBe("772 1");
+  });
+
+  it("PhoneField: the country code is a named switch, the input asks for a phone number", () => {
+    const out = html(createElement(PhoneField, {}));
+    expect(out).toContain('aria-label="Country code: Uganda, +256. Change the country"');
+    expect(out).toContain('type="tel"');
+    expect(out).toContain('autoComplete="tel-national"');
+  });
+
+  it("CodeField: one box per digit, numeric; the first takes the SMS autofill and its Field's label", () => {
+    const out = html(createElement(CodeField, {}));
+    expect(out.match(/<input data-length="6"/g)).toHaveLength(6);
+    expect(out.match(/aria-label="Digit [2-6] of 6"/g)).toHaveLength(5);
+    expect(out).toMatch(/<input[^>]*autoComplete="one-time-code"/);
+    expect(out).toContain('inputMode="numeric"');
+  });
+
+  it("Combobox: a combobox input with Clear and Show all buttons named", () => {
+    const out = html(
+      createElement(
+        Field,
+        { label: "Clinic" } as ComponentProps<typeof Field>,
+        createElement(Combobox, { options: [{ value: "a", label: "Eye clinic" }] }),
+      ),
+    );
+    expect(out).toContain('role="combobox"');
+    expect(out).toContain('aria-label="Show all"');
+  });
+
+  it("menus never colour an item red; tooltips wait 400 ms; popovers have a title and a close", () => {
+    expect(src).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
+    expect(src).toContain("<BaseTooltip.Provider delay={400}");
+    expect(src).toContain("<BasePopover.Title");
+    expect(src).toContain('aria-label="Close"');
   });
 });

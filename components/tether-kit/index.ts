@@ -1,7 +1,7 @@
 /**
  * The Tether kit: one component library for every Tether surface (docs/tether-kit/gate-a-proposal.md), built
  * one set at a time. Set 1: buttons, tags, surfaces; Set 1.1: the state system and pressable cards. Set 2: typing.
- * Set 3: choosing. Set 4: interrupting.
+ * Set 3: choosing. Set 4: interrupting. Set 5: menus and lookups.
  * Wrap a surface in `KitRoot` (or give its root `data-pw` and `data-density`) and build only from these parts.
  */
 export { KitRoot, useDensity } from "./root";
@@ -32,3 +32,18 @@ export {
   type Option,
 } from "./choose";
 export { Dialog, DangerDialog, Sheet, CloseButton, ToastProvider, useToast } from "./interrupt";
+export {
+  Combobox,
+  Menu,
+  Popover,
+  Tooltip,
+  TooltipProvider,
+  CodeField,
+  PhoneField,
+  COUNTRIES,
+  phoneDigits,
+  groupPhone,
+  type LookupOption,
+  type MenuEntry,
+  type CountryId,
+} from "./lookup";

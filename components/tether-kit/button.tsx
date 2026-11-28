@@ -1,13 +1,14 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import Link from "next/link";
-import { useId } from "react";
+import { forwardRef, useId } from "react";
 import { Button as BaseButton } from "@base-ui/react/button";
 import { LoaderCircleIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { FOCUS, FORCED_EDGE, ICON, INERT, PRESS, STATE } from "./core";
+import { Tooltip } from "./lookup";
 
 /**
  * Buttons (Set 1, Set 1.1). Behaviour: Base UI Button, so a disabled button stays focusable and its reason is read
@@ -92,23 +93,31 @@ type ButtonProps = Omit<ComponentProps<typeof BaseButton>, "disabled" | "classNa
   className?: string;
 };
 
-export function Button({
-  tone,
-  size,
-  disabledReason,
-  busy,
-  busyLabel = "Working",
-  wide,
-  className,
-  children,
-  type = "button",
-  ...rest
-}: ButtonProps) {
+/**
+ * Buttons forward their ref, so a Menu, Popover, Tooltip or Dialog can anchor to them and return focus to them
+ * (React 19 passes `ref` as a prop; the kit page's React 18 previews need `forwardRef`).
+ */
+export const Button = forwardRef(function Button(
+  {
+    tone,
+    size,
+    disabledReason,
+    busy,
+    busyLabel = "Working",
+    wide,
+    className,
+    children,
+    type = "button",
+    ...rest
+  }: ButtonProps,
+  ref: Ref<HTMLButtonElement>,
+) {
   const reasonId = useId();
   const off = Boolean(disabledReason);
   const button = (
     <BaseButton
       {...rest}
+      ref={ref}
       type={type}
       disabled={off || busy}
       focusableWhenDisabled
@@ -162,7 +171,7 @@ export function Button({
       </span>
     </span>
   );
-}
+});
 
 /** A link that looks like a button: navigation, not an action. */
 export function ButtonLink({
@@ -178,73 +187,82 @@ export function ButtonLink({
 /**
  * A round button with only a glyph. Tide puts a word beside every icon, so this is for the few glyphs everyone
  * reads (close, more, add, the steppers). `label` is required and read out; everything else uses `Button` with a
- * word. Disabled and busy behave as on `Button`; the reason is read with the button and shown on hover.
+ * word. Disabled and busy behave as on `Button`; the reason is read with the button. Its name (and the reason,
+ * when disabled) shows in the kit's Tooltip on hover and focus (Set 5), in place of the browser's own title.
  */
-export function IconButton({
-  label,
-  icon,
-  tone = "soft",
-  disabledReason,
-  busy,
-  busyLabel = "Working",
-  className,
-  type = "button",
-  ...rest
-}: Omit<ComponentProps<typeof BaseButton>, "className" | "children" | "aria-label" | "disabled"> & {
-  label: string;
-  icon: ReactNode;
-  tone?: Extract<ButtonTone, "soft" | "outline" | "quiet">;
-  disabledReason?: string;
-  busy?: boolean;
-  busyLabel?: string;
-  className?: string;
-}) {
+export const IconButton = forwardRef(function IconButton(
+  {
+    label,
+    icon,
+    tone = "soft",
+    disabledReason,
+    busy,
+    busyLabel = "Working",
+    className,
+    type = "button",
+    ...rest
+  }: Omit<
+    ComponentProps<typeof BaseButton>,
+    "className" | "children" | "aria-label" | "disabled"
+  > & {
+    label: string;
+    icon: ReactNode;
+    tone?: Extract<ButtonTone, "soft" | "outline" | "quiet">;
+    disabledReason?: string;
+    busy?: boolean;
+    busyLabel?: string;
+    className?: string;
+  },
+  ref: Ref<HTMLButtonElement>,
+) {
   const reasonId = useId();
   const off = Boolean(disabledReason);
   return (
     <>
-      <BaseButton
-        {...rest}
-        type={type}
-        disabled={off || busy}
-        focusableWhenDisabled
-        aria-label={label}
-        aria-busy={busy || undefined}
-        aria-describedby={off ? reasonId : rest["aria-describedby"]}
-        title={off ? `${label}: ${disabledReason}` : label}
-        className={cn(
-          "relative grid size-12 shrink-0 place-items-center rounded-full [&_svg]:size-5",
-          "in-data-[density=desk]:size-9 in-data-[density=desk]:[&_svg]:size-4",
-          FORCED_EDGE,
-          PRESS,
-          STATE,
-          FOCUS,
-          off ? OFF : TONE[tone],
-          busy && cn(INERT, "cursor-progress"),
-          className,
-        )}
-      >
-        <span
+      <Tooltip label={off ? `${label}: ${disabledReason}` : label}>
+        <BaseButton
+          {...rest}
+          ref={ref}
+          type={type}
+          disabled={off || busy}
+          focusableWhenDisabled
+          aria-label={label}
+          aria-busy={busy || undefined}
+          aria-describedby={off ? reasonId : rest["aria-describedby"]}
           className={cn(
-            "grid place-items-center",
-            BUSY_SWAP,
-            busy && "opacity-0 delay-400 motion-reduce:delay-0",
+            "relative grid size-12 shrink-0 place-items-center rounded-full [&_svg]:size-5",
+            "in-data-[density=desk]:size-9 in-data-[density=desk]:[&_svg]:size-4",
+            FORCED_EDGE,
+            PRESS,
+            STATE,
+            FOCUS,
+            off ? OFF : TONE[tone],
+            busy && cn(INERT, "cursor-progress"),
+            className,
           )}
         >
-          {icon}
-        </span>
-        {busy ? (
           <span
-            aria-hidden
             className={cn(
-              "absolute inset-0 grid place-items-center delay-400 starting:opacity-0",
+              "grid place-items-center",
               BUSY_SWAP,
+              busy && "opacity-0 delay-400 motion-reduce:delay-0",
             )}
           >
-            <LoaderCircleIcon {...ICON} className="animate-spin motion-reduce:animate-none" />
+            {icon}
           </span>
-        ) : null}
-      </BaseButton>
+          {busy ? (
+            <span
+              aria-hidden
+              className={cn(
+                "absolute inset-0 grid place-items-center delay-400 starting:opacity-0",
+                BUSY_SWAP,
+              )}
+            >
+              <LoaderCircleIcon {...ICON} className="animate-spin motion-reduce:animate-none" />
+            </span>
+          ) : null}
+        </BaseButton>
+      </Tooltip>
       {off ? (
         <span id={reasonId} className="sr-only">
           {disabledReason}
@@ -253,4 +271,4 @@ export function IconButton({
       <BusyLive busy={busy} label={busyLabel} />
     </>
   );
-}
+});
