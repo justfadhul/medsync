@@ -369,7 +369,7 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
     expect(out).toContain('aria-label="Undo"');
     expect(out).toContain('aria-label="Clear formatting"');
     expect(out).toContain('aria-label="Text style: Normal text"');
-    expect(out).toContain('aria-label="Text colour and highlight"');
+    expect(out).toContain('aria-label="Colour: Default"');
   });
 
   it("shows only the tools asked for", () => {
@@ -393,9 +393,21 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
   it("colours are kit tokens named in words, and never the health colours", () => {
     for (const c of [...RICH_COLOURS.text, ...RICH_COLOURS.highlight]) {
       expect(c.label).toMatch(/^[A-Z][a-z]+$/);
-      if (c.value) expect(c.value).toMatch(/^var\(--pw-[a-z0-9-]+\)$/);
+      if (c.value)
+        expect(c.value).toMatch(
+          /^(var\(--pw-[a-z0-9-]+\)|color-mix\(in srgb, var\(--pw-[a-z0-9-]+\) \d+%, transparent\))$/,
+        );
       expect(String(c.value)).not.toMatch(/critical|caution|stable|emergency/);
     }
+  });
+
+  it("the toolbar is one line that scrolls sideways, and chips show the current choice", () => {
+    const src = readFileSync("components/tether-kit/rich-text.tsx", "utf8");
+    expect(src).toContain("overflow-x-auto");
+    expect(src).not.toMatch(/Toolbar\.Root[\s\S]{0,400}flex-wrap/);
+    const out = rich();
+    expect(out).toContain(">Aa<");
+    expect(out).toContain('role="separator"');
   });
 
   it("its size never follows its text: a set width and one gap for every block", () => {
