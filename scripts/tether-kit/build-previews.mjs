@@ -103,6 +103,8 @@ const scanner = new Scanner({
   sources: [
     { base: join(ROOT, "components/tether-kit"), pattern: "**/*", negated: false },
     { base: join(ROOT, "scripts/tether-kit"), pattern: "previews.tsx", negated: false },
+    // The kit page's live examples lay out their demos with a few utilities of their own.
+    { base: join(ROOT, "scripts/tether-kit"), pattern: "kit-page.html", negated: false },
   ],
 });
 const css = compiler.build(scanner.scan());

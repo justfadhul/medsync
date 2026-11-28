@@ -109,14 +109,19 @@ describe("Tether kit carries the laws", () => {
     expect(out).toContain("Above your target");
   });
 
-  it("red, amber and green live only in StatusTag, the danger button and a field's error", () => {
+  it("red, amber and green live only in StatusTag, the danger button and dialog, and a field's error", () => {
     const clinical = /pw-(?:critical|caution|stable|emergency)/;
     for (const f of readdirSync("components/tether-kit").filter((n) => /\.tsx?$/.test(n))) {
       if (f === "tag.tsx" || f === "button.tsx") continue;
       const src = readFileSync(join("components/tether-kit", f), "utf8");
-      // Field errors take the error red (owner ruling, 28 Nov 2026); nothing else here does.
+      // Field errors take the error red (owner ruling, 28 Nov 2026); the danger dialog's mark is red by the plan's
+      // laws. Nothing else here is red, amber or green.
       const rest =
-        f === "field.tsx" || f === "core.ts" ? src.replaceAll("pw-critical-text", "") : src;
+        f === "field.tsx" || f === "core.ts"
+          ? src.replaceAll("pw-critical-text", "")
+          : f === "interrupt.tsx"
+            ? src.replace("bg-pw-critical-tint text-pw-critical-text", "")
+            : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -531,5 +536,35 @@ describe("Set 3 · choosing: every choice has its role, its name and a sign besi
     expect(out).toContain('aria-label="Your visits"');
     expect(out.match(/role="tab"/g)).toHaveLength(2);
     expect(out).toContain(">2<");
+  });
+});
+
+describe("Set 4 · interrupting: centred, titled, safe by default, grey toasts", () => {
+  const src = readFileSync("components/tether-kit/interrupt.tsx", "utf8");
+
+  it("dialogs are centred; only the phone sheet rises from an edge, and only at phone width", () => {
+    expect(src).toContain("top-1/2 left-1/2");
+    expect(src).toContain('useMediaQuery("(max-width: 639px)"');
+    expect(src).toMatch(/if \(!phone\) return <Dialog/);
+    expect(src).not.toMatch(/swipeDirection="(left|right|up)"/);
+  });
+
+  it("a danger dialog focuses the safe choice, names its action, and ignores scrim clicks", () => {
+    expect(src).toContain("initialFocus={safe}");
+    expect(src).toMatch(/confirmLabel: string;/);
+    expect(src).toContain("AlertDialog.Root");
+    expect(src).not.toMatch(/>\s*(OK|Yes)\s*</);
+  });
+
+  it("toasts: Base UI (D-TK-06), four seconds, six with Undo, at most three, and grey only", () => {
+    expect(src).toContain("<Toast.Provider timeout={4000} limit={3}>");
+    expect(src).toContain("timeout: undo ? 6000 : 4000");
+    const toaster = src.slice(src.indexOf("function Toaster"));
+    expect(toaster).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
+    expect(toaster).toContain('aria-label="Dismiss"');
+  });
+
+  it("every pop-up keeps opacity-only motion when motion is reduced", () => {
+    expect(src.match(/motion-reduce:/g)?.length).toBeGreaterThanOrEqual(4);
   });
 });

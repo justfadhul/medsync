@@ -88,6 +88,8 @@ An audit of the shipped `pw-*` palette found six failing pairs: field edges 1.6:
 
 **Set 3 · Choosing (28 Nov 2026; Set 2 signed by the owner moving on).** `Select`, `Segments`, `Tabs`, `RadioCards`, `Checkbox`, `CheckboxGroup`, `Switch` and `ChipGroup` in `choose.tsx`, on Base UI Select, RadioGroup, Tabs, Checkbox, CheckboxGroup, Switch and ToggleGroup. Which to use: one of two to four in view is Segments (a view or short answer) or RadioCards (each needs a sentence); five or more is Select; several of a few is a CheckboxGroup (an answer) or a ChipGroup (a filter); on or off at once is a Switch; views of one thing are Tabs. Decisions: a choice is never colour alone (a tick, a filled dot, a thumb or a heavier word goes with it); nothing that is chosen moves anything else (chips keep their width, a plus becomes a tick; the segment thumb's place is a sum; a Select is one grid track, sized by its column, never by its value); groups share Field's label, hint and red error (`LABEL`, `HINT`, `ERROR` now in `core.ts`); rows are the whole target, 48 px for patients.
 
+**Set 4 · Interrupting (28 Nov 2026; Set 3 signed by the owner moving on; D-TK-06 signed: Base UI Toast, not Sonner).** `Dialog`, `DangerDialog`, `Sheet`, `CloseButton`, `ToastProvider` and `useToast` in `interrupt.tsx`, on Base UI Dialog, AlertDialog, Drawer and Toast. Decisions: pop-ups are centred; the Sheet is a bottom sheet only below 640 px and a Dialog above it; every pop-up has a title, closes with Escape and returns focus; a Dialog focuses its first field; a DangerDialog names its action, focuses the safe choice, ignores scrim clicks, shows busy while its promise runs and stays open on failure; toasts are grey (navy band), at most three, four seconds or six with Undo, swipe down or right; motion is a small scale and a fade on the expo-out curve, a fade only under reduced motion. The kit page's demos now feed the Tailwind scan, and its heading rule no longer reaches into kit parts.
+
 The day cascade is not part of the kit (owner, 28 Nov 2026): it was dropped from the design, so Set 8 does not build it and the prototype does not show it. The patient web's `day-cascade.tsx` and the phone's cascade are product code and are left as they are.
 
 ## Order of work
@@ -102,7 +104,7 @@ The day cascade is not part of the kit (owner, 28 Nov 2026): it was dropped from
 
 ## Needs the owner
 
-- **Sign:** this proposal; Set 1 after reviewing its previews; D-TK-06 (Base UI Toast instead of Sonner) before Set 4.
+- **Sign:** this proposal; Set 1 after reviewing its previews. D-TK-06 (Base UI Toast instead of Sonner) was signed on 28 Nov 2026.
 - **Re-sign at migration:** screens with signed parity lists change their controls, though not their copy or layout: the reception desk (parity list and copy, signed), the clinic floor (parity, 5 controls), the landing page (Steps 3–6). Each migration PR lists the controls that changed, with before and after screenshots.
 - **Copy:** none. The kit holds no visible strings except `Close` and the default disabled hint; screens keep their own copy files.
 - **Lockfile:** `npm install` on `main` to resync `package-lock.json`, or say which esbuild version is intended.
