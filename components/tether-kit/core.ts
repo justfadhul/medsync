@@ -53,14 +53,15 @@ export const FORCED_EDGE = "border border-transparent";
  * A field's frame (Set 2): the edge, the hover, the focus ring and the invalid, disabled and read-only looks, on
  * a wrapper around the native control so prefixes, units and buttons sit inside the same edge. Focus anywhere
  * inside shows the kit's one ring (2 px, 2 px gap) and a focus-coloured edge. An invalid field doubles its edge in
- * ink without moving (an inset line), never red: the error's icon and word carry the meaning.
+ * the error red without moving (an inset line); the error's icon and word carry the meaning, so colour is never alone
+ * (owner ruling, 28 Nov 2026: errors take error colouring).
  */
 export const FIELD_FRAME = [
   "relative flex w-full min-w-0 items-stretch overflow-hidden border border-pw-line-strong bg-pw-surface text-pw-ink",
   "transition-[border-color,box-shadow] duration-150 ease-expo-out motion-reduce:transition-none",
   "pointer-fine:hover:not-focus-within:not-data-[invalid]:border-pw-ink-3",
   "focus-within:border-pw-focus focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-pw-focus",
-  "data-[invalid]:border-pw-ink data-[invalid]:shadow-[inset_0_0_0_1px_var(--pw-ink)]",
+  "data-[invalid]:border-pw-critical-text data-[invalid]:shadow-[inset_0_0_0_1px_var(--pw-critical-text)]",
   "data-[disabled]:cursor-not-allowed data-[disabled]:bg-pw-surface-2 data-[disabled]:text-pw-ink-3 data-[disabled]:pointer-fine:hover:border-pw-line-strong",
   "data-[readonly]:bg-pw-surface-2 data-[readonly]:border-pw-line data-[readonly]:pointer-fine:hover:border-pw-line",
 ].join(" ");

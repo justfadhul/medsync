@@ -12,13 +12,13 @@ import { CheckIcon, ChevronDownIcon, CircleAlertIcon, MinusIcon, PlusIcon } from
 import { cn } from "@/lib/utils";
 import { FIELD_CONTROL, FIELD_FRAME, FIELD_SIZE, ICON, POPUP, POPUP_ROW, STATE } from "./core";
 import { useDensity } from "./root";
-import { convertUnit } from "./units";
+import { convertUnit, isExactConversion } from "./units";
 
 /**
  * Set 2 · Typing. Behaviour: Base UI Field, Input and NumberField, so the label, hint and error are wired to the
  * control for assistive tech. The order is label, hint, error, control: the error comes before the field (as in
  * GOV.UK's design system), so a screen reader meets it first and a phone keyboard never covers it. An error says
- * what to fix with an icon and a word, in ink: never red, never colour alone. Mark the optional field, not the
+ * what to fix with an icon and a word, in the error red (owner ruling), never colour alone. Mark the optional field, not the
  * required one.
  */
 const FieldState = createContext({ invalid: false, disabled: false });
@@ -64,7 +64,7 @@ export function Field({
         {error ? (
           <BaseField.Error
             match
-            className="text-pw-ink flex items-start gap-1.5 text-[0.875rem] leading-[1.4] font-semibold in-data-[density=desk]:text-xs"
+            className="text-pw-critical-text flex items-start gap-1.5 text-[0.875rem] leading-[1.4] font-semibold in-data-[density=desk]:text-xs"
           >
             <CircleAlertIcon {...ICON} strokeWidth={2.2} className="mt-px size-4 shrink-0" />
             <span>
@@ -268,7 +268,7 @@ export function NumberInput({
 }: Omit<ComponentProps<typeof NumberField.Root>, "className" | "children"> & {
   /** A fixed unit after the value: "kg", "°C", "mmHg". */
   unit?: string;
-  /** Units the person can switch between, e.g. `UNITS.weight`. The first is the base. */
+  /** Units the person can switch between, e.g. `UNITS.weight`. `min` and `max` are in the first. */
   units?: readonly UnitOption[];
   /** The unit shown first (an id from `units`). */
   defaultUnit?: string;
@@ -283,6 +283,17 @@ export function NumberInput({
   const [unitId, setUnitId] = useState(defaultUnit ?? units?.[0]?.id);
   const [inner, setInner] = useState<number | null>(defaultValue ?? null);
   const [said, setSaid] = useState("");
+  // What the person last typed, and in which unit. Every switch converts from it, so switching away and back
+  // returns their own number, never a rounded copy of a rounded copy.
+  // `shown` is what that became on screen; if the value changed some other way, the screen is the source.
+  const [typed, setTyped] = useState<{
+    value: number | null;
+    unitId?: string;
+    shown: number | null;
+  }>(() => {
+    const start = value ?? defaultValue ?? null;
+    return { value: start, unitId: defaultUnit ?? units?.[0]?.id, shown: start };
+  });
   const controlled = value !== undefined;
   const current = controlled ? value : inner;
   const u = units?.find((x) => x.id === unitId);
@@ -294,16 +305,26 @@ export function NumberInput({
   function choose(next: string) {
     const to = units?.find((x) => x.id === next);
     if (!to || !u || next === unitId) return;
-    const converted = current == null ? null : convertUnit(current, u, to);
+    const fresh = typed.shown === current;
+    const from = (fresh && units?.find((x) => x.id === typed.unitId)) || u;
+    const source = fresh ? typed.value : current;
+    const converted =
+      source == null ? null : next === from.id ? source : convertUnit(source, from, to);
     setUnitId(next);
+    if (!fresh) setTyped({ value: current, unitId: u.id, shown: converted });
+    else setTyped({ ...typed, shown: converted });
     if (!controlled) setInner(converted);
     onUnitChange?.(next, converted);
+    const amount =
+      converted == null
+        ? ""
+        : `${isExactConversion(from, to) ? "" : "About "}${converted.toLocaleString()} ${to.round === "down" ? "completed " : ""}${to.spoken}.`;
     setSaid(
-      current == null
+      source == null
         ? `Unit: ${to.spoken}.`
         : converted == null
           ? `Unit: ${to.spoken}. Enter the number again.`
-          : `Unit: ${to.spoken}. ${converted.toLocaleString()} ${to.spoken}.`,
+          : `Unit: ${to.spoken}. ${amount}`,
     );
   }
 
@@ -314,6 +335,7 @@ export function NumberInput({
       value={current}
       onValueChange={(v, d) => {
         if (!controlled) setInner(v);
+        setTyped({ value: v, unitId, shown: v });
         onValueChange?.(v, d);
       }}
       min={units ? inUnit(min) : min}

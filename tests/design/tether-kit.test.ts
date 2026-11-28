@@ -16,6 +16,7 @@ import {
   Field,
   IconButton,
   Input,
+  isExactConversion,
   KitRoot,
   NumberInput,
   StatusTag,
@@ -98,11 +99,15 @@ describe("Tether kit carries the laws", () => {
     expect(out).toContain("Above your target");
   });
 
-  it("red, amber and green live only in StatusTag and the danger button", () => {
+  it("red, amber and green live only in StatusTag, the danger button and a field's error", () => {
     const clinical = /pw-(?:critical|caution|stable|emergency)/;
     for (const f of readdirSync("components/tether-kit").filter((n) => /\.tsx?$/.test(n))) {
       if (f === "tag.tsx" || f === "button.tsx") continue;
-      expect(readFileSync(join("components/tether-kit", f), "utf8"), f).not.toMatch(clinical);
+      const src = readFileSync(join("components/tether-kit", f), "utf8");
+      // Field errors take the error red (owner ruling, 28 Nov 2026); nothing else here does.
+      const rest =
+        f === "field.tsx" || f === "core.ts" ? src.replaceAll("pw-critical-text", "") : src;
+      expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
   });
@@ -232,13 +237,14 @@ describe("Set 2 · Typing: fields carry the laws", () => {
     expect(out.indexOf("Enter a weight")).toBeLessThan(out.indexOf("<input"));
   });
 
-  it("an error is an icon and a word, says Error to a screen reader, and is never red", () => {
+  it("an error is red, and never colour alone: an icon, a word, and Error for a screen reader", () => {
     const out = field({ error: "Enter a weight." }, createElement(Input));
     expect(out).toContain("<svg");
     expect(out).toContain('<span class="sr-only">Error: </span>');
     expect(out).toContain('data-invalid="true"');
+    expect(out).toContain("text-pw-critical-text");
     expect(readFileSync("components/tether-kit/field.tsx", "utf8")).not.toMatch(
-      /pw-(?:critical|caution|stable|emergency)/,
+      /pw-(?:caution|stable|emergency)/,
     );
   });
 
@@ -275,7 +281,11 @@ describe("Set 2 · units: switching never changes what a number means", () => {
   const [kg, g] = UNITS.weight;
   const [c, f] = UNITS.temperature;
   const [cm, m] = UNITS.length;
-  const [years, , , days] = UNITS.age;
+  const [years, months, weeks, days] = UNITS.age;
+  const [mmol, mgdl] = UNITS.glucose;
+  const [gdl, gl] = UNITS.haemoglobin;
+  const [umol, crMgdl] = UNITS.creatinine;
+  const lb = UNITS.weight[2];
 
   it("exact conversions convert, at the new unit's precision", () => {
     expect(convertUnit(64, kg, g)).toBe(64000);
@@ -285,8 +295,33 @@ describe("Set 2 · units: switching never changes what a number means", () => {
     expect(convertUnit(170, cm, m)).toBe(1.7);
   });
 
-  it("units with no exact conversion give null, so the field clears", () =>
-    expect(convertUnit(2, years, days)).toBeNull());
+  it("pounds convert to kilograms and back", () => {
+    expect(convertUnit(64, kg, lb)).toBe(141.1);
+    expect(convertUnit(141.1, lb, kg)).toBe(64);
+  });
+
+  it("lab values switch between mmol/L, mg/dL, g/L and µmol/L", () => {
+    expect(convertUnit(5.5, mmol, mgdl)).toBe(99);
+    expect(convertUnit(180, mgdl, mmol)).toBe(10);
+    expect(convertUnit(12.5, gdl, gl)).toBe(125);
+    expect(convertUnit(88, umol, crMgdl)).toBe(1);
+    expect(convertUnit(1.2, crMgdl, umol)).toBe(106);
+  });
+
+  it("ages count completed units: exact within a family, an estimate across", () => {
+    expect(convertUnit(3, years, months)).toBe(36);
+    expect(convertUnit(36, months, years)).toBe(3);
+    expect(convertUnit(11, months, years)).toBe(0);
+    expect(convertUnit(2, weeks, days)).toBe(14);
+    expect(convertUnit(20, days, weeks)).toBe(2);
+    expect(convertUnit(1, years, days)).toBe(365);
+    expect(isExactConversion(years, months)).toBe(true);
+    expect(isExactConversion(months, weeks)).toBe(false);
+    expect(isExactConversion(kg, g)).toBe(true);
+  });
+
+  it("a unit with no conversion gives null, so the field clears", () =>
+    expect(convertUnit(2, { id: "a", label: "a", spoken: "a", step: 1 }, days)).toBeNull());
 
   it("a switchable unit is a named button, not a silent label", () => {
     const out = renderToStaticMarkup(
