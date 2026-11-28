@@ -18,4 +18,4 @@ export { Card, Band } from "./surface";
 export { CardLink, CardButton } from "./card-action";
 export { Field, Input, Textarea, NumberInput } from "./field";
 export { UNITS, convertUnit, isExactConversion, type UnitOption } from "./units";
-export { RichTextarea, type RichTool } from "./rich-text";
+export { RichTextarea, RICH_COLOURS, type RichTool } from "./rich-text";

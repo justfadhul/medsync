@@ -19,6 +19,7 @@ import {
   isExactConversion,
   KitRoot,
   NumberInput,
+  RICH_COLOURS,
   RichTextarea,
   StatusTag,
   Tag,
@@ -352,10 +353,10 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
     expect(out).toContain('role="toolbar"');
     expect(out).toContain('aria-label="Formatting"');
     for (const name of [
-      "Heading",
-      "Subheading",
       "Bold",
       "Italic",
+      "Underline",
+      "Strikethrough",
       "Bulleted list",
       "Numbered list",
       "Quote",
@@ -366,12 +367,15 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
         ),
       );
     expect(out).toContain('aria-label="Undo"');
+    expect(out).toContain('aria-label="Clear formatting"');
+    expect(out).toContain('aria-label="Text style: Normal text"');
+    expect(out).toContain('aria-label="Text colour and highlight"');
   });
 
   it("shows only the tools asked for", () => {
     const out = rich({ tools: ["bold", "bulletList"] });
     expect(out).toContain('aria-label="Bold"');
-    expect(out).not.toContain('aria-label="Heading"');
+    expect(out).not.toContain("Text style");
     expect(out).not.toContain('aria-label="Undo"');
   });
 
@@ -380,9 +384,24 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
     expect(rich({ maxLength: 500 })).toContain("0 of 500 characters");
   });
 
-  it("the editor is limited to headings, bold, italics, lists and quotes", () => {
+  it("a fixed list of formats: no code, rules or links", () => {
     const src = readFileSync("components/tether-kit/rich-text.tsx", "utf8");
-    for (const off of ["code", "codeBlock", "horizontalRule", "strike", "underline", "link"])
+    for (const off of ["code", "codeBlock", "horizontalRule", "link"])
       expect(src).toMatch(new RegExp(`\\b${off}: false`));
+  });
+
+  it("colours are kit tokens named in words, and never the health colours", () => {
+    for (const c of [...RICH_COLOURS.text, ...RICH_COLOURS.highlight]) {
+      expect(c.label).toMatch(/^[A-Z][a-z]+$/);
+      if (c.value) expect(c.value).toMatch(/^var\(--pw-[a-z0-9-]+\)$/);
+      expect(String(c.value)).not.toMatch(/critical|caution|stable|emergency/);
+    }
+  });
+
+  it("its size never follows its text: a set width and one gap for every block", () => {
+    const src = readFileSync("components/tether-kit/rich-text.tsx", "utf8");
+    expect(src).toContain("grid-cols-[minmax(0,40rem)]");
+    expect(src).toContain("[&>*+*]:mt-2");
+    expect(src).not.toMatch(/\[&_h[23]\]:m[tb]-/);
   });
 });
