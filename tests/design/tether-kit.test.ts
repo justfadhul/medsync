@@ -19,6 +19,7 @@ import {
   isExactConversion,
   KitRoot,
   NumberInput,
+  RichTextarea,
   StatusTag,
   Tag,
   Textarea,
@@ -333,5 +334,55 @@ describe("Set 2 · units: switching never changes what a number means", () => {
     );
     expect(out).toContain('aria-label="Unit: kilograms. Change the unit"');
     expect(out).toContain('aria-live="polite"');
+  });
+});
+
+describe("Set 2 · rich text: a short, fixed list of formats", () => {
+  const rich = (props: object = {}) =>
+    renderToStaticMarkup(
+      createElement(
+        Field,
+        { label: "Notice" } as ComponentProps<typeof Field>,
+        createElement(RichTextarea, props),
+      ),
+    );
+
+  it("a toolbar named Formatting, every button named and saying whether it is on", () => {
+    const out = rich();
+    expect(out).toContain('role="toolbar"');
+    expect(out).toContain('aria-label="Formatting"');
+    for (const name of [
+      "Heading",
+      "Subheading",
+      "Bold",
+      "Italic",
+      "Bulleted list",
+      "Numbered list",
+      "Quote",
+    ])
+      expect(out).toMatch(
+        new RegExp(
+          `aria-label="${name}"[^>]*aria-pressed="false"|aria-pressed="false"[^>]*aria-label="${name}"`,
+        ),
+      );
+    expect(out).toContain('aria-label="Undo"');
+  });
+
+  it("shows only the tools asked for", () => {
+    const out = rich({ tools: ["bold", "bulletList"] });
+    expect(out).toContain('aria-label="Bold"');
+    expect(out).not.toContain('aria-label="Heading"');
+    expect(out).not.toContain('aria-label="Undo"');
+  });
+
+  it("read-only has no toolbar; a limit counts like Textarea", () => {
+    expect(rich({ readOnly: true })).not.toContain('role="toolbar"');
+    expect(rich({ maxLength: 500 })).toContain("0 of 500 characters");
+  });
+
+  it("the editor is limited to headings, bold, italics, lists and quotes", () => {
+    const src = readFileSync("components/tether-kit/rich-text.tsx", "utf8");
+    for (const off of ["code", "codeBlock", "horizontalRule", "strike", "underline", "link"])
+      expect(src).toMatch(new RegExp(`\\b${off}: false`));
   });
 });

@@ -439,6 +439,16 @@ td.muted { color: var(--ink-2); }
     render: function () { return form(F({ label: "Middle name", optional: true }, h(K.Input, { width: "m" })), F({ label: "Hospital number", hint: "Given by the clinic.", disabled: true }, h(K.Input, { width: "m" })), F({ label: "Booking code" }, h(K.Input, { width: "s", value: "K7M-42Q", readOnly: true }))); } };
   EX.textareaCount = { code: '<Field label="Note for the reception desk" hint="Anything the desk should know before you arrive." optional>\n  <Textarea maxLength={280} />\n</Field>',
     render: function () { return form(F({ label: "Note for the reception desk", hint: "Anything the desk should know before you arrive.", optional: true }, h(K.Textarea, { maxLength: 280 }))); } };
+  EX.richNotice = { code: '<Field label="Notice for patients" hint="Shown on the clinic page before booking.">\n  <RichTextarea defaultValue={savedHtml} onChange={(html) => save(html)} />\n</Field>',
+    render: function () { return form(F({ label: "Notice for patients", hint: "Shown on the clinic page before booking." }, h(K.RichTextarea, { defaultValue: "<h2>Before your visit</h2><p>Bring your <strong>clinic card</strong> and a list of the medicines you take.</p><ul><li><p>Arrive 15 minutes early.</p></li><li><p>Bring someone with you if you would like.</p></li></ul>" }))); } };
+  EX.richLimit = { code: '<Field label="About the clinic" hint="What patients should know. Up to 500 characters.">\n  <RichTextarea maxLength={500} placeholder="For example: opening hours, parking, what to bring." />\n</Field>',
+    render: function () { return form(F({ label: "About the clinic", hint: "What patients should know. Up to 500 characters." }, h(K.RichTextarea, { maxLength: 500, placeholder: "For example: opening hours, parking, what to bring." }))); } };
+  EX.richBasic = { code: '<KitRoot density="desk">\n  <Field label="Handover note">\n    <RichTextarea tools={["bold", "italic", "bulletList", "orderedList", "history"]} />\n  </Field>\n</KitRoot>',
+    render: function () { return kit("desk", form(F({ label: "Handover note" }, h(K.RichTextarea, { tools: ["bold", "italic", "bulletList", "orderedList", "history"], placeholder: "Type, or use - for a list." })))); } };
+  EX.richError = { code: '<Field label="Notice for patients" error="Write the notice before publishing.">\n  <RichTextarea />\n</Field>',
+    render: function () { return form(F({ label: "Notice for patients", error: "Write the notice before publishing." }, h(K.RichTextarea, {}))); } };
+  EX.richRead = { code: '<Field label="Notice for patients">\n  <RichTextarea defaultValue={savedHtml} readOnly />\n</Field>\n// Read-only: no toolbar, a flat box.',
+    render: function () { return form(F({ label: "Notice for patients" }, h(K.RichTextarea, { readOnly: true, defaultValue: "<h2>Before your visit</h2><p>Bring your <strong>clinic card</strong> and a list of the medicines you take.</p><ul><li><p>Arrive 15 minutes early.</p></li><li><p>Bring someone with you if you would like.</p></li></ul>" }))); } };
   EX.textareaGrow = { code: '<Field label="What happened?">\n  <Textarea />\n</Field>\n// Grows with what is typed, up to 60% of the screen.',
     render: function () { return form(F({ label: "What happened?" }, h(K.Textarea, { defaultValue: "Type more lines here and the box grows with them.\nA second line.\nA third." }))); } };
   EX.numWeight = { code: '<Field label="Weight" hint="Between 2 and 250 kg.">\n  <NumberInput unit="kg" min={2} max={250} step={0.5} defaultValue={64} />\n</Field>',
@@ -481,6 +491,7 @@ td.muted { color: var(--ink-2); }
     doFlat: function () { return kit("patient", col(h(K.Card, null, h(K.Card, { flat: true }, h("span", { style: { fontWeight: 600 } }, "One card inside one card"))))); },
     dontEdge: function () { return kit("patient", col(h(K.Card, { style: { borderLeft: "4px solid var(--pw-accent-text)" } }, h("span", { style: { fontWeight: 600 } }, "A coloured left edge")))); },
     miniField: function () { return kit("patient", form(F({ label: "Phone number", hint: "The 9 digits after +256." }, h(K.Input, { prefix: "+256", width: "m", defaultValue: "772 123 456" })))); },
+    miniRich: function () { return kit("desk", form(F({ label: "Notice" }, h(K.RichTextarea, { tools: ["bold", "italic", "bulletList"], defaultValue: "<p><strong>Bring</strong> your clinic card.</p>" })))); },
     miniTextarea: function () { return kit("patient", form(F({ label: "Note for the desk", optional: true }, h(K.Textarea, { maxLength: 280, rows: 2, defaultValue: "Arriving by boda." })))); },
     miniNumber: function () { return kit("patient", form(F({ label: "Weight" }, h(K.NumberInput, { unit: "kg", defaultValue: 64 })))); },
     doLabelAbove: function () { return kit("patient", form(F({ label: "Full name" }, h(K.Input, { width: "m" })))); },
@@ -489,6 +500,8 @@ td.muted { color: var(--ink-2); }
     dontErrorVague: function () { return kit("patient", form(F({ label: "Phone number", error: "Invalid input." }, h(K.Input, { prefix: "+256", width: "m", defaultValue: "77212" })))); },
     doWidth: function () { return kit("desk", form(F({ label: "Booking code" }, h(K.Input, { width: "s", defaultValue: "K7M-42Q" })))); },
     dontWidth: function () { return kit("desk", form(F({ label: "Booking code" }, h(K.Input, { defaultValue: "K7M-42Q" })))); },
+    doRich: function () { return kit("desk", form(F({ label: "Handover note" }, h(K.RichTextarea, { tools: ["bold", "bulletList", "orderedList"], defaultValue: "<ul><li><p>Review at <strong>14:00</strong></p></li><li><p>Family to call back</p></li></ul>" })))); },
+    dontRich: function () { return kit("patient", form(F({ label: "Your first name" }, h(K.RichTextarea, {})))); },
     doUnit: function () { return kit("patient", form(F({ label: "Weight" }, h(K.NumberInput, { unit: "kg", defaultValue: 64 })))); },
     dontUnit: function () { return kit("patient", form(F({ label: "Weight" }, h(K.Input, { width: "s", placeholder: "e.g. 64kg" })))); },
     stateRow: function () { return kit("patient", row(h(K.Button, { tone: "accent", size: "m" }, "Accent"), h(K.Button, { size: "m" }, "Primary"), h(K.Button, { tone: "soft", size: "m" }, "Soft"), h(K.Button, { tone: "outline", size: "m" }, "Outline"), h(K.Button, { tone: "quiet", size: "m" }, "Quiet"), h(K.Button, { tone: "danger", size: "m" }, "Help"))); },
@@ -609,6 +622,26 @@ td.muted { color: var(--ink-2); }
       render: function (s) { var tp = {}; if (s.limit !== "none") tp.maxLength = +s.limit; return kit(s.density, form(F(fieldState(s.state, { label: "Note for the reception desk" }), h(K.Textarea, tp)))); },
       code: function (s) { return fieldCode(s.state, "Note for the reception desk", "<Textarea" + (s.limit !== "none" ? " maxLength={" + s.limit + "}" : "") + " />"); }
     },
+    rich: {
+      controls: [
+        { key: "tools", label: "Tools", options: ["all", "text and lists"] },
+        { key: "limit", label: "Limit", options: ["none", "280", "500"] },
+        { key: "state", label: "State", options: ["plain", "hint", "error", "optional", "disabled", "read-only"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { tools: "all", limit: "none", state: "hint", density: "patient" },
+      render: function (s) {
+        var rp = { placeholder: "Type, or use ## for a heading.", key: s.tools + s.limit + s.state };
+        if (s.tools !== "all") rp.tools = ["bold", "italic", "bulletList", "orderedList", "history"];
+        if (s.limit !== "none") rp.maxLength = +s.limit;
+        if (s.state === "read-only") { rp.readOnly = true; rp.defaultValue = "<p>Saved <strong>notice</strong> text.</p>"; }
+        return kit(s.density, form(F(fieldState(s.state === "read-only" ? "plain" : s.state, { label: "Notice for patients" }), h(K.RichTextarea, rp))));
+      },
+      code: function (s) {
+        var a = []; if (s.tools !== "all") a.push('tools={["bold", "italic", "bulletList", "orderedList", "history"]}'); if (s.limit !== "none") a.push("maxLength={" + s.limit + "}"); if (s.state === "read-only") a.push("defaultValue={savedHtml} readOnly");
+        return fieldCode(s.state === "read-only" ? "plain" : s.state, "Notice for patients", "<RichTextarea" + (a.length ? " " + a.join(" ") : "") + " />");
+      }
+    },
     number: {
       controls: [
         { key: "unit", label: "Unit", options: ["none", "kg", "°C", "mmHg", "switch: weight", "switch: age", "switch: glucose"] },
@@ -679,13 +712,13 @@ td.muted { color: var(--ink-2); }
     { h: null, items: [["overview", "Overview"], ["start", "Get started"]] },
     { h: "Foundations", items: [["colour", "Colour"], ["type", "Typography"], ["shape", "Space and shape"], ["motion", "Elevation and motion"], ["states", "Interaction states"]] },
     { h: "Set 1 · Actions and labels", st: "done", items: [["button", "Button"], ["icon-button", "Icon button"], ["tags", "Tag and status"], ["surfaces", "Card and band"]] },
-    { h: "Set 2 · Typing", st: "review", items: [["field", "Field and input"], ["textarea", "Textarea"], ["number-input", "Number input"]] },
+    { h: "Set 2 · Typing", st: "review", items: [["field", "Field and input"], ["textarea", "Textarea"], ["rich-text", "Rich text"], ["number-input", "Number input"]] },
     { h: "Coming next", items: [["roadmap", "Sets 2 to 8"]] },
     { h: "About", items: [["references", "References"], ["changelog", "Changelog"]] }
   ];
   var ORDER = []; NAV.forEach(function (g) { g.items.forEach(function (i) { ORDER.push(i); }); });
   function titleOf(id) { var t = ORDER.filter(function (i) { return i[0] === id; })[0]; return t ? t[1] : id; }
-  var SETS = [["1 · Actions and labels", "Button, ButtonLink, IconButton, Tag, StatusTag, Card, CardLink, CardButton, Band", "Base UI Button", "Signed"], ["2 · Typing", "Field, Input, Textarea, NumberInput", "Base UI Field, Input, NumberField", "In review"], ["3 · Choosing", "Select, Segments, Tabs, Checkbox, Switch, RadioCards, ChipGroup", "Base UI Select, Tabs, ToggleGroup, Checkbox, Switch, Radio", "Planned"], ["4 · Interrupting", "Dialog, DangerDialog, Toast, Sheet (phone only)", "Base UI Dialog, AlertDialog, Toast, Drawer", "Planned"], ["5 · Menus and lookups", "Combobox, Menu, Popover, Tooltip, OTPField, PhoneField", "Base UI", "Planned"], ["6 · Date and time", "DateField, TimeField, Calendar", "Base UI Popover and Tether's grid", "Planned"], ["7 · Data", "Table with sort, select and bulk; stat cards", "Tether's own", "Planned"], ["8 · Tether's own", "Ticket, PatientBand, StageBar, EmptyState, Skeleton", "none", "Planned"]];
+  var SETS = [["1 · Actions and labels", "Button, ButtonLink, IconButton, Tag, StatusTag, Card, CardLink, CardButton, Band", "Base UI Button", "Signed"], ["2 · Typing", "Field, Input, Textarea, RichTextarea, NumberInput", "Base UI Field, Input, NumberField, Toolbar; Tiptap", "In review"], ["3 · Choosing", "Select, Segments, Tabs, Checkbox, Switch, RadioCards, ChipGroup", "Base UI Select, Tabs, ToggleGroup, Checkbox, Switch, Radio", "Planned"], ["4 · Interrupting", "Dialog, DangerDialog, Toast, Sheet (phone only)", "Base UI Dialog, AlertDialog, Toast, Drawer", "Planned"], ["5 · Menus and lookups", "Combobox, Menu, Popover, Tooltip, OTPField, PhoneField", "Base UI", "Planned"], ["6 · Date and time", "DateField, TimeField, Calendar", "Base UI Popover and Tether's grid", "Planned"], ["7 · Data", "Table with sort, select and bulk; stat cards", "Tether's own", "Planned"], ["8 · Tether's own", "Ticket, PatientBand, StageBar, EmptyState, Skeleton", "none", "Planned"]];
   function setsTable(withFrom) {
     return '<div class="table-wrap"><table><thead><tr><th>Set</th><th>Parts</th>' + (withFrom ? "<th>Behaviour from</th>" : "") + "<th>Status</th></tr></thead><tbody>" +
       SETS.map(function (s) { return "<tr><td>" + s[0] + "</td><td>" + s[1] + "</td>" + (withFrom ? '<td class="muted">' + s[2] + "</td>" : "") + '<td><span class="st ' + (s[3] === "In review" ? "review" : s[3] === "Signed" ? "done" : "planned") + '">' + s[3] + "</span></td></tr>"; }).join("") + "</tbody></table></div>";
@@ -716,7 +749,7 @@ td.muted { color: var(--ink-2); }
             "<div><b>The rules travel with the parts</b><span>A disabled button says why. A status is an icon and a word. An icon-only button is named. Tests hold each rule.</span></div>" +
             "<div><b>Health colours mean health</b><span>Red, amber and green appear only for health states, always with a word, never for workflow.</span></div></div>") +
           block("components", "Components", "Set 1 is signed; Set 2 is in review. Open a part for its playground, examples, rules and props.",
-            '<div class="cards">' + [["button", "Button", "Acts or navigates, in six tones and three sizes.", "miniButton"], ["icon-button", "Icon button", "A named round button for close, more and add.", "miniIcon"], ["tags", "Tag and status", "Labels for things, and the one part that carries state.", "miniTag"], ["surfaces", "Card and band", "The white card, the card you press, and the navy band.", "miniCard"], ["field", "Field and input", "A label, a hint, an error that says what to fix, and the box.", "miniField", 2], ["textarea", "Textarea", "Longer answers that grow and count.", "miniTextarea", 2], ["number-input", "Number input", "A number with its unit and steppers.", "miniNumber", 2]].map(function (c) {
+            '<div class="cards">' + [["button", "Button", "Acts or navigates, in six tones and three sizes.", "miniButton"], ["icon-button", "Icon button", "A named round button for close, more and add.", "miniIcon"], ["tags", "Tag and status", "Labels for things, and the one part that carries state.", "miniTag"], ["surfaces", "Card and band", "The white card, the card you press, and the navy band.", "miniCard"], ["field", "Field and input", "A label, a hint, an error that says what to fix, and the box.", "miniField", 2], ["textarea", "Textarea", "Longer answers that grow and count.", "miniTextarea", 2], ["rich-text", "Rich text", "Headings, bold, italics and lists.", "miniRich", 2], ["number-input", "Number input", "A number with its unit and steppers.", "miniNumber", 2]].map(function (c) {
               return '<a class="ccard" href="#' + c[0] + '"><div class="stage center"><div data-live="' + c[3] + '"></div></div><div class="cbody"><div class="row"><b>' + c[1] + "</b>" + (c[4] === 2 ? '<span class="st review">In review</span>' : '<span class="st done">Signed</span>') + '</div><span class="d">' + c[2] + "</span></div></a>";
             }).join("") + "</div>") +
           block("next", "Coming next", "Each set starts once the one before it is signed.", setsTable(false));
@@ -875,6 +908,18 @@ td.muted { color: var(--ink-2); }
           block("a11y", "Accessibility", "", a11y([["The count is a description", "It is read with the box, so a person hears the limit before typing."], ["Quiet until it matters", "The count is spoken only near the limit, and only once typing has started."]]));
       }
     },
+    "rich-text": {
+      html: function () {
+        return header("Set 2 · Typing", "Rich text", "A text area with formatting: headings, bold, italics, lists and a quote. For notices, instructions and notes that need structure. Everything else is plain <code>Textarea</code>.", srcMeta("rich-text.tsx", "Tiptap (ProseMirror) and Base UI Toolbar", 2)) +
+          block("playground", "Playground", "", playground("rich")) +
+          block("examples", "Examples", "", frame("richNotice", "A clinic notice") + frame("richLimit", "With a limit and a placeholder") + frame("richBasic", "Text and lists only, at the desk") + frame("richError", "With an error") + frame("richRead", "Read-only")) +
+          block("usage", "Usage", "Reach for it only where structure helps the reader: a notice, a set of instructions, a longer note. A short answer is <code>Input</code>; a plain paragraph is <code>Textarea</code>. The list of formats is short and fixed, so what is saved is plain, predictable HTML: anything else, pasted or typed, is dropped. Show the saved HTML with the same formats and nothing more.",
+            dd("doRich", "Offer only the tools the text needs. A handover note needs lists, not headings.", "dontRich", "Do not use it for one-line answers, or to let people colour or size text.")) +
+          block("props", "Props", "", props([["defaultValue", "string", "", "Starting content, as HTML from an earlier save."], ["onChange", "(html, text) => void", "", "After each change: the HTML to save, and the plain text for a preview or search."], ["tools", "RichTool[]", "all", "<code>heading</code>, <code>subheading</code>, <code>bold</code>, <code>italic</code>, <code>bulletList</code>, <code>orderedList</code>, <code>quote</code>, <code>history</code> (undo and redo)."], ["maxLength", "number", "", "Counts \"24 of 500 characters\" and stops at the limit."], ["placeholder", "string", "", "An example, never the label."], ["name", "string", "", "Sends the HTML with a form, in a hidden input."], ["readOnly, disabled", "boolean", "", "Read-only hides the toolbar; disabled greys both."]])) +
+          block("keyboard", "Keyboard", "Every button has a shortcut (Ctrl, or ⌘ on Apple), and Markdown works as you type.", props([["Bold, italic", "Ctrl+B, Ctrl+I", "", "Or type **bold** and _italic_."], ["Heading, subheading", "Ctrl+Alt+2, Ctrl+Alt+3", "", "Or start a line with ## or ###."], ["Bulleted, numbered list", "Ctrl+Shift+8, Ctrl+Shift+7", "", "Or start a line with - or 1."], ["Quote", "Ctrl+Shift+B", "", "Or start a line with >."], ["Undo, redo", "Ctrl+Z, Ctrl+Shift+Z", "", ""], ["Toolbar", "Tab, then arrow keys", "", "The toolbar is one stop; arrows move between its buttons."]])) +
+          block("a11y", "Accessibility", "", a11y([["Labelled by its Field", "The box is a multi-line text box named by the Field's label and described by its hint, error and count."], ["Buttons say their state", "Each button is named (\"Bold\") and says whether it is on; its tooltip gives the shortcut."], ["One stop for the toolbar", "Tab reaches the toolbar once and the box next; arrow keys move along the toolbar."], ["Quiet count", "The count is spoken only near the limit, as in Textarea."]]));
+      }
+    },
     "number-input": {
       html: function () {
         return header("Set 2 · Typing", "Number input", "A number with its unit locked beside it and − and + steppers big enough for a thumb. The unit is part of the field, never typed.", srcMeta("field.tsx", "Base UI NumberField", 2)) +
@@ -898,7 +943,7 @@ td.muted { color: var(--ink-2); }
     },
     changelog: {
       html: function () {
-        var C = [["28 Nov 2026", "Field: errors take the error red (message, icon and a doubled edge), still with the icon and the word Error."], ["28 Nov 2026", "Number input: ages now convert, in completed units; lab units for glucose, haemoglobin and creatinine; pounds for weight. Switching back returns what was typed."], ["28 Nov 2026", "Number input: units can be a switch (kg or g, °C or °F, cm or m, years to days). An exact conversion converts the number and says so; a unit with no exact conversion clears it."], ["28 Nov 2026", "Set 2 · Typing: Field, Input, Textarea and NumberInput. Errors come before the field as an icon and a word; optional is marked; prefixes and suffixes; widths that hint at the answer; a password field with Show; read-only, disabled and autofill looks; a textarea that grows and counts; number steppers on the state system. Set 1 signed."], ["28 Nov 2026", "Set 1.1: one state layer for hover and press; disabled parts no longer press; buttons on a navy band turn light with a light focus ring; labels and tags wrap; edges survive high-contrast mode; busy is spoken; type in rem; wide buttons; disabled and busy icon buttons; CardLink and CardButton. A new Interaction states page."], ["28 Nov 2026", "The kit site: overview, foundations, and a page per part with playground, examples, usage, props and accessibility."], ["28 Nov 2026", "Jacaranda becomes the prototype palette; a light, dark and auto switch."], ["28 Nov 2026", "Busy buttons wait 400 ms before the spinner; presses go in fast and come back slower."], ["28 Nov 2026", "Set 1 built: Button, ButtonLink, IconButton, Tag, StatusTag, Card, Band, KitRoot."]];
+        var C = [["28 Nov 2026", "Rich text: a text area with headings, bold, italics, lists and a quote, on Tiptap and Base UI Toolbar. Markdown shortcuts as you type; a short, fixed list of formats."], ["28 Nov 2026", "Field: errors take the error red (message, icon and a doubled edge), still with the icon and the word Error."], ["28 Nov 2026", "Number input: ages now convert, in completed units; lab units for glucose, haemoglobin and creatinine; pounds for weight. Switching back returns what was typed."], ["28 Nov 2026", "Number input: units can be a switch (kg or g, °C or °F, cm or m, years to days). An exact conversion converts the number and says so; a unit with no exact conversion clears it."], ["28 Nov 2026", "Set 2 · Typing: Field, Input, Textarea and NumberInput. Errors come before the field as an icon and a word; optional is marked; prefixes and suffixes; widths that hint at the answer; a password field with Show; read-only, disabled and autofill looks; a textarea that grows and counts; number steppers on the state system. Set 1 signed."], ["28 Nov 2026", "Set 1.1: one state layer for hover and press; disabled parts no longer press; buttons on a navy band turn light with a light focus ring; labels and tags wrap; edges survive high-contrast mode; busy is spoken; type in rem; wide buttons; disabled and busy icon buttons; CardLink and CardButton. A new Interaction states page."], ["28 Nov 2026", "The kit site: overview, foundations, and a page per part with playground, examples, usage, props and accessibility."], ["28 Nov 2026", "Jacaranda becomes the prototype palette; a light, dark and auto switch."], ["28 Nov 2026", "Busy buttons wait 400 ms before the spinner; presses go in fast and come back slower."], ["28 Nov 2026", "Set 1 built: Button, ButtonLink, IconButton, Tag, StatusTag, Card, Band, KitRoot."]];
         return header("About", "Changelog", "What changed in the kit, newest first.") +
           block("changes", "Changes", "", '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Change</th></tr></thead><tbody>' + C.map(function (c) { return '<tr><td class="muted">' + c[0] + "</td><td>" + c[1] + "</td></tr>"; }).join("") + "</tbody></table></div>");
       }

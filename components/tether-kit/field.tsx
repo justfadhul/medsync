@@ -2,7 +2,7 @@
 
 import type { UnitOption } from "./units";
 import type { ChangeEvent, ComponentProps, ReactNode } from "react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import { Field as BaseField } from "@base-ui/react/field";
 import { Input as BaseInput } from "@base-ui/react/input";
 import { Menu } from "@base-ui/react/menu";
@@ -21,7 +21,14 @@ import { convertUnit, isExactConversion } from "./units";
  * what to fix with an icon and a word, in the error red (owner ruling), never colour alone. Mark the optional field, not the
  * required one.
  */
-const FieldState = createContext({ invalid: false, disabled: false });
+/** The Field around a control. The ids let a control that is not a native input (RichTextarea) be labelled. */
+export const FieldState = createContext<{
+  invalid: boolean;
+  disabled: boolean;
+  labelId?: string;
+  hintId?: string;
+  errorId?: string;
+}>({ invalid: false, disabled: false });
 
 export function Field({
   label,
@@ -45,24 +52,37 @@ export function Field({
   children: ReactNode;
 }) {
   const invalid = Boolean(error);
+  const id = useId();
+  const ids = {
+    labelId: `${id}-label`,
+    hintId: hint ? `${id}-hint` : undefined,
+    errorId: error ? `${id}-error` : undefined,
+  };
   return (
     <BaseField.Root
       invalid={invalid}
       disabled={disabled}
       className={cn("flex min-w-0 flex-col gap-1.5", className)}
     >
-      <FieldState.Provider value={{ invalid, disabled: Boolean(disabled) }}>
-        <BaseField.Label className="text-pw-ink text-[0.9375rem] leading-[1.3] font-semibold in-data-[density=desk]:text-[0.8125rem]">
+      <FieldState.Provider value={{ invalid, disabled: Boolean(disabled), ...ids }}>
+        <BaseField.Label
+          id={ids.labelId}
+          className="text-pw-ink text-[0.9375rem] leading-[1.3] font-semibold in-data-[density=desk]:text-[0.8125rem]"
+        >
           {label}
           {optional ? <span className="text-pw-ink-2 font-medium"> (optional)</span> : null}
         </BaseField.Label>
         {hint ? (
-          <BaseField.Description className="text-pw-ink-2 text-[0.875rem] leading-[1.4] in-data-[density=desk]:text-xs">
+          <BaseField.Description
+            id={ids.hintId}
+            className="text-pw-ink-2 text-[0.875rem] leading-[1.4] in-data-[density=desk]:text-xs"
+          >
             {hint}
           </BaseField.Description>
         ) : null}
         {error ? (
           <BaseField.Error
+            id={ids.errorId}
             match
             className="text-pw-critical-text flex items-start gap-1.5 text-[0.875rem] leading-[1.4] font-semibold in-data-[density=desk]:text-xs"
           >
@@ -80,7 +100,7 @@ export function Field({
 }
 
 /** The frame's state, from its Field and the control's own props. */
-function useFrameState(disabled?: boolean, readOnly?: boolean) {
+export function useFrameState(disabled?: boolean, readOnly?: boolean) {
   const f = useContext(FieldState);
   return {
     "data-invalid": f.invalid || undefined,
@@ -244,9 +264,10 @@ const STEP = cn(
  * A number with its unit beside it and − and + steppers (48 px for patients). The unit is never typed. Give the
  * range in the Field's `hint` ("Between 30 and 45 °C"). Shift with an arrow key steps by ten.
  *
- * With `units` the unit is a switch (kg or g, °C or °F, years or days). Switching never changes what the number
- * means: an exact conversion converts it and says so; a unit with no exact conversion clears it (units.ts). `min`
- * and `max` are then in the first (base) unit, and `onUnitChange` reports the new unit and the converted value.
+ * With `units` the unit is a switch (kg or lb, °C or °F, mmol/L or mg/dL, years to days). Switching never changes
+ * what the number means: it converts from what was typed, so switching back returns it, and an estimate (an age
+ * across months and weeks) is spoken as "about" (units.ts). `min` and `max` are then in the first unit, and
+ * `onUnitChange` reports the new unit and the converted value.
  */
 export function NumberInput({
   unit,
