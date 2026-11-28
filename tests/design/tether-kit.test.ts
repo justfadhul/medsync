@@ -51,6 +51,7 @@ import {
   Tabs,
   Tag,
   Textarea,
+  TileGrid,
   timesBetween,
   TimeSlots,
   trendTone,
@@ -146,9 +147,10 @@ describe("Tether kit carries the laws", () => {
           ? src.replaceAll("pw-critical-text", "")
           : f === "interrupt.tsx"
             ? src.replace("bg-pw-critical-tint text-pw-critical-text", "")
-            : // A stat's trend is a health meaning (owner ruling, 28 Nov 2026): better green, worse amber or red.
+            : // A stat's trend is a health meaning (owner ruling, 28 Nov 2026): better green, worse amber or red;
+              // a tile carries a patient's clinical state as a dot and a word, and a critical tile a red edge.
               f === "data.tsx"
-              ? src.replace(/(?:bg|text)-pw-(?:stable|caution|critical)-(?:tint|text)/g, "")
+              ? src.replace(/(?:bg|text|border)-pw-(?:stable|caution|critical)-(?:tint|text)/g, "")
               : src;
       expect(rest, f).not.toMatch(clinical);
     }
@@ -893,6 +895,102 @@ describe("Set 7 · data", () => {
     );
     expect(line).toContain("92 kg");
     expect(line).toContain(", better");
+  });
+
+  it("a tile grid is one card per thing, every state in words, health tones only for health", () => {
+    const out = html(
+      createElement(TileGrid, {
+        title: "Ward 4B beds",
+        items: [
+          {
+            id: "a",
+            code: "Bed 01",
+            label: "General medicine",
+            value: "Day 3",
+            detail: "of stay",
+            state: { tone: "info", word: "Occupied" },
+          },
+          {
+            id: "b",
+            code: "Bed 02",
+            label: "Room 2",
+            value: "9",
+            state: { tone: "pending", word: "Free" },
+            meter: { value: 9, max: 20, label: "9 of 20 seen" },
+          },
+        ],
+        summary: [{ label: "Beds filled", value: "10", of: "of 12" }],
+      }),
+    );
+    expect(out).toContain('aria-label="Ward 4B beds"');
+    expect(out.match(/<li /g)).toHaveLength(2);
+    expect(out).toContain("Occupied");
+    expect(out).toContain('role="meter"');
+    expect(out).toContain('aria-label="9 of 20 seen"');
+    expect(out).not.toMatch(/pw-(?:critical|caution|stable)/);
+    const watch = html(
+      createElement(TileGrid, {
+        title: "On watch",
+        items: [
+          {
+            id: "c",
+            code: "Bed 08",
+            label: "Observed 09:20",
+            value: "7",
+            detail: "NEWS2",
+            state: { tone: "critical", word: "High" },
+          },
+        ],
+      }),
+    );
+    expect(watch).toContain("High");
+    expect(watch).toContain("border-pw-critical-text");
+  });
+
+  it("as cards, each row is a card of its own", () => {
+    const src = readFileSync("components/tether-kit/data.tsx", "utf8");
+    expect(src).toContain("grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]");
+    expect(src).not.toMatch(/border-b px-4 py-3\.5 last:border-b-0/);
+  });
+
+  it("tables group, open rows in place, place columns on the card, and keep number grids as tables", () => {
+    const rows = [
+      { id: "a", name: "Amina Nakato", time: "08:20", ticket: "A-101", part: "Morning" },
+      { id: "b", name: "Ruth Namubiru", time: "15:30", ticket: "B-202", part: "Afternoon" },
+    ];
+    const columns = [
+      { key: "name", header: "Patient", primary: true },
+      { key: "time", header: "Time", card: "trailing" as const },
+      { key: "ticket", header: "Ticket", card: "meta" as const },
+    ];
+    const out = html(
+      createElement(Table<(typeof rows)[number]>, {
+        caption: "Visits today",
+        columns,
+        rows,
+        rowLabel: (r) => r.name,
+        group: (r) => r.part,
+        expand: (r) => `Note for ${r.ticket}`,
+      }),
+    );
+    expect(out).toContain('scope="colgroup"');
+    expect(out).toContain("Morning");
+    expect(out).toContain('aria-label="Visits today: Afternoon"');
+    expect(out).toContain('aria-label="More about Amina Nakato"');
+    expect(out).toContain('aria-expanded="false"');
+    expect(out).toMatch(/Show more.*about.*Amina Nakato/);
+    expect(out).toContain('<dt class="sr-only">Ticket</dt>');
+    const grid = html(
+      createElement(Table<(typeof rows)[number]>, {
+        caption: "Results",
+        columns,
+        rows,
+        cards: false,
+      }),
+    );
+    expect(grid).not.toContain("<ul");
+    expect(grid).toContain("min-w-max");
+    expect(grid).toContain("sticky left-0");
   });
 
   it("the pager says where the rows are", () => {

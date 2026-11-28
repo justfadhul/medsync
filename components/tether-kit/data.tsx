@@ -1,13 +1,16 @@
 "use client";
 
+import type { StatusTone } from "./tag";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useId, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   MinusIcon,
@@ -29,11 +32,11 @@ import { CARD_SURFACE } from "./surface";
  *   more rows than one screen ...................... Pager under the Table
  *   one number that matters, with its change ....... StatCard
  *
- * The table is for desks first. On a phone it scrolls sideways inside its card and the page never does. A bulk bar
- * takes the toolbar's place when rows are selected, at the same height and on one row (it scrolls sideways on a
- * phone rather than wrapping), so selecting never moves the table. Numbers
- * in columns are tabular and right-aligned; a big number on its own is proportional. Nothing here is red, amber or
- * green: a change is an arrow and words.
+ * The table is for desks first. Under 40rem of room (a container query, so a narrow panel counts too) every row
+ * becomes a card, and the page never scrolls sideways. A bulk bar takes the toolbar's place when rows are selected,
+ * at the same height and on one row (it scrolls sideways on a phone rather than wrapping), so selecting never moves
+ * the table. Numbers in columns are tabular and right-aligned; a big number on its own is proportional. A stat's
+ * change is an arrow and words; its colour says better (green) or worse (amber, red only when asked), never alone.
  */
 
 // ─── Table ──────────────────────────────────────────────────────────────────────────────────────────
@@ -50,8 +53,14 @@ export interface Column<R> {
   numeric?: boolean;
   /** The column that names the row: it carries the avatar, and it is the title of the row's card on a phone. */
   primary?: boolean;
-  /** Left out of the card on a phone: a column the card's title already says. */
+  /** Left out of the card on a phone: a column the card's title already says. Same as `card: "hidden"`. */
   hideOnCard?: boolean;
+  /**
+   * Where the column goes on the row's card (after the table research, 29 Nov 2026): `pair` (default) a label and
+   * value under the title; `trailing` the one key figure at the right of the title line; `meta` the footer line
+   * under a hairline (a code, a date, a tag), its label spoken only; `hidden` left out.
+   */
+  card?: "pair" | "trailing" | "meta" | "hidden";
 }
 
 /** A person's picture, or their initials on a tint when there is none. Decorative: the name always sits beside it. */
@@ -127,6 +136,169 @@ function Box({
   );
 }
 
+/** Opens and closes its content in place: rows from 0fr to 1fr over 250ms, and nothing to tab to while shut. */
+function Opening({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "grid transition-[grid-template-rows] duration-[250ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+      )}
+    >
+      {/* Hidden from the keyboard and screen readers while shut; it stays drawn while the rows close. */}
+      <div
+        className={cn(
+          "min-h-0 overflow-hidden transition-[visibility] duration-[250ms]",
+          !open && "invisible",
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Disclosure({
+  open,
+  label,
+  onClick,
+}: {
+  open: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "text-pw-ink-2 pointer-fine:hover:bg-pw-surface-3 inline-grid size-9 cursor-pointer place-items-center rounded-full",
+        FOCUS,
+      )}
+    >
+      <ChevronDownIcon
+        {...ICON}
+        className={cn(
+          "size-4 transition-transform duration-[250ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+          open && "rotate-180",
+        )}
+      />
+    </button>
+  );
+}
+
+/**
+ * A row as a card: the title line (box, avatar and name, the key figure at the right, the row's menu), label and
+ * value pairs under it, a footer line under a hairline for codes, dates and tags, and "More" to open it in place.
+ */
+function RowCard({
+  on,
+  isOpen,
+  box,
+  indent,
+  wide,
+  title,
+  trailing,
+  pairs,
+  meta,
+  actions,
+  more,
+  about,
+  onMore,
+}: {
+  on: boolean;
+  isOpen: boolean;
+  box: ReactNode;
+  indent: boolean;
+  wide: boolean;
+  title: ReactNode;
+  trailing: ReactNode[];
+  pairs: { key: string; label: string; value: ReactNode; numeric?: boolean }[];
+  meta: { key: string; label: string; value: ReactNode }[];
+  actions: ReactNode;
+  more: ReactNode;
+  about: string;
+  onMore: () => void;
+}) {
+  const pad = cn(indent && "pl-9", wide && "pl-[4.5rem]");
+  return (
+    <li
+      className={cn(
+        "bg-pw-surface rounded-pw-card shadow-pw-card flex min-w-0 flex-col gap-2.5 border border-transparent px-4 py-3.5",
+        "in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:px-3.5 in-data-[density=desk]:py-3",
+        on && "bg-pw-accent-tint border-pw-accent",
+      )}
+    >
+      <div className="flex items-center gap-3">
+        {box}
+        <div className="text-pw-ink min-w-0 flex-1 text-[1rem] font-semibold">{title}</div>
+        {trailing.length ? (
+          <div className="text-pw-ink flex shrink-0 flex-col items-end text-[1rem] font-semibold">
+            {trailing}
+          </div>
+        ) : null}
+        {actions ? <div className="shrink-0">{actions}</div> : null}
+      </div>
+      {pairs.length ? (
+        <dl className={cn("m-0 grid grid-cols-2 gap-x-4 gap-y-2", pad)}>
+          {pairs.map((c) => (
+            <div key={c.key} className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-pw-ink-3 text-[0.75rem] font-semibold">{c.label}</dt>
+              <dd className={cn("text-pw-ink m-0 text-[0.9375rem]", c.numeric && "tabular-nums")}>
+                {c.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {meta.length ? (
+        <dl
+          className={cn(
+            "border-pw-line text-pw-ink-2 m-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2.5 text-[0.8125rem]",
+            pad,
+          )}
+        >
+          {meta.map((c) => (
+            <div key={c.key} className="flex min-w-0 items-center">
+              <dt className="sr-only">{c.label}</dt>
+              <dd className="m-0">{c.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {more ? (
+        <>
+          <Opening open={isOpen}>
+            <div className={cn("text-pw-ink-2 text-[0.9375rem]", pad)}>{more}</div>
+          </Opening>
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            onClick={onMore}
+            className={cn(
+              "text-pw-accent-text -mb-1 inline-flex cursor-pointer items-center gap-1 self-start rounded-[8px] py-1 text-[0.875rem] font-semibold",
+              pad,
+              FOCUS,
+            )}
+          >
+            {isOpen ? "Show less" : "Show more"}
+            <span className="sr-only"> about {about}</span>
+            <ChevronDownIcon
+              {...ICON}
+              className={cn(
+                "size-4 transition-transform duration-[250ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                isOpen && "rotate-180",
+              )}
+            />
+          </button>
+        </>
+      ) : null}
+    </li>
+  );
+}
+
 /**
  * Rows to scan, sort and act on. `caption` names the table for screen readers. With `selectable`, each row gets a
  * box named for that row ("Select Amina Nakato"), the header a box for all; `bulk` receives the chosen ids and draws
@@ -145,6 +317,9 @@ export function Table<R extends { id: string }>({
   avatar,
   rowActions,
   dense,
+  cards = true,
+  expand,
+  group,
   className,
 }: {
   caption: string;
@@ -166,10 +341,27 @@ export function Table<R extends { id: string }>({
   rowActions?: (row: R) => ReactNode;
   /** Tighter rows, for long lists at the desk. */
   dense?: boolean;
+  /**
+   * `false` keeps the table at every width: a grid of numbers to compare across (results over time) scrolls
+   * sideways inside its card with its first column held, instead of turning into cards.
+   */
+  cards?: boolean;
+  /** More about a row, opened in place under it (and inside its card): a short history, the last result. */
+  expand?: (row: R) => ReactNode;
+  /** Rows under headings, in the order the groups first appear: "Morning", "Afternoon"; each says its count. */
+  group?: (row: R) => string;
   className?: string;
 }) {
   const [sort, setSort] = useState<Sort>(defaultSort);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const flip = (id: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   const captionId = useId();
   const read = (row: R, c: Column<R>) =>
     c.sortValue ? c.sortValue(row) : ((row as Record<string, unknown>)[c.key] as string | number);
@@ -214,6 +406,17 @@ export function Table<R extends { id: string }>({
       show(r, c)
     );
   const td = cn(TD, dense && "h-11 in-data-[density=desk]:h-8");
+  const place = (c: Column<R>) => (c.hideOnCard ? "hidden" : (c.card ?? "pair"));
+  const groups: { name: string | null; rows: R[] }[] = [];
+  for (const r of sorted) {
+    const name = group ? group(r) : null;
+    const g = groups.find((x) => x.name === name);
+    if (g) g.rows.push(r);
+    else groups.push({ name, rows: [r] });
+  }
+  const width = columns.length + (selectable ? 1 : 0) + (expand ? 1 : 0) + (rowActions ? 1 : 0);
+  // As cards only when the table allows it; `narrow` prefixes the classes that turn it into cards.
+  const narrow = (cls: string) => (cards ? cls : "");
   const sortable = columns.filter((c) => c.sortable || c.sortValue);
   const sortWords = (c: Column<R>, dir: "ascending" | "descending") =>
     `${c.header}, ${
@@ -242,13 +445,23 @@ export function Table<R extends { id: string }>({
     >
       <section
         aria-labelledby={captionId}
-        className={cn(CARD_SURFACE, "flex min-w-0 flex-col overflow-hidden p-0")}
+        className={cn(
+          CARD_SURFACE,
+          "flex min-w-0 flex-col overflow-hidden p-0",
+          // As cards, the table's own card falls away: the bar and each row are cards of their own on the ground.
+          narrow(
+            "@max-[40rem]/table:gap-3 @max-[40rem]/table:overflow-visible @max-[40rem]/table:rounded-none @max-[40rem]/table:bg-transparent",
+          ),
+        )}
       >
         {toolbar || selectable ? (
           <div
             className={cn(
               "border-pw-line flex min-h-16 [scrollbar-width:none] items-center gap-3 overflow-x-auto border-b px-4 py-2 in-data-[density=desk]:min-h-[3.25rem] in-data-[density=desk]:px-3 in-data-[density=desk]:py-1.5 [&>*]:shrink-0",
-              ids.length > 0 && "bg-pw-accent-tint",
+              narrow("@max-[40rem]/table:rounded-pw-card @max-[40rem]/table:border-b-0"),
+              ids.length > 0
+                ? "bg-pw-accent-tint"
+                : narrow("@max-[40rem]/table:bg-pw-surface @max-[40rem]/table:shadow-pw-card"),
             )}
           >
             {ids.length > 0 ? (
@@ -278,8 +491,19 @@ export function Table<R extends { id: string }>({
             </span>
           </div>
         ) : null}
-        <div className="min-w-0 overflow-x-auto overscroll-x-contain @max-[40rem]/table:hidden">
-          <table className="w-full border-separate border-spacing-0">
+        <div
+          className={cn(
+            "min-w-0 overflow-x-auto overscroll-x-contain",
+            narrow("@max-[40rem]/table:hidden"),
+          )}
+        >
+          <table
+            className={cn(
+              "w-full border-separate border-spacing-0",
+              // A grid of numbers keeps its columns at their width and scrolls instead of squeezing them.
+              !cards && "min-w-max",
+            )}
+          >
             <caption id={captionId} className="sr-only">
               {caption}
             </caption>
@@ -313,7 +537,11 @@ export function Table<R extends { id: string }>({
                       key={c.key}
                       scope="col"
                       aria-sort={on ?? (canSort ? "none" : undefined)}
-                      className={cn(TH, c.numeric && "text-right")}
+                      className={cn(
+                        TH,
+                        c.numeric && "text-right",
+                        !cards && c === primary && "sticky left-0 z-[1]",
+                      )}
                     >
                       {canSort ? (
                         <button
@@ -351,6 +579,11 @@ export function Table<R extends { id: string }>({
                     </th>
                   );
                 })}
+                {expand ? (
+                  <th scope="col" className={cn(TH, "w-12")}>
+                    <span className="sr-only">More</span>
+                  </th>
+                ) : null}
                 {rowActions ? (
                   <th scope="col" className={cn(TH, "w-14")}>
                     <span className="sr-only">Actions</span>
@@ -362,148 +595,206 @@ export function Table<R extends { id: string }>({
               {sorted.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0)}
+                    colSpan={width}
                     className="text-pw-ink-2 px-4 py-10 text-center text-[0.9375rem] in-data-[density=desk]:text-sm"
                   >
                     {empty}
                   </td>
                 </tr>
               ) : (
-                sorted.map((r) => {
-                  const on = chosen.has(r.id);
-                  return (
-                    <tr
-                      key={r.id}
-                      aria-selected={selectable ? on : undefined}
-                      className={cn(
-                        "text-pw-ink transition-colors duration-150",
-                        on ? "bg-pw-accent-tint" : "pointer-fine:hover:bg-pw-surface-2",
-                        "last:[&>td]:border-b-0",
-                      )}
-                    >
-                      {selectable ? (
-                        <td
-                          className={cn(
-                            td,
-                            "w-12 px-0 text-center in-data-[density=desk]:w-10 in-data-[density=desk]:px-0",
-                          )}
+                groups.map((g) => (
+                  <Fragment key={g.name ?? ""}>
+                    {g.name !== null ? (
+                      <tr>
+                        <th
+                          scope="colgroup"
+                          colSpan={width}
+                          className="bg-pw-surface-2 border-pw-line text-pw-ink h-10 border-b px-4 text-left text-[0.8125rem] font-semibold in-data-[density=desk]:h-8 in-data-[density=desk]:px-3 in-data-[density=desk]:text-xs"
                         >
-                          <span className="inline-grid place-items-center">
-                            <Box
-                              checked={on}
-                              label={`Select ${label(r)}`}
-                              onChange={(v) => toggle(r.id, v)}
-                            />
-                          </span>
-                        </td>
-                      ) : null}
-                      {columns.map((c) => (
-                        <td key={c.key} className={cn(td, c.numeric && "text-right tabular-nums")}>
-                          {named(r, c)}
-                        </td>
-                      ))}
-                      {rowActions ? (
-                        <td className={cn(td, "w-14 px-2 text-right")}>{rowActions(r)}</td>
-                      ) : null}
-                    </tr>
-                  );
-                })
+                          {g.name}
+                          <span className="text-pw-ink-3 ml-2 font-normal">{g.rows.length}</span>
+                        </th>
+                      </tr>
+                    ) : null}
+                    {g.rows.map((r) => {
+                      const on = chosen.has(r.id);
+                      const isOpen = open.has(r.id);
+                      return (
+                        <Fragment key={r.id}>
+                          <tr
+                            aria-selected={selectable ? on : undefined}
+                            className={cn(
+                              "group/row text-pw-ink transition-colors duration-150",
+                              on ? "bg-pw-accent-tint" : "pointer-fine:hover:bg-pw-surface-2",
+                              !expand && "last:[&>td]:border-b-0",
+                            )}
+                          >
+                            {selectable ? (
+                              <td
+                                className={cn(
+                                  td,
+                                  "w-12 px-0 text-center in-data-[density=desk]:w-10 in-data-[density=desk]:px-0",
+                                )}
+                              >
+                                <span className="inline-grid place-items-center">
+                                  <Box
+                                    checked={on}
+                                    label={`Select ${label(r)}`}
+                                    onChange={(v) => toggle(r.id, v)}
+                                  />
+                                </span>
+                              </td>
+                            ) : null}
+                            {columns.map((c) => (
+                              <td
+                                key={c.key}
+                                className={cn(
+                                  td,
+                                  c.numeric && "text-right tabular-nums",
+                                  // A grid of numbers holds its first column while it scrolls.
+                                  !cards &&
+                                    c === primary &&
+                                    "bg-pw-surface group-aria-selected/row:bg-pw-accent-tint sticky left-0 z-[1]",
+                                )}
+                              >
+                                {named(r, c)}
+                              </td>
+                            ))}
+                            {expand ? (
+                              <td className={cn(td, "w-12 px-1 text-center")}>
+                                <Disclosure
+                                  open={isOpen}
+                                  label={`More about ${label(r)}`}
+                                  onClick={() => flip(r.id)}
+                                />
+                              </td>
+                            ) : null}
+                            {rowActions ? (
+                              <td className={cn(td, "w-14 px-2 text-right")}>{rowActions(r)}</td>
+                            ) : null}
+                          </tr>
+                          {expand ? (
+                            <tr className={cn(on && "bg-pw-accent-tint")}>
+                              <td
+                                colSpan={width}
+                                className={cn("border-pw-line p-0", isOpen && "border-b")}
+                              >
+                                <Opening open={isOpen}>
+                                  <div className="text-pw-ink-2 px-4 py-3 text-[0.9375rem] in-data-[density=desk]:px-3 in-data-[density=desk]:text-sm">
+                                    {expand(r)}
+                                  </div>
+                                </Opening>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
+                      );
+                    })}
+                  </Fragment>
+                ))
               )}
             </tbody>
           </table>
         </div>
-        <div className="hidden flex-col @max-[40rem]/table:flex">
-          {(selectable && rows.length > 0) || sortOptions.length > 0 ? (
-            <div className="border-pw-line bg-pw-surface-2 flex items-center gap-3 border-b px-4 py-2">
-              {selectable && rows.length > 0 ? (
-                <label className="text-pw-ink-2 flex cursor-pointer items-center gap-2 text-[0.875rem] font-semibold">
-                  <Box
-                    checked={all}
-                    indeterminate={some}
-                    label="Select all rows"
-                    onChange={(on) => setChosen(on ? new Set(rows.map((r) => r.id)) : new Set())}
-                  />
-                  All
-                </label>
-              ) : null}
-              {sortOptions.length > 0 ? (
-                <div className="ml-auto flex min-w-0 items-center gap-2">
-                  <span className="text-pw-ink-3 shrink-0 text-[0.8125rem]">Sort by</span>
-                  <Select
-                    width="s"
-                    className="min-h-10 text-[0.875rem]"
-                    placeholder="As listed"
-                    options={sortOptions}
-                    value={sort ? `${sort.key}:${sort.dir}` : null}
-                    onValueChange={(v) => {
-                      if (!v) return setSort(null);
-                      const [key = "", dir] = v.split(":");
-                      setSort({ key, dir: dir === "descending" ? "descending" : "ascending" });
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {sorted.length === 0 ? (
-            <p className="text-pw-ink-2 m-0 px-4 py-10 text-center text-[0.9375rem]">{empty}</p>
-          ) : (
-            <ul aria-label={caption} className="m-0 flex list-none flex-col p-0">
-              {sorted.map((r) => {
-                const on = chosen.has(r.id);
-                const rest = columns.filter((c) => c !== primary && !c.hideOnCard);
-                return (
-                  <li
-                    key={r.id}
-                    className={cn(
-                      "border-pw-line flex flex-col gap-2.5 border-b px-4 py-3.5 last:border-b-0",
-                      on && "bg-pw-accent-tint",
-                    )}
+        {cards ? (
+          <div className="hidden flex-col gap-3 @max-[40rem]/table:flex">
+            {(selectable && rows.length > 0) || sortOptions.length > 0 ? (
+              <div className="flex items-center gap-3 px-1">
+                {selectable && rows.length > 0 ? (
+                  <label className="text-pw-ink-2 flex cursor-pointer items-center gap-2 text-[0.875rem] font-semibold">
+                    <Box
+                      checked={all}
+                      indeterminate={some}
+                      label="Select all rows"
+                      onChange={(on) => setChosen(on ? new Set(rows.map((r) => r.id)) : new Set())}
+                    />
+                    All
+                  </label>
+                ) : null}
+                {sortOptions.length > 0 ? (
+                  <div className="ml-auto flex min-w-0 items-center gap-2">
+                    <span className="text-pw-ink-3 shrink-0 text-[0.8125rem]">Sort by</span>
+                    <Select
+                      width="s"
+                      className="min-h-10 text-[0.875rem]"
+                      placeholder="As listed"
+                      options={sortOptions}
+                      value={sort ? `${sort.key}:${sort.dir}` : null}
+                      onValueChange={(v) => {
+                        if (!v) return setSort(null);
+                        const [key = "", dir] = v.split(":");
+                        setSort({ key, dir: dir === "descending" ? "descending" : "ascending" });
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {sorted.length === 0 ? (
+              <p className="text-pw-ink-2 bg-pw-surface rounded-pw-card shadow-pw-card m-0 px-4 py-10 text-center text-[0.9375rem]">
+                {empty}
+              </p>
+            ) : (
+              groups.map((g) => (
+                <div key={g.name ?? ""} className="flex flex-col gap-2">
+                  {g.name !== null ? (
+                    <h4 className="text-pw-ink-2 m-0 px-1 text-[0.8125rem] font-semibold">
+                      {g.name}
+                      <span className="text-pw-ink-3 ml-2 font-normal">{g.rows.length}</span>
+                    </h4>
+                  ) : null}
+                  {/* One card per row (owner comment, 29 Nov 2026), two across once there is room for two. */}
+                  <ul
+                    aria-label={g.name !== null ? `${caption}: ${g.name}` : caption}
+                    className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-0"
                   >
-                    <div className="flex items-center gap-3">
-                      {selectable ? (
-                        <Box
-                          checked={on}
-                          label={`Select ${label(r)}`}
-                          onChange={(v) => toggle(r.id, v)}
-                        />
-                      ) : null}
-                      <div className="text-pw-ink min-w-0 flex-1 text-[1rem] font-semibold">
-                        {primary ? named(r, primary) : null}
-                      </div>
-                      {rowActions ? <div className="shrink-0">{rowActions(r)}</div> : null}
-                    </div>
-                    {rest.length ? (
-                      <dl
-                        className={cn(
-                          "m-0 grid grid-cols-2 gap-x-4 gap-y-2",
-                          (selectable || avatar) && "pl-9",
-                          selectable && avatar && "pl-[4.5rem]",
-                        )}
-                      >
-                        {rest.map((c) => (
-                          <div key={c.key} className="flex min-w-0 flex-col gap-0.5">
-                            <dt className="text-pw-ink-3 text-[0.75rem] font-semibold">
-                              {c.header}
-                            </dt>
-                            <dd
-                              className={cn(
-                                "text-pw-ink m-0 text-[0.9375rem]",
-                                c.numeric && "tabular-nums",
-                              )}
-                            >
+                    {g.rows.map((r) => (
+                      <RowCard
+                        key={r.id}
+                        on={chosen.has(r.id)}
+                        isOpen={open.has(r.id)}
+                        box={
+                          selectable ? (
+                            <Box
+                              checked={chosen.has(r.id)}
+                              label={`Select ${label(r)}`}
+                              onChange={(v) => toggle(r.id, v)}
+                            />
+                          ) : null
+                        }
+                        indent={!!(selectable || avatar)}
+                        wide={!!(selectable && avatar)}
+                        title={primary ? named(r, primary) : null}
+                        trailing={columns
+                          .filter((c) => c !== primary && place(c) === "trailing")
+                          .map((c) => (
+                            <span key={c.key} className={cn(c.numeric && "tabular-nums")}>
                               {show(r, c)}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+                            </span>
+                          ))}
+                        pairs={columns
+                          .filter((c) => c !== primary && place(c) === "pair")
+                          .map((c) => ({
+                            key: c.key,
+                            label: c.header,
+                            value: show(r, c),
+                            numeric: c.numeric,
+                          }))}
+                        meta={columns
+                          .filter((c) => c !== primary && place(c) === "meta")
+                          .map((c) => ({ key: c.key, label: c.header, value: show(r, c) }))}
+                        actions={rowActions ? rowActions(r) : null}
+                        more={expand ? expand(r) : null}
+                        about={label(r)}
+                        onMore={() => flip(r.id)}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
+          </div>
+        ) : null}
       </section>
     </div>
   );
@@ -868,6 +1159,202 @@ export function StatLine({ className, ...s }: StatItem & { className?: string })
         </span>
         <TrendMark s={s} />
       </span>
+    </div>
+  );
+}
+
+// ─── Tile grid ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * One thing in a TileGrid: its code ("Bed 03"), a state as a dot and a word, the reading that matters with a
+ * smaller detail beside it, what it is, and a meter when the reading is part of a whole. A health tone (`stable`,
+ * `caution`, `critical`) is for a patient's clinical state only; a bed, a room or a machine stays `pending` or
+ * `info`, and its word says the rest.
+ */
+export interface TileItem {
+  id: string;
+  code: string;
+  label: string;
+  value: string;
+  detail?: string;
+  state?: { tone: StatusTone; word: string };
+  meter?: { value: number; max: number; label: string };
+}
+
+/** A figure under the tiles: "Beds filled 22 of 24". */
+export interface TileSummary {
+  label: string;
+  value: string;
+  of?: string;
+  tone?: "caution" | "critical";
+}
+
+const DOT: Record<StatusTone, string> = {
+  stable: "bg-pw-stable-text",
+  caution: "bg-pw-caution-text",
+  critical: "bg-pw-critical-text",
+  pending: "bg-pw-ink-3",
+  info: "bg-pw-info-text",
+};
+const HEALTH = new Set<StatusTone>(["stable", "caution", "critical"]);
+const HEALTH_TEXT: Partial<Record<StatusTone, string>> = {
+  caution: "text-pw-caution-text",
+  critical: "text-pw-critical-text",
+};
+
+function Tile({ t }: { t: TileItem }) {
+  const tone = t.state?.tone;
+  const health = tone && HEALTH.has(tone);
+  const pct = t.meter ? Math.max(0, Math.min(1, t.meter.value / (t.meter.max || 1))) : 0;
+  return (
+    <li
+      className={cn(
+        "bg-pw-surface-2 flex min-w-0 flex-col gap-1.5 rounded-[16px] border border-transparent p-3.5",
+        "in-data-[density=desk]:gap-1 in-data-[density=desk]:rounded-[12px] in-data-[density=desk]:p-3",
+        tone === "critical" && "border-pw-critical-text",
+      )}
+    >
+      {/* The state word never truncates: when the tile is narrow it wraps under the code instead. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <span className="text-pw-ink-2 shrink-0 font-mono text-[0.8125rem] in-data-[density=desk]:text-xs">
+          {t.code}
+        </span>
+        {t.state ? (
+          <span className="text-pw-ink-2 flex min-w-0 items-center gap-1.5 text-[0.75rem] leading-tight font-semibold in-data-[density=desk]:text-[0.6875rem]">
+            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[t.state.tone])} />
+            {t.state.word}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+        <span
+          className={cn(
+            "text-pw-ink text-[1.25rem] leading-tight font-semibold tabular-nums in-data-[density=desk]:text-[1.0625rem]",
+            health && HEALTH_TEXT[tone],
+          )}
+        >
+          {t.value}
+        </span>
+        {t.detail ? (
+          <span className="text-pw-ink-3 text-[0.8125rem] tabular-nums in-data-[density=desk]:text-xs">
+            {t.detail}
+          </span>
+        ) : null}
+      </div>
+      <span className="text-pw-ink-2 text-[0.875rem] leading-snug in-data-[density=desk]:text-[0.8125rem]">
+        {t.label}
+      </span>
+      {t.meter ? (
+        <span
+          role="meter"
+          aria-label={t.meter.label}
+          aria-valuemin={0}
+          aria-valuemax={t.meter.max}
+          aria-valuenow={t.meter.value}
+          className="bg-pw-surface-3 mt-1 block h-1.5 overflow-hidden rounded-full"
+        >
+          <span
+            className={cn(
+              "block h-full rounded-full transition-[width] duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
+              health ? DOT[tone] : "bg-pw-accent",
+            )}
+            style={{ width: `${pct * 100}%` }}
+          />
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * Many like things at a glance (after the owner's reference, 29 Nov 2026): a card with a heading, one small card per
+ * thing in a grid, and a row of figures under them. Each tile is its own card, so a tile can be read, and later
+ * pressed, on its own. The grid follows the space it is given: as many tiles across as fit at 9.5rem each.
+ */
+export function TileGrid({
+  title,
+  description,
+  icon: Icon,
+  status,
+  items,
+  summary,
+  className,
+}: {
+  title: string;
+  description?: string;
+  icon?: LucideIcon;
+  /** What needs a look now, at the top right: usually a StatusTag ("Bed 08 high"). */
+  status?: ReactNode;
+  items: readonly TileItem[];
+  summary?: readonly TileSummary[];
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={cn("grid w-full min-w-0 grid-cols-[minmax(0,80rem)]", className)}>
+      <section
+        aria-labelledby={id}
+        className={cn(CARD_SURFACE, "shadow-pw-card flex flex-col gap-4 border border-transparent")}
+      >
+        <header className="flex flex-wrap items-start gap-3">
+          {Icon ? (
+            <span
+              aria-hidden
+              className="bg-pw-accent-tint text-pw-accent-text grid size-11 shrink-0 place-items-center rounded-[14px] in-data-[density=desk]:size-9 in-data-[density=desk]:rounded-[10px]"
+            >
+              <Icon {...ICON} className="size-5 in-data-[density=desk]:size-4" />
+            </span>
+          ) : null}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h3
+              id={id}
+              className="text-pw-ink m-0 text-[1.0625rem] font-semibold in-data-[density=desk]:text-[0.9375rem]"
+            >
+              {title}
+            </h3>
+            {description ? (
+              <p className="text-pw-ink-3 m-0 text-[0.875rem] in-data-[density=desk]:text-[0.8125rem]">
+                {description}
+              </p>
+            ) : null}
+          </div>
+          {status ? <div className="ml-auto shrink-0">{status}</div> : null}
+        </header>
+        <ul
+          aria-label={title}
+          className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2.5 p-0 in-data-[density=desk]:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] in-data-[density=desk]:gap-2"
+        >
+          {items.map((t) => (
+            <Tile key={t.id} t={t} />
+          ))}
+        </ul>
+        {summary?.length ? (
+          <dl className="border-pw-line m-0 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-4 gap-y-3 border-t pt-4">
+            {summary.map((s) => (
+              <div key={s.label} className="flex min-w-0 flex-col gap-0.5">
+                <dt className="text-pw-ink-3 text-[0.8125rem] in-data-[density=desk]:text-xs">
+                  {s.label}
+                </dt>
+                <dd className="m-0 flex flex-wrap items-baseline gap-x-1.5">
+                  <span
+                    className={cn(
+                      "text-pw-ink text-[1.375rem] leading-tight font-semibold tabular-nums in-data-[density=desk]:text-[1.125rem]",
+                      s.tone && HEALTH_TEXT[s.tone],
+                    )}
+                  >
+                    {s.value}
+                  </span>
+                  {s.of ? (
+                    <span className="text-pw-ink-3 text-[0.8125rem] in-data-[density=desk]:text-xs">
+                      {s.of}
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </section>
     </div>
   );
 }

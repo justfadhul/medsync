@@ -80,9 +80,12 @@ export {
   StatCard,
   StatStrip,
   StatLine,
+  TileGrid,
   compactNumber,
   trendTone,
   type Column,
   type Better,
   type StatItem,
+  type TileItem,
+  type TileSummary,
 } from "./data";
