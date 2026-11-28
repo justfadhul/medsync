@@ -392,11 +392,12 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
 
   it("colours are kit tokens named in words, and never the health colours", () => {
     for (const c of [...RICH_COLOURS.text, ...RICH_COLOURS.highlight]) {
-      expect(c.label).toMatch(/^[A-Z][a-z]+$/);
-      if (c.value)
-        expect(c.value).toMatch(
-          /^(var\(--pw-[a-z0-9-]+\)|color-mix\(in srgb, var\(--pw-[a-z0-9-]+\) \d+%, transparent\))$/,
-        );
+      expect(c.label).toMatch(/^[A-Z][a-z]+( [a-z]+)?$/);
+      if (c.value) {
+        // Kit tokens only: CSS variables, blended or thinned with color-mix, never a hex or a named colour.
+        expect(c.value).toMatch(/^(var\(--pw-[a-z0-9-]+\)|color-mix\(in srgb, [^#]+\))$/);
+        for (const name of c.value.match(/--[a-z0-9-]+/g) ?? []) expect(name).toMatch(/^--pw-/);
+      }
       expect(String(c.value)).not.toMatch(/critical|caution|stable|emergency/);
     }
   });
@@ -408,6 +409,22 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
     const out = rich();
     expect(out).toContain(">Aa<");
     expect(out).toContain('role="separator"');
+  });
+
+  it("sixteen text colours and sixteen highlights, each with its own name", () => {
+    expect(RICH_COLOURS.text).toHaveLength(16);
+    expect(RICH_COLOURS.highlight).toHaveLength(16);
+    expect(new Set(RICH_COLOURS.text.map((c) => c.label)).size).toBe(16);
+  });
+
+  it("a grip resizes the box, by pointer or keyboard, named for a screen reader", () => {
+    const out = rich();
+    expect(out).toContain(
+      'role="separator" aria-orientation="horizontal" aria-label="Resize the text box"',
+    );
+    expect(out).toContain('tabindex="0"');
+    expect(rich({ resizable: false })).not.toContain("Resize the text box");
+    expect(rich({ readOnly: true })).not.toContain("Resize the text box");
   });
 
   it("its size never follows its text: a set width and one gap for every block", () => {

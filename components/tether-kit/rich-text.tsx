@@ -1,8 +1,16 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import type { ReactNode } from "react";
-import { Fragment, useContext, useEffect, useId, useState, useSyncExternalStore } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
+import {
+  Fragment,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { Toolbar } from "@base-ui/react/toolbar";
@@ -74,30 +82,75 @@ const ALL: readonly RichTool[] = [
 
 /**
  * Text colours and highlights: kit tokens, named in words, saved as CSS variables so they follow the theme. Every
- * text colour reads at 4.5:1 or more on the field in light and dark (the light "readings" blue does not, so it is
- * left out). Highlights are the kit's tints, or a hue mixed thin. Red, amber and green are not offered.
+ * text colour reads at 4.5:1 or more on the field in light and dark, read-only box included (the light "readings"
+ * blue and slate do not, so they are left out); new hues are half-and-half blends of two kit hues. Highlights are
+ * the kit's tints, or a hue mixed thin. Red, amber and green are not offered.
  */
-const mix = (token: string) => `color-mix(in srgb, var(--pw-${token}) 16%, transparent)`;
+const v = (token: string) => `var(--pw-${token})`;
+/** Half and half of two kit hues: new colours that still follow the theme. */
+const blend = (a: string, b: string) => `color-mix(in srgb, ${v(a)}, ${v(b)})`;
+/** A colour mixed thin over the field, for a highlight. */
+const tint = (c: string) => `color-mix(in srgb, ${c} 16%, transparent)`;
+const HUES = [
+  { id: "grey", label: "Grey", text: v("ink-2"), mark: v("surface-3") },
+  { id: "lightgrey", label: "Light grey", text: v("ink-3"), mark: tint(v("ink-3")) },
+  {
+    id: "navy",
+    label: "Navy",
+    text: blend("ink", "accent-text"),
+    mark: tint(blend("ink", "accent-text")),
+  },
+  {
+    id: "indigo",
+    label: "Indigo",
+    text: blend("accent-text", "area-medicines"),
+    mark: tint(blend("accent-text", "area-medicines")),
+  },
+  { id: "accent", label: "Accent", text: v("accent-text"), mark: v("accent-tint") },
+  { id: "violet", label: "Violet", text: v("area-medicines"), mark: tint(v("area-medicines")) },
+  {
+    id: "purple",
+    label: "Purple",
+    text: blend("area-medicines", "area-visits"),
+    mark: tint(blend("area-medicines", "area-visits")),
+  },
+  {
+    id: "ocean",
+    label: "Ocean",
+    text: blend("info-text", "accent-text"),
+    mark: tint(blend("info-text", "accent-text")),
+  },
+  { id: "blue", label: "Blue", text: v("info-text"), mark: v("info-tint") },
+  {
+    id: "cyan",
+    label: "Cyan",
+    text: blend("info-text", "area-team"),
+    mark: tint(blend("info-text", "area-team")),
+  },
+  { id: "teal", label: "Teal", text: v("area-team"), mark: tint(v("area-team")) },
+  {
+    id: "pine",
+    label: "Pine",
+    text: blend("area-team", "ink"),
+    mark: tint(blend("area-team", "ink")),
+  },
+  { id: "magenta", label: "Magenta", text: v("area-visits"), mark: tint(v("area-visits")) },
+  {
+    id: "rose",
+    label: "Rose",
+    text: blend("area-visits", "place-text"),
+    mark: tint(blend("area-visits", "place-text")),
+  },
+  { id: "plum", label: "Plum", text: v("place-text"), mark: v("place-tint") },
+] as const;
 export const RICH_COLOURS = {
   text: [
     { id: "default", label: "Default", value: null },
-    { id: "grey", label: "Grey", value: "var(--pw-ink-2)" },
-    { id: "accent", label: "Accent", value: "var(--pw-accent-text)" },
-    { id: "blue", label: "Blue", value: "var(--pw-info-text)" },
-    { id: "teal", label: "Teal", value: "var(--pw-area-team)" },
-    { id: "violet", label: "Violet", value: "var(--pw-area-medicines)" },
-    { id: "magenta", label: "Magenta", value: "var(--pw-area-visits)" },
-    { id: "plum", label: "Plum", value: "var(--pw-place-text)" },
+    ...HUES.map((h) => ({ id: h.id, label: h.label, value: h.text })),
   ],
   highlight: [
     { id: "none", label: "None", value: null },
-    { id: "grey", label: "Grey", value: "var(--pw-surface-3)" },
-    { id: "accent", label: "Accent", value: "var(--pw-accent-tint)" },
-    { id: "blue", label: "Blue", value: "var(--pw-info-tint)" },
-    { id: "teal", label: "Teal", value: mix("area-team") },
-    { id: "violet", label: "Violet", value: mix("area-medicines") },
-    { id: "magenta", label: "Magenta", value: mix("area-visits") },
-    { id: "plum", label: "Plum", value: "var(--pw-place-tint)" },
+    ...HUES.map((h) => ({ id: h.id, label: h.label, value: h.mark })),
   ],
 } as const;
 
@@ -202,7 +255,7 @@ const TOOL_BUTTON = cn(
  * sized to land on it) and one gap between blocks and list items, so a format never moves the text below.
  */
 const PROSE = cn(
-  "text-pw-ink min-h-[8.5rem] max-h-[60vh] overflow-y-auto px-4 py-3 text-[1.0625rem] leading-[1.55] outline-none [overflow-wrap:anywhere]",
+  "text-pw-ink min-h-[8.5rem] max-h-[60vh] group-data-[sized]/size:h-full group-data-[sized]/size:max-h-none overflow-y-auto px-4 py-3 text-[1.0625rem] leading-[1.55] outline-none [overflow-wrap:anywhere]",
   "in-data-[density=desk]:min-h-[6.5rem] in-data-[density=desk]:px-3 in-data-[density=desk]:py-2 in-data-[density=desk]:text-sm",
   "[&>*+*]:mt-2 [&_li+li]:mt-2 [&_li>*+*]:mt-2",
   "[&_h2]:text-[1.3125rem] [&_h2]:leading-[1.25] [&_h2]:font-semibold",
@@ -280,15 +333,16 @@ function ToolMenu({
 }
 
 const SWATCH = cn(
-  "relative grid size-8 cursor-pointer place-items-center outline-none in-data-[density=desk]:size-6",
+  "relative grid size-6 cursor-pointer place-items-center outline-none in-data-[density=desk]:size-5",
   "focus-visible:outline-pw-focus focus-visible:outline-2 focus-visible:outline-offset-2",
   "aria-pressed:outline-pw-ink aria-pressed:outline-2 aria-pressed:outline-offset-2",
   "transition-[scale] duration-150 ease-expo-out pointer-fine:active:scale-[0.92] motion-reduce:transition-none",
-  "[&_svg]:size-4 in-data-[density=desk]:[&_svg]:size-3",
+  "[&_svg]:size-3.5 in-data-[density=desk]:[&_svg]:size-3",
 );
 
 /**
- * The colour panel (after the image): a preview of the choice, then text colours as dots and highlights as tiles.
+ * The colour panel (after the image, made compact on the owner's word): text colours as dots and highlights as tiles,
+ * sixteen of each; the chip's badge is the preview.
  * Each swatch is a named toggle ("Text colour: Teal") and the chosen names are written under each grid, so colour
  * is never alone. It stays open while choosing; Escape or a click outside closes it.
  */
@@ -308,10 +362,10 @@ function ColourPanel({
   const density = useDensity();
   const c = RICH_COLOURS.text.find((x) => x.id === color) ?? RICH_COLOURS.text[0];
   const hl = RICH_COLOURS.highlight.find((x) => x.id === highlight) ?? RICH_COLOURS.highlight[0];
-  const sample = (big: boolean) => (
+  const sample = () => (
     <span
       aria-hidden
-      className={cn("font-semibold", big ? "text-[2rem] leading-none" : "")}
+      className="font-semibold"
       style={{
         ...(c.value ? { color: c.value } : {}),
         ...(hl.value ? { background: hl.value } : {}),
@@ -332,7 +386,7 @@ function ColourPanel({
         className={cn(CHIP, "group")}
       >
         <span className={CHIP_WORD}>Colour</span>
-        <span className={cn(BADGE, "overflow-hidden")}>{sample(false)}</span>
+        <span className={cn(BADGE, "overflow-hidden")}>{sample()}</span>
         {CHEVRON}
       </Toolbar.Button>
       <Popover.Portal>
@@ -348,12 +402,9 @@ function ColourPanel({
             aria-label="Text colour and highlight"
             className={cn(
               POPUP,
-              "flex max-w-[calc(100vw-2rem)] flex-wrap items-start gap-5 p-4 in-data-[density=desk]:gap-4 in-data-[density=desk]:p-3",
+              "flex max-w-[calc(100vw-2rem)] min-w-0 flex-col gap-3 p-3 in-data-[density=desk]:gap-2.5 in-data-[density=desk]:p-2.5",
             )}
           >
-            <span className="border-pw-line bg-pw-surface grid size-[4.5rem] shrink-0 place-items-center rounded-[12px] border in-data-[density=desk]:size-14">
-              {sample(true)}
-            </span>
             <SwatchGrid title="Text colour" chosen={c.label}>
               {RICH_COLOURS.text.map((o) => (
                 <button
@@ -414,23 +465,20 @@ function SwatchGrid({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-2">
-      <span
-        id={id}
-        className="text-pw-ink-2 text-[0.8125rem] font-semibold in-data-[density=desk]:text-xs"
-      >
-        {title}
+    <div className="flex flex-col gap-1.5">
+      <span className="flex items-baseline justify-between gap-3 text-[0.8125rem] in-data-[density=desk]:text-xs">
+        <span id={id} className="text-pw-ink-2 font-semibold">
+          {title}
+        </span>
+        <span className="text-pw-ink-3">{chosen}</span>
       </span>
       <div
         role="group"
         aria-labelledby={id}
-        className="grid grid-cols-4 gap-2.5 in-data-[density=desk]:gap-2"
+        className="grid grid-cols-8 gap-1.5 in-data-[density=desk]:gap-1"
       >
         {children}
       </div>
-      <span className="text-pw-ink-3 text-[0.8125rem] in-data-[density=desk]:text-xs">
-        {chosen}
-      </span>
     </div>
   );
 }
@@ -446,6 +494,62 @@ function Choice({ value, children }: { value: string; children: ReactNode }) {
   );
 }
 
+/**
+ * The box's height, set by the grip: null grows with the text (up to 60% of the screen); a number is the person's
+ * own height, from the box's smallest up to 80% of the screen. Arrow keys move it by 24 px, Shift by 96; Home and End
+ * go to the ends; Enter or a double click fits the text again.
+ */
+function useResize(box: RefObject<HTMLDivElement | null>) {
+  const start = useRef<{ y: number; h: number } | null>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  const [range, setRange] = useState({ min: 0, max: 0, now: 0 });
+  const limits = () => {
+    const pm = box.current?.querySelector<HTMLElement>(".ProseMirror");
+    const min = pm ? parseFloat(getComputedStyle(pm).minHeight) || 96 : 96;
+    return { min: Math.round(min), max: Math.round(window.innerHeight * 0.8) };
+  };
+  const set = (h: number) => {
+    const { min, max } = limits();
+    const next = Math.round(Math.min(max, Math.max(min, h)));
+    setHeight(next);
+    setRange({ min, max, now: next });
+  };
+  const current = () => box.current?.getBoundingClientRect().height ?? 0;
+  return {
+    height,
+    ...range,
+    down(e: PointerEvent<HTMLDivElement>) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      start.current = { y: e.clientY, h: current() };
+    },
+    move(e: PointerEvent<HTMLDivElement>) {
+      if (start.current) set(start.current.h + e.clientY - start.current.y);
+    },
+    up() {
+      start.current = null;
+    },
+    reset() {
+      setHeight(null);
+    },
+    key(e: KeyboardEvent<HTMLDivElement>) {
+      const step = e.shiftKey ? 96 : 24;
+      const { min, max } = limits();
+      const by: Record<string, () => void> = {
+        ArrowDown: () => set(current() + step),
+        ArrowUp: () => set(current() - step),
+        Home: () => set(min),
+        End: () => set(max),
+        Enter: () => setHeight(null),
+      };
+      const go = by[e.key];
+      if (go) {
+        e.preventDefault();
+        go();
+      }
+    },
+  };
+}
+
 export function RichTextarea({
   defaultValue,
   onChange,
@@ -455,6 +559,7 @@ export function RichTextarea({
   name,
   disabled,
   readOnly,
+  resizable = true,
   className,
   "aria-label": ariaLabel,
 }: {
@@ -472,6 +577,8 @@ export function RichTextarea({
   name?: string;
   disabled?: boolean;
   readOnly?: boolean;
+  /** A grip along the bottom edge to make the box taller or shorter: drag it, or focus it and use the arrow keys. */
+  resizable?: boolean;
   className?: string;
   /** Only when there is no Field around it. */
   "aria-label"?: string;
@@ -482,6 +589,8 @@ export function RichTextarea({
   const [html, setHtml] = useState(defaultValue ?? "");
   const [used, setUsed] = useState(0);
   const mod = useSyncExternalStore(noSubscribe, modKey, () => "Ctrl+");
+  const box = useRef<HTMLDivElement>(null);
+  const sizer = useResize(box);
 
   const countId = useId();
   const describedBy =
@@ -712,14 +821,48 @@ export function RichTextarea({
             ))}
           </Toolbar.Root>
         )}
-        <EditorContent
-          editor={editor}
-          className={cn(
-            "min-w-0",
-            off && "bg-pw-surface-2 text-pw-ink-3 cursor-not-allowed",
-            readOnly && "bg-pw-surface-2",
-          )}
-        />
+        <div
+          ref={box}
+          data-sized={sizer.height != null || undefined}
+          style={sizer.height != null ? { height: sizer.height } : undefined}
+          className="group/size flex min-h-0 flex-col"
+        >
+          <EditorContent
+            editor={editor}
+            className={cn(
+              "min-h-0 min-w-0 flex-1",
+              off && "bg-pw-surface-2 text-pw-ink-3 cursor-not-allowed",
+              readOnly && "bg-pw-surface-2",
+            )}
+          />
+        </div>
+        {resizable && editable ? (
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize the text box"
+            aria-valuemin={sizer.min}
+            aria-valuemax={sizer.max}
+            aria-valuenow={sizer.now}
+            tabIndex={0}
+            title="Drag to resize. Double-click to fit the text."
+            onPointerDown={sizer.down}
+            onPointerMove={sizer.move}
+            onPointerUp={sizer.up}
+            onPointerCancel={sizer.up}
+            onDoubleClick={sizer.reset}
+            onKeyDown={sizer.key}
+            className={cn(
+              "group/grip grid h-5 shrink-0 cursor-row-resize touch-none place-items-center outline-none select-none in-data-[density=desk]:h-4",
+              "focus-visible:outline-pw-focus focus-visible:outline-2 focus-visible:-outline-offset-2",
+            )}
+          >
+            <span
+              aria-hidden
+              className="bg-pw-line-strong ease-expo-out group-hover/grip:bg-pw-ink-3 group-active/grip:bg-pw-ink-2 h-1 w-10 rounded-full transition-[background-color,width] duration-150 group-active/grip:w-14 in-data-[density=desk]:w-8 motion-reduce:transition-none"
+            />
+          </div>
+        ) : null}
         {name ? <input type="hidden" name={name} value={html} /> : null}
       </div>
       {maxLength != null ? (
