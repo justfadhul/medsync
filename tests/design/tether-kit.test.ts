@@ -43,6 +43,8 @@ import {
   Select,
   slotLabel,
   StatCard,
+  StatLine,
+  StatStrip,
   StatusTag,
   Switch,
   Table,
@@ -847,6 +849,50 @@ describe("Set 7 · data", () => {
     expect(out).toContain("bg-pw-stable-tint");
     expect(out).toContain("better");
     expect(out).toContain("1.81%");
+  });
+
+  it("under 40rem of room a table becomes cards, with the same names, avatars and actions", () => {
+    const out = html(
+      createElement(Table<(typeof rows)[number]>, {
+        caption: "Patients",
+        columns: [{ key: "name", header: "Name", sortable: true, primary: true }, ...cols.slice(1)],
+        rows,
+        selectable: true,
+        rowLabel: (r) => r.name,
+        avatar: (r) => ({ name: r.name }),
+        rowActions: () => createElement("button", { type: "button" }, "More"),
+      }),
+    );
+    expect(out).toContain("@container/table");
+    expect(out).toContain("@max-[40rem]/table:hidden");
+    expect(out).toContain('<ul aria-label="Patients"');
+    expect(out).toContain("<dt");
+    expect(out).toContain(">PA<");
+    expect(out).toContain('<span class="sr-only">Actions</span>');
+    expect(out).toContain("Sort by");
+  });
+
+  it("compact stats: a strip of figures in one card, and a one-line figure, each with its trend in words", () => {
+    const strip = html(
+      createElement(StatStrip, {
+        items: [
+          { label: "Seen", value: 902, previous: 860, better: "up" },
+          { label: "Waiting", value: 14 },
+        ],
+      }),
+    );
+    expect(strip).toContain(", better");
+    const line = html(
+      createElement(StatLine, {
+        label: "Weight",
+        value: 92,
+        unit: "kg",
+        previous: 94,
+        better: "down",
+      }),
+    );
+    expect(line).toContain("92 kg");
+    expect(line).toContain(", better");
   });
 
   it("the pager says where the rows are", () => {

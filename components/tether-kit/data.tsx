@@ -18,7 +18,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { buttonClass } from "./button";
-import { BOX } from "./choose";
+import { BOX, Select } from "./choose";
 import { FOCUS, ICON } from "./core";
 import { CARD_SURFACE } from "./surface";
 
@@ -48,6 +48,45 @@ export interface Column<R> {
   sortable?: boolean;
   /** Numbers: right-aligned and tabular. */
   numeric?: boolean;
+  /** The column that names the row: it carries the avatar, and it is the title of the row's card on a phone. */
+  primary?: boolean;
+  /** Left out of the card on a phone: a column the card's title already says. */
+  hideOnCard?: boolean;
+}
+
+/** A person's picture, or their initials on a tint when there is none. Decorative: the name always sits beside it. */
+export function Avatar({
+  name,
+  src,
+  className,
+}: {
+  name: string;
+  src?: string;
+  className?: string;
+}) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "bg-pw-accent-tint text-pw-accent-text grid size-9 shrink-0 place-items-center overflow-hidden rounded-full text-[0.8125rem] font-semibold in-data-[density=desk]:size-8 in-data-[density=desk]:text-xs",
+        className,
+      )}
+    >
+      {src ? (
+        // A plain img: the kit cannot assume next/image's loader or remote patterns; avatars are small.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" className="size-full object-cover" />
+      ) : (
+        initials
+      )}
+    </span>
+  );
 }
 
 type Sort = { key: string; dir: "ascending" | "descending" } | null;
@@ -103,6 +142,9 @@ export function Table<R extends { id: string }>({
   toolbar,
   empty = "Nothing to show yet.",
   defaultSort = null,
+  avatar,
+  rowActions,
+  dense,
   className,
 }: {
   caption: string;
@@ -118,6 +160,12 @@ export function Table<R extends { id: string }>({
   /** Shown in place of rows when there are none. */
   empty?: ReactNode;
   defaultSort?: Sort;
+  /** A picture or initials in the primary column: patients, staff. */
+  avatar?: (row: R) => { name: string; src?: string };
+  /** A row's own actions, at the end of the row (a Menu from an IconButton, a Button). */
+  rowActions?: (row: R) => ReactNode;
+  /** Tighter rows, for long lists at the desk. */
+  dense?: boolean;
   className?: string;
 }) {
   const [sort, setSort] = useState<Sort>(defaultSort);
@@ -153,11 +201,45 @@ export function Table<R extends { id: string }>({
       return n;
     });
   const label = (r: R) => (rowLabel ? rowLabel(r) : r.id);
+  const primary = columns.find((c) => c.primary) ?? columns[0];
+  const show = (r: R, c: Column<R>) =>
+    c.cell ? c.cell(r) : String((r as Record<string, unknown>)[c.key] ?? "");
+  const named = (r: R, c: Column<R>) =>
+    avatar && c === primary ? (
+      <span className="flex min-w-0 items-center gap-3 in-data-[density=desk]:gap-2.5">
+        <Avatar {...avatar(r)} />
+        <span className="min-w-0">{show(r, c)}</span>
+      </span>
+    ) : (
+      show(r, c)
+    );
+  const td = cn(TD, dense && "h-11 in-data-[density=desk]:h-8");
+  const sortable = columns.filter((c) => c.sortable || c.sortValue);
+  const sortWords = (c: Column<R>, dir: "ascending" | "descending") =>
+    `${c.header}, ${
+      c.numeric
+        ? dir === "ascending"
+          ? "lowest first"
+          : "highest first"
+        : dir === "ascending"
+          ? "A to Z"
+          : "Z to A"
+    }`;
+  const sortOptions = sortable.flatMap((c) =>
+    (["ascending", "descending"] as const).map((dir) => ({
+      value: `${c.key}:${dir}`,
+      label: sortWords(c, dir),
+    })),
+  );
 
   return (
     // One grid track, `minmax(0, 120rem)`: the table fills its column and scrolls inside its card; it never takes
     // its width from its rows, so a long row never pushes the page wide.
-    <div className={cn("grid w-full min-w-0 grid-cols-[minmax(0,120rem)]", className)}>
+    // Under 40rem of room the rows become cards (owner comment, 28 Nov 2026): a container query, so the table follows
+    // the space it is given, not the screen.
+    <div
+      className={cn("@container/table grid w-full min-w-0 grid-cols-[minmax(0,120rem)]", className)}
+    >
       <section
         aria-labelledby={captionId}
         className={cn(CARD_SURFACE, "flex min-w-0 flex-col overflow-hidden p-0")}
@@ -184,14 +266,19 @@ export function Table<R extends { id: string }>({
                 </button>
               </>
             ) : (
-              toolbar
+              (toolbar ?? (
+                <span className="text-pw-ink flex items-baseline gap-2 text-[0.9375rem] font-semibold in-data-[density=desk]:text-sm">
+                  {caption}
+                  <span className="text-pw-ink-3 font-normal">{rows.length}</span>
+                </span>
+              ))
             )}
             <span className="sr-only" aria-live="polite">
               {ids.length > 0 ? `${ids.length} selected` : ""}
             </span>
           </div>
         ) : null}
-        <div className="min-w-0 overflow-x-auto overscroll-x-contain">
+        <div className="min-w-0 overflow-x-auto overscroll-x-contain @max-[40rem]/table:hidden">
           <table className="w-full border-separate border-spacing-0">
             <caption id={captionId} className="sr-only">
               {caption}
@@ -264,13 +351,18 @@ export function Table<R extends { id: string }>({
                     </th>
                   );
                 })}
+                {rowActions ? (
+                  <th scope="col" className={cn(TH, "w-14")}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
               {sorted.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={columns.length + (selectable ? 1 : 0)}
+                    colSpan={columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0)}
                     className="text-pw-ink-2 px-4 py-10 text-center text-[0.9375rem] in-data-[density=desk]:text-sm"
                   >
                     {empty}
@@ -292,7 +384,7 @@ export function Table<R extends { id: string }>({
                       {selectable ? (
                         <td
                           className={cn(
-                            TD,
+                            td,
                             "w-12 px-0 text-center in-data-[density=desk]:w-10 in-data-[density=desk]:px-0",
                           )}
                         >
@@ -306,16 +398,111 @@ export function Table<R extends { id: string }>({
                         </td>
                       ) : null}
                       {columns.map((c) => (
-                        <td key={c.key} className={cn(TD, c.numeric && "text-right tabular-nums")}>
-                          {c.cell ? c.cell(r) : String((r as Record<string, unknown>)[c.key] ?? "")}
+                        <td key={c.key} className={cn(td, c.numeric && "text-right tabular-nums")}>
+                          {named(r, c)}
                         </td>
                       ))}
+                      {rowActions ? (
+                        <td className={cn(td, "w-14 px-2 text-right")}>{rowActions(r)}</td>
+                      ) : null}
                     </tr>
                   );
                 })
               )}
             </tbody>
           </table>
+        </div>
+        <div className="hidden flex-col @max-[40rem]/table:flex">
+          {(selectable && rows.length > 0) || sortOptions.length > 0 ? (
+            <div className="border-pw-line bg-pw-surface-2 flex items-center gap-3 border-b px-4 py-2">
+              {selectable && rows.length > 0 ? (
+                <label className="text-pw-ink-2 flex cursor-pointer items-center gap-2 text-[0.875rem] font-semibold">
+                  <Box
+                    checked={all}
+                    indeterminate={some}
+                    label="Select all rows"
+                    onChange={(on) => setChosen(on ? new Set(rows.map((r) => r.id)) : new Set())}
+                  />
+                  All
+                </label>
+              ) : null}
+              {sortOptions.length > 0 ? (
+                <div className="ml-auto flex min-w-0 items-center gap-2">
+                  <span className="text-pw-ink-3 shrink-0 text-[0.8125rem]">Sort by</span>
+                  <Select
+                    width="s"
+                    className="min-h-10 text-[0.875rem]"
+                    placeholder="As listed"
+                    options={sortOptions}
+                    value={sort ? `${sort.key}:${sort.dir}` : null}
+                    onValueChange={(v) => {
+                      if (!v) return setSort(null);
+                      const [key = "", dir] = v.split(":");
+                      setSort({ key, dir: dir === "descending" ? "descending" : "ascending" });
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {sorted.length === 0 ? (
+            <p className="text-pw-ink-2 m-0 px-4 py-10 text-center text-[0.9375rem]">{empty}</p>
+          ) : (
+            <ul aria-label={caption} className="m-0 flex list-none flex-col p-0">
+              {sorted.map((r) => {
+                const on = chosen.has(r.id);
+                const rest = columns.filter((c) => c !== primary && !c.hideOnCard);
+                return (
+                  <li
+                    key={r.id}
+                    className={cn(
+                      "border-pw-line flex flex-col gap-2.5 border-b px-4 py-3.5 last:border-b-0",
+                      on && "bg-pw-accent-tint",
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      {selectable ? (
+                        <Box
+                          checked={on}
+                          label={`Select ${label(r)}`}
+                          onChange={(v) => toggle(r.id, v)}
+                        />
+                      ) : null}
+                      <div className="text-pw-ink min-w-0 flex-1 text-[1rem] font-semibold">
+                        {primary ? named(r, primary) : null}
+                      </div>
+                      {rowActions ? <div className="shrink-0">{rowActions(r)}</div> : null}
+                    </div>
+                    {rest.length ? (
+                      <dl
+                        className={cn(
+                          "m-0 grid grid-cols-2 gap-x-4 gap-y-2",
+                          (selectable || avatar) && "pl-9",
+                          selectable && avatar && "pl-[4.5rem]",
+                        )}
+                      >
+                        {rest.map((c) => (
+                          <div key={c.key} className="flex min-w-0 flex-col gap-0.5">
+                            <dt className="text-pw-ink-3 text-[0.75rem] font-semibold">
+                              {c.header}
+                            </dt>
+                            <dd
+                              className={cn(
+                                "text-pw-ink m-0 text-[0.9375rem]",
+                                c.numeric && "tabular-nums",
+                              )}
+                            >
+                              {show(r, c)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       </section>
     </div>
@@ -572,5 +759,115 @@ export function StatCard({
         </span>
       ) : null}
     </section>
+  );
+}
+
+// ─── Compact stats ──────────────────────────────────────────────────────────────────────────────────
+
+export interface StatItem {
+  label: string;
+  value: number;
+  unit?: string;
+  previous?: number;
+  better?: Better;
+  worse?: "caution" | "critical";
+  format?: (n: number) => string;
+}
+
+function TrendMark({ s }: { s: StatItem }) {
+  if (s.previous == null) return null;
+  const by = s.value - s.previous;
+  const { tone, word } = trendTone(by, s.better, s.worse);
+  const Arrow = by > 0 ? TrendingUpIcon : by < 0 ? TrendingDownIcon : MoveRightIcon;
+  const pct = s.previous !== 0 ? Math.abs((by / Math.abs(s.previous)) * 100) : null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 text-[0.8125rem] font-semibold tabular-nums in-data-[density=desk]:text-xs",
+        TONE_TEXT[tone] === "text-pw-ink" ? "text-pw-ink-3" : TONE_TEXT[tone],
+      )}
+    >
+      <Arrow {...ICON} strokeWidth={2.2} className="size-3.5" />
+      <span className="sr-only">{by > 0 ? "Up" : by < 0 ? "Down" : "No change"} </span>
+      {pct != null ? `${pct.toFixed(1)}%` : null}
+      {word ? <span className="sr-only">, {word}</span> : null}
+    </span>
+  );
+}
+
+const statValue = (s: StatItem) =>
+  `${(s.format ?? compactNumber)(s.value)}${s.unit ? `${s.unit === "%" ? "" : " "}${s.unit}` : ""}`;
+
+/**
+ * Compact: several figures in one card, split by hairlines (owner comment, 28 Nov 2026). Two across on a phone, all
+ * in a row when there is room. Each keeps its trend as a small arrow and per cent in the trend's colour, with the
+ * meaning spoken, so a dashboard header costs one card's height.
+ */
+export function StatStrip({
+  items,
+  className,
+}: {
+  items: readonly StatItem[];
+  className?: string;
+}) {
+  return (
+    // Sized by its column, like the Table; two across until the strip itself has 36rem, then all in a row.
+    <div
+      className={cn("@container/strip grid w-full min-w-0 grid-cols-[minmax(0,80rem)]", className)}
+    >
+      <section
+        className={cn(
+          CARD_SURFACE,
+          "grid grid-cols-2 overflow-hidden p-0 @[36rem]/strip:auto-cols-fr @[36rem]/strip:grid-flow-col @[36rem]/strip:grid-cols-none",
+        )}
+      >
+        {items.map((s, i) => (
+          <div
+            key={s.label}
+            className={cn(
+              "border-pw-line flex min-w-0 flex-col gap-1 px-4 py-3 in-data-[density=desk]:px-3 in-data-[density=desk]:py-2.5",
+              i % 2 === 1 && "border-l",
+              i >= 2 && "border-t @[36rem]/strip:border-t-0",
+              i > 0 && "@[36rem]/strip:border-l",
+            )}
+          >
+            <span className="text-pw-ink-3 truncate text-[0.8125rem] font-medium in-data-[density=desk]:text-xs">
+              {s.label}
+            </span>
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-pw-ink text-[1.25rem] leading-tight font-semibold in-data-[density=desk]:text-[1.0625rem]">
+                {statValue(s)}
+              </span>
+              <TrendMark s={s} />
+            </span>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * Most compact: one figure on one line, for a sidebar, a patient band or a list: the label at the left, the number
+ * and its trend at the right. No card of its own; put several in a list or a Card.
+ */
+export function StatLine({ className, ...s }: StatItem & { className?: string }) {
+  return (
+    <div
+      className={cn(
+        "border-pw-line flex min-h-11 items-center justify-between gap-3 border-b py-2 last:border-b-0 in-data-[density=desk]:min-h-9 in-data-[density=desk]:py-1.5",
+        className,
+      )}
+    >
+      <span className="text-pw-ink-2 min-w-0 truncate text-[0.9375rem] in-data-[density=desk]:text-[0.8125rem]">
+        {s.label}
+      </span>
+      <span className="flex shrink-0 items-baseline gap-2">
+        <span className="text-pw-ink text-[0.9375rem] font-semibold tabular-nums in-data-[density=desk]:text-[0.8125rem]">
+          {statValue(s)}
+        </span>
+        <TrendMark s={s} />
+      </span>
+    </div>
   );
 }
