@@ -6,11 +6,31 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import {
+  CalendarIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  CopyIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { GroupShell, useGroupIds } from "./choose";
-import { FIELD_CONTROL, FIELD_FRAME, FIELD_SIZE, FOCUS, ICON, POPUP, PRESS, STATE } from "./core";
+import { Button, IconButton } from "./button";
+import { GroupShell, Select, Switch, useGroupIds } from "./choose";
+import {
+  ERROR,
+  FIELD_CONTROL,
+  FIELD_FRAME,
+  FIELD_SIZE,
+  FOCUS,
+  ICON,
+  POPUP,
+  PRESS,
+  STATE,
+} from "./core";
 import { FieldState, useFrameState } from "./field";
 import { useDensity } from "./root";
 
@@ -658,8 +678,9 @@ const PARTS = [
 ] as const;
 
 /**
- * A time at a clinic: the clinic's own times, grouped into morning, afternoon and evening. Taken times stay in
- * place, struck through, so the shape of the day does not jump. One choice, as radios: arrow keys move.
+ * A time at a clinic: the clinic's own times, grouped into morning, afternoon and evening, each part of the day a
+ * soft card with its free count (after the owner's reference, 28 Nov 2026). Taken times stay in place, struck
+ * through, so the shape of the day does not jump. One choice, as radios: arrow keys move.
  */
 export function TimeSlots({
   slots,
@@ -681,7 +702,7 @@ export function TimeSlots({
         value={value}
         defaultValue={defaultValue}
         onValueChange={(v) => onValueChange?.(String(v))}
-        className="flex flex-col gap-4 in-data-[density=desk]:gap-3"
+        className="flex flex-col gap-2.5 in-data-[density=desk]:gap-2"
       >
         {PARTS.map((part, i) => {
           const from = i === 0 ? 0 : (PARTS[i - 1]?.until ?? 0);
@@ -691,12 +712,18 @@ export function TimeSlots({
           });
           if (!here.length) return null;
           return (
-            <div key={part.label} className="flex flex-col gap-2">
+            <div
+              key={part.label}
+              className="bg-pw-surface-2 flex flex-col gap-2.5 rounded-[16px] p-3 in-data-[density=desk]:gap-2 in-data-[density=desk]:rounded-[12px] in-data-[density=desk]:p-2.5"
+            >
               <span
                 aria-hidden
-                className="text-pw-ink-2 text-[0.8125rem] font-semibold in-data-[density=desk]:text-xs"
+                className="flex items-baseline justify-between gap-3 px-1 text-[0.9375rem] in-data-[density=desk]:text-[0.8125rem]"
               >
-                {part.label}
+                <span className="text-pw-ink font-semibold">{part.label}</span>
+                <span className="text-pw-ink-3 text-[0.8125rem] in-data-[density=desk]:text-xs">
+                  {here.filter((x) => !x.taken).length} free
+                </span>
               </span>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2 in-data-[density=desk]:grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] in-data-[density=desk]:gap-1.5">
                 {here.map((s) => (
@@ -706,10 +733,10 @@ export function TimeSlots({
                     disabled={s.taken}
                     aria-label={`${slotLabel(s.time)}${s.taken ? ", taken" : ""}`}
                     className={cn(
-                      "border-pw-line-strong bg-pw-surface text-pw-ink relative inline-flex min-h-12 cursor-pointer items-center justify-center rounded-[12px] border text-[0.9375rem] font-semibold tabular-nums",
+                      "border-pw-line bg-pw-surface text-pw-ink relative inline-flex min-h-12 cursor-pointer items-center justify-center rounded-[12px] border text-[0.9375rem] font-semibold tabular-nums",
                       "in-data-[density=desk]:min-h-9 in-data-[density=desk]:rounded-[10px] in-data-[density=desk]:text-[0.8125rem]",
                       "data-[checked]:bg-pw-act data-[checked]:border-pw-act data-[checked]:text-pw-on-act",
-                      "data-[disabled]:bg-pw-surface-2 data-[disabled]:text-pw-ink-4 data-[disabled]:border-pw-line data-[disabled]:cursor-not-allowed data-[disabled]:line-through data-[disabled]:after:hidden",
+                      "data-[disabled]:text-pw-ink-4 data-[disabled]:cursor-not-allowed data-[disabled]:border-transparent data-[disabled]:bg-transparent data-[disabled]:line-through data-[disabled]:after:hidden",
                       FOCUS,
                       PRESS,
                       STATE,
@@ -723,6 +750,234 @@ export function TimeSlots({
           );
         })}
       </RadioGroup>
+    </GroupShell>
+  );
+}
+
+// ─── WeeklyHours ────────────────────────────────────────────────────────────────────────────────────
+
+export type DayId = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export interface HoursRange {
+  /** "08:00", 24-hour. */
+  from: string;
+  to: string;
+}
+/**
+ * Hour boxes in a tight row: smaller side padding and type, so "12:30 pm" fits beside "to" on a phone; on the
+ * narrowest phones (a row under 18rem) the boxes drop their chevron, and still open on a tap.
+ */
+const TIGHT =
+  "gap-1 px-3 text-[0.9375rem] in-data-[density=desk]:px-2.5 @max-[18rem]:[&>span:last-child]:hidden";
+
+/** A day with no ranges is closed. */
+export type WeekHours = Partial<Record<DayId, HoursRange[]>>;
+
+export const DAYS: readonly (readonly [DayId, string])[] = [
+  ["mon", "Monday"],
+  ["tue", "Tuesday"],
+  ["wed", "Wednesday"],
+  ["thu", "Thursday"],
+  ["fri", "Friday"],
+  ["sat", "Saturday"],
+  ["sun", "Sunday"],
+];
+
+/** Every time from `start` to `end`, `step` minutes apart: "06:00", "06:30" … */
+export function timesBetween(start: string, end: string, step: number): string[] {
+  const toMin = (t: string) => {
+    const [h = 0, m = 0] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const out: string[] = [];
+  for (let t = toMin(start); t <= toMin(end); t += step)
+    out.push(`${pad(Math.floor(t / 60))}:${pad(t % 60)}`);
+  return out;
+}
+
+/** What is wrong with a day's ranges, in words, or null: each must end after it starts, and none may overlap. */
+export function checkHours(ranges: readonly HoursRange[]): string | null {
+  if (ranges.some((r) => r.to <= r.from)) return "Closing time must be after opening time.";
+  const sorted = [...ranges].sort((a, b) => a.from.localeCompare(b.from));
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1];
+    const next = sorted[i];
+    if (prev && next && next.from < prev.to)
+      return "These hours overlap. Change one so they do not.";
+  }
+  return null;
+}
+
+/**
+ * The hours a clinic is open, day by day (after the owner's reference, 28 Nov 2026): each day a soft row with a
+ * switch; turning a day on opens it to its hours, which can be split ("8:00 am to 12:30 pm, 2:00 pm to 5:00 pm"),
+ * and copied to every day. A closed day says "Closed". The row opens on the expo-out curve; nothing else moves.
+ */
+export function WeeklyHours({
+  value,
+  defaultValue,
+  onValueChange,
+  days = DAYS,
+  start = "06:00",
+  end = "22:00",
+  step = 30,
+  ...words
+}: GroupWords & {
+  value?: WeekHours;
+  defaultValue?: WeekHours;
+  onValueChange?: (week: WeekHours) => void;
+  /** Which days to show, in order. */
+  days?: readonly (readonly [DayId, string])[];
+  /** The earliest and latest times offered, and the step between them in minutes. */
+  start?: string;
+  end?: string;
+  step?: number;
+}) {
+  const ids = useGroupIds(words);
+  const [inner, setInner] = useState<WeekHours>(defaultValue ?? {});
+  const week = value ?? inner;
+  const remembered = useRef<WeekHours>({});
+  const options = timesBetween(start, end, step).map((t) => ({ value: t, label: slotLabel(t) }));
+  const set = (next: WeekHours) => {
+    setInner(next);
+    onValueChange?.(next);
+  };
+  const setDay = (id: DayId, ranges: HoursRange[]) => set({ ...week, [id]: ranges });
+  return (
+    <GroupShell words={words} ids={ids}>
+      <div
+        role="group"
+        {...ids.aria}
+        className="flex flex-col gap-2 in-data-[density=desk]:gap-1.5"
+      >
+        {days.map(([id, name]) => {
+          const ranges = week[id] ?? [];
+          const on = ranges.length > 0;
+          const problem = on ? checkHours(ranges) : null;
+          return (
+            <div
+              key={id}
+              className="bg-pw-surface-2 rounded-[16px] px-4 in-data-[density=desk]:rounded-[12px] in-data-[density=desk]:px-3"
+            >
+              <Switch
+                label={<span className="font-semibold">{name}</span>}
+                // An open day shows its hours as controls just below, so only a closed day needs words here.
+                description={on ? undefined : "Closed"}
+                checked={on}
+                onCheckedChange={(c) => {
+                  if (!c) remembered.current[id] = ranges;
+                  setDay(id, c ? (remembered.current[id] ?? [{ from: "08:00", to: "17:00" }]) : []);
+                }}
+              />
+              <div
+                className={cn(
+                  "ease-expo-out grid transition-[grid-template-rows] duration-250 motion-reduce:transition-none",
+                  on ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                )}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  {on ? (
+                    <div className="flex flex-col gap-2 pt-1 pb-3 in-data-[density=desk]:pb-2.5">
+                      {ranges.map((r, i) => (
+                        <div
+                          key={i}
+                          className="@container grid grid-cols-[minmax(0,9.5rem)_auto_minmax(0,9.5rem)_2.25rem] items-center gap-1.5 in-data-[density=desk]:grid-cols-[minmax(0,8rem)_auto_minmax(0,8rem)_2rem]"
+                        >
+                          <Select
+                            width="s"
+                            className={TIGHT}
+                            options={options}
+                            value={r.from}
+                            onValueChange={(v) =>
+                              v &&
+                              setDay(
+                                id,
+                                ranges.map((x, j) => (j === i ? { ...x, from: v } : x)),
+                              )
+                            }
+                          />
+                          <span className="text-pw-ink-2 text-[0.9375rem] in-data-[density=desk]:text-sm">
+                            to
+                          </span>
+                          <Select
+                            width="s"
+                            className={TIGHT}
+                            options={options}
+                            value={r.to}
+                            onValueChange={(v) =>
+                              v &&
+                              setDay(
+                                id,
+                                ranges.map((x, j) => (j === i ? { ...x, to: v } : x)),
+                              )
+                            }
+                          />
+                          {ranges.length > 1 ? (
+                            <IconButton
+                              tone="quiet"
+                              className="size-9 in-data-[density=desk]:size-8"
+                              label={`Remove ${name}'s hours ${slotLabel(r.from)} to ${slotLabel(r.to)}`}
+                              icon={<XIcon />}
+                              onClick={() =>
+                                setDay(
+                                  id,
+                                  ranges.filter((_, j) => j !== i),
+                                )
+                              }
+                            />
+                          ) : null}
+                        </div>
+                      ))}
+                      {problem ? (
+                        <p role="alert" className={cn(ERROR, "m-0")}>
+                          <CircleAlertIcon
+                            {...ICON}
+                            strokeWidth={2.2}
+                            className="mt-px size-4 shrink-0"
+                          />
+                          <span>
+                            <span className="sr-only">Error: </span>
+                            {problem}
+                          </span>
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-1">
+                        <Button
+                          tone="quiet"
+                          size="s"
+                          onClick={() => {
+                            const last = ranges[ranges.length - 1];
+                            const from = last ? last.to : "08:00";
+                            const at = options.findIndex((o) => o.value === from);
+                            const to = options[Math.min(at + 2, options.length - 1)]?.value ?? from;
+                            setDay(id, [...ranges, { from, to }]);
+                          }}
+                        >
+                          <PlusIcon {...ICON} />
+                          Add hours
+                        </Button>
+                        <Button
+                          tone="quiet"
+                          size="s"
+                          onClick={() =>
+                            set(
+                              Object.fromEntries(
+                                days.map(([d]) => [d, ranges.map((x) => ({ ...x }))]),
+                              ),
+                            )
+                          }
+                        >
+                          <CopyIcon {...ICON} />
+                          Copy to every day
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </GroupShell>
   );
 }

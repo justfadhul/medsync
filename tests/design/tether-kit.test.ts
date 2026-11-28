@@ -17,6 +17,7 @@ import {
   Checkbox,
   CheckboxGroup,
   checkDate,
+  checkHours,
   ChipGroup,
   CodeField,
   Combobox,
@@ -48,8 +49,10 @@ import {
   Tabs,
   Tag,
   Textarea,
+  timesBetween,
   TimeSlots,
   UNITS,
+  WeeklyHours,
 } from "@/components/tether-kit";
 
 /**
@@ -721,6 +724,31 @@ describe("Set 6 · date and time", () => {
     expect(md).toContain('role="group"');
     for (const w of ["Day", "Month", "Year"]) expect(md).toContain(`>${w}</label>`);
     expect(md).toContain('autoComplete="bday-year"');
+  });
+
+  it("weekly hours: times step evenly; hours must end after they start and never overlap", () => {
+    expect(timesBetween("08:00", "09:30", 30)).toEqual(["08:00", "08:30", "09:00", "09:30"]);
+    expect(checkHours([{ from: "08:00", to: "17:00" }])).toBeNull();
+    expect(checkHours([{ from: "17:00", to: "08:00" }])).toMatch(/after opening/);
+    expect(
+      checkHours([
+        { from: "08:00", to: "12:30" },
+        { from: "12:00", to: "17:00" },
+      ]),
+    ).toMatch(/overlap/);
+  });
+
+  it("weekly hours: a switch per day; a closed day says Closed, an open one shows its hours", () => {
+    const out = html(
+      createElement(WeeklyHours, {
+        label: "Opening hours",
+        defaultValue: { mon: [{ from: "08:00", to: "17:00" }] },
+      }),
+    );
+    expect(out.match(/role="switch"/g)).toHaveLength(7);
+    expect(out).toContain("8:00 am");
+    expect(out).toContain("5:00 pm");
+    expect(out.match(/>Closed</g)).toHaveLength(6);
   });
 
   it("a taken slot stays in place, named taken", () => {
