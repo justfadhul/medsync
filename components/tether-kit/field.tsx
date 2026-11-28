@@ -10,7 +10,18 @@ import { NumberField } from "@base-ui/react/number-field";
 import { CheckIcon, ChevronDownIcon, CircleAlertIcon, MinusIcon, PlusIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { FIELD_CONTROL, FIELD_FRAME, FIELD_SIZE, ICON, POPUP, POPUP_ROW, STATE } from "./core";
+import {
+  ERROR,
+  FIELD_CONTROL,
+  FIELD_FRAME,
+  FIELD_SIZE,
+  HINT,
+  ICON,
+  LABEL,
+  POPUP,
+  POPUP_ROW,
+  STATE,
+} from "./core";
 import { useDensity } from "./root";
 import { convertUnit, isExactConversion } from "./units";
 
@@ -65,27 +76,17 @@ export function Field({
       className={cn("flex min-w-0 flex-col gap-1.5", className)}
     >
       <FieldState.Provider value={{ invalid, disabled: Boolean(disabled), ...ids }}>
-        <BaseField.Label
-          id={ids.labelId}
-          className="text-pw-ink text-[0.9375rem] leading-[1.3] font-semibold in-data-[density=desk]:text-[0.8125rem]"
-        >
+        <BaseField.Label id={ids.labelId} className={LABEL}>
           {label}
           {optional ? <span className="text-pw-ink-2 font-medium"> (optional)</span> : null}
         </BaseField.Label>
         {hint ? (
-          <BaseField.Description
-            id={ids.hintId}
-            className="text-pw-ink-2 text-[0.875rem] leading-[1.4] in-data-[density=desk]:text-xs"
-          >
+          <BaseField.Description id={ids.hintId} className={HINT}>
             {hint}
           </BaseField.Description>
         ) : null}
         {error ? (
-          <BaseField.Error
-            id={ids.errorId}
-            match
-            className="text-pw-critical-text flex items-start gap-1.5 text-[0.875rem] leading-[1.4] font-semibold in-data-[density=desk]:text-xs"
-          >
+          <BaseField.Error id={ids.errorId} match className={ERROR}>
             <CircleAlertIcon {...ICON} strokeWidth={2.2} className="mt-px size-4 shrink-0" />
             <span>
               <span className="sr-only">Error: </span>
@@ -113,7 +114,7 @@ const AFFIX =
   "text-pw-ink-2 bg-pw-surface-2 border-pw-line grid shrink-0 place-items-center px-3.5 text-[0.9375rem] font-semibold tabular-nums in-data-[density=desk]:px-3 in-data-[density=desk]:text-[0.8125rem]";
 
 /** How long the expected answer is: a code or a count is short, a name is medium, an address is full. */
-const WIDTH = { full: "", m: "max-w-[22rem]", s: "max-w-[12rem]" } as const;
+export const WIDTH = { full: "", m: "max-w-[22rem]", s: "max-w-[12rem]" } as const;
 
 export function Input({
   prefix,

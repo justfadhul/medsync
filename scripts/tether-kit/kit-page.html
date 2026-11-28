@@ -276,7 +276,7 @@ td.muted { color: var(--ink-2); }
   <div class="bar-in">
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="side">Menu</button>
     <a class="brand" href="#overview">Tether<span>&nbsp;Kit</span></a>
-    <span class="ver">Prototype · Set 2</span>
+    <span class="ver">Prototype · Set 3</span>
     <span class="pal" title="The palette this prototype uses. The product keeps its shipped colours."><i></i>Jacaranda</span>
     <span class="grow"></span>
     <div class="seg" role="group" aria-label="Theme" id="theme">
@@ -449,6 +449,40 @@ td.muted { color: var(--ink-2); }
     render: function () { return form(F({ label: "Notice for patients", error: "Write the notice before publishing." }, h(K.RichTextarea, {}))); } };
   EX.richRead = { code: '<Field label="Notice for patients">\n  <RichTextarea defaultValue={savedHtml} readOnly />\n</Field>\n// Read-only: no toolbar, a flat box.',
     render: function () { return form(F({ label: "Notice for patients" }, h(K.RichTextarea, { readOnly: true, defaultValue: "<h2>Before your visit</h2><p>Bring your <strong>clinic card</strong> and a list of the medicines you take.</p><ul><li><p>Arrive 15 minutes early.</p></li><li><p>Bring someone with you if you would like.</p></li></ul>" }))); } };
+  var CLINICS = [{ value: "gen", label: "General medicine" }, { value: "child", label: "Children's clinic" }, { value: "eye", label: "Eye clinic" }, { value: "dental", label: "Dental" }, { value: "antenatal", label: "Antenatal" }, { value: "skin", label: "Skin clinic" }], TIMES = [{ value: "am", label: "Morning" }, { value: "pm", label: "Afternoon" }, { value: "eve", label: "Evening" }], WHO = [{ value: "me", label: "Me", description: "Book with your own details." }, { value: "child", label: "My child", description: "Under 18, on your account." }, { value: "else", label: "Someone else", description: "A relative or a friend, with their own details." }], DAYS = [{ value: "mon", label: "Monday" }, { value: "tue", label: "Tuesday" }, { value: "wed", label: "Wednesday" }, { value: "thu", label: "Thursday" }, { value: "fri", label: "Friday" }];
+  function G(Comp, props) { return h(Comp, props); }
+  EX.selectBasic = { code: '<Field label="Clinic" hint="Where you would like to be seen.">\n  <Select options={clinics} placeholder="Choose a clinic" />\n</Field>',
+    render: function () { return form(F({ label: "Clinic", hint: "Where you would like to be seen." }, h(K.Select, { options: CLINICS, placeholder: "Choose a clinic" }))); } };
+  EX.selectDesc = { code: '<Field label="Visit type">\n  <Select width="m" defaultValue="new" options={[\n    { value: "new", label: "New visit", description: "First time with this clinic" },\n    { value: "review", label: "Review", description: "Coming back about the same thing" },\n    …\n  ]} />\n</Field>',
+    render: function () { return form(F({ label: "Visit type" }, h(K.Select, { width: "m", defaultValue: "new", options: [{ value: "new", label: "New visit", description: "First time with this clinic" }, { value: "review", label: "Review", description: "Coming back about the same thing" }, { value: "results", label: "Results", description: "To hear test results" }, { value: "refill", label: "Prescription refill", description: "Medicines you already take" }, { value: "other", label: "Something else" }] }))); } };
+  EX.selectError = { code: '<Field label="Clinic" error="Choose a clinic.">\n  <Select options={clinics} />\n</Field>',
+    render: function () { return form(F({ label: "Clinic", error: "Choose a clinic." }, h(K.Select, { options: CLINICS }))); } };
+  EX.segForm = { code: '<Segments label="Preferred time" options={[\n  { value: "am", label: "Morning" },\n  { value: "pm", label: "Afternoon" },\n  { value: "eve", label: "Evening" },\n]} wide />',
+    render: function () { return form(G(K.Segments, { label: "Preferred time", options: TIMES, wide: true })); } };
+  EX.segView = { code: '<KitRoot density="desk">\n  <Segments label="Show" hideLabel defaultValue="week" options={[\n    { value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" },\n  ]} />\n</KitRoot>\n// A view switcher: the label is for screen readers only.',
+    render: function () { return kit("desk", G(K.Segments, { label: "Show", hideLabel: true, defaultValue: "week", options: [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }] })); } };
+  EX.tabsVisits = { code: '<Tabs label="Your visits" tabs={[\n  { value: "up", label: "Upcoming", count: 2, panel: <UpcomingList /> },\n  { value: "past", label: "Past", panel: <PastList /> },\n  { value: "cancelled", label: "Cancelled", panel: <CancelledList /> },\n]} />',
+    render: function () { var p = function (t) { return h("p", { className: "text-pw-ink-2 text-[0.9375rem]" }, t); }; return form(G(K.Tabs, { label: "Your visits", tabs: [{ value: "up", label: "Upcoming", count: 2, panel: p("Your next visits appear here.") }, { value: "past", label: "Past", panel: p("Visits you have had.") }, { value: "cancelled", label: "Cancelled", panel: p("Visits that were called off.") }] })); } };
+  EX.tabsDesk = { code: '<KitRoot density="desk">\n  <Tabs label="Queue" tabs={[…]} />\n</KitRoot>',
+    render: function () { var p = function (t) { return h("p", { className: "text-pw-ink-2 text-sm" }, t); }; return kit("desk", form(G(K.Tabs, { label: "Queue", tabs: [{ value: "waiting", label: "Waiting", count: 12, panel: p("Patients who have checked in.") }, { value: "with", label: "With a clinician", count: 3, panel: p("Being seen now.") }, { value: "done", label: "Done", count: 41, panel: p("Seen today.") }, { value: "away", label: "Did not come", panel: p("Booked but not here.") }] }))); } };
+  EX.radioWho = { code: '<RadioCards label="Who is this visit for?" defaultValue="me" options={[\n  { value: "me", label: "Me", description: "Book with your own details." },\n  …\n]} />',
+    render: function () { return form(G(K.RadioCards, { label: "Who is this visit for?", defaultValue: "me", options: WHO })); } };
+  EX.radioAside = { code: '<RadioCards label="How would you like to be seen?" columns={2} options={[\n  { value: "visit", label: "At the clinic", description: "Come in person.", aside: "In person" },\n  { value: "call", label: "By phone", description: "A clinician calls you.", aside: "15 min" },\n]} />',
+    render: function () { return form(G(K.RadioCards, { label: "How would you like to be seen?", columns: 2, options: [{ value: "visit", label: "At the clinic", description: "Come in person." }, { value: "call", label: "By phone", description: "A clinician calls you.", aside: "15 min" }] })); } };
+  EX.radioError = { code: '<RadioCards label="Who is this visit for?" error="Choose who the visit is for." options={…} />',
+    render: function () { return form(G(K.RadioCards, { label: "Who is this visit for?", error: "Choose who the visit is for.", options: WHO.slice(0, 2) })); } };
+  EX.checkOne = { code: '<Checkbox label="Send me a reminder the day before" description="By SMS to the number on your account." defaultChecked />',
+    render: function () { return form(G(K.Checkbox, { label: "Send me a reminder the day before", description: "By SMS to the number on your account.", defaultChecked: true })); } };
+  EX.checkGroup = { code: '<CheckboxGroup label="Days you can come" hint="Choose all that suit you." allLabel="Any weekday" options={days} defaultValue={["tue", "thu"]} />',
+    render: function () { return form(G(K.CheckboxGroup, { label: "Days you can come", hint: "Choose all that suit you.", allLabel: "Any weekday", options: DAYS, defaultValue: ["tue", "thu"] })); } };
+  EX.switchSettings = { code: '<Switch label="Visit reminders" description="A message the day before each visit." defaultChecked />\n<Switch label="Messages from your clinic" />\n<Switch label="Share visit notes with family" disabled />',
+    render: function () { return form(h("div", { className: "flex flex-col" }, G(K.Switch, { label: "Visit reminders", description: "A message the day before each visit.", defaultChecked: true }), G(K.Switch, { label: "Messages from your clinic" }), G(K.Switch, { label: "Share visit notes with family", description: "Not available yet.", disabled: true }))); } };
+  EX.chipsFilter = { code: '<ChipGroup label="Time of day" options={times} defaultValue={["am"]} />',
+    render: function () { return form(G(K.ChipGroup, { label: "Time of day", options: TIMES, defaultValue: ["am"] })); } };
+  EX.chipsDesk = { code: '<KitRoot density="desk">\n  <ChipGroup label="Clinics" hideLabel options={clinics} defaultValue={["gen", "eye"]} />\n</KitRoot>',
+    render: function () { return kit("desk", G(K.ChipGroup, { label: "Clinics", hideLabel: true, options: CLINICS, defaultValue: ["gen", "eye"] })); } };
+  EX.chipsSingle = { code: '<ChipGroup label="Sort by" single options={…} defaultValue={["soon"]} />\n// single: at most one chip on.',
+    render: function () { return form(G(K.ChipGroup, { label: "Sort by", single: true, defaultValue: ["soon"], options: [{ value: "soon", label: "Soonest" }, { value: "near", label: "Nearest" }, { value: "az", label: "A to Z" }] })); } };
   EX.textareaGrow = { code: '<Field label="What happened?">\n  <Textarea />\n</Field>\n// Grows with what is typed, up to 60% of the screen.',
     render: function () { return form(F({ label: "What happened?" }, h(K.Textarea, { defaultValue: "Type more lines here and the box grows with them.\nA second line.\nA third." }))); } };
   EX.numWeight = { code: '<Field label="Weight" hint="Between 2 and 250 kg.">\n  <NumberInput unit="kg" min={2} max={250} step={0.5} defaultValue={64} />\n</Field>',
@@ -491,6 +525,17 @@ td.muted { color: var(--ink-2); }
     doFlat: function () { return kit("patient", col(h(K.Card, null, h(K.Card, { flat: true }, h("span", { style: { fontWeight: 600 } }, "One card inside one card"))))); },
     dontEdge: function () { return kit("patient", col(h(K.Card, { style: { borderLeft: "4px solid var(--pw-accent-text)" } }, h("span", { style: { fontWeight: 600 } }, "A coloured left edge")))); },
     miniField: function () { return kit("patient", form(F({ label: "Phone number", hint: "The 9 digits after +256." }, h(K.Input, { prefix: "+256", width: "m", defaultValue: "772 123 456" })))); },
+    miniSelect: function () { return kit("desk", form(F({ label: "Clinic" }, h(K.Select, { options: CLINICS, defaultValue: "eye" })))); },
+    miniSegments: function () { return kit("desk", G(K.Segments, { label: "Show", hideLabel: true, options: [{ value: "d", label: "Day" }, { value: "w", label: "Week" }, { value: "m", label: "Month" }], defaultValue: "w" })); },
+    miniTabs: function () { return kit("desk", h("div", { className: "w-60" }, G(K.Tabs, { label: "Visits", tabs: [{ value: "u", label: "Upcoming", count: 2, panel: null }, { value: "p", label: "Past", panel: null }] }))); },
+    miniRadio: function () { return kit("desk", h("div", { className: "w-60" }, G(K.RadioCards, { label: "For", hideLabel: true, defaultValue: "me", options: [{ value: "me", label: "Me" }, { value: "else", label: "Someone else" }] }))); },
+    miniCheckbox: function () { return kit("desk", h("div", null, G(K.Checkbox, { label: "Tuesday", defaultChecked: true }), G(K.Checkbox, { label: "Thursday" }))); },
+    miniSwitch: function () { return kit("desk", h("div", { className: "w-56" }, G(K.Switch, { label: "Reminders", defaultChecked: true }))); },
+    miniChips: function () { return kit("desk", G(K.ChipGroup, { label: "Time", hideLabel: true, options: TIMES, defaultValue: ["am"] })); },
+    doSeg: function () { return kit("patient", form(G(K.Segments, { label: "Preferred time", options: TIMES, wide: true }))); },
+    dontSeg: function () { return kit("patient", form(F({ label: "Preferred time" }, h(K.Select, { options: TIMES })))); },
+    doSwitch: function () { return kit("patient", form(G(K.Switch, { label: "Visit reminders", defaultChecked: true }))); },
+    dontSwitch: function () { return kit("patient", form(G(K.Switch, { label: "I agree to the terms" }))); },
     miniRich: function () { return kit("desk", form(F({ label: "Notice" }, h(K.RichTextarea, { tools: ["bold", "italic", "bulletList"], defaultValue: "<p><strong>Bring</strong> your clinic card.</p>" })))); },
     miniTextarea: function () { return kit("patient", form(F({ label: "Note for the desk", optional: true }, h(K.Textarea, { maxLength: 280, rows: 2, defaultValue: "Arriving by boda." })))); },
     miniNumber: function () { return kit("patient", form(F({ label: "Weight" }, h(K.NumberInput, { unit: "kg", defaultValue: 64 })))); },
@@ -531,6 +576,12 @@ td.muted { color: var(--ink-2); }
 
   /* ── Playgrounds ───────────────────────────────────────────────────────── */
   var LABEL = { XIcon: "Close", EllipsisIcon: "More", PlusIcon: "Add" };
+  function groupState(st, base) { var p = Object.assign({}, base); if (st === "hint") p.hint = "Shown under the label."; if (st === "error") p.error = "Say what to fix, as a sentence."; if (st === "disabled") p.disabled = true; p.key = st; return p; }
+  function groupCode(st) { return st === "hint" ? ' hint="Shown under the label."' : st === "error" ? ' error="Say what to fix, as a sentence."' : st === "disabled" ? " disabled" : ""; }
+  function chooser() {
+    return '<div class="table-wrap"><table><thead><tr><th>To choose</th><th>Use</th></tr></thead><tbody>' +
+      [["One of two to four, always in view", "<a href=\"#segments\">Segments</a> for a view or a short answer; <a href=\"#radio-cards\">Radio cards</a> when each choice needs a sentence"], ["One of five or more", "<a href=\"#select\">Select</a>"], ["Several of a few, as an answer", "<a href=\"#checkbox\">CheckboxGroup</a>"], ["Several of a few, as a quick filter", "<a href=\"#chips\">ChipGroup</a>"], ["On or off, taking effect at once", "<a href=\"#switch\">Switch</a>"], ["One of several views of the same thing", "<a href=\"#tabs\">Tabs</a>"]].map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  }
   function fieldState(st, base) { var p = Object.assign({}, base); if (st === "hint") p.hint = "Shown under the label."; if (st === "error") p.error = "Say what to fix, as a sentence."; if (st === "optional") p.optional = true; if (st === "disabled") p.disabled = true; return p; }
   function fieldCode(st, label, inner) {
     var a = ['label="' + label + '"']; if (st === "hint") a.push('hint="Shown under the label."'); if (st === "error") a.push('error="Say what to fix, as a sentence."'); if (st === "optional") a.push("optional"); if (st === "disabled") a.push("disabled");
@@ -642,6 +693,79 @@ td.muted { color: var(--ink-2); }
         return fieldCode(s.state === "read-only" ? "plain" : s.state, "Notice for patients", "<RichTextarea" + (a.length ? " " + a.join(" ") : "") + " />");
       }
     },
+    select: {
+      controls: [
+        { key: "width", label: "Width", options: ["full", "m", "s"] },
+        { key: "state", label: "State", options: ["plain", "hint", "error", "optional", "disabled"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { width: "full", state: "hint", density: "patient" },
+      render: function (s) { return kit(s.density, form(F(fieldState(s.state, { label: "Clinic" }), h(K.Select, { options: CLINICS, width: s.width, disabled: s.state === "disabled", key: s.state })))); },
+      code: function (s) { return fieldCode(s.state, "Clinic", "<Select options={clinics}" + (s.width !== "full" ? ' width="' + s.width + '"' : "") + " />"); }
+    },
+    segments: {
+      controls: [
+        { key: "count", label: "Options", options: ["2", "3", "4"] },
+        { key: "wide", label: "Width", options: ["fit", "wide"] },
+        { key: "label", label: "Label", options: ["shown", "hidden"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { count: "3", wide: "fit", label: "shown", density: "patient" },
+      render: function (s) { var o = [{ value: "a", label: "Today" }, { value: "b", label: "This week" }, { value: "c", label: "This month" }, { value: "d", label: "All" }].slice(0, +s.count); return kit(s.density, form(G(K.Segments, { label: "Show", options: o, wide: s.wide === "wide", hideLabel: s.label === "hidden", key: s.count }))); },
+      code: function (s) { return '<Segments label="Show"' + (s.label === "hidden" ? " hideLabel" : "") + (s.wide === "wide" ? " wide" : "") + " options={[…" + s.count + " options]} />"; }
+    },
+    tabs: {
+      controls: [
+        { key: "counts", label: "Counts", options: ["none", "shown"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { counts: "shown", density: "patient" },
+      render: function (s) { var c = s.counts === "shown"; var p = function (t) { return h("p", { className: "text-pw-ink-2 text-[0.9375rem] in-data-[density=desk]:text-sm" }, t); }; return kit(s.density, form(G(K.Tabs, { label: "Your visits", tabs: [{ value: "up", label: "Upcoming", count: c ? 2 : undefined, panel: p("Your next visits.") }, { value: "past", label: "Past", count: c ? 14 : undefined, panel: p("Visits you have had.") }, { value: "x", label: "Cancelled", panel: p("Visits called off.") }] }))); },
+      code: function (s) { return '<Tabs label="Your visits" tabs={[\n  { value: "up", label: "Upcoming"' + (s.counts === "shown" ? ", count: 2" : "") + ', panel: … },\n  …\n]} />'; }
+    },
+    radio: {
+      controls: [
+        { key: "columns", label: "Columns", options: ["1", "2"] },
+        { key: "state", label: "State", options: ["plain", "hint", "error", "disabled"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { columns: "1", state: "plain", density: "patient" },
+      render: function (s) { return kit(s.density, form(G(K.RadioCards, groupState(s.state, { label: "Who is this visit for?", options: WHO, columns: +s.columns, defaultValue: "me" })))); },
+      code: function (s) { return "<RadioCards label=\"Who is this visit for?\"" + groupCode(s.state) + (s.columns === "2" ? " columns={2}" : "") + ' defaultValue="me" options={…} />'; }
+    },
+    checkbox: {
+      controls: [
+        { key: "kind", label: "Kind", options: ["one", "group", "group with all"] },
+        { key: "state", label: "State", options: ["plain", "hint", "error", "disabled"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { kind: "group with all", state: "hint", density: "patient" },
+      render: function (s) {
+        if (s.kind === "one") return kit(s.density, form(G(K.Checkbox, { label: "Send me a reminder the day before", description: "By SMS.", disabled: s.state === "disabled" })));
+        return kit(s.density, form(G(K.CheckboxGroup, groupState(s.state, { label: "Days you can come", options: DAYS, allLabel: s.kind === "group with all" ? "Any weekday" : undefined, defaultValue: ["tue"], key: s.kind }))));
+      },
+      code: function (s) { if (s.kind === "one") return '<Checkbox label="Send me a reminder the day before" description="By SMS."' + (s.state === "disabled" ? " disabled" : "") + " />"; return '<CheckboxGroup label="Days you can come"' + groupCode(s.state) + (s.kind === "group with all" ? ' allLabel="Any weekday"' : "") + " options={days} />"; }
+    },
+    switch: {
+      controls: [
+        { key: "desc", label: "Description", options: ["none", "shown"] },
+        { key: "state", label: "State", options: ["on", "off", "disabled"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { desc: "shown", state: "on", density: "patient" },
+      render: function (s) { return kit(s.density, form(G(K.Switch, { label: "Visit reminders", description: s.desc === "shown" ? "A message the day before each visit." : undefined, defaultChecked: s.state === "on", disabled: s.state === "disabled", key: s.state }))); },
+      code: function (s) { return '<Switch label="Visit reminders"' + (s.desc === "shown" ? ' description="A message the day before each visit."' : "") + (s.state === "on" ? " defaultChecked" : "") + (s.state === "disabled" ? " disabled" : "") + " />"; }
+    },
+    chips: {
+      controls: [
+        { key: "mode", label: "Choose", options: ["several", "one"] },
+        { key: "label", label: "Label", options: ["shown", "hidden"] },
+        { key: "density", label: "Density", options: ["patient", "desk"] }
+      ],
+      init: { mode: "several", label: "shown", density: "patient" },
+      render: function (s) { return kit(s.density, form(G(K.ChipGroup, { label: "Time of day", options: TIMES, single: s.mode === "one", hideLabel: s.label === "hidden", defaultValue: ["am"], key: s.mode }))); },
+      code: function (s) { return '<ChipGroup label="Time of day"' + (s.label === "hidden" ? " hideLabel" : "") + (s.mode === "one" ? " single" : "") + ' options={times} defaultValue={["am"]} />'; }
+    },
     number: {
       controls: [
         { key: "unit", label: "Unit", options: ["none", "kg", "°C", "mmHg", "switch: weight", "switch: age", "switch: glucose"] },
@@ -712,13 +836,14 @@ td.muted { color: var(--ink-2); }
     { h: null, items: [["overview", "Overview"], ["start", "Get started"]] },
     { h: "Foundations", items: [["colour", "Colour"], ["type", "Typography"], ["shape", "Space and shape"], ["motion", "Elevation and motion"], ["states", "Interaction states"]] },
     { h: "Set 1 · Actions and labels", st: "done", items: [["button", "Button"], ["icon-button", "Icon button"], ["tags", "Tag and status"], ["surfaces", "Card and band"]] },
-    { h: "Set 2 · Typing", st: "review", items: [["field", "Field and input"], ["textarea", "Textarea"], ["rich-text", "Rich text"], ["number-input", "Number input"]] },
+    { h: "Set 2 · Typing", st: "done", items: [["field", "Field and input"], ["textarea", "Textarea"], ["rich-text", "Rich text"], ["number-input", "Number input"]] },
+    { h: "Set 3 · Choosing", st: "review", items: [["select", "Select"], ["segments", "Segments"], ["tabs", "Tabs"], ["radio-cards", "Radio cards"], ["checkbox", "Checkbox"], ["switch", "Switch"], ["chips", "Chips"]] },
     { h: "Coming next", items: [["roadmap", "Sets 2 to 8"]] },
     { h: "About", items: [["references", "References"], ["changelog", "Changelog"]] }
   ];
   var ORDER = []; NAV.forEach(function (g) { g.items.forEach(function (i) { ORDER.push(i); }); });
   function titleOf(id) { var t = ORDER.filter(function (i) { return i[0] === id; })[0]; return t ? t[1] : id; }
-  var SETS = [["1 · Actions and labels", "Button, ButtonLink, IconButton, Tag, StatusTag, Card, CardLink, CardButton, Band", "Base UI Button", "Signed"], ["2 · Typing", "Field, Input, Textarea, RichTextarea, NumberInput", "Base UI Field, Input, NumberField, Toolbar; Tiptap", "In review"], ["3 · Choosing", "Select, Segments, Tabs, Checkbox, Switch, RadioCards, ChipGroup", "Base UI Select, Tabs, ToggleGroup, Checkbox, Switch, Radio", "Planned"], ["4 · Interrupting", "Dialog, DangerDialog, Toast, Sheet (phone only)", "Base UI Dialog, AlertDialog, Toast, Drawer", "Planned"], ["5 · Menus and lookups", "Combobox, Menu, Popover, Tooltip, OTPField, PhoneField", "Base UI", "Planned"], ["6 · Date and time", "DateField, TimeField, Calendar", "Base UI Popover and Tether's grid", "Planned"], ["7 · Data", "Table with sort, select and bulk; stat cards", "Tether's own", "Planned"], ["8 · Tether's own", "Ticket, PatientBand, StageBar, EmptyState, Skeleton", "none", "Planned"]];
+  var SETS = [["1 · Actions and labels", "Button, ButtonLink, IconButton, Tag, StatusTag, Card, CardLink, CardButton, Band", "Base UI Button", "Signed"], ["2 · Typing", "Field, Input, Textarea, RichTextarea, NumberInput", "Base UI Field, Input, NumberField, Toolbar; Tiptap", "Signed"], ["3 · Choosing", "Select, Segments, Tabs, RadioCards, Checkbox, CheckboxGroup, Switch, ChipGroup", "Base UI Select, RadioGroup, Tabs, Checkbox, CheckboxGroup, Switch, ToggleGroup", "In review"], ["4 · Interrupting", "Dialog, DangerDialog, Toast, Sheet (phone only)", "Base UI Dialog, AlertDialog, Toast, Drawer", "Planned"], ["5 · Menus and lookups", "Combobox, Menu, Popover, Tooltip, OTPField, PhoneField", "Base UI", "Planned"], ["6 · Date and time", "DateField, TimeField, Calendar", "Base UI Popover and Tether's grid", "Planned"], ["7 · Data", "Table with sort, select and bulk; stat cards", "Tether's own", "Planned"], ["8 · Tether's own", "Ticket, PatientBand, StageBar, EmptyState, Skeleton", "none", "Planned"]];
   function setsTable(withFrom) {
     return '<div class="table-wrap"><table><thead><tr><th>Set</th><th>Parts</th>' + (withFrom ? "<th>Behaviour from</th>" : "") + "<th>Status</th></tr></thead><tbody>" +
       SETS.map(function (s) { return "<tr><td>" + s[0] + "</td><td>" + s[1] + "</td>" + (withFrom ? '<td class="muted">' + s[2] + "</td>" : "") + '<td><span class="st ' + (s[3] === "In review" ? "review" : s[3] === "Signed" ? "done" : "planned") + '">' + s[3] + "</span></td></tr>"; }).join("") + "</tbody></table></div>";
@@ -732,7 +857,7 @@ td.muted { color: var(--ink-2); }
       rows.map(function (r) { return "<tr><td><code>" + r[0] + "</code>" + (r[4] ? '<span class="req">Required</span>' : "") + "</td><td><code>" + esc(r[1]) + '</code></td><td class="muted">' + (r[2] ? "<code>" + esc(r[2]) + "</code>" : "—") + "</td><td>" + r[3] + "</td></tr>"; }).join("") + "</tbody></table></div>";
   }
   function a11y(items) { return '<ul class="a11y">' + items.map(function (i) { return "<li><b>" + i[0] + "</b><span>" + i[1] + "</span></li>"; }).join("") + "</ul>"; }
-  function srcMeta(file, beh, set) { var two = set === 2; return '<span class="st ' + (two ? "review" : "done") + '">' + (two ? "In review · Set 2" : "Signed · Set 1") + '</span><span>Source <code>components/tether-kit/' + file + "</code></span><span>Behaviour: " + beh + "</span>"; }
+  function srcMeta(file, beh, set) { var rev = set === 3; return '<span class="st ' + (rev ? "review" : "done") + '">' + (rev ? "In review · Set 3" : "Signed · Set " + set) + '</span><span>Source <code>components/tether-kit/' + file + "</code></span><span>Behaviour: " + beh + "</span>"; }
 
   var PAGES = {
     overview: {
@@ -748,9 +873,9 @@ td.muted { color: var(--ink-2); }
             "<div><b>Intent, not colour</b><span>Parts take a tone and a size. They own every colour, radius and motion, so a screen cannot drift.</span></div>" +
             "<div><b>The rules travel with the parts</b><span>A disabled button says why. A status is an icon and a word. An icon-only button is named. Tests hold each rule.</span></div>" +
             "<div><b>Health colours mean health</b><span>Red, amber and green appear only for health states, always with a word, never for workflow.</span></div></div>") +
-          block("components", "Components", "Set 1 is signed; Set 2 is in review. Open a part for its playground, examples, rules and props.",
-            '<div class="cards">' + [["button", "Button", "Acts or navigates, in six tones and three sizes.", "miniButton"], ["icon-button", "Icon button", "A named round button for close, more and add.", "miniIcon"], ["tags", "Tag and status", "Labels for things, and the one part that carries state.", "miniTag"], ["surfaces", "Card and band", "The white card, the card you press, and the navy band.", "miniCard"], ["field", "Field and input", "A label, a hint, an error that says what to fix, and the box.", "miniField", 2], ["textarea", "Textarea", "Longer answers that grow and count.", "miniTextarea", 2], ["rich-text", "Rich text", "Styles, colour, lists, and a box that never jumps.", "miniRich", 2], ["number-input", "Number input", "A number with its unit and steppers.", "miniNumber", 2]].map(function (c) {
-              return '<a class="ccard" href="#' + c[0] + '"><div class="stage center"><div data-live="' + c[3] + '"></div></div><div class="cbody"><div class="row"><b>' + c[1] + "</b>" + (c[4] === 2 ? '<span class="st review">In review</span>' : '<span class="st done">Signed</span>') + '</div><span class="d">' + c[2] + "</span></div></a>";
+          block("components", "Components", "Sets 1 and 2 are signed; Set 3 is in review. Open a part for its playground, examples, rules and props.",
+            '<div class="cards">' + [["button", "Button", "Acts or navigates, in six tones and three sizes.", "miniButton"], ["icon-button", "Icon button", "A named round button for close, more and add.", "miniIcon"], ["tags", "Tag and status", "Labels for things, and the one part that carries state.", "miniTag"], ["surfaces", "Card and band", "The white card, the card you press, and the navy band.", "miniCard"], ["field", "Field and input", "A label, a hint, an error that says what to fix, and the box.", "miniField", 2], ["textarea", "Textarea", "Longer answers that grow and count.", "miniTextarea", 2], ["rich-text", "Rich text", "Styles, colour, lists, and a box that never jumps.", "miniRich", 2], ["number-input", "Number input", "A number with its unit and steppers.", "miniNumber", 2], ["select", "Select", "One of five or more, from a list.", "miniSelect", 3], ["segments", "Segments", "One of two to four, side by side.", "miniSegments", 3], ["tabs", "Tabs", "Views of the same thing.", "miniTabs", 3], ["radio-cards", "Radio cards", "One of a few, each with a sentence.", "miniRadio", 3], ["checkbox", "Checkbox", "A yes, or several of a few.", "miniCheckbox", 3], ["switch", "Switch", "On or off, at once.", "miniSwitch", 3], ["chips", "Chips", "Quick filters that keep their width.", "miniChips", 3]].map(function (c) {
+              return '<a class="ccard" href="#' + c[0] + '"><div class="stage center"><div data-live="' + c[3] + '"></div></div><div class="cbody"><div class="row"><b>' + c[1] + "</b>" + (c[4] === 3 ? '<span class="st review">In review</span>' : '<span class="st done">Signed</span>') + '</div><span class="d">' + c[2] + "</span></div></a>";
             }).join("") + "</div>") +
           block("next", "Coming next", "Each set starts once the one before it is signed.", setsTable(false));
       }
@@ -920,6 +1045,76 @@ td.muted { color: var(--ink-2); }
           block("a11y", "Accessibility", "", a11y([["Labelled by its Field", "The box is a multi-line text box named by the Field's label and described by its hint, error and count."], ["Buttons say their state", "Each button is named (\"Bold\") and says whether it is on; its tooltip gives the shortcut. The style menu's button says the current style (\"Text style: Heading\")."], ["Colours have names", "Each colour in the menu is a word with a swatch, never a swatch alone."], ["One stop for the toolbar", "Tab reaches the toolbar once and the box next; arrow keys move along the toolbar."], ["Quiet count", "The count is spoken only near the limit, as in Textarea."], ["A named grip", "The resize grip is a focusable separator, \"Resize the text box\", that reports its height."]]));
       }
     },
+    select: {
+      html: function () {
+        return header("Set 3 · Choosing", "Select", "One of five or more, in a list that opens from a field. Fewer belong on the screen, where they can be compared at a glance.", srcMeta("choose.tsx", "Base UI Select", 3)) +
+          block("playground", "Playground", "", playground("select")) +
+          block("examples", "Examples", "", frame("selectBasic", "Basic, in a Field") + frame("selectDesc", "With a line under each option") + frame("selectError", "With an error")) +
+          block("usage", "Usage", "Put it in a <code>Field</code> for its label, hint and error. The list opens below the field, as wide as it or wider, and scrolls past twelve rows. A short line under an option says what it means.", chooser()) +
+          block("props", "Props", "", props([["options", "Option[]", "", "<code>{ value, label, description?, disabled? }</code>", true], ["placeholder", "string", '"Choose one"', "Shown until something is chosen."], ["value, defaultValue", "string | null", "", ""], ["onValueChange", "(value) => void", "", ""], ["width", '"full" | "m" | "s"', '"full"', "As for Input: hint at the answer's length."], ["disabled, readOnly, name", "", "", ""]])) +
+          block("a11y", "Accessibility", "", a11y([["A named combobox", "The field is a combobox labelled by its Field; the list is a listbox."], ["Keyboard", "Space, Enter or the arrow keys open it; typing jumps to a match; Escape closes it."], ["Chosen is a tick", "The chosen row shows a tick, not only a colour."]]));
+      }
+    },
+    segments: {
+      html: function () {
+        return header("Set 3 · Choosing", "Segments", "One of two to four, side by side: a view (Day, Week, Month) or a short answer. The chosen one sits on a raised thumb that slides to it.", srcMeta("choose.tsx", "Base UI RadioGroup", 3)) +
+          block("playground", "Playground", "", playground("segments")) +
+          block("examples", "Examples", "", frame("segForm", "A short answer in a form") + frame("segView", "A view switcher, at the desk")) +
+          block("usage", "Usage", "Segments are equal widths, so the thumb's place is a sum, never a measurement, and it moves without any layout shift. The thumb is plain (after BoardUI), which keeps the accent for the main action. More than four, or long words, is a Select.", dd("doSeg", "Three short times of day: all visible, one tap.", "dontSeg", "A list that hides three short choices behind a tap.") + chooser()) +
+          block("props", "Props", "", props([["options", "Option[]", "", "Two to four.", true], ["value, defaultValue", "string", "the first", ""], ["onValueChange", "(value) => void", "", ""], ["wide", "boolean", "", "Fill the column; otherwise as wide as the words."], ["disabled", "boolean", "", ""], ["label", "ReactNode", "", "What is being chosen.", true], ["hint, error", "ReactNode, string", "", "As on a Field: the error says what to fix, in red with an icon and a word."], ["optional", "boolean", "", "Adds \"(optional)\"."], ["hideLabel", "boolean", "", "Keeps the label for screen readers only."]])) +
+          block("a11y", "Accessibility", "", a11y([["Radios underneath", "A radio group labelled by its label; arrow keys move the choice."], ["Not colour alone", "The chosen one sits on a raised thumb and its word turns from grey to ink."]]));
+      }
+    },
+    tabs: {
+      html: function () {
+        return header("Set 3 · Choosing", "Tabs", "Several views of the same thing: Upcoming, Past, Cancelled. A line under the chosen tab slides to it.", srcMeta("choose.tsx", "Base UI Tabs", 3)) +
+          block("playground", "Playground", "", playground("tabs")) +
+          block("examples", "Examples", "", frame("tabsVisits", "Your visits") + frame("tabsDesk", "A desk queue, with counts")) +
+          block("usage", "Usage", "Tabs switch what is shown, never what is saved: a choice that is an answer is Segments or Radio cards. A count is a plain number in a quiet pill, never a colour. Too many tabs scroll sideways on a phone.", chooser()) +
+          block("props", "Props", "", props([["label", "string", "", "What the tabs switch, for screen readers.", true], ["tabs", "{ value, label, count?, panel, disabled? }[]", "", "", true], ["value, defaultValue", "string", "the first", ""], ["onValueChange", "(value) => void", "", ""]])) +
+          block("a11y", "Accessibility", "", a11y([["A named tab list", "Tabs and panels are wired to each other."], ["Keyboard", "Arrow keys move along the tabs; Tab moves into the panel."], ["Not colour alone", "The chosen tab has a line under it and its word turns to ink."]]));
+      }
+    },
+    "radio-cards": {
+      html: function () {
+        return header("Set 3 · Choosing", "Radio cards", "One of a few, when each choice needs a sentence: who a visit is for, how to be seen. The chosen card takes a heavier edge and a filled dot.", srcMeta("choose.tsx", "Base UI RadioGroup", 3)) +
+          block("playground", "Playground", "", playground("radio")) +
+          block("examples", "Examples", "", frame("radioWho", "Who is this visit for?") + frame("radioAside", "Two columns, with an aside") + frame("radioError", "With an error")) +
+          block("usage", "Usage", "Keep the title to a few words and the sentence to one line. <code>aside</code> sits at the right: a length, a time. Two columns from a wide screen up; always one on a phone.", chooser()) +
+          block("props", "Props", "", props([["options", "(Option & { aside?, icon? })[]", "", "", true], ["value, defaultValue", "string", "", ""], ["onValueChange", "(value) => void", "", ""], ["columns", "1 | 2", "1", ""], ["disabled", "boolean", "", ""], ["label", "ReactNode", "", "What is being chosen.", true], ["hint, error", "ReactNode, string", "", "As on a Field: the error says what to fix, in red with an icon and a word."], ["optional", "boolean", "", "Adds \"(optional)\"."], ["hideLabel", "boolean", "", "Keeps the label for screen readers only."]])) +
+          block("a11y", "Accessibility", "", a11y([["Each card is a radio", "Named by its title and described by its sentence, so a screen reader hears both."], ["Not colour alone", "The chosen card has a filled dot and a doubled edge."]]));
+      }
+    },
+    checkbox: {
+      html: function () {
+        return header("Set 3 · Choosing", "Checkbox", "A yes to one statement, or several of a few in a CheckboxGroup. The whole row is the target.", srcMeta("choose.tsx", "Base UI Checkbox and CheckboxGroup", 3)) +
+          block("playground", "Playground", "", playground("checkbox")) +
+          block("examples", "Examples", "", frame("checkOne", "One statement") + frame("checkGroup", "A group with an all box")) +
+          block("usage", "Usage", "A checkbox is an answer that is sent with the form; a setting that takes effect at once is a Switch. With <code>allLabel</code>, a box on top chooses all or none and shows a dash when some are chosen.", chooser()) +
+          block("props", "Props", "", '<h3 class="sub-h">Checkbox</h3>' + props([["label", "ReactNode", "", "", true], ["description", "ReactNode", "", "A second line."], ["checked, defaultChecked", "boolean", "", ""], ["onCheckedChange", "(checked) => void", "", ""], ["indeterminate", "boolean", "", "Some, not all."], ["disabled, name", "", "", ""]]) + '<h3 class="sub-h">CheckboxGroup</h3>' + props([["options", "Option[]", "", "", true], ["value, defaultValue", "string[]", "", ""], ["onValueChange", "(values) => void", "", ""], ["allLabel", "string", "", "Adds the all box."], ["label", "ReactNode", "", "What is being chosen.", true], ["hint, error", "ReactNode, string", "", "As on a Field: the error says what to fix, in red with an icon and a word."], ["optional", "boolean", "", "Adds \"(optional)\"."], ["hideLabel", "boolean", "", "Keeps the label for screen readers only."]])) +
+          block("a11y", "Accessibility", "", a11y([["The row is the label", "A click or tap anywhere on the row changes the box; 48 px tall for patients."], ["Mixed is said", "The all box reports \"mixed\" when some are chosen."], ["Not colour alone", "Checked shows a tick; mixed shows a dash."]]));
+      }
+    },
+    switch: {
+      html: function () {
+        return header("Set 3 · Choosing", "Switch", "On or off, taking effect at once: a setting. The words sit left and the switch right; on shows a tick in the thumb.", srcMeta("choose.tsx", "Base UI Switch", 3)) +
+          block("playground", "Playground", "", playground("switch")) +
+          block("examples", "Examples", "", frame("switchSettings", "Settings")) +
+          block("usage", "Usage", "Use a switch only where the change happens as soon as it is flipped. An agreement, or anything sent with a form, is a Checkbox.", dd("doSwitch", "A setting that changes at once.", "dontSwitch", "An agreement in a form: that is a checkbox, sent with the answers.") + chooser()) +
+          block("props", "Props", "", props([["label", "ReactNode", "", "", true], ["description", "ReactNode", "", ""], ["checked, defaultChecked", "boolean", "", ""], ["onCheckedChange", "(checked) => void", "", ""], ["disabled, name", "", "", ""]])) +
+          block("a11y", "Accessibility", "", a11y([["A named switch", "Named by its words and described by its second line; the whole row is the target."], ["Not colour alone", "On moves the thumb and shows a tick in it."]]));
+      }
+    },
+    chips: {
+      html: function () {
+        return header("Set 3 · Choosing", "Chips", "Quick filters, several of a few: a plus when off, a tick when on, so a chip keeps its width and nothing beside it moves.", srcMeta("choose.tsx", "Base UI ToggleGroup", 3)) +
+          block("playground", "Playground", "", playground("chips")) +
+          block("examples", "Examples", "", frame("chipsFilter", "Time of day") + frame("chipsDesk", "Clinics, at the desk") + frame("chipsSingle", "One at a time")) +
+          block("usage", "Usage", "Chips filter what is shown. An answer sent with a form is a CheckboxGroup; one of a few as an answer is Segments.", chooser()) +
+          block("props", "Props", "", props([["options", "Option[]", "", "", true], ["value, defaultValue", "string[]", "", ""], ["onValueChange", "(values) => void", "", ""], ["single", "boolean", "", "At most one on."], ["disabled", "boolean", "", ""], ["label", "ReactNode", "", "What is being chosen.", true], ["hint, error", "ReactNode, string", "", "As on a Field: the error says what to fix, in red with an icon and a word."], ["optional", "boolean", "", "Adds \"(optional)\"."], ["hideLabel", "boolean", "", "Keeps the label for screen readers only."]])) +
+          block("a11y", "Accessibility", "", a11y([["Toggle buttons", "Each chip is a button that says whether it is pressed, in a labelled group."], ["Not colour alone", "On shows a tick in place of the plus."]]));
+      }
+    },
     "number-input": {
       html: function () {
         return header("Set 2 · Typing", "Number input", "A number with its unit locked beside it and − and + steppers big enough for a thumb. The unit is part of the field, never typed.", srcMeta("field.tsx", "Base UI NumberField", 2)) +
@@ -943,7 +1138,7 @@ td.muted { color: var(--ink-2); }
     },
     changelog: {
       html: function () {
-        var C = [["28 Nov 2026", "Rich text: a grip along the bottom resizes the box (mouse, touch or keys; double-click fits the text); sixteen text colours and sixteen highlights in a smaller panel."], ["28 Nov 2026", "Rich text: the toolbar is one line that scrolls sideways; Text and Colour chips show the current choice; a colour panel with a preview and eight text colours and eight highlights, each named."], ["28 Nov 2026", "Rich text: never resizes as you format or type (a set width and one line height); a text style menu; underline, strikethrough, text colour and highlight in kit tokens; clear formatting."], ["28 Nov 2026", "Rich text: a text area with headings, bold, italics, lists and a quote, on Tiptap and Base UI Toolbar. Markdown shortcuts as you type; a short, fixed list of formats."], ["28 Nov 2026", "Field: errors take the error red (message, icon and a doubled edge), still with the icon and the word Error."], ["28 Nov 2026", "Number input: ages now convert, in completed units; lab units for glucose, haemoglobin and creatinine; pounds for weight. Switching back returns what was typed."], ["28 Nov 2026", "Number input: units can be a switch (kg or g, °C or °F, cm or m, years to days). An exact conversion converts the number and says so; a unit with no exact conversion clears it."], ["28 Nov 2026", "Set 2 · Typing: Field, Input, Textarea and NumberInput. Errors come before the field as an icon and a word; optional is marked; prefixes and suffixes; widths that hint at the answer; a password field with Show; read-only, disabled and autofill looks; a textarea that grows and counts; number steppers on the state system. Set 1 signed."], ["28 Nov 2026", "Set 1.1: one state layer for hover and press; disabled parts no longer press; buttons on a navy band turn light with a light focus ring; labels and tags wrap; edges survive high-contrast mode; busy is spoken; type in rem; wide buttons; disabled and busy icon buttons; CardLink and CardButton. A new Interaction states page."], ["28 Nov 2026", "The kit site: overview, foundations, and a page per part with playground, examples, usage, props and accessibility."], ["28 Nov 2026", "Jacaranda becomes the prototype palette; a light, dark and auto switch."], ["28 Nov 2026", "Busy buttons wait 400 ms before the spinner; presses go in fast and come back slower."], ["28 Nov 2026", "Set 1 built: Button, ButtonLink, IconButton, Tag, StatusTag, Card, Band, KitRoot."]];
+        var C = [["28 Nov 2026", "Set 3 · Choosing: Select, Segments, Tabs, Radio cards, Checkbox and CheckboxGroup, Switch, ChipGroup. Set 2 signed."], ["28 Nov 2026", "Rich text: a grip along the bottom resizes the box (mouse, touch or keys; double-click fits the text); sixteen text colours and sixteen highlights in a smaller panel."], ["28 Nov 2026", "Rich text: the toolbar is one line that scrolls sideways; Text and Colour chips show the current choice; a colour panel with a preview and eight text colours and eight highlights, each named."], ["28 Nov 2026", "Rich text: never resizes as you format or type (a set width and one line height); a text style menu; underline, strikethrough, text colour and highlight in kit tokens; clear formatting."], ["28 Nov 2026", "Rich text: a text area with headings, bold, italics, lists and a quote, on Tiptap and Base UI Toolbar. Markdown shortcuts as you type; a short, fixed list of formats."], ["28 Nov 2026", "Field: errors take the error red (message, icon and a doubled edge), still with the icon and the word Error."], ["28 Nov 2026", "Number input: ages now convert, in completed units; lab units for glucose, haemoglobin and creatinine; pounds for weight. Switching back returns what was typed."], ["28 Nov 2026", "Number input: units can be a switch (kg or g, °C or °F, cm or m, years to days). An exact conversion converts the number and says so; a unit with no exact conversion clears it."], ["28 Nov 2026", "Set 2 · Typing: Field, Input, Textarea and NumberInput. Errors come before the field as an icon and a word; optional is marked; prefixes and suffixes; widths that hint at the answer; a password field with Show; read-only, disabled and autofill looks; a textarea that grows and counts; number steppers on the state system. Set 1 signed."], ["28 Nov 2026", "Set 1.1: one state layer for hover and press; disabled parts no longer press; buttons on a navy band turn light with a light focus ring; labels and tags wrap; edges survive high-contrast mode; busy is spoken; type in rem; wide buttons; disabled and busy icon buttons; CardLink and CardButton. A new Interaction states page."], ["28 Nov 2026", "The kit site: overview, foundations, and a page per part with playground, examples, usage, props and accessibility."], ["28 Nov 2026", "Jacaranda becomes the prototype palette; a light, dark and auto switch."], ["28 Nov 2026", "Busy buttons wait 400 ms before the spinner; presses go in fast and come back slower."], ["28 Nov 2026", "Set 1 built: Button, ButtonLink, IconButton, Tag, StatusTag, Card, Band, KitRoot."]];
         return header("About", "Changelog", "What changed in the kit, newest first.") +
           block("changes", "Changes", "", '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Change</th></tr></thead><tbody>' + C.map(function (c) { return '<tr><td class="muted">' + c[0] + "</td><td>" + c[1] + "</td></tr>"; }).join("") + "</tbody></table></div>");
       }

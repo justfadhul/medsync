@@ -96,3 +96,10 @@ export const POPUP_ROW = [
   "in-data-[density=desk]:min-h-9 in-data-[density=desk]:text-sm",
   "data-[highlighted]:bg-pw-surface-3 data-[disabled]:text-pw-ink-4 data-[disabled]:cursor-not-allowed",
 ].join(" ");
+
+/** A field's or a group's words (Set 2, shared by Set 3): the label, the hint, and the error in the error red. */
+export const LABEL =
+  "text-pw-ink text-[0.9375rem] leading-[1.3] font-semibold in-data-[density=desk]:text-[0.8125rem]";
+export const HINT = "text-pw-ink-2 text-[0.875rem] leading-[1.4] in-data-[density=desk]:text-xs";
+export const ERROR =
+  "text-pw-critical-text flex items-start gap-1.5 text-[0.875rem] leading-[1.4] font-semibold in-data-[density=desk]:text-xs";

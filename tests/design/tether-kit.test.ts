@@ -12,6 +12,9 @@ import {
   buttonClass,
   Card,
   CardButton,
+  Checkbox,
+  CheckboxGroup,
+  ChipGroup,
   convertUnit,
   Field,
   IconButton,
@@ -19,9 +22,14 @@ import {
   isExactConversion,
   KitRoot,
   NumberInput,
+  RadioCards,
   RICH_COLOURS,
   RichTextarea,
+  Segments,
+  Select,
   StatusTag,
+  Switch,
+  Tabs,
   Tag,
   Textarea,
   UNITS,
@@ -432,5 +440,96 @@ describe("Set 2 · rich text: a short, fixed list of formats", () => {
     expect(src).toContain("grid-cols-[minmax(0,40rem)]");
     expect(src).toContain("[&>*+*]:mt-2");
     expect(src).not.toMatch(/\[&_h[23]\]:m[tb]-/);
+  });
+});
+
+describe("Set 3 · choosing: every choice has its role, its name and a sign besides colour", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const opts = [
+    { value: "a", label: "Morning" },
+    { value: "b", label: "Afternoon" },
+    { value: "c", label: "Evening" },
+  ] as const;
+
+  it("Select is a named combobox with a placeholder, inside a Field", () => {
+    const out = renderToStaticMarkup(
+      createElement(
+        Field,
+        { label: "Clinic" } as ComponentProps<typeof Field>,
+        createElement(Select, { options: opts }),
+      ),
+    );
+    expect(out).toContain('role="combobox"');
+    expect(out).toContain("Choose one");
+  });
+
+  it("Segments are radios in a labelled group, with a thumb placed by sum, not measurement", () => {
+    const out = html(createElement(Segments, { label: "Show", options: opts, defaultValue: "b" }));
+    expect(out).toContain('role="radiogroup"');
+    expect(out).toMatch(/aria-labelledby="[^"]+-label"/);
+    expect(out.match(/role="radio"/g)).toHaveLength(3);
+    expect(out).toContain("translateX(100%)");
+  });
+
+  it("RadioCards: each card is a radio named by its title and described by its sentence", () => {
+    const out = html(
+      createElement(RadioCards, {
+        label: "Who is this visit for?",
+        options: [
+          { value: "me", label: "Me", description: "Book with your own details." },
+          { value: "else", label: "Someone else", description: "A child or a relative." },
+        ],
+      }),
+    );
+    expect(out.match(/role="radio"/g)).toHaveLength(2);
+    expect(out).toMatch(/aria-labelledby="[^"]+-0-t"/);
+    expect(out).toMatch(/aria-describedby="[^"]+-0-d"/);
+  });
+
+  it("Checkbox: a row that is its own label; mixed is said as mixed", () => {
+    const out = html(createElement(Checkbox, { label: "Send me reminders", indeterminate: true }));
+    expect(out).toMatch(/^<label/);
+    expect(out).toContain('role="checkbox"');
+    expect(out).toContain('aria-checked="mixed"');
+  });
+
+  it("CheckboxGroup: a labelled group, with an all box when asked", () => {
+    const out = html(
+      createElement(CheckboxGroup, { label: "Days", options: opts, allLabel: "All" }),
+    );
+    expect(out).toContain('role="group"');
+    expect(out.match(/role="checkbox"/g)).toHaveLength(4);
+  });
+
+  it("Switch: a named switch whose on state shows a tick, not only a colour", () => {
+    const out = html(createElement(Switch, { label: "Reminders by SMS", defaultChecked: true }));
+    expect(out).toContain('role="switch"');
+    expect(out).toContain('aria-checked="true"');
+    expect(out).toContain("lucide-check");
+  });
+
+  it("ChipGroup: toggle buttons that keep their width (a plus becomes a tick)", () => {
+    const out = html(
+      createElement(ChipGroup, { label: "Time of day", options: opts, defaultValue: ["a"] }),
+    );
+    expect(out.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(out.match(/lucide-plus/g)).toHaveLength(3);
+    expect(out.match(/lucide-check/g)).toHaveLength(3);
+  });
+
+  it("Tabs: a named tab list, counts as plain numbers", () => {
+    const out = html(
+      createElement(Tabs, {
+        label: "Your visits",
+        tabs: [
+          { value: "up", label: "Upcoming", count: 2, panel: "a" },
+          { value: "past", label: "Past", panel: "b" },
+        ],
+      }),
+    );
+    expect(out).toContain('role="tablist"');
+    expect(out).toContain('aria-label="Your visits"');
+    expect(out.match(/role="tab"/g)).toHaveLength(2);
+    expect(out).toContain(">2<");
   });
 });
