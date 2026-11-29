@@ -1188,15 +1188,17 @@ describe("Set 8 · health and money cards", () => {
   it("a receipt is never red and reads label then amount", () => {
     const out = html(
       createElement(Receipt, {
-        title: "Receipt",
-        number: "R 0042",
+        title: "Payment received",
+        amount: "UGX 20,000",
+        facts: [{ label: "Receipt", value: "R 0042", mono: true }],
         lines: [{ label: "Clinic visit", amount: "UGX 20,000" }],
         total: { label: "Total", amount: "UGX 20,000" },
-        stamp: "Paid",
+        method: { label: "Paid by", value: "MTN MoMo" },
       }),
     );
-    expect(out).toContain('aria-label="Receipt R 0042"');
+    expect(out).toContain('aria-label="Payment received"');
     expect(out).toMatch(/Clinic visit<\/dt>.*UGX 20,000<\/dd>/);
+    expect(out).toContain("R 0042");
     expect(out).not.toMatch(/pw-(?:critical|caution|emergency)/);
   });
 
@@ -1213,6 +1215,6 @@ describe("Set 8 · health and money cards", () => {
       }),
     );
     expect(out).toContain("Your plan");
-    expect(out).toContain("border-pw-accent");
+    expect(out).toContain("Plus Care");
   });
 });
