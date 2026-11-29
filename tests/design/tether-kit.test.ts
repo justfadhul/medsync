@@ -24,14 +24,18 @@ import {
   compactNumber,
   convertUnit,
   DateField,
+  EmptyState,
   Field,
   groupPhone,
   IconButton,
+  IconMark,
   Input,
   isExactConversion,
   KitRoot,
+  Loading,
   MemorableDate,
   monthGrid,
+  Note,
   NumberInput,
   Pager,
   phoneDigits,
@@ -39,8 +43,10 @@ import {
   RadioCards,
   RICH_COLOURS,
   RichTextarea,
+  SectionHead,
   Segments,
   Select,
+  Skeleton,
   slotLabel,
   StatCard,
   StatLine,
@@ -51,6 +57,7 @@ import {
   Tabs,
   Tag,
   Textarea,
+  TextLink,
   TileGrid,
   timesBetween,
   TimeSlots,
@@ -151,7 +158,10 @@ describe("Tether kit carries the laws", () => {
               // a tile carries a patient's clinical state as a dot and a word, and a critical tile a red edge.
               f === "data.tsx"
               ? src.replace(/(?:bg|text|border)-pw-(?:stable|caution|critical)-(?:tint|text)/g, "")
-              : src;
+              : // A caution Note is amber, for the patient's health only, with its icon and words (Set 8).
+                f === "own.tsx"
+                ? src.replace("bg-pw-caution-tint text-pw-caution-text", "")
+                : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -1002,5 +1012,84 @@ describe("Set 7 · data", () => {
       /Showing <!-- -->21<!-- --> to <!-- -->40<!-- --> of <!-- -->134|Showing 21 to 40 of 134/,
     );
     expect(out).toMatch(/Page <!-- -->2<!-- --> of <!-- -->7|Page 2 of 7/);
+  });
+});
+
+describe("Set 8 · Tether's own: the patient kit's missing pieces", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+  it("a note has its icon and words; caution is the only amber", () => {
+    const out = html(
+      createElement(
+        Note,
+        { tone: "caution", title: "Above your target" } as ComponentProps<typeof Note>,
+        "Rest and measure again.",
+      ),
+    );
+    expect(out).toContain("<svg");
+    expect(out).toContain("Above your target");
+    expect(
+      html(createElement(Note, {} as ComponentProps<typeof Note>, "We will text you.")),
+    ).not.toMatch(/pw-(?:caution|critical|stable)/);
+  });
+
+  it("an empty state says which empty it is, and a failed load is announced", () => {
+    const failed = html(
+      createElement(EmptyState, { kind: "failed", title: "Could not load your visits" }),
+    );
+    expect(failed).toContain('role="status"');
+    const none = html(createElement(EmptyState, { title: "No visits yet" }));
+    expect(none).not.toContain('role="status"');
+    expect(none).toContain("<svg");
+  });
+
+  it("loading speaks once, shows its skeletons late, and keeps still under reduced motion", () => {
+    const out = html(
+      createElement(
+        Loading,
+        { label: "Loading your visits" } as ComponentProps<typeof Loading>,
+        createElement(Skeleton),
+      ),
+    );
+    expect(out).toContain('role="status"');
+    expect(out).toContain('aria-busy="true"');
+    expect(out).toContain("Loading your visits");
+    expect(out).toContain("delay-400");
+    expect(out).toContain("motion-reduce:animate-none");
+  });
+
+  it("a section head is a real heading at the page's level, with its eyebrow dot", () => {
+    const out = html(
+      createElement(SectionHead, {
+        title: "Your visits",
+        eyebrow: "Visits",
+        area: "visits",
+        as: "h3",
+      }),
+    );
+    expect(out).toMatch(/<h3[^>]*>Your visits<\/h3>/);
+    expect(out).toContain("bg-pw-area-visits");
+  });
+
+  it("a text link is underlined, focusable, and says when it opens a new tab", () => {
+    const out = html(
+      createElement(
+        TextLink,
+        { href: "/why", external: true, externalLabel: "opens in a new tab" },
+        "Read why",
+      ),
+    );
+    expect(out).toContain("underline");
+    expect(out).toContain('target="_blank"');
+    expect(out).toContain("(opens in a new tab)");
+    expect(out).toContain("focus-visible:outline-2");
+  });
+
+  it("an icon mark is decorative and is the one icon tint in the kit", () => {
+    expect(html(createElement(IconMark, {} as ComponentProps<typeof IconMark>, "x"))).toContain(
+      'aria-hidden="true"',
+    );
+    const data = readFileSync("components/tether-kit/data.tsx", "utf8");
+    expect(data).toContain("<IconMark");
   });
 });

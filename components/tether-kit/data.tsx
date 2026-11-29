@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { buttonClass } from "./button";
 import { BOX, Select } from "./choose";
 import { FOCUS, ICON } from "./core";
+import { IconMark } from "./own";
 import { CARD_SURFACE } from "./surface";
 
 /**
@@ -1001,14 +1002,7 @@ export function StatCard({
         className,
       )}
     >
-      {icon ? (
-        <span
-          aria-hidden
-          className="bg-pw-surface-3 text-pw-ink-2 grid size-12 shrink-0 place-items-center rounded-full in-data-[density=desk]:size-10 [&_svg]:size-5"
-        >
-          {icon}
-        </span>
-      ) : null}
+      {icon ? <IconMark size="l">{icon}</IconMark> : null}
       <div className="flex min-w-[9rem] flex-1 flex-col gap-1">
         <h3
           className={cn(
@@ -1324,12 +1318,9 @@ export function TileGrid({
       >
         <header className="flex flex-wrap items-start gap-3">
           {Icon ? (
-            <span
-              aria-hidden
-              className="bg-pw-accent-tint text-pw-accent-text grid size-11 shrink-0 place-items-center rounded-[14px] in-data-[density=desk]:size-9 in-data-[density=desk]:rounded-[10px]"
-            >
-              <Icon {...ICON} className="size-5 in-data-[density=desk]:size-4" />
-            </span>
+            <IconMark tone="accent" shape="square">
+              <Icon {...ICON} />
+            </IconMark>
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h3
