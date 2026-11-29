@@ -39,6 +39,7 @@ import {
   Note,
   NumberInput,
   Pager,
+  PatientBand,
   phoneDigits,
   PhoneField,
   PlanCard,
@@ -1216,5 +1217,36 @@ describe("Set 8 · health and money cards", () => {
     );
     expect(out).toContain("Your plan");
     expect(out).toContain("Plus Care");
+  });
+});
+
+describe("Set 8 · PatientBand", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const base = {
+    name: "Joseph Ssemanda",
+    identifiers: [
+      { label: "MRN", value: "MUL-0193-007" },
+      { label: "Tether", value: "TT-1190 4471" },
+    ],
+    ageSex: "66 y · Male",
+    allergy: { label: "Allergies", words: "Not recorded", tone: "caution" as const },
+    weight: { label: "Weight", value: "Not weighed", tone: "caution" as const },
+    summary: "Joseph Ssemanda, 66 years, male. Allergies not recorded. Not weighed.",
+  };
+
+  it("reads its summary first, names itself, and shows two identifiers", () => {
+    const out = html(createElement(PatientBand, base));
+    expect(out.indexOf(base.summary)).toBeLessThan(out.indexOf("MUL-0193-007"));
+    expect(out).toMatch(/aria-labelledby="[^"]+"/);
+    expect(out).toContain("TT-1190 4471");
+  });
+
+  it("allergies and weight are always shown, in words with their icon, in every variant", () => {
+    for (const variant of ["bar", "band", "strip"] as const) {
+      const out = html(createElement(PatientBand, { ...base, variant }));
+      expect(out, variant).toContain("Not recorded");
+      expect(out, variant).toContain("Not weighed");
+      expect(out, variant).toContain("<svg");
+    }
   });
 });

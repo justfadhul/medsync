@@ -1,9 +1,9 @@
 "use client";
 
-import type { Area } from "./tag";
+import type { Area, StatusTone } from "./tag";
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
@@ -11,6 +11,7 @@ import {
   CloudOffIcon,
   InboxIcon,
   InfoIcon,
+  LockIcon,
   MapPinIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
@@ -20,8 +21,10 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { FOCUS, FORCED_EDGE, ICON } from "./core";
+// Avatar lives with the Table (Set 7); a function import, so the cycle with data.tsx is harmless.
+import { Avatar } from "./data";
 import { Band, CARD_SURFACE } from "./surface";
-import { Tag } from "./tag";
+import { StatusTag, Tag } from "./tag";
 
 /**
  * Set 8 · Tether's own, first part (owner, 29 Nov 2026): the pieces the patient kit (components/tide/kit.tsx) has
@@ -39,6 +42,7 @@ import { Tag } from "./tag";
  *   the health or membership card in the wallet ................... IdCard
  *   what was paid .................................................. Receipt
  *   a membership plan to choose ..................................... PlanCard
+ *   who this patient is, on every clinical screen ................. PatientBand (bar, band, strip)
  *   how to pay (Mobile Money or at the hospital) ................... RadioCards (Set 3)
  *   a refund on its way ............................................. Steps
  *   "Approve on your phone", then "Paid" .......................... Note with announce
@@ -1234,6 +1238,240 @@ export function PlanCard({
     >
       {body}
     </section>
+  );
+}
+
+// ─── PatientBand ────────────────────────────────────────────────────────────────────────────────────
+
+export interface PatientBandProps {
+  /** The patient's name, or the code when the name is not revealed (never a made-up name). */
+  name: string;
+  /** Two identifiers, as Law 5 asks: { label: "MRN", value: "MUL-0042-118" }. In mono. */
+  identifiers: readonly { label: string; value: string }[];
+  /** "34 y · Female" */
+  ageSex?: string;
+  /** Initials on a tint, or a signed photo URL: never a stock face. */
+  photo?: { name: string; src?: string };
+  /** "Ward 4B · Bed 08", "Antenatal · Room 4". */
+  place?: string;
+  /**
+   * The allergy line, as the engine words it (`lib/emr/allergy.ts`): listed items worst first, or a state in words.
+   * "No known drug allergies" is not "Not recorded": the tone comes from the engine (not recorded is `caution`).
+   */
+  allergy: {
+    label: string;
+    items?: readonly { text: string; note?: string }[];
+    words?: string;
+    tone?: StatusTone;
+    action?: ReactNode;
+  };
+  /** Weight and when it was taken; doses per kilogram need it. `tone: "caution"` when missing or old. */
+  weight?: { label: string; value: string; when?: string; tone?: StatusTone; action?: ReactNode };
+  /** Pregnant, Deceased, "2 critical results to acknowledge": each a StatusTag, words always. */
+  flags?: readonly { tone: StatusTone; word: string }[];
+  /** "Restricted": the record holds content that never leaves clinical views. Reveals nothing. */
+  restricted?: string;
+  /** Read first by a screen reader: one sentence with all of the above. */
+  summary: string;
+  /** `bar` light at the top of a record; `band` navy (the lab); `strip` one line inside a dialog. */
+  variant?: "bar" | "band" | "strip";
+  headingLevel?: "h1" | "h2" | "h3";
+  className?: string;
+}
+
+/** A state in words, or a plain word when there is no tone. */
+function StateWords({ tone, children }: { tone?: StatusTone; children: string }) {
+  return tone ? (
+    <StatusTag tone={tone}>{children}</StatusTag>
+  ) : (
+    <span className="text-[0.9375rem] font-medium">{children}</span>
+  );
+}
+
+/**
+ * Who this is, on every clinical screen (Set 8, the plan's PatientBand; one part for the seven identity strips:
+ * the EMR safety bar, the lab's band, the identity card, the record header, the resus context bar, the
+ * identifiers pair and the prescribe strip). The name with two identifiers in mono, age and sex, where they are,
+ * and the flags; then the two lines that never fold away, even on a phone: allergies (listed worst first, or the
+ * engine's words, where "not recorded" is never shown as "none") and weight with when it was taken. Everything
+ * comes from the engines and the screen's copy; the kit decides nothing clinical. The summary is read first.
+ *
+ *   bar ..... light, at the top of a record or a desk (sticky is the page's choice)
+ *   band .... navy, where the patient heads a workspace (the lab bench)
+ *   strip ... one line inside a dialog (Prescribe, a result), so the patient is always in sight
+ */
+export function PatientBand({
+  name,
+  identifiers,
+  ageSex,
+  photo,
+  place,
+  allergy,
+  weight,
+  flags,
+  restricted,
+  summary,
+  variant = "bar",
+  headingLevel = "h2",
+  className,
+}: PatientBandProps) {
+  const H = headingLevel;
+  const id = useId();
+  const ids = (
+    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      {identifiers.map((x) => (
+        <span key={x.label} className="inline-flex items-baseline gap-1.5">
+          <span className="text-[0.75rem] font-semibold tracking-[0.06em] uppercase opacity-60">
+            {x.label}
+          </span>
+          <span className="font-mono text-[0.875rem] tracking-[0.02em] tabular-nums">
+            {x.value}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+  const allergyValue =
+    allergy.items && allergy.items.length > 0 ? (
+      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        {allergy.items.map((a) => (
+          <li
+            key={a.text}
+            className="border-pw-line-strong inline-flex flex-wrap items-center gap-x-2 rounded-[8px] border px-2 py-0.5 text-[0.875rem] font-semibold"
+          >
+            {a.text}
+            {a.note ? <span className="font-normal opacity-70">{a.note}</span> : null}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <StateWords tone={allergy.tone}>{allergy.words ?? ""}</StateWords>
+    );
+
+  if (variant === "strip") {
+    return (
+      <section
+        aria-labelledby={id}
+        className={cn(
+          "bg-pw-surface-2 text-pw-ink flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[12px] px-3 py-2 text-[0.875rem]",
+          FORCED_EDGE,
+          className,
+        )}
+      >
+        <p className="sr-only">{summary}</p>
+        <H id={id} className="m-0 text-[0.9375rem] font-semibold">
+          {name}
+        </H>
+        {ageSex ? <span className="text-pw-ink-2 tabular-nums">{ageSex}</span> : null}
+        {identifiers[0] ? (
+          <span className="text-pw-ink-2 font-mono tabular-nums">{identifiers[0].value}</span>
+        ) : null}
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span className="text-pw-ink-3">{allergy.label}</span>
+          {allergyValue}
+        </span>
+        {weight ? (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="text-pw-ink-3">{weight.label}</span>
+            <StateWords tone={weight.tone}>{weight.value}</StateWords>
+            {weight.when ? <span className="text-pw-ink-3">{weight.when}</span> : null}
+          </span>
+        ) : null}
+        {flags?.map((f) => (
+          <StatusTag key={f.word} tone={f.tone}>
+            {f.word}
+          </StatusTag>
+        ))}
+      </section>
+    );
+  }
+
+  const line = (label: string, value: ReactNode, action?: ReactNode) => (
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 @[34rem]/band:grid-cols-[6.5rem_minmax(0,1fr)_auto]">
+      <span className="text-[0.8125rem] font-semibold opacity-65">{label}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">{value}</div>
+      {action ? (
+        <div className="col-start-2 @[34rem]/band:col-start-3 @[34rem]/band:row-start-1">
+          {action}
+        </div>
+      ) : null}
+    </div>
+  );
+  const inner = (
+    <>
+      <p className="sr-only">{summary}</p>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        {photo ? <Avatar {...photo} className="size-12 text-[1rem]" /> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <H
+              id={id}
+              className="m-0 text-[1.375rem] leading-tight font-semibold tracking-[-0.01em] in-data-[density=desk]:text-[1.1875rem]"
+            >
+              {name}
+            </H>
+            {ageSex ? (
+              <span className="text-[0.9375rem] tabular-nums opacity-80">{ageSex}</span>
+            ) : null}
+          </div>
+          {ids}
+          {place ? <span className="text-[0.875rem] opacity-75">{place}</span> : null}
+        </div>
+        {flags?.length || restricted ? (
+          <div className="flex flex-wrap items-center gap-2 @[34rem]/band:justify-end">
+            {flags?.map((f) => (
+              <StatusTag key={f.word} tone={f.tone}>
+                {f.word}
+              </StatusTag>
+            ))}
+            {restricted ? (
+              <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold">
+                <LockIcon {...ICON} className="size-3.5" />
+                {restricted}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      <div
+        className={cn(
+          "flex flex-col gap-2 border-t pt-3",
+          variant === "band" ? "border-pw-on-band-2/25" : "border-pw-line",
+        )}
+      >
+        {line(allergy.label, allergyValue, allergy.action)}
+        {weight
+          ? line(
+              weight.label,
+              <>
+                <StateWords tone={weight.tone}>{weight.value}</StateWords>
+                {weight.when ? (
+                  <span className="text-[0.8125rem] opacity-65">{weight.when}</span>
+                ) : null}
+              </>,
+              weight.action,
+            )
+          : null}
+      </div>
+    </>
+  );
+  return (
+    <div
+      className={cn("@container/band grid w-full min-w-0 grid-cols-[minmax(0,72rem)]", className)}
+    >
+      {variant === "band" ? (
+        <Band aria-labelledby={id} className="flex flex-col gap-3">
+          {inner}
+        </Band>
+      ) : (
+        <section
+          aria-labelledby={id}
+          className={cn(CARD_SURFACE, "shadow-pw-card flex flex-col gap-3", FORCED_EDGE)}
+        >
+          {inner}
+        </section>
+      )}
+    </div>
   );
 }
 

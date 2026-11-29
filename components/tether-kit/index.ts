@@ -2,7 +2,7 @@
  * The Tether kit: one component library for every Tether surface (docs/tether-kit/gate-a-proposal.md), built
  * one set at a time. Set 1: buttons, tags, surfaces; Set 1.1: the state system and pressable cards. Set 2: typing.
  * Set 3: choosing. Set 4: interrupting. Set 5: menus and lookups. Set 6: date and time.
- * Set 7: data. Set 8: Tether's own (Note, EmptyState, Skeleton, SectionHead, TextLink, IconMark; Ticket, Steps; IdCard, Receipt, PlanCard).
+ * Set 7: data. Set 8: Tether's own (Note, EmptyState, Skeleton, SectionHead, TextLink, IconMark; Ticket, Steps; IdCard, Receipt, PlanCard; PatientBand).
  * Wrap a surface in `KitRoot` (or give its root `data-pw` and `data-density`) and build only from these parts.
  */
 export { KitRoot, useDensity } from "./root";
@@ -104,6 +104,8 @@ export {
   IdCard,
   Receipt,
   PlanCard,
+  PatientBand,
+  type PatientBandProps,
   type CardMaterial,
   type IdCardRow,
   type TicketProps,
