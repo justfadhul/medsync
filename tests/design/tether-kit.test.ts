@@ -29,6 +29,7 @@ import {
   groupPhone,
   IconButton,
   IconMark,
+  IdCard,
   Input,
   isExactConversion,
   KitRoot,
@@ -40,7 +41,9 @@ import {
   Pager,
   phoneDigits,
   PhoneField,
+  PlanCard,
   RadioCards,
+  Receipt,
   RICH_COLOURS,
   RichTextarea,
   SectionHead,
@@ -1149,5 +1152,67 @@ describe("Set 8 · Ticket and Steps", () => {
       expect(out, variant).toContain(", done");
       expect(out, variant).not.toMatch(/pw-(?:critical|caution|stable)/);
     }
+  });
+});
+
+describe("Set 8 · health and money cards", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const back = {
+    title: "In an emergency",
+    rows: [
+      { label: "Allergies", value: "Penicillin" },
+      { label: "Conditions", value: "Asthma", hidden: true },
+    ],
+  };
+
+  it("an id card turns with a real button, hides its back from readers, and keeps hidden rows hidden", () => {
+    const out = html(
+      createElement(IdCard, {
+        label: "Health card",
+        brand: "Tether",
+        number: "TT-4821 0093",
+        holder: "Amina Nakato",
+        back,
+        revealLabel: "Show conditions",
+        turnLabels: ["Turn over", "Turn back"],
+      }),
+    );
+    expect(out).toContain('aria-pressed="false"');
+    expect(out).toContain("Turn over");
+    expect(out).toMatch(/aria-hidden="true"[^>]*class="[^"]*rotate-y-180/);
+    expect(out).toContain("Show conditions");
+    expect(out).not.toContain("Asthma");
+    expect(out).toContain("motion-reduce:");
+  });
+
+  it("a receipt is never red and reads label then amount", () => {
+    const out = html(
+      createElement(Receipt, {
+        title: "Receipt",
+        number: "R 0042",
+        lines: [{ label: "Clinic visit", amount: "UGX 20,000" }],
+        total: { label: "Total", amount: "UGX 20,000" },
+        stamp: "Paid",
+      }),
+    );
+    expect(out).toContain('aria-label="Receipt R 0042"');
+    expect(out).toMatch(/Clinic visit<\/dt>.*UGX 20,000<\/dd>/);
+    expect(out).not.toMatch(/pw-(?:critical|caution|emergency)/);
+  });
+
+  it("the current plan says so in words, not only an edge", () => {
+    const out = html(
+      createElement(PlanCard, {
+        name: "Plus Care",
+        material: "plus-care",
+        price: "UGX 25,000",
+        period: "a month",
+        features: ["Reminders for your medicines"],
+        current: true,
+        currentLabel: "Your plan",
+      }),
+    );
+    expect(out).toContain("Your plan");
+    expect(out).toContain("border-pw-accent");
   });
 });

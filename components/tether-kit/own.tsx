@@ -1,6 +1,9 @@
+"use client";
+
 import type { Area } from "./tag";
 import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
+import { useState } from "react";
 import {
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
@@ -14,7 +17,10 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Button } from "./button";
 import { FOCUS, FORCED_EDGE, ICON } from "./core";
+import { CARD_SURFACE } from "./surface";
+import { Tag } from "./tag";
 
 /**
  * Set 8 · Tether's own, first part (owner, 29 Nov 2026): the pieces the patient kit (components/tide/kit.tsx) has
@@ -29,6 +35,12 @@ import { FOCUS, FORCED_EDGE, ICON } from "./core";
  *   an icon on a tint, beside a title or in a list ................ IconMark
  *   a booked visit, as a ticket or a row in a list ................ Ticket (TicketLine on its stub)
  *   where someone is in a few named steps ......................... Steps (list, row, strip)
+ *   the health or membership card in the wallet ................... IdCard
+ *   what was paid .................................................. Receipt
+ *   a membership plan to choose ..................................... PlanCard
+ *   how to pay (Mobile Money or at the hospital) ................... RadioCards (Set 3)
+ *   a refund on its way ............................................. Steps
+ *   "Approve on your phone", then "Paid" .......................... Note with announce
  */
 
 // ─── IconMark ───────────────────────────────────────────────────────────────────────────────────────
@@ -108,6 +120,7 @@ export function Note({
   title,
   icon,
   action,
+  announce,
   children,
   className,
 }: {
@@ -116,12 +129,15 @@ export function Note({
   /** Another Lucide icon element in place of the tone's own. */
   icon?: ReactNode;
   action?: ReactNode;
+  /** Read out when it appears or changes, politely: a payment's "Approve on your phone", then "Paid". */
+  announce?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   const { cls, Icon } = NOTE[tone];
   return (
     <div
+      role={announce ? "status" : undefined}
       className={cn(
         "flex items-start gap-3 rounded-[16px] p-4 text-[0.9375rem] leading-snug",
         "in-data-[density=desk]:gap-2.5 in-data-[density=desk]:rounded-[12px] in-data-[density=desk]:p-3 in-data-[density=desk]:text-sm",
@@ -689,6 +705,413 @@ export function TicketLine({
       <span className="min-w-0 tabular-nums">{children}</span>
       {action}
     </div>
+  );
+}
+
+// ─── IdCard ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** The card's material: navy for the health card; the membership tiers' own. Decoration, never a clinical state. */
+export type CardMaterial = "band" | "basic" | "plus-family" | "plus-care" | "family-care";
+
+const MATERIAL: Record<CardMaterial, string> = {
+  band: "bg-pw-band text-pw-on-band",
+  basic: "bg-pw-tier-basic text-pw-tier-on-basic",
+  "plus-family": "bg-pw-tier-plus-family text-pw-tier-on-tier",
+  "plus-care": "bg-pw-tier-plus-care text-pw-tier-on-tier",
+  "family-care": "bg-pw-tier-family-care text-pw-tier-on-tier",
+};
+
+const MICRO = "block text-[0.6875rem] leading-tight font-semibold tracking-[0.1em] uppercase";
+
+export interface IdCardRow {
+  label: string;
+  value: string;
+  /** Kept off the card until the holder asks (conditions, by default). */
+  hidden?: boolean;
+}
+
+/**
+ * The card in the wallet (Set 8, from `me-health-card.tsx` and `v2-membership.tsx`; one part for the health card
+ * and the membership card). Bank-card sized. The front: the brand, a badge (the tier), a chip, the number large
+ * in mono, the holder's name and one more fact (age). The back, for whoever finds the card or treats the holder:
+ * the medical ID as label and value rows, rows the holder keeps hidden until asked, a line for if found, and a
+ * slot for a QR of a short-lived token (drawn by the caller; never PHI, never a fake). "Turn over" is a real
+ * button under the card; the turn is 400ms on the system's ease, and under reduced motion the faces swap. The
+ * face turned away is hidden from screen readers and the keyboard. Every word comes from the screen.
+ */
+export function IdCard({
+  label,
+  brand,
+  badge,
+  number,
+  numberLabel,
+  holder,
+  holderLabel,
+  aside,
+  material = "band",
+  back,
+  turnLabels,
+  revealLabel,
+  className,
+}: {
+  /** The card's name for screen readers: "Health card". */
+  label: string;
+  /** "Tether" */
+  brand: string;
+  /** The tier, or what the card is: "Plus Care". */
+  badge?: string;
+  /** "TT-4821 0093", or words when there is no number yet ("Given at your first visit"). */
+  number: string;
+  numberLabel?: string;
+  holder: string;
+  holderLabel?: string;
+  /** One more fact at the bottom right: { label: "Age", value: "34" }. */
+  aside?: { label: string; value: string };
+  material?: CardMaterial;
+  back: {
+    title: string;
+    rows: readonly IdCardRow[];
+    /** "If found, please call 0772 000 000." */
+    ifFound?: string;
+    /** A QR of a short-lived token, drawn by the caller. */
+    qr?: ReactNode;
+    qrNote?: string;
+  };
+  /** The button's words: ["Turn over", "Turn back"]. */
+  turnLabels: readonly [string, string];
+  /** The words that show a hidden row: "Show conditions". */
+  revealLabel?: string;
+  className?: string;
+}) {
+  const [turned, setTurned] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const coded = /\d/.test(number);
+  const face =
+    "rounded-pw-card shadow-pw-float [grid-area:1/1] backface-hidden transition-[visibility] delay-200 duration-0 motion-reduce:delay-0";
+  return (
+    <div className={cn("flex w-full flex-col items-center gap-3", className)}>
+      <section aria-label={label} className="w-full max-w-[26rem] perspective-[1100px]">
+        <div
+          className={cn(
+            "ease-expo-out grid aspect-[1.586] grid-cols-[minmax(0,1fr)] transition-transform duration-400 transform-3d motion-reduce:transition-none",
+            turned && "rotate-y-180 motion-reduce:rotate-y-0",
+          )}
+        >
+          {/* Front */}
+          <div
+            aria-hidden={turned}
+            className={cn(
+              face,
+              MATERIAL[material],
+              "relative flex flex-col justify-between overflow-hidden px-5 py-4",
+              turned && "invisible",
+            )}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-[1.25rem] leading-none font-semibold">{brand}</span>
+              {badge ? (
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[0.75rem] font-semibold",
+                    material === "family-care"
+                      ? "text-pw-tier-gold ring-pw-tier-gold ring-1"
+                      : material === "basic"
+                        ? "bg-pw-surface/70"
+                        : "bg-pw-band-glass",
+                  )}
+                >
+                  {badge}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-3">
+              {/* The chip: drawn, not a picture; decoration. */}
+              <span
+                aria-hidden
+                className="flex h-[1.875rem] w-10 shrink-0 flex-col justify-center rounded-[7px] border border-current/30 bg-current/10"
+              >
+                <span className="block h-3.5 w-full border-y border-current/30" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                {numberLabel ? (
+                  <span className={cn(MICRO, "opacity-70")}>{numberLabel}</span>
+                ) : null}
+                <span
+                  className={cn(
+                    coded
+                      ? "font-mono text-[1.25rem] leading-tight font-semibold tracking-[0.13em]"
+                      : "text-[0.9375rem] font-semibold opacity-80",
+                  )}
+                >
+                  {number}
+                </span>
+              </span>
+            </div>
+            <div className="flex items-end justify-between gap-3">
+              <span className="min-w-0">
+                {holderLabel ? (
+                  <span className={cn(MICRO, "opacity-70")}>{holderLabel}</span>
+                ) : null}
+                <span className="block text-[0.9375rem] leading-snug font-bold tracking-[0.03em] uppercase">
+                  {holder}
+                </span>
+              </span>
+              {aside ? (
+                <span className="shrink-0 text-right">
+                  <span className={cn(MICRO, "opacity-70")}>{aside.label}</span>
+                  <span className="block text-[0.9375rem] font-semibold">{aside.value}</span>
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Back */}
+          <div
+            aria-hidden={!turned}
+            className={cn(
+              face,
+              "bg-pw-surface text-pw-ink flex rotate-y-180 gap-4 overflow-hidden border border-transparent p-4 motion-reduce:rotate-y-0",
+              !turned && "invisible",
+            )}
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className={cn(MICRO, "text-pw-accent-text")}>{back.title}</span>
+              <dl className="m-0 flex flex-col gap-1">
+                {back.rows.map((r) =>
+                  r.hidden && !revealed ? (
+                    revealLabel ? (
+                      <div key={r.label}>
+                        <button
+                          type="button"
+                          onClick={() => setRevealed(true)}
+                          className={cn(
+                            "text-pw-accent-text -my-1 min-h-9 cursor-pointer rounded-[6px] text-[0.8125rem] font-semibold underline underline-offset-2",
+                            FOCUS,
+                          )}
+                        >
+                          {revealLabel}
+                        </button>
+                      </div>
+                    ) : null
+                  ) : (
+                    <div
+                      key={r.label}
+                      className="flex min-w-0 justify-between gap-3 text-[0.8125rem] leading-snug"
+                    >
+                      <dt className="text-pw-ink-3 shrink-0">{r.label}</dt>
+                      <dd className="m-0 min-w-0 text-right font-semibold">{r.value}</dd>
+                    </div>
+                  ),
+                )}
+              </dl>
+              {back.ifFound ? (
+                <p className="m-0 mt-auto text-[0.75rem] leading-snug font-semibold">
+                  {back.ifFound}
+                </p>
+              ) : null}
+            </div>
+            {back.qr ? (
+              <div className="flex w-24 shrink-0 flex-col items-center gap-1">
+                {back.qr}
+                {back.qrNote ? (
+                  <span className="text-pw-ink-3 text-center text-[0.6875rem] leading-tight">
+                    {back.qrNote}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+      <Button tone="soft" size="m" aria-pressed={turned} onClick={() => setTurned((t) => !t)}>
+        {turned ? turnLabels[1] : turnLabels[0]}
+      </Button>
+    </div>
+  );
+}
+
+// ─── Receipt ────────────────────────────────────────────────────────────────────────────────────────
+
+// The receipt's torn bottom edge: a zigzag cut with a mask, so the page shows through.
+const TORN = {
+  WebkitMaskImage:
+    "linear-gradient(black, black), conic-gradient(from -45deg at 50% 100%, transparent, black 1deg 89deg, transparent 90deg)",
+  WebkitMaskSize: "100% calc(100% - 7px), 14px 100%",
+  WebkitMaskPosition: "top, bottom",
+  WebkitMaskRepeat: "no-repeat, repeat-x",
+  maskImage:
+    "linear-gradient(black, black), conic-gradient(from -45deg at 50% 100%, transparent, black 1deg 89deg, transparent 90deg)",
+  maskSize: "100% calc(100% - 7px), 14px 100%",
+  maskPosition: "top, bottom",
+  maskRepeat: "no-repeat, repeat-x",
+} as const;
+
+/**
+ * A receipt (Set 8, from `v2-pay.tsx`): paper with a torn bottom edge. The title and the receipt number in mono,
+ * where and when, each line with a dotted leader to its amount, the total under a double rule, an optional stamp
+ * ("Paid") and the small print (method, reference, who paid for whom). Amounts arrive formatted ("UGX 20,000",
+ * `feeText` in patient-core). Never red (MR5). A confidential clinic's line already reads "Clinic visit" (MR7).
+ */
+export function Receipt({
+  title,
+  number,
+  where,
+  lines,
+  total,
+  stamp,
+  smallPrint,
+  className,
+}: {
+  title: string;
+  /** "R 0042" */
+  number?: string;
+  /** "Mulago Hospital · 2 Dec 2026, 08:31" */
+  where?: string;
+  lines: readonly { label: string; amount: string }[];
+  total: { label: string; amount: string };
+  stamp?: string;
+  smallPrint?: readonly string[];
+  className?: string;
+}) {
+  return (
+    <div className={cn("w-full max-w-[24rem] min-w-0", PAPER_SHADOW, className)}>
+      <section
+        aria-label={number ? `${title} ${number}` : title}
+        style={TORN}
+        className="bg-pw-ticket-stub text-pw-ticket-on-stub relative flex flex-col gap-4 rounded-t-[14px] px-5 pt-5 pb-8"
+      >
+        <header className="flex items-baseline justify-between gap-3">
+          <h3 className="m-0 text-[1.0625rem] font-semibold">{title}</h3>
+          {number ? (
+            <span className="font-mono text-[0.875rem] font-semibold tracking-[0.06em]">
+              {number}
+            </span>
+          ) : null}
+        </header>
+        {where ? (
+          <p className="text-pw-ticket-on-stub/70 -mt-2 mb-0 text-[0.8125rem]">{where}</p>
+        ) : null}
+        <dl className="m-0 flex flex-col gap-2 text-[0.9375rem]">
+          {lines.map((l) => (
+            <div key={l.label} className="flex items-baseline gap-2">
+              <dt className="min-w-0">{l.label}</dt>
+              <span
+                aria-hidden
+                className="border-pw-ticket-tear min-w-4 flex-1 border-b-2 border-dotted"
+              />
+              <dd className="m-0 shrink-0 tabular-nums">{l.amount}</dd>
+            </div>
+          ))}
+          <div className="border-pw-ticket-on-stub/80 mt-1 flex items-baseline justify-between gap-3 border-t-[3px] border-double pt-2 font-semibold">
+            <dt>{total.label}</dt>
+            <dd className="m-0 text-[1.125rem] tabular-nums">{total.amount}</dd>
+          </div>
+        </dl>
+        {smallPrint?.length ? (
+          <div className="text-pw-ticket-on-stub/70 flex flex-col gap-0.5 text-[0.75rem]">
+            {smallPrint.map((t) => (
+              <p key={t} className="m-0">
+                {t}
+              </p>
+            ))}
+          </div>
+        ) : null}
+        {stamp ? (
+          <span className="border-pw-accent-text text-pw-accent-text absolute top-16 right-5 rotate-[-8deg] rounded-[6px] border-2 px-2.5 py-0.5 text-[0.8125rem] font-bold tracking-[0.14em] uppercase opacity-80">
+            {stamp}
+          </span>
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
+// ─── PlanCard ───────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * One plan to choose (Set 8, from `TierCard` in `v2-membership.tsx`): a small card in the plan's material, its
+ * name, the price large with its period, a second price line (yearly), what it gives with ticks, the small print
+ * ("Plus never moves you ahead in line") and one action. The current plan is edged in the accent and says so in
+ * words. Prices arrive formatted from the server's approved rows, never bundled.
+ */
+export function PlanCard({
+  name,
+  material,
+  price,
+  period,
+  priceNote,
+  features,
+  smallPrint,
+  action,
+  current,
+  currentLabel,
+  className,
+}: {
+  name: string;
+  material: CardMaterial;
+  /** "UGX 25,000" */
+  price: string;
+  /** "a month" */
+  period: string;
+  /** "Yearly: UGX 250,000 · A year for the price of 10 months" */
+  priceNote?: string;
+  features: readonly string[];
+  smallPrint?: string;
+  action?: ReactNode;
+  current?: boolean;
+  /** "Your plan" */
+  currentLabel?: string;
+  className?: string;
+}) {
+  return (
+    <section
+      aria-label={name}
+      className={cn(
+        CARD_SURFACE,
+        "shadow-pw-card flex flex-col gap-4 border-2 border-transparent",
+        current && "border-pw-accent",
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span
+          aria-hidden
+          className={cn("flex h-8 w-[3.2rem] items-end rounded-[6px] p-1", MATERIAL[material])}
+        >
+          <span className="block h-1.5 w-5 rounded-full bg-current/40" />
+        </span>
+        {current && currentLabel ? <Tag tone="accent">{currentLabel}</Tag> : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-pw-ink m-0 text-[1.0625rem] font-semibold">{name}</h3>
+        <p className="m-0 flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
+          <span className="text-pw-ink text-[1.75rem] leading-tight font-semibold tracking-[-0.01em]">
+            {price}
+          </span>
+          <span className="text-pw-ink-3 text-[0.875rem]">{period}</span>
+        </p>
+        {priceNote ? (
+          <p className="text-pw-ink-3 m-0 text-[0.8125rem] tabular-nums">{priceNote}</p>
+        ) : null}
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {features.map((f) => (
+          <li
+            key={f}
+            className="text-pw-ink-2 flex items-start gap-2.5 text-[0.9375rem] leading-snug"
+          >
+            <CheckIcon
+              {...ICON}
+              strokeWidth={2.4}
+              className="text-pw-accent-text mt-0.5 size-4 shrink-0"
+            />
+            {f}
+          </li>
+        ))}
+      </ul>
+      {smallPrint ? <p className="text-pw-ink-3 m-0 text-[0.8125rem]">{smallPrint}</p> : null}
+      {action ? <div className="mt-auto flex flex-col">{action}</div> : null}
+    </section>
   );
 }
 
