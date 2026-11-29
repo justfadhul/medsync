@@ -638,7 +638,7 @@ function TicketCompact(p: TicketProps) {
           </span>
         </div>
         <div aria-hidden style={PERF(false)} className="bg-pw-ticket-stub w-4 shrink-0" />
-        <div className="bg-pw-ticket-stub text-pw-ticket-on-stub flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-3 pr-2">
+        <div className="bg-pw-ticket-stub text-pw-ticket-on-stub flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-3 pr-3 pl-3">
           <span className="text-[1rem] leading-snug font-semibold">
             {first ? first.value : p.hospitalName}
           </span>
