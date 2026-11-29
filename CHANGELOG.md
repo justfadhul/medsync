@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added — Tide on libraries: Sonner, NumberFlow, Base UI Select, Tabs and Drawer — 19 Nov 2026
+
+The brief to stop hand-building components ([ADR 0525](docs/adr/0525-tide-on-libraries.md), rulebook `docs/tide-upgrade/TIDE.md`, audit and clickable prototype in `docs/tide-upgrade/`).
+
+- Toasts: one Sonner toaster in `app/layout.tsx`, skinned to Tide (`components/ui/sonner.tsx`). The Tide `Toast` and `LandingToast` keep their props and now stack, pause on hover and swipe away. The resus desk keeps its own.
+- New Base UI parts, skinned by tokens: `components/ui/select.tsx`, `tabs.tsx` (lagoon segment under Tide), `drawer.tsx` (phone width only, never the emergency sheet). `app/tide-libraries.css` maps Tide onto the library variables.
+- `StatCard` counts roll to their new value through `components/ui/count.tsx` (NumberFlow). Counts only: never doses, vitals, lab values or prices.
+- The ⌘K bar takes the Tide sheet radius and says when you are offline.
+- Not added, by ruling: Vaul and cmdk. Guards in `tests/design/tide-libraries.test.ts` (native selects ≤ 114 files, hand-rolled tablists ≤ 19, Count allow-list, one toaster).
+- Fixture `/styleguide/tide-libraries` (with `MEDSYNC_FIXTURES=1`).
+
 ### Changed — Patient app v2 is the phone's default; shell, Home and Tether brand — 18 Nov 2026
 
 The owner chose "v2 by default, old as fallback" for the phone ([ADR 0524](docs/adr/0524-patient-app-v2-is-the-phone-default.md)); the cutover had been planned for after the 5-day pilot. The `appV2Mobile` switch is removed. Nothing reaches patients until a new phone build is released. Seen in a browser at phone width on fixtures, not on a device. The v2 wording is still draft, not signed by the CSO.

@@ -3,10 +3,10 @@
 import type { Domain } from "@/lib/design/domains";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, WifiOffIcon } from "lucide-react";
 
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,11 @@ export function CommandBar({
   const [query, setQuery] = useState("");
   const [entities, setEntities] = useState<ReadonlyArray<CommandEntry> | null>(null);
   const inputId = useId();
+  const online = useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
+  );
   const titleId = useId();
 
   useEffect(() => {
@@ -142,6 +147,7 @@ export function CommandBar({
             )}
           />
           <DialogPrimitive.Popup
+            data-slot="command-bar"
             aria-labelledby={titleId}
             className={cn(
               "bg-popover text-popover-foreground shadow-popover fixed top-[15svh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-xl outline-none",
@@ -174,6 +180,17 @@ export function CommandBar({
                   Esc
                 </Kbd>
               </div>
+
+              {online ? null : (
+                <p
+                  role="status"
+                  className="bg-muted text-muted-foreground text-body-s mx-1.5 mt-1.5 flex items-start gap-2 rounded-md px-3 py-2.5"
+                >
+                  <WifiOffIcon className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  You&rsquo;re offline. Places still open; finding a patient or a record needs a
+                  connection.
+                </p>
+              )}
 
               <ComboboxPrimitive.List className="max-h-[60svh] overflow-y-auto p-1.5">
                 <ComboboxPrimitive.Empty className="text-muted-foreground text-body-s px-3 py-8 text-center empty:hidden">
@@ -251,4 +268,14 @@ export function CommandBar({
       </DialogPrimitive.Root>
     </>
   );
+}
+
+/** Offline is grey and says what still works (DESIGN-medsync screen rule 8, ADR 0525). */
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
 }

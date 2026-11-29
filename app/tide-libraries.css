@@ -1,0 +1,34 @@
+/* ─── MedSync Tide → library variables (ADR 0525, docs/tide-upgrade/TIDE.md) ─────────────────────────────────
+   The one place where Tide meets the libraries. The shadcn variables (--primary, --muted, --radius-*, …) are
+   already re-pinned to Tide on `:root:has([data-ds="tide"])` in globals.css (ADR 0361); this file maps what the
+   libraries added on top: the segment fill for Base UI Tabs, Sonner's toaster and NumberFlow's digits.
+   Outside Tide every value falls back to the current system, so Chroma surfaces do not change. */
+
+:root {
+  /* Segmented tabs (components/ui/tabs.tsx): the selected segment. */
+  --seg-fill: var(--primary);
+  --seg-on: var(--primary-foreground);
+}
+
+/* Lagoon acts (Law 6): under Tide the selected segment is lagoon with navy text. */
+:root:has([data-ds="tide"]) {
+  --seg-fill: var(--tide-lagoon);
+  --seg-on: var(--tide-on-lagoon);
+}
+
+/* The ⌘K bar (components/medsync/command-bar.tsx) is a sheet under Tide: 28px, the float shadow. */
+:root:has([data-ds="tide"]) [data-slot="command-bar"] {
+  border-radius: 28px;
+  box-shadow: var(--tide-shadow-float);
+}
+
+/* Sonner (components/ui/sonner.tsx): Sonner keeps its own z-index (above every scrim, so an Undo is never hidden). */
+[data-sonner-toaster] {
+  --width: min(420px, calc(100vw - 32px));
+  font-family: var(--font-sans);
+}
+
+/* NumberFlow (components/ui/count.tsx): tabular digits so a rolling count does not shift its neighbours. */
+number-flow-react {
+  font-variant-numeric: tabular-nums;
+}

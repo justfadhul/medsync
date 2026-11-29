@@ -74,6 +74,10 @@ Every surface that supported dark ships Tide Navy (`tokens.json` dark column). L
 
 Lucide, outline, 1.75px stroke. Every icon carries its word.
 
+## Libraries (ADR 0525)
+
+Behaviour comes from libraries, the look from Tide: Base UI for every primitive (select, tabs, drawer, dialog, menus), Sonner for toasts, NumberFlow for aggregate counts only. Which library for which job, and how to add a component in Tide: `docs/tide-upgrade/TIDE.md`.
+
 ## Retired
 
 MedSync Chroma's place hues, Bricolage Grotesque and Geist sans are retired. They stay in `app/globals.css` until the Step 10 deletion, for surfaces not yet switched on.

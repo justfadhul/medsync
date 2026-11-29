@@ -2,6 +2,7 @@ import type { Domain } from "@/lib/design/domains";
 import type { ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
 
+import { Count } from "@/components/ui/count";
 import { DOMAIN_HUE, HUE } from "@/lib/design/domains";
 import { cn } from "@/lib/utils";
 import { DomainTile } from "./domain-tile";
@@ -84,7 +85,10 @@ function StatBody({
           <ChevronRightIcon className="text-muted-foreground ml-auto size-4 shrink-0" aria-hidden />
         ) : null}
       </span>
-      <span className="text-foreground text-stat font-mono tabular-nums">{value}</span>
+      <span className="text-foreground text-stat font-mono tabular-nums">
+        {/* ADR 0525: a numeric count rolls to its new value; a ratio or a dash stays text. */}
+        {typeof value === "number" ? <Count value={value} /> : value}
+      </span>
       {share !== undefined ? (
         <span aria-hidden className="bg-ink-100 flex h-1.5 overflow-hidden rounded-full">
           <i

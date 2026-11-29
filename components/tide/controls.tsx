@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { MinusIcon, PlusIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { ICON } from "./kit";
@@ -202,13 +203,17 @@ export function NumberField({
   );
 }
 
-/** A 4 s toast with an optional Undo (§5.4). Grey, never red, amber or green (L4). */
+/**
+ * A 4 s toast with an optional Undo (§5.4). Grey, never red, amber or green (L4). Same props as before; it now
+ * hands the message to Sonner's one toaster (components/ui/sonner.tsx, ADR 0525), which stacks, pauses on hover
+ * and focus, and swipes away. `onClose` runs when the toast leaves by itself or is dismissed, not when the
+ * caller replaces or unmounts it. `className` is kept for callers and no longer used.
+ */
 export function Toast({
   message,
   onUndo,
   onClose,
   ms = 4000,
-  className,
 }: {
   message: string;
   onUndo?: () => void;
@@ -218,30 +223,25 @@ export function Toast({
   className?: string;
 }) {
   const close = useEffectEvent(onClose);
+  const undo = useEffectEvent(() => onUndo?.());
+  const withUndo = !!onUndo;
   useEffect(() => {
-    const t = setTimeout(() => close(), ms);
-    return () => clearTimeout(t);
-  }, [message, ms]);
-  return (
-    <div
-      role="status"
-      className={cn(
-        "bg-pw-band text-pw-on-band shadow-pw-float fixed inset-x-4 bottom-[112px] z-40 mx-auto flex max-w-md items-center gap-3 rounded-full px-5 py-3 text-[15px] font-semibold min-[761px]:bottom-8",
-        className,
-      )}
-    >
-      <span className="flex-1">{message}</span>
-      {onUndo ? (
-        <button
-          type="button"
-          onClick={onUndo}
-          className={cn("text-pw-on-band-accent min-h-11 px-2", FOCUS)}
-        >
-          Undo
-        </button>
-      ) : null}
-    </div>
-  );
+    let live = true;
+    const done = () => {
+      if (live) close();
+    };
+    const id = toast(message, {
+      duration: ms,
+      action: withUndo ? { label: "Undo", onClick: () => undo() } : undefined,
+      onAutoClose: done,
+      onDismiss: done,
+    });
+    return () => {
+      live = false;
+      toast.dismiss(id);
+    };
+  }, [message, ms, withUndo]);
+  return null;
 }
 
 export interface DialogProps {

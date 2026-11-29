@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./tide-libraries.css";
 
 /* ──────────────────────────────────────────────────────────────────────────
    MedSync Chroma tokens (ADR 0162) — see DESIGN-medsync.md, the authoritative

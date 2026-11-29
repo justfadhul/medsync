@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree, Geist, Geist_Mono } from "next/font/google";
 
 import { EmergencyPill } from "@/components/emergency/emergency-pill";
+import { Toaster } from "@/components/ui/sonner";
 import { OPEN_GRAPH, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site-config";
 import { Providers, ScrubbedAnalytics } from "./providers";
 
@@ -114,6 +115,8 @@ export default function RootLayout({
       <body className="bg-background text-foreground flex min-h-full flex-col font-sans">
         <Providers>
           {children}
+          {/* ADR 0525: the one toaster (Sonner, Tide skin). The resus desk keeps its own queue. */}
+          <Toaster />
           {/* ADR 0098 ruling 7 (Law 5): the Emergency pill on every route,
               signed in or out, staff workspaces included. It hides itself
               on /emergency/** and on / and /about, whose header carries
