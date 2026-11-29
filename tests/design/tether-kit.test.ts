@@ -1241,6 +1241,26 @@ describe("Set 8 · PatientBand", () => {
     expect(out).toContain("TT-1190 4471");
   });
 
+  it("shows the date of birth with age, the family name in capitals, and +N more in the strip", () => {
+    const out = html(
+      createElement(PatientBand, {
+        ...base,
+        name: { family: "Ssemanda", given: "Joseph" },
+        born: { label: "Born", date: "14-Mar-1960", age: "66y" },
+        allergy: {
+          label: "Allergies",
+          items: [{ text: "Penicillin" }, { text: "Sulfonamides" }, { text: "Ibuprofen" }],
+        },
+        moreLabel: (n: number) => `+${n} more`,
+        variant: "strip",
+      }),
+    );
+    expect(out).toContain("Born 14-Mar-1960 (66y)");
+    expect(out).toMatch(/<span class="uppercase">Ssemanda<\/span>, Joseph/);
+    expect(out).toContain("+1 more");
+    expect(out).not.toContain("Ibuprofen");
+  });
+
   it("allergies and weight are always shown, in words with their icon, in every variant", () => {
     for (const variant of ["bar", "band", "strip"] as const) {
       const out = html(createElement(PatientBand, { ...base, variant }));

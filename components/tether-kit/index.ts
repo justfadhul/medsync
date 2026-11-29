@@ -106,6 +106,7 @@ export {
   PlanCard,
   PatientBand,
   type PatientBandProps,
+  type PatientName,
   type CardMaterial,
   type IdCardRow,
   type TicketProps,
