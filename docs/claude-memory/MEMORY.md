@@ -1,3 +1,4 @@
+- [Tablet handoff 29 Nov](tablet-handoff-2026-11-29.md) — START HERE for work since 17 Nov: Mac main chat + nested sessions packed for tablet cloud sessions; all merged except PR #337, claude/clinic-line-doctor, tide-ui-libraries (WIP, ADR 0525 clash); migrations 0305–0320 applied? ask owner; settled decisions; relaunch briefs
 - [Booking app build state](booking-app-build-state.md) — ADR 0098 built 2026-09-22; ADR 0100 home deployed to prod; ADR 0101 arrival routing deployed to prod 2026-09-23 (uncommitted; review findings pending); a plum session shares the tree; read `docs/booking-app-handoff.md` §0 first
 - [Mobile toolchain](medsync-mobile-toolchain.md) — check `mobile/` from inside; regen typed routes; zero-import slot engine
 - [Owner rules](medsync-owner-rules.md) — .env.example untouchable; owner applies migrations/deploys; no fabricated data; ADR 0085/0086 reversals stand
