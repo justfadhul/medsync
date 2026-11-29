@@ -48,16 +48,20 @@ import {
   Select,
   Skeleton,
   slotLabel,
+  spokenCode,
   StatCard,
   StatLine,
   StatStrip,
   StatusTag,
+  Steps,
   Switch,
   Table,
   Tabs,
   Tag,
   Textarea,
   TextLink,
+  Ticket,
+  TicketLine,
   TileGrid,
   timesBetween,
   TimeSlots,
@@ -1091,5 +1095,59 @@ describe("Set 8 · Tether's own: the patient kit's missing pieces", () => {
     );
     const data = readFileSync("components/tether-kit/data.tsx", "utf8");
     expect(data).toContain("<IconMark");
+  });
+});
+
+describe("Set 8 · Ticket and Steps", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const base = {
+    label: "Tether visit ticket, Tuesday 2 December",
+    hospitalName: "Mulago Hospital",
+    day: "2",
+    dayLine: "Tuesday · December",
+    window: "08:00 to 10:00",
+    details: [{ label: "Clinic", value: "Antenatal" }],
+    code: "K7M 42Q",
+  };
+
+  it("the code is spoken a character at a time, in its groups", () => {
+    expect(spokenCode("K7M 42Q")).toBe("K, 7, M. 4, 2, Q");
+    const out = html(createElement(Ticket, base));
+    expect(out).toContain('aria-label="K, 7, M. 4, 2, Q"');
+    expect(out).toContain('aria-label="Tether visit ticket, Tuesday 2 December"');
+  });
+
+  it("the ticket follows its room, its tear is decoration, and payment is never red", () => {
+    const out = html(
+      createElement(Ticket, base, createElement(TicketLine, null, "UGX 20,000 to pay")),
+    );
+    expect(out).toContain("@[38rem]/ticket:flex-row");
+    expect(out).toMatch(/aria-hidden="true"[^>]*mask-image|mask-image[^>]*/);
+    expect(out).not.toMatch(/pw-(?:critical|caution|emergency)/);
+  });
+
+  it("a visit with no code shows a dash and says nothing it cannot", () => {
+    const out = html(createElement(Ticket, { ...base, code: null, compact: true }));
+    expect(out).toContain("—");
+    expect(out).not.toContain('aria-label="K');
+  });
+
+  it("steps are an ordered list with the current step marked, and done steps say so", () => {
+    const steps = [{ label: "Booked" }, { label: "Here" }, { label: "With the doctor" }];
+    for (const variant of ["list", "row", "strip"] as const) {
+      const out = html(
+        createElement(Steps, {
+          steps,
+          current: 1,
+          currentLabel: "Waiting for the nurse",
+          variant,
+          label: "Where you are",
+        }),
+      );
+      expect(out, variant).toContain('aria-label="Where you are"');
+      expect(out, variant).toMatch(/aria-current="step"(?:(?!<\/li>)[\s\S])*Waiting for the nurse/);
+      expect(out, variant).toContain(", done");
+      expect(out, variant).not.toMatch(/pw-(?:critical|caution|stable)/);
+    }
   });
 });

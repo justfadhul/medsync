@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import {
   ChartNoAxesColumnIcon,
+  CheckIcon,
   CloudOffIcon,
   InboxIcon,
   InfoIcon,
@@ -25,6 +26,8 @@ import { FOCUS, FORCED_EDGE, ICON } from "./core";
  *   a section's title, with an action at its right ................ SectionHead
  *   a link inside a sentence ...................................... TextLink (a link that looks like a button: ButtonLink)
  *   an icon on a tint, beside a title or in a list ................ IconMark
+ *   a booked visit, as a ticket or a row in a list ................ Ticket (TicketLine on its stub)
+ *   where someone is in a few named steps ......................... Steps (list, row, strip)
  */
 
 // ─── IconMark ───────────────────────────────────────────────────────────────────────────────────────
@@ -366,5 +369,384 @@ export function TextLink({
       {children}
       {external && externalLabel ? <span className="sr-only"> ({externalLabel})</span> : null}
     </Link>
+  );
+}
+
+// ─── Ticket ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** "K7M 42Q" read as "K, 7, M. 4, 2, Q.": a code is spoken a character at a time, in its groups. */
+export function spokenCode(code: string): string {
+  return code
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((g) => g.split("").join(", "))
+    .join(". ");
+}
+
+// The tear's two half-circle cut-outs are real holes (a mask), so the page shows through them in either theme.
+const TEAR_ACROSS = {
+  WebkitMaskImage:
+    "radial-gradient(circle 12px at 0 50%, transparent 11.5px, black 12px), radial-gradient(circle 12px at 100% 50%, transparent 11.5px, black 12px)",
+  WebkitMaskComposite: "source-in",
+  maskImage:
+    "radial-gradient(circle 12px at 0 50%, transparent 11.5px, black 12px), radial-gradient(circle 12px at 100% 50%, transparent 11.5px, black 12px)",
+  maskComposite: "intersect",
+} as const;
+const TEAR_DOWN = {
+  WebkitMaskImage:
+    "radial-gradient(circle 12px at 50% 0, transparent 11.5px, black 12px), radial-gradient(circle 12px at 50% 100%, transparent 11.5px, black 12px)",
+  WebkitMaskComposite: "source-in",
+  maskImage:
+    "radial-gradient(circle 12px at 50% 0, transparent 11.5px, black 12px), radial-gradient(circle 12px at 50% 100%, transparent 11.5px, black 12px)",
+  maskComposite: "intersect",
+} as const;
+
+export interface TicketProps {
+  /** The ticket's name for screen readers: "Visit ticket, Monday 20 November". */
+  label: string;
+  hospitalName: string;
+  /** "MH": shown in a square at the top left. */
+  hospitalInitials?: string;
+  /** The small line under the hospital: "Kampala · Visit ticket". */
+  kicker?: string;
+  /** "20" */
+  day: string;
+  /** "Monday · November" */
+  dayLine: string;
+  /** "08:00 to 10:00" for a clinic day, "10:40" for a doctor's time. */
+  window: string;
+  /** "Seen in turn" or "Come 15 minutes early": never a position, a count ahead or a wait (MR4). */
+  note?: string;
+  /** A word on the navy half, such as "Paid". Payment is never red (MR5). */
+  badge?: string;
+  /** Clinic, room, patient, block: label and value pairs on the stub. */
+  details: readonly { label: string; value: string }[];
+  /** The desk code, grouped ("K7M 42Q"); null when the visit has none. */
+  code: string | null;
+  /** Under the code: "Show this code at the desk". */
+  codeHint?: string;
+  /** On the stub above the code: the payment line (TicketLine). */
+  children?: ReactNode;
+  /** One row for a list of visits: the day, the clinic and window, the code. */
+  compact?: boolean;
+  /** "MON": the compact ticket's weekday over the day. */
+  weekday?: string;
+  className?: string;
+}
+
+/**
+ * The visit ticket (Set 8, from `v2-ticket.tsx`, `visits-ticket.tsx` and the landing and phone tickets, one design
+ * as ADR 0490 asked): a navy half with the hospital, the day large in ticket pink, the window and its note; a tear
+ * with two real cut-outs; and a light stub with the details, the payment line and the code the desk reads. It
+ * lies sideways when the ticket has 38rem of room and stands up below that (a container query, not the screen).
+ * The stub stays light in both themes, like paper. The code is spoken a character at a time. Data comes from
+ * `ticketView` in packages/patient-core; every word from the screen's copy.
+ */
+export function Ticket(p: TicketProps) {
+  if (p.compact) return <TicketCompact {...p} />;
+  const code = p.code ?? "—";
+  return (
+    <div
+      className={cn(
+        "@container/ticket grid w-full min-w-0 grid-cols-[minmax(0,48rem)]",
+        p.className,
+      )}
+    >
+      <article
+        aria-label={p.label}
+        className="rounded-pw-card shadow-pw-card flex min-w-0 flex-col overflow-hidden @[38rem]/ticket:flex-row"
+      >
+        <div className="bg-pw-ticket-navy text-pw-ticket-on-navy flex min-w-0 flex-1 flex-col gap-4 p-5">
+          <div className="flex items-start gap-3">
+            {p.hospitalInitials ? (
+              <span
+                aria-hidden
+                className="bg-pw-band-glass grid size-10 shrink-0 place-items-center rounded-[12px] text-[0.8125rem] font-bold"
+              >
+                {p.hospitalInitials}
+              </span>
+            ) : null}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p className="m-0 text-[0.9375rem] leading-snug font-semibold">{p.hospitalName}</p>
+              {p.kicker ? <p className="text-pw-on-band-2 m-0 text-[0.75rem]">{p.kicker}</p> : null}
+            </div>
+            {p.badge ? (
+              <span className="bg-pw-band-glass shrink-0 rounded-full px-2.5 py-1 text-[0.75rem] font-semibold">
+                {p.badge}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+            <span className="text-pw-ticket-day text-[4rem] leading-none font-semibold tabular-nums">
+              {p.day}
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5 pb-1.5">
+              <span className="text-[0.9375rem] font-semibold">{p.dayLine}</span>
+              <span className="text-[0.875rem] tabular-nums">{p.window}</span>
+              {p.note ? <span className="text-pw-on-band-2 text-[0.75rem]">{p.note}</span> : null}
+            </div>
+          </div>
+        </div>
+
+        {/* The tear: across the ticket when it stands up, down it when it lies sideways. */}
+        <div
+          aria-hidden
+          style={TEAR_ACROSS}
+          className="bg-pw-ticket-stub relative h-6 w-full shrink-0 @[38rem]/ticket:hidden"
+        >
+          <span className="border-pw-ticket-tear absolute inset-x-4 top-1/2 border-t-[1.5px] border-dashed" />
+        </div>
+        <div
+          aria-hidden
+          style={TEAR_DOWN}
+          className="bg-pw-ticket-stub relative hidden w-6 shrink-0 @[38rem]/ticket:block"
+        >
+          <span className="border-pw-ticket-tear absolute inset-y-4 left-1/2 border-l-[1.5px] border-dashed" />
+        </div>
+
+        <div className="bg-pw-ticket-stub text-pw-ticket-on-stub flex min-w-0 flex-col gap-3 px-5 pt-1 pb-5 @[38rem]/ticket:w-[18rem] @[38rem]/ticket:pt-5 @[38rem]/ticket:pl-1">
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2.5">
+            {p.details.map((d) => (
+              <div key={d.label} className="flex min-w-0 flex-col">
+                <dt className="text-pw-ticket-on-stub/70 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase">
+                  {d.label}
+                </dt>
+                <dd className="m-0 text-[0.875rem] leading-snug font-semibold">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {p.children}
+          <div className="border-pw-ticket-tear flex flex-col gap-1 border-t border-dashed pt-3">
+            <span
+              aria-label={p.code ? spokenCode(p.code) : undefined}
+              className="font-mono text-[1.625rem] leading-tight font-semibold tracking-[0.18em] tabular-nums"
+            >
+              {code}
+            </span>
+            {p.codeHint ? (
+              <span className="text-pw-ticket-on-stub/70 text-[0.75rem]">{p.codeHint}</span>
+            ) : null}
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}
+
+/** The compact ticket: one row per visit in a list, the day in its navy block, the code at the right. */
+function TicketCompact(p: TicketProps) {
+  const first = p.details[0];
+  return (
+    <article
+      aria-label={p.label}
+      className={cn(
+        "bg-pw-surface rounded-pw-card shadow-pw-card flex min-w-0 items-stretch gap-0 overflow-hidden",
+        FORCED_EDGE,
+        p.className,
+      )}
+    >
+      <div className="bg-pw-ticket-navy text-pw-ticket-on-navy flex w-[4.5rem] shrink-0 flex-col items-center justify-center gap-0.5 py-3">
+        {p.weekday ? (
+          <span className="text-pw-on-band-2 text-[0.6875rem] font-semibold tracking-[0.08em]">
+            {p.weekday}
+          </span>
+        ) : null}
+        <span className="text-pw-ticket-day text-[1.75rem] leading-none font-semibold tabular-nums">
+          {p.day}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-4 py-3">
+        <span className="text-pw-ink text-[1rem] leading-snug font-semibold">
+          {first ? first.value : p.hospitalName}
+        </span>
+        <span className="text-pw-ink-2 text-[0.875rem] tabular-nums">
+          {p.window}
+          {p.note ? ` · ${p.note}` : ""}
+        </span>
+        {p.badge ? (
+          <span className="text-pw-accent-text text-[0.8125rem] font-semibold">{p.badge}</span>
+        ) : null}
+      </div>
+      <div className="border-pw-line flex shrink-0 flex-col items-end justify-center border-l border-dashed px-4 py-3">
+        <span
+          aria-label={p.code ? spokenCode(p.code) : undefined}
+          className="text-pw-ink font-mono text-[0.9375rem] font-semibold tracking-[0.12em]"
+        >
+          {p.code ?? "—"}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * A line on the ticket's stub: the payment ("UGX 20,000 to pay" with Pay now, "Paid by MTN MoMo, R 0042"). It
+ * takes the stub's own ink, so it reads the same in both themes. Payment is never red (MR5).
+ */
+export function TicketLine({
+  children,
+  action,
+  className,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "ring-pw-ticket-tear text-pw-ticket-on-stub flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[12px] px-3 py-2 text-[0.8125rem] font-semibold ring-1 ring-inset",
+        className,
+      )}
+    >
+      <span className="min-w-0 tabular-nums">{children}</span>
+      {action}
+    </div>
+  );
+}
+
+// ─── Steps ──────────────────────────────────────────────────────────────────────────────────────────
+
+export interface Step {
+  label: string;
+  /** When the step happened: "08:12". */
+  time?: string | null;
+}
+
+/**
+ * Where someone is in a few named steps (Set 8, the plan's StageBar, from `v2-stages.tsx`; the same part serves
+ * the lab's and pharmacy's step bars). Done steps are ticked in the accent, the current one is the ink and bold,
+ * the rest wait in grey; the current step's own words (`currentLabel`, "Waiting for the doctor") can be more
+ * exact than its name. In words only: never a position in a queue, a count ahead or a wait (MR4).
+ *
+ *   list ... down the page, with the time each step happened (the visit screen)
+ *   row .... across, labels under each mark; turns into a list under 36rem of room
+ *   strip .. a thin bar of segments and the current words (a card on Home)
+ */
+export function Steps({
+  steps,
+  current,
+  currentLabel,
+  variant = "list",
+  label,
+  className,
+}: {
+  steps: readonly Step[];
+  /** The index of the step the person is on. */
+  current: number;
+  currentLabel?: string;
+  variant?: "list" | "row" | "strip";
+  /** The list's name for screen readers: "Where you are". */
+  label: string;
+  className?: string;
+}) {
+  const words = (i: number) => (i === current && currentLabel ? currentLabel : steps[i]!.label);
+  if (variant === "strip") {
+    return (
+      <div className={cn("flex min-w-0 flex-col gap-2", className)}>
+        <div aria-hidden className="flex gap-1.5">
+          {steps.map((s, i) => (
+            <span
+              key={s.label}
+              className={cn(
+                "ease-expo-out h-1.5 flex-1 rounded-full transition-colors duration-400 motion-reduce:transition-none",
+                i < current ? "bg-pw-accent" : i === current ? "bg-pw-act" : "bg-pw-surface-3",
+              )}
+            />
+          ))}
+        </div>
+        <p aria-hidden className="text-pw-ink m-0 text-[0.875rem] font-semibold">
+          {words(current)}
+        </p>
+        <ol aria-label={label} className="sr-only">
+          {steps.map((s, i) => (
+            <li key={s.label} aria-current={i === current ? "step" : undefined}>
+              {words(i)}
+              {i < current ? ", done" : ""}
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+  const row = variant === "row";
+  return (
+    <div className={cn("@container/steps w-full min-w-0", className)}>
+      <ol
+        aria-label={label}
+        className={cn("m-0 flex list-none flex-col p-0", row && "@[36rem]/steps:flex-row")}
+      >
+        {steps.map((s, i) => {
+          const done = i < current;
+          const now = i === current;
+          const last = i === steps.length - 1;
+          return (
+            <li
+              key={s.label}
+              aria-current={now ? "step" : undefined}
+              className={cn(
+                "flex gap-3",
+                row && "@[36rem]/steps:flex-1 @[36rem]/steps:flex-col @[36rem]/steps:gap-2",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex flex-col items-center",
+                  row && "@[36rem]/steps:flex-row @[36rem]/steps:items-center",
+                )}
+              >
+                <span
+                  className={cn(
+                    "ease-expo-out grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-400 motion-reduce:transition-none",
+                    done && "bg-pw-accent text-pw-on-accent",
+                    now && "bg-pw-act text-pw-on-act",
+                    !done && !now && "bg-pw-surface-3 text-pw-ink-3",
+                  )}
+                >
+                  {done ? (
+                    <CheckIcon {...ICON} strokeWidth={2.4} className="size-4" />
+                  ) : (
+                    <span className="size-2 rounded-full bg-current" />
+                  )}
+                </span>
+                {!last ? (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "my-1 min-h-5 w-0.5 flex-1 rounded-full",
+                      row &&
+                        "@[36rem]/steps:mx-2 @[36rem]/steps:my-0 @[36rem]/steps:h-0.5 @[36rem]/steps:min-h-0 @[36rem]/steps:w-auto",
+                      done ? "bg-pw-accent" : "bg-pw-line",
+                    )}
+                  />
+                ) : null}
+              </span>
+              <span
+                className={cn(
+                  "flex flex-1 justify-between gap-3 pb-4",
+                  row &&
+                    "@[36rem]/steps:flex-col @[36rem]/steps:justify-start @[36rem]/steps:gap-0.5 @[36rem]/steps:pr-3 @[36rem]/steps:pb-0",
+                )}
+              >
+                <span
+                  className={cn(
+                    "min-w-0 text-[0.9375rem] leading-snug in-data-[density=desk]:text-sm",
+                    now ? "text-pw-ink font-semibold" : done ? "text-pw-ink" : "text-pw-ink-3",
+                  )}
+                >
+                  {words(i)}
+                  {done ? <span className="sr-only">, done</span> : null}
+                </span>
+                {s.time ? (
+                  <span className="text-pw-ink-3 shrink-0 text-[0.8125rem] tabular-nums">
+                    {s.time}
+                  </span>
+                ) : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
