@@ -190,15 +190,16 @@ function Disclosure({
 }
 
 /**
- * A row as a card: the title line (box, avatar and name, the key figure at the right, the row's menu), label and
- * value pairs under it, a footer line under a hairline for codes, dates and tags, and "More" to open it in place.
+ * A row as a card (reworked after the owner's comment, 29 Nov 2026: compact, after the phone references in
+ * docs/tether-kit/research/tables.md). The head: box, avatar and name with its second line, the one key figure at
+ * the right with its label under it, the row's menu. One hairline, then the other columns as lines of label at the
+ * left and value at the right (never stacked like a form), the footer of codes and dates at the left and a tag at
+ * the right, and "Show more", which opens the rest in place.
  */
 function RowCard({
   on,
   isOpen,
   box,
-  indent,
-  wide,
   title,
   trailing,
   pairs,
@@ -211,10 +212,8 @@ function RowCard({
   on: boolean;
   isOpen: boolean;
   box: ReactNode;
-  indent: boolean;
-  wide: boolean;
   title: ReactNode;
-  trailing: ReactNode[];
+  trailing: { key: string; label: string; value: ReactNode; numeric?: boolean }[];
   pairs: { key: string; label: string; value: ReactNode; numeric?: boolean }[];
   meta: { key: string; label: string; value: ReactNode }[];
   actions: ReactNode;
@@ -222,31 +221,53 @@ function RowCard({
   about: string;
   onMore: () => void;
 }) {
-  const pad = cn(indent && "pl-9", wide && "pl-[4.5rem]");
+  const rule = "border-pw-line border-t pt-3 in-data-[density=desk]:pt-2.5";
   return (
     <li
       className={cn(
-        "bg-pw-surface rounded-pw-card shadow-pw-card flex min-w-0 flex-col gap-2.5 border border-transparent px-4 py-3.5",
-        "in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:px-3.5 in-data-[density=desk]:py-3",
+        "bg-pw-surface rounded-pw-card shadow-pw-card flex min-w-0 flex-col gap-3 border border-transparent p-4",
+        "transition-colors duration-150",
+        "in-data-[density=desk]:gap-2.5 in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:p-3.5",
         on && "bg-pw-accent-tint border-pw-accent",
       )}
     >
-      <div className="flex items-center gap-3">
-        {box}
-        <div className="text-pw-ink min-w-0 flex-1 text-[1rem] font-semibold">{title}</div>
+      <div className="flex items-start gap-3">
+        {box ? <div className="flex h-9 shrink-0 items-center">{box}</div> : null}
+        <div className="text-pw-ink min-w-0 flex-1 self-center text-[1rem] font-semibold">
+          {title}
+        </div>
         {trailing.length ? (
-          <div className="text-pw-ink flex shrink-0 flex-col items-end text-[1rem] font-semibold">
-            {trailing}
+          <div className="flex shrink-0 flex-col items-end gap-1 self-center">
+            {trailing.map((c) => (
+              <div key={c.key} className="flex flex-col items-end leading-tight">
+                <span
+                  className={cn(
+                    "text-pw-ink text-[1rem] font-semibold",
+                    c.numeric && "tabular-nums",
+                  )}
+                >
+                  {c.value}
+                </span>
+                <span className="text-pw-ink-3 text-[0.75rem]">{c.label}</span>
+              </div>
+            ))}
           </div>
         ) : null}
-        {actions ? <div className="shrink-0">{actions}</div> : null}
+        {actions ? <div className="-my-0.5 -mr-1.5 shrink-0">{actions}</div> : null}
       </div>
       {pairs.length ? (
-        <dl className={cn("m-0 grid grid-cols-2 gap-x-4 gap-y-2", pad)}>
+        <dl className={cn("m-0 flex flex-col gap-2 in-data-[density=desk]:gap-1.5", rule)}>
           {pairs.map((c) => (
-            <div key={c.key} className="flex min-w-0 flex-col gap-0.5">
-              <dt className="text-pw-ink-3 text-[0.75rem] font-semibold">{c.label}</dt>
-              <dd className={cn("text-pw-ink m-0 text-[0.9375rem]", c.numeric && "tabular-nums")}>
+            <div key={c.key} className="flex min-w-0 items-baseline justify-between gap-4">
+              <dt className="text-pw-ink-3 shrink-0 text-[0.875rem] in-data-[density=desk]:text-[0.8125rem]">
+                {c.label}
+              </dt>
+              <dd
+                className={cn(
+                  "text-pw-ink m-0 min-w-0 text-right text-[0.9375rem] font-medium in-data-[density=desk]:text-sm",
+                  c.numeric && "tabular-nums",
+                )}
+              >
                 {c.value}
               </dd>
             </div>
@@ -256,8 +277,11 @@ function RowCard({
       {meta.length ? (
         <dl
           className={cn(
-            "border-pw-line text-pw-ink-2 m-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2.5 text-[0.8125rem]",
-            pad,
+            "text-pw-ink-2 m-0 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem]",
+            // The last item, usually a tag, sits at the right.
+            "[&>div:last-child:not(:first-child)]:ml-auto",
+            // One hairline per card: under the head. The footer follows the lines without a second rule.
+            !pairs.length && rule,
           )}
         >
           {meta.map((c) => (
@@ -269,22 +293,25 @@ function RowCard({
         </dl>
       ) : null}
       {more ? (
-        <>
+        <div className="-mt-1 flex flex-col">
           <Opening open={isOpen}>
-            <div className={cn("text-pw-ink-2 text-[0.9375rem]", pad)}>{more}</div>
+            <div className="text-pw-ink-2 pt-2 text-[0.9375rem] in-data-[density=desk]:text-sm">
+              {more}
+            </div>
           </Opening>
           <button
             type="button"
             aria-expanded={isOpen}
             onClick={onMore}
             className={cn(
-              "text-pw-accent-text -mb-1 inline-flex cursor-pointer items-center gap-1 self-start rounded-[8px] py-1 text-[0.875rem] font-semibold",
-              pad,
+              "text-pw-ink-2 pointer-fine:hover:text-pw-ink -mb-1.5 flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-[10px] text-[0.875rem] font-semibold",
               FOCUS,
             )}
           >
-            {isOpen ? "Show less" : "Show more"}
-            <span className="sr-only"> about {about}</span>
+            <span>
+              {isOpen ? "Show less" : "Show more"}
+              <span className="sr-only"> about {about}</span>
+            </span>
             <ChevronDownIcon
               {...ICON}
               className={cn(
@@ -293,7 +320,7 @@ function RowCard({
               )}
             />
           </button>
-        </>
+        </div>
       ) : null}
     </li>
   );
@@ -762,16 +789,15 @@ export function Table<R extends { id: string }>({
                             />
                           ) : null
                         }
-                        indent={!!(selectable || avatar)}
-                        wide={!!(selectable && avatar)}
                         title={primary ? named(r, primary) : null}
                         trailing={columns
                           .filter((c) => c !== primary && place(c) === "trailing")
-                          .map((c) => (
-                            <span key={c.key} className={cn(c.numeric && "tabular-nums")}>
-                              {show(r, c)}
-                            </span>
-                          ))}
+                          .map((c) => ({
+                            key: c.key,
+                            label: c.header,
+                            value: show(r, c),
+                            numeric: c.numeric,
+                          }))}
                         pairs={columns
                           .filter((c) => c !== primary && place(c) === "pair")
                           .map((c) => ({
