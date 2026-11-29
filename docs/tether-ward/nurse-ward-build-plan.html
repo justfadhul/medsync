@@ -1,0 +1,133 @@
+<title>Nurse Ward Build Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column; decisions as cards, phases as a vertical track, the map as a table. */
+:root{
+  --bg:#f6f7f9;--surface:#fff;--ink:#1b2540;--ink2:#4a5574;--ink3:#5f6987;--line:#dde1e9;
+  --acc:#0f766e;--tint:#e6f4f2;--warnbg:#fff4dc;--warnfg:#7a4b00;
+  --sans:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1120;--surface:#151d30;--ink:#e8ecf3;--ink2:#a9b2c7;--ink3:#8f99b3;--line:#2c3650;--acc:#5eead4;--tint:#123437;--warnbg:#3a2c0e;--warnfg:#f5d28a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1120;--surface:#151d30;--ink:#e8ecf3;--ink2:#a9b2c7;--ink3:#8f99b3;--line:#2c3650;--acc:#5eead4;--tint:#123437;--warnbg:#3a2c0e;--warnfg:#f5d28a;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:960px;margin:0 auto;padding-block:40px 64px;display:grid;gap:40px}
+h1{font-size:32px;line-height:1.15;font-weight:700;margin:0;text-wrap:balance}
+h2{font-size:21px;font-weight:600;margin:0 0 4px;text-wrap:balance}
+.lede{color:var(--ink2);max-width:64ch;margin:8px 0 0}
+.cap{font:600 11px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.sec{display:grid;gap:14px}.sec>p{margin:0;color:var(--ink2);max-width:66ch}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.fact{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--ink2)}.fact b{color:var(--ink);font-weight:600}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:10px;align-content:start;min-width:0}
+.card h3{margin:0;font-size:16px;font-weight:600}
+.opt{display:grid;gap:2px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);font-size:14px}
+.opt.rec{border-color:var(--acc);background:var(--tint)}
+.opt b{font-weight:600}.opt span{color:var(--ink2);font-size:13.5px}
+.tag{display:inline-block;font:600 10.5px/18px var(--mono);letter-spacing:.05em;text-transform:uppercase;padding:0 7px;border-radius:5px;background:var(--acc);color:var(--surface);margin-left:6px;vertical-align:1px}
+.track{display:grid;gap:0;border-left:2px solid var(--line);margin-left:10px}
+.ph{position:relative;padding:0 0 22px 26px}
+.ph::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--acc)}
+.ph h3{margin:0;font-size:16.5px;font-weight:600}.ph h3 small{font:600 11px var(--mono);color:var(--ink3);letter-spacing:.06em;margin-left:8px;text-transform:uppercase}
+.ph ul{margin:6px 0 0;padding-left:18px;color:var(--ink2);display:grid;gap:3px}
+.ph .mig{margin-top:8px;font-size:13px;padding:6px 10px;border-radius:10px;background:var(--warnbg);color:var(--warnfg);display:inline-block}
+.ph .mig.none{background:var(--tint);color:var(--acc)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:620px}
+th,td{text-align:left;padding:9px 14px;border-top:1px solid var(--line);vertical-align:top}
+thead th{border-top:0;font:600 11px/16px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);background:var(--bg)}
+td code,li code,p code{font:500 12.5px var(--mono);background:var(--bg);padding:1px 5px;border-radius:5px}
+.how{font:600 11px/18px var(--mono);letter-spacing:.04em;padding:0 7px;border-radius:5px;border:1px solid var(--line);white-space:nowrap}
+.cso{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.cso div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.ask{background:var(--surface);border:1.5px solid var(--acc);border-radius:18px;padding:18px 20px;display:grid;gap:8px}
+.ask ol{margin:0;padding-left:20px;display:grid;gap:4px}
+@media (max-width:520px){h1{font-size:26px}}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="cap">Tether ward workspace · nurses · plan for your go-ahead</span>
+    <h1>Building the nurse ward desk into MedSync</h1>
+    <p class="lede">The prototype (nurse desk v82) is the agreed picture. Most of it upgrades pages the real app already has under <code>/nurse</code>; the rest reuses the ward builder, the rota and requests branch, and the EMR. Nothing below starts until you approve the four decisions and the order.</p>
+    <div class="facts"><span class="fact"><b>5</b> phases, one pull request each</span><span class="fact"><b>Behind a flag</b> per hospital: <code>NURSE_WARD_V2</code></span><span class="fact"><b>Maternity</b> parked, kept for later</span><span class="fact"><b>No doses</b> anywhere; every threshold goes to the CSO</span></div>
+  </header>
+
+  <section class="sec">
+    <span class="cap">Decisions for you</span>
+    <div class="dec">
+      <div class="card"><h3>1 · Where it opens</h3>
+        <div class="opt rec"><b>Same code, open it on Tether too <span class="tag">Pick</span></b><span>A new ADR adds the ward pages to the Tether domain list, partly reversing ADR 0499. One build serves both domains.</span></div>
+        <div class="opt"><b>MedSync only</b><span>Tether keeps sending ward nurses to MedSync, where they sign in again.</span></div></div>
+      <div class="card"><h3>2 · Rota and requests</h3>
+        <div class="opt rec"><b>Merge the rota branch first <span class="tag">Pick</span></b><span><code>claude/care-requests-rota-eu</code> already holds duty rota posts, one request record, escalation and rota upkeep (ADRs 0533–0538). Duty rota, My shifts, swaps and leave sit on it.</span></div>
+        <div class="opt"><b>Build the nurse rota separately</b><span>Faster to start, but two rotas to keep in step.</span></div></div>
+      <div class="card"><h3>3 · Shared calendar</h3>
+        <div class="opt rec"><b>One department calendar for doctors and nurses <span class="tag">Pick</span></b><span>New table for activities, who is told, who goes and "asked to go". The head of department and the in-charge each write; everyone reads what tells them.</span></div>
+        <div class="opt"><b>Leave the calendar out of the first release</b><span>Ship the clinical pages first, add it later.</span></div></div>
+      <div class="card"><h3>4 · Self-doses from the phone</h3>
+        <div class="opt rec"><b>Phase 3, after CSO rules <span class="tag">Pick</span></b><span>Oral doses a patient or relative marks Taken on the patient app land on the chart. Needs CSO rules on who may self-dose and what the nurse confirms.</span></div>
+        <div class="opt"><b>Leave it out for now</b><span>Nurses give and chart every dose.</span></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <span class="cap">The order</span>
+    <div class="track">
+      <div class="ph"><h3>Phase 0 · Records and sign-off<small>no code</small></h3>
+        <ul><li>ADR for the nurse ward desk, and ADR for opening it on Tether.</li><li>Gate A document with the screens from the prototype and the CSO list below.</li></ul></div>
+      <div class="ph"><h3>Phase 1 · Shell, lists and the To do board<small>reads only</small></h3>
+        <ul><li>Restyle the nurse shell: sidebar counts, Ward overview with KPIs, My patients, Due now, Table or Cards with nursing detail, cards only on a phone.</li><li>To do board and "Your next 3" built from what already exists: vitals due, doses, samples, care tasks.</li><li>Shortcuts, multi-step undo, filters that stay, countdowns, larger text.</li><li><b>Added:</b> NEWS2 on the nurse lists, from the scorer triage already uses, so they sort by the latest score.</li></ul>
+        <span class="mig none">No migration</span></div>
+      <div class="ph"><h3>Phase 2 · The patient chart<small>care plan, obs, fluids</small></h3>
+        <ul><li>Nursing care plan (problem, related to, as shown by, goal, care to tick, evaluation each shift), from a signed care-plan library.</li><li>Observations graphs and table, fluid balance, the doctor's plan and lab samples (take, send, result to pass on) read from the EMR.</li></ul>
+        <span class="mig">GATED migration: care plans and their ticks</span></div>
+      <div class="ph"><h3>Phase 3 · Medicines round<small>upgrade /nurse/mar</small></h3>
+        <ul><li>One chart for many patients by drug round, live infusion bars, protocols, re-offers.</li><li>Co-sign for high-alert doses (existing capability rules) and controlled drugs with a witness (existing <code>cd-dose</code>).</li><li>Self-doses from the patient app, if decision 4 is yes.</li><li><b>Added:</b> the co-sign rules in <code>lib/nurse/capabilities.ts</code> wired in, with a co-sign queue page; standard reasons for a dose not given.</li></ul>
+        <span class="mig">GATED migration: dose-not-given codes, re-offer, infusion times, co-sign requests</span></div>
+      <div class="ph"><h3>Phase 4 · Running the ward<small>in-charge</small></h3>
+        <ul><li>Bed board on the ward builder's live plan, incoming and admit onto a free bed, assign nurses.</li><li>Duty rota and My shifts on the rota branch; SBAR handover with tasks and receive-at-bed.</li><li>Ward calendar shared with the department, plus the read-only Calendar for every nurse.</li><li><b>Added:</b> leave requests for all staff on the rota engine; a safety incident log for falls and pressure sores, so the in-charge's month figures are real.</li></ul>
+        <span class="mig">GATED migration: calendar, attendance, handover, leave requests, safety incidents</span></div>
+      <div class="ph"><h3>Phase 5 · Proof and switch-on<small>owner</small></h3>
+        <ul><li>Tests (engines and RLS probes), typecheck, lint, build, a walk-through on your phone.</li><li>You apply the migrations, then turn <code>NURSE_WARD_V2</code> on for one ward.</li></ul></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <span class="cap">Prototype page to real page</span>
+    <div class="tw"><table>
+      <thead><tr><th>Prototype</th><th>In the real app</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td>Ward overview, My patients, Due now</td><td><code>/nurse</code>, <code>/nurse/patients</code>, <code>/nurse/tasks</code></td><td><span class="how">Upgrade</span></td></tr>
+        <tr><td>To do board</td><td><code>/nurse/tasks</code> becomes the board</td><td><span class="how">Upgrade</span></td></tr>
+        <tr><td>Medicines round, Co-sign, Controlled drugs</td><td><code>/nurse/mar</code>, <code>/nurse/cd-dose</code>, <code>lib/nurse/capabilities.ts</code></td><td><span class="how">Upgrade</span></td></tr>
+        <tr><td>Observations, fluids</td><td><code>/nurse/observations</code></td><td><span class="how">Upgrade</span></td></tr>
+        <tr><td>Care plan</td><td>new tab on the chart</td><td><span class="how">New</span></td></tr>
+        <tr><td>Doctor's plan, lab samples</td><td>EMR orders and results (<code>lib/emr</code>)</td><td><span class="how">Reuse</span></td></tr>
+        <tr><td>Bed board, admit on the plan</td><td><code>/nurse/beds</code>, <code>/nurse/incoming</code>, <code>lib/wards</code> live board</td><td><span class="how">Reuse</span></td></tr>
+        <tr><td>Assign nurses</td><td><code>/nurse/assignments</code></td><td><span class="how">Upgrade</span></td></tr>
+        <tr><td>Duty rota, My shifts, requests</td><td><code>lib/rota</code>, <code>lib/requests</code> on the rota branch</td><td><span class="how">Reuse</span></td></tr>
+        <tr><td>Handover (SBAR)</td><td><code>/nurse/handover</code></td><td><span class="how">Upgrade</span></td></tr>
+        <tr><td>Ward calendar, Calendar</td><td>new, shared with the doctor desk</td><td><span class="how">New</span></td></tr>
+        <tr><td>Labour chart, birth, postnatal</td><td>parked</td><td><span class="how">Later</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="sec">
+    <span class="cap">For the Clinical Safety Officer</span>
+    <div class="cso">
+      <div>NEWS2 bands, escalation wording and the "call the doctor" rules</div>
+      <div>The nursing care-plan library: problems, goals and care items</div>
+      <div>Vitals frequency by score, and what counts as late</div>
+      <div>Who may co-sign which high-alert doses; enrolled-nurse limits</div>
+      <div>Self-dose rules and what the nurse confirms</div>
+      <div>Fluid balance targets and the low-urine alert</div>
+    </div>
+    <p>Clinical records stay append-only and audited: a ticked task or a given dose is corrected with a new entry, never erased. Doses show "as prescribed".</p>
+  </section>
+
+  <div class="ask"><span class="cap">What I need from you</span>
+    <ol><li>Yes or change on decisions 1 to 4.</li><li>Yes to the phase order, or the phase you want first.</li><li>Then I write the ADRs and the Gate A document (Phase 0) and stop again for your sign-off before any code.</li></ol></div>
+</div>
