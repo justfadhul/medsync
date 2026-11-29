@@ -15,7 +15,7 @@ Pinterest's public "ideas" pages (no sign-in), reached by plain requests. Ticket
 ## What makes them read as real
 
 - **Tickets:** rounded-in corners; a perforation of punched holes between two half-circle notches; boxed fields with tiny labels (gate, seat: our clinic, room, block); a big date and a time with an arrow; the number in bold mono; the stub's word up its edge ("Admit one"). Built in `Ticket`.
-- **Cards:** true 1.586:1 proportions and corners; a contact chip with its lines; fine security lines in the card's own ink; the number grouped in mono; the holder in spaced capitals along the bottom; the back as a card back: a dark stripe and a signature strip. Built in `IdCard`.
+- **Cards:** true 1.586:1 proportions and corners; fine security lines in the card's own ink; the number grouped in mono; the holder in spaced capitals along the bottom; the back as a card back: a dark stripe and a signature strip. Built in `IdCard`.
 - **Receipts:** a success mark, the title and the amount large at the top; a perforation; facts as label and value; the method in a soft panel; a bitten or zigzag bottom edge. Built in `Receipt`.
 - **Pricing:** an icon sitting on each card's top edge; the plan's name in spaced capitals; the price large with a small period; one full-width button under the price; features with ticked circles below a rule; the featured plan inverted and lifted; a Monthly and Yearly switch above. Built in `PlanCard`.
 

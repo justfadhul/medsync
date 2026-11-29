@@ -766,33 +766,11 @@ function Guilloche() {
   );
 }
 
-/** A contact chip, drawn: a soft metal plate with its contact lines. Decoration. */
-function Chip() {
-  return (
-    <svg aria-hidden viewBox="0 0 46 36" className="h-[2.1rem] w-auto shrink-0">
-      <rect
-        x="0.75"
-        y="0.75"
-        width="44.5"
-        height="34.5"
-        rx="6"
-        className="fill-pw-surface-3 stroke-pw-ink-3"
-        strokeWidth="1"
-        strokeOpacity="0.35"
-      />
-      <g className="stroke-pw-ink-3" strokeOpacity="0.55" strokeWidth="1" fill="none">
-        <path d="M0.75 12h14v12h-14M45.25 12h-14v12h14M15 0.75v11.25M31 0.75v11.25M15 24v11.25M31 24v11.25" />
-        <rect x="15" y="12" width="16" height="12" rx="2" />
-      </g>
-    </svg>
-  );
-}
-
 /**
  * The card in the wallet (Set 8; redesigned after the owner's comment and the card references, 29 Nov 2026): one
  * part for the health card and the membership card. A real card's build: 1.586:1 with rounded corners, the fine
- * security lines of a printed card, the brand at the top with the tier in spaced capitals, a drawn contact chip,
- * the number large in grouped mono, and the holder and one fact along the bottom edge. The back is a card's back:
+ * security lines of a printed card, the brand at the top with the tier in spaced capitals (no chip: nothing on
+ * this card is read by a machine; owner, 29 Nov 2026), the number large in grouped mono, and the holder and one fact along the bottom edge. The back is a card's back:
  * the dark stripe across the top, the signature strip with the holder's name and the last digits, then the
  * medical ID for whoever finds the card or treats the holder, the rows the holder keeps hidden until asked, a line
  * for if found, and a slot for a QR of a short-lived token (drawn by the caller; never PHI, never a fake).
@@ -885,7 +863,6 @@ export function IdCard({
               ) : null}
             </div>
             <div className="relative mt-auto flex flex-col gap-3">
-              <Chip />
               <div className="flex flex-col gap-0.5">
                 {numberLabel ? (
                   <span className={cn(MICRO, "opacity-65")}>{numberLabel}</span>
