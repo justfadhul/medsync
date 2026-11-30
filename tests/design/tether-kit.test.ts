@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addMonths,
+  AreaGrid,
   Band,
   BookedHeader,
   Button,
@@ -33,6 +34,7 @@ import {
   EmptyState,
   Field,
   FlowHeader,
+  FollowUp,
   groupPhone,
   HelpActions,
   IconButton,
@@ -68,6 +70,7 @@ import {
   Select,
   SelfCareStep,
   SignsCheck,
+  SignTiles,
   Skeleton,
   slotLabel,
   spokenCode,
@@ -78,6 +81,7 @@ import {
   Steps,
   SugarDiary,
   Switch,
+  SymptomRow,
   Table,
   Tabs,
   Tag,
@@ -205,7 +209,14 @@ describe("Tether kit carries the laws", () => {
                           /(?:bg|text|fill|stroke|border)-pw-(?:stable|caution|critical)-(?:tint|text)/g,
                           "",
                         )
-                      : src;
+                      : // Danger signs are amber with a warning mark and the tier's words; a get-help-now symptom
+                        // carries the one red, with a siren and its word (Set 8).
+                        f === "symptom.tsx"
+                        ? src
+                            .replace("bg-pw-caution-tint text-pw-caution-text", "")
+                            .replace('"text-pw-caution-text"', "")
+                            .replace("bg-pw-emergency text-pw-on-emergency", "")
+                        : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -1659,5 +1670,75 @@ describe("Set 8 · booking", () => {
     expect(
       html(createElement(BookedHeader, { words: "You're booked", day: "Thursday 4 December" })),
     ).toContain('role="status"');
+  });
+});
+
+describe("Set 8 · symptom pickers", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+  it("a danger sign is a toggle that reads its urgency in words", () => {
+    const out = html(
+      createElement(SignTiles, {
+        label: "Danger signs",
+        signs: [{ key: "s", label: "Snake bite" }],
+        selected: [],
+        onToggle: () => {},
+        srNote: ", Get help now",
+      }),
+    );
+    expect(out).toContain('aria-pressed="false"');
+    expect(out).toMatch(/Snake bite<\/span><span class="sr-only">, Get help now/);
+  });
+
+  it("an area tile says how many are chosen in words; a symptom marks get help now with its word", () => {
+    const grid = html(
+      createElement(AreaGrid, {
+        label: "Where is the problem?",
+        areas: [
+          { key: "a", label: "Breathing & chest", icon: createElement("svg"), chosen: "2 chosen" },
+        ],
+        onOpen: () => {},
+      }),
+    );
+    expect(grid).toContain("2 chosen");
+    const row = html(
+      createElement(SymptomRow, {
+        label: "Snake bite",
+        selected: true,
+        onToggle: () => {},
+        urgent: "Emergency",
+        children: createElement("p", null, "follow-up"),
+      } as ComponentProps<typeof SymptomRow>),
+    );
+    expect(row).toContain('aria-pressed="true"');
+    expect(row).toContain("Emergency");
+    expect(row).toContain("follow-up");
+    const closed = html(
+      createElement(SymptomRow, {
+        label: "Snake bite",
+        selected: false,
+        onToggle: () => {},
+        children: createElement("p", null, "follow-up"),
+      } as ComponentProps<typeof SymptomRow>),
+    );
+    expect(closed).not.toContain("follow-up");
+  });
+
+  it("a follow-up is a fieldset of real radios with the question as its legend", () => {
+    const out = html(
+      createElement(FollowUp, {
+        question: "Can you speak normally?",
+        options: [
+          { value: "yes", label: "Yes" },
+          { value: "no", label: "No" },
+        ],
+        value: "no",
+        onValueChange: () => {},
+      }),
+    );
+    expect(out).toMatch(/<fieldset[^>]*><legend[^>]*>Can you speak normally\?<\/legend>/);
+    expect(out.match(/type="radio"/g)).toHaveLength(2);
+    expect(out).toMatch(/<input(?=[^>]*value="no")(?=[^>]*checked="")[^>]*>/);
+    expect(out).not.toMatch(/<input(?=[^>]*value="yes")(?=[^>]*checked="")[^>]*>/);
   });
 });

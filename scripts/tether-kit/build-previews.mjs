@@ -52,10 +52,13 @@ const globals = {
   },
 };
 const entry = `import * as kit from "@/components/tether-kit";
+import { CATALOG } from "@/supabase/functions/_shared/symptom-catalog/catalog.v0.1";
+import { classify, dangerSigns, searchItems, t, visibleCategories, visibleItems } from "@/supabase/functions/_shared/symptom-catalog/classify";
+import { TIER_LABEL_KEY } from "@/supabase/functions/_shared/symptom-catalog/types";
 import { demos } from "./scripts/tether-kit/previews";
-import { ActivityIcon, ArrowRightIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, XIcon } from "lucide-react";
-const icons = { ActivityIcon, ArrowRightIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, XIcon };
-window.TetherKit = { ...kit, demos, icons };`;
+import { ActivityIcon, ArrowRightIcon, BabyIcon, BandageIcon, BoneIcon, BrainIcon, CircleDotIcon, DropletIcon, EarIcon, EyeIcon, GaugeIcon, HandIcon, HeartIcon, MoonIcon, ScanFaceIcon, SpeechIcon, ThermometerIcon, WindIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, XIcon } from "lucide-react";
+const icons = { ActivityIcon, ArrowRightIcon, BabyIcon, BandageIcon, BoneIcon, BrainIcon, CircleDotIcon, DropletIcon, EarIcon, EyeIcon, GaugeIcon, HandIcon, HeartIcon, MoonIcon, ScanFaceIcon, SpeechIcon, ThermometerIcon, WindIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, XIcon };
+window.TetherKit = { ...kit, demos, icons, symptoms: { CATALOG, classify, dangerSigns, searchItems, t, visibleCategories, visibleItems, TIER_LABEL_KEY } };`;
 const js = await build({
   stdin: { contents: entry, resolveDir: ROOT, loader: "tsx" },
   bundle: true,
