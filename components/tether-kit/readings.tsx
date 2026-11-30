@@ -1,0 +1,595 @@
+"use client";
+
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { CheckIcon, ChevronRightIcon, SirenIcon, TriangleAlertIcon } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+import { FOCUS, FORCED_EDGE, ICON } from "./core";
+import { StatusTag } from "./tag";
+
+/**
+ * Set 8 · Patient readings (owner, 30 Nov 2026; from `v2-reading-card.tsx`, `care-week-chart.tsx`,
+ * `care-sugar-diary.tsx`, `reading-check.tsx` and `reading-dialog.tsx`; after the Apple Health summary and the
+ * health-dashboard references, docs/tether-kit/research/readings.md). A reading's judgement is a patient's clinical
+ * state, so these parts may carry green, amber and red, always with words and an icon, and always from the engine
+ * (`checkReading` over `packages/clinical-rules/patient-thresholds.v0.json`, pending the CSO). The kit judges nothing.
+ *
+ *   the latest reading of one kind, with its week ..... ReadingTile (with a Sparkline)
+ *   a week of readings against the target ............. ReadingChart (with a table for screen readers)
+ *   what a reading being typed means, live ............ ReadingCheck
+ *   a week of sugar by time of day .................... SugarDiary
+ *
+ * Logging a reading is composed from parts the kit has: Segments for the kind, NumberInput (UNITS.glucose switches
+ * mmol/L and mg/dL), ChipGroup for when it was taken, and ReadingCheck under the numbers.
+ */
+
+/** The engine's judgement of a reading: in the target, above it, below it, or dangerous; or none yet. */
+export type Judgement = "in" | "high" | "low" | "danger";
+
+const JUDGE_TONE: Record<Judgement, "stable" | "caution" | "critical"> = {
+  in: "stable",
+  high: "caution",
+  low: "caution",
+  danger: "critical",
+};
+const POINT_FILL: Record<Judgement, string> = {
+  in: "fill-pw-stable-text",
+  high: "fill-pw-caution-text",
+  low: "fill-pw-caution-text",
+  danger: "fill-pw-critical-text",
+};
+
+// ─── Sparkline ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A small line of recent values (the inventory's 12 sparklines, one part): the target band shaded, the line in the
+ * ink, the last point marked in its judgement's colour. Decoration beside words that say the same (the value and
+ * its judgement); gaps where there was no reading.
+ */
+export function Sparkline({
+  values,
+  band,
+  last,
+  width = 96,
+  height = 36,
+  className,
+}: {
+  values: readonly (number | null)[];
+  /** The target range, shaded: { lo, hi }. */
+  band?: { lo: number; hi: number } | null;
+  /** The last point's judgement, for its colour. */
+  last?: Judgement | null;
+  width?: number;
+  height?: number;
+  className?: string;
+}) {
+  const nums = values.filter((v): v is number => v !== null);
+  const lo = Math.min(...nums, band?.lo ?? Infinity);
+  const hi = Math.max(...nums, band?.hi ?? -Infinity);
+  const span = hi - lo || 1;
+  const pad = 4;
+  const x = (i: number) => pad + (i * (width - pad * 2)) / Math.max(1, values.length - 1);
+  const y = (v: number) => pad + (1 - (v - lo) / span) * (height - pad * 2);
+  // Readings are sparse (a weight a few times a week): the line joins across the days without one.
+  let d = "";
+  values.forEach((v, i) => {
+    if (v === null) return;
+    d += `${d ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+  });
+  const lastIndex = values.reduce<number>((a, v, i) => (v !== null ? i : a), -1);
+  return (
+    <svg
+      aria-hidden
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={cn("shrink-0 overflow-visible", className)}
+    >
+      {band && nums.length ? (
+        <rect
+          x={0}
+          width={width}
+          y={y(band.hi)}
+          height={Math.max(1, y(band.lo) - y(band.hi))}
+          rx={3}
+          className="fill-pw-stable-tint"
+        />
+      ) : null}
+      <path
+        d={d}
+        fill="none"
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-pw-ink-3"
+      />
+      {lastIndex >= 0 ? (
+        <circle
+          cx={x(lastIndex)}
+          cy={y(values[lastIndex]!)}
+          r={3.5}
+          className={cn("stroke-pw-surface", last ? POINT_FILL[last] : "fill-pw-ink")}
+          strokeWidth={1.5}
+        />
+      ) : null}
+    </svg>
+  );
+}
+
+// ─── ReadingTile ────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The latest reading of one kind (after the Apple Health summary rows): the kind's name with its icon in the
+ * readings place colour and when it was taken at the top, then "Latest", the number large with a small unit, the
+ * engine's words as a StatusTag, and the week as a Sparkline at the right. A link to the kind's page when `href`
+ * is given; a small line under it for the week ("5 of 7 in your range", "Down 1.2 kg on last week").
+ */
+export function ReadingTile({
+  icon,
+  name,
+  when,
+  latestLabel,
+  value,
+  unit,
+  judgement,
+  words,
+  week,
+  band,
+  line,
+  href,
+  className,
+}: {
+  icon?: ReactNode;
+  /** "Blood pressure" */
+  name: string;
+  /** "Today, 07:40" */
+  when?: string;
+  /** "Latest" */
+  latestLabel?: string;
+  /** "138/86", "6.4", "92.4"; "—" when there is none yet. */
+  value: string;
+  unit?: string;
+  judgement?: Judgement | null;
+  /** The engine's words: "In your range", "Above your target". */
+  words?: string;
+  /** The last seven days, oldest first, for the sparkline. */
+  week?: readonly (number | null)[];
+  band?: { lo: number; hi: number } | null;
+  line?: string;
+  href?: string;
+  className?: string;
+}) {
+  const body = (
+    <>
+      <div className="flex items-center gap-2">
+        {icon ? (
+          <span aria-hidden className="text-pw-area-readings flex [&_svg]:size-4">
+            {icon}
+          </span>
+        ) : null}
+        <span className="text-pw-area-readings flex-1 text-[0.875rem] font-semibold">{name}</span>
+        {when ? <span className="text-pw-ink-3 text-[0.8125rem] tabular-nums">{when}</span> : null}
+        {href ? <ChevronRightIcon {...ICON} className="text-pw-ink-3 size-4" /> : null}
+      </div>
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {latestLabel ? (
+            <span className="text-pw-ink-3 text-[0.8125rem]">{latestLabel}</span>
+          ) : null}
+          <span className="flex items-baseline gap-1 tabular-nums">
+            <span className="text-pw-ink text-[2rem] leading-none font-semibold tracking-[-0.02em]">
+              {value}
+            </span>
+            {unit ? (
+              <span className="text-pw-ink-3 text-[0.875rem] font-medium">{unit}</span>
+            ) : null}
+          </span>
+          {judgement && words ? (
+            <StatusTag tone={JUDGE_TONE[judgement]} className="self-start">
+              {words}
+            </StatusTag>
+          ) : null}
+        </div>
+        {week && week.some((v) => v !== null) ? (
+          <Sparkline values={week} band={band} last={judgement} />
+        ) : null}
+      </div>
+      {line ? <p className="text-pw-ink-2 m-0 text-[0.8125rem]">{line}</p> : null}
+    </>
+  );
+  const cls = cn(
+    "bg-pw-surface rounded-pw-card shadow-pw-card flex min-w-0 flex-col gap-3 p-4 no-underline",
+    "in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:p-3.5",
+    FORCED_EDGE,
+    className,
+  );
+  return href ? (
+    <Link
+      href={href}
+      className={cn(
+        cls,
+        "ease-expo-out pointer-fine:hover:bg-pw-surface-2 transition-colors duration-150 motion-reduce:transition-none",
+        FOCUS,
+      )}
+    >
+      {body}
+    </Link>
+  ) : (
+    <section aria-label={name} className={cls}>
+      {body}
+    </section>
+  );
+}
+
+// ─── ReadingChart ───────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A week of readings against the target (from `WeekChart`): the target band shaded, gridlines with their values,
+ * a line per series (blood pressure has two: top and bottom), and each point coloured by the engine's judgement,
+ * with a ring on points outside the target so the shape, not only the colour, tells. Under it, a legend in words.
+ * For screen readers the same numbers are a table, with each judgement in words.
+ */
+export function ReadingChart({
+  label,
+  days,
+  series,
+  band,
+  grid,
+  unit,
+  legend,
+  judgementWords,
+  className,
+}: {
+  /** "Blood pressure, this week" */
+  label: string;
+  /** Short day labels: ["Mon", …]. */
+  days: readonly string[];
+  /** One or two series: { name: "Top", values, judged }. */
+  series: readonly {
+    name: string;
+    values: readonly (number | null)[];
+    judged: readonly (Judgement | null)[];
+  }[];
+  band?: { lo: number; hi: number } | null;
+  /** Gridline values: [80, 120, 160]. */
+  grid: readonly number[];
+  unit: string;
+  /** { target: "Your target", outside: "Outside your target" } */
+  legend: { target: string; outside: string };
+  /** Words for each judgement, for the table: { in: "in your range", … }. */
+  judgementWords: Record<Judgement, string>;
+  className?: string;
+}) {
+  const W = 320;
+  const H = 168;
+  const L = 34;
+  const R = 10;
+  const T = 10;
+  const B = 24;
+  const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
+  const lo = Math.min(...grid, ...all, band?.lo ?? Infinity);
+  const hi = Math.max(...grid, ...all, band?.hi ?? -Infinity);
+  const span = hi - lo || 1;
+  const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, days.length - 1);
+  const y = (v: number) => T + (1 - (v - lo) / span) * (H - T - B);
+  return (
+    <figure
+      className={cn(
+        "bg-pw-surface rounded-pw-card shadow-pw-card m-0 flex min-w-0 flex-col gap-3 p-4",
+        FORCED_EDGE,
+        className,
+      )}
+    >
+      <figcaption className="text-pw-ink text-[0.9375rem] font-semibold">{label}</figcaption>
+      <svg
+        aria-hidden
+        viewBox={`0 0 ${W} ${H}`}
+        className="h-auto w-full overflow-visible"
+        preserveAspectRatio="none"
+      >
+        {band ? (
+          <rect
+            x={L}
+            width={W - L - R}
+            y={y(band.hi)}
+            height={Math.max(1, y(band.lo) - y(band.hi))}
+            rx={4}
+            className="fill-pw-stable-tint"
+          />
+        ) : null}
+        {grid.map((g) => (
+          <g key={g}>
+            <line
+              x1={L}
+              x2={W - R}
+              y1={y(g)}
+              y2={y(g)}
+              className="stroke-pw-line"
+              strokeDasharray="3 4"
+            />
+            <text
+              x={L - 6}
+              y={y(g) + 3.5}
+              textAnchor="end"
+              className="fill-pw-ink-3 text-[0.625rem] tabular-nums"
+            >
+              {g}
+            </text>
+          </g>
+        ))}
+        {days.map((d, i) => (
+          <text
+            key={`${d}${i}`}
+            x={x(i)}
+            y={H - 6}
+            textAnchor="middle"
+            className="fill-pw-ink-3 text-[0.625rem]"
+          >
+            {d}
+          </text>
+        ))}
+        {series.map((s, si) => {
+          let path = "";
+          s.values.forEach((v, i) => {
+            if (v === null) return;
+            path += `${path && s.values[i - 1] !== null ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+          });
+          return (
+            <g key={s.name}>
+              <path
+                d={path}
+                fill="none"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                strokeDasharray={si === 1 ? "5 4" : undefined}
+                className="stroke-pw-ink-2"
+              />
+              {s.values.map((v, i) => {
+                if (v === null) return null;
+                const j = s.judged[i];
+                return (
+                  <g key={i}>
+                    {j && j !== "in" ? (
+                      <circle
+                        cx={x(i)}
+                        cy={y(v)}
+                        r={7}
+                        fill="none"
+                        strokeWidth={1.5}
+                        className={
+                          j === "danger" ? "stroke-pw-critical-text" : "stroke-pw-caution-text"
+                        }
+                      />
+                    ) : null}
+                    <circle
+                      cx={x(i)}
+                      cy={y(v)}
+                      r={4}
+                      strokeWidth={1.5}
+                      className={cn("stroke-pw-surface", j ? POINT_FILL[j] : "fill-pw-ink-2")}
+                    />
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="text-pw-ink-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.8125rem]">
+        {band ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="bg-pw-stable-tint h-3 w-5 rounded-[3px]" />
+            {legend.target}
+          </span>
+        ) : null}
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="border-pw-caution-text grid size-3.5 place-items-center rounded-full border-[1.5px]"
+          >
+            <span className="bg-pw-caution-text size-1.5 rounded-full" />
+          </span>
+          {legend.outside}
+        </span>
+        {series.length > 1
+          ? series.map((s, si) => (
+              <span key={s.name} className="inline-flex items-center gap-1.5">
+                <svg aria-hidden width="20" height="6">
+                  <line
+                    x1="1"
+                    x2="19"
+                    y1="3"
+                    y2="3"
+                    strokeWidth="2"
+                    strokeDasharray={si === 1 ? "5 4" : undefined}
+                    className="stroke-pw-ink-2"
+                  />
+                </svg>
+                {s.name}
+              </span>
+            ))
+          : null}
+      </div>
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            {series.map((s) => (
+              <th key={s.name} scope="col">
+                {s.name} ({unit})
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((d, i) => (
+            <tr key={`${d}${i}`}>
+              <th scope="row">{d}</th>
+              {series.map((s) => (
+                <td key={s.name}>
+                  {s.values[i] ?? "—"}
+                  {s.judged[i] ? `, ${judgementWords[s.judged[i]!]}` : ""}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+// ─── ReadingCheck ───────────────────────────────────────────────────────────────────────────────────
+
+const CHECK: Record<Judgement, { cls: string; Icon: typeof CheckIcon }> = {
+  in: { cls: "bg-pw-stable-tint text-pw-stable-text", Icon: CheckIcon },
+  high: { cls: "bg-pw-caution-tint text-pw-caution-text", Icon: TriangleAlertIcon },
+  low: { cls: "bg-pw-caution-tint text-pw-caution-text", Icon: TriangleAlertIcon },
+  danger: { cls: "bg-pw-critical-tint text-pw-critical-text", Icon: SirenIcon },
+};
+
+/**
+ * What the reading being typed means, live, under the numbers (from `CheckBand`): the engine's words with their
+ * icon on the judgement's tint, and a line of what to do. Read politely as it changes. A `danger` judgement is the
+ * screen's cue to open the danger interrupt; the kit only shows it.
+ */
+export function ReadingCheck({
+  judgement,
+  words,
+  note,
+  className,
+}: {
+  judgement: Judgement | null;
+  /** "In your range", "Above your target", "Danger: very low". */
+  words: string;
+  /** "Keep going. Your nurse sees this on Thursday." */
+  note?: string;
+  className?: string;
+}) {
+  const c = judgement ? CHECK[judgement] : null;
+  return (
+    <div
+      role="status"
+      className={cn(
+        "flex items-start gap-3 rounded-[16px] p-4 text-[0.9375rem]",
+        c ? c.cls : "bg-pw-surface-2 text-pw-ink-2",
+        FORCED_EDGE,
+        className,
+      )}
+    >
+      {c ? <c.Icon {...ICON} strokeWidth={2.2} className="mt-0.5 size-5 shrink-0" /> : null}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-semibold">{words}</span>
+        {note ? <span className="text-pw-ink-2">{note}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+// ─── SugarDiary ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A week of sugar by time of day (from `SugarDiary`): days down, the times of day across (fasting, before lunch,
+ * before dinner, bedtime), each cell the number on its judgement's tint with a small icon, so colour is never alone;
+ * an empty cell is a dashed outline. A real table, each cell read as "Tuesday, before lunch: 9.8, above your
+ * target".
+ */
+export function SugarDiary({
+  label,
+  unit,
+  slots,
+  days,
+  cells,
+  judgementWords,
+  empty,
+  className,
+}: {
+  label: string;
+  unit: string;
+  /** Column headings: ["Fasting", "Before lunch", "Before dinner", "Bedtime"]. */
+  slots: readonly string[];
+  /** Row headings: ["Mon 1", …]. */
+  days: readonly string[];
+  /** cells[day][slot]: { value: "6.2", judged: "in" } or null. */
+  cells: readonly (readonly ({ value: string; judged: Judgement } | null)[])[];
+  judgementWords: Record<Judgement, string>;
+  /** Spoken for an empty cell: "no reading". */
+  empty: string;
+  className?: string;
+}) {
+  return (
+    // One grid track, so the diary takes its column's width and scrolls inside its card on a phone.
+    <div className={cn("grid w-full min-w-0 grid-cols-[minmax(0,48rem)]", className)}>
+      <div
+        className={cn(
+          "bg-pw-surface rounded-pw-card shadow-pw-card min-w-0 overflow-x-auto overscroll-x-contain p-4",
+          FORCED_EDGE,
+        )}
+      >
+        <table className="w-full min-w-[30rem] border-separate border-spacing-1.5 text-[0.875rem]">
+          <caption className="text-pw-ink pb-2 text-left text-[0.9375rem] font-semibold">
+            {label} <span className="text-pw-ink-3 font-normal">({unit})</span>
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" className="sr-only">
+                Day
+              </th>
+              {slots.map((s) => (
+                <th
+                  key={s}
+                  scope="col"
+                  className="text-pw-ink-3 px-1 pb-1 text-center text-[0.75rem] leading-tight font-semibold"
+                >
+                  {s}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((d, di) => (
+              <tr key={d}>
+                <th
+                  scope="row"
+                  className="text-pw-ink-2 pr-2 text-left text-[0.8125rem] font-semibold"
+                >
+                  {d}
+                </th>
+                {slots.map((s, si) => {
+                  const c = cells[di]?.[si] ?? null;
+                  if (!c)
+                    return (
+                      <td
+                        key={s}
+                        className="border-pw-line h-10 rounded-[10px] border border-dashed text-center"
+                      >
+                        <span className="sr-only">{empty}</span>
+                      </td>
+                    );
+                  const k = CHECK[c.judged];
+                  return (
+                    <td
+                      key={s}
+                      className={cn("h-10 rounded-[10px] px-1.5 text-center font-semibold", k.cls)}
+                    >
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        {c.judged !== "in" ? (
+                          <k.Icon {...ICON} strokeWidth={2.4} className="size-3" />
+                        ) : null}
+                        {c.value}
+                      </span>
+                      <span className="sr-only">, {judgementWords[c.judged]}</span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

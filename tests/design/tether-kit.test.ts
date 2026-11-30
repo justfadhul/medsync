@@ -52,6 +52,9 @@ import {
   PlanCard,
   ProgressRing,
   RadioCards,
+  ReadingChart,
+  ReadingCheck,
+  ReadingTile,
   Receipt,
   RecheckTimer,
   RICH_COLOURS,
@@ -69,6 +72,7 @@ import {
   StatStrip,
   StatusTag,
   Steps,
+  SugarDiary,
   Switch,
   Table,
   Tabs,
@@ -189,7 +193,13 @@ describe("Tether kit carries the laws", () => {
                     // tested separately to stay free of red.
                     f === "danger.tsx"
                     ? ""
-                    : src;
+                    : // A reading's judgement is clinical state (engine-judged), always with words and an icon.
+                      f === "readings.tsx"
+                      ? src.replace(
+                          /(?:bg|text|fill|stroke|border)-pw-(?:stable|caution|critical)-(?:tint|text)/g,
+                          "",
+                        )
+                      : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -1466,5 +1476,73 @@ describe("Set 8 · danger interrupts", () => {
     );
     expect(calm).not.toMatch(/pw-(?:emergency|critical|caution)/);
     expect(calm).not.toContain('role="alert"');
+  });
+});
+
+describe("Set 8 · readings", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const JW = {
+    in: "in target",
+    high: "above target",
+    low: "too low",
+    danger: "very high",
+  } as const;
+
+  it("a tile carries the engine's words with its icon; a missing reading says so", () => {
+    const out = html(
+      createElement(ReadingTile, {
+        name: "Sugar",
+        value: "6.2",
+        unit: "mmol/L",
+        judgement: "in",
+        words: "In target",
+        week: [7.4, null, 6.5, 6.2],
+        band: { lo: 4, hi: 7 },
+      }),
+    );
+    expect(out).toContain("In target");
+    expect(out).toContain("<svg");
+    const none = html(
+      createElement(ReadingTile, { name: "Pulse", value: "—", line: "No reading yet" }),
+    );
+    expect(none).not.toMatch(/pw-(?:stable|caution|critical)/);
+  });
+
+  it("the chart is a table for screen readers, and outside points carry a ring", () => {
+    const out = html(
+      createElement(ReadingChart, {
+        label: "Sugar, this week",
+        unit: "mmol/L",
+        days: ["Mon", "Tue"],
+        series: [{ name: "Sugar", values: [7.4, 6.2], judged: ["high", "in"] }],
+        band: { lo: 4, hi: 7 },
+        grid: [4, 7],
+        legend: { target: "Target", outside: "Outside target" },
+        judgementWords: JW,
+      }),
+    );
+    expect(out).toMatch(/<table class="sr-only">/);
+    expect(out).toMatch(/7\.4(?:<!-- -->)?, (?:<!-- -->)?above target/);
+    expect(out).toMatch(/r="7"[^>]*stroke-pw-caution-text|stroke-pw-caution-text[^>]*r="7"/);
+  });
+
+  it("the live check is a polite status; the diary is a real table with words in every cell", () => {
+    expect(
+      html(createElement(ReadingCheck, { judgement: "high", words: "Above target" })),
+    ).toContain('role="status"');
+    const diary = html(
+      createElement(SugarDiary, {
+        label: "Sugar diary",
+        unit: "mmol/L",
+        slots: ["Before bfast"],
+        days: ["Mon 1", "Tue 2"],
+        cells: [[{ value: "7.4", judged: "high" }], [null]],
+        judgementWords: JW,
+        empty: "Not measured",
+      }),
+    );
+    expect(diary).toContain('scope="row"');
+    expect(diary).toContain("above target");
+    expect(diary).toContain("Not measured");
   });
 });
