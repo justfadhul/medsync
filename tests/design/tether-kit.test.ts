@@ -12,8 +12,10 @@ import {
   Button,
   buttonClass,
   Calendar,
+  CalmPanel,
   Card,
   CardButton,
+  CareCard,
   CarePlan,
   Checkbox,
   CheckboxGroup,
@@ -24,11 +26,13 @@ import {
   Combobox,
   compactNumber,
   convertUnit,
+  DangerReading,
   DateField,
   DayStrip,
   EmptyState,
   Field,
   groupPhone,
+  HelpActions,
   IconButton,
   IconMark,
   IdCard,
@@ -49,11 +53,14 @@ import {
   ProgressRing,
   RadioCards,
   Receipt,
+  RecheckTimer,
   RICH_COLOURS,
   RichTextarea,
   SectionHead,
   Segments,
   Select,
+  SelfCareStep,
+  SignsCheck,
   Skeleton,
   slotLabel,
   spokenCode,
@@ -178,7 +185,11 @@ describe("Tether kit carries the laws", () => {
                 : // The danger hero is the one red in care mode: a genuine emergency (MR5), announced.
                   f === "care.tsx"
                   ? src.replace("bg-pw-emergency text-pw-on-emergency shadow-pw-emergency", "")
-                  : src;
+                  : // The danger parts are where a genuine emergency is shown (Set 8); the calm panel is
+                    // tested separately to stay free of red.
+                    f === "danger.tsx"
+                    ? ""
+                    : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -1375,5 +1386,85 @@ describe("Set 8 · care mode", () => {
       createElement(TodayCard, { kicker: "Danger", title: "Sugar 2.6 at 07:40", tone: "danger" }),
     );
     expect(danger).toContain('role="alert"');
+  });
+});
+
+describe("Set 8 · danger interrupts", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+  it("the reading and the now card are announced; red always carries words", () => {
+    const reading = html(
+      createElement(DangerReading, {
+        value: "2.6",
+        unit: "mmol/L",
+        status: "Very low",
+        headline: "Your sugar is very low",
+      }),
+    );
+    expect(reading).toContain('role="alert"');
+    expect(reading).toContain("Very low");
+    const now = html(
+      createElement(
+        CareCard,
+        { level: "now", heading: "Get help now" } as ComponentProps<typeof CareCard>,
+        "Call 112.",
+      ),
+    );
+    expect(now).toContain('role="alert"');
+    expect(now).toContain("Get help now");
+    const today = html(
+      createElement(
+        CareCard,
+        { level: "today", heading: "Call your nurse today" } as ComponentProps<typeof CareCard>,
+        "x",
+      ),
+    );
+    expect(today).not.toContain('role="alert"');
+    expect(today).not.toMatch(/pw-(?:emergency|critical)/);
+  });
+
+  it("signs are real checkboxes with words; help actions are links or buttons", () => {
+    const signs = html(
+      createElement(SignsCheck, {
+        title: "Any of these, right now?",
+        signs: [{ key: "c", label: "Confused or very sleepy" }],
+        selected: ["c"],
+        onToggle: () => {},
+      }),
+    );
+    expect(signs).toContain('role="checkbox"');
+    expect(signs).toContain('aria-checked="true"');
+    const help = html(
+      createElement(HelpActions, {
+        label: "Get help",
+        actions: [{ key: "call", label: "Call 112", href: "tel:112", icon: "!", tone: "danger" }],
+      }),
+    );
+    expect(help).toContain('href="tel:112"');
+  });
+
+  it("self-care steps always offer help, the timer is a timer, and the calm panel is never red", () => {
+    const step = html(
+      createElement(SelfCareStep, {
+        step: "Step 1 of 3",
+        title: "Eat or drink something sweet",
+        action: "Done",
+        worse: "I feel worse",
+      }),
+    );
+    expect(step).toContain("I feel worse");
+    expect(step).not.toMatch(/pw-(?:emergency|critical)/);
+    expect(
+      html(createElement(RecheckTimer, { text: "14:59", value: 1, label: "15 minutes left" })),
+    ).toContain('role="timer"');
+    const calm = html(
+      createElement(
+        CalmPanel,
+        { heading: "You are not alone" } as ComponentProps<typeof CalmPanel>,
+        "Talk to someone.",
+      ),
+    );
+    expect(calm).not.toMatch(/pw-(?:emergency|critical|caution)/);
+    expect(calm).not.toContain('role="alert"');
   });
 });

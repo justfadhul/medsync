@@ -22,3 +22,7 @@ Dose amounts and pill counts on a patient's plan (MR3: "As on your pharmacy labe
 ## Open for the owner and the CSO
 
 Care mode is behind `careModeOn`, and Gate CG is not signed. What counts as missed (and when), whether streaks are shown at all, and what a low mood leads to are decisions for the owner and the Clinical Safety Officer.
+
+## Danger interrupts (30 Nov 2026)
+
+Sources: the HSE service manual's care cards (https://service-manual.hse.ie/design-system/components/care-cards: three levels of urgency, non-urgent, urgent and emergency, only the emergency one red; not for forms or transactions), the NHS service manual's care cards (https://service-manual.nhs.uk/design-system/components/card; the page itself could not be fetched here), and Apple's Emergency SOS (https://support.apple.com/102262: one deliberate action to call; a countdown that can be skipped). Taken: three levels as `CareCard`, only `now` red; one large call action first in `HelpActions`. Not taken: a timed auto-call (a patient app must not dial on its own), sirens and vibration loops (the existing screens vibrate once on arrival, where supported), red on the self-harm path.
