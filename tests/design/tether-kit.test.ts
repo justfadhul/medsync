@@ -87,6 +87,7 @@ import {
   TodayCard,
   trendTone,
   UNITS,
+  VitalInput,
   WeeklyHours,
   WeekTrack,
 } from "@/components/tether-kit";
@@ -1560,5 +1561,26 @@ describe("Set 8 · readings", () => {
     expect(diary).toContain('scope="row"');
     expect(diary).toContain("above target");
     expect(diary).toContain("Not measured");
+  });
+});
+
+describe("Set 8 · VitalInput", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  it("is a labelled group; each number is named with its unit and uses a number keypad", () => {
+    const out = html(
+      createElement(VitalInput, {
+        label: "Blood pressure",
+        unit: "mmHg",
+        hint: "Sit still first",
+        parts: [
+          { key: "t", label: "Top", digits: 3, value: "148", onChange: () => {} },
+          { key: "b", label: "Bottom", digits: 3, value: "92", onChange: () => {} },
+        ],
+      }),
+    );
+    expect(out).toMatch(/role="group" aria-labelledby="[^"]+" aria-describedby="[^"]+"/);
+    expect(out).toContain('aria-label="Top, mmHg"');
+    expect(out).toContain('inputMode="numeric"');
+    expect(out).not.toMatch(/pw-(?:stable|caution|critical)/);
   });
 });

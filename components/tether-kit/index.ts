@@ -147,5 +147,7 @@ export {
   ReadingChart,
   ReadingCheck,
   SugarDiary,
+  VitalInput,
+  type VitalPart,
   type Judgement,
 } from "./readings";

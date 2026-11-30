@@ -1,13 +1,15 @@
 "use client";
 
+import type { UnitOption } from "./units";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { CheckIcon, ChevronRightIcon, SirenIcon, TriangleAlertIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { FOCUS, FORCED_EDGE, ICON } from "./core";
 import { StatusTag } from "./tag";
+import { convertUnit } from "./units";
 
 /**
  * Set 8 · Patient readings (owner, 30 Nov 2026; from `v2-reading-card.tsx`, `care-week-chart.tsx`,
@@ -20,6 +22,7 @@ import { StatusTag } from "./tag";
  *   a week of readings against the target ............. ReadingChart (with a table for screen readers)
  *   what a reading being typed means, live ............ ReadingCheck
  *   a week of sugar by time of day .................... SugarDiary
+ *   one vital sign, typed (patient or nurse) .......... VitalInput (both blood pressure numbers as one)
  *
  * Logging a reading is composed from parts the kit has: Segments for the kind, NumberInput (UNITS.glucose switches
  * mmol/L and mg/dL), ChipGroup for when it was taken, and ReadingCheck under the numbers.
@@ -714,6 +717,217 @@ export function SugarDiary({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+// ─── VitalInput ─────────────────────────────────────────────────────────────────────────────────────
+
+export interface VitalPart {
+  key: string;
+  /** Under the number, and spoken: "Top", "Bottom". */
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** Digits after which typing moves on to the next number by itself (3 for "148"). */
+  digits?: number;
+  /** Allows one decimal point ("6.2", "36.8"). */
+  decimal?: boolean;
+  placeholder?: string;
+}
+
+/**
+ * One vital sign, typed (owner comment, 30 Nov 2026: "a sign input designed for both"): for both the patient
+ * logging at home (large, calm) and the nurse at the desk (compact, in a vitals pad), and for both numbers of a
+ * blood pressure as one reading. One frame holds the numbers large, side by side with their separator ("148 / 92")
+ * and their unit; each number has its small label under it. Typing flows: after the top number's digits (or on
+ * "/" or space) the cursor moves to the bottom one; Backspace in an empty bottom goes back. A unit switch converts
+ * what was typed (mmol/L and mg/dL, kg and lb, °C and °F) through `convertUnit`. The last reading sits at the top
+ * right; the live judgement (ReadingCheck, from the engine) goes in `check`. The kit judges nothing.
+ */
+export function VitalInput({
+  label,
+  icon,
+  parts,
+  separator = "/",
+  unit,
+  units,
+  unitId,
+  onUnitChange,
+  last,
+  hint,
+  check,
+  className,
+}: {
+  /** "Blood pressure" */
+  label: string;
+  icon?: ReactNode;
+  /** One number, or two (blood pressure). */
+  parts: readonly VitalPart[];
+  separator?: string;
+  /** A fixed unit: "mmHg", "per minute", "%". */
+  unit?: string;
+  /** Units to switch between (UNITS.glucose, UNITS.weight, UNITS.temperature); the shown one is `unitId`. */
+  units?: readonly UnitOption[];
+  unitId?: string;
+  onUnitChange?: (id: string) => void;
+  /** "Last 142/88 · Monday" */
+  last?: string;
+  /** "Sit still for 5 minutes first" */
+  hint?: string;
+  /** The live judgement under the numbers: a ReadingCheck. */
+  check?: ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const current = units?.find((u) => u.id === unitId) ?? units?.[0];
+  const unitText = current?.label ?? unit ?? "";
+  const spoken = current?.spoken ?? unit ?? "";
+  const switchUnit = (to: UnitOption) => {
+    if (!current || to.id === current.id) return;
+    parts.forEach((p) => {
+      const n = Number(p.value);
+      if (p.value === "" || !Number.isFinite(n)) return;
+      const c = convertUnit(n, current, to);
+      if (c !== null) p.onChange(String(c));
+    });
+    onUnitChange?.(to.id);
+  };
+  const clean = (p: VitalPart, raw: string) => {
+    let v = raw.replace(p.decimal ? /[^\d.]/g : /\D/g, "");
+    if (p.decimal) {
+      const [a = "", ...rest] = v.split(".");
+      v = rest.length ? `${a}.${rest.join("")}` : a;
+    }
+    return v;
+  };
+  return (
+    <div
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      className={cn("flex min-w-0 flex-col gap-2.5", className)}
+    >
+      <div
+        className={cn(
+          "bg-pw-surface border-pw-line-strong flex flex-col gap-2 rounded-[20px] border px-5 pt-4 pb-3.5",
+          "ease-expo-out transition-[border-color] duration-150 motion-reduce:transition-none",
+          "focus-within:border-pw-focus focus-within:outline-pw-focus focus-within:outline-2 focus-within:outline-offset-2",
+          "in-data-[density=desk]:gap-1 in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:px-3.5 in-data-[density=desk]:pt-2.5 in-data-[density=desk]:pb-2",
+        )}
+      >
+        <div className="flex items-center gap-2">
+          {icon ? (
+            <span aria-hidden className="text-pw-area-readings flex [&_svg]:size-4">
+              {icon}
+            </span>
+          ) : null}
+          <span
+            id={`${id}-label`}
+            className="text-pw-ink flex-1 text-[0.9375rem] font-semibold in-data-[density=desk]:text-[0.8125rem]"
+          >
+            {label}
+          </span>
+          {last ? (
+            <span className="text-pw-ink-3 text-[0.8125rem] tabular-nums in-data-[density=desk]:text-[0.75rem]">
+              {last}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div className="flex items-end gap-2">
+            {parts.map((p, i) => (
+              <Fragment key={p.key}>
+                {i > 0 ? (
+                  <span
+                    aria-hidden
+                    className="text-pw-ink-3 pb-[1.15rem] text-[2.25rem] leading-none font-light in-data-[density=desk]:pb-[0.95rem] in-data-[density=desk]:text-[1.375rem]"
+                  >
+                    {separator}
+                  </span>
+                ) : null}
+                <label className="flex flex-col items-center gap-1">
+                  <input
+                    ref={(el) => {
+                      refs.current[i] = el;
+                    }}
+                    inputMode={p.decimal ? "decimal" : "numeric"}
+                    autoComplete="off"
+                    value={p.value}
+                    placeholder={p.placeholder ?? "–"}
+                    aria-label={`${p.label}${spoken ? `, ${spoken}` : ""}`}
+                    onChange={(e) => {
+                      const v = clean(p, e.target.value);
+                      p.onChange(v);
+                      if (p.digits && v.replace(".", "").length >= p.digits && i < parts.length - 1)
+                        refs.current[i + 1]?.focus();
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.key === "/" || e.key === " ") && i < parts.length - 1) {
+                        e.preventDefault();
+                        refs.current[i + 1]?.focus();
+                      }
+                      if (e.key === "Backspace" && p.value === "" && i > 0) {
+                        e.preventDefault();
+                        refs.current[i - 1]?.focus();
+                      }
+                    }}
+                    style={{ width: `${Math.max(2, (p.digits ?? 3) + (p.decimal ? 0.6 : 0))}ch` }}
+                    className={cn(
+                      "text-pw-ink placeholder:text-pw-ink-4 bg-transparent text-center text-[2.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums outline-none",
+                      "in-data-[density=desk]:text-[1.625rem]",
+                    )}
+                  />
+                  <span className="text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase in-data-[density=desk]:text-[0.625rem]">
+                    {p.label}
+                  </span>
+                </label>
+              </Fragment>
+            ))}
+            {!units || units.length < 2 ? (
+              <span className="text-pw-ink-3 pb-[1.4rem] text-[0.9375rem] font-medium in-data-[density=desk]:pb-[1.05rem] in-data-[density=desk]:text-[0.8125rem]">
+                {unitText}
+              </span>
+            ) : null}
+          </div>
+          {units && units.length > 1 ? (
+            <div
+              role="radiogroup"
+              aria-label={`${label}: unit`}
+              className="bg-pw-surface-2 mb-5 flex rounded-full p-1 in-data-[density=desk]:mb-4"
+            >
+              {units.map((u) => {
+                const on = u.id === current?.id;
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={u.spoken}
+                    onClick={() => switchUnit(u)}
+                    className={cn(
+                      "min-h-9 cursor-pointer rounded-full px-3 text-[0.8125rem] font-semibold in-data-[density=desk]:min-h-7 in-data-[density=desk]:px-2.5 in-data-[density=desk]:text-[0.75rem]",
+                      "ease-expo-out transition-colors duration-150 motion-reduce:transition-none",
+                      on ? "bg-pw-surface text-pw-ink shadow-pw-card" : "text-pw-ink-2",
+                      FOCUS,
+                    )}
+                  >
+                    {u.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {hint ? (
+        <p id={`${id}-hint`} className="text-pw-ink-3 m-0 px-1 text-[0.8125rem]">
+          {hint}
+        </p>
+      ) : null}
+      {check}
     </div>
   );
 }
