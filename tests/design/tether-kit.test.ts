@@ -1526,6 +1526,22 @@ describe("Set 8 · readings", () => {
     expect(out).toMatch(/r="7"[^>]*stroke-pw-caution-text|stroke-pw-caution-text[^>]*r="7"/);
   });
 
+  it("the chart is one tab stop with a polite live region for the day it shows", () => {
+    const out = html(
+      createElement(ReadingChart, {
+        label: "Sugar, this week",
+        unit: "mmol/L",
+        days: ["Mon", "Tue"],
+        series: [{ name: "Sugar", values: [7.4, 6.2], judged: ["high", "in"] }],
+        grid: [4, 7],
+        legend: { target: "Target", outside: "Outside target" },
+        judgementWords: JW,
+      }),
+    );
+    expect(out).toMatch(/tabindex="0" role="group" aria-label="Sugar, this week"/);
+    expect(out).toContain('aria-live="polite"');
+  });
+
   it("the live check is a polite status; the diary is a real table with words in every cell", () => {
     expect(
       html(createElement(ReadingCheck, { judgement: "high", words: "Above target" })),
