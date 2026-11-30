@@ -14,6 +14,7 @@ import {
   Calendar,
   Card,
   CardButton,
+  CarePlan,
   Checkbox,
   CheckboxGroup,
   checkDate,
@@ -24,6 +25,7 @@ import {
   compactNumber,
   convertUnit,
   DateField,
+  DayStrip,
   EmptyState,
   Field,
   groupPhone,
@@ -36,6 +38,7 @@ import {
   Loading,
   MemorableDate,
   monthGrid,
+  MoodPicker,
   Note,
   NumberInput,
   Pager,
@@ -43,6 +46,7 @@ import {
   phoneDigits,
   PhoneField,
   PlanCard,
+  ProgressRing,
   RadioCards,
   Receipt,
   RICH_COLOURS,
@@ -69,9 +73,11 @@ import {
   TileGrid,
   timesBetween,
   TimeSlots,
+  TodayCard,
   trendTone,
   UNITS,
   WeeklyHours,
+  WeekTrack,
 } from "@/components/tether-kit";
 
 /**
@@ -169,7 +175,10 @@ describe("Tether kit carries the laws", () => {
               : // A caution Note is amber, for the patient's health only, with its icon and words (Set 8).
                 f === "own.tsx"
                 ? src.replace("bg-pw-caution-tint text-pw-caution-text", "")
-                : src;
+                : // The danger hero is the one red in care mode: a genuine emergency (MR5), announced.
+                  f === "care.tsx"
+                  ? src.replace("bg-pw-emergency text-pw-on-emergency shadow-pw-emergency", "")
+                  : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -1268,5 +1277,103 @@ describe("Set 8 · PatientBand", () => {
       expect(out, variant).toContain("Not weighed");
       expect(out, variant).toContain("<svg");
     }
+  });
+});
+
+describe("Set 8 · care mode", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const items = [
+    {
+      key: "a",
+      kind: "dose" as const,
+      label: "Metformin",
+      at: "08:00",
+      note: "As on your pharmacy label",
+      done: true,
+      word: "Taken 08:05",
+    },
+    {
+      key: "b",
+      kind: "check" as const,
+      label: "Blood sugar check",
+      at: "13:00",
+      done: false,
+      word: "Missed",
+    },
+  ];
+
+  it("each tick is a named toggle, and a missed dose is grey words, never red or amber", () => {
+    const out = html(
+      createElement(CarePlan, {
+        label: "Today's plan",
+        items,
+        onToggle: () => {},
+        progressText: "1 of 2 done",
+        tickLabel: (i, d) => (d ? `Untick ${i.label}` : `Tick ${i.label}, ${i.at}`),
+      }),
+    );
+    expect(out).toContain('aria-pressed="true"');
+    expect(out).toContain('aria-label="Tick Blood sugar check, 13:00"');
+    expect(out).toContain("Missed");
+    expect(out).not.toMatch(/pw-(?:critical|caution|emergency|stable)/);
+    expect(out).not.toMatch(/\d+\s?mg\b/);
+  });
+
+  it("the day strip and mood picker are radio groups with one tab stop", () => {
+    const days = html(
+      createElement(DayStrip, {
+        label: "Day",
+        value: "2026-12-02",
+        onValueChange: () => {},
+        days: [
+          { iso: "2026-12-01", weekday: "MON", day: "1", label: "Monday 1 December" },
+          { iso: "2026-12-02", weekday: "TUE", day: "2", label: "Tuesday 2 December", today: true },
+        ],
+      }),
+    );
+    expect(days).toContain('role="radiogroup"');
+    expect(days.match(/tabindex="0"/g)).toHaveLength(1);
+    const mood = html(
+      createElement(MoodPicker, {
+        label: "How are you today?",
+        value: null,
+        onValueChange: () => {},
+        options: [
+          { value: "good", label: "Good" },
+          { value: "okay", label: "Okay" },
+          { value: "low", label: "Low" },
+        ],
+      }),
+    );
+    expect(mood).toContain('role="radiogroup"');
+    expect(mood).not.toMatch(/pw-(?:critical|caution|stable)/);
+  });
+
+  it("the week says each day in words; rings and the danger hero carry their meaning", () => {
+    const week = html(
+      createElement(WeekTrack, {
+        label: "This week",
+        dayLabels: ["M", "T", "W", "T", "F", "S", "S"],
+        dayNames: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        today: 1,
+        rows: [
+          {
+            key: "m",
+            kind: "dose",
+            label: "Metformin",
+            days: ["done", "missed", "ahead", "ahead", "ahead", "ahead", "off"],
+          },
+        ],
+        words: { done: "done", missed: "missed", off: "nothing planned", ahead: "to come" },
+      }),
+    );
+    expect(week).toMatch(/Tuesday(?:<!-- -->)?, (?:<!-- -->)?missed/);
+    expect(html(createElement(ProgressRing, { value: 0.5, label: "3 of 6 done" }))).toContain(
+      'role="img"',
+    );
+    const danger = html(
+      createElement(TodayCard, { kicker: "Danger", title: "Sugar 2.6 at 07:40", tone: "danger" }),
+    );
+    expect(danger).toContain('role="alert"');
   });
 });
