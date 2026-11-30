@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   Band,
+  BookedHeader,
   Button,
   buttonClass,
   Calendar,
@@ -31,6 +32,7 @@ import {
   DayStrip,
   EmptyState,
   Field,
+  FlowHeader,
   groupPhone,
   HelpActions,
   IconButton,
@@ -46,6 +48,7 @@ import {
   Note,
   NumberInput,
   Pager,
+  PathCard,
   PatientBand,
   phoneDigits,
   PhoneField,
@@ -57,6 +60,7 @@ import {
   ReadingTile,
   Receipt,
   RecheckTimer,
+  ReviewList,
   RICH_COLOURS,
   RichTextarea,
   SectionHead,
@@ -90,6 +94,7 @@ import {
   VitalInput,
   WeeklyHours,
   WeekTrack,
+  WhoPicker,
 } from "@/components/tether-kit";
 
 /**
@@ -1582,5 +1587,64 @@ describe("Set 8 · VitalInput", () => {
     expect(out).toContain('aria-label="Top, mmHg"');
     expect(out).toContain('inputMode="numeric"');
     expect(out).not.toMatch(/pw-(?:stable|caution|critical)/);
+  });
+});
+
+describe("Set 8 · booking", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+  it("the flow says its step in words, and who it is for is a radio group with one tab stop", () => {
+    const head = html(
+      createElement(FlowHeader, {
+        step: 2,
+        of: 4,
+        stepText: "Step 2 of 4",
+        title: "How do you want to come?",
+      }),
+    );
+    expect(head).toContain("Step 2 of 4");
+    expect(head).toMatch(/<h1[^>]*>How do you want to come\?<\/h1>/);
+    const who = html(
+      createElement(WhoPicker, {
+        label: "Who is this visit for?",
+        value: "me",
+        onValueChange: () => {},
+        people: [
+          { id: "me", name: "Amina Nakato" },
+          { id: "g", name: "Grace Atim" },
+        ],
+      }),
+    );
+    expect(who).toContain('role="radiogroup"');
+    expect(who.match(/tabindex="0"/g)).toHaveLength(1);
+  });
+
+  it("a path not for this person is shown, not pressable, and says why; Change links are named", () => {
+    const off = html(
+      createElement(PathCard, {
+        title: "Come today",
+        line: "Seen in turn",
+        off: "For your own visit only.",
+      }),
+    );
+    expect(off).toContain('aria-disabled="true"');
+    expect(off).toContain("For your own visit only.");
+    expect(off).not.toContain("<a ");
+    const review = html(
+      createElement(ReviewList, {
+        title: "Check your visit",
+        rows: [
+          {
+            label: "Day",
+            value: "Thursday 4 December",
+            change: { href: "/day", label: "Change the day", text: "Change" },
+          },
+        ],
+      }),
+    );
+    expect(review).toContain('aria-label="Change the day"');
+    expect(
+      html(createElement(BookedHeader, { words: "You're booked", day: "Thursday 4 December" })),
+    ).toContain('role="status"');
   });
 });
