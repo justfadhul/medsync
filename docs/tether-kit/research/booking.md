@@ -13,3 +13,7 @@ Owner request (30 Nov 2026): "go ahead with booking flows". References from Pint
 | Confirmation with the day large as the title and a card under it  | `BookedHeader`, then the `Ticket`                                         |
 
 Not for us: a promised hour or a queue number for a clinic day (MR4: seen in turn), star ratings and photos of doctors (no reviews in Tether), orange call-to-action buttons and gradients, "discount" banners.
+
+## The check card (30 Nov 2026)
+
+Owner comment on "Check the booking": "this needs better UI". More references from the ideas pages booking details UI design, appointment booking UI design and booking app UI (520 pins; 6 at full size, [02-review-references.jpg](booking/02-review-references.jpg)). What they share: who or what is booked at the top in its own tile, each detail led by a small icon with the label above the value, an edit action per section, and the total in a separate block with the amount the largest number on the card. The ReviewList now follows that; we keep the plain-word Change on every row (not one "Edit" per section) so each link can be named for what it changes.

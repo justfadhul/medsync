@@ -1643,6 +1643,19 @@ describe("Set 8 · booking", () => {
       }),
     );
     expect(review).toContain('aria-label="Change the day"');
+    const withWho = html(
+      createElement(ReviewList, {
+        title: "Check your visit",
+        person: {
+          initials: "AN",
+          name: "Amina Nakato",
+          change: { href: "/who", label: "Change who the visit is for", text: "Change" },
+        },
+        rows: [],
+      }),
+    );
+    expect(withWho).toContain("Amina Nakato");
+    expect(withWho).toContain('aria-label="Change who the visit is for"');
     expect(
       html(createElement(BookedHeader, { words: "You're booked", day: "Thursday 4 December" })),
     ).toContain('role="status"');

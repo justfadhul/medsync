@@ -341,13 +341,29 @@ export function PlaceCard({
 
 // ─── ReviewList ─────────────────────────────────────────────────────────────────────────────────────
 
+type ReviewRow = {
+  label: string;
+  value: string;
+  note?: string;
+  /** A small mark for the row: a calendar for the day, a pin for the place. Decoration. */
+  icon?: ReactNode;
+  change?: { href: string; label: string; text: string };
+};
+
 /**
- * Check it before booking (after the references' "Review details"): each choice as a row of label and value, with
- * a "Change" link that goes back to that step; then the fee line and the small print. A list a screen reader reads
- * in order; each Change link is named for its row ("Change the day").
+ * Check it before booking (owner, 30 Nov 2026: "this needs better UI"; after the "Review details" and "Booking
+ * details" references in docs/tether-kit/research/booking.md). One card in three parts:
+ *
+ *   who it is for ... a soft tile: initials in a navy circle, the name, one line under it
+ *   the choices ..... rows led by a small mark in a tinted square: the label small, the value large, a note;
+ *                     a quiet "Change" pill at the right goes back to that step, named for its row
+ *   the money ....... a soft tile: what you pay and how, the amount large
+ *
+ * then the small print. A list a screen reader reads in order.
  */
 export function ReviewList({
   title,
+  person,
   rows,
   total,
   smallPrint,
@@ -355,13 +371,10 @@ export function ReviewList({
   className,
 }: {
   title: string;
-  /** { label: "Day", value: "Thursday 4 December", note: "Seen in turn", change: { href, label: "Change the day" } } */
-  rows: readonly {
-    label: string;
-    value: string;
-    note?: string;
-    change?: { href: string; label: string; text: string };
-  }[];
+  /** Who it is for, at the top: { initials: "JS", name: "Joseph Ssemanda", note: "Born 1978", change }. */
+  person?: { initials: string; name: string; note?: string; change?: ReviewRow["change"] };
+  /** { label: "Day", value: "Thursday 4 December", note: "Seen in turn", icon, change: { href, label, text } } */
+  rows: readonly ReviewRow[];
   /** { label: "To pay", value: "UGX 20,000", note: "Pay now or at the hospital" } */
   total?: { label: string; value: string; note?: string };
   smallPrint?: string;
@@ -373,60 +386,111 @@ export function ReviewList({
     <section
       aria-label={title}
       className={cn(
-        "bg-pw-surface rounded-pw-card shadow-pw-card flex flex-col p-5",
+        "bg-pw-surface rounded-pw-card shadow-pw-card flex flex-col gap-2 p-2",
         FORCED_EDGE,
         className,
       )}
     >
       <h2
         className={cn(
-          "text-pw-ink m-0 pb-2 text-[1.0625rem] font-semibold",
+          "text-pw-ink m-0 px-3 pt-2 pb-1 text-[1.0625rem] font-semibold",
           hideTitle && "sr-only",
         )}
       >
         {title}
       </h2>
-      <dl className="m-0 flex flex-col">
-        {rows.map((r) => (
-          <div
-            key={r.label}
-            className="border-pw-line flex items-start justify-between gap-4 border-t py-3"
+      {person ? (
+        <div className="bg-pw-surface-2 flex items-center gap-3 rounded-[16px] p-3">
+          <span
+            aria-hidden
+            className="bg-pw-band text-pw-on-band grid size-11 shrink-0 place-items-center rounded-full text-[0.875rem] font-bold"
           >
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <dt className="text-pw-ink-3 text-[0.8125rem]">{r.label}</dt>
-              <dd className="text-pw-ink m-0 text-[1rem] font-semibold">{r.value}</dd>
-              {r.note ? <dd className="text-pw-ink-2 m-0 text-[0.8125rem]">{r.note}</dd> : null}
-            </div>
-            {r.change ? (
-              <Link
-                href={r.change.href}
-                aria-label={r.change.label}
-                className={cn(
-                  "text-pw-accent-text shrink-0 rounded-[6px] text-[0.875rem] font-semibold underline decoration-[1.5px] underline-offset-[3px]",
-                  FOCUS,
-                )}
-              >
-                {r.change.text}
-              </Link>
+            {person.initials}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-pw-ink text-[1rem] font-semibold">{person.name}</span>
+            {person.note ? (
+              <span className="text-pw-ink-2 text-[0.8125rem]">{person.note}</span>
             ) : null}
+          </div>
+          {person.change ? <ChangeLink {...person.change} className="bg-pw-surface" /> : null}
+        </div>
+      ) : null}
+      <dl className="m-0 flex flex-col px-3">
+        {rows.map((r, i) => (
+          <div key={r.label} className="flex items-start gap-3">
+            {r.icon ? (
+              <span
+                aria-hidden
+                className="bg-pw-accent-tint text-pw-accent-text mt-3 grid size-10 shrink-0 place-items-center rounded-[12px] [&>svg]:size-5"
+              >
+                {r.icon}
+              </span>
+            ) : null}
+            <div
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-3 py-3",
+                i > 0 && "border-pw-line border-t",
+              )}
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <dt className="text-pw-ink-3 text-[0.8125rem]">{r.label}</dt>
+                <dd className="text-pw-ink m-0 text-[1rem] leading-snug font-semibold">
+                  {r.value}
+                </dd>
+                {r.note ? <dd className="text-pw-ink-2 m-0 text-[0.8125rem]">{r.note}</dd> : null}
+              </div>
+              {r.change ? <ChangeLink {...r.change} /> : null}
+            </div>
           </div>
         ))}
       </dl>
       {total ? (
-        <div className="border-pw-ink/80 mt-1 flex items-start justify-between gap-4 border-t-2 pt-3">
-          <div className="flex flex-col gap-0.5">
+        <div className="bg-pw-surface-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[16px] p-4">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-pw-ink text-[1rem] font-semibold">{total.label}</span>
             {total.note ? (
               <span className="text-pw-ink-2 text-[0.8125rem]">{total.note}</span>
             ) : null}
           </div>
-          <span className="text-pw-ink text-[1.25rem] font-semibold tabular-nums">
+          <span className="text-pw-ink text-[1.5rem] leading-none font-semibold tracking-[-0.01em] tabular-nums">
             {total.value}
           </span>
         </div>
       ) : null}
-      {smallPrint ? <p className="text-pw-ink-3 m-0 mt-3 text-[0.8125rem]">{smallPrint}</p> : null}
+      {smallPrint ? (
+        <p className="text-pw-ink-3 m-0 px-3 pt-1 pb-2 text-[0.8125rem]">{smallPrint}</p>
+      ) : null}
     </section>
+  );
+}
+
+/** The quiet "Change" pill: a link back to a step, named for its row; the hit area reaches 44px. */
+function ChangeLink({
+  href,
+  label,
+  text,
+  className,
+}: {
+  href: string;
+  label: string;
+  text: string;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      className={cn(
+        "bg-pw-surface-2 text-pw-ink relative inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-semibold",
+        "after:absolute after:-inset-1 after:content-['']",
+        "pointer-fine:hover:bg-pw-surface-3 ease-expo-out transition-colors duration-150 motion-reduce:transition-none",
+        FOCUS,
+        className,
+      )}
+    >
+      {text}
+    </Link>
   );
 }
 
