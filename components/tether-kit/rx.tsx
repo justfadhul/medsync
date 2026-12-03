@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useId } from "react";
 import {
   ArrowRightIcon,
+  ChevronDownIcon,
   CircleDashedIcon,
   InfoIcon,
   OctagonAlertIcon,
@@ -12,7 +13,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { FOCUS, FORCED_EDGE, ICON, PRESS, STATE } from "./core";
-import { Popover } from "./lookup";
+import { Menu, Popover } from "./lookup";
 
 /**
  * Prescribing (Set 9 · Tier 4; after the medicine-card, schedule and pill-reminder references in
@@ -112,32 +113,51 @@ export interface DrugItem {
   id: string;
   /** The generic name, never a brand. */
   name: string;
-  /** "Cephalosporins, third generation · Powder for injection" */
+  /** "Powder for injection", "Tablet · Oral suspension". */
   detail?: string;
   /** The reference state in words: "Signed emergency formulary" (signed) or "Not verified". */
   reference?: { text: string; signed: boolean };
-  /** "Stock: not linked", "In stock at the ward". */
-  aside?: string;
+  /**
+   * The stock at the dispensing point, short ("In stock", "Low stock", "Out of stock", "Not counted", "Not linked").
+   * Stock is supply, not the patient, so it takes no red, amber or green: `strong` (low, out, not stocked) is
+   * heavier ink, `quiet` (not counted, not linked) is lighter; the word carries the meaning.
+   */
+  stock?: { text: string; tone?: "plain" | "strong" | "quiet" };
 }
 
 /**
- * The formulary, by class (after the medicine lists in the references; compact rows in one list and no icon, after the owner's comments: the name, its forms, the reference tag on the same line where it fits). Each
- * drug is a toggle that chooses it; its reference state is a tag in words, accent when a signed regimen exists and a
- * dashed outline when not; the stock line sits under it.
+ * The formulary as small tables, one per class (after the owner's comment: a simple table, three rows, the rest of the
+ * class behind a button). Three columns, whose headings the screen names: the medicine (generic name, its forms
+ * under it), the reference state in words (accent when a signed regimen exists) and the live stock. Each class shows
+ * `show` rows (3); a chosen medicine from further down takes the last row. The rest of the class is a Menu under the
+ * table ("4 more penicillins"), so the list never grows. A row is a toggle; the chosen row is filled.
  */
 export function DrugList({
   label,
+  columns,
   groups,
   selected,
   onSelect,
+  show = 3,
   hideLabel,
   empty,
   className,
 }: {
   label: string;
-  groups: readonly { key: string; label: string; note?: ReactNode; drugs: readonly DrugItem[] }[];
+  /** The column headings: { medicine: "Medicine", reference: "Formulary", stock: "Stock" }. */
+  columns: { medicine: string; reference: string; stock: string };
+  groups: readonly {
+    key: string;
+    label: string;
+    note?: ReactNode;
+    drugs: readonly DrugItem[];
+    /** The button for the rest of the class: "4 more penicillins". */
+    more?: string;
+  }[];
   selected?: string | null;
   onSelect?: (id: string) => void;
+  /** Rows shown per class before the rest go behind `more`. */
+  show?: number;
   hideLabel?: boolean;
   /** Said when no group has a drug ("Nothing matches. Try the generic name."). */
   empty?: string;
@@ -153,61 +173,121 @@ export function DrugList({
       {!any && empty ? <p className="text-pw-ink-3 m-0 text-[0.9375rem]">{empty}</p> : null}
       {groups
         .filter((g) => g.drugs.length)
-        .map((g) => (
-          <div key={g.key} className="flex flex-col gap-1.5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h4 className="text-pw-ink m-0 text-[0.875rem] font-semibold">{g.label}</h4>
-              {g.note}
-            </div>
-            <ul className="border-pw-line divide-pw-line bg-pw-surface m-0 flex list-none flex-col divide-y overflow-hidden rounded-[14px] border p-0 in-data-[density=desk]:rounded-[10px]">
-              {g.drugs.map((d) => {
-                const on = selected === d.id;
-                return (
-                  <li key={d.id}>
+        .map((g) => {
+          let rows = g.drugs.slice(0, show);
+          const chosen = g.drugs.find((d) => d.id === selected);
+          if (chosen && !rows.includes(chosen)) rows = [...rows.slice(0, show - 1), chosen];
+          const rest = g.drugs.filter((d) => !rows.includes(d));
+          return (
+            <div key={g.key} className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h4 className="text-pw-ink m-0 text-[0.875rem] font-semibold">{g.label}</h4>
+                {g.note}
+              </div>
+              <div className="border-pw-line bg-pw-surface overflow-hidden rounded-[12px] border in-data-[density=desk]:rounded-[9px]">
+                <table className="w-full border-collapse text-left">
+                  <caption className="sr-only">{g.label}</caption>
+                  <thead>
+                    <tr className="bg-pw-surface-2">
+                      {[columns.medicine, columns.reference, columns.stock].map((c, i) => (
+                        <th
+                          key={c}
+                          scope="col"
+                          className={cn(
+                            "text-pw-ink-2 px-3 py-1.5 text-[0.75rem] font-semibold in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-1 in-data-[density=desk]:text-[0.6875rem]",
+                            i > 0 && "w-[24%]",
+                          )}
+                        >
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((d) => {
+                      const on = selected === d.id;
+                      const tone = d.stock?.tone ?? "plain";
+                      return (
+                        <tr
+                          key={d.id}
+                          data-on={on || undefined}
+                          className="group/row border-pw-line data-[on]:bg-pw-act data-[on]:text-pw-on-act relative border-t align-top"
+                        >
+                          <td className="px-3 py-2 in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-1.5">
+                            <button
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => onSelect?.(d.id)}
+                              className={cn(
+                                "static flex cursor-pointer flex-col gap-0.5 text-left outline-none",
+                                "focus-visible:after:outline-pw-focus focus-visible:after:outline-2 focus-visible:after:-outline-offset-2",
+                                STATE,
+                              )}
+                            >
+                              <span className="text-pw-ink group-data-[on]/row:text-pw-on-act text-[0.9375rem] leading-snug font-semibold in-data-[density=desk]:text-[0.8125rem]">
+                                {d.name}
+                              </span>
+                              {d.detail ? (
+                                <span className="text-pw-ink-3 group-data-[on]/row:text-pw-on-act/80 text-[0.75rem] leading-snug in-data-[density=desk]:text-[0.6875rem]">
+                                  {d.detail}
+                                </span>
+                              ) : null}
+                            </button>
+                          </td>
+                          <td
+                            className={cn(
+                              "px-3 py-2 text-[0.75rem] leading-snug font-semibold in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-1.5 in-data-[density=desk]:text-[0.6875rem]",
+                              d.reference?.signed ? "text-pw-accent-text" : "text-pw-ink-3",
+                              "group-data-[on]/row:text-pw-on-act",
+                            )}
+                          >
+                            {d.reference?.text}
+                          </td>
+                          <td
+                            className={cn(
+                              "px-3 py-2 text-[0.75rem] leading-snug in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-1.5 in-data-[density=desk]:text-[0.6875rem]",
+                              tone === "strong"
+                                ? "text-pw-ink font-semibold"
+                                : tone === "quiet"
+                                  ? "text-pw-ink-3"
+                                  : "text-pw-ink-2",
+                              "group-data-[on]/row:text-pw-on-act",
+                            )}
+                          >
+                            {d.stock?.text}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {rest.length && g.more ? (
+                <Menu
+                  align="start"
+                  items={rest.map((d) => ({
+                    label: d.stock ? `${d.name} · ${d.stock.text}` : d.name,
+                    onSelect: () => onSelect?.(d.id),
+                  }))}
+                  trigger={
                     <button
                       type="button"
-                      aria-pressed={on}
-                      onClick={() => onSelect?.(d.id)}
                       className={cn(
-                        "relative flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3 py-2 text-left in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-1.5",
-                        on && "ring-pw-act ring-2 ring-inset",
+                        "text-pw-ink relative inline-flex min-h-9 w-fit items-center gap-1 rounded-full px-3 text-[0.8125rem] font-semibold in-data-[density=desk]:min-h-7 in-data-[density=desk]:px-2.5 in-data-[density=desk]:text-[0.75rem]",
                         FOCUS,
                         PRESS,
                         STATE,
                       )}
                     >
-                      <span className="text-pw-ink text-[0.9375rem] leading-snug font-semibold in-data-[density=desk]:text-[0.875rem]">
-                        {d.name}
-                      </span>
-                      {d.detail ? (
-                        <span className="text-pw-ink-3 text-[0.8125rem] leading-snug in-data-[density=desk]:text-[0.75rem]">
-                          {d.detail}
-                        </span>
-                      ) : null}
-                      {d.reference ? (
-                        <span
-                          className={cn(
-                            "ml-auto rounded-full px-2 py-px text-[0.6875rem] leading-snug font-semibold",
-                            d.reference.signed
-                              ? "bg-pw-accent-tint text-pw-accent-text"
-                              : "border-pw-line-strong text-pw-ink-2 border border-dashed",
-                          )}
-                        >
-                          {d.reference.text}
-                        </span>
-                      ) : null}
-                      {d.aside ? (
-                        <span className="text-pw-ink-3 basis-full text-[0.75rem] leading-snug">
-                          {d.aside}
-                        </span>
-                      ) : null}
+                      {g.more}
+                      <ChevronDownIcon {...ICON} className="size-4" />
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+                  }
+                />
+              ) : null}
+            </div>
+          );
+        })}
     </section>
   );
 }

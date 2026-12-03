@@ -15,6 +15,8 @@ import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, MinusIcon, PlusIcon } f
 
 import { cn } from "@/lib/utils";
 import {
+  BESIDE,
+  BESIDE_LABEL,
   ERROR,
   FIELD_FRAME,
   FIELD_SIZE,
@@ -57,6 +59,8 @@ export interface GroupWords {
   optional?: boolean;
   /** Keeps the label for screen readers only, for a view switcher whose place says what it is. */
   hideLabel?: boolean;
+  /** The label in a left column once the nearest `@container` is 24rem wide (dense forms). */
+  beside?: boolean;
   className?: string;
 }
 
@@ -87,8 +91,11 @@ export function GroupShell({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5", words.className)}>
-      <span id={ids.labelId} className={cn(LABEL, words.hideLabel && "sr-only")}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", words.beside && BESIDE, words.className)}>
+      <span
+        id={ids.labelId}
+        className={cn(LABEL, words.beside && BESIDE_LABEL, words.hideLabel && "sr-only")}
+      >
         {words.label}
         {words.optional ? <span className="text-pw-ink-2 font-medium"> (optional)</span> : null}
       </span>
@@ -643,7 +650,7 @@ export function Switch({
 
 /**
  * Several of a few, as quick filters ("Morning", "Afternoon"), or one of a few with `single`. A chip shows a plus
- * when off and a tick when on, so it keeps its width and nothing beside it moves.
+ * when off and a tick when on, so it keeps its width and nothing beside it moves; `compact` drops both marks.
  */
 export function ChipGroup<T extends string>({
   options,
@@ -652,6 +659,7 @@ export function ChipGroup<T extends string>({
   onValueChange,
   single,
   disabled,
+  compact,
   ...words
 }: GroupWords & {
   options: readonly Option<T>[];
@@ -661,6 +669,11 @@ export function ChipGroup<T extends string>({
   /** At most one chip on. */
   single?: boolean;
   disabled?: boolean;
+  /**
+   * Smaller chips with no marks, for dense forms: a chosen chip is filled solid and an unchosen one is outlined,
+   * so the fill, not the colour alone, says which; widths never change.
+   */
+  compact?: boolean;
 }) {
   const ids = useGroupIds(words);
   return (
@@ -682,6 +695,8 @@ export function ChipGroup<T extends string>({
             className={cn(
               "group/chip text-pw-ink border-pw-line-strong bg-pw-surface relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border pr-4 pl-3 text-[0.9375rem] font-semibold",
               "in-data-[density=desk]:min-h-8 in-data-[density=desk]:pr-3 in-data-[density=desk]:pl-2.5 in-data-[density=desk]:text-[0.8125rem]",
+              compact &&
+                "min-h-9 px-3.5 text-[0.875rem] in-data-[density=desk]:min-h-7 in-data-[density=desk]:px-2.5 in-data-[density=desk]:text-[0.75rem]",
               "data-[pressed]:border-pw-act data-[pressed]:bg-pw-act data-[pressed]:text-pw-on-act",
               "data-[disabled]:text-pw-ink-4 data-[disabled]:cursor-not-allowed data-[disabled]:after:hidden",
               FOCUS,
@@ -689,7 +704,10 @@ export function ChipGroup<T extends string>({
               STATE,
             )}
           >
-            <span aria-hidden className="grid size-4 place-items-center [&_svg]:size-4">
+            <span
+              aria-hidden
+              className={cn("grid size-4 place-items-center [&_svg]:size-4", compact && "hidden")}
+            >
               <PlusIcon {...ICON} className="group-data-[pressed]/chip:hidden" />
               <CheckIcon
                 {...ICON}

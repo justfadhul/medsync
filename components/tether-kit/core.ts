@@ -100,6 +100,15 @@ export const POPUP_ROW = [
 /** A field's or a group's words (Set 2, shared by Set 3): the label, the hint, and the error in the error red. */
 export const LABEL =
   "text-pw-ink text-[0.9375rem] leading-[1.3] font-semibold in-data-[density=desk]:text-[0.8125rem]";
+/**
+ * `beside`: the label in a left column and the control (with its hint and error) in the right, once the nearest
+ * `@container` is 24rem wide; stacked below that. For dense forms (a prescription's dose, route, how often), after
+ * the owner's comment that the stacked fields took too much room.
+ */
+export const BESIDE =
+  "@min-[24rem]:grid @min-[24rem]:grid-cols-[7.5rem_minmax(0,1fr)] @min-[24rem]:items-start @min-[24rem]:gap-x-4 @min-[24rem]:[&>*:not(:first-child)]:col-start-2";
+export const BESIDE_LABEL =
+  "@min-[24rem]:col-start-1 @min-[24rem]:row-start-1 @min-[24rem]:flex @min-[24rem]:min-h-11 @min-[24rem]:items-center in-data-[density=desk]:@min-[24rem]:min-h-8";
 export const HINT = "text-pw-ink-2 text-[0.875rem] leading-[1.4] in-data-[density=desk]:text-xs";
 export const ERROR =
   "text-pw-critical-text flex items-start gap-1.5 text-[0.875rem] leading-[1.4] font-semibold in-data-[density=desk]:text-xs";

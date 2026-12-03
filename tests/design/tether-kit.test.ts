@@ -1959,15 +1959,28 @@ describe("Set 9 · prescribing", () => {
       html(createElement(RateReadout, { items: [{ label: "Rate", value: "125", unit: "mL/h" }] })),
     ).toContain('aria-live="polite"');
     expect(html(createElement(RxLine, { text: "X" }))).toMatch(/^<li/);
-    expect(
-      html(
-        createElement(DrugList, {
-          label: "Medicines",
-          groups: [{ key: "c", label: "Class", drugs: [{ id: "d", name: "Ceftriaxone" }] }],
-          selected: "d",
-        }),
-      ),
-    ).toContain('aria-pressed="true"');
+  });
+
+  it("the formulary is a small table per class: three rows, the chosen one filled, the rest behind a menu", () => {
+    const drugs = ["a", "b", "c", "d", "e"].map((id) => ({
+      id,
+      name: `Drug ${id}`,
+      stock: { text: "In stock" },
+    }));
+    const out = html(
+      createElement(DrugList, {
+        label: "Medicines",
+        columns: { medicine: "Medicine", reference: "Formulary", stock: "Stock" },
+        groups: [{ key: "c", label: "Class", drugs, more: "2 more" }],
+        selected: "e",
+      }),
+    );
+    expect(out).toContain("<table");
+    expect(out.match(/<tr /g)?.length).toBe(4);
+    expect(out).toMatch(/data-on="true"[^>]*>.*Drug e/);
+    expect(out).not.toContain("Drug c<");
+    expect(out).toContain('aria-pressed="true"');
+    expect(out).toMatch(/aria-haspopup="menu"[^>]*>2 more/);
   });
 
   it("prescribing uses no red", () =>

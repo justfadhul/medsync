@@ -11,6 +11,8 @@ import { CheckIcon, ChevronDownIcon, CircleAlertIcon, MinusIcon, PlusIcon } from
 
 import { cn } from "@/lib/utils";
 import {
+  BESIDE,
+  BESIDE_LABEL,
   ERROR,
   FIELD_CONTROL,
   FIELD_FRAME,
@@ -47,11 +49,14 @@ export function Field({
   error,
   optional,
   disabled,
+  beside,
   className,
   children,
 }: {
   /** What to enter, as a short noun phrase. Never a placeholder instead. */
   label: ReactNode;
+  /** The label in a left column once the nearest `@container` is 24rem wide (dense forms). */
+  beside?: boolean;
   /** Format, range or why it is asked: "The 9 digits after +256". */
   hint?: ReactNode;
   /** What to fix, as a sentence: "Enter a weight between 2 and 250 kg". Marks the field invalid. */
@@ -73,10 +78,10 @@ export function Field({
     <BaseField.Root
       invalid={invalid}
       disabled={disabled}
-      className={cn("flex min-w-0 flex-col gap-1.5", className)}
+      className={cn("flex min-w-0 flex-col gap-1.5", beside && BESIDE, className)}
     >
       <FieldState.Provider value={{ invalid, disabled: Boolean(disabled), ...ids }}>
-        <BaseField.Label id={ids.labelId} className={LABEL}>
+        <BaseField.Label id={ids.labelId} className={cn(LABEL, beside && BESIDE_LABEL)}>
           {label}
           {optional ? <span className="text-pw-ink-2 font-medium"> (optional)</span> : null}
         </BaseField.Label>
