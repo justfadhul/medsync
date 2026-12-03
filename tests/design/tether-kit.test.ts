@@ -287,6 +287,12 @@ describe("Tether kit carries the laws", () => {
                                   .replace('referenceText: "fill-pw-caution-text', "")
                                   .replace('emergencyBand: "fill-pw-critical-tint"', "")
                                   .replace('emergencyText: "fill-pw-critical-text', "")
+                                  // A flag the caller asks for (owner request, a draft for the CSO), with a mark.
+                                  .replace('flagBar: "fill-pw-caution-text"', "")
+                                  .replace(
+                                    'FLAG_CELL = "bg-pw-caution-tint text-pw-caution-text"',
+                                    "",
+                                  )
                               : src;
       expect(rest, f).not.toMatch(clinical);
     }
@@ -2557,6 +2563,27 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
       }),
     );
     expect(urine).toContain("data-not-measured");
+    // Nothing is flagged unless the caller asks (the plan's rule); asked, a flag is amber with its mark.
+    expect(urine).not.toContain("data-flagged");
+    const flagged = html(
+      createElement(UrineChart, {
+        body: f,
+        label: "Urine",
+        flag: (h) => h.urineOut !== null && h.urineOut < (f.urineReference?.mlPerHour ?? 0),
+        words: {
+          name: "Urine",
+          unit: "mL/h",
+          notMeasuredShort: "NM",
+          notMeasured: "Not measured",
+          notRecorded: "Not recorded",
+          flagged: "Below the reference",
+        },
+      }),
+    );
+    expect(flagged).toContain("data-flagged");
+    expect(flagged).toContain("data-flag");
+    expect(flagged).toContain("fill-pw-caution-text");
+    expect(flagged).not.toMatch(/pw-critical/);
     expect(urine).toContain("data-reference");
     expect(urine).toContain("threshold, to verify");
     const none = card(monitoringFixture("noweight"), "fluid_balance").body as typeof f;
@@ -2601,6 +2628,7 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
           sign: "Sign",
         },
         initials: (h) => (h.gap ? null : "S1"),
+        urineFlag: (h) => (h.urineOut !== null && h.urineOut < 29 ? "Below 29 mL/h" : null),
       }),
     );
     expect(table).toContain("Not measured");
@@ -2612,7 +2640,11 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
     expect(table).toMatch(/data-gap=""[^]*?repeating-linear-gradient[^]*?No entry this hour/);
     expect(table).toContain("bg-pw-band");
     expect(table).toContain("data-initials");
-    expect(table).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
+    expect(table).toMatch(
+      /bg-pw-caution-tint text-pw-caution-text[^>]*>(?:(?!<\/td>).)*data-flagged/s,
+    );
+    expect(table).toContain("Below 29 mL/h");
+    expect(table).not.toMatch(/pw-(?:critical|stable|emergency)/); // a flag is amber, never red or green
   });
 
   it("the empty state is words, never a flat line", () => {

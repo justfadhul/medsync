@@ -12,7 +12,7 @@ import type {
 } from "@/lib/emr/charts/payload";
 import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
 import { CHART_TIME_ZONE } from "@/lib/emr/charts/fluids";
 import {
@@ -81,7 +81,33 @@ const INK = {
   // The one red: the NEWS2 emergency-response band, always with its label.
   emergencyBand: "fill-pw-critical-tint",
   emergencyText: "fill-pw-critical-text text-[0.6875rem] font-semibold",
+  // A flag the caller asks for (owner request, a draft for the CSO): amber, always with a mark and words.
+  flagBar: "fill-pw-caution-text",
 } as const;
+
+/** A flagged cell: the caution pair, with the mark and the words beside it. Never red; never colour alone. */
+const FLAG_CELL = "bg-pw-caution-tint text-pw-caution-text";
+
+/** The flag's mark in a graph: a small amber triangle with its "!" (the icon a flagged cell carries). */
+function FlagMark({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <g aria-hidden data-flag="">
+      <path
+        d={`M${cx},${cy - 6}L${cx + 6},${cy + 5}L${cx - 6},${cy + 5}Z`}
+        className={INK.flagBar}
+        strokeLinejoin="round"
+      />
+      <text
+        x={cx}
+        y={cy + 3.5}
+        textAnchor="middle"
+        className="fill-pw-surface text-[0.5625rem] font-bold"
+      >
+        !
+      </text>
+    </g>
+  );
+}
 
 const HOUR = 3600000;
 const MINUS = "−";
@@ -402,7 +428,8 @@ export type LegendMark =
   | "core"
   | "peripheral"
   | "band"
-  | "emergency";
+  | "emergency"
+  | "flag";
 
 function Mark({ kind }: { kind: LegendMark }) {
   return (
@@ -467,6 +494,7 @@ function Mark({ kind }: { kind: LegendMark }) {
       {kind === "emergency" ? (
         <rect x={1} y={1} width={14} height={10} rx={2} className={INK.emergencyBand} />
       ) : null}
+      {kind === "flag" ? <FlagMark cx={8} cy={6} /> : null}
     </svg>
   );
 }
@@ -1249,6 +1277,8 @@ export interface UrineWords {
   notRecorded: string;
   /** The reference line's pill: "29 mL/h · to verify". Its source goes in the legend. */
   reference?: string;
+  /** Said in the pill of a flagged hour: "Below the reference". With UrineChart's `flag`. */
+  flagged?: string;
 }
 
 /**
@@ -1260,11 +1290,17 @@ export function UrineChart({
   body,
   label,
   words,
+  flag,
   height = 190,
 }: {
   body: FluidBalanceBody;
   label: string;
   words: UrineWords;
+  /**
+   * Which hours the caller flags (a signed rule's, or the owner's draft): an amber bar with a mark above it and
+   * the words in its pill. Without it nothing is flagged, as the plan's rule asks.
+   */
+  flag?: (row: FluidHourRow) => boolean;
   height?: number;
 }) {
   const [ref, W] = useBoxWidth();
@@ -1280,9 +1316,10 @@ export function UrineChart({
   const base = y(0);
   const scrub = useScrub(g.rows.length, g.center);
   const row = scrub.at === null ? null : g.rows[scrub.at]!;
+  const flagged = (h: FluidHourRow) => Boolean(flag && h.urineOut !== null && flag(h));
   const value = row
     ? row.urineOut !== null
-      ? `${mlText(perHour(row.urineOut))} ${words.unit}`
+      ? `${mlText(perHour(row.urineOut))} ${words.unit}${flagged(row) && words.flagged ? ` · ${words.flagged}` : ""}`
       : row.urineNotMeasured
         ? words.notMeasured
         : words.notRecorded
@@ -1335,11 +1372,13 @@ export function UrineChart({
         ))}
         {g.rows.map((r, i) =>
           r.urineOut !== null ? (
-            <path
-              key={r.start}
-              d={barPath(g.center(i) - g.barW / 2, g.barW, base, y(perHour(r.urineOut)), true)}
-              className={INK.outBar}
-            />
+            <g key={r.start} data-flagged={flagged(r) ? "" : undefined}>
+              <path
+                d={barPath(g.center(i) - g.barW / 2, g.barW, base, y(perHour(r.urineOut)), true)}
+                className={flagged(r) ? INK.flagBar : INK.outBar}
+              />
+              {flagged(r) ? <FlagMark cx={g.center(i)} cy={y(perHour(r.urineOut)) - 10} /> : null}
+            </g>
           ) : r.urineNotMeasured ? (
             <text
               key={r.start}
@@ -1542,18 +1581,35 @@ export function FluidTable({
   body,
   words,
   initials,
+  urineFlag,
 }: {
   body: FluidBalanceBody;
   words: FluidTableWords;
   /** The initials of whoever recorded the hour, from the caller (the record's recorded_by, via the roster). */
   initials?: (row: FluidHourRow) => string | null | undefined;
+  /**
+   * The words for an hour whose urine the caller flags ("Below 29 mL/h"), or null: the cell fills amber with a
+   * mark and says them. Without it nothing is flagged, as the plan's rule asks.
+   */
+  urineFlag?: (row: FluidHourRow) => string | null | undefined;
 }) {
   const { ivLines, hours, summary } = body;
+  const flagOf = (h: FluidHourRow) =>
+    urineFlag && h.urineOut !== null ? urineFlag(h) || null : null;
+  const anyFlag = hours.some((h) => flagOf(h));
   const sign = Boolean(initials && words.sign);
   const ml = (v: number | null) => (v === null ? <Blank words={words.notRecorded} /> : mlText(v));
   const urine = (h: FluidHourRow) =>
     h.urineOut !== null ? (
-      mlText(h.urineOut)
+      flagOf(h) ? (
+        <span className="inline-flex items-center gap-1 font-semibold" data-flagged="">
+          <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" strokeWidth={2.2} />
+          {mlText(h.urineOut)}
+          <span className="sr-only">{flagOf(h)}</span>
+        </span>
+      ) : (
+        mlText(h.urineOut)
+      )
     ) : h.urineNotMeasured ? (
       <span
         className={cn(
@@ -1757,7 +1813,13 @@ export function FluidTable({
                       <td className={cn(TDN, FLUID_FILL.inTotal, "text-pw-ink font-semibold")}>
                         {ml(h.totalIn)}
                       </td>
-                      <td className={cn(TDN, FLUID_FILL.outCell, "border-l-pw-surface border-l-2")}>
+                      <td
+                        className={cn(
+                          TDN,
+                          flagOf(h) ? FLAG_CELL : FLUID_FILL.outCell,
+                          "border-l-pw-surface border-l-2",
+                        )}
+                      >
                         {urine(h)}
                       </td>
                       <td className={cn(TDN, FLUID_FILL.outCell)}>{ml(h.otherOut)}</td>
@@ -1849,8 +1911,19 @@ export function FluidTable({
                 </th>
                 <td
                   colSpan={inCols + outCols + 1 + (sign ? 1 : 0)}
-                  className={cn(TDN, "bg-pw-surface-2 text-left font-sans")}
+                  className={cn(
+                    TDN,
+                    anyFlag ? FLAG_CELL : "bg-pw-surface-2",
+                    "text-left font-sans",
+                  )}
                 >
+                  {anyFlag ? (
+                    <TriangleAlertIcon
+                      aria-hidden
+                      className="mr-1.5 inline size-3.5 align-[-0.125em]"
+                      strokeWidth={2.2}
+                    />
+                  ) : null}
                   {words.below.text}
                 </td>
               </tr>
