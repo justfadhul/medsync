@@ -2619,6 +2619,22 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
     // Like the paper chart: the hours under their day, a filled box per dose, a running fluid one bar.
     expect(out).toContain('scope="colgroup"');
     expect(out).toContain('data-state="given"');
+    const signed = html(
+      createElement(MarGrid, {
+        body: m,
+        words: {
+          caption: "MAR",
+          prescription: "Medicine",
+          times: "Due times",
+          nothingDue: "Nothing due",
+          by: "Recorded by",
+        },
+        initials: (_r, c) => (c.state === "given" ? { by: "S1" } : null),
+      }),
+    );
+    expect(signed).toContain("data-initials");
+    expect(signed).toContain("Recorded by S1");
+    expect(out).not.toContain("data-initials"); // no initials unless the caller gives them
     expect(out).toMatch(/colSpan="\d+"[^>]*>(?:(?!<\/td>).)*data-state="running"/s);
   });
 

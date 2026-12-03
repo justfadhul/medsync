@@ -1565,12 +1565,35 @@ export interface MarWords {
   nothingDue: string;
   /** The key under the chart, a word per fill: { given: "Given", due: "Due", … }. */
   key?: { label: string; states: Record<MarCellState, string> };
+  /** Spoken before the initials, for a screen reader: "Given by". */
+  by?: string;
 }
+
+/**
+ * Who gave a dose and who co-signed it, as initials, for the box's signature corner: the caller fills them from
+ * the record (administered_by_user_id, cosigned_by_user_id) through the staff roster. None for a dose not given.
+ */
+export type MarInitials = (
+  row: MarBody["rows"][number],
+  cell: MarCell,
+) => { by: string; cosign?: string | null } | null | undefined;
 
 type MarCell = MarBody["rows"][number]["cells"][number];
 
 /** One dose on the chart: a filled box with its time, its words and a second line. */
-function MarBox({ c, day, className }: { c: MarCell; day?: string; className?: string }) {
+function MarBox({
+  c,
+  day,
+  who,
+  byWord,
+  className,
+}: {
+  c: MarCell;
+  day?: string;
+  who?: { by: string; cosign?: string | null } | null;
+  byWord?: string;
+  className?: string;
+}) {
   return (
     <span
       data-state={c.state}
@@ -1581,9 +1604,38 @@ function MarBox({ c, day, className }: { c: MarCell; day?: string; className?: s
         className,
       )}
     >
-      <span className="font-mono text-[0.75rem] tabular-nums opacity-80">
-        {day ? <span className="font-sans">{day} </span> : null}
-        {formatClock(c.at)}
+      <span
+        className={cn(
+          "flex items-start gap-1.5",
+          // A running fluid is one long bar: its initials stay beside its time, not at the far end.
+          c.state === "running" ? "justify-start" : "justify-between",
+        )}
+      >
+        <span className="font-mono text-[0.75rem] tabular-nums opacity-80">
+          {day ? <span className="font-sans">{day} </span> : null}
+          {formatClock(c.at)}
+        </span>
+        {who?.by ? (
+          // The signature corner: initials as the nurse writes them in the box on the paper chart.
+          <span className="flex shrink-0 gap-0.5" data-initials="">
+            {[who.by, who.cosign].filter(Boolean).map((x, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "bg-pw-surface text-pw-ink inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-mono text-[0.6875rem] font-semibold",
+                  i === 1 && "ring-pw-ink-3 ring-1",
+                )}
+              >
+                {x}
+              </span>
+            ))}
+            {byWord ? (
+              <span className="sr-only">
+                {byWord} {[who.by, who.cosign].filter(Boolean).join(", ")}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
       </span>
       <span className="text-[0.8125rem] font-semibold">{c.word}</span>
       {c.detail ? <span className="text-[0.75rem] opacity-80">{c.detail}</span> : null}
@@ -1613,7 +1665,16 @@ function hourOf(at: string) {
  * fills are cool and every box says its words; the key names each fill. Under 40rem of room each row lists its
  * doses instead. No dose is drawn that the payload lacks.
  */
-export function MarGrid({ body, words }: { body: MarBody; words: MarWords }) {
+export function MarGrid({
+  body,
+  words,
+  initials,
+}: {
+  body: MarBody;
+  words: MarWords;
+  /** The initials of whoever gave each dose (and co-signed it), from the caller. */
+  initials?: MarInitials;
+}) {
   const cells = body.rows.flatMap((r) => r.cells);
   const cols = [...new Set(cells.map((c) => hourOf(c.at)))].sort((a, b) => a - b);
   const days: { label: string; span: number }[] = [];
@@ -1707,7 +1768,12 @@ export function MarGrid({ body, words }: { body: MarBody; words: MarWords }) {
                         colSpan={cols.length - from}
                         className={cn("border-pw-line border-t py-2 pl-1.5", edge(cols[from]!))}
                       >
-                        <MarBox c={run} className="rounded-r-none" />
+                        <MarBox
+                          c={run}
+                          who={initials?.(r, run)}
+                          byWord={words.by}
+                          className="rounded-r-none"
+                        />
                       </td>
                     </>
                   ) : (
@@ -1719,7 +1785,7 @@ export function MarGrid({ body, words }: { body: MarBody; words: MarWords }) {
                             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                               {here.map((c) => (
                                 <li key={`${c.at}${c.state}`}>
-                                  <MarBox c={c} />
+                                  <MarBox c={c} who={initials?.(r, c)} byWord={words.by} />
                                 </li>
                               ))}
                             </ul>
@@ -1757,6 +1823,8 @@ export function MarGrid({ body, words }: { body: MarBody; words: MarWords }) {
                   <li key={`${c.at}${c.state}`}>
                     <MarBox
                       c={c}
+                      who={initials?.(r, c)}
+                      byWord={words.by}
                       className="h-full"
                       day={
                         DAY.format(new Date(c.at)) !== firstDay

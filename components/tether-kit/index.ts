@@ -242,4 +242,5 @@ export {
   type UrineWords,
   type FluidTableWords,
   type MarWords,
+  type MarInitials,
 } from "./chart";
