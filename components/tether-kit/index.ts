@@ -205,6 +205,7 @@ export {
   TriageQueue,
   NextUp,
   TriagePerson,
+  BpClass,
   type PersonFact,
   type Level,
   type VitalTone,

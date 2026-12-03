@@ -757,6 +757,7 @@ export function VitalInput({
   last,
   hint,
   check,
+  compact,
   className,
 }: {
   /** "Blood pressure" */
@@ -777,6 +778,11 @@ export function VitalInput({
   hint?: string;
   /** The live judgement under the numbers: a ReadingCheck. */
   check?: ReactNode;
+  /**
+   * One short row for a vitals pad (owner comment, 3 Dec 2026: "unnecessarily big"): the label at the left, the
+   * numbers smaller at the right with their unit, the part labels spoken only, the judgement tight under the row.
+   */
+  compact?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -807,14 +813,15 @@ export function VitalInput({
       role="group"
       aria-labelledby={`${id}-label`}
       aria-describedby={hint ? `${id}-hint` : undefined}
-      className={cn("flex min-w-0 flex-col gap-2.5", className)}
+      className={cn("flex min-w-0 flex-col", compact ? "gap-1.5" : "gap-2.5", className)}
     >
       <div
         className={cn(
-          "bg-pw-surface border-pw-line-strong flex flex-col gap-2 rounded-[20px] border px-5 pt-4 pb-3.5",
+          compact
+            ? "bg-pw-surface border-pw-line-strong flex min-h-12 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] border px-3.5 py-1 in-data-[density=desk]:min-h-11 in-data-[density=desk]:px-3"
+            : "bg-pw-surface border-pw-line-strong flex flex-col gap-2 rounded-[20px] border px-5 pt-4 pb-3.5 in-data-[density=desk]:gap-1 in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:px-3.5 in-data-[density=desk]:pt-2.5 in-data-[density=desk]:pb-2",
           "ease-expo-out transition-[border-color] duration-150 motion-reduce:transition-none",
           "focus-within:border-pw-focus focus-within:outline-pw-focus focus-within:outline-2 focus-within:outline-offset-2",
-          "in-data-[density=desk]:gap-1 in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:px-3.5 in-data-[density=desk]:pt-2.5 in-data-[density=desk]:pb-2",
         )}
       >
         <div className="flex items-center gap-2">
@@ -835,14 +842,24 @@ export function VitalInput({
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div className="flex items-end gap-2">
+        <div
+          className={cn(
+            "flex flex-wrap justify-between",
+            compact ? "items-center gap-x-2 gap-y-1" : "items-end gap-x-4 gap-y-2",
+          )}
+        >
+          <div className={cn("flex gap-2", compact ? "items-center gap-1" : "items-end")}>
             {parts.map((p, i) => (
               <Fragment key={p.key}>
                 {i > 0 ? (
                   <span
                     aria-hidden
-                    className="text-pw-ink-3 pb-[1.15rem] text-[2.25rem] leading-none font-light in-data-[density=desk]:pb-[0.95rem] in-data-[density=desk]:text-[1.375rem]"
+                    className={cn(
+                      "text-pw-ink-3 leading-none font-light",
+                      compact
+                        ? "text-[1.125rem]"
+                        : "pb-[1.15rem] text-[2.25rem] in-data-[density=desk]:pb-[0.95rem] in-data-[density=desk]:text-[1.375rem]",
+                    )}
                   >
                     {separator}
                   </span>
@@ -875,18 +892,32 @@ export function VitalInput({
                     }}
                     style={{ width: `${Math.max(2, (p.digits ?? 3) + (p.decimal ? 0.6 : 0))}ch` }}
                     className={cn(
-                      "text-pw-ink placeholder:text-pw-ink-4 bg-transparent text-center text-[2.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums outline-none",
-                      "in-data-[density=desk]:text-[1.625rem]",
+                      "text-pw-ink placeholder:text-pw-ink-4 bg-transparent text-center leading-none font-semibold tracking-[-0.02em] tabular-nums outline-none",
+                      compact
+                        ? "min-h-9 text-[1.375rem] in-data-[density=desk]:text-[1.1875rem]"
+                        : "text-[2.75rem] in-data-[density=desk]:text-[1.625rem]",
                     )}
                   />
-                  <span className="text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase in-data-[density=desk]:text-[0.625rem]">
+                  <span
+                    className={cn(
+                      "text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase in-data-[density=desk]:text-[0.625rem]",
+                      compact && "hidden",
+                    )}
+                  >
                     {p.label}
                   </span>
                 </label>
               </Fragment>
             ))}
             {!units || units.length < 2 ? (
-              <span className="text-pw-ink-3 pb-[1.4rem] text-[0.9375rem] font-medium in-data-[density=desk]:pb-[1.05rem] in-data-[density=desk]:text-[0.8125rem]">
+              <span
+                className={cn(
+                  "text-pw-ink-3 font-medium",
+                  compact
+                    ? "min-w-[2.75rem] pl-1 text-[0.8125rem]"
+                    : "pb-[1.4rem] text-[0.9375rem] in-data-[density=desk]:pb-[1.05rem] in-data-[density=desk]:text-[0.8125rem]",
+                )}
+              >
                 {unitText}
               </span>
             ) : null}
@@ -895,7 +926,10 @@ export function VitalInput({
             <div
               role="radiogroup"
               aria-label={`${label}: unit`}
-              className="bg-pw-surface-2 mb-5 flex rounded-full p-1 in-data-[density=desk]:mb-4"
+              className={cn(
+                "bg-pw-surface-2 flex rounded-full p-1",
+                compact ? "" : "mb-5 in-data-[density=desk]:mb-4",
+              )}
             >
               {units.map((u) => {
                 const on = u.id === current?.id;

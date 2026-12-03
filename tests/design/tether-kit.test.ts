@@ -13,6 +13,7 @@ import {
   BedGrid,
   BedLegend,
   BookedHeader,
+  BpClass,
   Button,
   buttonClass,
   Calendar,
@@ -2171,7 +2172,39 @@ describe("Set 9 · triage desk", () => {
     );
   });
 
-  it("the person card: one frame like a vital, the name large, each fact a cell, a figure as large as a vital", () => {
+  it("the blood pressure class follows the reading: one class current, with a tick, no health colour", () => {
+    const classes = ["low", "normal", "elevated", "htn", "severe"].map((k) => ({
+      key: k,
+      word: k,
+    }));
+    const out = html(createElement(BpClass, { label: "Class", classes, value: "htn" }));
+    expect(out.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(out).toContain("<svg");
+    expect(out).not.toMatch(clinical);
+    expect(html(createElement(BpClass, { label: "Class", classes, value: null }))).not.toContain(
+      "aria-current",
+    );
+  });
+
+  it("a compact vital is one short row: smaller numbers, part labels hidden but still spoken", () => {
+    const out = html(
+      createElement(VitalInput, {
+        label: "Blood pressure",
+        unit: "mmHg",
+        compact: true,
+        parts: [
+          { key: "s", label: "Systolic", value: "", onChange: () => {} },
+          { key: "d", label: "Diastolic", value: "", onChange: () => {} },
+        ],
+      }),
+    );
+    expect(out).toContain("min-h-12");
+    expect(out).toContain("text-[1.375rem]");
+    expect(out).not.toContain("text-[2.75rem]");
+    expect(out).toContain('aria-label="Systolic, mmHg"');
+  });
+
+  it("the person card: one compact frame like a vital, each fact a cell, a figure a little larger", () => {
     const out = html(
       createElement(TriagePerson, {
         name: "Sample One",
@@ -2182,9 +2215,9 @@ describe("Set 9 · triage desk", () => {
         ],
       }),
     );
-    expect(out).toContain("rounded-[20px]");
+    expect(out).toContain("rounded-[14px]");
     expect(out).toContain("Sample One");
-    expect(out).toContain("text-[2.75rem]");
+    expect(out).toContain("text-[1.375rem]");
     expect(out).toContain("since 08:33");
     expect(out).not.toMatch(clinical);
   });

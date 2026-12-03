@@ -111,7 +111,10 @@ export function LevelTag({
 
 // ─── TriageStep ─────────────────────────────────────────────────────────────────────────────────────
 
-/** One step of the triage form: its caption ("Step 2 · Observations") over a hairline, then its fields. */
+/**
+ * One step of the triage form, in its own container (owner comment, 3 Dec 2026: "a better container"): a bordered
+ * card with a tinted head that holds the caption ("Step 2 · Observations") and any `aside`, then the fields.
+ */
 export function TriageStep({
   title,
   aside,
@@ -126,14 +129,20 @@ export function TriageStep({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={cn("flex min-w-0 flex-col gap-3", className)}>
-      <div className="border-pw-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b pb-2">
+    <section
+      aria-labelledby={id}
+      className={cn(
+        "border-pw-line bg-pw-surface flex min-w-0 shrink-0 flex-col overflow-hidden rounded-[16px] border in-data-[density=desk]:rounded-[14px]",
+        className,
+      )}
+    >
+      <div className="border-pw-line bg-pw-surface-2 flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-1.5 in-data-[density=desk]:min-h-9 in-data-[density=desk]:px-3.5">
         <h3 id={id} className={CAPTION}>
           {title}
         </h3>
         {aside}
       </div>
-      {children}
+      <div className="flex min-w-0 flex-col gap-3 p-4 in-data-[density=desk]:p-3.5">{children}</div>
     </section>
   );
 }
@@ -397,8 +406,8 @@ export function TriageOutcome({
 // ─── LevelPick ──────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * "Your level (you can change it)": L2 to L5 as four toggle cards, the engine's own marked "Suggested". The chosen
- * card fills with its level's tint and edge and shows a tick, so the choice is never colour alone. Choosing another
+ * "Your level (you can change it)": L2 to L5 as four short toggles in one row (owner comment, 3 Dec 2026: "unnecessarily
+ * big"; each level's meaning is spoken, not shown), the engine's own marked "Suggested". The chosen one fills with its level's tint and edge and shows a tick, so the choice is never colour alone. Choosing another
  * level than the engine's opens `why` (the reasons, up or down, from the screen's copy). L1 is not offered: a life
  * threat is the engine's, and goes to resus.
  */
@@ -435,7 +444,7 @@ export function LevelPick({
         >
           {label}
         </p>
-        <div className="grid grid-cols-2 gap-2 @[30rem]:grid-cols-4">
+        <div className="grid grid-cols-2 gap-1.5 @[30rem]:grid-cols-4">
           {levels.map((l) => {
             const on = value === l.level;
             return (
@@ -446,8 +455,8 @@ export function LevelPick({
                 data-on={on ? "" : undefined}
                 onClick={() => onChange(l.level)}
                 className={cn(
-                  "border-pw-line bg-pw-surface text-pw-ink relative flex min-h-16 cursor-pointer flex-col items-start gap-1 rounded-[14px] border-2 px-3 py-2.5 text-left",
-                  "in-data-[density=desk]:min-h-14 in-data-[density=desk]:rounded-[12px] in-data-[density=desk]:py-2",
+                  "border-pw-line bg-pw-surface text-pw-ink relative flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 rounded-[10px] border-2 px-2.5 py-1 text-left",
+                  "in-data-[density=desk]:min-h-9 in-data-[density=desk]:rounded-[8px] in-data-[density=desk]:px-2",
                   "hover:border-pw-line-strong",
                   LEVEL[l.level].on,
                   PRESS,
@@ -455,7 +464,7 @@ export function LevelPick({
                   FOCUS,
                 )}
               >
-                <span className="flex w-full items-center gap-1.5 text-[0.9375rem] font-semibold tabular-nums in-data-[density=desk]:text-sm">
+                <span className="flex w-full items-center gap-1.5 text-[0.875rem] font-semibold tabular-nums in-data-[density=desk]:text-[0.8125rem]">
                   <span
                     aria-hidden
                     className={cn("size-2.5 shrink-0 rounded-[3px]", LEVEL[l.level].swatch)}
@@ -465,11 +474,9 @@ export function LevelPick({
                     <CheckIcon {...ICON} strokeWidth={2.6} className="size-4 shrink-0" />
                   ) : null}
                 </span>
-                {l.meaning ? (
-                  <span className="text-[0.75rem] leading-snug opacity-80">{l.meaning}</span>
-                ) : null}
+                {l.meaning ? <span className="sr-only">{l.meaning}</span> : null}
                 {suggested === l.level && suggestedWord ? (
-                  <span className="bg-pw-band text-pw-on-band rounded-[6px] px-1.5 py-px text-[0.6875rem] font-semibold">
+                  <span className="pl-4 text-[0.625rem] leading-tight font-semibold tracking-[0.08em] uppercase opacity-80">
                     {suggestedWord}
                   </span>
                 ) : null}
@@ -729,11 +736,11 @@ export interface PersonFact {
 }
 
 /**
- * Who is being triaged, at the top of the triage pop-up (owner comment, 3 Dec 2026: "pick a lot from the vital
- * input"). One frame like VitalInput's: the person first (initials, the name large, sex, age and code in small
- * capitals under it, as a vital's part labels sit under its numbers), then each fact in its own cell split by
- * hairlines, the label on top, the value large (a figure as large as a vital, with its unit beside) and a caption
- * under it. Cells sit side by side when there is room and two across on a phone.
+ * Who is being triaged, at the top of the triage pop-up (owner comments, 3 Dec 2026: "pick a lot from the vital
+ * input", then "unnecessarily too big"). One compact frame in the vital's manner: the person first (initials, the
+ * name, sex, age and code in small capitals), then each fact in its own cell split by hairlines, its label in small
+ * capitals, the value (a figure a little larger, its unit and caption beside it). One short row when there is room;
+ * two across on a phone.
  */
 export function TriagePerson({
   name,
@@ -748,72 +755,125 @@ export function TriagePerson({
   className?: string;
 }) {
   const cell =
-    "bg-pw-surface flex min-w-0 flex-col gap-2 px-5 pt-4 pb-3.5 in-data-[density=desk]:gap-1 in-data-[density=desk]:px-3.5 in-data-[density=desk]:pt-2.5 in-data-[density=desk]:pb-2";
+    "bg-pw-surface flex min-w-0 flex-col justify-center gap-0.5 px-3.5 py-2 in-data-[density=desk]:px-3 in-data-[density=desk]:py-1.5";
+  const small =
+    "text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase tabular-nums in-data-[density=desk]:text-[0.625rem]";
   return (
     <div className={cn("@container/person", className)}>
       <div
         className={cn(
-          "border-pw-line-strong bg-pw-line grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border in-data-[density=desk]:rounded-[14px]",
-          "@[44rem]/person:auto-cols-fr @[44rem]/person:grid-flow-col @[44rem]/person:grid-cols-[minmax(0,1.6fr)]",
+          "border-pw-line-strong bg-pw-line grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border in-data-[density=desk]:rounded-[12px]",
+          "@[44rem]/person:auto-cols-fr @[44rem]/person:grid-flow-col @[44rem]/person:grid-cols-[minmax(0,1.4fr)]",
           // Two across on a phone: an odd last fact takes the whole row, so no empty cell shows.
           "[&>*:last-child:nth-child(even)]:col-span-2 @[44rem]/person:[&>*:last-child:nth-child(even)]:col-span-1",
         )}
       >
         <div className={cn(cell, "col-span-2 @[44rem]/person:col-span-1")}>
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar
-              name={name}
-              className="size-11 text-[0.9375rem] in-data-[density=desk]:size-9"
-            />
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-pw-ink text-[1.5rem] leading-tight font-semibold tracking-[-0.01em] in-data-[density=desk]:text-[1.1875rem]">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={name} className="size-8 text-xs in-data-[density=desk]:size-7" />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-pw-ink text-[1.0625rem] leading-tight font-semibold in-data-[density=desk]:text-[0.9375rem]">
                 {name}
               </span>
-              {meta ? (
-                <span className="text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase tabular-nums in-data-[density=desk]:text-[0.625rem]">
-                  {meta}
-                </span>
-              ) : null}
+              {meta ? <span className={small}>{meta}</span> : null}
             </span>
           </div>
         </div>
         {facts.map((f) => (
           <div key={f.label} className={cell}>
-            <span className="text-pw-ink flex items-center gap-2 text-[0.9375rem] font-semibold in-data-[density=desk]:text-[0.8125rem]">
+            <span className={cn(small, "flex items-center gap-1.5")}>
               {f.icon ? (
-                <span aria-hidden className="text-pw-ink-3 flex [&_svg]:size-4">
+                <span aria-hidden className="flex [&_svg]:size-3">
                   {f.icon}
                 </span>
               ) : null}
               {f.label}
             </span>
-            <span className="flex min-w-0 flex-1 flex-col justify-end gap-1">
-              <span className="flex min-w-0 items-end gap-2">
-                <span
-                  className={cn(
-                    "text-pw-ink min-w-0",
-                    f.figure
-                      ? "text-[2.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums in-data-[density=desk]:text-[1.625rem]"
-                      : "text-[1.0625rem] leading-snug font-semibold in-data-[density=desk]:text-[0.9375rem]",
-                  )}
-                >
-                  {f.value}
-                </span>
-                {f.unit ? (
-                  <span className="text-pw-ink-3 pb-1 text-[0.9375rem] font-medium in-data-[density=desk]:pb-0.5 in-data-[density=desk]:text-[0.8125rem]">
-                    {f.unit}
-                  </span>
-                ) : null}
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+              <span
+                className={cn(
+                  "text-pw-ink min-w-0 font-semibold",
+                  f.figure
+                    ? "text-[1.375rem] leading-none tracking-[-0.01em] tabular-nums in-data-[density=desk]:text-[1.1875rem]"
+                    : "text-[0.9375rem] leading-snug in-data-[density=desk]:text-[0.875rem]",
+                )}
+              >
+                {f.value}
               </span>
-              {f.caption ? (
-                <span className="text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase tabular-nums in-data-[density=desk]:text-[0.625rem]">
-                  {f.caption}
+              {f.unit ? (
+                <span className="text-pw-ink-3 text-[0.875rem] font-medium in-data-[density=desk]:text-[0.8125rem]">
+                  {f.unit}
                 </span>
               ) : null}
+              {f.caption ? <span className={small}>{f.caption}</span> : null}
             </span>
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ─── BpClass ────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Where a blood pressure falls among its classes (owner comment, 3 Dec 2026: "a blood pressure classification
+ * selector"): the classes in order, each with its word and range from the engine's reference
+ * (`ADULT_BP_CLINICAL`), the reading's class filled with a tick. It follows the numbers; nobody sets it by hand, so
+ * the class can never disagree with the reading. Before both numbers are in, none is filled. Neutral fills: the
+ * VitalVerdict beside it carries the amber.
+ */
+export function BpClass({
+  label,
+  classes,
+  value,
+  className,
+}: {
+  /** "Class" */
+  label: string;
+  classes: readonly { key: string; word: string; range?: string }[];
+  /** The reading's class, or null before both numbers are in. */
+  value: string | null;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+      <span id={id} className={CAPTION}>
+        {label}
+      </span>
+      <ol
+        aria-labelledby={id}
+        className={cn(
+          "bg-pw-line border-pw-line grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border sm:grid-cols-5",
+          // Two across on a phone: an odd last class takes the whole row, so no empty cell shows.
+          "[&>li:last-child:nth-child(odd)]:col-span-2 sm:[&>li:last-child:nth-child(odd)]:col-span-1",
+        )}
+      >
+        {classes.map((c) => {
+          const on = c.key === value;
+          return (
+            <li
+              key={c.key}
+              aria-current={on ? "true" : undefined}
+              className={cn(
+                "flex min-w-0 flex-col justify-center gap-0.5 px-2.5 py-1.5",
+                on ? "bg-pw-act text-pw-on-act" : "bg-pw-surface text-pw-ink-2",
+              )}
+            >
+              <span className="flex items-center gap-1 text-[0.8125rem] leading-tight font-semibold in-data-[density=desk]:text-[0.75rem]">
+                {on ? (
+                  <CheckIcon {...ICON} strokeWidth={2.6} className="size-3.5 shrink-0" />
+                ) : null}
+                {c.word}
+              </span>
+              {c.range ? (
+                <span className="text-[0.6875rem] tabular-nums opacity-80">{c.range}</span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

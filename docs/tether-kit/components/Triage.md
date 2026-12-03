@@ -6,23 +6,28 @@ The kit judges nothing. Every level, reason, vital word and recommendation comes
 
 ## Parts
 
-| Part            | What it is                                                                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `LevelTag`      | A triage level: its swatch and its word ("L2 · Orange") on the level's tint. `size="l"` for the result.                                                                                                                                    |
-| `TriageStep`    | One step of the form: its caption ("Step 2 · Observations") over a hairline, an optional `aside` (a "+ Blood sugar" button).                                                                                                               |
-| `ThreatCheck`   | Step 1: the engine's six life threats and "None of these". Any one ticked raises the alarm (`role="alert"`), the one red on the desk.                                                                                                      |
-| `VitalVerdict`  | The engine's word for one vital, in `VitalInput`'s `check`: plain with a tick, amber with its mark when flagged, dashed not recorded.                                                                                                      |
-| `TriageOutcome` | Step 3: the waiting line until the vitals are in; then the level large, its meaning, the reason, scores, two recommendations, "+n more".                                                                                                   |
-| `LevelPick`     | "Your level (you can change it)": L2 to L5 as toggle cards, the engine's own marked Suggested, `why` shown when it is changed.                                                                                                             |
-| `TriageQueue`   | The line: groups ("Look at first · desk flags", "In order of arrival"), each row why, wait with a bar, level or re-check, one action.                                                                                                      |
-| `TriagePerson`  | Who is being triaged, at the top of the pop-up, built like VitalInput: one frame, the name large with sex, age and code in small capitals, then each fact (why, waiting as a large figure with "since 08:33", booked for) in its own cell. |
-| `NextUp`        | Who to triage next, on the navy band, with the start button. It names who the line already puts first; it never reorders.                                                                                                                  |
+| Part            | What it is                                                                                                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LevelTag`      | A triage level: its swatch and its word ("L2 · Orange") on the level's tint. `size="l"` for the result.                                                                                                                         |
+| `TriageStep`    | One step of the form: its caption ("Step 2 · Observations") over a hairline, an optional `aside` (a "+ Blood sugar" button).                                                                                                    |
+| `ThreatCheck`   | Step 1: the engine's six life threats and "None of these". Any one ticked raises the alarm (`role="alert"`), the one red on the desk.                                                                                           |
+| `VitalVerdict`  | The engine's word for one vital, in `VitalInput`'s `check`: plain with a tick, amber with its mark when flagged, dashed not recorded.                                                                                           |
+| `TriageOutcome` | Step 3: the waiting line until the vitals are in; then the level large, its meaning, the reason, scores, two recommendations, "+n more".                                                                                        |
+| `LevelPick`     | "Your level (you can change it)": L2 to L5 as four short toggles (meanings spoken), the engine's own marked Suggested, `why` shown when it is changed.                                                                          |
+| `TriageQueue`   | The line: groups ("Look at first · desk flags", "In order of arrival"), each row why, wait with a bar, level or re-check, one action.                                                                                           |
+| `TriagePerson`  | Who is being triaged, at the top of the pop-up, in the vital's manner but one short row: the name, sex, age and code in small capitals, then each fact in its own cell (why, the wait as a figure with since when, booked for). |
+| `BpClass`       | Where a blood pressure falls: the classes and ranges from the engine's reference (`ADULT_BP_CLINICAL`), the reading's class filled with a tick. It follows the numbers; nobody sets it by hand.                                 |
+| `NextUp`        | Who to triage next, on the navy band, with the start button. It names who the line already puts first; it never reorders.                                                                                                       |
 
 ## Composition
 
 The desk is a `StatStrip` (waiting, longest, done today), `NextUp`, and `Tabs` (Waiting, Re-checks, Triaged today) over a `TriageQueue`. Triage opens a centred `Dialog` with `workspace` and `dismissible={false}`, titled Triage: the `TriagePerson` card first, then Step 1 and Step 2 on the left, Step 3 and Step 4 on the right, each column scrolling on its own on a wide screen and stacked on a phone. The footer's button names the line and level ("Send to the OPD line · L3 · Yellow"); its disabled reason lists what is still needed, or says L1 goes to resus.
 
 If the engine says L1, a level chosen earlier is set aside: L1 is never overridden at the desk.
+
+## Size
+
+The pop-up is a working form, so it is kept small (owner comments, 3 Dec 2026): the vitals are `VitalInput` with `compact` (one short row each, the part labels spoken only), the steps are cards, and the levels are one row of toggles.
 
 ## Colour
 
