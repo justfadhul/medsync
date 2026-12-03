@@ -21,10 +21,12 @@ import {
   CardButton,
   CareCard,
   CarePlan,
+  ChangedFrom,
   Checkbox,
   CheckboxGroup,
   checkDate,
   checkHours,
+  CheckRest,
   ChipGroup,
   CodeField,
   Combobox,
@@ -33,6 +35,7 @@ import {
   DangerReading,
   DateField,
   DayStrip,
+  DrugList,
   EmptyState,
   Field,
   FlowHeader,
@@ -61,14 +64,19 @@ import {
   PlanCard,
   ProgressRing,
   RadioCards,
+  RateReadout,
   ReadingChart,
   ReadingCheck,
   ReadingTile,
   Receipt,
   RecheckTimer,
+  RegimenPick,
   ReviewList,
   RICH_COLOURS,
   RichTextarea,
+  RxCheck,
+  RxFacts,
+  RxLine,
   SectionHead,
   Segments,
   Select,
@@ -104,7 +112,9 @@ import {
   WeeklyHours,
   WeekTrack,
   WhoPicker,
+  WillRead,
 } from "@/components/tether-kit";
+import { drugById, resolveRegimens } from "@/lib/prescribing/formulary";
 import { baysAndRooms } from "@/lib/wards/presets";
 import { BED_STATES } from "@/supabase/functions/_shared/ward-layout";
 
@@ -223,7 +233,14 @@ describe("Tether kit carries the laws", () => {
                             .replace("bg-pw-caution-tint text-pw-caution-text", "")
                             .replace('"text-pw-caution-text"', "")
                             .replace("bg-pw-emergency text-pw-on-emergency", "")
-                        : src;
+                        : // Prescribing: an allergy fact and a fired check are amber, for the patient's safety, with
+                          // their mark and words (Set 9). No red.
+                          f === "rx.tsx"
+                          ? src
+                              .replaceAll("bg-pw-caution-tint text-pw-caution-text", "")
+                              .replace("bg-pw-caution-text text-pw-surface", "")
+                              .replace("border-pw-caution-text/40", "")
+                          : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -1830,4 +1847,122 @@ describe("Set 9 · ward plan and bed board", () => {
     const src = readFileSync("components/tether-kit/ward.tsx", "utf8");
     expect(src).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
   });
+});
+
+describe("Set 9 · prescribing", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+  it("a fact not recorded says so, dashed; an allergy is amber with its mark", () => {
+    const out = html(
+      createElement(RxFacts, {
+        label: "What the dose depends on",
+        facts: [
+          { key: "k", label: "No creatinine result", tone: "gap" },
+          { key: "a", label: "Allergies: Cephalosporins (rash)", tone: "caution" },
+        ],
+      }),
+    );
+    expect(out).toContain("No creatinine result");
+    expect(out).toContain("border-dashed");
+    expect(out).toMatch(/bg-pw-caution-tint[^>]*><svg/);
+  });
+
+  it("no regimen: the dashed box says so, and there is nothing to choose", () => {
+    const res = resolveRegimens(drugById("ceftriaxone")!, { ageYears: 40, weight: null });
+    const out = html(
+      createElement(RegimenPick, {
+        label: "Regimens",
+        options: [],
+        value: null,
+        onValueChange: () => {},
+        empty: res.note!,
+      }),
+    );
+    expect(res.regimens).toHaveLength(0);
+    expect(out).toContain("No verified regimen yet: type the dose.");
+    expect(out).not.toContain('type="radio"');
+  });
+
+  it("a signed regimen is a real radio with its dose", () => {
+    const out = html(
+      createElement(RegimenPick, {
+        label: "Regimens",
+        options: [
+          { id: "r", title: "Severe hypoglycaemia, with IV access", dose: "150 mL of 10%" },
+        ],
+        value: "r",
+        onValueChange: () => {},
+        empty: "",
+      }),
+    );
+    expect(out).toContain("<legend");
+    expect(out).toMatch(/<input(?=[^>]*type="radio")(?=[^>]*checked="")[^>]*>/);
+    expect(out).toContain("150 mL of 10%");
+  });
+
+  it("a change from the regimen is struck through, and read as was and now", () => {
+    const out = html(
+      createElement(ChangedFrom, {
+        label: "Changed from the regimen",
+        edits: [{ field: "Dose", from: "150 mL", to: "200 mL" }],
+        wasWord: "was",
+        nowWord: "now",
+      }),
+    );
+    expect(out).toMatch(/<del[^>]*><span class="sr-only">was <\/span>150 mL<\/del>/);
+    expect(out).toMatch(/<ins[^>]*><span class="sr-only">now <\/span>200 mL<\/ins>/);
+    expect(out).toContain('role="status"');
+  });
+
+  it("a check says its outcome in words beside its mark", () => {
+    const out = html(
+      createElement(RxCheck, {
+        outcome: "stop",
+        outcomeWord: "Stop and check",
+        title: "Allergy",
+        proposed: "proposed",
+        message: "Allergy record matches.",
+      }),
+    );
+    expect(out).toMatch(/<svg[^>]*>.*<\/svg>Stop and check/);
+    expect(out).toContain("proposed");
+  });
+
+  it("the other checks fold, each keeping its reason", () => {
+    const out = html(
+      createElement(CheckRest, {
+        showLabel: "Show 1 more checks",
+        hideLabel: "Hide",
+        items: [
+          { key: "i", word: "Not checked", title: "Interactions", message: "Not signed yet." },
+        ],
+      }),
+    );
+    expect(out).toContain('aria-expanded="false"');
+    expect(out).toContain("Not signed yet.");
+  });
+
+  it("the sentence and the rate are live; a line is a list item", () => {
+    expect(html(createElement(WillRead, { label: "Will read", text: "X" }))).toContain(
+      'aria-live="polite"',
+    );
+    expect(
+      html(createElement(RateReadout, { items: [{ label: "Rate", value: "125", unit: "mL/h" }] })),
+    ).toContain('aria-live="polite"');
+    expect(html(createElement(RxLine, { text: "X" }))).toMatch(/^<li/);
+    expect(
+      html(
+        createElement(DrugList, {
+          label: "Medicines",
+          groups: [{ key: "c", label: "Class", drugs: [{ id: "d", name: "Ceftriaxone" }] }],
+          selected: "d",
+        }),
+      ),
+    ).toContain('aria-pressed="true"');
+  });
+
+  it("prescribing uses no red", () =>
+    expect(readFileSync("components/tether-kit/rx.tsx", "utf8")).not.toMatch(
+      /pw-(?:critical|emergency)/,
+    ));
 });
