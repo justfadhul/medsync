@@ -482,8 +482,11 @@ export function ChangedFrom({
 
 /**
  * The prescription as it will read in the note (`willRead`), large, as the references' "I take 1 pill at 8:00 AM",
- * then its parts as small tiles (after the medicine cards' Amount, This month, Cause). Polite live region: the
- * sentence is heard as it changes. A blank dose reads as the engine writes it ("[dose] mg").
+ * then its parts as one ruled strip, like the boxes on a printed medicine label (after the owner's comment asking for
+ * a better display than loose tiles): four cells in a row once there is room, two by two below that, the first (the
+ * dose) larger. A part not given yet is `missing`: its words stay ("Not typed") in lighter, regular ink, so the strip
+ * shows what is left. Polite live region: the sentence is heard as it changes. A blank dose reads as the engine
+ * writes it ("[dose] mg").
  */
 export function WillRead({
   label,
@@ -495,7 +498,8 @@ export function WillRead({
   /** "Will read" */
   label: string;
   text: string;
-  facts?: readonly { label: string; value: string }[];
+  /** `missing`: not given yet; the value says so ("Not typed", "Not chosen"). */
+  facts?: readonly { label: string; value: string; missing?: boolean }[];
   /** "Older adult · 58 kg, 23:10, triage" */
   footer?: ReactNode;
   className?: string;
@@ -516,14 +520,25 @@ export function WillRead({
         {text}
       </p>
       {facts && facts.length ? (
-        <dl className="m-0 grid grid-cols-2 gap-2 @[30rem]/rx:grid-cols-4">
-          {facts.map((f) => (
+        <dl className="border-pw-line bg-pw-line m-0 grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border in-data-[density=desk]:rounded-[9px] @[30rem]/rx:grid-cols-4">
+          {facts.map((f, i) => (
             <div
               key={f.label}
-              className="bg-pw-surface-2 flex flex-col gap-0.5 rounded-[12px] p-2.5"
+              className="bg-pw-surface flex min-w-0 flex-col gap-1 px-3 py-2.5 in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-2"
             >
-              <dt className="text-pw-ink-3 text-[0.75rem] font-semibold">{f.label}</dt>
-              <dd className="text-pw-ink m-0 text-[0.9375rem] font-semibold tabular-nums">
+              <dt className="text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase">
+                {f.label}
+              </dt>
+              <dd
+                className={cn(
+                  "m-0 leading-tight tabular-nums",
+                  f.missing ? "text-pw-ink-3 font-normal" : "text-pw-ink font-semibold",
+                  i === 0
+                    ? "text-[1.25rem] tracking-[-0.01em] in-data-[density=desk]:text-[1.0625rem]"
+                    : "text-[0.9375rem] in-data-[density=desk]:text-[0.875rem]",
+                  i === 0 && f.missing && "text-[0.9375rem] in-data-[density=desk]:text-[0.875rem]",
+                )}
+              >
                 {f.value}
               </dd>
             </div>
