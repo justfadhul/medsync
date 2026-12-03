@@ -111,6 +111,7 @@ import {
   TodayCard,
   trendTone,
   TriageOutcome,
+  TriagePerson,
   TriageQueue,
   UNITS,
   VitalInput,
@@ -2168,5 +2169,23 @@ describe("Set 9 · triage desk", () => {
     expect(html(createElement(NextUp, { label: "Next up", name: "Sample One" }))).toContain(
       'data-surface="band"',
     );
+  });
+
+  it("the person card: one frame like a vital, the name large, each fact a cell, a figure as large as a vital", () => {
+    const out = html(
+      createElement(TriagePerson, {
+        name: "Sample One",
+        meta: "Female · 30 · TK-1",
+        facts: [
+          { label: "Why", value: "Desk: Chest symptoms" },
+          { label: "Waiting", value: "8", unit: "min", figure: true, caption: "since 08:33" },
+        ],
+      }),
+    );
+    expect(out).toContain("rounded-[20px]");
+    expect(out).toContain("Sample One");
+    expect(out).toContain("text-[2.75rem]");
+    expect(out).toContain("since 08:33");
+    expect(out).not.toMatch(clinical);
   });
 });

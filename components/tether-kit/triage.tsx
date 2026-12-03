@@ -711,3 +711,109 @@ export function NextUp({
     </Band>
   );
 }
+
+// ─── TriagePerson ───────────────────────────────────────────────────────────────────────────────────
+
+export interface PersonFact {
+  /** "Waiting", "Why", "Booked for" */
+  label: string;
+  icon?: ReactNode;
+  /** The value: a number ("8") shown large, or words ("Desk: Chest symptoms"). */
+  value: ReactNode;
+  /** Beside a number: "min". */
+  unit?: string;
+  /** Under the value, small and in capitals, as under a vital's number: "since 08:33". */
+  caption?: string;
+  /** The value is a figure: large, like a vital's number. */
+  figure?: boolean;
+}
+
+/**
+ * Who is being triaged, at the top of the triage pop-up (owner comment, 3 Dec 2026: "pick a lot from the vital
+ * input"). One frame like VitalInput's: the person first (initials, the name large, sex, age and code in small
+ * capitals under it, as a vital's part labels sit under its numbers), then each fact in its own cell split by
+ * hairlines, the label on top, the value large (a figure as large as a vital, with its unit beside) and a caption
+ * under it. Cells sit side by side when there is room and two across on a phone.
+ */
+export function TriagePerson({
+  name,
+  meta,
+  facts,
+  className,
+}: {
+  name: string;
+  /** "Male · 38 · CJVTC4" */
+  meta?: string;
+  facts: readonly PersonFact[];
+  className?: string;
+}) {
+  const cell =
+    "bg-pw-surface flex min-w-0 flex-col gap-2 px-5 pt-4 pb-3.5 in-data-[density=desk]:gap-1 in-data-[density=desk]:px-3.5 in-data-[density=desk]:pt-2.5 in-data-[density=desk]:pb-2";
+  return (
+    <div className={cn("@container/person", className)}>
+      <div
+        className={cn(
+          "border-pw-line-strong bg-pw-line grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border in-data-[density=desk]:rounded-[14px]",
+          "@[44rem]/person:auto-cols-fr @[44rem]/person:grid-flow-col @[44rem]/person:grid-cols-[minmax(0,1.6fr)]",
+          // Two across on a phone: an odd last fact takes the whole row, so no empty cell shows.
+          "[&>*:last-child:nth-child(even)]:col-span-2 @[44rem]/person:[&>*:last-child:nth-child(even)]:col-span-1",
+        )}
+      >
+        <div className={cn(cell, "col-span-2 @[44rem]/person:col-span-1")}>
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar
+              name={name}
+              className="size-11 text-[0.9375rem] in-data-[density=desk]:size-9"
+            />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-pw-ink text-[1.5rem] leading-tight font-semibold tracking-[-0.01em] in-data-[density=desk]:text-[1.1875rem]">
+                {name}
+              </span>
+              {meta ? (
+                <span className="text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase tabular-nums in-data-[density=desk]:text-[0.625rem]">
+                  {meta}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        </div>
+        {facts.map((f) => (
+          <div key={f.label} className={cell}>
+            <span className="text-pw-ink flex items-center gap-2 text-[0.9375rem] font-semibold in-data-[density=desk]:text-[0.8125rem]">
+              {f.icon ? (
+                <span aria-hidden className="text-pw-ink-3 flex [&_svg]:size-4">
+                  {f.icon}
+                </span>
+              ) : null}
+              {f.label}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col justify-end gap-1">
+              <span className="flex min-w-0 items-end gap-2">
+                <span
+                  className={cn(
+                    "text-pw-ink min-w-0",
+                    f.figure
+                      ? "text-[2.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums in-data-[density=desk]:text-[1.625rem]"
+                      : "text-[1.0625rem] leading-snug font-semibold in-data-[density=desk]:text-[0.9375rem]",
+                  )}
+                >
+                  {f.value}
+                </span>
+                {f.unit ? (
+                  <span className="text-pw-ink-3 pb-1 text-[0.9375rem] font-medium in-data-[density=desk]:pb-0.5 in-data-[density=desk]:text-[0.8125rem]">
+                    {f.unit}
+                  </span>
+                ) : null}
+              </span>
+              {f.caption ? (
+                <span className="text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase tabular-nums in-data-[density=desk]:text-[0.625rem]">
+                  {f.caption}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

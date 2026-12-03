@@ -204,6 +204,8 @@ export {
   LevelPick,
   TriageQueue,
   NextUp,
+  TriagePerson,
+  type PersonFact,
   type Level,
   type VitalTone,
   type QueuePerson,
