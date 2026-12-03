@@ -52,6 +52,7 @@ import {
   KitRoot,
   LevelPick,
   LevelTag,
+  LevelWhy,
   Loading,
   MemorableDate,
   monthGrid,
@@ -86,6 +87,7 @@ import {
   Segments,
   Select,
   SelfCareStep,
+  SendSplit,
   SignsCheck,
   SignTiles,
   Skeleton,
@@ -258,8 +260,11 @@ describe("Tether kit carries the laws", () => {
                             // class fills green (in range, a tick) or amber (flagged, a mark), with its word.
                             f === "triage.tsx"
                             ? src
-                                .replaceAll("bg-pw-caution-tint text-pw-caution-text", "")
-                                .replace("bg-pw-stable-tint text-pw-stable-text", "")
+                                // A GCS score and its sum fill likewise, and a parameter that added points is amber.
+                                .replace(
+                                  /(?:bg|text|border)-pw-(?:stable|caution)-(?:tint|text)/g,
+                                  "",
+                                )
                                 .replace("bg-pw-emergency text-pw-on-emergency", "")
                             : src;
       expect(rest, f).not.toMatch(clinical);
@@ -2212,7 +2217,7 @@ describe("Set 9 · triage desk", () => {
     expect(bodies).toContain("Draft");
   });
 
-  it("the GCS: a radio per score with its word, the sum and its spelling once every part is in", () => {
+  it("the GCS: a small square per score, its word spoken; the chosen fills with its flag; the sum and its spelling", () => {
     const parts = [
       {
         key: "e",
@@ -2233,18 +2238,68 @@ describe("Set 9 · triage desk", () => {
         options: [6, 5, 4, 3, 2, 1].map((n) => ({ score: n, word: `m${n}` })),
       },
     ];
-    const props = { label: "GCS", parts, totalLabel: "Total", onChange: () => {} };
-    const out = html(createElement(GcsInput, { ...props, value: { e: 4, v: 4, m: 6 } }));
+    const best: Record<string, number> = { e: 4, v: 5, m: 6 };
+    const judge = (k: string, n: number) => (n === best[k] ? "in" : "flag") as "in" | "flag";
+    const props = { label: "GCS", parts, totalLabel: "Total", onChange: () => {}, judge };
+    const out = html(
+      createElement(GcsInput, { ...props, value: { e: 4, v: 4, m: 6 }, totalTone: "flag" }),
+    );
     expect(out.match(/type="radio"/g)).toHaveLength(15);
     expect(out.match(/role="radiogroup"/g)).toHaveLength(3);
     expect(out).toContain('aria-label="4, v4"');
+    expect(out).toContain("size-9");
     expect(out).toContain(">14<");
     expect(out).toContain("/15");
     expect(out).toContain("E4 V4 M6");
-    expect(out).not.toMatch(clinical);
+    expect(out).toContain('data-tone="flag"');
+    expect(out).toContain("bg-pw-caution-tint");
+    expect(out).toContain("bg-pw-stable-tint");
+    expect(out).not.toContain("pw-critical");
+    expect(out).not.toContain("pw-emergency");
     const part = html(createElement(GcsInput, { ...props, value: { e: 4 } }));
     expect(part).not.toContain("E4 V");
     expect(part).toContain(">–<");
+    expect(part).not.toContain("data-tone");
+  });
+
+  it("what set a level: the engine's reasons and each parameter's band, a row that added points amber", () => {
+    const out = html(
+      createElement(LevelWhy, {
+        title: "What set L2",
+        reasons: ["Reason one"],
+        rows: [
+          { key: "pulse", label: "Pulse", band: "HR 118 = +2", points: 2 },
+          { key: "temp", label: "Temperature", band: "T 37 = 0", points: 0 },
+        ],
+        totalLabel: "NEWS2",
+        total: 2,
+      }),
+    );
+    expect(out).toContain("Reason one");
+    expect(out.match(/data-added/g)).toHaveLength(1);
+    expect(out).toContain("+2");
+    expect(out).toContain("HR 118 = +2");
+    expect(out).toContain("<svg");
+    expect(out).not.toContain("pw-critical");
+  });
+
+  it("the send button carries where to: the main action and a named menu, the reason under the pair", () => {
+    const out = html(
+      createElement(
+        SendSplit,
+        {
+          onSend: () => {},
+          menuLabel: "Change where to send",
+          items: [{ label: "Clinic A" }],
+          disabledReason: "Still needed: pulse",
+        } as unknown as ComponentProps<typeof SendSplit>,
+        "Send to Clinic A",
+      ),
+    );
+    expect(out).toContain("Send to Clinic A");
+    expect(out).toContain('aria-label="Change where to send"');
+    expect(out).toContain('aria-disabled="true"');
+    expect(out).toContain("Still needed: pulse");
   });
 
   it("a flagged vital fills its frame amber; the words stay in its check", () => {

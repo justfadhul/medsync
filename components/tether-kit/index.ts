@@ -207,6 +207,8 @@ export {
   TriagePerson,
   BpClass,
   GcsInput,
+  LevelWhy,
+  SendSplit,
   type BpTone,
   type GcsPart,
   type PersonFact,

@@ -1,10 +1,13 @@
 "use client";
 
 import type { Option } from "./choose";
+import type { MenuEntry } from "./lookup";
 import type { ReactNode } from "react";
-import { useId } from "react";
+import { Fragment, useId } from "react";
+import { PreviewCard } from "@base-ui/react/preview-card";
 import {
   CheckIcon,
+  ChevronDownIcon,
   ClockIcon,
   FlagIcon,
   MessageSquareQuoteIcon,
@@ -13,10 +16,13 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { buttonClass } from "./button";
 import { Checkbox, Select } from "./choose";
 import { FOCUS, FORCED_EDGE, ICON, PRESS, STATE } from "./core";
 import { Avatar } from "./data";
-import { Popover } from "./lookup";
+import { Dialog } from "./interrupt";
+import { Menu } from "./lookup";
+import { useDensity } from "./root";
 import { Band } from "./surface";
 
 /**
@@ -309,7 +315,10 @@ export function TriageOutcome({
   /** "The level appears once breathing, SpO₂, blood pressure, pulse and temperature are in." */
   waiting: string;
   note?: string;
-  /** Recommendations shown in full; the rest open from `moreLabel` ("+4 more") in a Popover, so the step never stretches. */
+  /**
+   * Recommendations shown in full; the rest open from `moreLabel` ("+4 more") in a centred landscape Dialog, two
+   * across (owner comment, 3 Dec 2026: "make the popup of this landscape"), so the step never stretches.
+   */
   show?: number;
   moreLabel?: string;
   className?: string;
@@ -317,8 +326,14 @@ export function TriageOutcome({
   const recs = recommendations ?? [];
   const rest = moreLabel ? recs.slice(show) : [];
   const shown = rest.length ? recs.slice(0, show) : recs;
-  const rec = (r: { key: string; text: string; detail?: string }) => (
-    <li key={r.key} className="flex flex-col gap-0.5 px-3.5 py-2.5 in-data-[density=desk]:py-2">
+  const rec = (r: { key: string; text: string; detail?: string }, boxed?: boolean) => (
+    <li
+      key={r.key}
+      className={cn(
+        "flex flex-col gap-0.5 px-3.5 py-2.5 in-data-[density=desk]:py-2",
+        boxed && "border-pw-line rounded-[12px] border",
+      )}
+    >
       <span className="text-pw-ink text-[0.9375rem] font-semibold in-data-[density=desk]:text-sm">
         {r.text}
       </span>
@@ -367,10 +382,11 @@ export function TriageOutcome({
           {shown.length ? (
             <div className="flex flex-col items-start gap-2">
               <ul className="border-pw-line divide-pw-line flex w-full flex-col divide-y rounded-[14px] border">
-                {shown.map(rec)}
+                {shown.map((r) => rec(r))}
               </ul>
               {rest.length && moreLabel ? (
-                <Popover
+                <Dialog
+                  wide
                   title={moreLabel}
                   trigger={
                     <button
@@ -386,10 +402,8 @@ export function TriageOutcome({
                     </button>
                   }
                 >
-                  <ul className="divide-pw-line -mx-3.5 flex max-h-[min(24rem,60dvh)] flex-col divide-y overflow-y-auto">
-                    {rest.map(rec)}
-                  </ul>
-                </Popover>
+                  <ul className="grid gap-2 sm:grid-cols-2">{rest.map((r) => rec(r, true))}</ul>
+                </Dialog>
               ) : null}
             </div>
           ) : null}
@@ -420,6 +434,7 @@ export function LevelPick({
   suggestedWord,
   onChange,
   why,
+  explain,
   className,
 }: {
   /** "Your level (you can change it)" */
@@ -433,9 +448,16 @@ export function LevelPick({
   onChange: (level: Level) => void;
   /** Shown under the cards when the level is not the engine's: why it changed. */
   why?: ReactNode;
+  /**
+   * What set a level, on hover and keyboard focus of its toggle (owner comment, 3 Dec 2026: "on hover, show a mapping
+   * of which parameters contributed"): a LevelWhy, usually for the engine's level only. Touch shows nothing, so
+   * the same facts stay in the result above.
+   */
+  explain?: Partial<Record<Level, ReactNode>>;
   className?: string;
 }) {
   const id = useId();
+  const density = useDensity();
   return (
     <div className={cn("@container flex min-w-0 flex-col gap-3", className)}>
       <div role="group" aria-labelledby={id} className="flex flex-col gap-2">
@@ -448,9 +470,8 @@ export function LevelPick({
         <div className="grid grid-cols-2 gap-1.5 @[30rem]:grid-cols-4">
           {levels.map((l) => {
             const on = value === l.level;
-            return (
+            const button = (
               <button
-                key={l.level}
                 type="button"
                 aria-pressed={on}
                 data-on={on ? "" : undefined}
@@ -482,6 +503,34 @@ export function LevelPick({
                   </span>
                 ) : null}
               </button>
+            );
+            const card = explain?.[l.level];
+            if (!card) return <Fragment key={l.level}>{button}</Fragment>;
+            return (
+              <PreviewCard.Root key={l.level}>
+                <PreviewCard.Trigger delay={250} closeDelay={100} render={button} />
+                <PreviewCard.Portal>
+                  <PreviewCard.Positioner
+                    side="top"
+                    sideOffset={8}
+                    collisionPadding={16}
+                    className="z-[70] outline-none"
+                    data-pw=""
+                    data-density={density}
+                  >
+                    <PreviewCard.Popup
+                      className={cn(
+                        "bg-pw-raised border-pw-line shadow-pw-float font-pw w-[24rem] max-w-[calc(100vw-2rem)] rounded-[14px] border p-3.5",
+                        "ease-expo-out origin-[var(--transform-origin)] transition-[opacity,scale] duration-150",
+                        "data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+                        "motion-reduce:transition-opacity motion-reduce:data-[starting-style]:scale-100",
+                      )}
+                    >
+                      {card}
+                    </PreviewCard.Popup>
+                  </PreviewCard.Positioner>
+                </PreviewCard.Portal>
+              </PreviewCard.Root>
             );
           })}
         </div>
@@ -956,11 +1005,27 @@ export interface GcsPart {
   options: readonly { score: number; word: string }[];
 }
 
+const TONE_FILL = {
+  in: "bg-pw-stable-tint text-pw-stable-text border-pw-stable-text",
+  flag: "bg-pw-caution-tint text-pw-caution-text border-pw-caution-text",
+} as const;
+
+function ToneMark({ tone }: { tone: BpTone }) {
+  return tone === "flag" ? (
+    <TriangleAlertIcon {...ICON} strokeWidth={2.4} className="size-3.5 shrink-0" />
+  ) : (
+    <CheckIcon {...ICON} strokeWidth={2.6} className="size-3.5 shrink-0" />
+  );
+}
+
 /**
  * The Glasgow Coma Scale, typed by touch (owner comments, 3 Dec 2026: "we should also add GCS", "either use GCS or
- * ACVPU"): one row per part (eye, verbal, motor), each score a small toggle with its number and its word, and the
- * sum at the top right with its spelling ("14 · E4 V4 M6") once every part is in. Radios underneath, so arrow keys
- * move within a part. The sum is arithmetic, not a judgement: what it means comes from the engine beside it.
+ * ACVPU", "unnecessarily big", "flagging colours for this"): one short row per part (eye, verbal, motor), its scores
+ * as small numbered squares, the chosen score's word beside them, and the sum at the top right with its spelling
+ * ("14 · E4 V4 M6") once every part is in. Each score's word is spoken and shown on hover; the chosen one is shown.
+ * `judge` gives a chosen score its flag and `totalTone` the sum's: green with a tick, or amber with a mark (red stays
+ * for a life threat), always beside the words. Radios underneath, so arrow keys move within a part. The kit judges
+ * nothing: the caller says what is in range.
  */
 export function GcsInput({
   label,
@@ -968,6 +1033,8 @@ export function GcsInput({
   value,
   onChange,
   totalLabel,
+  judge,
+  totalTone,
   className,
 }: {
   /** "Glasgow Coma Scale" */
@@ -977,83 +1044,282 @@ export function GcsInput({
   onChange: (key: string, score: number) => void;
   /** "Total" */
   totalLabel: string;
+  /** A chosen score's flag: "in" (the part's best) or "flag". */
+  judge?: (key: string, score: number) => BpTone;
+  /** The sum's flag, once every part is in. */
+  totalTone?: BpTone;
   className?: string;
 }) {
   const id = useId();
   const done = parts.every((p) => value[p.key] != null);
   const total = done ? parts.reduce((n, p) => n + (value[p.key] ?? 0), 0) : null;
   const max = parts.reduce((n, p) => n + Math.max(0, ...p.options.map((o) => o.score)), 0);
+  const sumTone = done ? totalTone : undefined;
   return (
     <div
       role="group"
       aria-labelledby={`${id}-label`}
-      className={cn("@container/gcs flex min-w-0 flex-col gap-2.5", className)}
+      className={cn("flex min-w-0 flex-col gap-1.5", className)}
     >
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span id={`${id}-label`} className={CAPTION}>
           {label}
         </span>
-        <span className="flex items-baseline gap-1.5" aria-live="polite">
-          <span className={CAPTION}>{totalLabel}</span>
-          <span className="text-pw-ink text-[1.375rem] leading-none font-semibold tabular-nums in-data-[density=desk]:text-[1.1875rem]">
+        <span
+          aria-live="polite"
+          data-tone={sumTone}
+          className={cn(
+            "flex items-baseline gap-1.5 rounded-[8px] px-2 py-0.5",
+            sumTone ? cn(TONE_FILL[sumTone], FORCED_EDGE, "border-0") : "text-pw-ink",
+          )}
+        >
+          {sumTone ? (
+            <span className="self-center">
+              <ToneMark tone={sumTone} />
+            </span>
+          ) : null}
+          <span className="text-[0.75rem] font-semibold">{totalLabel}</span>
+          <span className="text-[1.125rem] leading-none font-semibold tabular-nums">
             {total ?? "–"}
           </span>
-          <span className="text-pw-ink-3 text-[0.8125rem] tabular-nums">/{max}</span>
+          <span className="text-[0.75rem] tabular-nums opacity-80">/{max}</span>
           {done ? (
-            <span className="text-pw-ink-3 pl-1 font-mono text-[0.75rem] tabular-nums">
+            <span className="pl-0.5 font-mono text-[0.75rem] tabular-nums opacity-80">
               {parts.map((p) => `${p.short}${value[p.key]}`).join(" ")}
             </span>
           ) : null}
         </span>
       </div>
-      {parts.map((p) => (
-        <div
-          key={p.key}
-          role="radiogroup"
-          aria-label={p.label}
-          className="flex min-w-0 flex-col gap-1 @[34rem]/gcs:flex-row @[34rem]/gcs:items-stretch @[34rem]/gcs:gap-3"
-        >
-          <span
-            aria-hidden
-            className="text-pw-ink-2 flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold @[34rem]/gcs:w-24"
-          >
-            <span className="text-pw-ink-3 font-mono text-[0.75rem]">{p.short}</span>
-            {p.label}
-          </span>
-          <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-1 @[34rem]/gcs:auto-cols-fr @[34rem]/gcs:grid-flow-col @[34rem]/gcs:grid-cols-none">
-            {p.options.map((o) => (
-              <label
-                key={o.score}
+      {parts.map((p) => {
+        const chosen = p.options.find((o) => o.score === value[p.key]);
+        const tone = chosen && judge ? judge(p.key, chosen.score) : undefined;
+        return (
+          <div key={p.key} className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span
+              id={`${id}-${p.key}`}
+              className="text-pw-ink-2 flex w-[4.5rem] shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold in-data-[density=desk]:text-[0.75rem]"
+            >
+              <span aria-hidden className="text-pw-ink-3 font-mono text-[0.75rem]">
+                {p.short}
+              </span>
+              {p.label}
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby={`${id}-${p.key}`}
+              className="flex shrink-0 gap-1"
+            >
+              {p.options.map((o) => {
+                const on = value[p.key] === o.score;
+                return (
+                  <label
+                    key={o.score}
+                    title={o.word}
+                    className={cn(
+                      "border-pw-line-strong bg-pw-surface text-pw-ink relative grid size-9 cursor-pointer place-items-center rounded-[8px] border text-[0.9375rem] font-semibold tabular-nums in-data-[density=desk]:size-8 in-data-[density=desk]:text-[0.875rem]",
+                      on && (tone ? TONE_FILL[tone] : "border-pw-act bg-pw-act text-pw-on-act"),
+                      on && "border-2",
+                      "has-[:focus-visible]:outline-pw-focus has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
+                      PRESS,
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`${id}-${p.key}`}
+                      value={o.score}
+                      checked={on}
+                      onChange={() => onChange(p.key, o.score)}
+                      aria-label={`${o.score}, ${o.word}`}
+                      className="sr-only"
+                    />
+                    <span aria-hidden>{o.score}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {chosen ? (
+              <span
+                aria-hidden
                 className={cn(
-                  "border-pw-line-strong bg-pw-surface text-pw-ink relative flex min-h-11 min-w-0 cursor-pointer flex-col justify-center rounded-[8px] border px-1.5 py-1 text-center",
-                  "has-[:checked]:border-pw-act has-[:checked]:bg-pw-act has-[:checked]:text-pw-on-act",
-                  "has-[:focus-visible]:outline-pw-focus has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
-                  PRESS,
+                  "flex min-w-0 items-center gap-1 text-[0.8125rem] font-semibold in-data-[density=desk]:text-[0.75rem]",
+                  tone === "flag"
+                    ? "text-pw-caution-text"
+                    : tone === "in"
+                      ? "text-pw-stable-text"
+                      : "text-pw-ink-2",
                 )}
               >
-                <input
-                  type="radio"
-                  name={`${id}-${p.key}`}
-                  value={o.score}
-                  checked={value[p.key] === o.score}
-                  onChange={() => onChange(p.key, o.score)}
-                  aria-label={`${o.score}, ${o.word}`}
-                  className="sr-only"
-                />
-                <span
-                  aria-hidden
-                  className="text-[0.9375rem] leading-none font-semibold tabular-nums"
-                >
-                  {o.score}
-                </span>
-                <span aria-hidden className="text-[0.6875rem] leading-tight break-words opacity-85">
-                  {o.word}
-                </span>
-              </label>
-            ))}
+                {tone ? <ToneMark tone={tone} /> : null}
+                {chosen.word}
+              </span>
+            ) : null}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
+  );
+}
+
+// ─── LevelWhy ───────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What set a level, for LevelPick's `explain` (owner comment, 3 Dec 2026: "a mapping of which parameters contributed
+ * to the classification"): the level with its word, the engine's reasons in order, then each scored parameter as a
+ * row (its name, the engine's band, "RR 24 = +2", and its points), a row that added points filled amber with a mark,
+ * and the total at the foot. Every word is the engine's or the screen's.
+ */
+export function LevelWhy({
+  title,
+  reasons,
+  rows,
+  totalLabel,
+  total,
+  className,
+}: {
+  /** "What set L2 · Orange" */
+  title: ReactNode;
+  /** The engine's reasoning, first the deciding one. */
+  reasons?: readonly string[];
+  /** The scored parameters. */
+  rows?: readonly { key: string; label: string; band: string; points: number }[];
+  /** "NEWS2" */
+  totalLabel?: string;
+  total?: number;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-2.5", className)}>
+      <div className="text-pw-ink text-[0.9375rem] font-semibold in-data-[density=desk]:text-sm">
+        {title}
+      </div>
+      {reasons?.length ? (
+        <ul className="text-pw-ink-2 flex list-disc flex-col gap-1 pl-4 text-[0.8125rem] leading-snug in-data-[density=desk]:text-xs">
+          {reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      ) : null}
+      {rows?.length ? (
+        <table className="w-full border-separate border-spacing-y-0.5 text-[0.8125rem] in-data-[density=desk]:text-xs">
+          <tbody>
+            {rows.map((r) => {
+              const added = r.points > 0;
+              return (
+                <tr
+                  key={r.key}
+                  data-added={added ? "" : undefined}
+                  className={added ? "bg-pw-caution-tint text-pw-caution-text" : "text-pw-ink-2"}
+                >
+                  <th scope="row" className="rounded-l-[6px] px-2 py-1 text-left font-semibold">
+                    <span className="flex items-center gap-1.5">
+                      {added ? (
+                        <TriangleAlertIcon
+                          {...ICON}
+                          strokeWidth={2.4}
+                          className="size-3.5 shrink-0"
+                        />
+                      ) : (
+                        <span aria-hidden className="size-3.5 shrink-0" />
+                      )}
+                      {r.label}
+                    </span>
+                  </th>
+                  <td className="px-2 py-1 tabular-nums">{r.band}</td>
+                  <td className="rounded-r-[6px] px-2 py-1 text-right font-semibold tabular-nums">
+                    {added ? `+${r.points}` : "0"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          {totalLabel != null && total != null ? (
+            <tfoot>
+              <tr className="text-pw-ink">
+                <th
+                  scope="row"
+                  colSpan={2}
+                  className="border-pw-line border-t px-2 pt-1.5 text-left font-semibold"
+                >
+                  {totalLabel}
+                </th>
+                <td className="border-pw-line border-t px-2 pt-1.5 text-right font-semibold tabular-nums">
+                  {total}
+                </td>
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      ) : null}
+    </div>
+  );
+}
+
+// ─── SendSplit ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The pop-up's one action with where it goes (owner comment, 3 Dec 2026: "remove this send to section, and let the
+ * send button play the role of this"): the main button sends ("Send to General OPD · L2 · Orange"); the chevron
+ * beside it opens a Menu of where to (clinics, then doctors), the current one ticked. The menu stays open to use
+ * while sending is not yet possible; the reason sits under the pair.
+ */
+export function SendSplit({
+  children,
+  onSend,
+  disabledReason,
+  menuLabel,
+  items,
+  className,
+}: {
+  /** "Send to General OPD · L2 · Orange" */
+  children: ReactNode;
+  onSend: () => void;
+  disabledReason?: string;
+  /** Names the chevron: "Change where to send". */
+  menuLabel: string;
+  items: readonly MenuEntry[];
+  className?: string;
+}) {
+  const reasonId = useId();
+  const off = Boolean(disabledReason);
+  return (
+    <span className={cn("inline-flex max-w-full flex-col items-end gap-1.5", className)}>
+      <span className="inline-flex max-w-full items-stretch gap-0.5">
+        <button
+          type="button"
+          aria-disabled={off || undefined}
+          aria-describedby={off ? reasonId : undefined}
+          onClick={() => {
+            if (!off) onSend();
+          }}
+          className={cn(buttonClass("primary", "l", off), "rounded-r-[6px]")}
+        >
+          {children}
+        </button>
+        <Menu
+          align="end"
+          items={items}
+          trigger={
+            <button
+              type="button"
+              aria-label={menuLabel}
+              className={cn(
+                buttonClass("primary", "l"),
+                "rounded-l-[6px] px-3.5 in-data-[density=desk]:px-2.5",
+              )}
+            >
+              <ChevronDownIcon {...ICON} strokeWidth={2.2} />
+            </button>
+          }
+        />
+      </span>
+      {off ? (
+        <span
+          id={reasonId}
+          className="text-pw-ink-2 text-[0.8125rem] leading-[1.4] font-medium in-data-[density=desk]:text-xs"
+        >
+          {disabledReason}
+        </span>
+      ) : null}
+    </span>
   );
 }
