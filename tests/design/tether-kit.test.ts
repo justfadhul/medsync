@@ -10,6 +10,8 @@ import {
   addMonths,
   AreaGrid,
   Band,
+  BedGrid,
+  BedLegend,
   BookedHeader,
   Button,
   buttonClass,
@@ -47,8 +49,10 @@ import {
   MemorableDate,
   monthGrid,
   MoodPicker,
+  NeedFinder,
   Note,
   NumberInput,
+  OccupancyBar,
   Pager,
   PathCard,
   PatientBand,
@@ -96,10 +100,13 @@ import {
   trendTone,
   UNITS,
   VitalInput,
+  WardPlan,
   WeeklyHours,
   WeekTrack,
   WhoPicker,
 } from "@/components/tether-kit";
+import { baysAndRooms } from "@/lib/wards/presets";
+import { BED_STATES } from "@/supabase/functions/_shared/ward-layout";
 
 /**
  * The Tether kit's guards (docs/tether-kit/gate-a-proposal.md, D-TK-05 and D-TK-07).
@@ -1740,5 +1747,87 @@ describe("Set 8 · symptom pickers", () => {
     expect(out.match(/type="radio"/g)).toHaveLength(2);
     expect(out).toMatch(/<input(?=[^>]*value="no")(?=[^>]*checked="")[^>]*>/);
     expect(out).not.toMatch(/<input(?=[^>]*value="yes")(?=[^>]*checked="")[^>]*>/);
+  });
+});
+
+describe("Set 9 · ward plan and bed board", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const layout = baysAndRooms({ w: 42, h: 32 });
+  const words = Object.fromEntries(
+    BED_STATES.map((s) => [s.code, { label: s.label, short: s.short }]),
+  ) as ComponentProps<typeof WardPlan>["words"];
+  const beds = { [layout.beds[0]!.key]: "occupied", [layout.beds[1]!.key]: "out" } as const;
+
+  it("the plan names every bed with its state word, and is one tab stop", () => {
+    const out = html(
+      createElement(WardPlan, { label: "Plan", layout, beds, words, onSelect: () => {} }),
+    );
+    expect(out).toContain(`aria-label="${layout.beds[0]!.label}, Occupied"`);
+    expect(out).toContain(`aria-label="${layout.beds[1]!.label}, Out of service"`);
+    expect(out).toContain(`aria-label="${layout.beds[2]!.label}, Free"`);
+    expect(out.match(/role="button"/g)).toHaveLength(layout.beds.length);
+    expect(out.match(/tabindex="0"/g)).toHaveLength(1);
+    for (const r of layout.rooms) expect(out).toContain(r.name);
+  });
+
+  it("a plan with no chooser is a picture of beds, not buttons", () => {
+    const out = html(createElement(WardPlan, { label: "Plan", layout, beds, words }));
+    expect(out).not.toContain('role="button"');
+    expect(out).not.toContain("tabindex");
+  });
+
+  it("a bed tile is a toggle that says its state in words", () => {
+    const out = html(
+      createElement(BedGrid, {
+        groups: [
+          { key: "a", label: "Bay A", beds: [{ key: "b1", label: "B1", state: "cleaning" }] },
+        ],
+        words,
+        selected: "b1",
+      }),
+    );
+    expect(out).toContain('aria-pressed="true"');
+    expect(out).toContain("Cleaning");
+  });
+
+  it("the legend filters with toggles and counts in figures", () => {
+    const out = html(
+      createElement(BedLegend, {
+        label: "Bed state",
+        items: [{ state: "free", label: "Free", count: 3 }],
+        value: ["free"],
+        onValueChange: () => {},
+      }),
+    );
+    expect(out).toContain('aria-pressed="true"');
+    expect(out).toContain(">3<");
+  });
+
+  it("a need with no free bed says so in words", () => {
+    const out = html(
+      createElement(NeedFinder, {
+        label: "Free beds",
+        needs: [{ key: "o2", label: "With wall oxygen", beds: [] }],
+        noneText: "None free",
+      }),
+    );
+    expect(out).toContain("None free");
+  });
+
+  it("occupancy is a figure and words; the bar is decoration", () => {
+    const out = html(
+      createElement(OccupancyBar, {
+        figure: "9 of 17",
+        words: "beds occupied",
+        items: [{ state: "occupied", label: "Occupied", count: 9 }],
+      }),
+    );
+    expect(out).toContain("9 of 17");
+    expect(out).toMatch(/<div aria-hidden="true"/);
+  });
+
+  it("a bed state is a workflow state: never red, amber or green", () => {
+    const src = readFileSync("components/tether-kit/ward.tsx", "utf8");
+    expect(src).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
   });
 });
