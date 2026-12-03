@@ -2566,28 +2566,38 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
         words: {
           caption: "Fluid balance",
           hour: "Hour",
-          ivHead: (l) => ({ label: `IV in: ${l.label}`, plan: "Plan" }),
-          oral: "Oral in",
-          urine: "Urine out",
-          other: "Other out",
+          intake: "Intake",
+          output: "Output",
+          ivHead: (l) => ({ label: `IV: ${l.label}`, plan: "Plan" }),
+          oral: "Oral",
+          urine: "Urine",
+          other: "Other",
+          totalIn: "Total in",
+          totalOut: "Total out",
           running: "Running balance",
+          net: "Net balance",
+          unit: "mL",
           notMeasured: "Not measured",
           notRecorded: "not recorded",
-          noEntry: "no entry this hour",
-          underway: "hour under way",
+          noEntry: "No entry this hour",
+          underway: "Hour under way",
           now: "now",
-          summary: {
-            label: "24-hour summary",
-            totalIn: "Total in",
-            totalOut: "Total out",
-            net: "Net",
-          },
+          total: "24-hour total",
+          sign: "Sign",
         },
+        initials: (h) => (h.gap ? null : "S1"),
       }),
     );
     expect(table).toContain("Not measured");
-    expect(table).toContain('<span class="sr-only">no entry this hour</span>');
+    expect(table).toContain('<span class="sr-only">No entry this hour</span>');
     expect(table).toContain("<tfoot");
+    // Like the paper intake-and-output chart: the groups head their columns, a blank hour is one hatched band
+    // with its words, the day's balance sits on the band, and nothing is flagged.
+    expect(table.match(/scope="colgroup"/g)).toHaveLength(2);
+    expect(table).toMatch(/data-gap=""[^]*?repeating-linear-gradient[^]*?No entry this hour/);
+    expect(table).toContain("bg-pw-band");
+    expect(table).toContain("data-initials");
+    expect(table).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
   });
 
   it("the empty state is words, never a flat line", () => {

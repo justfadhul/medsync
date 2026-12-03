@@ -1374,20 +1374,32 @@ export interface FluidTableWords {
   /** For a screen reader: "Fluid balance, hourly, in mL. A dash means not recorded." */
   caption: string;
   hour: string;
-  /** The head of an IV line's column, with its plan: "IV in: Ringer's lactate", "Plan 125 mL/h · 42 drops/min". */
+  /** The two groups, as on the paper chart: "Intake", "Output". */
+  intake: string;
+  output: string;
+  /** The head of an IV line's column, with its plan: "IV: Ringer's lactate", "Plan 125 mL/h · 42 drops/min". */
   ivHead: (line: FluidIvLine) => { label: string; plan?: string | null };
   oral: string;
   urine: string;
   other: string;
+  /** The hour's totals and the balance: "Total in", "Total out", "Running balance". */
+  totalIn: string;
+  totalOut: string;
   running: string;
+  /** The day's balance in the strip above: "Net balance". */
+  net: string;
+  /** "mL" */
+  unit: string;
   notMeasured: string;
   notRecorded: string;
   noEntry: string;
   underway: string;
   /** After the hour under way: "now". */
   now: string;
-  /** The summary rows, their words already filled: { label: "24-hour summary", totalIn: "Total in 850 mL", … }. */
-  summary: { label: string; totalIn: string; totalOut: string; net: string };
+  /** The foot row: "24-hour total". */
+  total: string;
+  /** The head of the initials column: "Sign". With FluidTable's `initials`. */
+  sign?: string;
   below?: { label: string; text: string };
   footnote?: string;
 }
@@ -1407,115 +1419,317 @@ const TH = "text-pw-ink-2 px-3 py-2 text-left align-bottom text-[0.8125rem] font
 const TD = "border-pw-line border-t px-3 py-2 text-right font-mono tabular-nums";
 
 /**
- * The hourly fluid table (§3), the source of truth the graphs draw from: IV in per fluid with its plan, oral in,
- * urine out or "Not measured", other out, the running balance; a blank cell is a dash read as "not recorded",
- * never 0. An hour with no entry carries the graph's hollow ring. The summary sums recorded entries only.
+ * The fills of the fluid chart, after the paper intake-and-output chart: intake in a tint of the accent, output in
+ * grey, the day's balance on the navy band. They mark which side a column is on, never whether a value is good:
+ * nothing is flagged, every number is written, and a blank hour is hatched and says so.
  */
-export function FluidTable({ body, words }: { body: FluidBalanceBody; words: FluidTableWords }) {
-  const { ivLines, hours } = body;
+const FLUID_FILL = {
+  inHead: "bg-pw-accent-tint text-pw-accent-text",
+  inCell: "bg-pw-accent-tint/45",
+  inTotal: "bg-pw-accent-tint",
+  outHead: "bg-pw-surface-3 text-pw-ink",
+  outCell: "bg-pw-surface-2",
+  outTotal: "bg-pw-surface-3",
+  balance: "bg-pw-band text-pw-on-band",
+  gap: "bg-pw-surface-2 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-pw-line)_6px_7px)]",
+} as const;
+
+/**
+ * The fluid balance chart (§3), the source of truth the graphs draw from, laid out like the ward's paper
+ * intake-and-output chart: the day's totals in a strip above (in, out, the net balance), then an hour a row with
+ * Intake (IV per fluid with its plan, oral, the hour's total in) and Output (urine or "Not measured", other, the
+ * hour's total out) under their group heads, the running balance, and optionally the initials of whoever recorded
+ * the hour. A blank cell is a dash read as "not recorded", never 0; an hour with no entry is one hatched band with
+ * the graph's hollow ring and its words; the hour under way says so. The foot sums each column's recorded entries.
+ */
+export function FluidTable({
+  body,
+  words,
+  initials,
+}: {
+  body: FluidBalanceBody;
+  words: FluidTableWords;
+  /** The initials of whoever recorded the hour, from the caller (the record's recorded_by, via the roster). */
+  initials?: (row: FluidHourRow) => string | null | undefined;
+}) {
+  const { ivLines, hours, summary } = body;
+  const sign = Boolean(initials && words.sign);
   const ml = (v: number | null) => (v === null ? <Blank words={words.notRecorded} /> : mlText(v));
   const urine = (h: FluidHourRow) =>
     h.urineOut !== null ? (
       mlText(h.urineOut)
     ) : h.urineNotMeasured ? (
-      <span className="text-pw-ink font-sans">{words.notMeasured}</span>
+      <span className="border-pw-line-strong text-pw-ink inline-block rounded-full border border-dashed px-2 font-sans text-[0.75rem] font-semibold">
+        {words.notMeasured}
+      </span>
     ) : (
       <Blank words={words.notRecorded} />
     );
-  const inCols = ivLines.length + 1;
+  const sum = (pick: (h: FluidHourRow) => number | null) => {
+    const vs = hours.map(pick).filter((v): v is number => v !== null);
+    return vs.length ? mlText(vs.reduce((a, b) => a + b, 0)) : <Blank words={words.notRecorded} />;
+  };
+  const inCols = ivLines.length + 2;
+  const TDN = TD.replace("px-3", "px-2.5");
+  const outCols = 3;
+  const SUB = "px-2.5 py-1.5 text-right align-bottom text-[0.75rem] font-semibold";
+  const tiles = [
+    {
+      label: words.totalIn,
+      value: mlText(summary.totalIn),
+      fill: FLUID_FILL.inTotal + " text-pw-ink",
+    },
+    {
+      label: words.totalOut,
+      value: mlText(summary.totalOut),
+      fill: FLUID_FILL.outTotal + " text-pw-ink",
+    },
+    { label: words.net, value: signedMlText(summary.net), fill: FLUID_FILL.balance },
+  ];
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <div
-        className={cn(
-          "border-pw-line relative max-w-full overflow-x-auto rounded-[10px] border",
-          "bg-pw-surface",
-        )}
-      >
+    <div className="flex min-w-0 flex-col gap-3">
+      <dl className="m-0 grid grid-cols-3 gap-2">
+        {tiles.map((t) => (
+          <div
+            key={t.label}
+            className={cn("flex flex-col gap-0.5 rounded-[12px] px-3 py-2.5", FORCED_EDGE, t.fill)}
+          >
+            <dt className="text-[0.8125rem] font-medium opacity-80">{t.label}</dt>
+            <dd className="m-0 flex flex-wrap items-baseline gap-x-1">
+              <span className="text-[1.375rem] leading-none font-semibold tabular-nums">
+                {t.value}
+              </span>
+              <span className="text-[0.8125rem] opacity-80">{words.unit}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="border-pw-line bg-pw-surface relative max-w-full overflow-x-auto rounded-[12px] border">
         <table className="w-full border-collapse text-[0.875rem] in-data-[density=desk]:text-[0.8125rem]">
           <caption className="sr-only">{words.caption}</caption>
-          <thead className="bg-pw-surface-2">
+          <thead>
             <tr>
-              <th scope="col" className={cn(TH, "min-w-[7.5rem]")}>
+              <th
+                scope="col"
+                rowSpan={2}
+                className={cn(
+                  TH,
+                  "bg-pw-surface-2 border-pw-line sticky left-0 z-[1] min-w-[6.5rem] border-r",
+                )}
+              >
                 {words.hour}
               </th>
+              <th
+                scope="colgroup"
+                colSpan={inCols}
+                className={cn(
+                  TH,
+                  FLUID_FILL.inHead,
+                  "border-pw-surface border-b-2 py-1.5 text-center",
+                )}
+              >
+                {words.intake}
+              </th>
+              <th
+                scope="colgroup"
+                colSpan={outCols}
+                className={cn(
+                  TH,
+                  FLUID_FILL.outHead,
+                  "border-pw-surface border-b-2 border-l-2 py-1.5 text-center",
+                )}
+              >
+                {words.output}
+              </th>
+              <th
+                scope="col"
+                rowSpan={2}
+                className={cn(
+                  TH,
+                  FLUID_FILL.balance,
+                  "border-pw-surface min-w-[5.5rem] border-l-2 text-right",
+                )}
+              >
+                {words.running}
+              </th>
+              {sign ? (
+                <th scope="col" rowSpan={2} className={cn(TH, "bg-pw-surface-2 text-center")}>
+                  {words.sign}
+                </th>
+              ) : null}
+            </tr>
+            <tr>
               {ivLines.map((l) => {
                 const head = words.ivHead(l);
                 return (
-                  <th key={l.key} scope="col" className={cn(TH, "min-w-[9rem] text-right")}>
+                  <th
+                    key={l.key}
+                    scope="col"
+                    className={cn(SUB, FLUID_FILL.inHead, "min-w-[7.5rem]")}
+                  >
                     <span className="block">{head.label}</span>
                     {head.plan ? (
-                      <span className="text-pw-ink-3 block font-mono font-normal">{head.plan}</span>
+                      <span className="block font-mono font-normal opacity-80">{head.plan}</span>
                     ) : null}
                   </th>
                 );
               })}
-              {[words.oral, words.urine, words.other, words.running].map((w) => (
-                <th key={w} scope="col" className={cn(TH, "min-w-[6rem] text-right")}>
-                  {w}
-                </th>
-              ))}
+              <th scope="col" className={cn(SUB, FLUID_FILL.inHead, "min-w-[4rem]")}>
+                {words.oral}
+              </th>
+              <th scope="col" className={cn(SUB, FLUID_FILL.inHead, "min-w-[4.5rem]")}>
+                {words.totalIn}
+              </th>
+              <th
+                scope="col"
+                className={cn(SUB, FLUID_FILL.outHead, "border-pw-surface min-w-[5rem] border-l-2")}
+              >
+                {words.urine}
+              </th>
+              <th scope="col" className={cn(SUB, FLUID_FILL.outHead, "min-w-[4rem]")}>
+                {words.other}
+              </th>
+              <th scope="col" className={cn(SUB, FLUID_FILL.outHead, "min-w-[4.5rem]")}>
+                {words.totalOut}
+              </th>
             </tr>
           </thead>
           <tbody>
-            {hours.map((h) => (
-              <tr
-                key={h.start}
-                data-gap={h.gap && !h.inProgress ? "" : undefined}
-                className="hover:bg-pw-surface-2"
-              >
-                <th
-                  scope="row"
-                  className="border-pw-line text-pw-ink-2 border-t px-3 py-2 text-left font-mono font-normal tabular-nums"
-                >
-                  {formatHourSpan(h.start, body.stepHours)}
-                  {h.inProgress ? (
-                    <span className="text-pw-ink-3 font-sans"> ({words.now})</span>
-                  ) : null}
-                </th>
-                {ivLines.map((l) => (
-                  <td key={l.key} className={TD}>
-                    {ml(h.ivIn[l.key] ?? null)}
-                  </td>
-                ))}
-                <td className={TD}>{ml(h.oralIn)}</td>
-                <td className={TD}>{urine(h)}</td>
-                <td className={TD}>{ml(h.otherOut)}</td>
-                <td className={cn(TD, "text-pw-ink font-semibold")}>
-                  {h.running !== null ? (
-                    signedMlText(h.running)
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5">
-                      {h.inProgress ? null : (
-                        <svg aria-hidden width={10} height={10} viewBox="0 0 10 10">
-                          <circle cx={5} cy={5} r={3.5} className={INK.gap} strokeWidth={1.5} />
-                        </svg>
+            {hours.map((h) => {
+              const blank = h.gap;
+              const by = sign ? initials?.(h) : null;
+              return (
+                <tr key={h.start} data-gap={h.gap && !h.inProgress ? "" : undefined}>
+                  <th
+                    scope="row"
+                    className="border-pw-line text-pw-ink-2 bg-pw-surface sticky left-0 z-[1] border-t border-r px-3 py-2 text-left font-mono font-normal tabular-nums"
+                  >
+                    {formatHourSpan(h.start, body.stepHours)}
+                    {h.inProgress ? (
+                      <span className="text-pw-ink-3 font-sans"> ({words.now})</span>
+                    ) : null}
+                  </th>
+                  {blank ? (
+                    <td
+                      colSpan={inCols + outCols}
+                      className={cn(
+                        "border-pw-line text-pw-ink-2 border-t px-3 py-2 text-center text-[0.8125rem]",
+                        h.inProgress
+                          ? "border-pw-line-strong border border-dashed"
+                          : FLUID_FILL.gap,
                       )}
-                      <Blank words={h.inProgress ? words.underway : words.noEntry} />
-                    </span>
+                    >
+                      <span className="bg-pw-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5">
+                        {h.inProgress ? null : (
+                          <svg aria-hidden width={10} height={10} viewBox="0 0 10 10">
+                            <circle cx={5} cy={5} r={3.5} className={INK.gap} strokeWidth={1.5} />
+                          </svg>
+                        )}
+                        {h.inProgress ? words.underway : words.noEntry}
+                      </span>
+                    </td>
+                  ) : (
+                    <>
+                      {ivLines.map((l) => (
+                        <td key={l.key} className={cn(TDN, FLUID_FILL.inCell)}>
+                          {ml(h.ivIn[l.key] ?? null)}
+                        </td>
+                      ))}
+                      <td className={cn(TDN, FLUID_FILL.inCell)}>{ml(h.oralIn)}</td>
+                      <td className={cn(TDN, FLUID_FILL.inTotal, "text-pw-ink font-semibold")}>
+                        {ml(h.totalIn)}
+                      </td>
+                      <td className={cn(TDN, FLUID_FILL.outCell, "border-l-pw-surface border-l-2")}>
+                        {urine(h)}
+                      </td>
+                      <td className={cn(TDN, FLUID_FILL.outCell)}>{ml(h.otherOut)}</td>
+                      <td className={cn(TDN, FLUID_FILL.outTotal, "text-pw-ink font-semibold")}>
+                        {ml(h.totalOut)}
+                      </td>
+                    </>
                   )}
-                </td>
-              </tr>
-            ))}
+                  <td
+                    className={cn(TDN, "text-pw-ink border-l-pw-surface border-l-2 font-semibold")}
+                  >
+                    {h.running !== null ? (
+                      signedMlText(h.running)
+                    ) : (
+                      <Blank words={h.inProgress ? words.underway : words.noEntry} />
+                    )}
+                  </td>
+                  {sign ? (
+                    <td className="border-pw-line border-t px-2 py-2 text-center">
+                      {by ? (
+                        <span
+                          data-initials=""
+                          className="bg-pw-surface-3 text-pw-ink inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono text-[0.6875rem] font-semibold"
+                        >
+                          {by}
+                        </span>
+                      ) : null}
+                    </td>
+                  ) : null}
+                </tr>
+              );
+            })}
           </tbody>
-          <tfoot className="bg-pw-surface-2">
-            <tr>
-              <th scope="row" className={TH}>
-                {words.summary.label}
+          <tfoot>
+            <tr className="font-semibold">
+              <th
+                scope="row"
+                className={cn(
+                  TH,
+                  "bg-pw-surface-2 border-pw-line sticky left-0 z-[1] border-t-2 border-r align-middle",
+                )}
+              >
+                {words.total}
               </th>
-              <td colSpan={inCols} className={cn(TD, "font-sans")}>
-                {words.summary.totalIn}
+              {ivLines.map((l) => (
+                <td key={l.key} className={cn(TDN, FLUID_FILL.inTotal, "border-t-2")}>
+                  {sum((h) => h.ivIn[l.key] ?? null)}
+                </td>
+              ))}
+              <td className={cn(TDN, FLUID_FILL.inTotal, "border-t-2")}>{sum((h) => h.oralIn)}</td>
+              <td className={cn(TDN, FLUID_FILL.inTotal, "text-pw-ink border-t-2")}>
+                {mlText(summary.totalIn)}
               </td>
-              <td colSpan={2} className={cn(TD, "font-sans")}>
-                {words.summary.totalOut}
+              <td
+                className={cn(
+                  TDN,
+                  FLUID_FILL.outTotal,
+                  "border-l-pw-surface border-t-2 border-l-2",
+                )}
+              >
+                {sum((h) => h.urineOut)}
               </td>
-              <td className={cn(TD, "text-pw-ink font-sans font-semibold")}>{words.summary.net}</td>
+              <td className={cn(TDN, FLUID_FILL.outTotal, "border-t-2")}>
+                {sum((h) => h.otherOut)}
+              </td>
+              <td className={cn(TDN, FLUID_FILL.outTotal, "text-pw-ink border-t-2")}>
+                {mlText(summary.totalOut)}
+              </td>
+              <td
+                className={cn(TDN, FLUID_FILL.balance, "border-l-pw-surface border-t-2 border-l-2")}
+              >
+                {signedMlText(summary.net)}
+              </td>
+              {sign ? <td className="border-pw-line border-t-2" /> : null}
             </tr>
             {words.below ? (
               <tr>
-                <th scope="row" className={TH}>
+                <th
+                  scope="row"
+                  className={cn(
+                    TH,
+                    "bg-pw-surface-2 border-pw-line sticky left-0 z-[1] border-t border-r",
+                  )}
+                >
                   {words.below.label}
                 </th>
-                <td colSpan={inCols + 3} className={cn(TD, "text-left font-sans")}>
+                <td
+                  colSpan={inCols + outCols + 1 + (sign ? 1 : 0)}
+                  className={cn(TDN, "bg-pw-surface-2 text-left font-sans")}
+                >
                   {words.below.text}
                 </td>
               </tr>
