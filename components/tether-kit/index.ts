@@ -209,6 +209,8 @@ export {
   GcsInput,
   LevelWhy,
   SendSplit,
+  IndicatorTiles,
+  type Indicator,
   type BpTone,
   type GcsPart,
   type PersonFact,

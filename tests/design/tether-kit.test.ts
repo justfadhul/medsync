@@ -47,6 +47,7 @@ import {
   IconButton,
   IconMark,
   IdCard,
+  IndicatorTiles,
   Input,
   isExactConversion,
   KitRoot,
@@ -2217,7 +2218,7 @@ describe("Set 9 · triage desk", () => {
     expect(bodies).toContain("Draft");
   });
 
-  it("the GCS: a small square per score, its word spoken; the chosen fills with its flag; the sum and its spelling", () => {
+  it("the GCS: three parts side by side, each its score and words; the chosen fills with its flag; the sum", () => {
     const parts = [
       {
         key: "e",
@@ -2240,26 +2241,66 @@ describe("Set 9 · triage desk", () => {
     ];
     const best: Record<string, number> = { e: 4, v: 5, m: 6 };
     const judge = (k: string, n: number) => (n === best[k] ? "in" : "flag") as "in" | "flag";
-    const props = { label: "GCS", parts, totalLabel: "Total", onChange: () => {}, judge };
+    const props = {
+      label: "GCS",
+      parts,
+      totalLabel: "Total",
+      placeholder: "Choose",
+      onChange: () => {},
+      judge,
+    };
     const out = html(
       createElement(GcsInput, { ...props, value: { e: 4, v: 4, m: 6 }, totalTone: "flag" }),
     );
-    expect(out.match(/type="radio"/g)).toHaveLength(15);
-    expect(out.match(/role="radiogroup"/g)).toHaveLength(3);
-    expect(out).toContain('aria-label="4, v4"');
-    expect(out).toContain("size-9");
+    expect(out.match(/role="combobox"/g)).toHaveLength(3);
+    expect(out).toContain("@[28rem]/gcs:grid-cols-3");
+    expect(out).toContain("v4");
     expect(out).toContain(">14<");
     expect(out).toContain("/15");
     expect(out).toContain("E4 V4 M6");
-    expect(out).toContain('data-tone="flag"');
-    expect(out).toContain("bg-pw-caution-tint");
-    expect(out).toContain("bg-pw-stable-tint");
+    expect(out.match(/data-tone="flag"/g)).toHaveLength(2);
+    expect(out.match(/data-tone="in"/g)).toHaveLength(2);
     expect(out).not.toContain("pw-critical");
     expect(out).not.toContain("pw-emergency");
     const part = html(createElement(GcsInput, { ...props, value: { e: 4 } }));
     expect(part).not.toContain("E4 V");
     expect(part).toContain(">–<");
-    expect(part).not.toContain("data-tone");
+    expect(part.match(/>Choose</g)).toHaveLength(2);
+  });
+
+  it("other indicators: the engine's numbers as tiles, a flagged one amber with a mark, an unjudged one plain", () => {
+    const out = html(
+      createElement(IndicatorTiles, {
+        label: "Other indicators",
+        items: [
+          {
+            key: "si",
+            label: "Shock index",
+            value: "0.95",
+            tone: "flag",
+            word: "Occult shock",
+            caption: "Pulse ÷ systolic",
+          },
+          { key: "q", label: "qSOFA", value: "1/3", tone: "in", word: "Negative" },
+          { key: "map", label: "MAP", value: "113", unit: "mmHg" },
+          {
+            key: "pp",
+            label: "Pulse pressure",
+            value: null,
+            unit: "mmHg",
+            tone: "flag",
+            word: "Narrow",
+          },
+        ],
+      }),
+    );
+    expect(out).toContain('aria-label="Other indicators"');
+    expect(out.match(/data-tone="flag"/g)).toHaveLength(1);
+    expect(out.match(/data-tone="in"/g)).toHaveLength(1);
+    expect(out).toContain("Occult shock");
+    expect(out).not.toContain("Narrow");
+    expect(out).toContain("bg-pw-caution-tint");
+    expect(out).not.toContain("pw-critical");
   });
 
   it("what set a level: the engine's reasons and each parameter's band, a row that added points amber", () => {

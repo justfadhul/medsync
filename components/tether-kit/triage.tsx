@@ -5,9 +5,11 @@ import type { MenuEntry } from "./lookup";
 import type { ReactNode } from "react";
 import { Fragment, useId } from "react";
 import { PreviewCard } from "@base-ui/react/preview-card";
+import { Select as BaseSelect } from "@base-ui/react/select";
 import {
   CheckIcon,
   ChevronDownIcon,
+  ChevronsUpDownIcon,
   ClockIcon,
   FlagIcon,
   MessageSquareQuoteIcon,
@@ -18,7 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { buttonClass } from "./button";
 import { Checkbox, Select } from "./choose";
-import { FOCUS, FORCED_EDGE, ICON, PRESS, STATE } from "./core";
+import { FOCUS, FORCED_EDGE, ICON, POPUP, POPUP_ROW, PRESS, STATE } from "./core";
 import { Avatar } from "./data";
 import { Dialog } from "./interrupt";
 import { Menu } from "./lookup";
@@ -316,8 +318,9 @@ export function TriageOutcome({
   waiting: string;
   note?: string;
   /**
-   * Recommendations shown in full; the rest open from `moreLabel` ("+4 more") in a centred landscape Dialog, two
-   * across (owner comment, 3 Dec 2026: "make the popup of this landscape"), so the step never stretches.
+   * Recommendations shown in full; the rest open from `moreLabel` ("+4 more") in the wide centred Dialog, one
+   * column, each separated by a line (owner comments, 3 Dec 2026: landscape, then "everything in one column, just
+   * separated by a line, the width full"), so the step never stretches.
    */
   show?: number;
   moreLabel?: string;
@@ -326,14 +329,8 @@ export function TriageOutcome({
   const recs = recommendations ?? [];
   const rest = moreLabel ? recs.slice(show) : [];
   const shown = rest.length ? recs.slice(0, show) : recs;
-  const rec = (r: { key: string; text: string; detail?: string }, boxed?: boolean) => (
-    <li
-      key={r.key}
-      className={cn(
-        "flex flex-col gap-0.5 px-3.5 py-2.5 in-data-[density=desk]:py-2",
-        boxed && "border-pw-line rounded-[12px] border",
-      )}
-    >
+  const rec = (r: { key: string; text: string; detail?: string }) => (
+    <li key={r.key} className="flex flex-col gap-0.5 px-3.5 py-2.5 in-data-[density=desk]:py-2">
       <span className="text-pw-ink text-[0.9375rem] font-semibold in-data-[density=desk]:text-sm">
         {r.text}
       </span>
@@ -382,7 +379,7 @@ export function TriageOutcome({
           {shown.length ? (
             <div className="flex flex-col items-start gap-2">
               <ul className="border-pw-line divide-pw-line flex w-full flex-col divide-y rounded-[14px] border">
-                {shown.map((r) => rec(r))}
+                {shown.map(rec)}
               </ul>
               {rest.length && moreLabel ? (
                 <Dialog
@@ -402,7 +399,9 @@ export function TriageOutcome({
                     </button>
                   }
                 >
-                  <ul className="grid gap-2 sm:grid-cols-2">{rest.map((r) => rec(r, true))}</ul>
+                  <ul className="divide-pw-line -mx-3.5 flex flex-col divide-y">
+                    {rest.map((r) => rec(r))}
+                  </ul>
                 </Dialog>
               ) : null}
             </div>
@@ -1019,12 +1018,12 @@ function ToneMark({ tone }: { tone: BpTone }) {
 }
 
 /**
- * The Glasgow Coma Scale, typed by touch (owner comments, 3 Dec 2026: "we should also add GCS", "either use GCS or
- * ACVPU", "unnecessarily big", "flagging colours for this"): one short row per part (eye, verbal, motor), its scores
- * as small numbered squares, the chosen score's word beside them, and the sum at the top right with its spelling
- * ("14 · E4 V4 M6") once every part is in. Each score's word is spoken and shown on hover; the chosen one is shown.
- * `judge` gives a chosen score its flag and `totalTone` the sum's: green with a tick, or amber with a mark (red stays
- * for a life threat), always beside the words. Radios underneath, so arrow keys move within a part. The kit judges
+ * The Glasgow Coma Scale (owner comments, 3 Dec 2026: "add GCS", "either GCS or ACVPU", "unnecessarily big",
+ * "flagging colours", "a better and more sensible way to display this"): the three parts side by side, as a GCS
+ * chart reads (eye, verbal, motor), each one field showing its score and its words ("4 · Confused") and opening the
+ * part's list, best first, each score with its words. The sum sits at the top right with its spelling
+ * ("14 /15 · E4 V4 M6"). `judge` fills a chosen part and `totalTone` the sum: green with a tick or amber with a mark
+ * (red stays for a life threat), always beside the words. Three across from 28rem, stacked below. The kit judges
  * nothing: the caller says what is in range.
  */
 export function GcsInput({
@@ -1033,6 +1032,7 @@ export function GcsInput({
   value,
   onChange,
   totalLabel,
+  placeholder,
   judge,
   totalTone,
   className,
@@ -1044,6 +1044,8 @@ export function GcsInput({
   onChange: (key: string, score: number) => void;
   /** "Total" */
   totalLabel: string;
+  /** In a part not yet chosen: "Choose". */
+  placeholder: string;
   /** A chosen score's flag: "in" (the part's best) or "flag". */
   judge?: (key: string, score: number) => BpTone;
   /** The sum's flag, once every part is in. */
@@ -1051,6 +1053,7 @@ export function GcsInput({
   className?: string;
 }) {
   const id = useId();
+  const density = useDensity();
   const done = parts.every((p) => value[p.key] != null);
   const total = done ? parts.reduce((n, p) => n + (value[p.key] ?? 0), 0) : null;
   const max = parts.reduce((n, p) => n + Math.max(0, ...p.options.map((o) => o.score)), 0);
@@ -1059,7 +1062,7 @@ export function GcsInput({
     <div
       role="group"
       aria-labelledby={`${id}-label`}
-      className={cn("flex min-w-0 flex-col gap-1.5", className)}
+      className={cn("@container/gcs flex min-w-0 flex-col gap-2", className)}
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span id={`${id}-label`} className={CAPTION}>
@@ -1070,7 +1073,7 @@ export function GcsInput({
           data-tone={sumTone}
           className={cn(
             "flex items-baseline gap-1.5 rounded-[8px] px-2 py-0.5",
-            sumTone ? cn(TONE_FILL[sumTone], FORCED_EDGE, "border-0") : "text-pw-ink",
+            sumTone ? cn(TONE_FILL[sumTone], FORCED_EDGE) : "text-pw-ink",
           )}
         >
           {sumTone ? (
@@ -1090,73 +1093,189 @@ export function GcsInput({
           ) : null}
         </span>
       </div>
-      {parts.map((p) => {
-        const chosen = p.options.find((o) => o.score === value[p.key]);
-        const tone = chosen && judge ? judge(p.key, chosen.score) : undefined;
-        return (
-          <div key={p.key} className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span
-              id={`${id}-${p.key}`}
-              className="text-pw-ink-2 flex w-[4.5rem] shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold in-data-[density=desk]:text-[0.75rem]"
+      <div className="grid gap-1.5 @[28rem]/gcs:grid-cols-3">
+        {parts.map((p) => {
+          const chosen = p.options.find((o) => o.score === value[p.key]);
+          const tone = chosen && judge ? judge(p.key, chosen.score) : undefined;
+          return (
+            <BaseSelect.Root
+              key={p.key}
+              items={p.options.map((o) => ({
+                value: String(o.score),
+                label: `${o.score} · ${o.word}`,
+              }))}
+              value={chosen ? String(chosen.score) : null}
+              onValueChange={(v) => v != null && onChange(p.key, Number(v))}
             >
-              <span aria-hidden className="text-pw-ink-3 font-mono text-[0.75rem]">
-                {p.short}
-              </span>
-              {p.label}
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby={`${id}-${p.key}`}
-              className="flex shrink-0 gap-1"
-            >
-              {p.options.map((o) => {
-                const on = value[p.key] === o.score;
-                return (
-                  <label
-                    key={o.score}
-                    title={o.word}
-                    className={cn(
-                      "border-pw-line-strong bg-pw-surface text-pw-ink relative grid size-9 cursor-pointer place-items-center rounded-[8px] border text-[0.9375rem] font-semibold tabular-nums in-data-[density=desk]:size-8 in-data-[density=desk]:text-[0.875rem]",
-                      on && (tone ? TONE_FILL[tone] : "border-pw-act bg-pw-act text-pw-on-act"),
-                      on && "border-2",
-                      "has-[:focus-visible]:outline-pw-focus has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
-                      PRESS,
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name={`${id}-${p.key}`}
-                      value={o.score}
-                      checked={on}
-                      onChange={() => onChange(p.key, o.score)}
-                      aria-label={`${o.score}, ${o.word}`}
-                      className="sr-only"
-                    />
-                    <span aria-hidden>{o.score}</span>
-                  </label>
-                );
-              })}
-            </div>
-            {chosen ? (
-              <span
-                aria-hidden
+              <BaseSelect.Trigger
+                aria-labelledby={`${id}-${p.key}`}
+                data-tone={tone}
                 className={cn(
-                  "flex min-w-0 items-center gap-1 text-[0.8125rem] font-semibold in-data-[density=desk]:text-[0.75rem]",
-                  tone === "flag"
-                    ? "text-pw-caution-text"
-                    : tone === "in"
-                      ? "text-pw-stable-text"
-                      : "text-pw-ink-2",
+                  "border-pw-line-strong bg-pw-surface text-pw-ink relative flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-2 rounded-[10px] border px-3 py-1 text-left",
+                  "in-data-[density=desk]:min-h-11 in-data-[density=desk]:px-2.5",
+                  "data-[popup-open]:border-pw-focus",
+                  tone && TONE_FILL[tone],
+                  FOCUS,
+                  STATE,
                 )}
               >
-                {tone ? <ToneMark tone={tone} /> : null}
-                {chosen.word}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span
+                    id={`${id}-${p.key}`}
+                    className="text-[0.6875rem] leading-tight font-semibold tracking-[0.06em] uppercase opacity-75"
+                  >
+                    {p.short} · {p.label}
+                  </span>
+                  <span className="flex min-w-0 items-baseline gap-1 text-[0.875rem] leading-tight font-semibold in-data-[density=desk]:text-[0.8125rem] [&>svg]:self-center">
+                    {tone ? <ToneMark tone={tone} /> : null}
+                    {chosen ? (
+                      <>
+                        <span className="tabular-nums">{chosen.score}</span>
+                        <span aria-hidden className="opacity-60">
+                          ·
+                        </span>
+                        <span className="min-w-0">{chosen.word}</span>
+                      </>
+                    ) : (
+                      <span className="text-pw-ink-4 font-normal">{placeholder}</span>
+                    )}
+                  </span>
+                </span>
+                <BaseSelect.Icon className="grid shrink-0 place-items-center opacity-70">
+                  <ChevronsUpDownIcon {...ICON} className="size-4" />
+                </BaseSelect.Icon>
+              </BaseSelect.Trigger>
+              <BaseSelect.Portal>
+                <BaseSelect.Positioner
+                  sideOffset={6}
+                  alignItemWithTrigger={false}
+                  className="z-[70] outline-none"
+                  data-pw=""
+                  data-density={density}
+                >
+                  <BaseSelect.Popup
+                    className={cn(
+                      POPUP,
+                      "max-h-[min(24rem,var(--available-height))] min-w-[var(--anchor-width)] overflow-y-auto",
+                    )}
+                  >
+                    <BaseSelect.List>
+                      {p.options.map((o) => (
+                        <BaseSelect.Item
+                          key={o.score}
+                          value={String(o.score)}
+                          className={POPUP_ROW}
+                        >
+                          <span className="text-pw-ink-2 w-4 shrink-0 text-right font-semibold tabular-nums">
+                            {o.score}
+                          </span>
+                          <BaseSelect.ItemText className="min-w-0 flex-1">
+                            {o.word}
+                          </BaseSelect.ItemText>
+                          <BaseSelect.ItemIndicator className="text-pw-accent-text">
+                            <CheckIcon {...ICON} strokeWidth={2.2} className="size-4" />
+                          </BaseSelect.ItemIndicator>
+                        </BaseSelect.Item>
+                      ))}
+                    </BaseSelect.List>
+                  </BaseSelect.Popup>
+                </BaseSelect.Positioner>
+              </BaseSelect.Portal>
+            </BaseSelect.Root>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── IndicatorTiles ─────────────────────────────────────────────────────────────────────────────────
+
+export interface Indicator {
+  key: string;
+  /** "Shock index" */
+  label: string;
+  /** "0.94", or null until its inputs are in. */
+  value: string | null;
+  unit?: string;
+  /** How it is worked out, or what it needs: "Pulse ÷ systolic · over 0.9 occult". */
+  caption?: string;
+  /** The engine's flag: "in" range or "flag"; none for a number the engine does not judge (MAP). */
+  tone?: BpTone;
+  /** The flag's words: "Occult shock", "Normal". */
+  word?: string;
+}
+
+/**
+ * Other triage indicators beside the level (owner comment, 3 Dec 2026: "put other triage indicators like shock
+ * index"): each a small tile with its name, its number, the engine's word and how it is worked out. A flagged tile
+ * fills amber with a mark, as a flagged vital does; one in range shows its word green with a tick; one the engine
+ * does not judge stays plain. Every number and word is the engine's (`derived`); the kit computes nothing.
+ */
+export function IndicatorTiles({
+  label,
+  items,
+  className,
+}: {
+  /** Names the list: "Other indicators". */
+  label: string;
+  items: readonly Indicator[];
+  className?: string;
+}) {
+  return (
+    <ul
+      aria-label={label}
+      className={cn("@container/ind grid grid-cols-2 gap-2 @[30rem]/ind:grid-cols-3", className)}
+    >
+      {items.map((it) => {
+        const flag = it.value != null && it.tone === "flag";
+        return (
+          <li
+            key={it.key}
+            data-tone={it.value != null ? it.tone : undefined}
+            className={cn(
+              "flex min-w-0 flex-col gap-1 rounded-[12px] border px-3 py-2",
+              flag
+                ? "bg-pw-caution-tint text-pw-caution-text border-pw-caution-text"
+                : "bg-pw-surface border-pw-line text-pw-ink",
+            )}
+          >
+            <span className="text-[0.6875rem] font-semibold tracking-[0.06em] uppercase opacity-75">
+              {it.label}
+            </span>
+            <span className="flex items-baseline gap-1">
+              <span className="text-[1.25rem] leading-none font-semibold tabular-nums in-data-[density=desk]:text-[1.125rem]">
+                {it.value ?? "–"}
+              </span>
+              {it.unit && it.value != null ? (
+                <span className="text-[0.75rem] opacity-80">{it.unit}</span>
+              ) : null}
+            </span>
+            {it.value != null && it.word ? (
+              <span
+                className={cn(
+                  "flex items-center gap-1 self-start text-[0.8125rem] font-semibold in-data-[density=desk]:text-[0.75rem]",
+                  it.tone === "in" && "text-pw-stable-text",
+                )}
+              >
+                {it.tone ? <ToneMark tone={it.tone} /> : null}
+                {it.word}
               </span>
             ) : null}
-          </div>
+            {it.caption ? (
+              <span
+                className={cn(
+                  "text-[0.6875rem] leading-snug",
+                  flag ? "opacity-85" : "text-pw-ink-3",
+                )}
+              >
+                {it.caption}
+              </span>
+            ) : null}
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
