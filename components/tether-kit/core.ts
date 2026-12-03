@@ -50,6 +50,12 @@ export const INERT =
 export const FORCED_EDGE = "border border-transparent";
 
 /**
+ * A badge's words stay on one line (owner rule, 3 Dec 2026): a pill that wraps reads as two badges. It is the one
+ * place the kit stops text wrapping, so a badge's words must be short; buttons, labels and cells still wrap.
+ */
+export const ONE_LINE = "text-nowrap";
+
+/**
  * A field's frame (Set 2): the edge, the hover, the focus ring and the invalid, disabled and read-only looks, on
  * a wrapper around the native control so prefixes, units and buttons sit inside the same edge. Focus anywhere
  * inside shows the kit's one ring (2 px, 2 px gap) and a focus-coloured edge. An invalid field doubles its edge in

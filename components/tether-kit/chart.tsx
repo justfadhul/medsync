@@ -25,7 +25,7 @@ import {
 } from "@/lib/emr/charts/scale";
 import { cn } from "@/lib/utils";
 import { buttonClass } from "./button";
-import { FOCUS, FORCED_EDGE, ICON } from "./core";
+import { FOCUS, FORCED_EDGE, ICON, ONE_LINE } from "./core";
 import { Tag } from "./tag";
 
 /**
@@ -1368,6 +1368,102 @@ export function UrineChart({
   );
 }
 
+// ─── InfusionCard ───────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What is running, at the head of the fluid chart (after the infusion and IV-bag cards of the references): the
+ * fluid and its purpose, the rate large with the drip under it, how much of the bag the chart has recorded as a
+ * thin bar, then the facts the chart reads by (the weight, how urine is measured). Every word and number comes
+ * from the caller; the bar shows recorded entries only and judges nothing.
+ */
+export function InfusionCard({
+  icon,
+  name,
+  detail,
+  rate,
+  progress,
+  facts = [],
+}: {
+  icon?: ReactNode;
+  /** "Ringer's lactate 1000 mL over 8 h" */
+  name: string;
+  /** "Maintenance" */
+  detail?: ReactNode;
+  /** { value: "125", unit: "mL/h", sub: "42 drops/min on a 20-drop set" } */
+  rate?: { value: string; unit: string; sub?: ReactNode } | null;
+  /** { done: 750, total: 1000, label: "750 of 1,000 mL recorded" } */
+  progress?: { done: number; total: number; label: string } | null;
+  /** The facts under it: [{ label: "Weight", value: "58 kg · 23:10 · clerking" }, …]. */
+  facts?: readonly { label: string; value: ReactNode }[];
+}) {
+  const share =
+    progress && progress.total > 0 ? Math.min(1, Math.max(0, progress.done / progress.total)) : 0;
+  return (
+    <section
+      className={cn(
+        "bg-pw-surface @container/inf flex min-w-0 flex-col gap-3 rounded-[16px] p-4",
+        FORCED_EDGE,
+        "border-pw-line",
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-[16rem] items-start gap-3">
+          {icon ? (
+            <span
+              aria-hidden
+              className="bg-pw-accent-tint text-pw-accent-text inline-flex size-10 shrink-0 items-center justify-center rounded-full [&_svg]:size-5"
+            >
+              {icon}
+            </span>
+          ) : null}
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-pw-ink text-[1rem] leading-[1.3] font-semibold">{name}</span>
+            {detail ? <span className="text-pw-ink-2 text-[0.875rem]">{detail}</span> : null}
+          </span>
+        </div>
+        {rate ? (
+          <span className="flex flex-col items-start gap-0.5 @[28rem]/inf:items-end">
+            <span className="flex items-baseline gap-1">
+              <span className="text-pw-ink text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+                {rate.value}
+              </span>
+              <span className="text-pw-ink-2 text-[0.875rem] font-medium">{rate.unit}</span>
+            </span>
+            {rate.sub ? <span className="text-pw-ink-3 text-[0.8125rem]">{rate.sub}</span> : null}
+          </span>
+        ) : null}
+      </div>
+      {progress ? (
+        <div className="flex flex-col gap-1.5">
+          <span
+            role="img"
+            aria-label={progress.label}
+            className="bg-pw-surface-3 block h-2 overflow-hidden rounded-full"
+          >
+            <span
+              className="bg-pw-accent block h-full rounded-full"
+              style={{ width: `${share * 100}%` }}
+            />
+          </span>
+          <span aria-hidden className="text-pw-ink-2 text-[0.8125rem] tabular-nums">
+            {progress.label}
+          </span>
+        </div>
+      ) : null}
+      {facts.length ? (
+        <dl className="border-pw-line m-0 flex flex-wrap gap-x-6 gap-y-2 border-t pt-3">
+          {facts.map((f) => (
+            <div key={f.label} className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-pw-ink-3 text-[0.75rem] font-semibold">{f.label}</dt>
+              <dd className="text-pw-ink m-0 text-[0.875rem]">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </section>
+  );
+}
+
 // ─── FluidTable ─────────────────────────────────────────────────────────────────────────────────────
 
 export interface FluidTableWords {
@@ -1459,7 +1555,12 @@ export function FluidTable({
     h.urineOut !== null ? (
       mlText(h.urineOut)
     ) : h.urineNotMeasured ? (
-      <span className="border-pw-line-strong text-pw-ink inline-block rounded-full border border-dashed px-2 font-sans text-[0.75rem] font-semibold">
+      <span
+        className={cn(
+          "border-pw-line-strong text-pw-ink inline-block rounded-full border border-dashed px-2 font-sans text-[0.75rem] font-semibold",
+          ONE_LINE,
+        )}
+      >
         {words.notMeasured}
       </span>
     ) : (
@@ -1473,37 +1574,49 @@ export function FluidTable({
   const TDN = TD.replace("px-3", "px-2.5");
   const outCols = 3;
   const SUB = "px-2.5 py-1.5 text-right align-bottom text-[0.75rem] font-semibold";
-  const tiles = [
-    {
-      label: words.totalIn,
-      value: mlText(summary.totalIn),
-      fill: FLUID_FILL.inTotal + " text-pw-ink",
-    },
-    {
-      label: words.totalOut,
-      value: mlText(summary.totalOut),
-      fill: FLUID_FILL.outTotal + " text-pw-ink",
-    },
-    { label: words.net, value: signedMlText(summary.net), fill: FLUID_FILL.balance },
+  const scale = Math.max(summary.totalIn, summary.totalOut, 1);
+  const sides = [
+    { label: words.totalIn, value: summary.totalIn, fill: "bg-pw-accent" },
+    { label: words.totalOut, value: summary.totalOut, fill: "bg-pw-line-strong" },
   ];
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <dl className="m-0 grid grid-cols-3 gap-2">
-        {tiles.map((t) => (
-          <div
-            key={t.label}
-            className={cn("flex flex-col gap-0.5 rounded-[12px] px-3 py-2.5", FORCED_EDGE, t.fill)}
-          >
-            <dt className="text-[0.8125rem] font-medium opacity-80">{t.label}</dt>
-            <dd className="m-0 flex flex-wrap items-baseline gap-x-1">
-              <span className="text-[1.375rem] leading-none font-semibold tabular-nums">
-                {t.value}
+      {/* The day's balance: the net large, and in against out as two bars on one scale, the graph's colours. */}
+      <div
+        className={cn(
+          "bg-pw-surface-2 grid min-w-0 items-center gap-x-6 gap-y-3 rounded-[12px] px-4 py-3 sm:grid-cols-[auto_1fr]",
+          FORCED_EDGE,
+        )}
+      >
+        <div className="flex flex-col gap-0.5">
+          <span className="text-pw-ink-2 text-[0.8125rem] font-medium">{words.net}</span>
+          <span className="flex items-baseline gap-1">
+            <span className="text-pw-ink text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+              {signedMlText(summary.net)}
+            </span>
+            <span className="text-pw-ink-2 text-[0.875rem]">{words.unit}</span>
+          </span>
+        </div>
+        <dl className="m-0 grid min-w-0 grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
+          {sides.map((x) => (
+            <div key={x.label} className="contents">
+              <dt className="text-pw-ink-2 text-[0.8125rem]">{x.label}</dt>
+              <span
+                aria-hidden
+                className="bg-pw-surface-3 block h-2.5 min-w-12 overflow-hidden rounded-full"
+              >
+                <span
+                  className={cn("block h-full rounded-full", x.fill)}
+                  style={{ width: `${(x.value / scale) * 100}%` }}
+                />
               </span>
-              <span className="text-[0.8125rem] opacity-80">{words.unit}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+              <dd className="text-pw-ink m-0 text-right font-mono text-[0.875rem] font-semibold tabular-nums">
+                {mlText(x.value)} {words.unit}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <div className="border-pw-line bg-pw-surface relative max-w-full overflow-x-auto rounded-[12px] border">
         <table className="w-full border-collapse text-[0.875rem] in-data-[density=desk]:text-[0.8125rem]">
           <caption className="sr-only">{words.caption}</caption>
@@ -1619,7 +1732,12 @@ export function FluidTable({
                           : FLUID_FILL.gap,
                       )}
                     >
-                      <span className="bg-pw-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5">
+                      <span
+                        className={cn(
+                          "bg-pw-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5",
+                          ONE_LINE,
+                        )}
+                      >
                         {h.inProgress ? null : (
                           <svg aria-hidden width={10} height={10} viewBox="0 0 10 10">
                             <circle cx={5} cy={5} r={3.5} className={INK.gap} strokeWidth={1.5} />
@@ -1662,7 +1780,10 @@ export function FluidTable({
                       {by ? (
                         <span
                           data-initials=""
-                          className="bg-pw-surface-3 text-pw-ink inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono text-[0.6875rem] font-semibold"
+                          className={cn(
+                            "bg-pw-surface-3 text-pw-ink inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono text-[0.6875rem] font-semibold",
+                            ONE_LINE,
+                          )}
                         >
                           {by}
                         </span>
@@ -1837,6 +1958,7 @@ function MarBox({
                 key={i}
                 className={cn(
                   "bg-pw-surface text-pw-ink inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-mono text-[0.6875rem] font-semibold",
+                  ONE_LINE,
                   i === 1 && "ring-pw-ink-3 ring-1",
                 )}
               >

@@ -357,6 +357,21 @@ describe("Set 1.1: the state system and its fixes", () => {
     expect(kitSrc).not.toMatch(/whitespace-nowrap/);
   });
 
+  it("a badge's words stay on one line (owner rule): Tag and StatusTag, and nowhere else by accident", () => {
+    expect(html(createElement(Tag, {}, "Not measured"))).toContain("text-nowrap");
+    expect(
+      html(
+        createElement(
+          StatusTag,
+          { tone: "pending" } as ComponentProps<typeof StatusTag>,
+          "Waiting",
+        ),
+      ),
+    ).toContain("text-nowrap");
+    // The rule lives in one constant: no part spells text-nowrap on its own.
+    expect(kitSrc.match(/"text-nowrap"/g)).toHaveLength(1);
+  });
+
   it("every control and surface keeps an edge in forced-colours mode", () => {
     for (const t of tones) expect(buttonClass(t), t).toMatch(/(^|\s)border(\s|$)/);
     expect(html(createElement(Card, null, "x"))).toMatch(/class="[^"]*\bborder\b/);

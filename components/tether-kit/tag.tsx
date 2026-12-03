@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { CheckIcon, ClockIcon, InfoIcon, SirenIcon, TriangleAlertIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { FORCED_EDGE, ICON } from "./core";
+import { FORCED_EDGE, ICON, ONE_LINE } from "./core";
 
 /**
  * Tags (inventory row 2). `Tag` labels a thing: a place, a count, a category. It never carries health.
@@ -16,7 +16,9 @@ import { FORCED_EDGE, ICON } from "./core";
 // a word, least of all a health word. Type in rem follows the reader's text size. The transparent edge shows
 // in forced-colours mode.
 const TAG_SIZE = cn(
-  "inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-semibold leading-[1.2]",
+  "inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-semibold leading-[1.2]",
+  // A badge stays one line: its words must be short.
+  ONE_LINE,
   "in-data-[density=desk]:min-h-6 in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-0.5 in-data-[density=desk]:text-xs",
   "[&_svg]:size-3.5 [&_svg]:shrink-0 in-data-[density=desk]:[&_svg]:size-3",
   FORCED_EDGE,

@@ -228,6 +228,7 @@ export {
   FluidChart,
   UrineChart,
   FluidTable,
+  InfusionCard,
   MarGrid,
   news2Bands,
   chartSpan,
