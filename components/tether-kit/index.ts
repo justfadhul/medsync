@@ -2,7 +2,7 @@
  * The Tether kit: one component library for every Tether surface (docs/tether-kit/gate-a-proposal.md), built
  * one set at a time. Set 1: buttons, tags, surfaces; Set 1.1: the state system and pressable cards. Set 2: typing.
  * Set 3: choosing. Set 4: interrupting. Set 5: menus and lookups. Set 6: date and time.
- * Set 7: data. Set 8: Tether's own (Note, EmptyState, Skeleton, SectionHead, TextLink, IconMark; Ticket, Steps; IdCard, Receipt, PlanCard; PatientBand; care mode; danger interrupts; readings; booking; symptom pickers). Set 9: Tier 4, the ward plan and bed board; prescribing.
+ * Set 7: data. Set 8: Tether's own (Note, EmptyState, Skeleton, SectionHead, TextLink, IconMark; Ticket, Steps; IdCard, Receipt, PlanCard; PatientBand; care mode; danger interrupts; readings; booking; symptom pickers). Set 9: Tier 4, the ward plan and bed board; prescribing; the triage desk.
  * Wrap a surface in `KitRoot` (or give its root `data-pw` and `data-density`) and build only from these parts.
  */
 export { KitRoot, useDensity } from "./root";
@@ -195,3 +195,16 @@ export {
   type DrugItem,
   type RegimenOption,
 } from "./rx";
+export {
+  LevelTag,
+  TriageStep,
+  ThreatCheck,
+  VitalVerdict,
+  TriageOutcome,
+  LevelPick,
+  TriageQueue,
+  NextUp,
+  type Level,
+  type VitalTone,
+  type QueuePerson,
+} from "./triage";

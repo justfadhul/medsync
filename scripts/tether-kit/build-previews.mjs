@@ -62,10 +62,21 @@ import { BAND_WORD, classById, DRUGS, drugById, formularyBrowse, isFluid, REFERE
 import { stockLineWords } from "@/lib/prescribing/pharmacy";
 import { needingAnswer, OUTCOME_WORD, planChecks, verifyAnswers } from "@/lib/prescribing/plan-checks";
 import { CHECK_REASONS, COURSE_WORD, DILUENTS, durationWords, INFUSION_OVER, PURPOSE_WORD, EDIT_FIELD_WORD, fluidRate, FREQUENCY_WORD, OVERRIDE_REASONS, regimenEdits, ROUTE_WORD, willRead } from "@/lib/prescribing/plan-rx";
+import { runTriage } from "@/lib/triage/engine";
+import { interpretVitals } from "@/lib/triage/interpret";
+import { recommend } from "@/lib/triage/recommend";
+import { ACUITY_TIERS } from "@/lib/triage/constants";
+import { LIFE_THREAT_DISCRIMINATORS } from "@/lib/triage/discriminators";
+import { engineContext, projectFloor, recheckDueAt, triageOrder } from "@/lib/clinic-floor/model";
+import { busyMorning } from "@/lib/clinic-floor/fixture";
+import { deskFlag, draftInput, hm, levelTxt, mins, NEEDED, num, THREATS, toVisit, whoOf } from "@/components/clinic-floor/shared";
+import { FLOOR } from "@/content/clinic-floor/floor";
+import { fill } from "@/content/lab-workspace-v2";
+import { COLOUR_WORD } from "@/lib/workspace/words";
 import { demos } from "./scripts/tether-kit/previews";
-import { ActivityIcon, ArrowRightIcon, BabyIcon, BandageIcon, BoneIcon, BrainIcon, CircleDotIcon, DropletIcon, EarIcon, EyeIcon, GaugeIcon, HandIcon, HeartIcon, MoonIcon, ScanFaceIcon, SpeechIcon, ThermometerIcon, WindIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, PencilIcon, Trash2Icon, XIcon } from "lucide-react";
-const icons = { ActivityIcon, ArrowRightIcon, BabyIcon, BandageIcon, BoneIcon, BrainIcon, CircleDotIcon, DropletIcon, EarIcon, EyeIcon, GaugeIcon, HandIcon, HeartIcon, MoonIcon, ScanFaceIcon, SpeechIcon, ThermometerIcon, WindIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, PencilIcon, Trash2Icon, XIcon };
-window.TetherKit = { ...kit, demos, icons, symptoms: { CATALOG, classify, dangerSigns, searchItems, t, visibleCategories, visibleItems, TIER_LABEL_KEY }, wards: { baysAndRooms, highDependency, openWard, BED_STATES, NEEDS, SERVICES, SETTABLE_STATES, freeByNeed, roomOfBed, stateCounts }, rx: { stockLineWords,  DILUENTS, INFUSION_OVER, PURPOSE_WORD, PRESCRIBE_COPY, BAND_WORD, classById, DRUGS, drugById, formularyBrowse, isFluid, REFERENCE_TAG_WORD, referenceTag, resolveRegimens, needingAnswer, OUTCOME_WORD, planChecks, verifyAnswers, CHECK_REASONS, COURSE_WORD, durationWords, EDIT_FIELD_WORD, fluidRate, FREQUENCY_WORD, OVERRIDE_REASONS, regimenEdits, ROUTE_WORD, willRead } };`;
+import { ActivityIcon, ArrowRightIcon, BabyIcon, BandageIcon, BoneIcon, BrainIcon, CircleDotIcon, DropletIcon, EarIcon, EyeIcon, GaugeIcon, HandIcon, HeartIcon, MoonIcon, ScanFaceIcon, SpeechIcon, ThermometerIcon, WindIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, PencilIcon, Trash2Icon, XIcon, PlayIcon, ListOrderedIcon } from "lucide-react";
+const icons = { ActivityIcon, ArrowRightIcon, BabyIcon, BandageIcon, BoneIcon, BrainIcon, CircleDotIcon, DropletIcon, EarIcon, EyeIcon, GaugeIcon, HandIcon, HeartIcon, MoonIcon, ScanFaceIcon, SpeechIcon, ThermometerIcon, WindIcon, BedDoubleIcon, CalendarIcon, CalendarPlusIcon, ClockIcon, DoorOpenIcon, EllipsisIcon, MapPinIcon, PlusIcon, SearchIcon, SendIcon, SirenIcon, PencilIcon, Trash2Icon, XIcon, PlayIcon, ListOrderedIcon };
+window.TetherKit = { ...kit, demos, icons, symptoms: { CATALOG, classify, dangerSigns, searchItems, t, visibleCategories, visibleItems, TIER_LABEL_KEY }, wards: { baysAndRooms, highDependency, openWard, BED_STATES, NEEDS, SERVICES, SETTABLE_STATES, freeByNeed, roomOfBed, stateCounts }, rx: { stockLineWords,  DILUENTS, INFUSION_OVER, PURPOSE_WORD, PRESCRIBE_COPY, BAND_WORD, classById, DRUGS, drugById, formularyBrowse, isFluid, REFERENCE_TAG_WORD, referenceTag, resolveRegimens, needingAnswer, OUTCOME_WORD, planChecks, verifyAnswers, CHECK_REASONS, COURSE_WORD, durationWords, EDIT_FIELD_WORD, fluidRate, FREQUENCY_WORD, OVERRIDE_REASONS, regimenEdits, ROUTE_WORD, willRead }, triage: { runTriage, interpretVitals, recommend, ACUITY_TIERS, LIFE_THREAT_DISCRIMINATORS, engineContext, FLOOR, fill, COLOUR_WORD, busyMorning, projectFloor, recheckDueAt, triageOrder, deskFlag, draftInput, hm, levelTxt, mins, NEEDED, num, THREATS, toVisit, whoOf } };`;
 const js = await build({
   stdin: { contents: entry, resolveDir: ROOT, loader: "tsx" },
   bundle: true,
@@ -98,11 +109,19 @@ const tokens = readFileSync("apps/tether-site/app/pw-tokens.css", "utf8");
 const themeInline = /@theme inline \{[\s\S]*?\n\}/.exec(tokens)[0];
 const names = [...new Set([...tokens.matchAll(/^\s+--pw-([a-z0-9-]+):/gm)].map((m) => m[1]))];
 const map = names.map((n) => `  --pw-${n}: var(--${n});`).join("\n");
+// Kit-only tokens the product's Tide does not carry yet: the five triage levels (CSO-owned values, copied from the
+// product's acuity chips into the prototype palette). Light values stand in where a page sets no palette.
+const palette0 = JSON.parse(readFileSync("docs/tether-kit/palettes/jacaranda.json", "utf8"));
+const kitOnly = Object.keys(palette0.light).filter((k) => k.startsWith("triage-"));
+const kitTheme = `@theme inline {\n${kitOnly.map((k) => `  --color-pw-${k}: var(--pw-${k});`).join("\n")}\n}`;
+const kitMap = kitOnly.map((k) => `  --pw-${k}: var(--${k}, ${palette0.light[k]});`).join("\n");
 const input = `@import "tailwindcss" source(none);
 ${themeInline}
+${kitTheme}
 @theme { --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1); }
 :root {
 ${map}
+${kitMap}
   --font-patient-web: var(--font-sans);
   --font-medsync-mono: var(--font-mono);
 }

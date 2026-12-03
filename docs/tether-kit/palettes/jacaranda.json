@@ -5,7 +5,8 @@
     "navy": "Night lake: the ink and the bands.",
     "bg": "Morning mist: the quiet page; the lake at night in the dark theme.",
     "accent": "Jacaranda, the blue-violet blossom of Kampala's jacaranda trees: what to do now, a fill behind navy text only.",
-    "health": "Red, amber and green unchanged, for health alone, always with a word."
+    "health": "Red, amber and green unchanged, for health alone, always with a word.",
+    "triage": "The five triage levels (L1 Red to L5 Blue), CSO-owned and copied unchanged from the product's acuity chips (components/reception/desk.module.css): a tint, its text and an edge each. Kit-only tokens: Tide does not carry them yet."
   },
   "source": "docs/tether-kit/gate-a-proposal.md (colour revision); compared live at https://claude.ai/artifact/V2HBa6m95YyoxvDAWGHwAS",
   "light": {
@@ -77,7 +78,22 @@
     "shadow-card": "0 1px 2px rgba(27, 37, 64, 0.06), 0 10px 24px -14px rgba(27, 37, 64, 0.22)",
     "shadow-float": "0 2px 6px rgba(27, 37, 64, 0.08), 0 16px 28px -12px rgba(27, 37, 64, 0.18)",
     "shadow-accent": "0 8px 22px -6px rgba(129, 140, 248, 0.55)",
-    "shadow-emergency": "0 6px 16px -6px rgba(220, 38, 38, 0.6)"
+    "shadow-emergency": "0 6px 16px -6px rgba(220, 38, 38, 0.6)",
+    "triage-1-tint": "#fee2e2",
+    "triage-1-text": "#b91c1c",
+    "triage-1-edge": "#dc2626",
+    "triage-2-tint": "#ffedd5",
+    "triage-2-text": "#7c2d12",
+    "triage-2-edge": "#f97316",
+    "triage-3-tint": "#fef9c3",
+    "triage-3-text": "#713f12",
+    "triage-3-edge": "#eab308",
+    "triage-4-tint": "#dcfce7",
+    "triage-4-text": "#15803d",
+    "triage-4-edge": "#22c55e",
+    "triage-5-tint": "#e0f2fe",
+    "triage-5-text": "#0c4a6e",
+    "triage-5-edge": "#0ea5e9"
   },
   "dark": {
     "bg": "#0b1120",
@@ -148,6 +164,21 @@
     "shadow-card": "0 1px 2px rgba(0, 0, 0, 0.1), 0 10px 24px -14px rgba(0, 0, 0, 0.35)",
     "shadow-float": "0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 26px -12px rgba(0, 0, 0, 0.45)",
     "shadow-accent": "0 8px 22px -6px rgba(129, 140, 248, 0.55)",
-    "shadow-emergency": "0 6px 16px -6px rgba(220, 38, 38, 0.6)"
+    "shadow-emergency": "0 6px 16px -6px rgba(220, 38, 38, 0.6)",
+    "triage-1-tint": "rgba(220, 38, 38, 0.16)",
+    "triage-1-text": "#fca5a5",
+    "triage-1-edge": "#ef4444",
+    "triage-2-tint": "rgba(67, 20, 7, 0.6)",
+    "triage-2-text": "#fed7aa",
+    "triage-2-edge": "#f97316",
+    "triage-3-tint": "rgba(66, 32, 6, 0.5)",
+    "triage-3-text": "#fef08a",
+    "triage-3-edge": "#eab308",
+    "triage-4-tint": "rgba(34, 197, 94, 0.16)",
+    "triage-4-text": "#4ade80",
+    "triage-4-edge": "#22c55e",
+    "triage-5-tint": "rgba(8, 47, 73, 0.6)",
+    "triage-5-text": "#bae6fd",
+    "triage-5-edge": "#0ea5e9"
   }
 }

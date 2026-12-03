@@ -48,11 +48,14 @@ import {
   Input,
   isExactConversion,
   KitRoot,
+  LevelPick,
+  LevelTag,
   Loading,
   MemorableDate,
   monthGrid,
   MoodPicker,
   NeedFinder,
+  NextUp,
   Note,
   NumberInput,
   OccupancyBar,
@@ -99,6 +102,7 @@ import {
   Tag,
   Textarea,
   TextLink,
+  ThreatCheck,
   Ticket,
   TicketLine,
   TileGrid,
@@ -106,8 +110,11 @@ import {
   TimeSlots,
   TodayCard,
   trendTone,
+  TriageOutcome,
+  TriageQueue,
   UNITS,
   VitalInput,
+  VitalVerdict,
   WardPlan,
   WeeklyHours,
   WeekTrack,
@@ -115,6 +122,8 @@ import {
   WillRead,
 } from "@/components/tether-kit";
 import { drugById, resolveRegimens } from "@/lib/prescribing/formulary";
+import { runTriage } from "@/lib/triage/engine";
+import { interpretVitals } from "@/lib/triage/interpret";
 import { baysAndRooms } from "@/lib/wards/presets";
 import { BED_STATES } from "@/supabase/functions/_shared/ward-layout";
 
@@ -240,7 +249,14 @@ describe("Tether kit carries the laws", () => {
                               .replaceAll("bg-pw-caution-tint text-pw-caution-text", "")
                               .replace("bg-pw-caution-text text-pw-surface", "")
                               .replace("border-pw-caution-text/40", "")
-                          : src;
+                          : // The triage desk: a flagged vital is amber with its mark and the engine's word; a life
+                            // threat (L1) raises the one red alarm, a genuine emergency (Set 9). The five triage levels
+                            // wear their own pw-triage-* tokens, always with the level's word.
+                            f === "triage.tsx"
+                            ? src
+                                .replace("bg-pw-caution-tint text-pw-caution-text", "")
+                                .replace("bg-pw-emergency text-pw-on-emergency", "")
+                            : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -1987,4 +2003,170 @@ describe("Set 9 · prescribing", () => {
     expect(readFileSync("components/tether-kit/rx.tsx", "utf8")).not.toMatch(
       /pw-(?:critical|emergency)/,
     ));
+});
+
+describe("Set 9 · triage desk", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const clinical = /pw-(?:critical|caution|stable|emergency)/;
+
+  it("a level is its swatch and its word on its own CSO-owned tint", () => {
+    const out = html(
+      createElement(LevelTag, { level: 2 } as ComponentProps<typeof LevelTag>, "L2 · Orange"),
+    );
+    expect(out).toContain('data-level="2"');
+    expect(out).toContain("bg-pw-triage-2-tint text-pw-triage-2-text");
+    expect(out).toContain("bg-pw-triage-2-edge");
+    expect(out).toContain("L2 · Orange");
+  });
+
+  it("the level tokens are kit-only, in the prototype palette light and dark, and used only by triage.tsx", () => {
+    const palette = JSON.parse(readFileSync("docs/tether-kit/palettes/jacaranda.json", "utf8"));
+    for (const theme of ["light", "dark"])
+      for (const n of [1, 2, 3, 4, 5])
+        for (const part of ["tint", "text", "edge"])
+          expect(palette[theme][`triage-${n}-${part}`], `${theme} ${n} ${part}`).toBeTruthy();
+    for (const f of readdirSync("components/tether-kit").filter(
+      (n) => /\.tsx?$/.test(n) && n !== "triage.tsx",
+    ))
+      expect(readFileSync(join("components/tether-kit", f), "utf8"), f).not.toContain("pw-triage-");
+  });
+
+  it("a flagged vital is amber with its mark and the engine's word, a critical one too; not recorded is dashed", () => {
+    for (const tone of ["borderline", "abnormal", "critical"] as const) {
+      const out = html(createElement(VitalVerdict, { tone, word: "Abnormal · NEWS +2" }));
+      expect(out).toContain("bg-pw-caution-tint text-pw-caution-text");
+      expect(out).toContain("<svg");
+      expect(out).not.toMatch(/pw-(?:critical|emergency)/);
+    }
+    const missing = html(createElement(VitalVerdict, { tone: "missing", word: "Not recorded" }));
+    expect(missing).toContain("border-dashed");
+    expect(missing).not.toMatch(clinical);
+    expect(html(createElement(VitalVerdict, { tone: "normal", word: "Normal" }))).not.toMatch(
+      clinical,
+    );
+  });
+
+  it("the engine's words flow through: a life threat is L1, and each vital gets the engine's label", () => {
+    const input = {
+      context: {
+        ageYears: 40,
+        pregnancy: "not_pregnant" as const,
+        reproductiveAgeFemale: false,
+        spo2Scale2Enabled: false,
+      },
+      vitals: {
+        systolicBp: 120,
+        diastolicBp: 80,
+        pulse: 80,
+        respiratoryRate: 16,
+        spo2: 98,
+        temperature: 37,
+        bloodGlucose: null,
+        oxygen: "air" as const,
+        consciousness: "A" as const,
+      },
+      lifeThreatFlags: { unresponsive: true },
+    };
+    const result = runTriage(input);
+    expect(result.level).toBe(1);
+    const iv = interpretVitals(input.vitals, result);
+    const out = html(createElement(VitalVerdict, { tone: iv.pulse.tone, word: iv.pulse.label }));
+    expect(out).toContain(iv.pulse.label);
+  });
+
+  it("a life threat raises the one red alarm, announced; none ticked shows no red", () => {
+    const props = {
+      ask: "Right now?",
+      threats: [{ code: "unresponsive", label: "Unresponsive" }],
+      none: false,
+      noneLabel: "None of these",
+      onChange: () => {},
+      alarm: { title: "L1 · Red. Do not finish triage.", line: "Open resus now." },
+    };
+    const calm = html(createElement(ThreatCheck, { ...props, value: [] }));
+    expect(calm).not.toContain('role="alert"');
+    expect(calm).not.toMatch(clinical);
+    const alarm = html(createElement(ThreatCheck, { ...props, value: ["unresponsive"] }));
+    expect(alarm).toContain('role="alert"');
+    expect(alarm).toContain("bg-pw-emergency text-pw-on-emergency");
+    expect(alarm).toContain("L1 · Red. Do not finish triage.");
+  });
+
+  it("the outcome waits in words, then shows two recommendations and the rest in a Popover", () => {
+    const wait = html(
+      createElement(TriageOutcome, { level: null, waiting: "The level appears once …" }),
+    );
+    expect(wait).toContain("border-dashed");
+    expect(wait).toContain("The level appears once …");
+    const recs = ["a", "b", "c", "d"].map((k) => ({ key: k, text: `Do ${k}` }));
+    const out = html(
+      createElement(TriageOutcome, {
+        level: 3,
+        levelWord: "L3 · Yellow",
+        recommendations: recs,
+        waiting: "",
+        moreLabel: "+2 more",
+      }),
+    );
+    expect(out).toContain("Do a");
+    expect(out).toContain("Do b");
+    expect(out).not.toContain("Do c");
+    expect(out).toContain('aria-haspopup="dialog"');
+    expect(out).toContain("+2 more");
+  });
+
+  it("your level: toggles, the chosen one pressed with a tick, the engine's marked Suggested", () => {
+    const out = html(
+      createElement(LevelPick, {
+        label: "Your level",
+        levels: [2, 3, 4, 5].map((l) => ({ level: l as 2 | 3 | 4 | 5, word: `L${l}` })),
+        value: 4,
+        suggested: 3,
+        suggestedWord: "Suggested",
+        onChange: () => {},
+      }),
+    );
+    expect(out.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(out).toContain("data-[on]:bg-pw-triage-4-tint");
+    expect(out).toContain("Suggested");
+    expect(out).not.toContain("L1");
+  });
+
+  it("the line: waiting is workflow (ink, never red, amber or green), rows are named, done has no bar", () => {
+    const out = html(
+      createElement(TriageQueue, {
+        label: "Triage",
+        groups: [
+          {
+            key: "first",
+            label: "Look at first",
+            people: [
+              {
+                id: "1",
+                name: "Sample One",
+                meta: "F · 30",
+                why: { text: "Desk: Chest symptoms", flag: true },
+                wait: { minutes: 40, text: "40 min", since: "since 08:00" },
+                action: { label: "Triage" },
+              },
+              {
+                id: "2",
+                name: "Sample Two",
+                meta: "M · 50",
+                wait: { minutes: 0, text: "08:30", bar: false },
+                level: { level: 3, word: "L3 · Yellow" },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(out).toContain('aria-label="Triage: Sample One"');
+    expect(out).toContain("text-pw-ink font-semibold");
+    expect(out).not.toMatch(clinical);
+    expect(out.match(/width:/g)).toHaveLength(1);
+    expect(html(createElement(NextUp, { label: "Next up", name: "Sample One" }))).toContain(
+      'data-surface="band"',
+    );
+  });
 });
