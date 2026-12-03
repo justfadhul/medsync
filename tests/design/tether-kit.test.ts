@@ -2616,6 +2616,10 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
     expect(out).toContain("Omitted (declined when woken)");
     expect(out).toContain("@max-[40rem]/mar:hidden");
     expect(out).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
+    // Like the paper chart: the hours under their day, a filled box per dose, a running fluid one bar.
+    expect(out).toContain('scope="colgroup"');
+    expect(out).toContain('data-state="given"');
+    expect(out).toMatch(/colSpan="\d+"[^>]*>(?:(?!<\/td>).)*data-state="running"/s);
   });
 
   it("a monitor card says what opened it and folds its chart behind a named button", () => {

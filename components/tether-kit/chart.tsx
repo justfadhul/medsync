@@ -14,6 +14,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDownIcon } from "lucide-react";
 
+import { CHART_TIME_ZONE } from "@/lib/emr/charts/fluids";
 import {
   clockTicks,
   formatClock,
@@ -1532,106 +1533,204 @@ export function FluidTable({ body, words }: { body: FluidBalanceBody; words: Flu
 // ─── MarGrid ────────────────────────────────────────────────────────────────────────────────────────
 
 /** A dose's state is workflow, never health: cool tags with their words, never red, amber or green. */
-const MAR_TONE: Record<MarCellState, "plain" | "accent" | "navy" | "outline"> = {
-  due: "outline",
-  given: "accent",
-  running: "accent",
-  delayed: "plain",
-  omitted: "plain",
-  awaiting_cosign: "navy",
+/**
+ * The fills of the treatment chart. A MAR state is workflow, so it wears cool fills and never red, amber or green,
+ * and every cell says its words: the fill only helps the eye find what was given and what is still due.
+ */
+const MAR_FILL: Record<MarCellState, string> = {
+  given: "bg-pw-accent text-pw-on-accent",
+  running: "bg-pw-accent-soft text-pw-on-accent",
+  due: "bg-pw-surface text-pw-ink-2 border border-dashed border-pw-line-strong",
+  delayed: "bg-pw-info-tint text-pw-info-text",
+  omitted:
+    "bg-pw-surface-3 text-pw-ink-2 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-pw-line)_6px_7px)]",
+  awaiting_cosign: "bg-pw-band text-pw-on-band",
 };
+const MAR_ORDER: MarCellState[] = [
+  "given",
+  "running",
+  "due",
+  "delayed",
+  "omitted",
+  "awaiting_cosign",
+];
 
 export interface MarWords {
   caption: string;
+  /** The head of the medicines column: "Medicine". */
   prescription: string;
   /** The heading over the list a phone shows: "Due times". */
   times: string;
   /** A row with nothing due today: "Nothing due in this chart day". */
   nothingDue: string;
+  /** The key under the chart, a word per fill: { given: "Given", due: "Due", … }. */
+  key?: { label: string; states: Record<MarCellState, string> };
 }
 
-function MarCellView({ c }: { c: MarBody["rows"][number]["cells"][number] }) {
+type MarCell = MarBody["rows"][number]["cells"][number];
+
+/** One dose on the chart: a filled box with its time, its words and a second line. */
+function MarBox({ c, day, className }: { c: MarCell; day?: string; className?: string }) {
   return (
-    <span className="flex flex-col items-start gap-0.5" data-state={c.state}>
-      <Tag tone={MAR_TONE[c.state]}>{c.word}</Tag>
-      {c.detail ? <span className="text-pw-ink-3 text-[0.75rem]">{c.detail}</span> : null}
+    <span
+      data-state={c.state}
+      className={cn(
+        "flex min-h-11 flex-col justify-center gap-0.5 rounded-[8px] px-2 py-1.5 text-left leading-[1.25]",
+        FORCED_EDGE,
+        MAR_FILL[c.state],
+        className,
+      )}
+    >
+      <span className="font-mono text-[0.75rem] tabular-nums opacity-80">
+        {day ? <span className="font-sans">{day} </span> : null}
+        {formatClock(c.at)}
+      </span>
+      <span className="text-[0.8125rem] font-semibold">{c.word}</span>
+      {c.detail ? <span className="text-[0.75rem] opacity-80">{c.detail}</span> : null}
     </span>
   );
 }
 
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: CHART_TIME_ZONE,
+});
+
+/** The start of the clock hour a time falls in (the chart's time zone keeps whole-hour offsets). */
+function hourOf(at: string) {
+  const t = Date.parse(at);
+  const mm = Number(formatClock(at).split(":")[1]);
+  return Math.floor(t / 60000) * 60000 - mm * 60000;
+}
+
 /**
- * The medicine administration record (§2): a row per prescription and a column per six hours of the clock, each
- * cell its time and a tag with its words (Due, Given hh:mm, Delayed, Omitted (reason), Awaiting co-sign; a fluid
- * reads Running). Under 40rem of room each row lists its times instead. No dose is drawn that the payload lacks.
+ * The treatment chart, the medicine administration record (§2), drawn like the ward's paper chart: a row per
+ * prescription with its name, route and frequency at the left, the clock hours that have a dose across the top
+ * under their day, and each dose a filled box with its time and words (Given 23:55, Due, Delayed, Omitted
+ * (reason), Awaiting co-sign). A fluid that is running is one bar from where it started to the right edge. The
+ * fills are cool and every box says its words; the key names each fill. Under 40rem of room each row lists its
+ * doses instead. No dose is drawn that the payload lacks.
  */
 export function MarGrid({ body, words }: { body: MarBody; words: MarWords }) {
-  // A column per six hours of the clock (00:00, 06:00, 12:00, 18:00, in the chart's time zone), so a day's
-  // rounds fit side by side; each cell keeps its own time above its tag.
   const cells = body.rows.flatMap((r) => r.cells);
-  const blockOf = (at: string) => {
-    const t = Date.parse(at);
-    const [hh, mm] = formatClock(at).split(":").map(Number);
-    const d = new Date(t);
-    const offset =
-      ((((hh! * 60 + mm! - (d.getUTCHours() * 60 + d.getUTCMinutes())) % 1440) + 1440) % 1440) *
-      60000;
-    const start = Math.floor((t + offset) / (6 * HOUR)) * 6 * HOUR - offset;
-    return start;
-  };
-  const cols = [...new Set(cells.map((c) => blockOf(c.at)))].sort((a, b) => a - b);
+  const cols = [...new Set(cells.map((c) => hourOf(c.at)))].sort((a, b) => a - b);
+  const days: { label: string; span: number }[] = [];
+  for (const h of cols) {
+    const label = DAY.format(new Date(h));
+    if (days.at(-1)?.label === label) days.at(-1)!.span++;
+    else days.push({ label, span: 1 });
+  }
+  const firstOfDay = new Set(
+    cols.filter((h, i) => i > 0 && DAY.format(new Date(h)) !== DAY.format(new Date(cols[i - 1]!))),
+  );
+  // On a phone the boxes lose their day heading, so a dose on another day than the chart's first says its day.
+  const firstDay = cols.length ? DAY.format(new Date(cols[0]!)) : "";
+  const edge = (h: number) => (firstOfDay.has(h) ? "border-l-2 border-l-pw-line-strong" : "");
+  const STICKY = "bg-pw-surface sticky left-0 z-[1]";
   return (
-    <div className="@container/mar min-w-0">
-      <div className="border-pw-line bg-pw-surface relative max-w-full overflow-x-auto rounded-[10px] border @max-[40rem]/mar:hidden">
+    <div className="@container/mar flex min-w-0 flex-col gap-3">
+      <div className="border-pw-line bg-pw-surface relative max-w-full overflow-x-auto rounded-[12px] border @max-[40rem]/mar:hidden">
         <table className="w-full border-collapse text-[0.875rem]">
           <caption className="sr-only">{words.caption}</caption>
-          <thead className="bg-pw-surface-2">
-            <tr>
-              <th scope="col" className={cn(TH, "min-w-[11rem]")}>
+          <thead>
+            <tr className="bg-pw-surface-2">
+              <th
+                scope="col"
+                rowSpan={2}
+                className={cn(TH, STICKY, "bg-pw-surface-2 border-pw-line min-w-[11rem] border-r")}
+              >
                 {words.prescription}
               </th>
-              {cols.map((b) => (
+              {days.map((d, i) => (
                 <th
-                  key={b}
-                  scope="col"
-                  className={cn(TH, "min-w-[7rem] font-mono font-normal tabular-nums")}
+                  key={d.label}
+                  scope="colgroup"
+                  colSpan={d.span}
+                  className={cn(
+                    TH,
+                    "border-pw-line border-b text-center",
+                    i > 0 && "border-l-pw-line-strong border-l-2",
+                  )}
                 >
-                  {formatClock(new Date(b))}–{formatClock(new Date(b + 6 * HOUR))}
+                  {d.label}
+                </th>
+              ))}
+            </tr>
+            <tr className="bg-pw-surface-2">
+              {cols.map((h) => (
+                <th
+                  key={h}
+                  scope="col"
+                  className={cn(
+                    TH,
+                    "min-w-[6.5rem] pt-1 font-mono font-normal tabular-nums",
+                    edge(h),
+                  )}
+                >
+                  {formatClock(new Date(h))}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {body.rows.map((r) => (
-              <tr key={r.prescriptionId} className="align-top">
-                <th
-                  scope="row"
-                  className="border-pw-line border-t px-3 py-2.5 text-left font-normal"
-                >
-                  <span className="text-pw-ink block font-semibold">{r.label}</span>
-                  <span className="text-pw-ink-3 block text-[0.8125rem]">{r.detail}</span>
-                  {r.note ? (
-                    <span className="text-pw-ink-2 block text-[0.8125rem]">{r.note}</span>
-                  ) : null}
-                </th>
-                {cols.map((b) => {
-                  const here = r.cells.filter((c) => blockOf(c.at) === b);
-                  return (
-                    <td key={b} className="border-pw-line border-t px-3 py-2.5">
-                      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                        {here.map((c) => (
-                          <li key={`${c.at}${c.state}`} className="flex flex-col gap-0.5">
-                            <span className="text-pw-ink-3 font-mono text-[0.75rem] tabular-nums">
-                              {formatClock(c.at)}
-                            </span>
-                            <MarCellView c={c} />
-                          </li>
-                        ))}
-                      </ul>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {body.rows.map((r) => {
+              const run = r.cells.find((c) => c.state === "running");
+              const from = run ? cols.indexOf(hourOf(run.at)) : -1;
+              return (
+                <tr key={r.prescriptionId} className="align-top">
+                  <th
+                    scope="row"
+                    className={cn(
+                      STICKY,
+                      "border-pw-line border-t border-r px-3 py-2.5 text-left font-normal",
+                    )}
+                  >
+                    <span className="text-pw-ink block font-semibold">{r.label}</span>
+                    <span className="text-pw-ink-3 block text-[0.8125rem]">{r.detail}</span>
+                    {r.note ? (
+                      <span className="text-pw-ink-2 block text-[0.8125rem]">{r.note}</span>
+                    ) : null}
+                    {r.cells.length === 0 && !r.note ? (
+                      <span className="text-pw-ink-2 block text-[0.8125rem]">
+                        {words.nothingDue}
+                      </span>
+                    ) : null}
+                  </th>
+                  {run && from >= 0 ? (
+                    <>
+                      {cols.slice(0, from).map((h) => (
+                        <td key={h} className={cn("border-pw-line border-t", edge(h))} />
+                      ))}
+                      <td
+                        colSpan={cols.length - from}
+                        className={cn("border-pw-line border-t py-2 pl-1.5", edge(cols[from]!))}
+                      >
+                        <MarBox c={run} className="rounded-r-none" />
+                      </td>
+                    </>
+                  ) : (
+                    cols.map((h) => {
+                      const here = r.cells.filter((c) => hourOf(c.at) === h);
+                      return (
+                        <td key={h} className={cn("border-pw-line border-t px-1.5 py-2", edge(h))}>
+                          {here.length ? (
+                            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                              {here.map((c) => (
+                                <li key={`${c.at}${c.state}`}>
+                                  <MarBox c={c} />
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </td>
+                      );
+                    })
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -1640,7 +1739,7 @@ export function MarGrid({ body, words }: { body: MarBody; words: MarWords }) {
           <li
             key={r.prescriptionId}
             className={cn(
-              "bg-pw-surface rounded-[10px] px-3.5 py-3",
+              "bg-pw-surface rounded-[12px] px-3.5 py-3",
               FORCED_EDGE,
               "border-pw-line",
             )}
@@ -1652,24 +1751,42 @@ export function MarGrid({ body, words }: { body: MarBody; words: MarWords }) {
             ) : (
               <ul
                 aria-label={words.times}
-                className="m-0 mt-2 flex list-none flex-wrap gap-x-3 gap-y-2 p-0"
+                className="m-0 mt-2 grid list-none grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-1.5 p-0"
               >
                 {r.cells.map((c) => (
-                  <li key={`${c.at}${c.state}`} className="flex flex-col gap-0.5">
-                    <span className="text-pw-ink-3 font-mono text-[0.75rem] tabular-nums">
-                      {formatClock(c.at)}
-                    </span>
-                    <MarCellView c={c} />
+                  <li key={`${c.at}${c.state}`}>
+                    <MarBox
+                      c={c}
+                      className="h-full"
+                      day={
+                        DAY.format(new Date(c.at)) !== firstDay
+                          ? DAY.format(new Date(c.at))
+                          : undefined
+                      }
+                    />
                   </li>
                 ))}
                 {r.note ? (
-                  <li className="text-pw-ink-2 self-end text-[0.8125rem]">{r.note}</li>
+                  <li className="text-pw-ink-2 self-center text-[0.8125rem]">{r.note}</li>
                 ) : null}
               </ul>
             )}
           </li>
         ))}
       </ul>
+      {words.key ? (
+        <ul
+          aria-label={words.key.label}
+          className="text-pw-ink-2 m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[0.8125rem]"
+        >
+          {MAR_ORDER.map((st) => (
+            <li key={st} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className={cn("size-3.5 shrink-0 rounded-[4px]", MAR_FILL[st])} />
+              {words.key!.states[st]}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
