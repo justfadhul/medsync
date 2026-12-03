@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { monitoringFixture } from "@/app/styleguide/monitoring/_lib/fixture";
 import {
   addMonths,
   AreaGrid,
@@ -23,6 +24,7 @@ import {
   CareCard,
   CarePlan,
   ChangedFrom,
+  ChartEmpty,
   Checkbox,
   CheckboxGroup,
   checkDate,
@@ -40,6 +42,8 @@ import {
   EmptyState,
   Field,
   FlowHeader,
+  FluidChart,
+  FluidTable,
   FollowUp,
   GcsInput,
   groupPhone,
@@ -55,10 +59,13 @@ import {
   LevelTag,
   LevelWhy,
   Loading,
+  MarGrid,
   MemorableDate,
+  MonitorCard,
   monthGrid,
   MoodPicker,
   NeedFinder,
+  news2Bands,
   NextUp,
   Note,
   NumberInput,
@@ -111,6 +118,7 @@ import {
   Ticket,
   TicketLine,
   TileGrid,
+  TimeChart,
   timesBetween,
   TimeSlots,
   TodayCard,
@@ -119,6 +127,7 @@ import {
   TriagePerson,
   TriageQueue,
   UNITS,
+  UrineChart,
   VitalInput,
   VitalVerdict,
   WardPlan,
@@ -267,7 +276,15 @@ describe("Tether kit carries the laws", () => {
                                   "",
                                 )
                                 .replace("bg-pw-emergency text-pw-on-emergency", "")
-                            : src;
+                            : // The monitoring charts (MONITORING-CHARTS.md §4): reference lines are amber with their
+                              // label, never a flag; the one red is the NEWS2 emergency-response band with its label.
+                              f === "chart.tsx"
+                              ? src
+                                  .replace('reference: "stroke-pw-caution-text"', "")
+                                  .replace('referenceText: "fill-pw-caution-text', "")
+                                  .replace('emergencyBand: "fill-pw-critical-tint"', "")
+                                  .replace('emergencyText: "fill-pw-critical-text', "")
+                              : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -2398,5 +2415,210 @@ describe("Set 9 · triage desk", () => {
     expect(out).toContain("font-mono");
     expect(out).toContain("since 08:33");
     expect(out).not.toMatch(clinical);
+  });
+});
+
+describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in words, nothing flagged", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const src = readFileSync("components/tether-kit/chart.tsx", "utf8");
+  const full = monitoringFixture("full");
+  const card = <K extends string>(p: typeof full, kind: K) =>
+    p.charts.find((c) => c.kind === kind)!;
+  const ORIGINS = { clerking: "At clerking", nursing: "Nursing entry" };
+
+  it("the graphs never move: no animation, and no transition but the card's chevron", () => {
+    expect(src).not.toMatch(/animate-/);
+    expect(src.match(/transition-(?!none)/g)?.length).toBe(1);
+  });
+
+  it("NEWS2 over its bands: the emergency band is the one red, with its label; the graph is named by a sentence", () => {
+    const b = card(full, "observations").body as Extract<
+      (typeof full.charts)[number],
+      { kind: "observations" }
+    >["body"];
+    const out = html(
+      createElement(TimeChart, {
+        name: "NEWS2",
+        label: "NEWS2 over time: latest 1 at 06:00, down from 5 at 23:00.",
+        unit: "",
+        now: full.now,
+        origins: ORIGINS,
+        bands: news2Bands(b.bands),
+        points: b.news2.map((p) => ({ at: p.at, value: p.total, origin: p.origin })),
+        strips: b.strips,
+        letters: {
+          label: "Consciousness (ACVPU)",
+          items: b.consciousness.map((c) => ({ at: c.at, text: c.value, origin: c.origin })),
+        },
+      }),
+    );
+    expect(out).toContain('role="img"');
+    expect(out).toContain('aria-label="NEWS2 over time: latest 1 at 06:00, down from 5 at 23:00."');
+    expect(out.match(/fill-pw-critical-tint/g)).toHaveLength(1);
+    expect(out).toContain("emergency response");
+    expect(out).toContain('data-strip="rr"');
+    expect(out).toContain("fill-pw-ink"); // the clerking set is an ink dot
+    expect(out).toContain('aria-live="polite"');
+    expect(news2Bands(b.bands).find((x) => x.label.includes("1–4"))).toMatchObject({
+      lo: 0.5,
+      hi: 4.5,
+    });
+  });
+
+  it("a reference line is amber, dashed and labelled, and no value is coloured for crossing it", () => {
+    const t = card(full, "temperature").body as Extract<
+      (typeof full.charts)[number],
+      { kind: "temperature" }
+    >["body"];
+    const out = html(
+      createElement(TimeChart, {
+        name: "Temperature",
+        label: "Temperature",
+        unit: "°C",
+        now: full.now,
+        origins: ORIGINS,
+        references: [t.reference],
+        points: t.points.map((p) => ({
+          ...p,
+          shape: p.site === "core" ? ("square" as const) : ("circle" as const),
+        })),
+      }),
+    );
+    expect(out).toContain('stroke-dasharray="5 4"');
+    expect(out).toContain("stroke-pw-caution-text");
+    expect(out).toContain("to verify");
+    expect(out).not.toMatch(/pw-critical|pw-stable/);
+    expect(out).toContain("<rect"); // the rectal reading is a square
+  });
+
+  it("blank is not zero: a gap breaks the balance and shows a ring; not measured is said in words", () => {
+    const f = card(full, "fluid_balance").body as Extract<
+      (typeof full.charts)[number],
+      { kind: "fluid_balance" }
+    >["body"];
+    const chart = html(
+      createElement(FluidChart, {
+        body: f,
+        label: "Fluid in and out by hour",
+        words: {
+          name: "In and out by hour",
+          in: "In",
+          out: "Out",
+          running: "Running balance",
+          noEntry: "No entry this hour",
+          underway: "Hour under way",
+          unit: "mL",
+        },
+      }),
+    );
+    expect(chart).toContain("data-gap");
+    expect(chart.match(/<path/g)!.length).toBeGreaterThanOrEqual(2); // the line breaks at 03:00
+    const urine = html(
+      createElement(UrineChart, {
+        body: f,
+        label: "Urine",
+        words: {
+          name: "Urine",
+          unit: "mL/h",
+          notMeasuredShort: "NM",
+          notMeasured: "Not measured",
+          notRecorded: "Not recorded",
+        },
+      }),
+    );
+    expect(urine).toContain("data-not-measured");
+    expect(urine).toContain("data-reference");
+    expect(urine).toContain("threshold, to verify");
+    const none = card(monitoringFixture("noweight"), "fluid_balance").body as typeof f;
+    expect(
+      html(
+        createElement(UrineChart, {
+          body: none,
+          label: "Urine",
+          words: {
+            name: "Urine",
+            unit: "mL/h",
+            notMeasuredShort: "NM",
+            notMeasured: "Not measured",
+            notRecorded: "Not recorded",
+          },
+        }),
+      ),
+    ).not.toContain("data-reference");
+    const table = html(
+      createElement(FluidTable, {
+        body: f,
+        words: {
+          caption: "Fluid balance",
+          hour: "Hour",
+          ivHead: (l) => ({ label: `IV in: ${l.label}`, plan: "Plan" }),
+          oral: "Oral in",
+          urine: "Urine out",
+          other: "Other out",
+          running: "Running balance",
+          notMeasured: "Not measured",
+          notRecorded: "not recorded",
+          noEntry: "no entry this hour",
+          underway: "hour under way",
+          now: "now",
+          summary: {
+            label: "24-hour summary",
+            totalIn: "Total in",
+            totalOut: "Total out",
+            net: "Net",
+          },
+        },
+      }),
+    );
+    expect(table).toContain("Not measured");
+    expect(table).toContain('<span class="sr-only">no entry this hour</span>');
+    expect(table).toContain("<tfoot");
+  });
+
+  it("the empty state is words, never a flat line", () => {
+    const out = html(createElement(ChartEmpty, { title: "NEWS2", text: "No entries yet." }));
+    expect(out).toContain("No entries yet.");
+    expect(out).not.toContain("<svg");
+  });
+
+  it("the MAR is workflow: cool tags with the payload's words, never red, amber or green", () => {
+    const m = card(full, "mar").body as Extract<
+      (typeof full.charts)[number],
+      { kind: "mar" }
+    >["body"];
+    const out = html(
+      createElement(MarGrid, {
+        body: m,
+        words: {
+          caption: "MAR",
+          prescription: "Prescription",
+          times: "Due times",
+          nothingDue: "Nothing due",
+        },
+      }),
+    );
+    expect(out).toContain("Awaiting co-sign");
+    expect(out).toContain("Omitted (declined when woken)");
+    expect(out).toContain("@max-[40rem]/mar:hidden");
+    expect(out).not.toMatch(/pw-(?:critical|caution|stable|emergency)/);
+  });
+
+  it("a monitor card says what opened it and folds its chart behind a named button", () => {
+    const out = html(
+      createElement(
+        MonitorCard,
+        {
+          name: "Fluid balance",
+          state: "Hourly",
+          openedBy: "Opened by: Ringer's lactate",
+          showLabel: "Show chart",
+          hideLabel: "Hide chart",
+        } as unknown as ComponentProps<typeof MonitorCard>,
+        "body",
+      ),
+    );
+    expect(out).toContain('aria-expanded="false"');
+    expect(out).toContain("Show chart");
+    expect(out).toMatch(/<div id="[^"]+" hidden=""/);
   });
 });
