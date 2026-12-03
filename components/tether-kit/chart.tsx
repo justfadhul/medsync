@@ -33,55 +33,56 @@ import { Tag } from "./tag";
  * and judges nothing: every band, reference line and word comes from the payload or the caller.
  *
  *   one chart the plan opened, folded ................ MonitorCard
- *   a graph's title, legend, note, graph or table .... ChartFigure (with ChartLegend; ChartEmpty when blank)
- *   a value over clock time .......................... TimeChart (NEWS2 over its bands with a strip per vital
- *                                                       sign; temperature, core squares; glucose)
+ *   a graph's card: the latest value large, the graph,
+ *   its legend, graph or table ....................... ChartFigure (with ChartLegend; ChartEmpty when blank)
+ *   a value over clock time .......................... TimeChart (NEWS2 over its bands; temperature, core
+ *                                                       squares; glucose)
+ *   each vital sign, small, on one clock ............. VitalSparks
  *   fluid in and out by hour, the running balance .... FluidChart
  *   urine per hour against the reference line ........ UrineChart
  *   the hourly fluid table, the source of truth ...... FluidTable
  *   the medicine administration record ............... MarGrid
  *
- * The graph rules (§4): SVG from tokens; the value line in the accent, "out" in greys, reference lines amber and
- * labelled, and the only red the NEWS2 emergency-response band, always with its label. The x axis is clock time in
- * mono; three or four y ticks; no gridlines. A clerking value is an ink dot, a nursing entry an accent dot. The
- * empty state is words, never a flat line. Blank is not zero: a gap breaks the line and shows a hollow ring.
- * Each graph is `role="img"` named by a sentence; the table is the source of truth. No motion: values appear.
- *
- * The graphs draw at the width they are given (measured), so text stays its size on a phone. Pointing at a graph,
- * or the arrow keys once it has focus, shows that time's values in a card and says them to a screen reader.
+ * The look follows the health dashboards of the references (docs/tether-kit/research/chart.md): a card per graph
+ * that leads with the latest value, a smooth line with a soft wash of its own hue and a ringed last point, thin
+ * bars with rounded data ends, a small dark pill at the point under the pointer, reference lines with their value
+ * in a pill. The rules are the plan's (§4): SVG from tokens; the value line in the accent, "out" in greys,
+ * reference lines amber and labelled, the only red the NEWS2 emergency-response band with its label; clock time
+ * on the x axis; three or four y ticks and no gridlines; a clerking value an ink dot, a nursing entry an accent dot;
+ * the empty state in words; blank is not zero (a gap breaks the line and shows a ring). Each graph is `role="img"`
+ * named by a sentence; the table is the source of truth. No motion: values appear.
  */
 
 // ─── Tokens and shared drawing ──────────────────────────────────────────────────────────────────────
 
 const INK = {
   value: "stroke-pw-accent-text",
+  /** The wash under a line: its own hue, fading out (currentColor, so it stays one token). */
+  wash: "text-pw-accent-text",
   nursing: "fill-pw-accent-text",
   clerking: "fill-pw-ink",
   inBar: "fill-pw-accent-soft",
   outBar: "fill-pw-line-strong",
-  axis: "stroke-pw-line",
-  zero: "stroke-pw-ink-3",
-  tick: "fill-pw-ink-3 font-mono text-[0.6875rem] tabular-nums",
-  label: "fill-pw-ink-2 text-[0.6875rem]",
-  strip: "fill-pw-ink-2 text-[0.75rem]",
-  stripValue: "fill-pw-ink font-mono text-[0.75rem] font-semibold tabular-nums",
-  guide: "stroke-pw-ink-3",
+  zero: "stroke-pw-line-strong",
+  tick: "fill-pw-ink-3 text-[0.6875rem] tabular-nums",
+  clock: "fill-pw-ink-3 font-mono text-[0.6875rem] tabular-nums",
+  guide: "stroke-pw-line-strong",
+  hover: "fill-pw-surface-3",
   gap: "fill-pw-surface stroke-pw-ink-3",
   halo: "stroke-pw-surface [paint-order:stroke]",
+  ring: "stroke-pw-surface",
+  band: "fill-pw-surface-2",
+  bandText: "fill-pw-ink-3 text-[0.6875rem]",
   // Amber marks a value for the reader; it never flags one.
   reference: "stroke-pw-caution-text",
-  referenceText: "fill-pw-caution-text text-[0.6875rem]",
+  referencePill: "fill-pw-caution-tint",
+  referenceText: "fill-pw-caution-text text-[0.6875rem] font-semibold",
   // The one red: the NEWS2 emergency-response band, always with its label.
   emergencyBand: "fill-pw-critical-tint",
   emergencyText: "fill-pw-critical-text text-[0.6875rem] font-semibold",
-  band: "fill-pw-surface-2",
 } as const;
 
 const HOUR = 3600000;
-/** Below this width the gutter folds away and labels sit inside the plot. */
-const WIDE = 560;
-const GUTTER = 168;
-const LINE = 13;
 const MINUS = "−";
 
 /** 1250 → "1,250"; −300 → "−300", a true minus. */
@@ -90,8 +91,19 @@ export const mlText = (n: number) =>
 /** A balance with its sign: "+1,250", "−300", "0". */
 export const signedMlText = (n: number) => (n > 0 ? `+${mlText(n)}` : mlText(n));
 
+/**
+ * The clock span several graphs share, so a set of vital signs reads on one clock: whole hours from the first
+ * reading (or `from`) to now, at least four hours wide. ISO strings.
+ */
+export function chartSpan(times: readonly string[], now: string): [string, string] {
+  const ds = times.map((t) => new Date(t));
+  const first = new Date(Math.min(...ds.map((d) => d.getTime()), Date.parse(now)));
+  const [a, b] = timeDomain(ds, { from: first, now: new Date(now) });
+  return [a.toISOString(), b.toISOString()];
+}
+
 /** The width the graph is given, so it draws at its own size (text never shrinks with a viewBox). */
-function useBoxWidth(fallback = 720) {
+function useBoxWidth(fallback = 640) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(fallback);
   useEffect(() => {
@@ -107,84 +119,105 @@ function useBoxWidth(fallback = 720) {
   return [ref, width] as const;
 }
 
-/** A label broken into lines of at most `max` characters, after a comma or before a "·" where it can. */
-function lines(label: string, max: number): string[] {
-  const out: string[] = [];
-  const add = (part: string) => {
-    const last = out.at(-1);
-    if (last !== undefined && `${last} ${part}`.length <= max)
-      out[out.length - 1] = `${last} ${part}`;
-    else out.push(part);
-  };
-  for (const chunk of label.split(/(?<=[,:]) | (?=· )/)) {
-    if (chunk.length <= max) add(chunk);
-    else for (const word of chunk.split(" ")) add(word);
+const pt = ([x, y]: readonly [number, number]) => `${x.toFixed(1)},${y.toFixed(1)}`;
+
+/**
+ * A smooth line through the points that never overshoots them (monotone cubic, Fritsch–Carlson): between two
+ * readings it stays between their values, so the curve never shows a value nobody recorded.
+ */
+function smoothPath(points: readonly [number, number][]): string {
+  const p = points.filter((q, i) => i === 0 || q[0] > points[i - 1]![0]);
+  const n = p.length;
+  if (n === 0) return "";
+  if (n < 3) return p.map((q, i) => `${i ? "L" : "M"}${pt(q)}`).join("");
+  const dx: number[] = [];
+  const m: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(p[i + 1]![0] - p[i]![0]);
+    m.push((p[i + 1]![1] - p[i]![1]) / dx[i]!);
   }
-  return out;
+  const t: number[] = [m[0]!];
+  for (let i = 1; i < n - 1; i++) {
+    const a = m[i - 1]!;
+    const b = m[i]!;
+    t.push(
+      a * b <= 0
+        ? 0
+        : (3 * (dx[i - 1]! + dx[i]!)) /
+            ((2 * dx[i]! + dx[i - 1]!) / a + (dx[i]! + 2 * dx[i - 1]!) / b),
+    );
+  }
+  t.push(m[n - 2]!);
+  let d = `M${pt(p[0]!)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i]! / 3;
+    const [x0, y0] = p[i]!;
+    const [x1, y1] = p[i + 1]!;
+    d += `C${pt([x0 + h, y0 + t[i]! * h])} ${pt([x1 - h, y1 - t[i + 1]! * h])} ${pt([x1, y1])}`;
+  }
+  return d;
 }
 
-function Lines({
-  x,
-  y,
-  text,
-  max,
-  className,
-  anchor = "start",
-  from = "middle",
-}: {
-  x: number;
-  y: number;
-  text: string;
-  max: number;
-  className: string;
-  anchor?: "start" | "end";
-  /** Where `y` sits: the middle of the block, or the bottom line's baseline. */
-  from?: "middle" | "bottom";
-}) {
-  const ls = lines(text, max);
-  const first =
-    from === "middle" ? y + 4 - ((ls.length - 1) * LINE) / 2 : y - (ls.length - 1) * LINE;
+/** The same line closed down to `base`, for the wash under it. */
+function washPath(points: readonly [number, number][], base: number): string {
+  if (points.length < 2) return "";
+  const first = points[0]!;
+  const last = points.at(-1)!;
+  return `${smoothPath(points)}L${pt([last[0], base])}L${pt([first[0], base])}Z`;
+}
+
+/** A bar with its data end rounded and its baseline square (up: grows upwards from `base`). */
+function barPath(x: number, w: number, base: number, end: number, up: boolean): string {
+  const h = Math.abs(base - end);
+  if (h < 0.5) return "";
+  const r = Math.min(4, w / 2, h);
+  if (up)
+    return `M${x},${base}V${end + r}Q${x},${end} ${x + r},${end}H${x + w - r}Q${x + w},${end} ${x + w},${end + r}V${base}Z`;
+  return `M${x},${base}V${end - r}Q${x},${end} ${x + r},${end}H${x + w - r}Q${x + w},${end} ${x + w},${end - r}V${base}Z`;
+}
+
+/** The wash's fade: the line's own hue from a light tint to nothing. One hue, never a gradient between hues. */
+function Wash({ id }: { id: string }) {
   return (
-    <text
-      x={x}
-      y={first}
-      textAnchor={anchor}
-      className={className}
-      strokeWidth={from === "bottom" ? 3 : 0}
-    >
-      {ls.map((l, i) => (
-        <tspan key={i} x={x} dy={i ? LINE : 0}>
-          {l}
-        </tspan>
-      ))}
-    </text>
+    <defs>
+      <linearGradient id={id} x1="0" x2="0" y1="0" y2="1" className={INK.wash}>
+        <stop offset="0%" stopColor="currentColor" stopOpacity={0.16} />
+        <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
+      </linearGradient>
+    </defs>
   );
 }
 
-function TimeAxis({
+/** Clock-time labels under the plot: no axis line, no gridlines. */
+function ClockLabels({
   ticks,
   x,
   y,
-  left,
-  right,
+  first,
+  last,
 }: {
   ticks: readonly Date[];
   x: (t: number) => number;
   y: number;
-  left: number;
-  right: number;
+  first: number;
+  last: number;
 }) {
   return (
     <g>
-      <line x1={left} x2={right} y1={y} y2={y} className={INK.axis} strokeWidth={1} />
-      {ticks.map((t) => (
-        <g key={t.getTime()}>
-          <line x1={x(t.getTime())} x2={x(t.getTime())} y1={y} y2={y + 4} className={INK.axis} />
-          <text x={x(t.getTime())} y={y + 16} textAnchor="middle" className={INK.tick}>
+      {ticks.map((t) => {
+        const cx = x(t.getTime());
+        return (
+          <text
+            key={t.getTime()}
+            x={cx}
+            y={y}
+            textAnchor={cx - first < 16 ? "start" : last - cx < 16 ? "end" : "middle"}
+            className={INK.clock}
+          >
             {formatClock(t)}
           </text>
-        </g>
-      ))}
+        );
+      })}
     </g>
   );
 }
@@ -194,34 +227,66 @@ function Dot({
   cy,
   origin,
   shape = "circle",
+  big = false,
 }: {
   cx: number;
   cy: number;
   origin: Origin;
   shape?: "circle" | "square";
+  big?: boolean;
 }) {
   const fill = origin === "clerking" ? INK.clerking : INK.nursing;
+  const s = big ? 5 : 3.5;
   return shape === "square" ? (
     <rect
-      x={cx - 4}
-      y={cy - 4}
-      width={8}
-      height={8}
-      className={cn(fill, "stroke-pw-surface")}
-      strokeWidth={1.5}
+      x={cx - s}
+      y={cy - s}
+      width={s * 2}
+      height={s * 2}
+      rx={1.5}
+      className={cn(fill, INK.ring)}
+      strokeWidth={2}
     />
   ) : (
-    <circle cx={cx} cy={cy} r={4} className={cn(fill, "stroke-pw-surface")} strokeWidth={1.5} />
+    <circle cx={cx} cy={cy} r={s} className={cn(fill, INK.ring)} strokeWidth={2} />
   );
 }
 
-function path(points: readonly [number, number][]) {
-  return points.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join(" ");
+/** A dashed amber reference line across the plot, its words in a pill at its right end. */
+function RefLine({
+  y,
+  left,
+  right,
+  label,
+}: {
+  y: number;
+  left: number;
+  right: number;
+  label: string;
+}) {
+  const w = Math.min(right - left, label.length * 6.1 + 14);
+  return (
+    <g data-reference="">
+      <line
+        x1={left}
+        x2={right}
+        y1={y}
+        y2={y}
+        className={INK.reference}
+        strokeWidth={1.5}
+        strokeDasharray="4 4"
+      />
+      <rect x={right - w} y={y - 18} width={w} height={16} rx={8} className={INK.referencePill} />
+      <text x={right - w / 2} y={y - 6.5} textAnchor="middle" className={INK.referenceText}>
+        {label}
+      </text>
+    </g>
+  );
 }
 
 /**
- * The scrubbing shared by every graph: the pointer or the arrow keys pick one of `count` stops, a guide is drawn
- * there, a card shows its words, and a polite live region says them.
+ * The scrubbing shared by every graph: the pointer or the arrow keys pick one of `count` stops, a pill shows its
+ * words, and a polite live region says them.
  */
 function useScrub(count: number, stopX: (i: number) => number) {
   const [at, setAt] = useState<number | null>(null);
@@ -262,29 +327,25 @@ function useScrub(count: number, stopX: (i: number) => number) {
   };
 }
 
-/** The frame a graph is drawn in: focusable for the arrow keys, the card beside the guide, the live words. */
+/** The frame a graph is drawn in: focusable for the arrow keys, the pill at the point, the live words. */
 function Scrubbed({
   boxRef,
   name,
   handlers,
-  at,
-  x,
-  width,
-  card,
+  pill,
   spoken,
   children,
 }: {
   boxRef: RefObject<HTMLDivElement | null>;
   name: string;
   handlers: ReturnType<typeof useScrub>["handlers"];
-  at: number | null;
-  x: number;
-  width: number;
-  card: ReactNode;
+  /** Where the pill points (the value under the pointer) and what it says. */
+  pill: { x: number; y: number; width: number; body: ReactNode } | null;
   spoken: string;
   children: ReactNode;
 }) {
-  const leftSide = x > width / 2;
+  const below = pill ? pill.y < 64 : false;
+  const left = pill ? Math.min(Math.max(pill.x, 64), pill.width - 64) : 0;
   return (
     <div
       ref={boxRef}
@@ -295,16 +356,16 @@ function Scrubbed({
       className={cn("relative min-w-0 touch-pan-y rounded-[8px]", FOCUS)}
     >
       {children}
-      {at !== null ? (
+      {pill ? (
         <div
           aria-hidden
           className={cn(
-            "bg-pw-band text-pw-on-band shadow-pw-float pointer-events-none absolute top-1 z-10 flex w-max max-w-[15rem] flex-col gap-0.5 rounded-[10px] px-3 py-2 text-[0.8125rem] leading-[1.35]",
-            leftSide ? "-translate-x-[calc(100%+0.75rem)]" : "translate-x-3",
+            "bg-pw-band text-pw-on-band shadow-pw-float pointer-events-none absolute z-10 flex w-max max-w-[14rem] -translate-x-1/2 flex-col gap-0.5 rounded-[10px] px-2.5 py-1.5 text-[0.8125rem] leading-[1.3]",
+            below ? "translate-y-3" : "-translate-y-[calc(100%+0.75rem)]",
           )}
-          style={{ left: x }}
+          style={{ left, top: pill.y }}
         >
-          {card}
+          {pill.body}
         </div>
       ) : null}
       <span aria-live="polite" className="sr-only">
@@ -314,16 +375,17 @@ function Scrubbed({
   );
 }
 
-function CardRow({ name, value, sub }: { name: string; value: ReactNode; sub?: ReactNode }) {
+function PillRow({ name, value }: { name?: string; value: ReactNode }) {
   return (
     <span className="flex items-baseline justify-between gap-3">
-      <span className="text-pw-on-band-2">{name}</span>
-      <span className="font-mono font-semibold tabular-nums">
-        {value}
-        {sub ? <span className="text-pw-on-band-2 font-sans font-normal"> {sub}</span> : null}
-      </span>
+      {name ? <span className="text-pw-on-band-2 opacity-80">{name}</span> : null}
+      <span className="font-semibold tabular-nums">{value}</span>
     </span>
   );
+}
+
+function PillTime({ children }: { children: ReactNode }) {
+  return <span className="text-[0.75rem] opacity-75">{children}</span>;
 }
 
 // ─── Legend, figure, empty ──────────────────────────────────────────────────────────────────────────
@@ -343,46 +405,66 @@ export type LegendMark =
 
 function Mark({ kind }: { kind: LegendMark }) {
   return (
-    <svg aria-hidden width={18} height={12} viewBox="0 0 18 12" className="shrink-0">
-      {kind === "clerking" ? <circle cx={9} cy={6} r={4} className={INK.clerking} /> : null}
-      {kind === "nursing" ? <circle cx={9} cy={6} r={4} className={INK.nursing} /> : null}
+    <svg aria-hidden width={16} height={12} viewBox="0 0 16 12" className="shrink-0">
+      {kind === "clerking" ? <circle cx={8} cy={6} r={3.5} className={INK.clerking} /> : null}
+      {kind === "nursing" ? <circle cx={8} cy={6} r={3.5} className={INK.nursing} /> : null}
       {kind === "peripheral" ? (
-        <circle cx={9} cy={6} r={4} className="fill-none stroke-current" strokeWidth={1.5} />
+        <circle cx={8} cy={6} r={3.5} className="fill-none stroke-current" strokeWidth={1.5} />
       ) : null}
       {kind === "core" ? (
         <rect
-          x={5}
-          y={2}
-          width={8}
-          height={8}
+          x={4.5}
+          y={2.5}
+          width={7}
+          height={7}
+          rx={1.5}
           className="fill-none stroke-current"
           strokeWidth={1.5}
         />
       ) : null}
       {kind === "line" ? (
-        <line x1={1} x2={17} y1={6} y2={6} className={INK.value} strokeWidth={2} />
+        <line
+          x1={1}
+          x2={15}
+          y1={6}
+          y2={6}
+          className={INK.value}
+          strokeWidth={2}
+          strokeLinecap="round"
+        />
       ) : null}
       {kind === "reference" ? (
         <line
           x1={1}
-          x2={17}
+          x2={15}
           y1={6}
           y2={6}
           className={INK.reference}
           strokeWidth={1.5}
-          strokeDasharray="4 3"
+          strokeDasharray="3 3"
         />
       ) : null}
-      {kind === "in" ? <rect x={4} y={1} width={10} height={10} className={INK.inBar} /> : null}
-      {kind === "out" ? <rect x={4} y={1} width={10} height={10} className={INK.outBar} /> : null}
+      {kind === "in" ? (
+        <rect x={4} y={1} width={8} height={10} rx={2} className={INK.inBar} />
+      ) : null}
+      {kind === "out" ? (
+        <rect x={4} y={1} width={8} height={10} rx={2} className={INK.outBar} />
+      ) : null}
       {kind === "gap" ? (
-        <circle cx={9} cy={6} r={3.5} className={INK.gap} strokeWidth={1.5} />
+        <circle cx={8} cy={6} r={3.5} className={INK.gap} strokeWidth={1.5} />
       ) : null}
       {kind === "band" ? (
-        <rect x={1} y={1} width={16} height={10} className={cn(INK.band, "stroke-pw-line")} />
+        <rect
+          x={1}
+          y={1}
+          width={14}
+          height={10}
+          rx={2}
+          className={cn(INK.band, "stroke-pw-line")}
+        />
       ) : null}
       {kind === "emergency" ? (
-        <rect x={1} y={1} width={16} height={10} className={INK.emergencyBand} />
+        <rect x={1} y={1} width={14} height={10} rx={2} className={INK.emergencyBand} />
       ) : null}
     </svg>
   );
@@ -396,7 +478,7 @@ export interface LegendItem {
 /** The legend in words, each with the mark the graph draws. */
 export function ChartLegend({ items }: { items: readonly LegendItem[] }) {
   return (
-    <ul className="text-pw-ink-2 m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[0.8125rem] in-data-[density=desk]:text-xs">
+    <ul className="text-pw-ink-2 m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[0.8125rem] leading-[1.35] in-data-[density=desk]:text-xs">
       {items.map((i) => (
         <li key={i.text} className="inline-flex items-center gap-1.5">
           {i.mark ? <Mark kind={i.mark} /> : null}
@@ -408,77 +490,126 @@ export function ChartLegend({ items }: { items: readonly LegendItem[] }) {
 }
 
 /**
- * A graph's frame: the title (and the latest value beside it, when given), the graph, its legend and a note. With
- * `table` and `views`, a switch shows the same readings as a table, the source of truth.
+ * A graph's card (after the health-dashboard cards of the references): its icon and title, the latest value large
+ * with its unit and when, then the graph, the legend in words and a note. With `table` and `views`, a switch at
+ * the top right shows the same readings as a table, the source of truth.
  */
 export function ChartFigure({
   title,
-  latest,
+  icon,
+  value,
+  unit,
+  caption,
   children,
   legend,
   note,
   table,
   views,
+  plain = false,
   className,
 }: {
   title: string;
-  /** The latest value, in words: "3 at 06:00". */
-  latest?: ReactNode;
+  icon?: ReactNode;
+  /** The latest value, large: "1", "37.6", "+538". */
+  value?: ReactNode;
+  unit?: ReactNode;
+  /** When, and what else to know: "at 06:00 · Nursing entry". */
+  caption?: ReactNode;
   children: ReactNode;
   legend?: readonly LegendItem[];
   note?: ReactNode;
   table?: ReactNode;
   /** The switch's words: { graph: "Graph", table: "Table", label: "Show as" }. */
   views?: { label: string; graph: string; table: string };
+  /** No card of its own (inside another surface). */
+  plain?: boolean;
   className?: string;
 }) {
   const [view, setView] = useState<"graph" | "table">("graph");
   return (
-    <figure className={cn("m-0 flex min-w-0 flex-col gap-2.5", className)}>
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="flex flex-wrap items-baseline gap-x-3">
-          <span className="text-pw-ink text-[0.9375rem] font-semibold">{title}</span>
-          {latest ? <span className="text-pw-ink-2 text-[0.8125rem]">{latest}</span> : null}
-        </span>
-        {table && views ? (
-          <span
-            role="group"
-            aria-label={views.label}
-            className="bg-pw-surface-3 inline-flex rounded-full p-0.5"
-          >
-            {(["graph", "table"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={cn(
-                  "min-h-7 rounded-full px-3 text-[0.8125rem] font-semibold",
-                  FORCED_EDGE,
-                  FOCUS,
-                  view === v
-                    ? "bg-pw-surface text-pw-ink shadow-pw-card"
-                    : "text-pw-ink-2 hover:text-pw-ink",
-                )}
+    <figure
+      className={cn(
+        "m-0 flex min-w-0 flex-col gap-3",
+        !plain && "bg-pw-surface rounded-[16px] p-4 sm:p-5",
+        !plain && FORCED_EDGE,
+        !plain && "border-pw-line",
+        className,
+      )}
+    >
+      <figcaption className="flex min-w-0 flex-col gap-2">
+        <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <span className="text-pw-ink-2 flex items-center gap-2 text-[0.875rem] font-semibold">
+            {icon ? (
+              <span
+                aria-hidden
+                className="bg-pw-accent-tint text-pw-accent-text inline-flex size-7 shrink-0 items-center justify-center rounded-full [&_svg]:size-4"
               >
-                {views[v]}
-              </button>
-            ))}
+                {icon}
+              </span>
+            ) : null}
+            {title}
+          </span>
+          {table && views ? (
+            <span
+              role="group"
+              aria-label={views.label}
+              className="bg-pw-surface-3 inline-flex rounded-full p-0.5"
+            >
+              {(["graph", "table"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "min-h-7 rounded-full px-3 text-[0.8125rem] font-semibold",
+                    FORCED_EDGE,
+                    FOCUS,
+                    view === v
+                      ? "bg-pw-surface text-pw-ink shadow-pw-card"
+                      : "text-pw-ink-2 hover:text-pw-ink",
+                  )}
+                >
+                  {views[v]}
+                </button>
+              ))}
+            </span>
+          ) : null}
+        </span>
+        {value !== undefined && value !== null ? (
+          <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="text-pw-ink text-[2rem] leading-none font-semibold tracking-[-0.02em]">
+              {value}
+            </span>
+            {unit ? (
+              <span className="text-pw-ink-2 text-[0.9375rem] font-medium">{unit}</span>
+            ) : null}
+            {caption ? (
+              <span className="text-pw-ink-3 ml-1.5 text-[0.8125rem]">{caption}</span>
+            ) : null}
           </span>
         ) : null}
       </figcaption>
       {view === "table" && table ? table : children}
       {view === "graph" && legend?.length ? <ChartLegend items={legend} /> : null}
-      {note ? <p className="text-pw-ink-3 m-0 text-[0.8125rem] leading-[1.4]">{note}</p> : null}
+      {note ? <p className="text-pw-ink-3 m-0 text-[0.8125rem] leading-[1.45]">{note}</p> : null}
     </figure>
   );
 }
 
 /** A graph with nothing to draw: its words, never a flat line at zero. */
-export function ChartEmpty({ title, text }: { title: string; text: string }) {
+export function ChartEmpty({
+  title,
+  text,
+  icon,
+}: {
+  title: string;
+  text: string;
+  icon?: ReactNode;
+}) {
   return (
-    <ChartFigure title={title}>
-      <p className="border-pw-line-strong text-pw-ink-2 m-0 rounded-[10px] border border-dashed px-4 py-6 text-[0.875rem]">
+    <ChartFigure title={title} icon={icon}>
+      <p className="bg-pw-surface-2 text-pw-ink-2 m-0 rounded-[12px] px-4 py-8 text-center text-[0.875rem]">
         {text}
       </p>
     </ChartFigure>
@@ -500,15 +631,11 @@ export interface ChartBand {
   key: string;
   lo: number;
   hi: number | null;
+  /** The band's words in full, for the legend. */
   label: string;
+  /** What the band says inside the plot: "1–4", "≥ 7 · emergency response". */
+  short?: string;
   emergency?: boolean;
-}
-
-export interface ChartStrip {
-  key: string;
-  label: string;
-  unit: string;
-  points: readonly ChartPoint[];
 }
 
 /** NEWS2's response bands (whole scores) as drawn bands: 1–4 covers 0.5 to 4.5. */
@@ -522,14 +649,11 @@ export function news2Bands(bands: readonly News2Band[]): ChartBand[] {
   }));
 }
 
-const STRIP_H = 50;
-const LETTERS_H = 40;
-
 /**
- * A value over clock time: the points joined in the accent, a clerking value an ink dot, over labelled bands and
- * against amber reference lines; below it, optionally, a small strip per vital sign and a row of letters
- * (consciousness) on the same clock, so one guide reads a whole set. Bands and lines are labelled in a gutter on
- * the right when there is room, inside the plot when there is not.
+ * A value over clock time: a smooth line in the accent through the readings, a soft wash of its hue under it, a
+ * clerking value an ink dot, nursing entries accent dots, the latest ringed and larger, a core temperature a
+ * square. Behind it, labelled bands (NEWS2's, the emergency band the one red); across it, amber reference lines
+ * with their words in a pill. Pointing at it (or the arrow keys) shows a time's value in a pill at the point.
  */
 export function TimeChart({
   name,
@@ -537,16 +661,15 @@ export function TimeChart({
   unit,
   points,
   now,
+  span,
   references = [],
   bands = [],
-  strips = [],
-  letters,
   origins,
   format = (n) => String(n),
-  height = bands.length ? 260 : 200,
+  height,
   className,
 }: {
-  /** The series' name, for the card and the group: "NEWS2". */
+  /** The series' name, for the group: "NEWS2". */
   name: string;
   /** The graph's accessible name: the latest value and the trend in a sentence. */
   label: string;
@@ -554,11 +677,10 @@ export function TimeChart({
   points: readonly ChartPoint[];
   /** Now, so the clock runs to it. */
   now: string;
+  /** A clock span shared with other graphs (chartSpan); else from the points to now. */
+  span?: readonly [string, string];
   references?: readonly ReferenceLine[];
   bands?: readonly ChartBand[];
-  strips?: readonly ChartStrip[];
-  /** A row of letters on the same clock: { label: "Consciousness (ACVPU)", items: [{ at, text: "A", origin }] }. */
-  letters?: { label: string; items: readonly { at: string; text: string; origin: Origin }[] };
   /** The words for where a value came from: { clerking: "At clerking", nursing: "Nursing entry" }. */
   origins: Record<Origin, string>;
   format?: (n: number) => string;
@@ -566,66 +688,40 @@ export function TimeChart({
   className?: string;
 }) {
   const [ref, W] = useBoxWidth();
-  const liveStrips = strips.filter((s) => s.points.length > 0);
-  const allTimes = [
-    ...points.map((p) => p.at),
-    ...liveStrips.flatMap((s) => s.points.map((p) => p.at)),
-    ...(letters?.items.map((l) => l.at) ?? []),
-  ];
-  const stops = [...new Set(allTimes)].sort((a, b) => Date.parse(a) - Date.parse(b));
-  const wide = W >= WIDE;
-  const left = 44;
-  const plotRight = W - (wide ? GUTTER + 8 : 22);
-  const gutterChars = Math.floor((GUTTER - 14) / 6.2);
-  const insideChars = Math.max(16, Math.floor((plotRight - left - 8) / 6.4));
-
-  const times = stops.map((t) => new Date(t));
-  const earliest = new Date(Math.min(...times.map((t) => t.getTime()), Date.parse(now)));
-  const [start, end] = timeDomain(times, { from: earliest, now: new Date(now) });
-  const x = linearScale([start.getTime(), end.getTime()], [left, plotRight]);
-  const xTicks = clockTicks(start, end, { maxTicks: wide ? 8 : 4 });
+  const washId = useId().replace(/:/g, "");
+  const H = height ?? (bands.length ? 240 : 190);
+  const [s0, s1] =
+    span ??
+    chartSpan(
+      points.map((p) => p.at),
+      now,
+    );
+  const left = 36;
+  const right = W - 6;
+  const T = 10;
+  const B = 26;
+  const x = linearScale([Date.parse(s0), Date.parse(s1)], [left + 6, right - 6]);
+  const xTicks = clockTicks(new Date(s0), new Date(s1), {
+    maxTicks: Math.max(3, Math.floor(W / 96)),
+  });
 
   const values = points.map((p) => p.value);
   const refs = references.map((r) => r.value);
   const hasBands = bands.length > 0;
   const loData = Math.min(...values, ...refs, ...(hasBands ? [0] : []));
   const hiData = Math.max(...values, ...refs, ...bands.map((b) => b.hi ?? b.lo + 2));
-  const pad = hasBands ? 0 : Math.max((hiData - loData) * 0.1, 0.5);
+  const pad = hasBands ? 0 : Math.max((hiData - loData) * 0.12, 0.5);
   const ticks = niceTicks(loData - pad, hiData + pad);
   const top = ticks.at(-1)!;
   const bottomV = ticks[0]!;
-  const T = unit ? 24 : 14;
-  const B = 30;
-  const y = linearScale([bottomV, top], [height - B, T]);
+  const y = linearScale([bottomV, top], [H - B, T]);
   const coords = points.map((p) => [x(Date.parse(p.at)), y(p.value)] as [number, number]);
 
-  const stripTop = height + 6;
-  const lettersTop = stripTop + liveStrips.length * STRIP_H;
-  const below = liveStrips.length > 0 || !!letters?.items.length;
-  const total = below ? lettersTop + (letters?.items.length ? LETTERS_H : 0) + 30 : height;
-
-  const scrub = useScrub(stops.length, (i) => x(Date.parse(stops[i]!)));
-  const atIso = scrub.at === null ? null : stops[scrub.at]!;
-  const main = atIso ? points.find((p) => p.at === atIso) : undefined;
-  const rows = atIso
-    ? [
-        ...(main ? [{ name, value: format(main.value), sub: unit }] : []),
-        ...liveStrips.flatMap((s) => {
-          const p = s.points.find((q) => q.at === atIso);
-          return p ? [{ name: s.label, value: String(p.value), sub: s.unit }] : [];
-        }),
-        ...(letters?.items
-          .filter((l) => l.at === atIso)
-          .map((l) => ({ name: letters.label, value: l.text, sub: "" })) ?? []),
-      ]
-    : [];
-  const origin =
-    main?.origin ??
-    (atIso
-      ? (liveStrips.flatMap((s) => s.points).find((p) => p.at === atIso)?.origin ?? null)
-      : null);
-  const spoken = atIso
-    ? `${formatClock(atIso)}: ${rows.map((r) => `${r.name} ${r.value}${r.sub ? ` ${r.sub}` : ""}`).join(", ")}${origin ? `. ${origins[origin]}` : ""}`
+  const scrub = useScrub(points.length, (i) => coords[i]![0]);
+  const hit = scrub.at === null ? null : points[scrub.at]!;
+  const hitXY = scrub.at === null ? null : coords[scrub.at]!;
+  const spoken = hit
+    ? `${formatClock(hit.at)}: ${name} ${format(hit.value)}${unit ? ` ${unit}` : ""}. ${origins[hit.origin]}`
     : "";
 
   return (
@@ -633,127 +729,98 @@ export function TimeChart({
       boxRef={ref}
       name={name}
       handlers={scrub.handlers}
-      at={scrub.at}
-      x={atIso ? x(Date.parse(atIso)) : 0}
-      width={W}
       spoken={spoken}
-      card={
-        atIso ? (
-          <>
-            <span className="font-mono text-[0.75rem] tabular-nums opacity-80">
-              {formatClock(atIso)}
-              {origin ? <span className="font-sans"> · {origins[origin]}</span> : null}
-            </span>
-            {rows.map((r) => (
-              <CardRow key={r.name} name={r.name} value={r.value} sub={r.sub} />
-            ))}
-          </>
-        ) : null
+      pill={
+        hit && hitXY
+          ? {
+              x: hitXY[0],
+              y: hitXY[1],
+              width: W,
+              body: (
+                <>
+                  <PillTime>
+                    {formatClock(hit.at)} · {origins[hit.origin]}
+                  </PillTime>
+                  <PillRow value={`${format(hit.value)}${unit ? ` ${unit}` : ""}`} />
+                </>
+              ),
+            }
+          : null
       }
     >
       <svg
         role="img"
         aria-label={label}
         width={W}
-        height={total}
-        viewBox={`0 0 ${W} ${total}`}
+        height={H}
+        viewBox={`0 0 ${W} ${H}`}
         className={cn("block max-w-full overflow-visible", className)}
       >
+        <Wash id={washId} />
         {bands.map((b, i) => {
           const hi = Math.min(b.hi ?? top, top);
           const y0 = y(hi);
           const h = y(Math.max(b.lo, bottomV)) - y0;
           const fill = b.emergency ? INK.emergencyBand : i % 2 === 1 ? INK.band : "";
-          const text = b.emergency ? INK.emergencyText : INK.label;
+          const text = b.emergency ? INK.emergencyText : INK.bandText;
+          // The emergency band always says what it is; the others say their short words where they fit.
+          const words = b.emergency ? (b.short ?? b.label) : b.short;
           return (
             <g key={b.key} data-band={b.emergency ? "emergency" : "band"}>
               {fill ? (
                 <rect
                   x={left}
                   y={y0}
-                  width={(wide ? W - 8 : plotRight) - left}
+                  width={right - left}
                   height={h}
+                  rx={b.emergency ? 6 : 0}
                   className={fill}
                 />
               ) : null}
-              {wide ? (
-                h >= lines(b.label, gutterChars).length * LINE + 2 ? (
-                  <Lines
-                    x={plotRight + 10}
-                    y={y0 + h / 2}
-                    text={b.label}
-                    max={gutterChars}
-                    className={text}
-                  />
-                ) : null
-              ) : b.emergency ? (
-                // Under the gutter's width only the emergency band keeps its label in the plot; the legend names all.
-                <Lines
-                  x={left + 6}
-                  y={y0 + 14}
-                  text={b.label}
-                  max={insideChars}
-                  from="bottom"
+              {words && (b.emergency || h >= 16) ? (
+                <text
+                  x={right - 8}
+                  y={y0 + 13}
+                  textAnchor="end"
                   className={cn(text, INK.halo)}
-                />
+                  strokeWidth={b.emergency ? 0 : 3}
+                >
+                  {words}
+                </text>
               ) : null}
             </g>
           );
         })}
         {ticks.map((t) => (
-          <text key={t} x={left - 8} y={y(t) + 4} textAnchor="end" className={INK.tick}>
+          <text key={t} x={left - 6} y={y(t) + 4} textAnchor="end" className={INK.tick}>
             {format(t)}
           </text>
         ))}
-        <text x={left - 8} y={T - 12} textAnchor="end" className={INK.tick}>
-          {unit}
-        </text>
         {references.map((r) => (
-          <g key={`${r.value}${r.label}`} data-reference="">
-            <line
-              x1={left}
-              x2={plotRight}
-              y1={y(r.value)}
-              y2={y(r.value)}
-              className={INK.reference}
-              strokeWidth={1.5}
-              strokeDasharray="5 4"
-            />
-            {wide ? (
-              <Lines
-                x={plotRight + 10}
-                y={y(r.value)}
-                text={r.label}
-                max={gutterChars}
-                className={INK.referenceText}
-              />
-            ) : (
-              <Lines
-                x={plotRight - 2}
-                y={y(r.value) - 5}
-                text={r.label}
-                max={insideChars}
-                anchor="end"
-                from="bottom"
-                className={cn(INK.referenceText, INK.halo)}
-              />
-            )}
-          </g>
+          <RefLine
+            key={`${r.value}${r.label}`}
+            y={y(r.value)}
+            left={left}
+            right={right}
+            label={r.label}
+          />
         ))}
-        {scrub.at !== null && atIso ? (
+        {hitXY ? (
           <line
-            x1={x(Date.parse(atIso))}
-            x2={x(Date.parse(atIso))}
+            x1={hitXY[0]}
+            x2={hitXY[0]}
             y1={T}
-            y2={total - 30}
+            y2={H - B}
             className={INK.guide}
             strokeWidth={1}
-            strokeDasharray="3 3"
           />
+        ) : null}
+        {!hasBands && coords.length > 1 ? (
+          <path d={washPath(coords, H - B)} fill={`url(#${washId})`} />
         ) : null}
         {coords.length > 1 ? (
           <path
-            d={path(coords)}
+            d={smoothPath(coords)}
             fill="none"
             className={INK.value}
             strokeWidth={2}
@@ -762,107 +829,219 @@ export function TimeChart({
           />
         ) : null}
         {points.map((p, i) => (
-          <Dot key={p.at} cx={coords[i]![0]} cy={coords[i]![1]} origin={p.origin} shape={p.shape} />
+          <Dot
+            key={p.at}
+            cx={coords[i]![0]}
+            cy={coords[i]![1]}
+            origin={p.origin}
+            shape={p.shape}
+            big={i === points.length - 1 || i === scrub.at}
+          />
         ))}
-        <TimeAxis ticks={xTicks} x={x} y={height - B} left={left} right={plotRight} />
-
-        {liveStrips.map((s, si) => {
-          const top0 = stripTop + si * STRIP_H;
-          const vs = s.points.map((p) => p.value);
-          const lo = Math.min(...vs);
-          const hi = Math.max(...vs);
-          const sp = hi === lo ? 1 : (hi - lo) * 0.15;
-          const sy = linearScale([lo - sp, hi + sp], [top0 + STRIP_H - 6, top0 + 20]);
-          const sc = s.points.map((p) => [x(Date.parse(p.at)), sy(p.value)] as [number, number]);
-          const last = s.points.at(-1)!;
-          return (
-            <g key={s.key} data-strip={s.key}>
-              <text x={left} y={top0 + 12} className={INK.strip}>
-                {s.label}
-                <tspan className={INK.stripValue} dx={8}>
-                  {last.value}
-                </tspan>
-                <tspan className={INK.strip} dx={4}>
-                  {s.unit}
-                </tspan>
-              </text>
-              <text x={left - 8} y={sy(hi) + 4} textAnchor="end" className={INK.tick}>
-                {hi}
-              </text>
-              {hi !== lo ? (
-                <text x={left - 8} y={sy(lo) + 4} textAnchor="end" className={INK.tick}>
-                  {lo}
-                </text>
-              ) : null}
-              {sc.length > 1 ? (
-                <path
-                  d={path(sc)}
-                  fill="none"
-                  className={INK.value}
-                  strokeWidth={1.5}
-                  strokeLinejoin="round"
-                />
-              ) : null}
-              {s.points.map((p, i) => (
-                <circle
-                  key={p.at}
-                  cx={sc[i]![0]}
-                  cy={sc[i]![1]}
-                  r={3}
-                  className={p.origin === "clerking" ? INK.clerking : INK.nursing}
-                />
-              ))}
-            </g>
-          );
-        })}
-        {letters?.items.length ? (
-          <g data-letters="">
-            <text x={left} y={lettersTop + 12} className={INK.strip}>
-              {letters.label}
-            </text>
-            {letters.items.map((l) => (
-              <text
-                key={l.at}
-                x={x(Date.parse(l.at))}
-                y={lettersTop + 32}
-                textAnchor="middle"
-                className={cn(
-                  "font-mono text-[0.75rem] font-semibold",
-                  l.origin === "clerking" ? "fill-pw-ink" : "fill-pw-accent-text",
-                )}
-              >
-                {l.text}
-              </text>
-            ))}
-          </g>
-        ) : null}
-        {below ? (
-          <TimeAxis ticks={xTicks} x={x} y={total - 30} left={left} right={plotRight} />
-        ) : null}
+        <ClockLabels ticks={xTicks} x={x} y={H - 6} first={left} last={right} />
       </svg>
     </Scrubbed>
   );
 }
 
+// ─── VitalSparks ────────────────────────────────────────────────────────────────────────────────────
+
+export interface SparkItem {
+  key: string;
+  label: string;
+  unit: string;
+  points: readonly ChartPoint[];
+}
+
+function SparkTile({
+  item,
+  span,
+  origins,
+  describe,
+}: {
+  item: SparkItem;
+  span: readonly [string, string];
+  origins: Record<Origin, string>;
+  describe?: (item: SparkItem) => string;
+}) {
+  const [ref, W] = useBoxWidth(180);
+  const washId = useId().replace(/:/g, "");
+  const H = 44;
+  const last = item.points.at(-1)!;
+  const vs = item.points.map((p) => p.value);
+  const lo = Math.min(...vs);
+  const hi = Math.max(...vs);
+  const pad = hi === lo ? 1 : (hi - lo) * 0.2;
+  const x = linearScale([Date.parse(span[0]), Date.parse(span[1])], [4, W - 4]);
+  const y = linearScale([lo - pad, hi + pad], [H - 4, 6]);
+  const coords = item.points.map((p) => [x(Date.parse(p.at)), y(p.value)] as [number, number]);
+  const scrub = useScrub(item.points.length, (i) => coords[i]![0]);
+  const hit = scrub.at === null ? null : item.points[scrub.at]!;
+  const hitXY = scrub.at === null ? null : coords[scrub.at]!;
+  return (
+    <li
+      className="bg-pw-surface-2 flex min-w-0 flex-col gap-1 rounded-[12px] px-3 pt-2.5 pb-2"
+      data-strip={item.key}
+    >
+      <span className="text-pw-ink-2 text-[0.8125rem] font-medium">{item.label}</span>
+      <span className="flex items-baseline gap-1">
+        <span className="text-pw-ink text-[1.375rem] leading-none font-semibold">{last.value}</span>
+        <span className="text-pw-ink-2 text-[0.8125rem]">{item.unit}</span>
+        <span className="text-pw-ink-3 ml-auto font-mono text-[0.75rem] tabular-nums">
+          {formatClock(last.at)}
+        </span>
+      </span>
+      <Scrubbed
+        boxRef={ref}
+        name={item.label}
+        handlers={scrub.handlers}
+        spoken={
+          hit
+            ? `${formatClock(hit.at)}: ${item.label} ${hit.value} ${item.unit}. ${origins[hit.origin]}`
+            : ""
+        }
+        pill={
+          hit && hitXY
+            ? {
+                x: hitXY[0],
+                y: hitXY[1],
+                width: W,
+                body: (
+                  <>
+                    <PillTime>{formatClock(hit.at)}</PillTime>
+                    <PillRow value={`${hit.value} ${item.unit}`} />
+                  </>
+                ),
+              }
+            : null
+        }
+      >
+        <svg
+          role="img"
+          aria-label={describe ? describe(item) : `${item.label}: ${last.value} ${item.unit}`}
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          className="block max-w-full overflow-visible"
+        >
+          <Wash id={washId} />
+          {coords.length > 1 ? <path d={washPath(coords, H)} fill={`url(#${washId})`} /> : null}
+          {coords.length > 1 ? (
+            <path
+              d={smoothPath(coords)}
+              fill="none"
+              className={INK.value}
+              strokeWidth={1.75}
+              strokeLinecap="round"
+            />
+          ) : null}
+          {item.points.map((p, i) => {
+            const big = i === item.points.length - 1 || i === scrub.at;
+            return (
+              <circle
+                key={p.at}
+                cx={coords[i]![0]}
+                cy={coords[i]![1]}
+                r={big ? 3.5 : 2}
+                strokeWidth={big ? 2 : 0}
+                className={cn(p.origin === "clerking" ? INK.clerking : INK.nursing, INK.ring)}
+              />
+            );
+          })}
+        </svg>
+      </Scrubbed>
+    </li>
+  );
+}
+
+/**
+ * Each vital sign small, on one clock (after the vitals tiles of the references): a tile each with its name, the
+ * latest value large and when, and a spark line over the same span as the graph above, so the set reads together.
+ * `letters` adds a tile for a value that is a letter (consciousness, ACVPU).
+ */
+export function VitalSparks({
+  label,
+  items,
+  span,
+  origins,
+  letters,
+  describe,
+}: {
+  /** The list's name: "Each vital sign". */
+  label: string;
+  items: readonly SparkItem[];
+  span: readonly [string, string];
+  origins: Record<Origin, string>;
+  letters?: { label: string; items: readonly { at: string; text: string; origin: Origin }[] };
+  /** Each spark line's accessible sentence. */
+  describe?: (item: SparkItem) => string;
+}) {
+  const live = items.filter((i) => i.points.length > 0);
+  const lastLetter = letters?.items.at(-1);
+  return (
+    <ul
+      aria-label={label}
+      className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2 p-0"
+    >
+      {live.map((i) => (
+        <SparkTile key={i.key} item={i} span={span} origins={origins} describe={describe} />
+      ))}
+      {letters && lastLetter ? (
+        <li
+          className="bg-pw-surface-2 flex min-w-0 flex-col gap-1 rounded-[12px] px-3 pt-2.5 pb-2"
+          data-letters=""
+        >
+          <span className="text-pw-ink-2 text-[0.8125rem] font-medium">{letters.label}</span>
+          <span className="flex items-baseline gap-1">
+            <span className="text-pw-ink text-[1.375rem] leading-none font-semibold">
+              {lastLetter.text}
+            </span>
+            <span className="text-pw-ink-3 ml-auto font-mono text-[0.75rem] tabular-nums">
+              {formatClock(lastLetter.at)}
+            </span>
+          </span>
+          <span className="flex min-h-[2.75rem] flex-wrap content-end items-end gap-1">
+            {letters.items.map((l) => (
+              <span
+                key={l.at}
+                title={`${formatClock(l.at)} · ${origins[l.origin]}`}
+                className={cn(
+                  "inline-flex size-6 items-center justify-center rounded-full font-mono text-[0.6875rem] font-semibold",
+                  l.origin === "clerking"
+                    ? "bg-pw-ink text-pw-surface"
+                    : "bg-pw-accent-tint text-pw-accent-text",
+                )}
+              >
+                {l.text}
+              </span>
+            ))}
+          </span>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 // ─── Hourly graphs: fluid in and out, urine ─────────────────────────────────────────────────────────
 
-function useHours(body: FluidBalanceBody, W: number, left: number, gutter: number) {
+function useHours(body: FluidBalanceBody, W: number, left: number) {
   const rows = body.hours;
   const step = body.stepHours * HOUR;
   const start = Date.parse(rows[0]?.start ?? new Date(0).toISOString());
   const end = Date.parse(rows.at(-1)?.start ?? new Date(0).toISOString()) + step;
-  const right = W - (gutter ? gutter + 8 : 22);
+  const right = W - 6;
   const slot = (right - left) / Math.max(1, rows.length);
   return {
     rows,
     step,
-    start,
-    end,
     right,
+    slot,
     center: (i: number) => left + (i + 0.5) * slot,
     xTime: (t: number) => left + ((t - start) / (end - start || 1)) * (right - left),
-    barW: Math.max(3, Math.min(26, slot * 0.6)),
-    ticks: clockTicks(new Date(start), new Date(end), { maxTicks: W >= WIDE ? 8 : 4 }),
+    barW: Math.max(4, Math.min(16, slot * 0.42)),
+    ticks: clockTicks(new Date(start), new Date(end), {
+      maxTicks: Math.max(3, Math.floor(W / 96)),
+    }),
   };
 }
 
@@ -882,14 +1061,14 @@ export interface FluidWords {
 
 /**
  * In and out by hour (§3, graph 1): in (IV and oral) as accent bars above zero, out (urine and other) as grey bars
- * below it, the running balance as a line across both. An hour with no entry breaks the line and shows a hollow
- * ring: blank is not zero. The hour now under way is left blank, without a ring.
+ * below it, each with its data end rounded, and the running balance as a smooth line across both. An hour with no
+ * entry breaks the line and shows a hollow ring: blank is not zero. The hour under way is blank, without a ring.
  */
 export function FluidChart({
   body,
   label,
   words,
-  height = 240,
+  height = 230,
 }: {
   body: FluidBalanceBody;
   label: string;
@@ -897,10 +1076,10 @@ export function FluidChart({
   height?: number;
 }) {
   const [ref, W] = useBoxWidth();
-  const left = 56;
-  const T = 26;
-  const B = 30;
-  const g = useHours(body, W, left, 0);
+  const left = 48;
+  const T = 12;
+  const B = 26;
+  const g = useHours(body, W, left);
   const recorded = g.rows.filter((r) => !r.gap);
   const running = recorded.map((r) => r.running ?? 0);
   const ticks = niceTicks(
@@ -925,6 +1104,7 @@ export function FluidChart({
     cur.push([g.center(i), y(level)]);
   });
   if (cur.length) segments.push(cur);
+  const lastPoint = segments.at(-1)?.at(-1);
 
   const scrub = useScrub(g.rows.length, g.center);
   const row = scrub.at === null ? null : g.rows[scrub.at]!;
@@ -944,24 +1124,35 @@ export function FluidChart({
         ]
     : [];
   const span = row ? formatHourSpan(row.start, body.stepHours) : "";
+  const pillY = row
+    ? Math.min(
+        row.totalIn ? y(row.totalIn) : zero,
+        row.running !== null ? y(row.running) : zero,
+        zero,
+      )
+    : 0;
   return (
     <Scrubbed
       boxRef={ref}
       name={words.name}
       handlers={scrub.handlers}
-      at={scrub.at}
-      x={scrub.at === null ? 0 : g.center(scrub.at)}
-      width={W}
       spoken={row ? `${span}: ${readout.map((l) => `${l.name} ${l.value}`).join(", ")}` : ""}
-      card={
-        row ? (
-          <>
-            <span className="font-mono text-[0.75rem] tabular-nums opacity-80">{span}</span>
-            {readout.map((l) => (
-              <CardRow key={l.name} name={l.name} value={l.value} />
-            ))}
-          </>
-        ) : null
+      pill={
+        row && scrub.at !== null
+          ? {
+              x: g.center(scrub.at),
+              y: pillY,
+              width: W,
+              body: (
+                <>
+                  <PillTime>{span}</PillTime>
+                  {readout.map((l) => (
+                    <PillRow key={l.name} name={l.name} value={l.value} />
+                  ))}
+                </>
+              ),
+            }
+          : null
       }
     >
       <svg
@@ -970,16 +1161,16 @@ export function FluidChart({
         width={W}
         height={height}
         viewBox={`0 0 ${W} ${height}`}
-        className="block max-w-full"
+        className="block max-w-full overflow-visible"
       >
         {scrub.at !== null ? (
           <rect
-            x={g.center(scrub.at) - g.barW / 2 - 4}
+            x={g.center(scrub.at) - g.slot / 2 + 2}
             y={T}
-            width={g.barW + 8}
+            width={g.slot - 4}
             height={height - B - T}
-            rx={4}
-            className="fill-pw-surface-3"
+            rx={8}
+            className={INK.hover}
           />
         ) : null}
         {ticks.map((t) => (
@@ -987,59 +1178,59 @@ export function FluidChart({
             {signedMlText(t)}
           </text>
         ))}
-        <text x={left - 8} y={T - 12} textAnchor="end" className={INK.tick}>
-          {words.unit}
-        </text>
-        {g.rows.map((r, i) => (
-          <g key={r.start}>
-            {r.totalIn ? (
-              <rect
-                x={g.center(i) - g.barW / 2}
-                y={y(r.totalIn)}
-                width={g.barW}
-                height={zero - y(r.totalIn)}
-                className={INK.inBar}
+        {g.rows.map((r, i) => {
+          const bx = g.center(i) - g.barW / 2;
+          return (
+            <g key={r.start}>
+              {r.totalIn ? (
+                <path d={barPath(bx, g.barW, zero - 1, y(r.totalIn), true)} className={INK.inBar} />
+              ) : null}
+              {r.totalOut ? (
+                <path
+                  d={barPath(bx, g.barW, zero + 1, y(-r.totalOut), false)}
+                  className={INK.outBar}
+                />
+              ) : null}
+            </g>
+          );
+        })}
+        <line x1={left} x2={g.right} y1={zero} y2={zero} className={INK.zero} strokeWidth={1} />
+        {segments.map((s) => (
+          <g key={s[0]!.join()}>
+            {s.length > 1 ? (
+              <path
+                d={smoothPath(s)}
+                fill="none"
+                className={INK.value}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
               />
             ) : null}
-            {r.totalOut ? (
-              <rect
-                x={g.center(i) - g.barW / 2}
-                y={zero}
-                width={g.barW}
-                height={y(-r.totalOut) - zero}
-                className={INK.outBar}
+            {s.map((p) => (
+              <circle
+                key={p[0]}
+                cx={p[0]}
+                cy={p[1]}
+                r={p === lastPoint ? 5 : 3}
+                strokeWidth={2}
+                className={cn(INK.nursing, INK.ring)}
               />
-            ) : null}
+            ))}
           </g>
         ))}
-        <line x1={left} x2={g.right} y1={zero} y2={zero} className={INK.zero} strokeWidth={1} />
-        {segments.map((s) =>
-          s.length === 1 ? (
-            <circle key={s[0]!.join()} cx={s[0]![0]} cy={s[0]![1]} r={3} className={INK.nursing} />
-          ) : (
-            <path
-              key={s[0]!.join()}
-              d={path(s)}
-              fill="none"
-              className={INK.value}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ),
-        )}
         {rings.map((r) => (
           <circle
             key={r.cx}
             cx={r.cx}
             cy={r.cy}
-            r={4}
+            r={4.5}
             className={INK.gap}
-            strokeWidth={1.5}
+            strokeWidth={1.75}
             data-gap=""
           />
         ))}
-        <TimeAxis ticks={g.ticks} x={g.xTime} y={height - B} left={left} right={g.right} />
+        <ClockLabels ticks={g.ticks} x={g.xTime} y={height - 6} first={left} last={g.right} />
       </svg>
     </Scrubbed>
   );
@@ -1051,24 +1242,24 @@ export interface UrineWords {
   unit: string;
   /** Written in an hour whose urine was not measured: "NM". */
   notMeasuredShort: string;
-  /** The same in full, for the card: "Not measured". */
+  /** The same in full, for the pill: "Not measured". */
   notMeasured: string;
   /** For an hour with no urine entry: "Not recorded". */
   notRecorded: string;
-  /** The reference line's label with its value: "KDIGO oliguria threshold, to verify · 29 mL/h". */
+  /** The reference line's pill: "29 mL/h · to verify". Its source goes in the legend. */
   reference?: string;
 }
 
 /**
- * Urine output per hour (§3, graph 2) against the dashed amber line at 0.5 mL/kg/h × the vitals weight. Hours
- * below the line are drawn like any other: nothing is flagged. Without a weight there is no line. "Not measured"
- * is written in its hour, never an empty bar.
+ * Urine output per hour (§3, graph 2): thin grey bars with rounded tops against the dashed amber line at
+ * 0.5 mL/kg/h × the vitals weight, its value in a pill. Hours below the line are drawn like any other: nothing is
+ * flagged. Without a weight there is no line. An hour not measured says NM, never an empty bar.
  */
 export function UrineChart({
   body,
   label,
   words,
-  height = 200,
+  height = 190,
 }: {
   body: FluidBalanceBody;
   label: string;
@@ -1076,11 +1267,10 @@ export function UrineChart({
   height?: number;
 }) {
   const [ref, W] = useBoxWidth();
-  const wide = W >= WIDE;
-  const left = 56;
-  const T = 22;
-  const B = 30;
-  const g = useHours(body, W, left, wide ? GUTTER : 0);
+  const left = 40;
+  const T = 14;
+  const B = 26;
+  const g = useHours(body, W, left);
   const perHour = (ml: number) => ml / body.stepHours;
   const refLine = body.urineReference;
   const vals = g.rows.flatMap((r) => (r.urineOut === null ? [] : [perHour(r.urineOut)]));
@@ -1097,23 +1287,26 @@ export function UrineChart({
         : words.notRecorded
     : "";
   const span = row ? formatHourSpan(row.start, body.stepHours) : "";
-  const refText = words.reference ?? refLine?.label ?? "";
   return (
     <Scrubbed
       boxRef={ref}
       name={words.name}
       handlers={scrub.handlers}
-      at={scrub.at}
-      x={scrub.at === null ? 0 : g.center(scrub.at)}
-      width={W}
       spoken={row ? `${span}: ${value}` : ""}
-      card={
-        row ? (
-          <>
-            <span className="font-mono text-[0.75rem] tabular-nums opacity-80">{span}</span>
-            <CardRow name={words.name} value={value} />
-          </>
-        ) : null
+      pill={
+        row && scrub.at !== null
+          ? {
+              x: g.center(scrub.at),
+              y: row.urineOut !== null ? y(perHour(row.urineOut)) : base - 16,
+              width: W,
+              body: (
+                <>
+                  <PillTime>{span}</PillTime>
+                  <PillRow value={value} />
+                </>
+              ),
+            }
+          : null
       }
     >
       <svg
@@ -1126,12 +1319,12 @@ export function UrineChart({
       >
         {scrub.at !== null ? (
           <rect
-            x={g.center(scrub.at) - g.barW / 2 - 4}
+            x={g.center(scrub.at) - g.slot / 2 + 2}
             y={T}
-            width={g.barW + 8}
+            width={g.slot - 4}
             height={base - T}
-            rx={4}
-            className="fill-pw-surface-3"
+            rx={8}
+            className={INK.hover}
           />
         ) : null}
         {ticks.map((t) => (
@@ -1139,17 +1332,11 @@ export function UrineChart({
             {mlText(t)}
           </text>
         ))}
-        <text x={left - 8} y={T - 8} textAnchor="end" className={INK.tick}>
-          {words.unit}
-        </text>
         {g.rows.map((r, i) =>
           r.urineOut !== null ? (
-            <rect
+            <path
               key={r.start}
-              x={g.center(i) - g.barW / 2}
-              y={y(perHour(r.urineOut))}
-              width={g.barW}
-              height={base - y(perHour(r.urineOut))}
+              d={barPath(g.center(i) - g.barW / 2, g.barW, base, y(perHour(r.urineOut)), true)}
               className={INK.outBar}
             />
           ) : r.urineNotMeasured ? (
@@ -1158,46 +1345,23 @@ export function UrineChart({
               x={g.center(i)}
               y={base - 6}
               textAnchor="middle"
-              className={cn(INK.tick, "fill-pw-ink-2")}
+              className={cn(INK.tick, "fill-pw-ink-2 font-semibold")}
               data-not-measured=""
             >
               {words.notMeasuredShort}
             </text>
           ) : null,
         )}
+        <line x1={left} x2={g.right} y1={base} y2={base} className={INK.zero} strokeWidth={1} />
         {refLine ? (
-          <g data-reference="">
-            <line
-              x1={left}
-              x2={g.right}
-              y1={y(refLine.mlPerHour)}
-              y2={y(refLine.mlPerHour)}
-              className={INK.reference}
-              strokeWidth={1.5}
-              strokeDasharray="5 4"
-            />
-            {wide ? (
-              <Lines
-                x={g.right + 10}
-                y={y(refLine.mlPerHour)}
-                text={refText}
-                max={Math.floor((GUTTER - 14) / 6.2)}
-                className={INK.referenceText}
-              />
-            ) : (
-              <Lines
-                x={g.right - 2}
-                y={y(refLine.mlPerHour) - 5}
-                text={refText}
-                max={Math.max(16, Math.floor((g.right - left - 8) / 6.4))}
-                anchor="end"
-                from="bottom"
-                className={cn(INK.referenceText, INK.halo)}
-              />
-            )}
-          </g>
+          <RefLine
+            y={y(refLine.mlPerHour)}
+            left={left}
+            right={g.right}
+            label={words.reference ?? refLine.label}
+          />
         ) : null}
-        <TimeAxis ticks={g.ticks} x={g.xTime} y={base} left={left} right={g.right} />
+        <ClockLabels ticks={g.ticks} x={g.xTime} y={height - 6} first={left} last={g.right} />
       </svg>
     </Scrubbed>
   );

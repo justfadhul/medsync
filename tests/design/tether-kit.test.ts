@@ -25,6 +25,7 @@ import {
   CarePlan,
   ChangedFrom,
   ChartEmpty,
+  chartSpan,
   Checkbox,
   CheckboxGroup,
   checkDate,
@@ -129,6 +130,7 @@ import {
   UNITS,
   UrineChart,
   VitalInput,
+  VitalSparks,
   VitalVerdict,
   WardPlan,
   WeeklyHours,
@@ -281,6 +283,7 @@ describe("Tether kit carries the laws", () => {
                               f === "chart.tsx"
                               ? src
                                   .replace('reference: "stroke-pw-caution-text"', "")
+                                  .replace('referencePill: "fill-pw-caution-tint"', "")
                                   .replace('referenceText: "fill-pw-caution-text', "")
                                   .replace('emergencyBand: "fill-pw-critical-tint"', "")
                                   .replace('emergencyText: "fill-pw-critical-text', "")
@@ -2445,7 +2448,17 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
         origins: ORIGINS,
         bands: news2Bands(b.bands),
         points: b.news2.map((p) => ({ at: p.at, value: p.total, origin: p.origin })),
-        strips: b.strips,
+      }),
+    );
+    const sparks = html(
+      createElement(VitalSparks, {
+        label: "Each vital sign",
+        span: chartSpan(
+          b.news2.map((p) => p.at),
+          full.now,
+        ),
+        origins: ORIGINS,
+        items: b.strips,
         letters: {
           label: "Consciousness (ACVPU)",
           items: b.consciousness.map((c) => ({ at: c.at, text: c.value, origin: c.origin })),
@@ -2456,7 +2469,9 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
     expect(out).toContain('aria-label="NEWS2 over time: latest 1 at 06:00, down from 5 at 23:00."');
     expect(out.match(/fill-pw-critical-tint/g)).toHaveLength(1);
     expect(out).toContain("emergency response");
-    expect(out).toContain('data-strip="rr"');
+    expect(sparks).toContain('data-strip="rr"');
+    expect(sparks).toContain("data-letters");
+    expect(sparks).not.toMatch(/pw-critical/);
     expect(out).toContain("fill-pw-ink"); // the clerking set is an ink dot
     expect(out).toContain('aria-live="polite"');
     expect(news2Bands(b.bands).find((x) => x.label.includes("1–4"))).toMatchObject({
@@ -2484,7 +2499,7 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
         })),
       }),
     );
-    expect(out).toContain('stroke-dasharray="5 4"');
+    expect(out).toContain('stroke-dasharray="4 4"');
     expect(out).toContain("stroke-pw-caution-text");
     expect(out).toContain("to verify");
     expect(out).not.toMatch(/pw-critical|pw-stable/);
