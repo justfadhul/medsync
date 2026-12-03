@@ -1,5 +1,6 @@
 "use client";
 
+import type { Option } from "./choose";
 import type { ReactNode } from "react";
 import { useId } from "react";
 import {
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { Checkbox } from "./choose";
+import { Checkbox, Select } from "./choose";
 import { FOCUS, FORCED_EDGE, ICON, PRESS, STATE } from "./core";
 import { Avatar } from "./data";
 import { Popover } from "./lookup";
@@ -737,78 +738,94 @@ export interface PersonFact {
 
 /**
  * Who is being triaged, at the top of the triage pop-up (owner comments, 3 Dec 2026: "pick a lot from the vital
- * input", then "unnecessarily too big"). One compact frame in the vital's manner: the person first (initials, the
- * name, sex, age and code in small capitals), then each fact in its own cell split by hairlines, its label in small
- * capitals, the value (a figure a little larger, its unit and caption beside it). One short row when there is room;
- * two across on a phone.
+ * input", "unnecessarily too big", then "a better way to display this"). A profile header on a soft tint, no grid of
+ * boxes: the person at the left (initials, the name, sex and age, the code in mono), then each fact as an item led by
+ * its icon in a small round mark, its label in small capitals over the value. A `figure` fact (the wait) sits at the
+ * right end with its number larger, as a vital's reading does. On a narrow screen the facts wrap under the person.
  */
 export function TriagePerson({
   name,
   meta,
+  code,
   facts,
   className,
 }: {
   name: string;
-  /** "Male · 38 · CJVTC4" */
+  /** "Male · 38" */
   meta?: string;
+  /** "CJVTC4", in mono. */
+  code?: string;
   facts: readonly PersonFact[];
   className?: string;
 }) {
-  const cell =
-    "bg-pw-surface flex min-w-0 flex-col justify-center gap-0.5 px-3.5 py-2 in-data-[density=desk]:px-3 in-data-[density=desk]:py-1.5";
   const small =
-    "text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase tabular-nums in-data-[density=desk]:text-[0.625rem]";
+    "text-pw-ink-3 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase in-data-[density=desk]:text-[0.625rem]";
   return (
     <div className={cn("@container/person", className)}>
-      <div
-        className={cn(
-          "border-pw-line-strong bg-pw-line grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border in-data-[density=desk]:rounded-[12px]",
-          "@[44rem]/person:auto-cols-fr @[44rem]/person:grid-flow-col @[44rem]/person:grid-cols-[minmax(0,1.4fr)]",
-          // Two across on a phone: an odd last fact takes the whole row, so no empty cell shows.
-          "[&>*:last-child:nth-child(even)]:col-span-2 @[44rem]/person:[&>*:last-child:nth-child(even)]:col-span-1",
-        )}
-      >
-        <div className={cn(cell, "col-span-2 @[44rem]/person:col-span-1")}>
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Avatar name={name} className="size-8 text-xs in-data-[density=desk]:size-7" />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-pw-ink text-[1.0625rem] leading-tight font-semibold in-data-[density=desk]:text-[0.9375rem]">
-                {name}
-              </span>
-              {meta ? <span className={small}>{meta}</span> : null}
+      <div className="bg-pw-surface-2 flex flex-col gap-3 rounded-[16px] px-4 py-3 in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:py-2.5 @[44rem]/person:flex-row @[44rem]/person:items-center @[44rem]/person:gap-6">
+        <div className="flex min-w-0 items-center gap-3 @[44rem]/person:max-w-[18rem]">
+          <Avatar name={name} className="size-10 text-[0.875rem] in-data-[density=desk]:size-9" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-pw-ink text-[1.125rem] leading-tight font-semibold in-data-[density=desk]:text-[1rem]">
+              {name}
             </span>
-          </div>
+            {meta || code ? (
+              <span className="text-pw-ink-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.8125rem] tabular-nums in-data-[density=desk]:text-[0.75rem]">
+                {meta ? <span>{meta}</span> : null}
+                {code ? (
+                  <span className="bg-pw-surface text-pw-ink rounded-[6px] px-1.5 font-mono text-[0.75rem] tracking-[0.04em] in-data-[density=desk]:text-[0.6875rem]">
+                    {code}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </span>
         </div>
-        {facts.map((f) => (
-          <div key={f.label} className={cell}>
-            <span className={cn(small, "flex items-center gap-1.5")}>
+        <ul className="border-pw-line flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-3 border-t pt-3 @[44rem]/person:border-t-0 @[44rem]/person:border-l @[44rem]/person:pt-0 @[44rem]/person:pl-6">
+          {facts.map((f) => (
+            <li
+              key={f.label}
+              className={cn(
+                "flex min-w-0 items-center gap-2.5",
+                f.figure && "@[44rem]/person:ml-auto",
+              )}
+            >
               {f.icon ? (
-                <span aria-hidden className="flex [&_svg]:size-3">
+                <span
+                  aria-hidden
+                  className="bg-pw-surface text-pw-ink-2 grid size-8 shrink-0 place-items-center rounded-full in-data-[density=desk]:size-7 [&_svg]:size-4 in-data-[density=desk]:[&_svg]:size-3.5"
+                >
                   {f.icon}
                 </span>
               ) : null}
-              {f.label}
-            </span>
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-              <span
-                className={cn(
-                  "text-pw-ink min-w-0 font-semibold",
-                  f.figure
-                    ? "text-[1.375rem] leading-none tracking-[-0.01em] tabular-nums in-data-[density=desk]:text-[1.1875rem]"
-                    : "text-[0.9375rem] leading-snug in-data-[density=desk]:text-[0.875rem]",
-                )}
-              >
-                {f.value}
-              </span>
-              {f.unit ? (
-                <span className="text-pw-ink-3 text-[0.875rem] font-medium in-data-[density=desk]:text-[0.8125rem]">
-                  {f.unit}
+              <span className="flex min-w-0 flex-col">
+                <span className={small}>{f.label}</span>
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                  <span
+                    className={cn(
+                      "text-pw-ink min-w-0 font-semibold",
+                      f.figure
+                        ? "text-[1.375rem] leading-none tracking-[-0.01em] tabular-nums in-data-[density=desk]:text-[1.25rem]"
+                        : "text-[0.9375rem] leading-snug in-data-[density=desk]:text-[0.875rem]",
+                    )}
+                  >
+                    {f.value}
+                  </span>
+                  {f.unit ? (
+                    <span className="text-pw-ink-3 text-[0.875rem] font-medium in-data-[density=desk]:text-[0.8125rem]">
+                      {f.unit}
+                    </span>
+                  ) : null}
+                  {f.caption ? (
+                    <span className="text-pw-ink-3 text-[0.75rem] tabular-nums in-data-[density=desk]:text-[0.6875rem]">
+                      {f.caption}
+                    </span>
+                  ) : null}
                 </span>
-              ) : null}
-              {f.caption ? <span className={small}>{f.caption}</span> : null}
-            </span>
-          </div>
-        ))}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -816,54 +833,98 @@ export function TriagePerson({
 
 // ─── BpClass ────────────────────────────────────────────────────────────────────────────────────────
 
+/** A class's flag: inside the healthy range (green, a tick) or outside it (amber, a mark). */
+export type BpTone = "in" | "flag";
+
 /**
- * Where a blood pressure falls among its classes (owner comment, 3 Dec 2026: "a blood pressure classification
- * selector"): the classes in order, each with its word and range from the engine's reference
- * (`ADULT_BP_CLINICAL`), the reading's class filled with a tick. It follows the numbers; nobody sets it by hand, so
- * the class can never disagree with the reading. Before both numbers are in, none is filled. Neutral fills: the
- * VitalVerdict beside it carries the amber.
+ * Where a blood pressure falls among its classes (owner comments, 3 Dec 2026: "a blood pressure classification
+ * selector", "a select for classification bodies", "interpretation should be of flagging colors as a fill"): the
+ * classes in order, each with its word and range, the reading's class filled with its flag. A class inside the
+ * healthy range fills green with a tick; one outside it fills amber with a mark, severe included (on the desk red is
+ * kept for a life threat). It follows the numbers; nobody sets it by hand, so the class can never disagree with the
+ * reading. `schemes` adds a select for the body whose classes are shown (the engine's reference, ACC/AHA, ESH, ISH,
+ * ESC); the classes, ranges and the class are passed in for the chosen one. Before both numbers are in, none is
+ * filled. Any number of classes: one row on a wide screen, two across on a phone.
  */
 export function BpClass({
   label,
   classes,
   value,
+  schemes,
+  scheme,
+  onSchemeChange,
+  schemeLabel,
+  note,
   className,
 }: {
   /** "Class" */
   label: string;
-  classes: readonly { key: string; word: string; range?: string }[];
+  classes: readonly { key: string; word: string; range?: string; tone?: BpTone }[];
   /** The reading's class, or null before both numbers are in. */
   value: string | null;
+  /** The bodies whose classes can be shown. */
+  schemes?: readonly Option[];
+  scheme?: string;
+  onSchemeChange?: (scheme: string) => void;
+  /** Spoken name of the select: "Classification". */
+  schemeLabel?: string;
+  /** Under the classes: where the ranges come from. */
+  note?: ReactNode;
   className?: string;
 }) {
   const id = useId();
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span id={id} className={CAPTION}>
-        {label}
-      </span>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span id={id} className={CAPTION}>
+          {label}
+        </span>
+        {schemes && schemes.length > 1 ? (
+          <label className="w-full max-w-[15rem] min-w-0">
+            {schemeLabel ? <span className="sr-only">{schemeLabel}</span> : null}
+            <Select
+              options={schemes}
+              value={scheme ?? schemes[0]?.value}
+              onValueChange={(v) => v && onSchemeChange?.(v)}
+              width="m"
+              className="min-h-9 text-[0.8125rem] in-data-[density=desk]:min-h-8"
+            />
+          </label>
+        ) : null}
+      </div>
       <ol
         aria-labelledby={id}
         className={cn(
-          "bg-pw-line border-pw-line grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border sm:grid-cols-5",
+          "bg-pw-line border-pw-line grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none",
           // Two across on a phone: an odd last class takes the whole row, so no empty cell shows.
           "[&>li:last-child:nth-child(odd)]:col-span-2 sm:[&>li:last-child:nth-child(odd)]:col-span-1",
         )}
       >
         {classes.map((c) => {
           const on = c.key === value;
+          const flag = c.tone === "flag";
           return (
             <li
               key={c.key}
               aria-current={on ? "true" : undefined}
+              data-tone={on ? (c.tone ?? "in") : undefined}
               className={cn(
                 "flex min-w-0 flex-col justify-center gap-0.5 px-2.5 py-1.5",
-                on ? "bg-pw-act text-pw-on-act" : "bg-pw-surface text-pw-ink-2",
+                !on
+                  ? "bg-pw-surface text-pw-ink-2"
+                  : flag
+                    ? "bg-pw-caution-tint text-pw-caution-text"
+                    : "bg-pw-stable-tint text-pw-stable-text",
+                on && FORCED_EDGE,
               )}
             >
               <span className="flex items-center gap-1 text-[0.8125rem] leading-tight font-semibold in-data-[density=desk]:text-[0.75rem]">
                 {on ? (
-                  <CheckIcon {...ICON} strokeWidth={2.6} className="size-3.5 shrink-0" />
+                  flag ? (
+                    <TriangleAlertIcon {...ICON} strokeWidth={2.4} className="size-3.5 shrink-0" />
+                  ) : (
+                    <CheckIcon {...ICON} strokeWidth={2.6} className="size-3.5 shrink-0" />
+                  )
                 ) : null}
                 {c.word}
               </span>
@@ -874,6 +935,125 @@ export function BpClass({
           );
         })}
       </ol>
+      {note ? (
+        <p className="text-pw-ink-3 text-[0.75rem] in-data-[density=desk]:text-[0.6875rem]">
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+// ─── GcsInput ───────────────────────────────────────────────────────────────────────────────────────
+
+export interface GcsPart {
+  key: string;
+  /** "Eye" */
+  label: string;
+  /** "E", for the sum's spelling ("E4 V4 M6"). */
+  short: string;
+  /** Highest score first: { score: 4, word: "Spontaneous" }. */
+  options: readonly { score: number; word: string }[];
+}
+
+/**
+ * The Glasgow Coma Scale, typed by touch (owner comments, 3 Dec 2026: "we should also add GCS", "either use GCS or
+ * ACVPU"): one row per part (eye, verbal, motor), each score a small toggle with its number and its word, and the
+ * sum at the top right with its spelling ("14 · E4 V4 M6") once every part is in. Radios underneath, so arrow keys
+ * move within a part. The sum is arithmetic, not a judgement: what it means comes from the engine beside it.
+ */
+export function GcsInput({
+  label,
+  parts,
+  value,
+  onChange,
+  totalLabel,
+  className,
+}: {
+  /** "Glasgow Coma Scale" */
+  label: string;
+  parts: readonly GcsPart[];
+  value: Readonly<Record<string, number | null | undefined>>;
+  onChange: (key: string, score: number) => void;
+  /** "Total" */
+  totalLabel: string;
+  className?: string;
+}) {
+  const id = useId();
+  const done = parts.every((p) => value[p.key] != null);
+  const total = done ? parts.reduce((n, p) => n + (value[p.key] ?? 0), 0) : null;
+  const max = parts.reduce((n, p) => n + Math.max(0, ...p.options.map((o) => o.score)), 0);
+  return (
+    <div
+      role="group"
+      aria-labelledby={`${id}-label`}
+      className={cn("@container/gcs flex min-w-0 flex-col gap-2.5", className)}
+    >
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span id={`${id}-label`} className={CAPTION}>
+          {label}
+        </span>
+        <span className="flex items-baseline gap-1.5" aria-live="polite">
+          <span className={CAPTION}>{totalLabel}</span>
+          <span className="text-pw-ink text-[1.375rem] leading-none font-semibold tabular-nums in-data-[density=desk]:text-[1.1875rem]">
+            {total ?? "–"}
+          </span>
+          <span className="text-pw-ink-3 text-[0.8125rem] tabular-nums">/{max}</span>
+          {done ? (
+            <span className="text-pw-ink-3 pl-1 font-mono text-[0.75rem] tabular-nums">
+              {parts.map((p) => `${p.short}${value[p.key]}`).join(" ")}
+            </span>
+          ) : null}
+        </span>
+      </div>
+      {parts.map((p) => (
+        <div
+          key={p.key}
+          role="radiogroup"
+          aria-label={p.label}
+          className="flex min-w-0 flex-col gap-1 @[34rem]/gcs:flex-row @[34rem]/gcs:items-stretch @[34rem]/gcs:gap-3"
+        >
+          <span
+            aria-hidden
+            className="text-pw-ink-2 flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold @[34rem]/gcs:w-24"
+          >
+            <span className="text-pw-ink-3 font-mono text-[0.75rem]">{p.short}</span>
+            {p.label}
+          </span>
+          <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-1 @[34rem]/gcs:auto-cols-fr @[34rem]/gcs:grid-flow-col @[34rem]/gcs:grid-cols-none">
+            {p.options.map((o) => (
+              <label
+                key={o.score}
+                className={cn(
+                  "border-pw-line-strong bg-pw-surface text-pw-ink relative flex min-h-11 min-w-0 cursor-pointer flex-col justify-center rounded-[8px] border px-1.5 py-1 text-center",
+                  "has-[:checked]:border-pw-act has-[:checked]:bg-pw-act has-[:checked]:text-pw-on-act",
+                  "has-[:focus-visible]:outline-pw-focus has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
+                  PRESS,
+                )}
+              >
+                <input
+                  type="radio"
+                  name={`${id}-${p.key}`}
+                  value={o.score}
+                  checked={value[p.key] === o.score}
+                  onChange={() => onChange(p.key, o.score)}
+                  aria-label={`${o.score}, ${o.word}`}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden
+                  className="text-[0.9375rem] leading-none font-semibold tabular-nums"
+                >
+                  {o.score}
+                </span>
+                <span aria-hidden className="text-[0.6875rem] leading-tight break-words opacity-85">
+                  {o.word}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

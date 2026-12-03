@@ -41,6 +41,7 @@ import {
   Field,
   FlowHeader,
   FollowUp,
+  GcsInput,
   groupPhone,
   HelpActions,
   IconButton,
@@ -253,10 +254,12 @@ describe("Tether kit carries the laws", () => {
                               .replace("border-pw-caution-text/40", "")
                           : // The triage desk: a flagged vital is amber with its mark and the engine's word; a life
                             // threat (L1) raises the one red alarm, a genuine emergency (Set 9). The five triage levels
-                            // wear their own pw-triage-* tokens, always with the level's word.
+                            // wear their own pw-triage-* tokens, always with the level's word. A blood pressure's
+                            // class fills green (in range, a tick) or amber (flagged, a mark), with its word.
                             f === "triage.tsx"
                             ? src
-                                .replace("bg-pw-caution-tint text-pw-caution-text", "")
+                                .replaceAll("bg-pw-caution-tint text-pw-caution-text", "")
+                                .replace("bg-pw-stable-tint text-pw-stable-text", "")
                                 .replace("bg-pw-emergency text-pw-on-emergency", "")
                             : src;
       expect(rest, f).not.toMatch(clinical);
@@ -2172,18 +2175,95 @@ describe("Set 9 · triage desk", () => {
     );
   });
 
-  it("the blood pressure class follows the reading: one class current, with a tick, no health colour", () => {
+  it("the blood pressure class follows the reading: its class filled with its flag, a word and a mark", () => {
     const classes = ["low", "normal", "elevated", "htn", "severe"].map((k) => ({
       key: k,
       word: k,
+      tone: (k === "normal" ? "in" : "flag") as "in" | "flag",
     }));
     const out = html(createElement(BpClass, { label: "Class", classes, value: "htn" }));
     expect(out.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(out).toContain('data-tone="flag"');
+    expect(out).toContain("bg-pw-caution-tint text-pw-caution-text");
     expect(out).toContain("<svg");
-    expect(out).not.toMatch(clinical);
+    expect(out).not.toContain("pw-critical");
+    expect(out).not.toContain("pw-emergency");
+    const ok = html(createElement(BpClass, { label: "Class", classes, value: "normal" }));
+    expect(ok).toContain("bg-pw-stable-tint text-pw-stable-text");
+    expect(ok).not.toContain("pw-caution");
     expect(html(createElement(BpClass, { label: "Class", classes, value: null }))).not.toContain(
       "aria-current",
     );
+    const bodies = html(
+      createElement(BpClass, {
+        label: "Class",
+        classes,
+        value: null,
+        schemes: [
+          { value: "a", label: "Body A" },
+          { value: "b", label: "Body B" },
+        ],
+        scheme: "b",
+        schemeLabel: "Classification",
+        note: "Draft",
+      }),
+    );
+    expect(bodies).toContain("Classification");
+    expect(bodies).toContain("Draft");
+  });
+
+  it("the GCS: a radio per score with its word, the sum and its spelling once every part is in", () => {
+    const parts = [
+      {
+        key: "e",
+        label: "Eye",
+        short: "E",
+        options: [4, 3, 2, 1].map((n) => ({ score: n, word: `e${n}` })),
+      },
+      {
+        key: "v",
+        label: "Verbal",
+        short: "V",
+        options: [5, 4, 3, 2, 1].map((n) => ({ score: n, word: `v${n}` })),
+      },
+      {
+        key: "m",
+        label: "Motor",
+        short: "M",
+        options: [6, 5, 4, 3, 2, 1].map((n) => ({ score: n, word: `m${n}` })),
+      },
+    ];
+    const props = { label: "GCS", parts, totalLabel: "Total", onChange: () => {} };
+    const out = html(createElement(GcsInput, { ...props, value: { e: 4, v: 4, m: 6 } }));
+    expect(out.match(/type="radio"/g)).toHaveLength(15);
+    expect(out.match(/role="radiogroup"/g)).toHaveLength(3);
+    expect(out).toContain('aria-label="4, v4"');
+    expect(out).toContain(">14<");
+    expect(out).toContain("/15");
+    expect(out).toContain("E4 V4 M6");
+    expect(out).not.toMatch(clinical);
+    const part = html(createElement(GcsInput, { ...props, value: { e: 4 } }));
+    expect(part).not.toContain("E4 V");
+    expect(part).toContain(">–<");
+  });
+
+  it("a flagged vital fills its frame amber; the words stay in its check", () => {
+    const parts = [{ key: "p", label: "Pulse", value: "128", onChange: () => {} }];
+    const out = html(
+      createElement(VitalInput, {
+        label: "Pulse",
+        unit: "/min",
+        compact: true,
+        flagged: true,
+        parts,
+      }),
+    );
+    expect(out).toContain("data-flagged");
+    expect(out).toContain("bg-pw-caution-tint");
+    const calm = html(
+      createElement(VitalInput, { label: "Pulse", unit: "/min", compact: true, parts }),
+    );
+    expect(calm).not.toContain("pw-caution");
   });
 
   it("a compact vital is one short row: smaller numbers, part labels hidden but still spoken", () => {
@@ -2204,20 +2284,22 @@ describe("Set 9 · triage desk", () => {
     expect(out).toContain('aria-label="Systolic, mmHg"');
   });
 
-  it("the person card: one compact frame like a vital, each fact a cell, a figure a little larger", () => {
+  it("the person card: a profile header, the code in mono, each fact led by its label, the wait a figure", () => {
     const out = html(
       createElement(TriagePerson, {
         name: "Sample One",
-        meta: "Female · 30 · TK-1",
+        meta: "Female · 30",
+        code: "TK-1",
         facts: [
           { label: "Why", value: "Desk: Chest symptoms" },
           { label: "Waiting", value: "8", unit: "min", figure: true, caption: "since 08:33" },
         ],
       }),
     );
-    expect(out).toContain("rounded-[14px]");
+    expect(out).toContain("bg-pw-surface-2");
     expect(out).toContain("Sample One");
     expect(out).toContain("text-[1.375rem]");
+    expect(out).toContain("font-mono");
     expect(out).toContain("since 08:33");
     expect(out).not.toMatch(clinical);
   });

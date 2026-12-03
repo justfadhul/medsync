@@ -758,6 +758,7 @@ export function VitalInput({
   hint,
   check,
   compact,
+  flagged,
   className,
 }: {
   /** "Blood pressure" */
@@ -783,6 +784,12 @@ export function VitalInput({
    * numbers smaller at the right with their unit, the part labels spoken only, the judgement tight under the row.
    */
   compact?: boolean;
+  /**
+   * The engine flagged this reading (owner comment, 3 Dec 2026: "fill the flagging colour where applicable"): the
+   * frame fills amber, so a flagged sign shows across the pad at a glance. The words and the mark stay in `check`
+   * (a VitalVerdict), so the fill is never the only sign.
+   */
+  flagged?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -813,6 +820,7 @@ export function VitalInput({
       role="group"
       aria-labelledby={`${id}-label`}
       aria-describedby={hint ? `${id}-hint` : undefined}
+      data-flagged={flagged ? "" : undefined}
       className={cn("flex min-w-0 flex-col", compact ? "gap-1.5" : "gap-2.5", className)}
     >
       <div
@@ -820,7 +828,8 @@ export function VitalInput({
           compact
             ? "bg-pw-surface border-pw-line-strong flex min-h-12 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] border px-3.5 py-1 in-data-[density=desk]:min-h-11 in-data-[density=desk]:px-3"
             : "bg-pw-surface border-pw-line-strong flex flex-col gap-2 rounded-[20px] border px-5 pt-4 pb-3.5 in-data-[density=desk]:gap-1 in-data-[density=desk]:rounded-[14px] in-data-[density=desk]:px-3.5 in-data-[density=desk]:pt-2.5 in-data-[density=desk]:pb-2",
-          "ease-expo-out transition-[border-color] duration-150 motion-reduce:transition-none",
+          flagged && "bg-pw-caution-tint border-pw-caution-text",
+          "ease-expo-out transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
           "focus-within:border-pw-focus focus-within:outline-pw-focus focus-within:outline-2 focus-within:outline-offset-2",
         )}
       >
