@@ -1928,18 +1928,27 @@ describe("Set 9 · prescribing", () => {
     expect(out).toContain("proposed");
   });
 
-  it("the other checks fold, each keeping its reason", () => {
+  it("the other checks are one row of counts by word; not checked is dashed", () => {
     const out = html(
       createElement(CheckRest, {
-        showLabel: "Show 1 more checks",
-        hideLabel: "Hide",
+        label: "The other checks",
         items: [
-          { key: "i", word: "Not checked", title: "Interactions", message: "Not signed yet." },
+          { key: "a", word: "Passed", title: "Allergy", message: "No match." },
+          { key: "d", word: "Passed", title: "Duplicate", message: "None." },
+          {
+            key: "i",
+            word: "Not checked",
+            title: "Interactions",
+            message: "Not signed yet.",
+            gap: true,
+          },
         ],
       }),
     );
-    expect(out).toContain('aria-expanded="false"');
-    expect(out).toContain("Not signed yet.");
+    expect(out).toContain('aria-label="The other checks"');
+    expect(out).toMatch(/>2<\/span><span>Passed</);
+    expect(out).toMatch(/border-dashed[^>]*><span[^>]*>1<\/span><span>Not checked</);
+    expect(out).toContain('aria-haspopup="dialog"');
   });
 
   it("the sentence and the rate are live; a line is a list item", () => {

@@ -1,10 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import {
   ArrowRightIcon,
-  ChevronDownIcon,
   CircleDashedIcon,
   InfoIcon,
   OctagonAlertIcon,
@@ -13,6 +12,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { FOCUS, FORCED_EDGE, ICON, PRESS, STATE } from "./core";
+import { Popover } from "./lookup";
 
 /**
  * Prescribing (Set 9 · Tier 4; after the medicine-card, schedule and pill-reminder references in
@@ -25,7 +25,7 @@ import { FOCUS, FORCED_EDGE, ICON, PRESS, STATE } from "./core";
  *   what was changed from the regimen .................. ChangedFrom
  *   the prescription as it will read ................... WillRead
  *   a check that needs an answer ....................... RxCheck (answers: FollowUp)
- *   the checks that need none .......................... CheckRest
+ *   the checks that need none, counted ................. CheckRest
  *   a line in the prescription ......................... RxLine
  *   a fluid's rate, worked out ......................... RateReadout
  *
@@ -114,8 +114,6 @@ export interface DrugItem {
   name: string;
   /** "Cephalosporins, third generation · Powder for injection" */
   detail?: string;
-  /** A small icon for the form, in a tinted square. */
-  mark?: ReactNode;
   /** The reference state in words: "Signed emergency formulary" (signed) or "Not verified". */
   reference?: { text: string; signed: boolean };
   /** "Stock: not linked", "In stock at the ward". */
@@ -123,7 +121,7 @@ export interface DrugItem {
 }
 
 /**
- * The formulary, by class (after the medicine lists in the references: a mark, the name large, one quiet line). Each
+ * The formulary, by class (after the medicine lists in the references; compact rows in one list and no icon, after the owner's comments: the name, its forms, the reference tag on the same line where it fits). Each
  * drug is a toggle that chooses it; its reference state is a tag in words, accent when a signed regimen exists and a
  * dashed outline when not; the stock line sits under it.
  */
@@ -161,7 +159,7 @@ export function DrugList({
               <h4 className="text-pw-ink m-0 text-[0.875rem] font-semibold">{g.label}</h4>
               {g.note}
             </div>
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            <ul className="border-pw-line divide-pw-line bg-pw-surface m-0 flex list-none flex-col divide-y overflow-hidden rounded-[14px] border p-0 in-data-[density=desk]:rounded-[10px]">
               {g.drugs.map((d) => {
                 const on = selected === d.id;
                 return (
@@ -171,54 +169,38 @@ export function DrugList({
                       aria-pressed={on}
                       onClick={() => onSelect?.(d.id)}
                       className={cn(
-                        "relative flex w-full items-start gap-3 rounded-[14px] border px-3 py-2.5 text-left in-data-[density=desk]:rounded-[10px] in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-1.5",
-                        on
-                          ? "border-pw-act bg-pw-surface ring-pw-act ring-1"
-                          : "border-pw-line bg-pw-surface",
+                        "relative flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3 py-2 text-left in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-1.5",
+                        on && "ring-pw-act ring-2 ring-inset",
                         FOCUS,
                         PRESS,
                         STATE,
                       )}
                     >
-                      {d.mark ? (
-                        <span
-                          aria-hidden
-                          className="bg-pw-accent-tint text-pw-accent-text grid size-10 shrink-0 place-items-center rounded-[12px] in-data-[density=desk]:size-8 in-data-[density=desk]:rounded-[9px] [&>svg]:size-5 in-data-[density=desk]:[&>svg]:size-4"
-                        >
-                          {d.mark}
+                      <span className="text-pw-ink text-[0.9375rem] leading-snug font-semibold in-data-[density=desk]:text-[0.875rem]">
+                        {d.name}
+                      </span>
+                      {d.detail ? (
+                        <span className="text-pw-ink-3 text-[0.8125rem] leading-snug in-data-[density=desk]:text-[0.75rem]">
+                          {d.detail}
                         </span>
                       ) : null}
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-pw-ink text-[1rem] leading-snug font-semibold in-data-[density=desk]:text-[0.875rem]">
-                          {d.name}
+                      {d.reference ? (
+                        <span
+                          className={cn(
+                            "ml-auto rounded-full px-2 py-px text-[0.6875rem] leading-snug font-semibold",
+                            d.reference.signed
+                              ? "bg-pw-accent-tint text-pw-accent-text"
+                              : "border-pw-line-strong text-pw-ink-2 border border-dashed",
+                          )}
+                        >
+                          {d.reference.text}
                         </span>
-                        {d.detail ? (
-                          <span className="text-pw-ink-3 text-[0.8125rem] leading-snug in-data-[density=desk]:text-[0.75rem]">
-                            {d.detail}
-                          </span>
-                        ) : null}
-                        {d.reference || d.aside ? (
-                          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {d.reference ? (
-                              <span
-                                className={cn(
-                                  "rounded-full px-2 py-0.5 text-[0.75rem] leading-snug font-semibold",
-                                  d.reference.signed
-                                    ? "bg-pw-accent-tint text-pw-accent-text"
-                                    : "border-pw-line-strong text-pw-ink-2 border border-dashed",
-                                )}
-                              >
-                                {d.reference.text}
-                              </span>
-                            ) : null}
-                            {d.aside ? (
-                              <span className="text-pw-ink-3 text-[0.75rem] leading-snug">
-                                {d.aside}
-                              </span>
-                            ) : null}
-                          </span>
-                        ) : null}
-                      </span>
+                      ) : null}
+                      {d.aside ? (
+                        <span className="text-pw-ink-3 basis-full text-[0.75rem] leading-snug">
+                          {d.aside}
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -568,87 +550,85 @@ export function RxCheck({
 // ─── CheckRest ──────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The checks that need no answer (passed, does not apply, not checked), folded behind one button ("Show 11 more
- * checks"), each with its word and its reason, so "not checked" is never silent.
+ * The checks that need no answer (passed, does not apply, not checked), as one row that never grows: a pill per
+ * outcome with its count and word ("8 Passed", "2 Not checked"), after the owner's comment that a fold-out list
+ * stretched the form. Each pill opens a Popover over the form with those checks, each with its title and reason, so
+ * "not checked" is never silent and never hidden: its pill is dashed, like a fact not recorded.
  */
 export function CheckRest({
-  showLabel,
-  hideLabel,
+  label,
   items,
   className,
 }: {
-  /** "Show 11 more checks" */
-  showLabel: string;
-  /** "Hide the other checks" */
-  hideLabel: string;
-  items: readonly { key: string; word: string; title: string; message: string }[];
+  /** "The other checks" (read by screen readers; the row has no visible title). */
+  label: string;
+  /** `gap`: the check was not made (its pill is dashed). */
+  items: readonly { key: string; word: string; title: string; message: string; gap?: boolean }[];
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
   if (!items.length) return null;
+  const groups: { word: string; gap: boolean; items: (typeof items)[number][] }[] = [];
+  for (const c of items) {
+    const g = groups.find((x) => x.word === c.word);
+    if (g) g.items.push(c);
+    else groups.push({ word: c.word, gap: !!c.gap, items: [c] });
+  }
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
-        className={cn(
-          "text-pw-ink relative inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full px-3 text-[0.875rem] font-semibold in-data-[density=desk]:min-h-8",
-          FOCUS,
-          PRESS,
-          STATE,
-        )}
-      >
-        {open ? hideLabel : showLabel}
-        <ChevronDownIcon
-          {...ICON}
-          className={cn(
-            "ease-expo-out size-4 transition-transform duration-250 motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
-        />
-      </button>
-      <div
-        id={id}
-        className={cn(
-          "ease-expo-out grid transition-[grid-template-rows] duration-250 motion-reduce:transition-none",
-          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-        )}
-      >
-        <ul hidden={!open} className="m-0 flex min-h-0 list-none flex-col overflow-hidden p-0">
-          {items.map((c) => (
-            <li key={c.key} className="border-pw-line flex flex-col gap-0.5 border-t py-2.5">
-              <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-pw-ink text-[0.875rem] font-semibold">{c.title}</span>
-                <span className="text-pw-ink-3 text-[0.8125rem] font-semibold">{c.word}</span>
-              </span>
-              <span className="text-pw-ink-2 text-[0.8125rem] leading-snug">{c.message}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <ul aria-label={label} className={cn("m-0 flex list-none flex-wrap gap-2 p-0", className)}>
+      {groups.map((g) => (
+        <li key={g.word}>
+          <Popover
+            title={g.word}
+            trigger={
+              <button
+                type="button"
+                className={cn(
+                  "relative inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[0.875rem] font-semibold in-data-[density=desk]:min-h-8 in-data-[density=desk]:px-3 in-data-[density=desk]:text-[0.8125rem]",
+                  g.gap
+                    ? "border-pw-line-strong text-pw-ink-2 border border-dashed"
+                    : "bg-pw-surface-2 text-pw-ink",
+                  FOCUS,
+                  PRESS,
+                  STATE,
+                )}
+              >
+                <span className="tabular-nums">{g.items.length}</span>
+                <span>{g.word}</span>
+              </button>
+            }
+          >
+            <ul className="m-0 flex max-h-[min(22rem,60vh)] list-none flex-col overflow-y-auto p-0">
+              {g.items.map((c) => (
+                <li
+                  key={c.key}
+                  className="border-pw-line flex flex-col gap-0.5 border-t py-2 first:border-t-0 first:pt-0"
+                >
+                  <span className="text-pw-ink text-[0.875rem] font-semibold">{c.title}</span>
+                  <span className="text-pw-ink-2 text-[0.8125rem] leading-snug">{c.message}</span>
+                </li>
+              ))}
+            </ul>
+          </Popover>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 // ─── RxLine ─────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * A line in the prescription before it is signed (after the medicine cards: a mark, the words large, small pills
- * under them): the sentence as it will read, then quiet tags ("For sepsis", "2 checks answered", "Changed from the
+ * A line in the prescription before it is signed (after the medicine cards: the words large, small pills under
+ * them; no icon, after the owner's comment): the sentence as it will read, then quiet tags ("For sepsis", "2 checks answered", "Changed from the
  * regimen"), and the line's actions (Edit, Remove) at the end.
  */
 export function RxLine({
   text,
-  mark,
   tags,
   actions,
   className,
 }: {
   text: string;
-  mark?: ReactNode;
   tags?: readonly string[];
   actions?: ReactNode;
   className?: string;
@@ -661,14 +641,6 @@ export function RxLine({
         className,
       )}
     >
-      {mark ? (
-        <span
-          aria-hidden
-          className="bg-pw-accent-tint text-pw-accent-text grid size-10 shrink-0 place-items-center rounded-[12px] [&>svg]:size-5"
-        >
-          {mark}
-        </span>
-      ) : null}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="text-pw-ink text-[0.9375rem] leading-snug font-semibold">{text}</span>
         {tags && tags.length ? (
