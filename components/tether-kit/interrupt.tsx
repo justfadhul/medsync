@@ -66,7 +66,7 @@ const CLOSE = cn(
 
 /** Footer actions: side by side on a wide screen, the main one last; stacked on a phone, the main one first. */
 const ACTIONS = cn(
-  "border-pw-line flex flex-col-reverse gap-2 border-t py-4 sm:flex-row sm:justify-end",
+  "border-pw-line flex flex-col-reverse gap-2 border-t py-4 sm:flex-row sm:items-start sm:justify-end",
   "in-data-[density=desk]:py-3",
   PAD,
 );
@@ -138,14 +138,19 @@ function useOpen(p: Pick<PopupProps, "open" | "defaultOpen" | "onOpenChange">) {
 /**
  * A short task that needs the whole screen's attention: centred, with a title, an optional description, a body that
  * scrolls, and the actions at the foot. `wide` (56rem) is for sections side by side; the default (34rem) is for a
- * short form. Escape, the close button or a click on the scrim closes it, unless `dismissible` is false.
+ * short form; `workspace` (80rem, a fixed height so nothing jumps as it fills) is for a task with columns of its
+ * own, such as Prescribe, whose columns scroll on their own. Escape, the close button or a click on the scrim
+ * closes it, unless `dismissible` is false.
  */
 export function Dialog({
   wide,
+  workspace,
   dismissible = true,
   ...p
 }: PopupProps & {
   wide?: boolean;
+  /** 80rem wide and a fixed height: the body's child can fill it (`h-full`) and scroll its own columns. */
+  workspace?: boolean;
   /** False keeps it open until an action closes it: for a form with unsaved answers. */
   dismissible?: boolean;
 }) {
@@ -164,7 +169,15 @@ export function Dialog({
           initialFocus={firstField}
           data-pw=""
           data-density={density}
-          className={cn(PANEL, CENTRED, wide ? "max-w-[56rem]" : "max-w-[34rem]")}
+          className={cn(
+            PANEL,
+            CENTRED,
+            workspace
+              ? "h-[min(92dvh,56rem)] max-h-[min(92dvh,56rem)] max-w-[80rem]"
+              : wide
+                ? "max-w-[56rem]"
+                : "max-w-[34rem]",
+          )}
         >
           <CloseContext.Provider value={() => setOpen(false)}>
             <DialogBody

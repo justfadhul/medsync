@@ -23,3 +23,7 @@ The dose, route, how given, how often and course are the kit's `NumberInput` and
 ## Compact dose form
 
 After the owner's comment, the dose form is compact: `Field` and every choice group take `beside` (the label in a left column once the nearest `@container` is 24rem wide, stacked below that), the unit chips sit next to the dose, and `ChipGroup` takes `compact` (smaller chips, no plus or tick; a chosen chip is filled solid, an unchosen one outlined, and widths never change).
+
+## Prescribe is a pop-up
+
+At the owner's request, Prescribe opens from the prescription as a centred `Dialog` with `workspace` (80rem wide, a fixed height so it never jumps as it fills; no side sheet). The facts sit across the top. On a wide screen, three columns scroll on their own: find the medicine, the dose, and what it will read with the checks. Below that they stack and scroll together, and on a phone choosing a medicine brings the dose into view. The footer holds Cancel and the one action, which says what is missing. Adding closes the pop-up and puts the line in the prescription. It is not dismissible by a click outside, because it holds unsaved answers.
