@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { monitoringFixture } from "@/app/styleguide/monitoring/_lib/fixture";
 import {
   addMonths,
+  AnswerChip,
   AreaGrid,
   Band,
   BedGrid,
@@ -32,6 +33,8 @@ import {
   checkHours,
   CheckRest,
   ChipGroup,
+  ClerkFlags,
+  ClerkSteps,
   CodeField,
   Combobox,
   compactNumber,
@@ -69,6 +72,7 @@ import {
   news2Bands,
   NextUp,
   Note,
+  NoteBlocks,
   NumberInput,
   OccupancyBar,
   Pager,
@@ -79,6 +83,7 @@ import {
   PlanCard,
   ProgressRing,
   RadioCards,
+  RailVitals,
   RateReadout,
   ReadingChart,
   ReadingCheck,
@@ -92,6 +97,7 @@ import {
   RxCheck,
   RxFacts,
   RxLine,
+  ScaleStrip,
   SectionHead,
   Segments,
   Select,
@@ -137,12 +143,19 @@ import {
   WeekTrack,
   WhoPicker,
   WillRead,
+  YesNoRow,
 } from "@/components/tether-kit";
+import { emptyHistory as emptyClerkingHistory } from "@/lib/clerking/answers";
+import { evaluateFlags, toBadges } from "@/lib/clerking/flags";
+import { linkedAnswers } from "@/lib/clerking/linkage";
+import { CLERKING_CATALOGUE, CLERKING_SIGNOFF } from "@/lib/clerking/load";
+import { doneCount, SECTIONS, sectionStatuses } from "@/lib/clerking/status";
 import { drugById, resolveRegimens } from "@/lib/prescribing/formulary";
 import { runTriage } from "@/lib/triage/engine";
 import { interpretVitals } from "@/lib/triage/interpret";
 import { baysAndRooms } from "@/lib/wards/presets";
 import { BED_STATES } from "@/supabase/functions/_shared/ward-layout";
+import { chestPainVariant, patient as three3 } from "../clerking/three3";
 
 /**
  * The Tether kit's guards (docs/tether-kit/gate-a-proposal.md, D-TK-05 and D-TK-07).
@@ -293,7 +306,23 @@ describe("Tether kit carries the laws", () => {
                                     'FLAG_CELL = "bg-pw-caution-tint text-pw-caution-text"',
                                     "",
                                   )
-                              : src;
+                              : // The clerking desk: a flag the engine raised is red (urgent, an octagon) or amber
+                                // (caution, a triangle) with its words; a NEWS2 point and a score at the signed
+                                // reference likewise. Defined once each, at the top of the file.
+                                f === "clerk.tsx"
+                                ? src
+                                    .replace(
+                                      'URGENT = "bg-pw-critical-tint text-pw-critical-text"',
+                                      "",
+                                    )
+                                    .replace(
+                                      'CAUTION = "bg-pw-caution-tint text-pw-caution-text"',
+                                      "",
+                                    )
+                                    .replace('URGENT_MARK = "text-pw-critical-text"', "")
+                                    .replace('CAUTION_MARK = "text-pw-caution-text"', "")
+                                    .replace('CAUTION_EDGE = "border-pw-caution-text"', "")
+                                : src;
       expect(rest, f).not.toMatch(clinical);
     }
     expect(html(createElement(Tag, {}, "Visits"))).not.toMatch(clinical);
@@ -2712,5 +2741,154 @@ describe("Set 9 · Tier 4 · monitoring charts: drawn from the payload, named in
     expect(out).toContain('aria-expanded="false"');
     expect(out).toContain("Show chart");
     expect(out).toMatch(/<div id="[^"]+" hidden=""/);
+  });
+});
+
+describe("Set 9 · Tier 4 · clerking desk: the engines decide, workflow stays cool, a flag says its level", () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+  const clinical = /pw-(?:critical|caution|stable|emergency)/;
+  const cat = CLERKING_CATALOGUE;
+  const yn = { yes: "Yes", no: "No" };
+
+  it("the steps carry the status engine's words, aria-current and no clinical colour", () => {
+    const h = emptyClerkingHistory();
+    const st = sectionStatuses({
+      cat,
+      history: h,
+      linked: linkedAnswers(cat, h.complaints),
+      sex: "male",
+      allergyConfirmedThisVisit: false,
+      exam: "open",
+      missing: ["req.impression", "req.plan"],
+    });
+    const steps = SECTIONS.map((x) => ({
+      id: x.id,
+      num: x.num,
+      short: x.short,
+      ...st[x.id],
+      status: st[x.id].text,
+    }));
+    const out = html(
+      createElement(ClerkSteps, {
+        label: "Sections",
+        groups: [{ key: "h", label: "History", steps }],
+        current: "systems",
+        onPick: () => {},
+        count: `${doneCount(st)} of 10 done`,
+        stepOf: (n, t, short) => `Step ${n} of ${t} · ${short}`,
+      }),
+    );
+    expect(out).toContain('aria-current="step"');
+    expect(out).toContain("Required"); // the complaint, empty
+    expect(out).toContain("Not started");
+    expect(out).toContain("Step 3 of 10 · Systems");
+    expect(out).not.toMatch(clinical);
+  });
+
+  it("a chosen chip has aria-pressed and a tick; the yes and no is two pressed buttons or the linked words", () => {
+    const chip = html(
+      createElement(
+        AnswerChip,
+        { selected: true, onPress: () => {} } as ComponentProps<typeof AnswerChip>,
+        "Lower back",
+      ),
+    );
+    expect(chip).toContain('aria-pressed="true"');
+    expect(chip).toContain("<svg");
+    const row = html(
+      createElement(YesNoRow, { label: "Fever", value: "no", words: yn, onAnswer: () => {} }),
+    );
+    expect(row.match(/aria-pressed=/g)).toHaveLength(2);
+    const linked = html(
+      createElement(YesNoRow, {
+        label: "Chest pain",
+        value: undefined,
+        words: yn,
+        linked: "Yes, in complaint",
+        onAnswer: () => {},
+      }),
+    );
+    expect(linked).toContain("Yes, in complaint");
+    expect(linked).not.toContain("aria-pressed");
+  });
+
+  it("the scale is amber only at or above the signed reference, with its mark", () => {
+    const words = { none: "Not scored", of: (n: number) => `${n} out of 10` };
+    const at = (value: number, cautionFrom: number | null) =>
+      html(
+        createElement(ScaleStrip, {
+          label: "Severity",
+          value,
+          cautionFrom,
+          words,
+          onPick: () => {},
+        }),
+      );
+    expect(at(7, 7)).toMatch(/pw-caution/);
+    expect(at(7, 7)).toContain("7 out of 10");
+    expect(at(6, 7)).not.toMatch(clinical);
+    expect(at(10, null)).not.toMatch(clinical);
+    expect(at(6, 7)).toContain('role="radiogroup"');
+  });
+
+  it("flags come from the engine over the signed catalogue; urgent is red with its word, none says so", () => {
+    const h = chestPainVariant();
+    const badges = toBadges(
+      evaluateFlags(cat, {
+        history: h,
+        linked: linkedAnswers(cat, h.complaints),
+        patient: { ageYears: three3.ageYears, sex: three3.sex },
+        settings: { outbreakMode: false },
+        medicines: [],
+        allergies: { status: "not_recorded", items: [] },
+        news2: null,
+        signoff: CLERKING_SIGNOFF,
+      }),
+      true,
+    );
+    expect(badges.some((b) => b.level === "urgent")).toBe(true);
+    const words = {
+      empty: "Nothing flagged so far.",
+      urgent: "Urgent",
+      caution: "Needs attention",
+      restricted: "Restricted",
+    };
+    const out = html(createElement(ClerkFlags, { title: "Flags", badges, words }));
+    expect(out).toContain('data-level="urgent"');
+    expect(out).toContain("bg-pw-critical-tint");
+    expect(out).toContain(", Urgent");
+    for (const b of badges) expect(out).toContain(b.label);
+    expect(html(createElement(ClerkFlags, { title: "Flags", badges: [], words }))).toContain(
+      "Nothing flagged so far.",
+    );
+  });
+
+  it("the note marks the current block, and a NEWS2 point is its number", () => {
+    const note = html(
+      createElement(NoteBlocks, {
+        title: "Note",
+        blocks: [
+          { key: "patient", head: "Patient", text: "A" },
+          { key: "history", head: "History", text: "B" },
+        ],
+        current: "history",
+        words: {
+          edit: "Edit text",
+          edited: "Edited, will not update",
+          undo: "Undo edits",
+          empty: "None",
+        },
+      }),
+    );
+    expect(note).toMatch(/data-block="history" aria-current="true"/);
+    expect(note).not.toMatch(clinical);
+    const v = html(
+      createElement(RailVitals, {
+        vitals: [{ key: "t", label: "Temperature", value: "32.5", unit: "°C", points: 3 }],
+        words: { missing: "Not recorded", points: (n) => `${n} NEWS2 points` },
+      }),
+    );
+    expect(v).toContain("3 NEWS2 points");
+    expect(v).toContain("bg-pw-critical-tint");
   });
 });
