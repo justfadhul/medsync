@@ -33,7 +33,6 @@ import {
   AppShell,
   Button,
   Card,
-  CardHead,
   CheckList,
   Chip,
   Combobox,
@@ -226,10 +225,13 @@ function Block({
   aside?: ReactNode;
 }) {
   return (
-    <Card>
-      <CardHead title={title} aside={aside} />
-      <div className="px-3 pb-3">{children}</div>
-    </Card>
+    <section className="border-tk-line flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+      <header className="flex flex-wrap items-center gap-2">
+        <h3 className="text-ui text-tk-ink m-0 font-semibold">{title}</h3>
+        {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
+      </header>
+      <div>{children}</div>
+    </section>
   );
 }
 
@@ -1508,9 +1510,9 @@ export function ClerkSite() {
             sideLabel="Flags and the note"
             width="24rem"
             main={
-              <>
+              <Card className="flex flex-col gap-3">
                 <Body key={step} d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
-                <div className="flex flex-wrap justify-between gap-2">
+                <div className="border-tk-line flex flex-wrap justify-between gap-2 border-t pt-3">
                   <Button
                     disabledReason={i === 0 ? "This is the first step" : undefined}
                     onClick={() => go(STEP_IDS[i - 1]!)}
@@ -1524,7 +1526,7 @@ export function ClerkSite() {
                     {i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign"}
                   </Button>
                 </div>
-              </>
+              </Card>
             }
             side={
               <Card>
