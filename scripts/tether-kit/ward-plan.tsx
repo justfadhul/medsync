@@ -9,23 +9,19 @@
  */
 import type { Patient, PatientId, PlanBed, PlanRoom } from "./ward-data";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
 import { ClipboardCheckIcon, PhoneCallIcon } from "lucide-react";
 
 import {
-  ARRIVE,
-  arrive,
   Avatar,
   Button,
   cx,
-  HEALTH_FILL,
+  FloatCard,
   IC,
   ICON,
   NUM,
   ONE_LINE,
   ProgressRing,
   Tag,
-  UNFOLD,
 } from "@/components/tether-kit";
 import { BED_STATE_LABEL, BED_STATES, NURSES, toHm, WARD_PLAN } from "./ward-data";
 import { Score } from "./ward-parts";
@@ -75,16 +71,6 @@ function Fact({
 
 function BedCard({ p, onRound }: { p: Patient; onRound: (pid: PatientId) => void }) {
   const { s, openChart } = useDesk();
-  const [pinned, setPinned] = useState(false);
-  const [resting, setResting] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  const rest = (on: boolean) => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setResting(on), on ? 140 : 220);
-  };
-  const open = pinned || resting;
-
   const n = scoreOf(p);
   const flag = n.tone === "critical" || n.tone === "caution" ? n.tone : null;
   const call = openCalls(s).find((c) => c.patient === p.id);
@@ -168,68 +154,24 @@ function BedCard({ p, onRound }: { p: Patient; onRound: (pid: PatientId) => void
     { label: "Jobs", value: jobs.length ? jobs.map((j) => j.text).join("; ") : "None open" },
   ];
 
-  const card = (
-    <article
-      onMouseEnter={() => rest(true)}
-      onMouseLeave={() => rest(false)}
-      className={cx(
-        "rounded-card absolute inset-x-0 top-0 p-2.5",
-        UNFOLD,
-        flag ? HEALTH_FILL[flag] : "bg-tk-surface text-tk-ink border-tk-line border",
-        open && "shadow-tk-float z-20",
-        open && !flag && "border-tk-line-strong",
-      )}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-label={`${p.bed}, ${p.name}, NEWS2 ${n.score}, ${n.word}${call ? ", nurse calling" : ""}: ${open ? "hide" : "show"} the detail`}
-        onClick={() => setPinned(!open)}
-        className="rounded-ctl focus-visible:outline-tk-accent block w-full text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        {glance}
-      </button>
-      <div className={cx("grid", UNFOLD, open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-        <div className="min-h-0 overflow-hidden" inert={!open}>
-          {open ? (
-            <div className="border-tk-line mt-2 flex flex-col gap-1.5 border-t pt-2">
-              <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                {rows.map((r, i) => (
-                  <div key={r.label} className={cx("contents", ARRIVE)} style={arrive(i)}>
-                    <dt className={cx("text-cap", ARRIVE, quiet ?? "opacity-80")} style={arrive(i)}>
-                      {r.label}
-                    </dt>
-                    <dd className={cx("text-cap m-0 font-medium", ARRIVE)} style={arrive(i)}>
-                      {r.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <div
-                className={cx("flex flex-wrap gap-1.5 pt-1", ARRIVE)}
-                style={arrive(rows.length)}
-              >
-                <Button size="s" onClick={() => onRound(p.id)}>
-                  Round card
-                </Button>
-                <Button size="s" tone="primary" onClick={() => openChart(p.id)}>
-                  Open chart
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </article>
-  );
-
   return (
-    <li className="relative col-span-2 list-none @md:col-span-1">
-      {/* Holds the closed card's height so the open one floats over its neighbours. */}
-      <div aria-hidden inert className="invisible p-2.5">
-        {glance}
-      </div>
-      {card}
+    <li className="col-span-2 list-none @md:col-span-1">
+      <FloatCard
+        glance={glance}
+        tone={flag}
+        label={`${p.bed}, ${p.name}, NEWS2 ${n.score}, ${n.word}${call ? ", nurse calling" : ""}`}
+        facts={rows}
+        actions={
+          <>
+            <Button size="s" onClick={() => onRound(p.id)}>
+              Round card
+            </Button>
+            <Button size="s" tone="primary" onClick={() => openChart(p.id)}>
+              Open chart
+            </Button>
+          </>
+        }
+      />
     </li>
   );
 }

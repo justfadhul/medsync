@@ -14,7 +14,7 @@ import {
   cx,
   Dialog,
   Field,
-  HEALTH_FILL,
+  FlagTiles,
   IC,
   ICON,
   Input,
@@ -24,6 +24,7 @@ import {
   Select,
   StatusTag,
   Tag,
+  TrendChip,
 } from "@/components/tether-kit";
 import {
   ACVPU_LABEL,
@@ -131,42 +132,57 @@ export function VitalChips({ pid }: { pid: PatientId }) {
   ];
   return (
     <div className="flex flex-col gap-1">
-      <ul className="m-0 grid list-none grid-cols-2 gap-1.5 p-0 @2xl:grid-cols-4">
-        {rows.map((r) => {
-          /* A vital that scores takes its flag's fill, no edge: the tag inside still says it in words. */
-          const tone = r.pts >= 3 ? "critical" : r.pts > 0 ? "caution" : null;
-          const quiet = tone ? undefined : "text-tk-ink-3";
-          return (
-            <li
-              key={r.label}
-              className={cx(
-                "rounded-ctl flex flex-col gap-0.5 px-2 py-1.5",
-                tone ? HEALTH_FILL[tone] : "border-tk-line border",
-              )}
-            >
-              <span className={cx("text-micro", quiet)}>{r.label}</span>
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className={cx("text-ui font-semibold", !tone && "text-tk-ink", NUM)}>
-                  {r.value}
-                </span>
-                {r.pts >= 3 ? (
-                  <StatusTag tone="critical">{r.dir || "scores 3"}</StatusTag>
-                ) : r.pts > 0 ? (
-                  <StatusTag tone="caution">{r.dir || `scores ${r.pts}`}</StatusTag>
-                ) : null}
-              </span>
-              {r.was && was ? (
-                <span className={cx("text-micro", quiet, NUM)}>
-                  was {r.was} at {was.t}
-                </span>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      <FlagTiles
+        label={`Vitals taken ${v.t}`}
+        items={rows.map((r) => ({
+          label: r.label,
+          value: r.value,
+          flag: r.pts >= 3 ? "critical" : r.pts > 0 ? "caution" : null,
+          word: r.dir || (r.pts > 0 ? `scores ${r.pts}` : undefined),
+          was: r.was && was ? `was ${r.was} at ${was.t}` : undefined,
+        }))}
+      />
       <span className={cx("text-micro text-tk-ink-3", NUM)}>
         Set taken {v.t} · {v.d}
       </span>
+    </div>
+  );
+}
+
+/** Each vital's latest value with its direction and a line through every set recorded (the kit's TrendChip). */
+export function VitalTrends({ pid }: { pid: PatientId }) {
+  const { s } = useDesk();
+  const p = patientOf(s, pid);
+  const v = p.vitals[p.vitals.length - 1];
+  const was = p.vitals[p.vitals.length - 2];
+  if (!v) return <span className="text-cap text-tk-ink-3">No vitals recorded</span>;
+  const pts = news2Points(v);
+  const tone = (n: number) => (n >= 3 ? "critical" : n > 0 ? "caution" : null);
+  const one = (
+    label: string,
+    key: "rr" | "spo2" | "hr" | "sbp" | "temp",
+    i: number,
+    unit?: string,
+  ) => (
+    <TrendChip
+      key={key}
+      label={label}
+      value={v[key]}
+      unit={unit}
+      prev={was?.[key]}
+      prevAt={was?.t}
+      series={p.vitals.map((x) => x[key])}
+      flag={tone(pts[i]!)}
+      word={pts[i]! > 0 ? vitalDirection(key, v[key]) || `scores ${pts[i]}` : undefined}
+    />
+  );
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {one("Breathing", "rr", 0, "/min")}
+      {one("SpO₂", "spo2", 1, "%")}
+      {one("Systolic BP", "sbp", 3)}
+      {one("Pulse", "hr", 4)}
+      {one("Temp", "temp", 6, "°")}
     </div>
   );
 }

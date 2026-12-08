@@ -17,3 +17,4 @@ export * from "./record";
 export * from "./ops";
 export * from "./dense";
 export * from "./schedule";
+export * from "./glance";

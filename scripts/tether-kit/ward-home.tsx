@@ -5,7 +5,7 @@
 import type { DoctorId, Patient, PatientId } from "./ward-data";
 import type { WardState } from "./ward-store";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import {
+  ActionQueue,
   Avatar,
   AvatarStack,
   Button,
@@ -26,6 +27,7 @@ import {
   Chip,
   ChipGroup,
   cx,
+  DueClock,
   EmptyState,
   EntityChip,
   HEALTH_FILL,
@@ -38,10 +40,13 @@ import {
   ONE_LINE,
   PageHeader,
   PatientRow,
+  PeopleStack,
   Popover,
   ProgressRing,
+  RoundStrip,
   Select,
   SheetTable,
+  SideLayout,
   Stage,
   Stat,
   StatRow,
@@ -65,6 +70,8 @@ import {
   toHm,
   URGENCY_LABEL,
   URGENCY_ORDER,
+  vitalsDue,
+  vitalsEveryMin,
   WARD,
 } from "./ward-data";
 import { Block, PatientSummary, PlanByProblem, Score } from "./ward-parts";
@@ -490,437 +497,429 @@ export function HomePage() {
         />
       </StatRow>
 
-      <div className="grid gap-3 @5xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusTabs
-              label="Patients by round state"
-              value={tab}
-              onChange={setTab}
-              tabs={(
-                [
-                  ["all", "All"],
-                  ["todo", "To see"],
-                  ["seen", "Seen"],
-                  ["leaving", "Leaving"],
-                ] as [Tab, string][]
-              ).map(([value, label]) => ({
-                value,
-                label,
-                count: all.filter((p) => inTab(p, value)).length,
-              }))}
-            />
-            <span className="ml-auto flex flex-wrap items-center gap-2">
-              <Select
-                className="w-56"
-                aria-label="Whose patients"
-                value={doc}
-                onChange={(e) => setDoc(e.target.value as "all" | DoctorId)}
-              >
-                <option value="all">Every doctor’s patients</option>
-                {drs.map((d) => (
-                  <option key={d} value={d}>
-                    {d === me.id ? "Your patients" : `${shortDr(d)}’s patients`}
-                  </option>
-                ))}
-              </Select>
-              <ViewToggle
-                label="View"
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: "rows", label: "Rows", icon: <Rows3Icon {...ICON} className={ic} /> },
-                  {
-                    value: "sheet",
-                    label: "Sheet",
-                    icon: <Columns3Icon {...ICON} className={ic} />,
-                  },
-                  {
-                    value: "cards",
-                    label: "Cards",
-                    icon: <LayoutGridIcon {...ICON} className={ic} />,
-                  },
-                ]}
+      <SideLayout
+        sideLabel="Needs you and on duty"
+        main={
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusTabs
+                label="Patients by round state"
+                value={tab}
+                onChange={setTab}
+                tabs={(
+                  [
+                    ["all", "All"],
+                    ["todo", "To see"],
+                    ["seen", "Seen"],
+                    ["leaving", "Leaving"],
+                  ] as [Tab, string][]
+                ).map(([value, label]) => ({
+                  value,
+                  label,
+                  count: all.filter((p) => inTab(p, value)).length,
+                }))}
               />
-              <Popover
-                label="Filters"
-                align="end"
-                trigger={(t) => (
-                  <Button {...t} icon={<FilterIcon {...ICON} className={ic} />}>
-                    Filters{filters.length ? ` · ${filters.length}` : ""}
-                  </Button>
-                )}
-              >
-                {() => (
-                  <div className="flex w-64 flex-col gap-2">
-                    <ChipGroup
-                      label="Filters"
-                      value={filters}
-                      onChange={setFilters}
-                      options={[
-                        { value: "score", label: "Score 5 or more" },
-                        { value: "calling", label: "Open call" },
-                        { value: "results", label: "Results to see" },
-                        { value: "jobs", label: "Jobs open" },
-                      ]}
-                    />
-                    <div>
-                      <Button
-                        size="s"
-                        tone="ghost"
-                        disabledReason={filters.length ? undefined : "No filter is on"}
-                        onClick={() => setFilters([])}
-                      >
-                        Clear
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </Popover>
-            </span>
-          </div>
-
-          <Card flush className="flex-1">
-            <CardHead
-              icon={<ListIcon {...ICON} className={ic} />}
-              title="Patients"
-              count={shown.length}
-              aside={
-                view === "rows"
-                  ? "Open a row with the arrow to see its orders and progress"
-                  : view === "sheet"
-                    ? "Press a cell to select it; press it again to open the chart"
-                    : "Rest on a card, or press it, to unfold today’s steps"
-              }
-            />
-            {!shown.length ? (
-              <div className="p-3">
-                <EmptyState
-                  title="No patient matches"
-                  body="Change the tab or clear the filters."
-                  action={
-                    filters.length ? (
-                      <Button onClick={() => setFilters([])}>Clear filters</Button>
-                    ) : undefined
-                  }
+              <span className="ml-auto flex flex-wrap items-center gap-2">
+                <Select
+                  className="w-56"
+                  aria-label="Whose patients"
+                  value={doc}
+                  onChange={(e) => setDoc(e.target.value as "all" | DoctorId)}
+                >
+                  <option value="all">Every doctor’s patients</option>
+                  {drs.map((d) => (
+                    <option key={d} value={d}>
+                      {d === me.id ? "Your patients" : `${shortDr(d)}’s patients`}
+                    </option>
+                  ))}
+                </Select>
+                <ViewToggle
+                  label="View"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "rows", label: "Rows", icon: <Rows3Icon {...ICON} className={ic} /> },
+                    {
+                      value: "sheet",
+                      label: "Sheet",
+                      icon: <Columns3Icon {...ICON} className={ic} />,
+                    },
+                    {
+                      value: "cards",
+                      label: "Cards",
+                      icon: <LayoutGridIcon {...ICON} className={ic} />,
+                    },
+                  ]}
                 />
-              </div>
-            ) : view === "rows" ? (
-              <WorkList label="Patients" columns={8}>
-                {shown.map((p) => {
-                  const isOpen = expanded === p.id;
-                  const pr = planProgress(s, p);
-                  const un = unseenLabs(p).length;
-                  const jobs = s.jobs.filter((j) => j.patient === p.id && !j.done).length;
-                  const v = vitalsNext(p);
-                  return (
-                    <WorkRow
-                      key={p.id}
-                      open={isOpen}
-                      detail={detail(p)}
-                      current={s.round.now === p.id}
-                    >
-                      <span className="flex min-w-60 flex-1 items-center gap-1">
-                        <IconButton
-                          label={`${isOpen ? "Hide" : "Show"} orders for ${p.name}`}
-                          size="s"
-                          aria-expanded={isOpen}
-                          onClick={() => setExpanded(isOpen ? null : p.id)}
-                        >
-                          <ChevronRightIcon
-                            {...ICON}
-                            className={cx(
-                              "ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
-                              isOpen && "rotate-90",
-                            )}
-                          />
-                        </IconButton>
-                        <PatientRow
-                          name={p.name}
-                          who={`${p.who} · Day ${p.day}`}
-                          code={p.bed}
-                          onOpen={() => openChart(p.id)}
-                        />
-                      </span>
-                      <Score pid={p.id} />
-                      <span className="text-cap text-tk-ink-2 max-w-56">{p.dx}</span>
-                      <span className="flex items-center gap-3">
-                        <Meta
-                          icon={<IC.result {...ICON} className={ic} />}
-                          label={un ? `${un} results to see` : "No results to see"}
-                          strong={un > 0}
-                        >
-                          {un}
-                        </Meta>
-                        <Meta
-                          icon={<IC.order {...ICON} className={ic} />}
-                          label={`${jobs} jobs open`}
-                        >
-                          {jobs}
-                        </Meta>
-                        <Meta
-                          icon={<IC.vitals {...ICON} className={ic} />}
-                          label={`Next vitals ${v.words}`}
-                          strong={v.overdue}
-                        >
-                          {v.overdue ? "late" : v.words}
-                        </Meta>
-                      </span>
-                      <ProgressRing
-                        done={pr.done}
-                        total={pr.total}
-                        label={`Plan: ${pr.done} of ${pr.total} done or running`}
+                <Popover
+                  label="Filters"
+                  align="end"
+                  trigger={(t) => (
+                    <Button {...t} icon={<FilterIcon {...ICON} className={ic} />}>
+                      Filters{filters.length ? ` · ${filters.length}` : ""}
+                    </Button>
+                  )}
+                >
+                  {() => (
+                    <div className="flex w-64 flex-col gap-2">
+                      <ChipGroup
+                        label="Filters"
+                        value={filters}
+                        onChange={setFilters}
+                        options={[
+                          { value: "score", label: "Score 5 or more" },
+                          { value: "calling", label: "Open call" },
+                          { value: "results", label: "Results to see" },
+                          { value: "jobs", label: "Jobs open" },
+                        ]}
                       />
-                      <span className="flex items-center gap-2.5">
-                        {drOf(p) ? (
-                          <span
-                            className={cx(
-                              "text-cap text-tk-ink-2 inline-flex items-center gap-1",
-                              ONE_LINE,
-                            )}
-                            title={`Latest note by ${shortDr(drOf(p)!)}`}
-                          >
-                            <Avatar name={DOCTORS[drOf(p)!].name} size="s" hue="violet" />
-                            {drOf(p) === me.id ? "You" : shortDr(drOf(p)!)}
-                          </span>
-                        ) : null}
-                        <AvatarStack names={[NURSES[p.nurse].name]} hue="sky" />
-                      </span>
-                      <span className="flex flex-wrap items-center gap-1">{tags(p)}</span>
-                      <span className="ml-auto flex items-center justify-end gap-1 @5xl:justify-self-end">
-                        <Button size="s" onClick={() => toRound(p.id)}>
-                          Round card
+                      <div>
+                        <Button
+                          size="s"
+                          tone="ghost"
+                          disabledReason={filters.length ? undefined : "No filter is on"}
+                          onClick={() => setFilters([])}
+                        >
+                          Clear
                         </Button>
-                      </span>
-                    </WorkRow>
-                  );
-                })}
-              </WorkList>
-            ) : view === "sheet" ? (
-              <SheetTable
-                label="Patients as a sheet"
-                rows={shown}
-                rowKey={(p) => p.id}
-                active={cell}
-                others={
-                  shown[0]
-                    ? [{ row: shown[0].id, col: "vitals", who: nurseFirst(shown[0].nurse) }]
-                    : []
+                      </div>
+                    </div>
+                  )}
+                </Popover>
+              </span>
+            </div>
+
+            <Card flush className="flex-1">
+              <CardHead
+                icon={<ListIcon {...ICON} className={ic} />}
+                title="Patients"
+                count={shown.length}
+                aside={
+                  view === "rows"
+                    ? "Open a row with the arrow to see its orders and progress"
+                    : view === "sheet"
+                      ? "Press a cell to select it; press it again to open the chart"
+                      : "Rest on a card, or press it, to unfold today’s steps"
                 }
-                onCell={(row, col) => {
-                  if (cell?.row === row && cell.col === col) openChart(row as PatientId);
-                  else setCell({ row, col });
-                }}
-                columns={[
-                  {
-                    key: "name",
-                    head: "Patient",
-                    icon: <IC.patient {...ICON} className={ic} />,
-                    cell: (p) => <EntityChip name={p.name} hue="violet" />,
-                  },
-                  {
-                    key: "bed",
-                    head: "Bed",
-                    icon: <IC.bed {...ICON} className={ic} />,
-                    cell: (p) => <span className={NUM}>{p.bed}</span>,
-                  },
-                  {
-                    key: "doctor",
-                    head: "Doctor",
-                    icon: <IC.staff {...ICON} className={ic} />,
-                    cell: (p) => (
-                      <span className={ONE_LINE}>{drOf(p) ? shortDr(drOf(p)!) : "None yet"}</span>
-                    ),
-                  },
-                  {
-                    key: "score",
-                    head: "NEWS2",
-                    icon: <IC.vitals {...ICON} className={ic} />,
-                    cell: (p) => <Score pid={p.id} />,
-                  },
-                  {
-                    key: "dx",
-                    head: "Diagnosis",
-                    icon: <IC.visit {...ICON} className={ic} />,
-                    cell: (p) => <span className="text-tk-ink-2">{p.dx}</span>,
-                  },
-                  {
-                    key: "round",
-                    head: "Round",
-                    icon: <IC.staff {...ICON} className={ic} />,
-                    cell: (p) => (
-                      <Stage hue={roundState(s, p.id) === "seen" ? "slate" : "violet"}>
-                        {roundState(s, p.id) === "seen"
-                          ? `Seen ${s.round.seen[p.id]}`
-                          : roundState(s, p.id) === "now"
-                            ? "Now"
-                            : "To see"}
-                      </Stage>
-                    ),
-                  },
-                  {
-                    key: "vitals",
-                    head: "Next vitals",
-                    icon: <IC.time {...ICON} className={ic} />,
-                    cell: (p) => <span className={NUM}>{vitalsNext(p).words}</span>,
-                  },
-                  {
-                    key: "dose",
-                    head: "Next dose",
-                    icon: <IC.medicine {...ICON} className={ic} />,
-                    cell: (p) => <span className="text-tk-ink-2">{nextDose(p)}</span>,
-                  },
-                  {
-                    key: "results",
-                    head: "Results",
-                    icon: <IC.result {...ICON} className={ic} />,
-                    cell: (p) =>
-                      unseenLabs(p).length ? (
-                        <span className="text-tk-ink font-medium">
-                          {unseenLabs(p).length} to see
+              />
+              {!shown.length ? (
+                <div className="p-3">
+                  <EmptyState
+                    title="No patient matches"
+                    body="Change the tab or clear the filters."
+                    action={
+                      filters.length ? (
+                        <Button onClick={() => setFilters([])}>Clear filters</Button>
+                      ) : undefined
+                    }
+                  />
+                </div>
+              ) : view === "rows" ? (
+                <WorkList label="Patients" columns={8}>
+                  {shown.map((p) => {
+                    const isOpen = expanded === p.id;
+                    const pr = planProgress(s, p);
+                    const un = unseenLabs(p).length;
+                    const jobs = s.jobs.filter((j) => j.patient === p.id && !j.done).length;
+                    return (
+                      <WorkRow
+                        key={p.id}
+                        open={isOpen}
+                        detail={detail(p)}
+                        current={s.round.now === p.id}
+                      >
+                        <span className="flex min-w-60 flex-1 items-center gap-1">
+                          <IconButton
+                            label={`${isOpen ? "Hide" : "Show"} orders for ${p.name}`}
+                            size="s"
+                            aria-expanded={isOpen}
+                            onClick={() => setExpanded(isOpen ? null : p.id)}
+                          >
+                            <ChevronRightIcon
+                              {...ICON}
+                              className={cx(
+                                "ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
+                                isOpen && "rotate-90",
+                              )}
+                            />
+                          </IconButton>
+                          <PatientRow
+                            name={p.name}
+                            who={`${p.who} · Day ${p.day}`}
+                            code={p.bed}
+                            onOpen={() => openChart(p.id)}
+                          />
                         </span>
-                      ) : pendingLabs(p).length ? (
-                        `${pendingLabs(p).length} pending`
-                      ) : (
-                        <span className="text-tk-ink-4">None waiting</span>
-                      ),
-                  },
-                  {
-                    key: "plan",
-                    head: "Plan",
-                    align: "right",
-                    cell: (p) => {
-                      const pr = planProgress(s, p);
-                      return (
+                        <Score pid={p.id} />
+                        <span className="text-cap text-tk-ink-2 max-w-56">{p.dx}</span>
+                        <span className="flex items-center gap-3">
+                          <Meta
+                            icon={<IC.result {...ICON} className={ic} />}
+                            label={un ? `${un} results to see` : "No results to see"}
+                            strong={un > 0}
+                          >
+                            {un}
+                          </Meta>
+                          <Meta
+                            icon={<IC.order {...ICON} className={ic} />}
+                            label={`${jobs} jobs open`}
+                          >
+                            {jobs}
+                          </Meta>
+                          <DueClock
+                            label="Vitals"
+                            nowMin={NOW.clockMin}
+                            dueMin={vitalsDue(p, NOW.clockMin).dueMin}
+                            everyMin={vitalsEveryMin(scoreOf(p).score)}
+                            clock={toHm}
+                          />
+                        </span>
                         <ProgressRing
                           done={pr.done}
                           total={pr.total}
-                          label="Plan done or running"
+                          label={`Plan: ${pr.done} of ${pr.total} done or running`}
                         />
-                      );
+                        <span className="flex items-center gap-2.5">
+                          {drOf(p) ? (
+                            <span
+                              className={cx(
+                                "text-cap text-tk-ink-2 inline-flex items-center gap-1",
+                                ONE_LINE,
+                              )}
+                              title={`Latest note by ${shortDr(drOf(p)!)}`}
+                            >
+                              <Avatar name={DOCTORS[drOf(p)!].name} size="s" hue="violet" />
+                              {drOf(p) === me.id ? "You" : shortDr(drOf(p)!)}
+                            </span>
+                          ) : null}
+                          <AvatarStack names={[NURSES[p.nurse].name]} hue="sky" />
+                        </span>
+                        <span className="flex flex-wrap items-center gap-1">{tags(p)}</span>
+                        <span className="ml-auto flex items-center justify-end gap-1 @5xl:justify-self-end">
+                          <Button size="s" onClick={() => toRound(p.id)}>
+                            Round card
+                          </Button>
+                        </span>
+                      </WorkRow>
+                    );
+                  })}
+                </WorkList>
+              ) : view === "sheet" ? (
+                <SheetTable
+                  label="Patients as a sheet"
+                  rows={shown}
+                  rowKey={(p) => p.id}
+                  active={cell}
+                  others={
+                    shown[0]
+                      ? [{ row: shown[0].id, col: "vitals", who: nurseFirst(shown[0].nurse) }]
+                      : []
+                  }
+                  onCell={(row, col) => {
+                    if (cell?.row === row && cell.col === col) openChart(row as PatientId);
+                    else setCell({ row, col });
+                  }}
+                  columns={[
+                    {
+                      key: "name",
+                      head: "Patient",
+                      icon: <IC.patient {...ICON} className={ic} />,
+                      cell: (p) => <EntityChip name={p.name} hue="violet" />,
                     },
-                  },
-                ]}
+                    {
+                      key: "bed",
+                      head: "Bed",
+                      icon: <IC.bed {...ICON} className={ic} />,
+                      cell: (p) => <span className={NUM}>{p.bed}</span>,
+                    },
+                    {
+                      key: "doctor",
+                      head: "Doctor",
+                      icon: <IC.staff {...ICON} className={ic} />,
+                      cell: (p) => (
+                        <span className={ONE_LINE}>{drOf(p) ? shortDr(drOf(p)!) : "None yet"}</span>
+                      ),
+                    },
+                    {
+                      key: "score",
+                      head: "NEWS2",
+                      icon: <IC.vitals {...ICON} className={ic} />,
+                      cell: (p) => <Score pid={p.id} />,
+                    },
+                    {
+                      key: "dx",
+                      head: "Diagnosis",
+                      icon: <IC.visit {...ICON} className={ic} />,
+                      cell: (p) => <span className="text-tk-ink-2">{p.dx}</span>,
+                    },
+                    {
+                      key: "round",
+                      head: "Round",
+                      icon: <IC.staff {...ICON} className={ic} />,
+                      cell: (p) => (
+                        <Stage hue={roundState(s, p.id) === "seen" ? "slate" : "violet"}>
+                          {roundState(s, p.id) === "seen"
+                            ? `Seen ${s.round.seen[p.id]}`
+                            : roundState(s, p.id) === "now"
+                              ? "Now"
+                              : "To see"}
+                        </Stage>
+                      ),
+                    },
+                    {
+                      key: "vitals",
+                      head: "Next vitals",
+                      icon: <IC.time {...ICON} className={ic} />,
+                      cell: (p) => <span className={NUM}>{vitalsNext(p).words}</span>,
+                    },
+                    {
+                      key: "dose",
+                      head: "Next dose",
+                      icon: <IC.medicine {...ICON} className={ic} />,
+                      cell: (p) => <span className="text-tk-ink-2">{nextDose(p)}</span>,
+                    },
+                    {
+                      key: "results",
+                      head: "Results",
+                      icon: <IC.result {...ICON} className={ic} />,
+                      cell: (p) =>
+                        unseenLabs(p).length ? (
+                          <span className="text-tk-ink font-medium">
+                            {unseenLabs(p).length} to see
+                          </span>
+                        ) : pendingLabs(p).length ? (
+                          `${pendingLabs(p).length} pending`
+                        ) : (
+                          <span className="text-tk-ink-4">None waiting</span>
+                        ),
+                    },
+                    {
+                      key: "plan",
+                      head: "Plan",
+                      align: "right",
+                      cell: (p) => {
+                        const pr = planProgress(s, p);
+                        return (
+                          <ProgressRing
+                            done={pr.done}
+                            total={pr.total}
+                            label="Plan done or running"
+                          />
+                        );
+                      },
+                    },
+                  ]}
+                />
+              ) : (
+                <div className="grid gap-2 p-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+                  {shown.map((p) => (
+                    <MorphCard
+                      key={p.id}
+                      float
+                      hover
+                      icon={<IC.bed {...ICON} className="size-4" />}
+                      title={p.name}
+                      sub={`${p.bed} · ${p.who} · Day ${p.day} · ${drOf(p) ? `${shortDr(drOf(p)!)} · ` : ""}${p.dx}`}
+                      steps={daySteps(s, p)}
+                      people={[{ name: NURSES[p.nurse].name }]}
+                      tags={tags(p)}
+                      words={{
+                        open: "show today’s steps",
+                        close: "hide today’s steps",
+                        progress: (a, b) => `${a} of ${b}`,
+                      }}
+                      facts={[
+                        {
+                          key: "score",
+                          icon: <IC.vitals {...ICON} className={ic} />,
+                          label: "NEWS2",
+                          value: scoreOf(p).score,
+                          control: <Score pid={p.id} />,
+                        },
+                        {
+                          key: "dose",
+                          icon: <IC.medicine {...ICON} className={ic} />,
+                          label: "Next dose",
+                          value: nextDose(p),
+                        },
+                        {
+                          key: "tests",
+                          icon: <IC.result {...ICON} className={ic} />,
+                          label: "Tests pending",
+                          value: pendingLabs(p).length,
+                        },
+                      ]}
+                      actions={
+                        <>
+                          <Button size="s" onClick={() => toRound(p.id)}>
+                            Round card
+                          </Button>
+                          <Button size="s" tone="primary" onClick={() => openChart(p.id)}>
+                            Open chart
+                          </Button>
+                        </>
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </Card>
+          </>
+        }
+        side={
+          <>
+            <Card flush>
+              <CardHead
+                icon={<IC.flag {...ICON} className={ic} />}
+                title="Needs you"
+                count={needs.length}
+                aside="Calls, then results, then signatures"
               />
-            ) : (
-              <div className="grid gap-2 p-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
-                {shown.map((p) => (
-                  <MorphCard
-                    key={p.id}
-                    float
-                    hover
-                    icon={<IC.bed {...ICON} className="size-4" />}
-                    title={p.name}
-                    sub={`${p.bed} · ${p.who} · Day ${p.day} · ${drOf(p) ? `${shortDr(drOf(p)!)} · ` : ""}${p.dx}`}
-                    steps={daySteps(s, p)}
-                    people={[{ name: NURSES[p.nurse].name }]}
-                    tags={tags(p)}
-                    words={{
-                      open: "show today’s steps",
-                      close: "hide today’s steps",
-                      progress: (a, b) => `${a} of ${b}`,
-                    }}
-                    facts={[
-                      {
-                        key: "score",
-                        icon: <IC.vitals {...ICON} className={ic} />,
-                        label: "NEWS2",
-                        value: scoreOf(p).score,
-                        control: <Score pid={p.id} />,
-                      },
-                      {
-                        key: "dose",
-                        icon: <IC.medicine {...ICON} className={ic} />,
-                        label: "Next dose",
-                        value: nextDose(p),
-                      },
-                      {
-                        key: "tests",
-                        icon: <IC.result {...ICON} className={ic} />,
-                        label: "Tests pending",
-                        value: pendingLabs(p).length,
-                      },
-                    ]}
-                    actions={
-                      <>
-                        <Button size="s" onClick={() => toRound(p.id)}>
-                          Round card
-                        </Button>
-                        <Button size="s" tone="primary" onClick={() => openChart(p.id)}>
-                          Open chart
-                        </Button>
-                      </>
-                    }
+              {needs.length ? (
+                <ActionQueue
+                  label="Needs you"
+                  empty="Nothing needs you right now"
+                  items={needs.map((n) => ({ ...n, action: n.act }))}
+                />
+              ) : (
+                <div className="p-3">
+                  <EmptyState
+                    title="Nothing needs you right now"
+                    body="New calls, results and signatures appear here first."
                   />
-                ))}
-              </div>
-            )}
-          </Card>
-        </div>
-
-        {/* Wide, the side column is its own panel: it stays in view and scrolls on its own. */}
-        <aside
-          aria-label="Needs you and on duty"
-          className="@5xl:rounded-panel @5xl:border-tk-line @5xl:bg-tk-sunk flex min-w-0 [scrollbar-gutter:stable] flex-col gap-3 @5xl:sticky @5xl:top-3 @5xl:max-h-[calc(100dvh-1.5rem)] @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border @5xl:p-2"
-        >
-          <Card flush>
-            <CardHead
-              icon={<IC.flag {...ICON} className={ic} />}
-              title="Needs you"
-              count={needs.length}
-              aside="Calls, then results, then signatures"
-            />
-            {needs.length ? (
+                </div>
+              )}
+            </Card>
+            <Card flush>
+              <CardHead
+                icon={<IC.staff {...ICON} className={ic} />}
+                title="On duty"
+                count={onDuty.length}
+                aside={`On call tonight ${shortDr(oc.id)}`}
+              />
               <ul className="divide-tk-line m-0 list-none divide-y p-0">
-                {needs.map((n) => (
-                  <li key={n.key} className="flex items-start gap-2 px-3 py-2">
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-micro text-tk-ink-3 font-medium">{n.group}</span>
-                      <span className="text-ui text-tk-ink font-medium">{n.title}</span>
-                      <span className="text-cap text-tk-ink-2">{n.sub}</span>
+                {onDuty.map((x) => (
+                  <li key={x.id} className="flex items-center gap-2 px-3 py-2">
+                    <Avatar name={x.name} size="s" hue="violet" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-ui text-tk-ink font-medium">
+                        {x.name}
+                        {x.id === me.id ? " (you)" : ""}
+                      </span>
+                      <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                        {GRADE_LABEL[x.grade]} · Ext {x.ext}
+                      </span>
                     </span>
-                    <span className="shrink-0 pt-0.5">{n.act}</span>
+                    <Tag state={x.week[0] === "OC" ? "doing" : "live"}>
+                      {x.week[0] === "OC" ? "On call tonight" : "Ward round"}
+                    </Tag>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <div className="p-3">
-                <EmptyState
-                  title="Nothing needs you right now"
-                  body="New calls, results and signatures appear here first."
-                />
-              </div>
-            )}
-          </Card>
-          <Card flush>
-            <CardHead
-              icon={<IC.staff {...ICON} className={ic} />}
-              title="On duty"
-              count={onDuty.length}
-              aside={`On call tonight ${shortDr(oc.id)}`}
-            />
-            <ul className="divide-tk-line m-0 list-none divide-y p-0">
-              {onDuty.map((x) => (
-                <li key={x.id} className="flex items-center gap-2 px-3 py-2">
-                  <Avatar name={x.name} size="s" hue="violet" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-ui text-tk-ink font-medium">
-                      {x.name}
-                      {x.id === me.id ? " (you)" : ""}
-                    </span>
-                    <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                      {GRADE_LABEL[x.grade]} · Ext {x.ext}
-                    </span>
-                  </span>
-                  <Tag state={x.week[0] === "OC" ? "doing" : "live"}>
-                    {x.week[0] === "OC" ? "On call tonight" : "Ward round"}
-                  </Tag>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </aside>
-      </div>
+            </Card>
+          </>
+        }
+      />
     </>
   );
 }
@@ -931,23 +930,6 @@ export function HomePage() {
  */
 function StaffStack() {
   const { s, me } = useDesk();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", down);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", down);
-      document.removeEventListener("keydown", key);
-    };
-  }, [open]);
   const staff = [
     ...WARD.nursesOnShift.map((n) => ({
       id: `n-${n}`,
@@ -968,66 +950,17 @@ function StaffStack() {
         live: x.week[0] === "R",
       })),
   ];
-  const label = `${staff.length} staff on duty`;
   return (
-    <span ref={ref} className="relative inline-flex">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-label={`${label}. ${open ? "Hide" : "Show"} every profile`}
-        onClick={() => setOpen((o) => !o)}
-        className="rounded-ctl border-tk-line bg-tk-surface hover:border-tk-line-strong focus-visible:outline-tk-accent ease-tk inline-flex h-8 items-center gap-2 border pr-2 pl-1.5 transition-colors duration-150 outline-none focus-visible:outline-2 motion-reduce:transition-none"
-      >
-        <span className="flex gap-0.5">
-          {staff.slice(0, 5).map((p) => (
-            <span key={p.id} className="ring-tk-surface inline-flex rounded-full ring-2">
-              <Avatar name={p.name} size="s" hue={p.hue} />
-            </span>
-          ))}
-        </span>
-        <span className={cx("text-cap text-tk-ink-2 font-medium", NUM)}>
-          {staff.length} on duty
-        </span>
-        <ChevronRightIcon
-          {...ICON}
-          className={cx(
-            "ease-tk text-tk-ink-3 size-3.5 transition-transform duration-150 motion-reduce:transition-none",
-            open && "rotate-90",
-          )}
-        />
-      </button>
-      <div
-        className={cx(
-          "ease-tk absolute top-full right-0 z-20 mt-1 grid w-80 max-w-[calc(100vw-2rem)] transition-[grid-template-rows,opacity] duration-250 motion-reduce:transition-none",
-          open ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden" inert={!open}>
-          <ul
-            aria-label={label}
-            className="rounded-card border-tk-line bg-tk-surface shadow-tk-float divide-tk-line m-0 max-h-[70dvh] list-none divide-y overflow-y-auto border p-0"
-          >
-            {staff.map((p, i) => (
-              <li
-                key={`${p.id}-${open}`}
-                style={open ? { animationDelay: `${i * 40}ms` } : undefined}
-                className={cx(
-                  "flex items-center gap-2 px-3 py-2",
-                  open && "animate-tk-in motion-reduce:animate-none",
-                )}
-              >
-                <Avatar name={p.name} size="s" hue={p.hue} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-ui text-tk-ink font-medium">{p.name}</span>
-                  <span className={cx("text-cap text-tk-ink-3", NUM)}>{p.role}</span>
-                </span>
-                <Tag state={p.live ? "live" : "doing"}>{p.words}</Tag>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </span>
+    <PeopleStack
+      words={`${staff.length} on duty`}
+      people={staff.map((p) => ({
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        hue: p.hue,
+        status: { words: p.words, live: p.live },
+      }))}
+    />
   );
 }
 
@@ -1102,6 +1035,20 @@ export function RoundPage() {
           </span>
         </span>
       </PageHeader>
+      <Card>
+        <RoundStrip
+          label="Sickest first"
+          current={sel}
+          onPick={(id) => pick(id as PatientId)}
+          stops={list.map((x) => ({
+            id: x.id,
+            code: x.bed,
+            name: x.name,
+            state: s.round.seen[x.id] ? "done" : s.round.now === x.id ? "now" : "todo",
+            flag: scoreOf(x).tone,
+          }))}
+        />
+      </Card>
       <div className="grid items-start gap-3 @4xl:grid-cols-[19rem_minmax(0,1fr)]">
         <Card flush>
           <CardHead

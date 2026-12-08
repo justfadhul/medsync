@@ -219,6 +219,24 @@ Added for busy lists and dashboards. Every small thing in a row has one fixed sh
 | ScheduleGrid                     | A day by person or room: slots by state, the now line, gaps, a detail card    | D N R A | Built  |
 | Outcome                          | The end of a short flow: what was done, the key figure, what next             | all     | Built  |
 
+### Glance parts
+
+Added for reading a patient, a ward or a day at a glance. Each part is shown in several uses on the parts page; samples there are labelled.
+
+| Part           | Purpose                                                                         | Who     | Status |
+| -------------- | ------------------------------------------------------------------------------- | ------- | ------ |
+| FloatCard      | A small card that floats open on rest or press: a bed, a person, an order       | D N R A | Built  |
+| PeopleStack    | Overlapping avatars that unfold into a list: who is on duty, who is in the room | all     | Built  |
+| FlagTiles      | A grid of readings, each filled with its own flag colour and word               | D N     | Built  |
+| SideLayout     | Main work with a side column that scrolls on its own                            | all     | Built  |
+| ActionQueue    | Things waiting for you, grouped, each with its one action                       | D N R A | Built  |
+| TrendChip      | A reading with its direction and what it was before, with a small line          | D N     | Built  |
+| DueClock       | A ring for when the next check is due; late is said in words                    | D N     | Built  |
+| RoundStrip     | A row of stops: done, now, still to do (ward round, clinic room)                | D N     | Built  |
+| ShiftRibbon    | A day as a band of blocks with the now line (a shift, a theatre list)           | all     | Built  |
+| ResultCompare  | One result now against before, with the reference only when given               | D N     | Built  |
+| PatientActions | The main actions on a patient, each with a key (outside text boxes and dialogs) | D N     | Built  |
+
 ## 9. Build order
 
 | Wave | Goal                                         | What                                                                                                                                                                                                                                                                                                                                                          |
@@ -230,18 +248,18 @@ Added for busy lists and dashboards. Every small thing in a row has one fixed sh
 
 ## 10. Counts
 
-| Class                     | Built                   | To make |
-| ------------------------- | ----------------------- | ------- |
-| 1 · Foundations           | 7                       | 0       |
-| 2 · Controls              | 26                      | 0       |
-| 3 · Structure             | 14                      | 0       |
-| 4 · Data display          | 22                      | 0       |
-| 5 · Feedback and overlays | 10                      | 0       |
-| 6 · Clinical parts        | 37                      | 0       |
-| 7 · Clinical systems      | 0 (3 read-only screens) | 16      |
-| 8 · Operations parts      | 16 (+22 dense parts)    | 0       |
+| Class                     | Built                      | To make |
+| ------------------------- | -------------------------- | ------- |
+| 1 · Foundations           | 7                          | 0       |
+| 2 · Controls              | 26                         | 0       |
+| 3 · Structure             | 14                         | 0       |
+| 4 · Data display          | 22                         | 0       |
+| 5 · Feedback and overlays | 10                         | 0       |
+| 6 · Clinical parts        | 37                         | 0       |
+| 7 · Clinical systems      | 0 (3 read-only screens)    | 16      |
+| 8 · Operations parts      | 16 (+22 dense, +11 glance) | 0       |
 
-Classes 1 to 6 and 8 are built and shown live on the parts page (`node scripts/tether-kit/build-previews.mjs <out> parts`,
+Classes 1 to 6 and 8 are built (the glance parts live in `components/tether-kit/glance.tsx`) and shown live on the parts page (`node scripts/tether-kit/build-previews.mjs <out> parts`,
 source `scripts/tether-kit/parts.tsx`). The clinical systems in class 7 are what is left. A drawn signature pad is not
 built; signing is by PIN.
 

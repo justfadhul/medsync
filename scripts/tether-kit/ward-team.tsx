@@ -39,6 +39,7 @@ import {
   ScheduleGrid,
   Segments,
   Select,
+  ShiftRibbon,
   Stat,
   StatRow,
   StatusTabs,
@@ -288,6 +289,24 @@ export function SchedulePage() {
           ]}
         />
       </PageHeader>
+      <Card>
+        <ShiftRibbon
+          label="Your day"
+          from={8}
+          to={24}
+          now={NOW.clockMin}
+          clock={toHm}
+          items={items
+            .filter((x) => x.who.includes(me.id))
+            .map((x) => ({
+              id: x.key,
+              start: x.start,
+              end: x.end,
+              title: x.title,
+              hue: KIND_HUE[x.kind],
+            }))}
+        />
+      </Card>
       <Card flush>
         <CardHead
           icon={<IC.date {...ICON} className={ic} />}

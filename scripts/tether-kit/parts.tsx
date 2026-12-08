@@ -36,12 +36,14 @@ import {
 } from "lucide-react";
 
 import {
+  ActionQueue,
   ActivityFeed,
   AllergyList,
   ApprovalItem,
   AppShell,
   AssignmentBoard,
   AuditTrail,
+  Avatar,
   AvatarStack,
   Banner,
   BarChart,
@@ -51,6 +53,7 @@ import {
   Breadcrumb,
   Button,
   Card,
+  CardHead,
   CheckInForm,
   ClinicCard,
   Code,
@@ -70,12 +73,15 @@ import {
   DiffText,
   Disclosure,
   DoseCell,
+  DueClock,
   EMPTY_CHECK_IN,
   EncounterCard,
   ErrorState,
   Field,
   FileDrop,
   FilterBar,
+  FlagTiles,
+  FloatCard,
   FluidBalance,
   GroupedList,
   HandoverCard,
@@ -99,8 +105,10 @@ import {
   PageHeader,
   Pager,
   PainScale,
+  PatientActions,
   PatientRow,
   PatientSearch,
+  PeopleStack,
   PersonChip,
   PhoneField,
   PinConfirm,
@@ -112,17 +120,21 @@ import {
   Receipt,
   ReportTile,
   RestrictedMask,
+  ResultCompare,
   ResultPanel,
   RichText,
   RiskTag,
   RoleTag,
   RoomStatus,
   RosterGrid,
+  RoundStrip,
   SavedViews,
   ScaleInput,
   ScoreBreakdown,
   ScoreChip,
   Segments,
+  ShiftRibbon,
+  SideLayout,
   SideNav,
   SignatureLine,
   Skeleton,
@@ -139,6 +151,7 @@ import {
   ToastRegion,
   Toolbar,
   Tooltip,
+  TrendChip,
   TriageTag,
   useToasts,
   VitalInput,
@@ -2633,6 +2646,397 @@ function Ops({ feed }: { feed: Activity[] }) {
 
 /* ─── The page ──────────────────────────────────────────────────────────────────────────────────────── */
 
+/* ─── Glance parts ──────────────────────────────────────────────────────────────────────────────────── */
+
+const clock = (m: number) => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`;
+
+function GlanceParts() {
+  const say = useSay();
+  const [queue, setQueue] = useState([
+    {
+      key: "a",
+      group: "Sample · co-sign",
+      title: "Nurse B’s entry, 10:20",
+      sub: "Waiting for a second signature",
+    },
+    {
+      key: "b",
+      group: "Sample · porter job",
+      title: "Bed 4 to X-ray",
+      sub: "Asked 10:05 by Nurse A",
+    },
+    {
+      key: "c",
+      group: "Sample · approval",
+      title: "Leave request, Doctor C",
+      sub: "Two days next week",
+    },
+  ]);
+  const [round, setRound] = useState(2);
+  const stops = ["Bed 1", "Bed 2", "Bed 3", "Bed 4", "Bed 5", "Room 6"].map((code, i) => ({
+    id: code,
+    code,
+    name: `Sample patient ${i + 1}`,
+    state: (i < round ? "done" : i === round ? "now" : "todo") as "done" | "now" | "todo",
+  }));
+  const rooms = ["Clinic room 1", "Clinic room 2", "Clinic room 3", "Clinic room 4"].map(
+    (code, i) => ({
+      id: code,
+      code: `R${i + 1}`,
+      name: code,
+      state: (i === 0 ? "done" : i === 1 ? "now" : "todo") as "done" | "now" | "todo",
+    }),
+  );
+  const people = [
+    {
+      id: "1",
+      name: "Nurse A",
+      role: "Sample · ward nurse",
+      hue: "sky" as const,
+      status: { words: "On shift", live: true },
+    },
+    {
+      id: "2",
+      name: "Nurse B",
+      role: "Sample · nurse in charge",
+      hue: "sky" as const,
+      status: { words: "On shift", live: true },
+    },
+    {
+      id: "3",
+      name: "Doctor C",
+      role: "Sample · medical officer",
+      hue: "violet" as const,
+      status: { words: "Ward round", live: true },
+    },
+    {
+      id: "4",
+      name: "Doctor D",
+      role: "Sample · consultant",
+      hue: "violet" as const,
+      status: { words: "On call tonight" },
+    },
+    { id: "5", name: "Porter E", role: "Sample · porter", hue: "slate" as const },
+  ];
+  return (
+    <Grid>
+      <Ex
+        title="FloatCard · a bed"
+        note="Rest on it or press it: it unfolds over its neighbours. A flagged patient fills with the flag."
+      >
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            {
+              bed: "Bed 3",
+              name: "Sample patient 1",
+              tone: "critical" as const,
+              word: "Emergency review",
+              news: 7,
+            },
+            { bed: "Bed 5", name: "Sample patient 2", tone: null, word: "Routine", news: 1 },
+          ].map((b) => (
+            <FloatCard
+              key={b.bed}
+              tone={b.tone}
+              label={`${b.bed}, ${b.name}`}
+              glance={
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-ui font-semibold">
+                    {b.bed} · {b.name}
+                  </span>
+                  <span className="text-cap">
+                    NEWS2 {b.news} · {b.word}
+                  </span>
+                </span>
+              }
+              facts={[
+                { label: "Nurse", value: "Nurse A (sample)" },
+                { label: "Next vitals", value: "12:00" },
+                { label: "Tests pending", value: "None" },
+              ]}
+              actions={
+                <Button size="s" tone="primary" onClick={() => say(`Opened ${b.bed}`)}>
+                  Open
+                </Button>
+              }
+            />
+          ))}
+        </div>
+      </Ex>
+      <Ex
+        title="FloatCard · a person and an order"
+        note="The same part for anything with a short and a long form."
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <FloatCard
+            label="Doctor C"
+            glance={
+              <span className="flex items-center gap-2">
+                <Avatar name="Doctor C" size="s" hue="violet" />
+                <span className="flex flex-col">
+                  <span className="text-ui font-medium">Doctor C</span>
+                  <span className="text-cap text-tk-ink-3">Sample · ward round</span>
+                </span>
+              </span>
+            }
+            facts={[
+              { label: "Bleep", value: "Sample 214" },
+              { label: "Until", value: "17:00" },
+            ]}
+            actions={
+              <Button size="s" onClick={() => say("Calling Doctor C")}>
+                Call
+              </Button>
+            }
+          />
+          <FloatCard
+            label="X-ray order"
+            glance={
+              <span className="flex flex-col">
+                <span className="text-ui font-medium">Chest X-ray</span>
+                <span className="text-cap text-tk-ink-3">Sample order · waiting for porter</span>
+              </span>
+            }
+            facts={[
+              { label: "Asked", value: "10:05 by Doctor C" },
+              { label: "Where", value: "Radiology" },
+            ]}
+          />
+        </div>
+      </Ex>
+      <Ex
+        title="PeopleStack"
+        note="Who is on duty, who is in a room, who has read a note. Press to unfold."
+      >
+        <Row>
+          <PeopleStack words={`${people.length} on duty`} people={people} align="start" />
+          <PeopleStack words="2 read this note" people={people.slice(2, 4)} align="start" />
+        </Row>
+      </Ex>
+      <Ex
+        title="FlagTiles"
+        note="Vitals from the NEWS2 engine; a non-clinical tally uses the same tiles unflagged."
+      >
+        <Col>
+          <FlagTiles
+            label="Sample vitals"
+            items={[
+              {
+                label: "Breathing",
+                value: "24",
+                flag: "critical",
+                word: "high",
+                was: "was 20 at 06:00",
+              },
+              {
+                label: "SpO₂",
+                value: "94%",
+                flag: "caution",
+                word: "low",
+                was: "was 96% at 06:00",
+              },
+              { label: "Pulse", value: "88", was: "was 90 at 06:00" },
+              { label: "Temp", value: "37.1°" },
+            ]}
+          />
+          <FlagTiles
+            label="Sample shift tally"
+            cols={3}
+            items={[
+              { label: "Admitted", value: "3" },
+              { label: "Discharged", value: "2" },
+              { label: "Transfers out", value: "1" },
+            ]}
+          />
+        </Col>
+      </Ex>
+      <Ex
+        title="TrendChip"
+        note="A value, its direction in words, the one before and a small line. The arrow never means better or worse."
+      >
+        <Row>
+          <TrendChip
+            label="Breathing"
+            unit="/min"
+            value={24}
+            prev={20}
+            prevAt="06:00"
+            series={[18, 19, 20, 22, 24]}
+            flag="critical"
+            word="high"
+          />
+          <TrendChip
+            label="Weight · sample"
+            unit="kg"
+            value={70.5}
+            prev={72}
+            prevAt="Mon"
+            series={[73, 72.4, 72, 71.2, 70.5]}
+          />
+          <TrendChip label="Queue · sample" value={9} prev={9} prevAt="10:00" />
+        </Row>
+      </Ex>
+      <Ex
+        title="DueClock"
+        note="Fills through its interval; late is said in words and weight, not red."
+      >
+        <Row>
+          <DueClock label="Vitals" nowMin={690} dueMin={720} everyMin={240} clock={clock} />
+          <DueClock
+            label="Turn the patient"
+            nowMin={690}
+            dueMin={690}
+            everyMin={120}
+            clock={clock}
+          />
+          <DueClock label="Dose" nowMin={690} dueMin={660} everyMin={360} clock={clock} />
+          <DueClock label="Next clinic" nowMin={690} dueMin={840} everyMin={240} clock={clock} />
+        </Row>
+      </Ex>
+      <Ex
+        title="RoundStrip"
+        note="A ward round, a drug round, a clinic list. Press Next to move the round."
+      >
+        <Col>
+          <RoundStrip
+            label="Sample ward round"
+            stops={stops}
+            current={stops[round]?.id}
+            onPick={(id) => say(`Went to ${id}`)}
+          />
+          <Row>
+            <Button size="s" onClick={() => setRound((r) => Math.min(stops.length, r + 1))}>
+              Next
+            </Button>
+            <Button size="s" tone="ghost" onClick={() => setRound(0)}>
+              Start again
+            </Button>
+          </Row>
+          <RoundStrip label="Sample clinic rooms" stops={rooms} />
+        </Col>
+      </Ex>
+      <Ex
+        title="ShiftRibbon"
+        note="One person's or one room's day on a line, with the now line and the same in words."
+      >
+        <Col>
+          <ShiftRibbon
+            label="Sample doctor's day"
+            from={8}
+            to={20}
+            now={690}
+            clock={clock}
+            items={[
+              { id: "a", start: 480, end: 510, title: "Handover", hue: "cyan" },
+              { id: "b", start: 540, end: 780, title: "Ward round", hue: "violet" },
+              { id: "c", start: 840, end: 900, title: "Teaching", hue: "sky" },
+              { id: "d", start: 1020, end: 1200, title: "On call", hue: "plum" },
+            ]}
+          />
+          <ShiftRibbon
+            label="Sample theatre"
+            from={8}
+            to={18}
+            now={690}
+            clock={clock}
+            items={[
+              { id: "a", start: 510, end: 630, title: "List 1" },
+              { id: "b", start: 660, end: 780, title: "List 2" },
+              { id: "c", start: 840, end: 960, title: "List 3" },
+            ]}
+          />
+        </Col>
+      </Ex>
+      <Ex
+        title="ResultCompare"
+        note="A value beside the one before it. Sample values; no reference range is invented."
+      >
+        <Col>
+          <ResultCompare
+            test="Weight · sample"
+            unit="kg"
+            now={{ value: 70.5, at: "Today 08:00" }}
+            before={{ value: 72, at: "Mon 08:00" }}
+          />
+          <ResultCompare
+            test="Fluid balance · sample"
+            unit="ml"
+            now={{ value: 650, at: "Today" }}
+            before={{ value: 650, at: "Yesterday" }}
+          />
+          <ResultCompare test="Pain score · sample" now={{ value: 3, at: "11:00" }} />
+        </Col>
+      </Ex>
+      <Ex
+        title="PatientActions"
+        note="The main actions with their keys. Press C, P or O on this page to try them."
+      >
+        <PatientActions
+          label="Actions for a sample patient"
+          actions={[
+            {
+              id: "chart",
+              label: "Open chart",
+              key: "c",
+              primary: true,
+              onAct: () => say("Opened the chart"),
+            },
+            { id: "rx", label: "Prescribe", key: "p", onAct: () => say("Opened Prescribe") },
+            { id: "order", label: "Order", key: "o", onAct: () => say("Opened Order") },
+            {
+              id: "up",
+              label: "Call up",
+              key: "u",
+              disabledReason: "Nobody above you is on duty",
+              onAct: () => say("Called up"),
+            },
+          ]}
+        />
+      </Ex>
+      <Ex
+        title="SideLayout and ActionQueue"
+        note="Wide, the side panel stays in view and scrolls on its own. Each queue item has one button."
+        wide
+      >
+        <SideLayout
+          sideLabel="Sample queue"
+          width="18rem"
+          main={
+            <Card>
+              <p className="text-ui text-tk-ink-2 m-0">
+                The main column: a list or a table goes here.
+              </p>
+            </Card>
+          }
+          side={
+            <Card flush>
+              <CardHead title="Waiting for you" count={queue.length} />
+              <ActionQueue
+                label="Waiting for you"
+                empty="Nothing is waiting for you"
+                items={queue.map((q) => ({
+                  ...q,
+                  action: (
+                    <Button
+                      size="s"
+                      onClick={() => {
+                        setQueue((x) => x.filter((y) => y.key !== q.key));
+                        say(`Done: ${q.title}`);
+                      }}
+                    >
+                      Done
+                    </Button>
+                  ),
+                }))}
+              />
+            </Card>
+          }
+        />
+      </Ex>
+    </Grid>
+  );
+}
+
 const NAV: [string, string][] = [
   ["foundations", "Foundations"],
   ["controls", "Controls"],
@@ -2643,6 +3047,7 @@ const NAV: [string, string][] = [
   ["recording", "Recording"],
   ["reading", "Reading and safety"],
   ["ops", "Operations"],
+  ["glance", "Glance"],
 ];
 type Theme = "auto" | "light" | "dark";
 
@@ -2719,7 +3124,7 @@ export function PartsSite() {
               from its engine, and anything else is marked as a sample.
             </p>
             <p className={cx("text-cap text-tk-ink-3 m-0", NUM)}>
-              81 parts · staff side only · clinical systems are not in this set
+              92 parts · staff side only · clinical systems are not in this set
             </p>
           </div>
           <Sec id="foundations" title="Foundations">
@@ -2776,6 +3181,13 @@ export function PartsSite() {
             lead="Front desk, rooms, rota, approvals, money and stock."
           >
             <Ops feed={feed} />
+          </Sec>
+          <Sec
+            id="glance"
+            title="Glance parts"
+            lead="Parts first built in the ward desk, kept general: each is shown in more than one use."
+          >
+            <GlanceParts />
           </Sec>
         </main>
         <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />

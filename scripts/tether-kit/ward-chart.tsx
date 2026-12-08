@@ -23,6 +23,7 @@ import {
   DataTable,
   Dialog,
   DoseCell,
+  DueClock,
   EmptyState,
   Field,
   IC,
@@ -34,6 +35,7 @@ import {
   Notice,
   NUM,
   Outcome,
+  PatientActions,
   PatientBar,
   ScoreBreakdown,
   ScoreChip,
@@ -75,17 +77,19 @@ import {
   ORDER_CATALOGUE,
   REVIEW_DESK,
   SAMPLE_TUBES,
+  toHm,
   toMin,
   TX_DAYS,
   TX_EXCEPTIONS,
   VITAL_SIGNS,
+  vitalsDue,
   vitalsEveryMin,
   WARD,
   WARD_PLAN,
   WEIGHTS,
 } from "./ward-data";
 import { ResultList } from "./ward-inbox";
-import { Block, PatientSummary, PlanByProblem, Score, VitalChips } from "./ward-parts";
+import { Block, PatientSummary, PlanByProblem, Score, VitalChips, VitalTrends } from "./ward-parts";
 import { MedicineLines } from "./ward-rx";
 import {
   callFrom,
@@ -177,31 +181,42 @@ export function ChartPage({
                 Reviewed {reviewed.at} by {shortDr(reviewed.by)}
               </span>
             ) : null}
-            <Button
-              tone="primary"
-              disabledReason={hod ? HOD_WHY : undefined}
-              onClick={() => ask({ kind: "review", pid })}
-            >
-              {reviewed ? "Review again" : "Start today’s review"}
-            </Button>
-            <Button
-              disabledReason={hod ? HOD_WHY : undefined}
-              onClick={() => ask({ kind: "rx", pid })}
-            >
-              Prescribe
-            </Button>
-            <Button
-              disabledReason={hod ? HOD_WHY : undefined}
-              onClick={() => ask({ kind: "order", pid })}
-            >
-              Order
-            </Button>
-            <Button
-              disabledReason={seniors.length ? undefined : "Nobody above you is on duty to call"}
-              onClick={() => ask({ kind: "callup", pid })}
-            >
-              Call up
-            </Button>
+            <PatientActions
+              label={`Actions for ${p.name}`}
+              actions={[
+                {
+                  id: "review",
+                  label: reviewed ? "Review again" : "Start today’s review",
+                  key: "r",
+                  primary: true,
+                  disabledReason: hod ? HOD_WHY : undefined,
+                  onAct: () => ask({ kind: "review", pid }),
+                },
+                {
+                  id: "rx",
+                  label: "Prescribe",
+                  key: "p",
+                  disabledReason: hod ? HOD_WHY : undefined,
+                  onAct: () => ask({ kind: "rx", pid }),
+                },
+                {
+                  id: "order",
+                  label: "Order",
+                  key: "o",
+                  disabledReason: hod ? HOD_WHY : undefined,
+                  onAct: () => ask({ kind: "order", pid }),
+                },
+                {
+                  id: "callup",
+                  label: "Call up",
+                  key: "u",
+                  disabledReason: seniors.length
+                    ? undefined
+                    : "Nobody above you is on duty to call",
+                  onAct: () => ask({ kind: "callup", pid }),
+                },
+              ]}
+            />
           </>
         }
       >
@@ -445,6 +460,20 @@ function Observations({ pid }: { pid: PatientId }) {
   const every = vitalsEveryMin(n.score) / 60;
   return (
     <div className="flex flex-col gap-3">
+      <Card flush>
+        <CardHead title="At a glance" aside="Each vital against the set before it">
+          <DueClock
+            label="Next vitals"
+            nowMin={NOW.clockMin}
+            dueMin={vitalsDue(p, NOW.clockMin).dueMin}
+            everyMin={vitalsEveryMin(n.score)}
+            clock={toHm}
+          />
+        </CardHead>
+        <div className="p-3">
+          <VitalTrends pid={pid} />
+        </div>
+      </Card>
       <div className="grid gap-3 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card flush>
           <CardHead title="Trend" aside={`${points.length} readings`}>
