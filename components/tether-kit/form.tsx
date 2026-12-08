@@ -13,12 +13,14 @@ import { cx, EASE, FOCUS, ICON, NUM, TOUCH } from "./core";
 
 /** The frame every text control shares: hairline edge, accent edge and ring on focus, a heavy ink edge when invalid. */
 const FRAME = cx(
-  "flex h-7 w-full items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-ui text-tk-ink",
+  "flex h-7 items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-ui text-tk-ink",
   "focus-within:border-tk-accent focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-tk-accent-line",
   "has-[:disabled]:bg-tk-sunk has-[:disabled]:text-tk-ink-3 has-[[aria-invalid=true]]:border-2 has-[[aria-invalid=true]]:border-tk-ink",
   TOUCH,
   EASE,
 );
+/** A control fills its column unless the caller gives it a width. */
+const wide = (className?: string) => !/(^|\s)w-/.test(className ?? "") && "w-full";
 const BARE =
   "min-w-0 flex-1 self-stretch bg-transparent px-2 outline-none placeholder:text-tk-ink-4";
 
@@ -73,7 +75,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Input({ prefix, lead, unit, className, ...rest }: InputProps) {
   const numeric = rest.inputMode === "numeric" || rest.inputMode === "decimal";
   return (
-    <span className={cx(FRAME, className)}>
+    <span className={cx(FRAME, wide(className), className)}>
       {lead ? <span className="text-tk-ink-3 pl-2">{lead}</span> : null}
       {prefix ? (
         <span className="border-tk-line text-tk-ink-3 border-r pr-2 pl-2">{prefix}</span>
@@ -86,7 +88,7 @@ export function Input({ prefix, lead, unit, className, ...rest }: InputProps) {
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <span className={cx(FRAME, "relative", className)}>
+    <span className={cx(FRAME, "relative", wide(className), className)}>
       <select {...rest} className={cx(BARE, "appearance-none pr-7")}>
         {children}
       </select>
@@ -100,7 +102,7 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
-    <span className={cx(FRAME, "h-auto", className)}>
+    <span className={cx(FRAME, "h-auto", wide(className), className)}>
       <textarea rows={3} {...rest} className={cx(BARE, "resize-y py-1.5")} />
     </span>
   );

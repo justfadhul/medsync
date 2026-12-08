@@ -1,0 +1,481 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CheckIcon, ChevronRightIcon, SearchIcon } from "lucide-react";
+
+import { Kbd } from "./button";
+import { cx, EASE, FOCUS, ICON, LABEL, NUM, TOUCH } from "./core";
+import { Count } from "./tag";
+
+/** A workspace: navigation at the side, a bar across the top, the page in the rest. The nav moves above on a phone. */
+export function AppShell({
+  nav,
+  top,
+  children,
+}: {
+  nav: ReactNode;
+  top?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="bg-tk-bg font-tk text-ui text-tk-ink @container flex min-h-0 flex-col @3xl:flex-row">
+      <aside className="border-tk-line bg-tk-sunk shrink-0 border-b @3xl:w-52 @3xl:border-r @3xl:border-b-0">
+        {nav}
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {top ? (
+          <div className="border-tk-line bg-tk-surface flex min-h-10 flex-wrap items-center gap-2 border-b px-3 py-1">
+            {top}
+          </div>
+        ) : null}
+        <div className="min-w-0 flex-1 p-3">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export interface NavItem {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  count?: number;
+}
+/** Workspace navigation. The current page is an accent tint with `aria-current`; a count is work waiting, never a status. */
+export function SideNav({
+  label,
+  title,
+  groups,
+  current,
+  onGo,
+}: {
+  label: string;
+  title?: ReactNode;
+  groups: readonly { title?: string; items: readonly NavItem[] }[];
+  current: string;
+  onGo: (id: string) => void;
+}) {
+  return (
+    <nav aria-label={label} className="flex flex-col gap-2 p-2">
+      {title ? <div className="text-ui text-tk-ink px-2 py-1 font-semibold">{title}</div> : null}
+      {groups.map((g, i) => (
+        <div key={g.title ?? i} className="flex flex-col gap-0.5">
+          {g.title ? <span className={cx(LABEL, "px-2 py-1")}>{g.title}</span> : null}
+          {g.items.map((it) => (
+            <button
+              key={it.id}
+              type="button"
+              aria-current={it.id === current ? "page" : undefined}
+              onClick={() => onGo(it.id)}
+              className={cx(
+                "rounded-ctl text-ui flex h-7 items-center gap-2 px-2 text-left",
+                TOUCH,
+                FOCUS,
+                EASE,
+                it.id === current
+                  ? "bg-tk-accent-tint text-tk-accent font-medium"
+                  : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
+              )}
+            >
+              {it.icon}
+              <span className="min-w-0 flex-1">{it.label}</span>
+              {it.count != null ? <Count>{it.count}</Count> : null}
+            </button>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** The top of a page: where you are, what this is, and the page's one primary action on the right (rule C5). */
+export function PageHeader({
+  title,
+  context,
+  crumbs,
+  children,
+}: {
+  title: string;
+  context?: ReactNode;
+  crumbs?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="flex flex-wrap items-end gap-x-3 gap-y-2 pb-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {crumbs}
+        <h1 className="text-head text-tk-ink m-0 font-semibold">{title}</h1>
+        {context ? <div className="text-ui text-tk-ink-3">{context}</div> : null}
+      </div>
+      {children ? <div className="flex flex-wrap items-center gap-1.5">{children}</div> : null}
+    </header>
+  );
+}
+
+export function Breadcrumb({ items }: { items: readonly string[] }) {
+  return (
+    <nav aria-label="Breadcrumb">
+      <ol className="text-cap text-tk-ink-3 m-0 flex list-none flex-wrap items-center gap-1 p-0">
+        {items.map((it, i) => (
+          <li
+            key={it}
+            className="inline-flex items-center gap-1"
+            aria-current={i === items.length - 1 ? "page" : undefined}
+          >
+            {i ? <ChevronRightIcon {...ICON} className="size-3" /> : null}
+            <span className={cx(i === items.length - 1 && "text-tk-ink-2")}>{it}</span>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** The row above a list: search and filters on the left, view and actions on the right. */
+export function Toolbar({ children, end }: { children?: ReactNode; end?: ReactNode }) {
+  return (
+    <div
+      role="toolbar"
+      className="border-tk-line flex flex-wrap items-center gap-1.5 border-b px-3 py-1.5"
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{children}</div>
+      {end ? <div className="flex flex-wrap items-center gap-1.5">{end}</div> : null}
+    </div>
+  );
+}
+
+export interface FilterDef {
+  id: string;
+  label: string;
+  count?: number;
+}
+/** Filters as toggles. An active filter is the selected chip look, with a way to clear them all. */
+export function FilterBar({
+  label,
+  filters,
+  active,
+  onChange,
+  clear,
+}: {
+  label: string;
+  filters: readonly FilterDef[];
+  active: readonly string[];
+  onChange: (ids: string[]) => void;
+  clear: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
+      {filters.map((f) => {
+        const on = active.includes(f.id);
+        return (
+          <button
+            key={f.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? active.filter((x) => x !== f.id) : [...active, f.id])}
+            className={cx(
+              "rounded-ctl text-cap inline-flex h-6 items-center gap-1 border px-2 font-medium",
+              TOUCH,
+              FOCUS,
+              EASE,
+              on
+                ? "border-tk-accent-line bg-tk-accent-tint text-tk-accent"
+                : "border-tk-line-strong text-tk-ink-2 hover:bg-tk-hover border-dashed",
+            )}
+          >
+            {on ? <CheckIcon {...ICON} className="size-3" /> : null}
+            {f.label}
+            {f.count != null ? <span className={NUM}>{f.count}</span> : null}
+          </button>
+        );
+      })}
+      {active.length ? (
+        <button
+          type="button"
+          onClick={() => onChange([])}
+          className={cx(
+            "rounded-ctl text-cap text-tk-ink-3 hover:text-tk-ink h-6 px-1.5 underline underline-offset-2",
+            FOCUS,
+          )}
+        >
+          {clear}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** A list beside the record it opens. Side by side from 48rem of its own width; stacked under that. */
+export function SplitPane({
+  list,
+  children,
+  listLabel,
+  detailLabel,
+}: {
+  list: ReactNode;
+  children: ReactNode;
+  listLabel: string;
+  detailLabel: string;
+}) {
+  return (
+    <div className="@container min-w-0">
+      <div className="rounded-card border-tk-line bg-tk-surface grid overflow-hidden border @3xl:grid-cols-[18rem_minmax(0,1fr)]">
+        <section
+          aria-label={listLabel}
+          className="border-tk-line min-w-0 border-b @3xl:border-r @3xl:border-b-0"
+        >
+          {list}
+        </section>
+        <section aria-label={detailLabel} className="min-w-0">
+          {children}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** The context column of a clinical desk (rule L1): stacked blocks, 18 to 22rem wide when there is room. */
+export function Rail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <aside
+      aria-label={label}
+      className="flex w-full min-w-0 flex-col gap-3 @4xl:w-80 @4xl:shrink-0"
+    >
+      {children}
+    </aside>
+  );
+}
+
+/** A titled group inside a card or page. */
+export function Section({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h4 className="text-ui text-tk-ink m-0 font-semibold">{title}</h4>
+        {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A group that opens and closes, on the native `details`. The summary line says what is inside while it is shut. */
+export function Disclosure({
+  title,
+  summary,
+  defaultOpen,
+  children,
+}: {
+  title: string;
+  summary?: ReactNode;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={defaultOpen} className="group/dis border-tk-line border-b last:border-b-0">
+      <summary
+        className={cx(
+          "text-ui text-tk-ink hover:bg-tk-hover flex min-h-8 cursor-pointer list-none items-center gap-2 px-3 font-medium [&::-webkit-details-marker]:hidden",
+          FOCUS,
+        )}
+      >
+        <ChevronRightIcon {...ICON} className="text-tk-ink-3 size-3.5 group-open/dis:rotate-90" />
+        {title}
+        {summary ? (
+          <span className="text-cap text-tk-ink-3 ml-auto font-normal">{summary}</span>
+        ) : null}
+      </summary>
+      <div className="px-3 pt-1 pb-3">{children}</div>
+    </details>
+  );
+}
+
+export interface Step {
+  id: string;
+  label: string;
+  state: "done" | "current" | "todo";
+  /** One or two words on what is left or wrong: "2 unanswered". */
+  note?: string;
+}
+/**
+ * Where you are in a task. Every step keeps its name and number at every width: wide, a row; narrow, a list.
+ * (The old kit's anonymous circles are the thing this replaces.)
+ */
+export function Stepper({
+  label,
+  steps,
+  onGo,
+}: {
+  label: string;
+  steps: readonly Step[];
+  onGo?: (id: string) => void;
+}) {
+  return (
+    <nav aria-label={label} className="@container">
+      <ol className="m-0 flex list-none flex-col gap-0.5 p-0 @3xl:flex-row @3xl:gap-1">
+        {steps.map((s, i) => (
+          <li key={s.id} className="min-w-0 @3xl:flex-1">
+            <button
+              type="button"
+              aria-current={s.state === "current" ? "step" : undefined}
+              onClick={onGo ? () => onGo(s.id) : undefined}
+              className={cx(
+                "rounded-ctl flex min-h-8 w-full items-center gap-2 border px-2 py-1 text-left",
+                TOUCH,
+                FOCUS,
+                EASE,
+                s.state === "current"
+                  ? "border-tk-accent-line bg-tk-accent-tint"
+                  : "hover:bg-tk-hover border-transparent",
+              )}
+            >
+              <span
+                className={cx(
+                  "rounded-mark text-cap inline-flex size-5 shrink-0 items-center justify-center font-semibold",
+                  NUM,
+                  s.state === "done"
+                    ? "bg-tk-sunk text-tk-ink-2"
+                    : s.state === "current"
+                      ? "bg-tk-accent text-tk-surface"
+                      : "border-tk-line-strong text-tk-ink-3 border",
+                )}
+              >
+                {s.state === "done" ? <CheckIcon {...ICON} className="size-3" /> : i + 1}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span
+                  className={cx(
+                    "text-cap font-medium",
+                    s.state === "todo" ? "text-tk-ink-2" : "text-tk-ink",
+                  )}
+                >
+                  <span className="sr-only">Step {i + 1}: </span>
+                  {s.label}
+                </span>
+                {s.note ? <span className="text-micro text-tk-ink-3">{s.note}</span> : null}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+export interface Command {
+  id: string;
+  label: string;
+  group: string;
+  hint?: string;
+  kbd?: string;
+}
+/** Jump to a patient, a screen or an action from the keyboard. Type to narrow, arrows to move, Enter to go. */
+export function CommandPalette({
+  open,
+  onClose,
+  commands,
+  onRun,
+  placeholder,
+  empty,
+  inline,
+}: {
+  open: boolean;
+  onClose: () => void;
+  commands: readonly Command[];
+  onRun: (id: string) => void;
+  placeholder: string;
+  empty: string;
+  inline?: boolean;
+}) {
+  const [q, setQ] = useState("");
+  const [at, setAt] = useState(0);
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d || inline) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open, inline]);
+  const found = useMemo(
+    () =>
+      commands.filter((c) =>
+        `${c.label} ${c.group} ${c.hint ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+    [commands, q],
+  );
+  const run = (id: string) => {
+    onRun(id);
+    onClose();
+  };
+  const body = (
+    <div className="flex flex-col">
+      <label className="border-tk-line flex h-10 items-center gap-2 border-b px-3">
+        <SearchIcon {...ICON} className="text-tk-ink-3 size-3.5" />
+        <input
+          autoFocus={!inline}
+          value={q}
+          aria-label={placeholder}
+          placeholder={placeholder}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setAt(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") setAt((a) => Math.min(found.length - 1, a + 1));
+            else if (e.key === "ArrowUp") setAt((a) => Math.max(0, a - 1));
+            else if (e.key === "Enter" && found[at]) run(found[at].id);
+            else return;
+            e.preventDefault();
+          }}
+          className="text-body text-tk-ink placeholder:text-tk-ink-4 min-w-0 flex-1 bg-transparent outline-none"
+        />
+        <Kbd>Esc</Kbd>
+      </label>
+      <ul
+        role="listbox"
+        aria-label={placeholder}
+        className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-1"
+      >
+        {found.length ? (
+          found.map((c, i) => (
+            <li key={c.id} role="option" aria-selected={i === at}>
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => run(c.id)}
+                onMouseEnter={() => setAt(i)}
+                className={cx(
+                  "rounded-ctl text-ui flex min-h-8 w-full items-center gap-2 px-2 text-left",
+                  i === at ? "bg-tk-accent-tint text-tk-ink" : "text-tk-ink-2",
+                )}
+              >
+                <span className="text-cap text-tk-ink-3 w-16 shrink-0">{c.group}</span>
+                <span className="min-w-0 flex-1">{c.label}</span>
+                {c.hint ? <span className="text-cap text-tk-ink-3">{c.hint}</span> : null}
+                {c.kbd ? <Kbd>{c.kbd}</Kbd> : null}
+              </button>
+            </li>
+          ))
+        ) : (
+          <li className="text-ui text-tk-ink-3 px-2 py-3">{empty}</li>
+        )}
+      </ul>
+    </div>
+  );
+  const shell =
+    "w-full max-w-xl overflow-hidden rounded-panel border border-tk-line bg-tk-surface p-0 text-tk-ink shadow-tk-float";
+  if (inline) return <div className={shell}>{body}</div>;
+  return (
+    <dialog ref={ref} onClose={onClose} className={cx(shell, "backdrop:bg-tk-scrim m-auto")}>
+      {open ? body : null}
+    </dialog>
+  );
+}

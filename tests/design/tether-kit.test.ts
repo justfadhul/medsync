@@ -6,8 +6,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
+  ageFromDob,
+  AllergyList,
   Button,
   DataTable,
+  diffWords,
+  FluidBalance,
+  groupPhone,
+  MedicineLine,
   ObsGrid,
   PatientBar,
   ScoreChip,
@@ -50,9 +56,10 @@ describe("Tether Kit rules", () => {
     expect(offenders(/text-nowrap/g, ["core.ts"])).toEqual([]);
   });
   it("C8: every token has a light and two dark definitions", () => {
-    const names = [...new Set([...css.matchAll(/--tk-([a-z0-9-]+):/g)].map((m) => m[1]!))];
+    const screen = css.split("@media print")[0]!;
+    const names = [...new Set([...screen.matchAll(/--tk-([a-z0-9-]+):/g)].map((m) => m[1]!))];
     for (const n of names)
-      expect([...css.matchAll(new RegExp(`--tk-${n}:`, "g"))].length, n).toBe(3);
+      expect([...screen.matchAll(new RegExp(`--tk-${n}:`, "g"))].length, n).toBe(3);
   });
 });
 
@@ -185,5 +192,56 @@ describe("what the parts promise", () => {
     );
     expect(out).toContain('<th scope="col"');
     expect(out).toContain("<ul");
+  });
+  it("K4: a medicine with no dose says so and never shows a number in its place", () => {
+    const out = html(
+      createElement(MedicineLine, { medicine: { key: "1", name: "Ceftriaxone", dose: null } }),
+    );
+    expect(out).toContain("Dose not recorded");
+  });
+  it("K1: allergies not recorded is a caution tag, and none known is plain words", () => {
+    const tag = html(
+      createElement(AllergyList, { allergies: { state: "not_recorded", words: "Not recorded" } }),
+    );
+    const none = html(
+      createElement(AllergyList, { allergies: { state: "none_known", words: "None known" } }),
+    );
+    expect(tag).toContain("<svg");
+    expect(none).not.toContain("<svg");
+  });
+  it("K1: an hour with no fluid entry is not counted as zero", () => {
+    const words = {
+      hour: "Hour",
+      in: "In",
+      out: "Out",
+      balance: "Bal",
+      total: "Total",
+      none: "No entry",
+    };
+    const out = html(
+      createElement(FluidBalance, {
+        words,
+        hours: [
+          { hour: "06:00", inMl: 100, outMl: null },
+          { hour: "07:00", inMl: null, outMl: null },
+        ],
+      }),
+    );
+    expect(out).toContain(">No entry<");
+    expect(out).toContain("+100");
+  });
+  it("ageFromDob needs a real past date, diffWords marks each change, groupPhone groups in threes", () => {
+    const today = new Date(2026, 11, 8);
+    const dob = { day: "9", month: "12", year: "1990", estimated: false };
+    expect(ageFromDob(dob, today)).toBe(35);
+    expect(ageFromDob({ ...dob, day: "31", month: "2" }, today)).toBeNull();
+    expect(ageFromDob({ ...dob, year: "2030" }, today)).toBeNull();
+    expect(diffWords("a b c", "a x c").map((d) => d.kind)).toEqual([
+      "same",
+      "removed",
+      "added",
+      "same",
+    ]);
+    expect(groupPhone("0772123456789")).toBe("077 212 345");
   });
 });

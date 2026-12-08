@@ -12,6 +12,11 @@ import { build } from "esbuild";
 if (!process.argv[2]) throw new Error("usage: node scripts/tether-kit/build-previews.mjs <out>");
 const OUT = resolve(process.argv[2]);
 const ROOT = process.cwd();
+// A second argument "parts" builds the live parts page (scripts/tether-kit/parts.tsx) as tether-parts.html.
+const PARTS = process.argv[3] === "parts";
+const PAGE = PARTS
+  ? { file: "parts", root: "PartsSite", html: "tether-parts.html", title: "Tether Parts" }
+  : { file: "site", root: "Site", html: "tether-kit.html", title: "Tether Kit" };
 
 const SHIMS = {
   react: "module.exports = window.React;",
@@ -36,8 +41,8 @@ const globals = {
     }));
   },
 };
-const entry = `import { Site } from "./scripts/tether-kit/site";
-window.ReactDOM.createRoot(document.getElementById("root")).render(window.React.createElement(Site));`;
+const entry = `import { ${PAGE.root} as Root } from "./scripts/tether-kit/${PAGE.file}";
+window.ReactDOM.createRoot(document.getElementById("root")).render(window.React.createElement(Root));`;
 const js = await build({
   stdin: { contents: entry, resolveDir: ROOT, loader: "tsx" },
   bundle: true,
@@ -64,15 +69,15 @@ const compiler = await compile(input, { base: ROOT, onDependency() {} });
 const scanner = new Scanner({
   sources: [
     { base: join(ROOT, "components/tether-kit"), pattern: "**/*.{ts,tsx}", negated: false },
-    { base: join(ROOT, "scripts/tether-kit"), pattern: "site.tsx", negated: false },
+    { base: join(ROOT, "scripts/tether-kit"), pattern: `${PAGE.file}.tsx`, negated: false },
   ],
 });
 const css = compiler.build(scanner.scan());
 writeFileSync(join(OUT, "components/bundle.css"), css.replace(/<\/style/gi, "<\\/style"));
 
 writeFileSync(
-  join(OUT, "tether-kit.html"),
-  `<title>Tether Kit</title>
+  join(OUT, PAGE.html),
+  `<title>${PAGE.title}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">

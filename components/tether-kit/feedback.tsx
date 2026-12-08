@@ -1,0 +1,317 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  CloudOffIcon,
+  CloudUploadIcon,
+  InfoIcon,
+  LoaderCircleIcon,
+  XIcon,
+} from "lucide-react";
+
+import { Button } from "./button";
+import { cx, ICON } from "./core";
+import { Dialog } from "./surface";
+
+/** A hint on hover and focus. Never the only place a fact lives (rule X3): it repeats or explains, it does not inform. */
+export function Tooltip({
+  text,
+  children,
+}: {
+  text: string;
+  children: (props: { "aria-describedby": string }) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <span className="group/tip relative inline-flex">
+      {children({ "aria-describedby": id })}
+      <span
+        id={id}
+        role="tooltip"
+        className="rounded-ctl bg-tk-act text-cap text-tk-on-act pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 w-max max-w-56 -translate-x-1/2 px-1.5 py-0.5 opacity-0 group-focus-within/tip:opacity-100 group-hover/tip:opacity-100"
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
+export interface PopoverProps {
+  label: string;
+  align?: "start" | "end";
+  /** The button that opens it; spread `props` onto it. */
+  trigger: (props: {
+    "aria-expanded": boolean;
+    "aria-haspopup": "dialog";
+    onClick: () => void;
+  }) => ReactNode;
+  children: (close: () => void) => ReactNode;
+  /** Draws it open and in place, for documentation. */
+  defaultOpen?: boolean;
+}
+
+/** A small panel anchored to its trigger. Closes on Esc and on a press outside. */
+export function Popover({
+  label,
+  align = "start",
+  trigger,
+  children,
+  defaultOpen = false,
+}: PopoverProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", down);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return (
+    <span ref={ref} className="relative inline-flex">
+      {trigger({
+        "aria-expanded": open,
+        "aria-haspopup": "dialog",
+        onClick: () => setOpen((o) => !o),
+      })}
+      {open ? (
+        <div
+          role="dialog"
+          aria-label={label}
+          className={cx(
+            "rounded-card border-tk-line bg-tk-surface shadow-tk-float absolute top-full z-30 mt-1 min-w-48 border p-1",
+            align === "end" ? "right-0" : "left-0",
+          )}
+        >
+          {children(() => setOpen(false))}
+        </div>
+      ) : null}
+    </span>
+  );
+}
+
+export interface Toast {
+  id: number;
+  text: string;
+}
+/** Holds the toasts. `push("Sent to pharmacy")` shows one for four seconds. */
+export function useToasts() {
+  const [items, setItems] = useState<Toast[]>([]);
+  const next = useRef(1);
+  const dismiss = (id: number) => setItems((x) => x.filter((t) => t.id !== id));
+  const push = (text: string) => {
+    const id = next.current++;
+    setItems((x) => [...x, { id, text }]);
+    setTimeout(() => dismiss(id), 4000);
+  };
+  return { items, push, dismiss };
+}
+/** "Saved", "Sent to pharmacy". A toast confirms; it never carries something that needs action (use a Banner). */
+export function ToastRegion({
+  items,
+  onDismiss,
+  inline,
+}: {
+  items: readonly Toast[];
+  onDismiss: (id: number) => void;
+  inline?: boolean;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cx(
+        "z-40 flex flex-col gap-1",
+        inline ? "items-start" : "fixed right-4 bottom-4 items-end",
+      )}
+    >
+      {items.map((t) => (
+        <div
+          key={t.id}
+          className="rounded-ctl bg-tk-act text-ui text-tk-on-act shadow-tk-float flex items-center gap-2 py-1 pr-1 pl-2.5"
+        >
+          <CheckIcon {...ICON} className="size-3.5" />
+          {t.text}
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => onDismiss(t.id)}
+            className="rounded-mark inline-flex size-6 items-center justify-center opacity-70 hover:opacity-100"
+          >
+            <XIcon {...ICON} className="size-3" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A message across a page or card: offline, read-only, a draft, a sample. In ink and the accent; never a health colour. */
+export function Banner({
+  tone = "plain",
+  title,
+  children,
+  action,
+}: {
+  tone?: "plain" | "accent";
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div
+      role="note"
+      className={cx(
+        "rounded-card flex flex-wrap items-center gap-x-3 gap-y-1 border px-3 py-2",
+        tone === "accent" ? "border-tk-accent-line bg-tk-accent-tint" : "border-tk-line bg-tk-sunk",
+      )}
+    >
+      <InfoIcon
+        {...ICON}
+        className={cx("size-3.5 shrink-0", tone === "accent" ? "text-tk-accent" : "text-tk-ink-3")}
+      />
+      <span className="text-ui text-tk-ink-2 min-w-0 flex-1">
+        <span className="text-tk-ink font-semibold">{title}</span>
+        {children ? <> {children}</> : null}
+      </span>
+      {action}
+    </div>
+  );
+}
+
+/** Confirm a consequence in words. It closes only by its two buttons; the verbs say what will happen (rules A5, C7). */
+export function ConfirmDialog({
+  open,
+  title,
+  body,
+  confirm,
+  cancel,
+  onConfirm,
+  onCancel,
+  inline,
+}: {
+  open: boolean;
+  title: string;
+  body: ReactNode;
+  confirm: string;
+  cancel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  inline?: boolean;
+}) {
+  return (
+    <Dialog
+      strict
+      inline={inline}
+      open={open}
+      onClose={onCancel}
+      title={title}
+      actions={
+        <>
+          <Button tone="ghost" onClick={onCancel}>
+            {cancel}
+          </Button>
+          <Button tone="primary" onClick={onConfirm}>
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      <div className="text-body text-tk-ink-2">{body}</div>
+    </Dialog>
+  );
+}
+
+/** The shape of what is coming: grey bars where the text will be. Still under reduced motion. */
+export function Skeleton({ lines = 3, label = "Loading" }: { lines?: number; label?: string }) {
+  const widths = ["w-11/12", "w-8/12", "w-10/12", "w-6/12"];
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      className="flex animate-pulse flex-col gap-2 motion-reduce:animate-none"
+    >
+      {Array.from({ length: lines }, (_, i) => (
+        <span key={i} className={cx("rounded-mark bg-tk-hover h-3", widths[i % widths.length])} />
+      ))}
+    </div>
+  );
+}
+export function Loading({ children }: { children: ReactNode }) {
+  return (
+    <span role="status" className="text-ui text-tk-ink-2 inline-flex items-center gap-1.5">
+      <LoaderCircleIcon {...ICON} className="size-3.5 animate-spin motion-reduce:animate-none" />
+      {children}
+    </span>
+  );
+}
+
+/** Something failed: what, and what to do. In ink with a heavy edge; red stays the patient's (rule C1). */
+export function ErrorState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-card border-tk-ink flex flex-col items-start gap-1 border-2 p-3"
+    >
+      <p className="text-ui text-tk-ink m-0 flex items-center gap-1.5 font-semibold">
+        <CircleAlertIcon {...ICON} className="size-3.5" />
+        {title}
+      </p>
+      {body ? <p className="text-cap text-tk-ink-2 m-0">{body}</p> : null}
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+export type SyncState = "saved" | "saving" | "offline";
+/** Where the work is: saved, saving, or offline with changes waiting. Always words; the icon is the second signal. */
+export function SyncStatus({
+  state,
+  words,
+}: {
+  state: SyncState;
+  words: Record<SyncState, string>;
+}) {
+  const I = state === "saved" ? CheckIcon : state === "saving" ? CloudUploadIcon : CloudOffIcon;
+  return (
+    <span
+      role="status"
+      className={cx(
+        "text-cap inline-flex items-center gap-1",
+        state === "offline" ? "text-tk-ink font-semibold" : "text-tk-ink-3",
+      )}
+    >
+      <I {...ICON} className="size-3" />
+      {words[state]}
+    </span>
+  );
+}
+
+/** A line of help or explanation under a field or row. */
+export function Notice({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-cap text-tk-ink-2 m-0 flex items-start gap-1">
+      <InfoIcon {...ICON} className="text-tk-ink-3 mt-0.5 size-3 shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}

@@ -344,3 +344,13 @@ export function deskData() {
     complaints: history.complaints.length,
   };
 }
+
+/** The tone of a NEWS2 total from the monitoring chart's own signed bands (the same rule obsData uses). */
+export function news2Tone(total: number): Health | undefined {
+  const card = monitoringFixture("full").charts.find((c) => c.kind === "observations");
+  if (!card || card.kind !== "observations") return undefined;
+  const band = card.body.bands.find((x) => total >= x.from && (x.to == null || total <= x.to));
+  return band?.emergency ? "critical" : band && band.from >= 5 ? "caution" : undefined;
+}
+export { scoreNews2 };
+export const NEWS2_WORDS = VITAL_WORDS;

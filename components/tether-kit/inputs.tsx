@@ -1,0 +1,821 @@
+"use client";
+
+import type { Option } from "./form";
+import type { ReactNode } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import {
+  BoldIcon,
+  CheckIcon,
+  EllipsisIcon,
+  HeadingIcon,
+  ListIcon,
+  MinusIcon,
+  PlusIcon,
+  UploadIcon,
+} from "lucide-react";
+
+import { Button, IconButton } from "./button";
+import { cx, EASE, FOCUS, ICON, NUM, TOUCH } from "./core";
+import { Popover } from "./feedback";
+import { Input } from "./form";
+
+type Ids = { id?: string; "aria-describedby"?: string; "aria-invalid"?: true };
+const FRAME =
+  "flex h-7 items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-ui text-tk-ink focus-within:border-tk-accent focus-within:outline-2 focus-within:outline-tk-accent-line";
+const STEP_BTN = cx(
+  "inline-flex h-full w-7 shrink-0 items-center justify-center text-tk-ink-2 hover:bg-tk-hover",
+  TOUCH,
+  FOCUS,
+);
+
+/** A number with its unit inside the edge, step buttons, and a unit switch when the caller offers more than one. */
+export interface NumberInputProps extends Ids {
+  value: string;
+  onChange: (value: string) => void;
+  unit: string;
+  /** Other units the reader may type in. The caller converts; the part only reports the choice. */
+  units?: readonly string[];
+  onUnit?: (unit: string) => void;
+  step?: number;
+  min?: number;
+  max?: number;
+  label: string;
+}
+export function NumberInput({
+  value,
+  onChange,
+  unit,
+  units,
+  onUnit,
+  step = 1,
+  min,
+  max,
+  label,
+  ...ids
+}: NumberInputProps) {
+  const bump = (by: number) => {
+    const n = Number(value || 0) + by;
+    const c = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
+    onChange(String(Math.round(c * 1000) / 1000));
+  };
+  return (
+    <span className={cx(FRAME, "w-full overflow-hidden")}>
+      <button
+        type="button"
+        aria-label={`Less ${label}`}
+        onClick={() => bump(-step)}
+        className={cx(STEP_BTN, "border-tk-line border-r")}
+      >
+        <MinusIcon {...ICON} className="size-3" />
+      </button>
+      <input
+        {...ids}
+        aria-label={label}
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
+        className={cx(
+          "min-w-0 flex-1 self-stretch bg-transparent px-2 text-right outline-none",
+          NUM,
+        )}
+      />
+      {units && units.length > 1 ? (
+        <select
+          aria-label={`Unit for ${label}`}
+          value={unit}
+          onChange={(e) => onUnit?.(e.target.value)}
+          className="text-cap text-tk-ink-2 self-stretch bg-transparent pr-1 outline-none"
+        >
+          {units.map((u) => (
+            <option key={u}>{u}</option>
+          ))}
+        </select>
+      ) : (
+        <span className="text-cap text-tk-ink-3 pr-2">{unit}</span>
+      )}
+      <button
+        type="button"
+        aria-label={`More ${label}`}
+        onClick={() => bump(step)}
+        className={cx(STEP_BTN, "border-tk-line border-l")}
+      >
+        <PlusIcon {...ICON} className="size-3" />
+      </button>
+    </span>
+  );
+}
+
+/** A small count with minus and plus: episodes, pillows, people. */
+export function CountStepper({
+  value,
+  onChange,
+  label,
+  min = 0,
+  max = 99,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  label: string;
+  min?: number;
+  max?: number;
+}) {
+  return (
+    <span role="group" aria-label={label} className={cx(FRAME, "inline-flex overflow-hidden")}>
+      <button
+        type="button"
+        aria-label="Fewer"
+        onClick={() => onChange(Math.max(min, value - 1))}
+        className={STEP_BTN}
+      >
+        <MinusIcon {...ICON} className="size-3" />
+      </button>
+      <output className={cx("min-w-7 px-1 text-center font-medium", NUM)}>{value}</output>
+      <button
+        type="button"
+        aria-label="More"
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className={STEP_BTN}
+      >
+        <PlusIcon {...ICON} className="size-3" />
+      </button>
+    </span>
+  );
+}
+
+export interface ComboOption extends Option {
+  /** A second line: a synonym, a code, a role. Searched too. */
+  hint?: string;
+}
+/** Search and pick one of many. Arrow keys move, Enter chooses, Esc closes; the list says when nothing matches. */
+export function Combobox({
+  options,
+  value,
+  onChange,
+  placeholder,
+  empty,
+  lead,
+  defaultOpen,
+  ...ids
+}: Ids & {
+  options: readonly ComboOption[];
+  value: string | null;
+  onChange: (value: string | null) => void;
+  placeholder?: string;
+  empty: string;
+  lead?: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const listId = useId();
+  const chosen = options.find((o) => o.value === value) ?? null;
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(!!defaultOpen);
+  const [at, setAt] = useState(0);
+  const found = useMemo(
+    () =>
+      options.filter((o) =>
+        `${o.label} ${o.hint ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+    [options, q],
+  );
+  const pick = (v: string) => {
+    onChange(v);
+    setQ("");
+    setOpen(false);
+  };
+  return (
+    <span className="relative block">
+      <Input
+        {...ids}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        lead={lead}
+        placeholder={chosen ? chosen.label : placeholder}
+        value={open ? q : (chosen?.label ?? "")}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setAt(0);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") setAt((a) => Math.min(found.length - 1, a + 1));
+          else if (e.key === "ArrowUp") setAt((a) => Math.max(0, a - 1));
+          else if (e.key === "Enter" && open && found[at]) pick(found[at].value);
+          else if (e.key === "Escape") setOpen(false);
+          else return;
+          e.preventDefault();
+        }}
+      />
+      {open ? (
+        <ul
+          id={listId}
+          role="listbox"
+          className="rounded-card border-tk-line bg-tk-surface shadow-tk-float absolute top-full right-0 left-0 z-30 m-0 mt-1 flex max-h-56 list-none flex-col overflow-y-auto border p-1"
+        >
+          {found.length ? (
+            found.map((o, i) => (
+              <li
+                key={o.value}
+                role="option"
+                aria-selected={o.value === value}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(o.value)}
+                onMouseEnter={() => setAt(i)}
+                className={cx(
+                  "rounded-ctl text-ui flex min-h-7 cursor-pointer items-center gap-2 px-2 py-0.5",
+                  i === at ? "bg-tk-hover text-tk-ink" : "text-tk-ink-2",
+                )}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-tk-ink">{o.label}</span>
+                  {o.hint ? <span className="text-cap text-tk-ink-3">{o.hint}</span> : null}
+                </span>
+                {o.value === value ? (
+                  <CheckIcon {...ICON} className="text-tk-accent size-3.5" />
+                ) : null}
+              </li>
+            ))
+          ) : (
+            <li className="text-ui text-tk-ink-3 px-2 py-2">{empty}</li>
+          )}
+        </ul>
+      ) : null}
+    </span>
+  );
+}
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  /** Why it cannot be chosen now. */
+  disabledReason?: string;
+}
+/** Actions behind a "more" button on a row or header. Verbs only; what is unavailable says why. */
+export function Menu({
+  label,
+  items,
+  onSelect,
+  defaultOpen,
+}: {
+  label: string;
+  items: readonly MenuItem[];
+  onSelect: (id: string) => void;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <Popover
+      label={label}
+      align="end"
+      defaultOpen={defaultOpen}
+      trigger={(p) => (
+        <IconButton label={label} {...p} aria-haspopup="menu">
+          <EllipsisIcon {...ICON} className="size-3.5" />
+        </IconButton>
+      )}
+    >
+      {(close) => (
+        <ul role="menu" aria-label={label} className="m-0 flex list-none flex-col p-0">
+          {items.map((it) => (
+            <li key={it.id} role="none">
+              <button
+                type="button"
+                role="menuitem"
+                aria-disabled={it.disabledReason ? true : undefined}
+                title={it.disabledReason}
+                onClick={() => {
+                  if (it.disabledReason) return;
+                  onSelect(it.id);
+                  close();
+                }}
+                className={cx(
+                  "rounded-ctl text-ui flex min-h-7 w-full items-center gap-2 px-2 text-left",
+                  TOUCH,
+                  FOCUS,
+                  it.disabledReason
+                    ? "text-tk-ink-4 cursor-not-allowed"
+                    : "text-tk-ink hover:bg-tk-hover",
+                )}
+              >
+                {it.icon}
+                <span className="flex flex-col">
+                  {it.label}
+                  {it.disabledReason ? (
+                    <span className="text-cap text-tk-ink-3">{it.disabledReason}</span>
+                  ) : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Popover>
+  );
+}
+
+/** One of several, each with a line of explanation. The whole row is the target. */
+export function RadioGroup<V extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly (Option<V> & { note?: string })[];
+  value: V | null;
+  onChange: (v: V) => void;
+}) {
+  const name = useId();
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-col gap-1">
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className={cx(
+            "rounded-ctl flex cursor-pointer items-start gap-2 border px-2 py-1.5",
+            TOUCH,
+            EASE,
+            o.value === value
+              ? "border-tk-accent-line bg-tk-accent-tint"
+              : "border-tk-line hover:bg-tk-hover",
+          )}
+        >
+          <input
+            type="radio"
+            name={name}
+            checked={o.value === value}
+            onChange={() => onChange(o.value)}
+            className={cx("accent-tk-accent mt-0.5 size-3.5", FOCUS)}
+          />
+          <span className="flex flex-col">
+            <span className="text-ui text-tk-ink font-medium">{o.label}</span>
+            {o.note ? <span className="text-cap text-tk-ink-3">{o.note}</span> : null}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+export type Ternary = "yes" | "no" | "unknown";
+/** Yes, no, or not known: three answers, because "not asked" and "no" are different facts (rule N1). Press again to clear. */
+export function YesNoUnknown({
+  label,
+  value,
+  onChange,
+  words,
+  aside,
+}: {
+  label: string;
+  value: Ternary | null;
+  onChange: (v: Ternary | null) => void;
+  words: Record<Ternary, string>;
+  aside?: ReactNode;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="border-tk-line flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 border-b py-0.5 last:border-b-0"
+    >
+      <span className="text-ui text-tk-ink min-w-0 flex-1">{label}</span>
+      {aside}
+      <span className="rounded-ctl bg-tk-sunk inline-flex gap-0.5 p-0.5">
+        {(["yes", "no", "unknown"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={value === v}
+            onClick={() => onChange(value === v ? null : v)}
+            className={cx(
+              "rounded-mark text-cap h-6 px-2 font-medium",
+              TOUCH,
+              FOCUS,
+              EASE,
+              value === v
+                ? "bg-tk-surface text-tk-ink ring-tk-line shadow-xs ring-1"
+                : "text-tk-ink-2 hover:text-tk-ink",
+            )}
+          >
+            {words[v]}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** A 0 to 10 scale as eleven buttons, with words at the ends. The chosen number is the selected chip look. */
+export function ScaleInput({
+  label,
+  value,
+  onChange,
+  low,
+  high,
+  max = 10,
+}: {
+  label: string;
+  value: number | null;
+  onChange: (n: number | null) => void;
+  low: string;
+  high: string;
+  max?: number;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-0.5">
+        {Array.from({ length: max + 1 }, (_, n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            onClick={() => onChange(value === n ? null : n)}
+            className={cx(
+              "rounded-ctl text-cap h-7 w-7 border font-medium",
+              NUM,
+              TOUCH,
+              FOCUS,
+              EASE,
+              value === n
+                ? "border-tk-accent-line bg-tk-accent-tint text-tk-accent"
+                : "border-tk-line-strong bg-tk-surface text-tk-ink-2 hover:bg-tk-hover",
+            )}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="text-cap text-tk-ink-3 flex justify-between">
+        <span>0 · {low}</span>
+        <span>
+          {max} · {high}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export interface QuickPick {
+  label: string;
+  value: string;
+}
+function Quick({ picks, onPick }: { picks?: readonly QuickPick[]; onPick: (v: string) => void }) {
+  if (!picks?.length) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {picks.map((p) => (
+        <Button key={p.label} size="s" tone="ghost" onClick={() => onPick(p.value)}>
+          {p.label}
+        </Button>
+      ))}
+    </span>
+  );
+}
+/** A date, typed or picked with the system's own picker, with quick picks for the common answers. Value is YYYY-MM-DD. */
+export function DateField({
+  value,
+  onChange,
+  picks,
+  ...ids
+}: Ids & { value: string; onChange: (v: string) => void; picks?: readonly QuickPick[] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <Input
+        {...ids}
+        type="date"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-40"
+      />
+      <Quick picks={picks} onPick={onChange} />
+    </span>
+  );
+}
+/** A clock time, 24-hour. Value is HH:MM. */
+export function TimeField({
+  value,
+  onChange,
+  picks,
+  ...ids
+}: Ids & { value: string; onChange: (v: string) => void; picks?: readonly QuickPick[] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <Input
+        {...ids}
+        type="time"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-28"
+      />
+      <Quick picks={picks} onPick={onChange} />
+    </span>
+  );
+}
+
+export interface Dob {
+  day: string;
+  month: string;
+  year: string;
+  estimated: boolean;
+}
+/** Whole years between a date of birth and today; null until the three boxes make a real past date. */
+export function ageFromDob(d: Dob, today: Date): number | null {
+  const [day, month, year] = [Number(d.day), Number(d.month), Number(d.year)];
+  if (!day || !month || d.year.length !== 4) return null;
+  const born = new Date(year, month - 1, day);
+  if (
+    born.getFullYear() !== year ||
+    born.getMonth() !== month - 1 ||
+    born.getDate() !== day ||
+    born > today
+  )
+    return null;
+  const had =
+    today.getMonth() > born.getMonth() ||
+    (today.getMonth() === born.getMonth() && today.getDate() >= born.getDate());
+  return today.getFullYear() - year - (had ? 0 : 1);
+}
+/** A date of birth as three boxes (people know it; a calendar is slower), the age worked out, and "estimated". */
+export function DateOfBirthField({
+  label,
+  value,
+  onChange,
+  today,
+  words,
+}: {
+  label: string;
+  value: Dob;
+  onChange: (d: Dob) => void;
+  today: Date;
+  words: {
+    day: string;
+    month: string;
+    year: string;
+    estimated: string;
+    age: (years: number) => string;
+  };
+}) {
+  const age = ageFromDob(value, today);
+  const box = (key: "day" | "month" | "year", width: string, max: number) => (
+    <label className="flex flex-col gap-0.5">
+      <span className="text-cap text-tk-ink-3">{words[key]}</span>
+      <Input
+        inputMode="numeric"
+        maxLength={max}
+        value={value[key]}
+        onChange={(e) => onChange({ ...value, [key]: e.target.value.replace(/\D/g, "") })}
+        className={width}
+      />
+    </label>
+  );
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
+      <legend className="text-cap text-tk-ink-2 p-0 pb-1 font-medium">{label}</legend>
+      <div className="flex flex-wrap items-end gap-2">
+        {box("day", "w-12", 2)}
+        {box("month", "w-12", 2)}
+        {box("year", "w-16", 4)}
+        {age != null ? (
+          <output className="text-ui text-tk-ink pb-1 font-medium">{words.age(age)}</output>
+        ) : null}
+      </div>
+      <label className="text-ui text-tk-ink inline-flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={value.estimated}
+          onChange={(e) => onChange({ ...value, estimated: e.target.checked })}
+          className={cx("accent-tk-accent size-3.5", FOCUS)}
+        />
+        {words.estimated}
+      </label>
+    </fieldset>
+  );
+}
+
+/** Nine digits grouped in threes, as a Ugandan mobile number is said aloud. */
+export const groupPhone = (digits: string) =>
+  digits
+    .replace(/\D/g, "")
+    .slice(0, 9)
+    .replace(/(\d{3})(?=\d)/g, "$1 ");
+/** A phone number after a fixed country code: digits only, grouped as typed. */
+export function PhoneField({
+  value,
+  onChange,
+  code = "+256",
+  ...ids
+}: Ids & { value: string; onChange: (digits: string) => void; code?: string }) {
+  return (
+    <Input
+      {...ids}
+      type="tel"
+      inputMode="numeric"
+      autoComplete="tel-national"
+      prefix={code}
+      value={groupPhone(value)}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 9))}
+    />
+  );
+}
+
+/** A short code in one wide-spaced mono field: a booking code or a one-time code. Uppercased; pasted codes work. */
+export function CodeField({
+  value,
+  onChange,
+  length = 6,
+  ...ids
+}: Ids & { value: string; onChange: (code: string) => void; length?: number }) {
+  return (
+    <Input
+      {...ids}
+      autoCapitalize="characters"
+      autoComplete="one-time-code"
+      spellCheck={false}
+      maxLength={length}
+      value={value}
+      onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+      className="font-tk-mono w-32 tracking-widest"
+    />
+  );
+}
+
+/** A free-text note with headings, bold and lists. Gives back HTML; the caller sanitises before storing. */
+export function RichText({
+  label,
+  defaultHtml = "",
+  onChange,
+}: {
+  label: string;
+  defaultHtml?: string;
+  onChange?: (html: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const run = (command: string, arg?: string) => {
+    ref.current?.focus();
+    document.execCommand(command, false, arg);
+    onChange?.(ref.current?.innerHTML ?? "");
+  };
+  const tools: [string, ReactNode, string, string?][] = [
+    ["Heading", <HeadingIcon key="h" {...ICON} className="size-3.5" />, "formatBlock", "h4"],
+    ["Bold", <BoldIcon key="b" {...ICON} className="size-3.5" />, "bold"],
+    ["List", <ListIcon key="l" {...ICON} className="size-3.5" />, "insertUnorderedList"],
+  ];
+  return (
+    <div className="rounded-ctl border-tk-line-strong bg-tk-surface focus-within:border-tk-accent overflow-hidden border">
+      <div
+        role="toolbar"
+        aria-label={`${label} formatting`}
+        className="border-tk-line bg-tk-sunk flex gap-0.5 border-b p-0.5"
+      >
+        {tools.map(([name, icon, command, arg]) => (
+          <IconButton
+            key={name}
+            label={name}
+            size="s"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => run(command, arg)}
+          >
+            {icon}
+          </IconButton>
+        ))}
+      </div>
+      <div
+        ref={ref}
+        role="textbox"
+        aria-multiline
+        aria-label={label}
+        contentEditable
+        suppressContentEditableWarning
+        onInput={() => onChange?.(ref.current?.innerHTML ?? "")}
+        dangerouslySetInnerHTML={{ __html: defaultHtml }}
+        className="text-ui text-tk-ink [&_h4]:text-ui min-h-20 px-2 py-1.5 outline-none [&_h4]:m-0 [&_h4]:font-semibold [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-5"
+      />
+    </div>
+  );
+}
+
+/** Sign or co-sign: who is signing, their PIN, and a button that names the act. The PIN is never shown or kept. */
+export function PinConfirm({
+  who,
+  action,
+  onConfirm,
+  length = 4,
+  pinLabel,
+}: {
+  who: string;
+  action: string;
+  onConfirm: (pin: string) => void;
+  length?: number;
+  pinLabel: string;
+}) {
+  const [pin, setPin] = useState("");
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pin.length === length) {
+          onConfirm(pin);
+          setPin("");
+        }
+      }}
+    >
+      <label className="flex flex-col gap-1">
+        <span className="text-cap text-tk-ink-2 font-medium">
+          {pinLabel} · <span className="text-tk-ink">{who}</span>
+        </span>
+        <Input
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={length}
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+          className="font-tk-mono w-24 tracking-widest"
+        />
+      </label>
+      <Button
+        type="submit"
+        tone="primary"
+        disabledReason={pin.length === length ? undefined : `${pinLabel}: ${length} digits`}
+      >
+        {action}
+      </Button>
+    </form>
+  );
+}
+
+/** Attach a scan or a photo: drop it or browse. Each file is listed by name and size, and can be removed. */
+export function FileDrop({
+  label,
+  hint,
+  files,
+  onFiles,
+  browse,
+}: {
+  label: string;
+  hint?: string;
+  files: readonly { name: string; size: number }[];
+  onFiles: (files: File[]) => void;
+  browse: string;
+}) {
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-col gap-1">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          onFiles([...e.dataTransfer.files]);
+        }}
+        className={cx(
+          "rounded-card flex flex-wrap items-center gap-2 border border-dashed px-3 py-2",
+          over ? "border-tk-accent bg-tk-accent-tint" : "border-tk-line-strong",
+        )}
+      >
+        <UploadIcon {...ICON} className="text-tk-ink-3 size-3.5" />
+        <span className="text-ui text-tk-ink-2 min-w-0 flex-1">
+          {label}
+          {hint ? <span className="text-cap text-tk-ink-3"> · {hint}</span> : null}
+        </span>
+        <input
+          ref={input}
+          type="file"
+          multiple
+          className="sr-only"
+          aria-label={label}
+          onChange={(e) => onFiles([...(e.target.files ?? [])])}
+        />
+        <Button size="s" onClick={() => input.current?.click()}>
+          {browse}
+        </Button>
+      </div>
+      {files.length ? (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {files.map((f) => (
+            <li
+              key={f.name}
+              className="border-tk-line text-ui text-tk-ink flex min-h-7 items-center gap-2 border-b last:border-b-0"
+            >
+              <span className="min-w-0 flex-1">{f.name}</span>
+              <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                {Math.max(1, Math.round(f.size / 1024))} KB
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

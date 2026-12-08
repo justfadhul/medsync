@@ -252,3 +252,29 @@
   --radius-panel: 12px;
   --ease-tk: cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Print (notes, prescriptions, charts): light ground whatever the screen theme, no shadows, and nothing marked
+   data-tk-noprint. A block marked data-tk-keep is not split across pages. */
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  :root:not([data-theme="light"]) {
+    --tk-bg: #ffffff;
+    --tk-surface: #ffffff;
+    --tk-sunk: #f5f6f9;
+    --tk-ink: #1b2540;
+    --tk-ink-2: #4a5574;
+    --tk-ink-3: #66708c;
+    --tk-line: #cdd2de;
+    --tk-act: #1b2540;
+    --tk-on-act: #ffffff;
+    --tk-shadow: none;
+    color-scheme: light;
+  }
+  [data-tk-noprint] {
+    display: none !important;
+  }
+  [data-tk-keep] {
+    break-inside: avoid;
+  }
+}
