@@ -14,6 +14,7 @@ import {
   cx,
   Dialog,
   Field,
+  HEALTH_FILL,
   IC,
   ICON,
   Input,
@@ -131,27 +132,37 @@ export function VitalChips({ pid }: { pid: PatientId }) {
   return (
     <div className="flex flex-col gap-1">
       <ul className="m-0 grid list-none grid-cols-2 gap-1.5 p-0 @2xl:grid-cols-4">
-        {rows.map((r) => (
-          <li
-            key={r.label}
-            className="rounded-ctl border-tk-line flex flex-col gap-0.5 border px-2 py-1.5"
-          >
-            <span className="text-micro text-tk-ink-3">{r.label}</span>
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>{r.value}</span>
-              {r.pts >= 3 ? (
-                <StatusTag tone="critical">{r.dir || "scores 3"}</StatusTag>
-              ) : r.pts > 0 ? (
-                <StatusTag tone="caution">{r.dir || `scores ${r.pts}`}</StatusTag>
-              ) : null}
-            </span>
-            {r.was && was ? (
-              <span className={cx("text-micro text-tk-ink-3", NUM)}>
-                was {r.was} at {was.t}
+        {rows.map((r) => {
+          /* A vital that scores takes its flag's fill, no edge: the tag inside still says it in words. */
+          const tone = r.pts >= 3 ? "critical" : r.pts > 0 ? "caution" : null;
+          const quiet = tone ? undefined : "text-tk-ink-3";
+          return (
+            <li
+              key={r.label}
+              className={cx(
+                "rounded-ctl flex flex-col gap-0.5 px-2 py-1.5",
+                tone ? HEALTH_FILL[tone] : "border-tk-line border",
+              )}
+            >
+              <span className={cx("text-micro", quiet)}>{r.label}</span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className={cx("text-ui font-semibold", !tone && "text-tk-ink", NUM)}>
+                  {r.value}
+                </span>
+                {r.pts >= 3 ? (
+                  <StatusTag tone="critical">{r.dir || "scores 3"}</StatusTag>
+                ) : r.pts > 0 ? (
+                  <StatusTag tone="caution">{r.dir || `scores ${r.pts}`}</StatusTag>
+                ) : null}
               </span>
-            ) : null}
-          </li>
-        ))}
+              {r.was && was ? (
+                <span className={cx("text-micro", quiet, NUM)}>
+                  was {r.was} at {was.t}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
       <span className={cx("text-micro text-tk-ink-3", NUM)}>
         Set taken {v.t} · {v.d}
