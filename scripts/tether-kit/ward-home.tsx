@@ -2,7 +2,7 @@
  * The ward home and the ward round. Home is one list of patients (rows, sheet or cards), one inbox of what
  * needs this doctor, and the bed plan. The round is a list beside one round card.
  */
-import type { Patient, PatientId } from "./ward-data";
+import type { DoctorId, Patient, PatientId } from "./ward-data";
 import type { WardState } from "./ward-store";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -35,10 +35,12 @@ import {
   Meta,
   MorphCard,
   NUM,
+  ONE_LINE,
   PageHeader,
   PatientRow,
   Popover,
   ProgressRing,
+  Select,
   SheetTable,
   Stage,
   Stat,
@@ -144,6 +146,7 @@ export function HomePage() {
   const { s, me, senior, hod, mut, say, go, openChart, ask } = d;
   const [tab, setTab] = useState<Tab>("all");
   const [view, setView] = useState<View>("rows");
+  const [doc, setDoc] = useState<"all" | DoctorId>("all");
   const [filters, setFilters] = useState<string[]>([]);
   const [expanded, setExpanded] = useState<PatientId | null>(null);
   const [cell, setCell] = useState<{ row: string; col: string } | null>(null);
@@ -158,9 +161,13 @@ export function HomePage() {
         : t === "seen"
           ? !!s.round.seen[p.id]
           : !!dischargeOf(s, p.id);
+  /* A patient's doctor is the one who wrote their latest note: read from the notes, never assigned here. */
+  const drOf = (p: Patient): DoctorId | undefined => p.notes[p.notes.length - 1]?.by;
+  const drs = [...new Set(all.map(drOf).filter((x): x is DoctorId => !!x))];
   const shown = all.filter(
     (p) =>
       inTab(p, tab) &&
+      (doc === "all" || drOf(p) === doc) &&
       (!filters.includes("score") || scoreOf(p).score >= 5) &&
       (!filters.includes("calling") || calling(p)) &&
       (!filters.includes("results") || unseenLabs(p).length > 0) &&
@@ -483,7 +490,7 @@ export function HomePage() {
         />
       </StatRow>
 
-      <div className="grid items-start gap-3 @5xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid gap-3 @5xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <StatusTabs
@@ -504,6 +511,19 @@ export function HomePage() {
               }))}
             />
             <span className="ml-auto flex flex-wrap items-center gap-2">
+              <Select
+                className="w-56"
+                aria-label="Whose patients"
+                value={doc}
+                onChange={(e) => setDoc(e.target.value as "all" | DoctorId)}
+              >
+                <option value="all">Every doctor’s patients</option>
+                {drs.map((d) => (
+                  <option key={d} value={d}>
+                    {d === me.id ? "Your patients" : `${shortDr(d)}’s patients`}
+                  </option>
+                ))}
+              </Select>
               <ViewToggle
                 label="View"
                 value={view}
@@ -560,7 +580,7 @@ export function HomePage() {
             </span>
           </div>
 
-          <Card flush>
+          <Card flush className="flex-1">
             <CardHead
               icon={<ListIcon {...ICON} className={ic} />}
               title="Patients"
@@ -651,7 +671,21 @@ export function HomePage() {
                         total={pr.total}
                         label={`Plan: ${pr.done} of ${pr.total} done or running`}
                       />
-                      <AvatarStack names={[NURSES[p.nurse].name]} hue="sky" />
+                      <span className="flex items-center gap-2.5">
+                        {drOf(p) ? (
+                          <span
+                            className={cx(
+                              "text-cap text-tk-ink-2 inline-flex items-center gap-1",
+                              ONE_LINE,
+                            )}
+                            title={`Latest note by ${shortDr(drOf(p)!)}`}
+                          >
+                            <Avatar name={DOCTORS[drOf(p)!].name} size="s" hue="violet" />
+                            {drOf(p) === me.id ? "You" : shortDr(drOf(p)!)}
+                          </span>
+                        ) : null}
+                        <AvatarStack names={[NURSES[p.nurse].name]} hue="sky" />
+                      </span>
                       <span className="flex flex-wrap items-center gap-1">{tags(p)}</span>
                       <span className="ml-auto flex items-center justify-end gap-1 @5xl:justify-self-end">
                         <Button size="s" onClick={() => toRound(p.id)}>
@@ -689,6 +723,14 @@ export function HomePage() {
                     head: "Bed",
                     icon: <IC.bed {...ICON} className={ic} />,
                     cell: (p) => <span className={NUM}>{p.bed}</span>,
+                  },
+                  {
+                    key: "doctor",
+                    head: "Doctor",
+                    icon: <IC.staff {...ICON} className={ic} />,
+                    cell: (p) => (
+                      <span className={ONE_LINE}>{drOf(p) ? shortDr(drOf(p)!) : "None yet"}</span>
+                    ),
                   },
                   {
                     key: "score",
@@ -769,7 +811,7 @@ export function HomePage() {
                     hover
                     icon={<IC.bed {...ICON} className="size-4" />}
                     title={p.name}
-                    sub={`${p.bed} · ${p.who} · Day ${p.day} · ${p.dx}`}
+                    sub={`${p.bed} · ${p.who} · Day ${p.day} · ${drOf(p) ? `${shortDr(drOf(p)!)} · ` : ""}${p.dx}`}
                     steps={daySteps(s, p)}
                     people={[{ name: NURSES[p.nurse].name }]}
                     tags={tags(p)}
