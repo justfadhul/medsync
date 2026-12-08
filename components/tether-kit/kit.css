@@ -17,6 +17,8 @@
   --tk-ink-4: #9aa3b8;
   --tk-act: #1b2540;
   --tk-on-act: #ffffff;
+  --tk-brand: #3a46c0;
+  --tk-on-brand: #ffffff;
   --tk-accent: #3f4fd0;
   --tk-accent-fill: #a5b4fc;
   --tk-accent-tint: #eceffe;
@@ -39,6 +41,8 @@
   --tk-plum-text: #86198f;
   --tk-slate-tint: #eef0f4;
   --tk-slate-text: #4a5574;
+  --tk-cyan-tint: #cffafe;
+  --tk-cyan-text: #155e75;
   --tk-triage-1-tint: #fee2e2;
   --tk-triage-1-text: #b91c1c;
   --tk-triage-1-edge: #dc2626;
@@ -71,6 +75,8 @@
     --tk-ink-4: #5f6a86;
     --tk-act: #e8ecf3;
     --tk-on-act: #0b1120;
+    --tk-brand: #a5b4fc;
+    --tk-on-brand: #0b1120;
     --tk-accent: #b4bffd;
     --tk-accent-fill: #a5b4fc;
     --tk-accent-tint: rgba(165, 180, 252, 0.16);
@@ -93,6 +99,8 @@
     --tk-plum-text: #f0abfc;
     --tk-slate-tint: #1c2539;
     --tk-slate-text: #a9b2c7;
+    --tk-cyan-tint: rgba(6, 182, 212, 0.16);
+    --tk-cyan-text: #67e8f9;
     --tk-triage-1-tint: rgba(220, 38, 38, 0.16);
     --tk-triage-1-text: #fca5a5;
     --tk-triage-1-edge: #ef4444;
@@ -126,6 +134,8 @@
   --tk-ink-4: #5f6a86;
   --tk-act: #e8ecf3;
   --tk-on-act: #0b1120;
+  --tk-brand: #a5b4fc;
+  --tk-on-brand: #0b1120;
   --tk-accent: #b4bffd;
   --tk-accent-fill: #a5b4fc;
   --tk-accent-tint: rgba(165, 180, 252, 0.16);
@@ -148,6 +158,8 @@
   --tk-plum-text: #f0abfc;
   --tk-slate-tint: #1c2539;
   --tk-slate-text: #a9b2c7;
+  --tk-cyan-tint: rgba(6, 182, 212, 0.16);
+  --tk-cyan-text: #67e8f9;
   --tk-triage-1-tint: rgba(220, 38, 38, 0.16);
   --tk-triage-1-text: #fca5a5;
   --tk-triage-1-edge: #ef4444;
@@ -180,6 +192,8 @@
   --color-tk-ink-4: var(--tk-ink-4);
   --color-tk-act: var(--tk-act);
   --color-tk-on-act: var(--tk-on-act);
+  --color-tk-brand: var(--tk-brand);
+  --color-tk-on-brand: var(--tk-on-brand);
   --color-tk-accent: var(--tk-accent);
   --color-tk-accent-fill: var(--tk-accent-fill);
   --color-tk-accent-tint: var(--tk-accent-tint);
@@ -202,6 +216,11 @@
   --color-tk-plum-text: var(--tk-plum-text);
   --color-tk-slate-tint: var(--tk-slate-tint);
   --color-tk-slate-text: var(--tk-slate-text);
+  --color-tk-cyan-tint: var(--tk-cyan-tint);
+  --color-tk-cyan-text: var(--tk-cyan-text);
+  /* The hue of the part of the desk you are in (rule C6). Set by a .tk-place-* class; slate when unset. */
+  --color-tk-place-tint: var(--place-tint, var(--tk-slate-tint));
+  --color-tk-place-text: var(--place-text, var(--tk-slate-text));
   --color-tk-triage-1-tint: var(--tk-triage-1-tint);
   --color-tk-triage-1-text: var(--tk-triage-1-text);
   --color-tk-triage-1-edge: var(--tk-triage-1-edge);
@@ -286,4 +305,26 @@
   [data-tk-keep] {
     break-inside: avoid;
   }
+}
+
+/* Place hues (rule C6): a page or menu group sets one, and the icon tiles inside it take its tint. */
+.tk-place-violet {
+  --place-tint: var(--tk-violet-tint);
+  --place-text: var(--tk-violet-text);
+}
+.tk-place-sky {
+  --place-tint: var(--tk-sky-tint);
+  --place-text: var(--tk-sky-text);
+}
+.tk-place-plum {
+  --place-tint: var(--tk-plum-tint);
+  --place-text: var(--tk-plum-text);
+}
+.tk-place-cyan {
+  --place-tint: var(--tk-cyan-tint);
+  --place-text: var(--tk-cyan-text);
+}
+.tk-place-slate {
+  --place-tint: var(--tk-slate-tint);
+  --place-text: var(--tk-slate-text);
 }

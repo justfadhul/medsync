@@ -13,6 +13,7 @@ import { PersonChip } from "./data";
 import { Select, Switch } from "./form";
 import { Combobox } from "./inputs";
 import { Avatar } from "./surface";
+import { HUE_DOT, HUE_FILL } from "./tag";
 
 /* Dense work surfaces: the parts a busy list is made of. A row says many small things at once, so every small
    thing has one fixed shape: an icon and a count, a ring and a fraction, a dot and a word. */
@@ -71,7 +72,7 @@ export function ProgressRing({
       )}
     >
       {full ? (
-        <span className="bg-tk-act text-tk-on-act inline-flex size-3.5 items-center justify-center rounded-full">
+        <span className="bg-tk-brand text-tk-on-brand inline-flex size-3.5 items-center justify-center rounded-full">
           <CheckIcon {...ICON} className="size-2.5" strokeWidth={3} />
         </span>
       ) : (
@@ -104,18 +105,8 @@ export function ProgressRing({
   );
 }
 
-const DOT: Record<Hue, string> = {
-  violet: "bg-tk-violet-text",
-  sky: "bg-tk-sky-text",
-  plum: "bg-tk-plum-text",
-  slate: "bg-tk-slate-text",
-};
-const SQUARE: Record<Hue, string> = {
-  violet: "bg-tk-violet-tint text-tk-violet-text",
-  sky: "bg-tk-sky-tint text-tk-sky-text",
-  plum: "bg-tk-plum-tint text-tk-plum-text",
-  slate: "bg-tk-slate-tint text-tk-slate-text",
-};
+const DOT = HUE_DOT;
+const SQUARE = HUE_FILL;
 
 /** A step in a pipeline as a dot and a word, for a cell or a dense row. Cool hues only; the word carries the meaning. */
 export function Stage({ hue = "slate", children }: { hue?: Hue; children: ReactNode }) {
@@ -560,12 +551,7 @@ export function AccessList({
   );
 }
 
-const PILL: Record<Hue, string> = {
-  violet: "bg-tk-violet-tint text-tk-violet-text",
-  sky: "bg-tk-sky-tint text-tk-sky-text",
-  plum: "bg-tk-plum-tint text-tk-plum-text",
-  slate: "bg-tk-slate-tint text-tk-slate-text",
-};
+const PILL = HUE_FILL;
 /** A value you can change, drawn as the tag it is: the word in a cool tint with a chevron. A real select underneath. */
 export function PillSelect({
   label,
@@ -805,7 +791,7 @@ export function MorphCard({
                         "inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border",
                         EASE,
                         s.done
-                          ? "border-tk-act bg-tk-act text-tk-on-act"
+                          ? "border-tk-brand bg-tk-brand text-tk-on-brand"
                           : "border-tk-ink-3 bg-tk-surface",
                       )}
                     >
@@ -1120,7 +1106,7 @@ export function Outcome({
     <div role="status" className="flex flex-col items-center gap-3 py-2 text-center">
       <span
         className={cx(
-          "bg-tk-act text-tk-on-act inline-flex size-10 items-center justify-center rounded-full",
+          "bg-tk-brand text-tk-on-brand inline-flex size-10 items-center justify-center rounded-full",
           ARRIVE,
         )}
       >

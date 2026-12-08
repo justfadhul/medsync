@@ -1,9 +1,11 @@
 "use client";
 
+import type { Hue } from "./tag";
 import type { ReactNode } from "react";
 
 import { ARRIVE, cx, EASE, FOCUS, LABEL, NUM, ONE_LINE } from "./core";
 import { Avatar } from "./surface";
+import { HUE_EDGE, HUE_FILL } from "./tag";
 
 /** Minutes since midnight to "7:30". */
 export const clockOf = (min: number) =>
@@ -13,7 +15,7 @@ export type SlotLook = "booked" | "now" | "done" | "missed" | "risk";
 /* Cool looks only: a slot is work, so it never takes a health colour (rule C1). Each look also has its word in the legend. */
 const SLOT: Record<SlotLook, string> = {
   booked: "border-tk-line-strong bg-tk-surface text-tk-ink",
-  now: "border-tk-act bg-tk-act text-tk-on-act",
+  now: "border-2 border-tk-brand bg-tk-surface text-tk-ink",
   done: "border-transparent bg-tk-sunk text-tk-ink-2",
   missed: "border-dashed border-tk-ink-3 bg-tk-surface text-tk-ink-3 line-through",
   risk: "border-tk-accent-line bg-tk-accent-tint text-tk-accent",
@@ -26,11 +28,15 @@ export interface Slot {
   end: number;
   title: string;
   look: SlotLook;
+  /** The kind of work, as a place hue (rule C6). A booked slot wears it, a slot happening now wears it inside the lilac edge; done, missed and risk keep their look. */
+  hue?: Hue;
 }
 export interface ScheduleRow {
   id: string;
   name: string;
   sub?: string;
+  /** The avatar's hue: the person's role, named in the caller's legend. */
+  hue?: Hue;
   /** With it the row holds this message and no slots: "Off sick; clinic moved to room 3". */
   notice?: string;
 }
@@ -45,6 +51,8 @@ export interface ScheduleGridProps {
   slots: readonly Slot[];
   /** The legend: each look in the caller's words. */
   looks: Record<SlotLook, string>;
+  /** A second legend for slot hues: each kind of work in the caller's words. */
+  kinds?: readonly { hue: Hue; label: string }[];
   /** The open slot and its detail card, anchored under it. */
   active?: string | null;
   onSlot: (id: string | null) => void;
@@ -67,6 +75,7 @@ export function ScheduleGrid({
   rows,
   slots,
   looks,
+  kinds,
   active,
   onSlot,
   detail,
@@ -97,6 +106,15 @@ export function ScheduleGrid({
           {looks[k]}
         </li>
       ))}
+      {kinds?.map((k) => (
+        <li
+          key={k.hue}
+          className={cx("text-cap text-tk-ink-3 inline-flex items-center gap-1.5", ONE_LINE)}
+        >
+          <span className={cx("rounded-mark size-2.5 border", HUE_FILL[k.hue], HUE_EDGE[k.hue])} />
+          {k.label}
+        </li>
+      ))}
     </ul>
   );
   const button = (s: Slot, cls: string, style?: { left: string; width: string }) => (
@@ -111,7 +129,11 @@ export function ScheduleGrid({
         "rounded-ctl flex flex-col justify-center overflow-hidden border px-2 text-left",
         FOCUS,
         EASE,
-        SLOT[s.look],
+        s.hue && s.look === "booked"
+          ? cx(HUE_FILL[s.hue], HUE_EDGE[s.hue])
+          : s.hue && s.look === "now"
+            ? cx(HUE_FILL[s.hue], "border-tk-brand border-2")
+            : SLOT[s.look],
         s.id === active && "ring-tk-accent ring-2",
         cls,
       )}
@@ -174,7 +196,7 @@ export function ScheduleGrid({
               <span
                 style={{ left: pct(now!) }}
                 className={cx(
-                  "rounded-mark bg-tk-act font-tk-mono text-micro text-tk-on-act absolute top-1 z-10 -translate-x-1/2 px-1 font-medium",
+                  "rounded-mark bg-tk-brand font-tk-mono text-micro text-tk-on-brand absolute top-1 z-10 -translate-x-1/2 px-1 font-medium",
                   NUM,
                 )}
               >
@@ -204,7 +226,7 @@ export function ScheduleGrid({
             return (
               <div key={r.id} className="col-span-2 grid grid-cols-subgrid">
                 <div className="border-tk-line flex h-14 items-center gap-2.5 border-r border-b px-3">
-                  <Avatar name={r.name} />
+                  <Avatar name={r.name} hue={r.hue} />
                   <span className="flex min-w-0 flex-col">
                     <span
                       className={cx(
@@ -308,7 +330,7 @@ export function ScheduleGrid({
             className="border-tk-line flex flex-col gap-1.5 border-b px-3 py-2 last:border-b-0"
           >
             <span className="flex items-center gap-2">
-              <Avatar name={r.name} size="s" />
+              <Avatar name={r.name} size="s" hue={r.hue} />
               <span className="text-ui text-tk-ink font-medium">{r.name}</span>
               {r.sub ? (
                 <span className={cx("font-tk-mono text-micro text-tk-ink-3", NUM)}>{r.sub}</span>

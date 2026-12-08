@@ -1,12 +1,13 @@
 "use client";
 
+import type { Hue } from "./tag";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon, XIcon } from "lucide-react";
 
 import { IconButton } from "./button";
 import { cx, EASE, FOCUS, ICON, LABEL, NUM } from "./core";
-import { Count } from "./tag";
+import { Count, HUE_FILL } from "./tag";
 
 /** A surface: white, a hairline edge, no shadow. Shadows are for things that float (rule E1). */
 export function Card({
@@ -47,7 +48,11 @@ export function CardHead({
 }) {
   return (
     <header className="border-tk-line flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1">
-      {icon ? <span className="text-tk-ink-3">{icon}</span> : null}
+      {icon ? (
+        <span className="rounded-ctl bg-tk-place-tint text-tk-place-text inline-flex size-6 shrink-0 items-center justify-center">
+          {icon}
+        </span>
+      ) : null}
       <h3 className="text-ui text-tk-ink m-0 font-semibold">{title}</h3>
       {count != null ? <Count>{count}</Count> : null}
       {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
@@ -123,14 +128,19 @@ export function Tabs<V extends string>({
   );
 }
 
-const AVATAR_HUES = [
-  "bg-tk-violet-tint text-tk-violet-text",
-  "bg-tk-sky-tint text-tk-sky-text",
-  "bg-tk-plum-tint text-tk-plum-text",
-  "bg-tk-slate-tint text-tk-slate-text",
-];
-/** Initials in a cool tint chosen from the name, so the same person is the same colour everywhere. */
-export function Avatar({ name, size = "m" }: { name: string; size?: "s" | "m" | "l" }) {
+/**
+ * Initials in a cool tint. Colour means role and only role (rule C6): pass `hue` (nurses sky, doctors violet) and
+ * say the roles in words nearby. Without it the avatar is slate, so a colour never comes from a name alone.
+ */
+export function Avatar({
+  name,
+  size = "m",
+  hue,
+}: {
+  name: string;
+  size?: "s" | "m" | "l";
+  hue?: Hue;
+}) {
   const words = name
     .replace(/[^\p{L}\s-]/gu, "")
     .split(/\s+/)
@@ -138,15 +148,13 @@ export function Avatar({ name, size = "m" }: { name: string; size?: "s" | "m" | 
   const initials = (
     (words[0]?.[0] ?? "") + (words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "")
   ).toUpperCase();
-  let sum = 0;
-  for (const ch of name) sum += ch.charCodeAt(0);
   return (
     <span
       aria-hidden
       className={cx(
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
         size === "s" ? "text-micro size-5" : size === "m" ? "text-micro size-6" : "text-ui size-9",
-        AVATAR_HUES[sum % AVATAR_HUES.length],
+        HUE_FILL[hue ?? "slate"],
       )}
     >
       {initials}

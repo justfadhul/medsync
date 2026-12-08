@@ -90,6 +90,7 @@ describe("C9: contrast in the light theme", () => {
       for (const bg of ["surface", "sunk", "bg"])
         expect(ratio(ink, bg), `${ink} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     expect(ratio("on-act", "act")).toBeGreaterThanOrEqual(7);
+    expect(ratio("on-brand", "brand"), "C5 filled button").toBeGreaterThanOrEqual(7);
   });
   it("every tinted tag reads at 4.5:1", () => {
     for (const t of [
@@ -100,6 +101,7 @@ describe("C9: contrast in the light theme", () => {
       "violet",
       "sky",
       "plum",
+      "cyan",
       "slate",
       "triage-1",
       "triage-2",

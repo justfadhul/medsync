@@ -14,7 +14,7 @@ export type ButtonTone = "primary" | "secondary" | "ghost" | "link" | "emergency
 export type ButtonSize = "s" | "m" | "l";
 
 const TONE: Record<ButtonTone, string> = {
-  primary: "bg-tk-act text-tk-on-act border border-tk-act hover:opacity-90",
+  primary: "bg-tk-brand text-tk-on-brand border border-tk-brand hover:opacity-90",
   secondary: "bg-tk-surface text-tk-ink border border-tk-line-strong hover:bg-tk-hover",
   ghost: "text-tk-ink-2 border border-transparent hover:bg-tk-hover hover:text-tk-ink",
   link: "text-tk-accent border border-transparent underline underline-offset-2 hover:no-underline",

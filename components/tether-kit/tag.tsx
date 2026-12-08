@@ -18,8 +18,8 @@ export type WorkState = "todo" | "doing" | "live" | "done";
 const WORK: Record<WorkState, string> = {
   todo: "border border-tk-line-strong text-tk-ink-2",
   doing: "bg-tk-accent-tint text-tk-accent",
-  live: "bg-tk-act text-tk-on-act",
-  done: "bg-tk-sunk text-tk-ink-3",
+  live: "border border-tk-accent-line bg-tk-surface text-tk-accent",
+  done: "bg-tk-slate-tint text-tk-slate-text",
 };
 export function Tag({
   state = "todo",
@@ -32,20 +32,49 @@ export function Tag({
 }) {
   return (
     <span className={cx(BASE, WORK[state])}>
-      {icon}
+      {icon ??
+        (state === "live" ? (
+          <span aria-hidden className="bg-tk-accent size-1.5 shrink-0 rounded-full" />
+        ) : null)}
       {children}
     </span>
   );
 }
 
-/** A category or place: a cool tint and a word. Four hues; none is red, amber or green. */
-export type Hue = "violet" | "sky" | "plum" | "slate";
-const HUE: Record<Hue, string> = {
+/** A category or place: a cool tint and a word. Five hues; none is red, amber or green (rule C6). */
+export type Hue = "violet" | "sky" | "plum" | "cyan" | "slate";
+/** A hue as a tint with its text colour: for tags, tiles, avatars and slots. */
+export const HUE_FILL: Record<Hue, string> = {
   violet: "bg-tk-violet-tint text-tk-violet-text",
   sky: "bg-tk-sky-tint text-tk-sky-text",
   plum: "bg-tk-plum-tint text-tk-plum-text",
+  cyan: "bg-tk-cyan-tint text-tk-cyan-text",
   slate: "bg-tk-slate-tint text-tk-slate-text",
 };
+/** A hue as a solid dot or edge colour. */
+export const HUE_DOT: Record<Hue, string> = {
+  violet: "bg-tk-violet-text",
+  sky: "bg-tk-sky-text",
+  plum: "bg-tk-plum-text",
+  cyan: "bg-tk-cyan-text",
+  slate: "bg-tk-slate-text",
+};
+export const HUE_EDGE: Record<Hue, string> = {
+  violet: "border-tk-violet-text",
+  sky: "border-tk-sky-text",
+  plum: "border-tk-plum-text",
+  cyan: "border-tk-cyan-text",
+  slate: "border-tk-slate-text",
+};
+/** The class that sets a region's place hue; icon tiles inside it take that tint. */
+export const PLACE: Record<Hue, string> = {
+  violet: "tk-place-violet",
+  sky: "tk-place-sky",
+  plum: "tk-place-plum",
+  cyan: "tk-place-cyan",
+  slate: "tk-place-slate",
+};
+const HUE = HUE_FILL;
 export function Label({
   hue = "slate",
   icon,

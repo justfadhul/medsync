@@ -1,4 +1,5 @@
 import type { Health } from "./health";
+import type { Hue } from "./tag";
 import type { ReactNode } from "react";
 
 import { cx, LABEL, NUM } from "./core";
@@ -17,13 +18,22 @@ export function PersonChip({ name, role }: { name: string; role?: string }) {
   );
 }
 /** Several people in little room: the first few faces, then how many more. Every name is read out. */
-export function AvatarStack({ names, max = 3 }: { names: readonly string[]; max?: number }) {
+export function AvatarStack({
+  names,
+  max = 3,
+  hue,
+}: {
+  names: readonly string[];
+  max?: number;
+  /** One hue for the whole group, when they share a role (rule C6). */
+  hue?: Hue;
+}) {
   return (
     <span className="inline-flex items-center" title={names.join(", ")}>
       <span className="sr-only">{names.join(", ")}</span>
       {names.slice(0, max).map((n) => (
         <span key={n} className="ring-tk-surface -ml-1 rounded-full ring-2 first:ml-0">
-          <Avatar name={n} size="s" />
+          <Avatar name={n} size="s" hue={hue} />
         </span>
       ))}
       {names.length > max ? (

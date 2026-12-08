@@ -12,7 +12,7 @@ import type {
   SwapRequest,
 } from "./ward-data";
 import type { WardState } from "./ward-store";
-import type { ScheduleRow, Slot, SlotLook, WorkState } from "@/components/tether-kit";
+import type { Hue, ScheduleRow, Slot, SlotLook, WorkState } from "@/components/tether-kit";
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 
@@ -62,6 +62,7 @@ import {
   toMin,
   WARD,
 } from "./ward-data";
+import { pageIcon } from "./ward-place";
 import { onCall, shortDr, teamLead, useDesk } from "./ward-store";
 
 const ic = "size-3.5";
@@ -76,6 +77,21 @@ const shiftDay = (x: { day: number; shift: "R" | "OC" }) =>
 /* ─── Schedule ──────────────────────────────────────────────────────────────────────────────────────── */
 
 const HOURS = 6;
+/** The kind of work as a place hue, said in words in the legend (rule C6): never a health state. */
+const KIND_HUE: Record<Item["kind"], Hue> = {
+  round: "violet",
+  oncall: "plum",
+  event: "sky",
+  handover: "cyan",
+  clinic: "slate",
+};
+const WORK_KINDS: { hue: Hue; label: string }[] = [
+  { hue: "violet", label: "Ward round" },
+  { hue: "plum", label: "On call" },
+  { hue: "sky", label: "Teaching and meetings" },
+  { hue: "cyan", label: "Handover" },
+  { hue: "slate", label: "Clinic" },
+];
 const LOOKS: Record<SlotLook, string> = {
   booked: "Later today",
   now: "Happening now",
@@ -192,6 +208,7 @@ function layRow(row: string, items: Item[]): Slot[] {
         end: y,
         title: it.title,
         look: lookOf(x, y),
+        hue: KIND_HUE[it.kind],
       });
       taken.push([x, y]);
     });
@@ -213,6 +230,7 @@ export function SchedulePage() {
           id: d.id,
           name: d.id === me.id ? `${shortDr(d.id)} (you)` : shortDr(d.id),
           sub: GRADE_LABEL[d.grade],
+          hue: "violet" as const,
           notice:
             d.week[0] === "Off"
               ? "Off today."
@@ -220,7 +238,12 @@ export function SchedulePage() {
                 ? "On leave today."
                 : undefined,
         }))
-      : places.map((p) => ({ id: p, name: p, sub: p === WARD.name ? WARD.department : undefined }));
+      : places.map((p) => ({
+          id: p,
+          name: p,
+          sub: p === WARD.name ? WARD.department : undefined,
+          hue: "slate" as const,
+        }));
   const slots: Slot[] =
     by === "clinicians"
       ? docs.flatMap((d) =>
@@ -248,6 +271,7 @@ export function SchedulePage() {
   return (
     <>
       <PageHeader
+        icon={pageIcon("schedule", "m")}
         title="Schedule"
         context={`${NOW.label} · today by ${by === "clinicians" ? "clinician" : "place"}`}
       >
@@ -305,6 +329,7 @@ export function SchedulePage() {
           rows={rows}
           slots={slots}
           looks={LOOKS}
+          kinds={WORK_KINDS}
           active={active}
           onSlot={setActive}
           summary={{
@@ -819,7 +844,7 @@ export function RotaPage() {
       key={d.id}
       className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
     >
-      <Avatar name={d.name} size="s" />
+      <Avatar name={d.name} size="s" hue="violet" />
       <span className="flex min-w-40 flex-1 flex-col">
         <span className="text-ui text-tk-ink font-medium">
           {d.name}
@@ -843,7 +868,11 @@ export function RotaPage() {
 
   return (
     <>
-      <PageHeader title="Rota" context={`Doctors · ${NOW.rotaWeekLabel}`}>
+      <PageHeader
+        icon={pageIcon("rota", "m")}
+        title="Rota"
+        context={`Doctors · ${NOW.rotaWeekLabel}`}
+      >
         <Button onClick={() => setLeave(true)}>Ask for leave</Button>
         <Button
           tone="primary"
@@ -1249,7 +1278,11 @@ export function CalendarPage() {
 
   return (
     <>
-      <PageHeader title="Calendar" context={`${WARD.department} · department calendar`} />
+      <PageHeader
+        icon={pageIcon("calendar", "m")}
+        title="Calendar"
+        context={`${WARD.department} · department calendar`}
+      />
       <StatRow>
         <Stat label="This week" value={week.length} />
         <Stat label="You’re going" value={week.filter((e) => going(e) && !e.wardItem).length} />

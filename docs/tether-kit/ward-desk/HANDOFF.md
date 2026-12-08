@@ -130,6 +130,14 @@ swaps, leave and load, Calendar, and the patient chart with Overview, Plan, Obse
 Notes and Access, the order flow and the six-step daily review. Plan progress matches the original desk
 exactly (33, 33, 17, 33, 40, 50 per cent for p1–p6); keep it that way.
 
+### Colour (rules C5, C6)
+
+The filled button, schedule "now" and finished ticks are brand lilac. Each part of the desk has a place hue in
+`ward-place.tsx` (`PAGE_HUE`, `pageIcon`): Ward and round violet, Inbox sky, Leaving plum, Team cyan. `ward.tsx`
+wraps the page body in `PLACE[hue]`, so card-head icons follow; a chart takes the hue of the page it came from.
+Avatars: nurses sky, doctors violet, patients and places slate. Schedule slots take the hue of their kind
+(`KIND_HUE` in `ward-team.tsx`) with a legend. A new page needs an entry in both maps.
+
 ## 7. What is left, in order
 
 Do these top to bottom. Each has a "done when".
@@ -150,8 +158,8 @@ off before they finished their own checks).
 
 **B. Consistency.**
 
-1. `ward-inbox.tsx`, `ward-rx.tsx` and `ward-chart.tsx` pages have no `PageHeader`; the others do. Give every
-   page the same header (title, one line of context, the page's one primary action on the right).
+1. Done for every page but the chart: `ward.tsx` gives Calls, Results, Jobs, Consults and Prescribing a
+   `PageHeader` (the `bare` map). Each page header carries its coloured icon from `ward-place.tsx`.
 2. One wording for the same thing everywhere: "Day n", "Seen HH:MM", "To see", "Coming now".
 3. The schedule's top note row ("Ward round led by ...") wraps awkwardly; give it room or move it to the card head.
 4. A schedule slot title longer than its slot is cut at the slot's edge; the full title is in the detail card.

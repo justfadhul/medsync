@@ -6,17 +6,6 @@
 import type { DoctorId, PatientId, UserKey } from "./ward-data";
 import type { Ask, ChartTab, Desk, Page, WardState } from "./ward-store";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeftRightIcon,
-  CalendarClockIcon,
-  CalendarDaysIcon,
-  ClipboardCheckIcon,
-  LayoutDashboardIcon,
-  LogOutIcon,
-  MessagesSquareIcon,
-  PhoneCallIcon,
-  RouteIcon,
-} from "lucide-react";
 
 import {
   AppShell,
@@ -25,11 +14,11 @@ import {
   Button,
   CommandPalette,
   cx,
-  IC,
-  ICON,
   Label,
   Notice,
   NUM,
+  PageHeader,
+  PLACE,
   Popover,
   Segments,
   Select,
@@ -51,6 +40,7 @@ import {
   SeenDialog,
 } from "./ward-inbox";
 import { DischargeDialog, DischargePage, HandoverPage } from "./ward-leave";
+import { PAGE_HUE, pageIcon } from "./ward-place";
 import { PrescribeDialog, RxPage } from "./ward-rx";
 import {
   callFrom,
@@ -71,7 +61,6 @@ import {
 } from "./ward-store";
 import { CalendarPage, RotaPage, SchedulePage } from "./ward-team";
 
-const ic = "size-3.5";
 type Theme = "auto" | "light" | "dark";
 
 export function WardSite() {
@@ -289,12 +278,21 @@ export function WardSite() {
     }
   };
   const close = () => setDlg(null);
-  const nav = (id: Page, icon: React.ReactNode, n?: number) => ({
+  const nav = (id: Exclude<Page, "chart">, n?: number) => ({
     id,
     label: PAGE_TITLE[id],
-    icon,
+    icon: pageIcon(id),
     count: n,
   });
+  const here: Exclude<Page, "chart"> = page !== "chart" ? page : back === "chart" ? "home" : back;
+  /* Pages with no title of their own get one here, so every page opens on its coloured icon. */
+  const bare: Partial<Record<Page, string>> = {
+    calls: `${WARD.name} · calls from the nurses`,
+    results: `${WARD.name} · results and tests`,
+    jobs: `${WARD.name} · jobs from the round`,
+    consults: `${WARD.name} · asked of your team and by it`,
+    rx: `${WARD.name} · charts and countersigns`,
+  };
 
   return (
     <DeskContext.Provider value={desk}>
@@ -325,66 +323,48 @@ export function WardSite() {
               footer={{
                 name: me.name,
                 role: `${GRADE_LABEL[me.grade]} · ${WARD.name}`,
-                avatar: <Avatar name={me.name} size="s" />,
+                avatar: <Avatar name={me.name} size="s" hue="violet" />,
                 status: <Tag state="live">{me.week[0] === "OC" ? "On call" : "On the ward"}</Tag>,
               }}
               current={page === "chart" ? back : page}
               onGo={(id) => go(id as Page)}
               groups={[
                 {
+                  hue: PAGE_HUE.home,
                   items: [
-                    nav(
-                      "home",
-                      <LayoutDashboardIcon {...ICON} className={ic} />,
-                      s.patients.length,
-                    ),
-                    nav(
-                      "round",
-                      <RouteIcon {...ICON} className={ic} />,
-                      count(s.patients.filter((p) => !s.round.seen[p.id]).length),
-                    ),
-                    nav("schedule", <CalendarClockIcon {...ICON} className={ic} />),
+                    nav("home", s.patients.length),
+                    nav("round", count(s.patients.filter((p) => !s.round.seen[p.id]).length)),
                   ],
                 },
                 {
                   title: "Inbox",
+                  hue: PAGE_HUE.calls,
                   items: [
-                    nav("calls", <PhoneCallIcon {...ICON} className={ic} />, count(mine)),
-                    nav("results", <IC.result {...ICON} className={ic} />, count(unseen)),
-                    nav(
-                      "jobs",
-                      <ClipboardCheckIcon {...ICON} className={ic} />,
-                      count(s.jobs.filter((j) => j.who === me.id && !j.done).length),
-                    ),
+                    nav("calls", count(mine)),
+                    nav("results", count(unseen)),
+                    nav("jobs", count(s.jobs.filter((j) => j.who === me.id && !j.done).length)),
                     nav(
                       "consults",
-                      <MessagesSquareIcon {...ICON} className={ic} />,
                       count(s.consults.filter((r) => r.dir === "in" && r.state === "New").length),
                     ),
-                    nav(
-                      "rx",
-                      <IC.medicine {...ICON} className={ic} />,
-                      count(s.rxWaiting.filter((r) => !r.countersigned).length),
-                    ),
+                    nav("rx", count(s.rxWaiting.filter((r) => !r.countersigned).length)),
                   ],
                 },
                 {
                   title: "Leaving",
+                  hue: PAGE_HUE.discharge,
                   items: [
                     nav(
                       "discharge",
-                      <LogOutIcon {...ICON} className={ic} />,
                       count(s.discharges.filter((d) => d.state === "waiting").length),
                     ),
-                    nav("handover", <ArrowLeftRightIcon {...ICON} className={ic} />),
+                    nav("handover"),
                   ],
                 },
                 {
                   title: "Team",
-                  items: [
-                    nav("rota", <IC.staff {...ICON} className={ic} />, count(rotaNeedsMe(s, me))),
-                    nav("calendar", <CalendarDaysIcon {...ICON} className={ic} />),
-                  ],
+                  hue: PAGE_HUE.rota,
+                  items: [nav("schedule"), nav("rota", count(rotaNeedsMe(s, me))), nav("calendar")],
                 },
               ]}
             />
@@ -485,7 +465,14 @@ export function WardSite() {
             </>
           }
         >
-          <div className="@container flex flex-col gap-3">
+          <div className={cx("@container flex flex-col gap-3", PLACE[PAGE_HUE[here]])}>
+            {bare[page] ? (
+              <PageHeader
+                icon={pageIcon(page as Exclude<Page, "chart">, "m")}
+                title={PAGE_TITLE[page]}
+                context={bare[page]}
+              />
+            ) : null}
             {body()}
             <Notice>{WARD.footer}. Medicine names carry no dose: nothing here suggests one.</Notice>
           </div>

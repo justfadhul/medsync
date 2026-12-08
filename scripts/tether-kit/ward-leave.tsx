@@ -53,6 +53,7 @@ import {
   WARD,
 } from "./ward-data";
 import { Block, PatientSummary, PlanByProblem, Score } from "./ward-parts";
+import { pageIcon } from "./ward-place";
 import {
   dischargeOf,
   draftNote,
@@ -182,7 +183,11 @@ export function DischargePage() {
 
   return (
     <>
-      <PageHeader title="Discharge" context={`${WARD.name} · ${NOW.label}`} />
+      <PageHeader
+        icon={pageIcon("discharge", "m")}
+        title="Discharge"
+        context={`${WARD.name} · ${NOW.label}`}
+      />
       <StatRow>
         <Stat label="Going home" value={started.length} />
         <Stat label="Waiting for a senior" value={n("waiting")} />
@@ -855,6 +860,7 @@ export function HandoverPage() {
   return (
     <>
       <PageHeader
+        icon={pageIcon("handover", "m")}
         title="Handover to on call"
         context={`${WARD.name} · ${NOW.label} · handover at ${HANDOVER.time}`}
       />

@@ -68,6 +68,7 @@ import {
   WARD_PLAN,
 } from "./ward-data";
 import { Block, PatientSummary, PlanByProblem, Score } from "./ward-parts";
+import { pageIcon } from "./ward-place";
 import {
   callFrom,
   dischargeOf,
@@ -425,6 +426,7 @@ export function HomePage() {
   return (
     <>
       <PageHeader
+        icon={pageIcon("home", "m")}
         title={WARD.name}
         context={`${NOW.label} · ${GRADE_LABEL[me.grade]} · patients sickest first`}
       >
@@ -653,7 +655,7 @@ export function HomePage() {
                         total={pr.total}
                         label={`Plan: ${pr.done} of ${pr.total} done or running`}
                       />
-                      <AvatarStack names={[NURSES[p.nurse].name]} />
+                      <AvatarStack names={[NURSES[p.nurse].name]} hue="sky" />
                       <span className="flex flex-wrap items-center gap-1">{tags(p)}</span>
                       <span className="ml-auto flex items-center justify-end gap-1 @5xl:justify-self-end">
                         <Button size="s" onClick={() => toRound(p.id)}>
@@ -997,7 +999,7 @@ export function HomePage() {
             <ul className="divide-tk-line m-0 list-none divide-y p-0">
               {onDuty.map((x) => (
                 <li key={x.id} className="flex items-center gap-2 px-3 py-2">
-                  <Avatar name={x.name} size="s" />
+                  <Avatar name={x.name} size="s" hue="violet" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-ui text-tk-ink font-medium">
                       {x.name}
@@ -1061,6 +1063,7 @@ function StaffStack() {
       id: `n-${n}`,
       name: NURSES[n].name,
       role: NURSES[n].role,
+      hue: "sky" as const,
       words: "On shift",
       live: true,
     })),
@@ -1070,6 +1073,7 @@ function StaffStack() {
         id: x.id,
         name: x.id === me.id ? `${x.name} (you)` : x.name,
         role: `${x.role} · Ext ${x.ext}`,
+        hue: "violet" as const,
         words: x.week[0] === "OC" ? "On call tonight" : "Ward round",
         live: x.week[0] === "R",
       })),
@@ -1087,7 +1091,7 @@ function StaffStack() {
         <span className="flex gap-0.5">
           {staff.slice(0, 5).map((p) => (
             <span key={p.id} className="ring-tk-surface inline-flex rounded-full ring-2">
-              <Avatar name={p.name} size="s" />
+              <Avatar name={p.name} size="s" hue={p.hue} />
             </span>
           ))}
         </span>
@@ -1122,7 +1126,7 @@ function StaffStack() {
                   open && "animate-tk-in motion-reduce:animate-none",
                 )}
               >
-                <Avatar name={p.name} size="s" />
+                <Avatar name={p.name} size="s" hue={p.hue} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-ui text-tk-ink font-medium">{p.name}</span>
                   <span className={cx("text-cap text-tk-ink-3", NUM)}>{p.role}</span>
@@ -1193,6 +1197,7 @@ export function RoundPage() {
   return (
     <>
       <PageHeader
+        icon={pageIcon("round", "m")}
         title="Ward round"
         context={`Led by ${DOCTORS[s.round.by].name} · from ${s.round.started}`}
       >
@@ -1228,7 +1233,7 @@ export function RoundPage() {
                       sel === x.id && "bg-tk-accent-tint",
                     )}
                   >
-                    <Avatar name={x.name} size="s" />
+                    <Avatar name={x.name} size="s" hue="slate" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-ui text-tk-ink font-medium">{x.name}</span>
                       <span className="text-cap text-tk-ink-3">
@@ -1254,7 +1259,7 @@ export function RoundPage() {
 
         <Card flush>
           <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2.5">
-            <Avatar name={p.name} />
+            <Avatar name={p.name} hue="slate" />
             <span className="flex min-w-48 flex-1 flex-col">
               <span className="text-title text-tk-ink font-semibold">{p.name}</span>
               <span className="text-cap text-tk-ink-2">

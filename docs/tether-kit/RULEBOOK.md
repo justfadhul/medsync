@@ -37,10 +37,14 @@ put **a lot of true information in a small space without it turning to noise**. 
   the CSO and is labelled as one.
 - **C4 · One accent, three jobs.** Jacaranda lilac marks what is selected, what has focus, and links. It is never
   a status and never a decoration.
-- **C5 · One filled button.** The filled button is ink (`primary`). There is one per region. The accent is not a
-  button colour.
-- **C6 · Cool hues for kinds, not states.** `Label` has four tints (violet, sky, plum, slate) for categories such
-  as a clinic or a role. None is near red, amber or green, and a hue never goes on a button, link or count.
+- **C5 · One filled button, in brand lilac. (tested)** The filled button (`primary`) is the deep lilac `brand`
+  with white words (at least 7:1). There is one per region. The same lilac marks "now" on a schedule and a finished
+  step's tick; nothing else is filled with it. Ink fills are kept for toasts and tooltips.
+- **C6 · Cool hues for place and kind, not states.** Five tints (violet, sky, plum, cyan, slate), none near red,
+  amber or green. They go on: a side-menu group's icons and its page's title and card-head icons (wrap the page in
+  `PLACE[hue]`; `bg-tk-place-tint`/`text-tk-place-text` pick it up), a `Label`, an avatar by role (said in words
+  nearby; with no role it is slate), and a schedule slot by kind of work (with a `kinds` legend). A hue never goes
+  on a button, link, count, or anything about the patient's health.
 - **C7 · Red buttons are emergencies.** `emergency` is for calling help. Delete and discard are ink buttons whose
   words say what will happen.
 - **C8 · No hex in a part. (tested)** Colours come from `kit.css` tokens through `tk-*` utilities. Light and dark
@@ -101,12 +105,14 @@ put **a lot of true information in a small space without it turning to noise**. 
 
 - **T1 · A tag is named for what it means. (tested)** `Tag` takes a `state`, not a colour:
 
-  | state   | means                                | look        |
-  | ------- | ------------------------------------ | ----------- |
-  | `todo`  | not started, waiting                 | outline     |
-  | `doing` | in progress, or needs someone to act | accent tint |
-  | `live`  | happening right now, with a person   | solid ink   |
-  | `done`  | finished, closed, cancelled          | grey fill   |
+  | state   | means                                | look                   |
+  | ------- | ------------------------------------ | ---------------------- |
+  | `todo`  | not started, waiting                 | outline                |
+  | `doing` | in progress, or needs someone to act | accent tint            |
+  | `live`  | happening right now, with a person   | accent outline and dot |
+  | `done`  | finished, closed, cancelled          | quiet slate tint       |
+
+  No tag is solid: the only solid shapes on a page are its main button and the patient's scores.
 
 - **T2 · Four kinds of tag, never mixed.** `Tag` for work, `Label` for a category, `StatusTag` for the patient's
   state, `TriageTag` for a triage level. A workflow word never goes in a `StatusTag`.

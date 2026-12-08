@@ -1,5 +1,6 @@
 "use client";
 
+import type { Hue } from "./tag";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -14,7 +15,7 @@ import {
 
 import { Kbd } from "./button";
 import { cx, EASE, FOCUS, ICON, LABEL, NUM, ONE_LINE, TOUCH } from "./core";
-import { Count } from "./tag";
+import { Count, PLACE } from "./tag";
 
 /**
  * A workspace: navigation at the side, a bar across the top, the page in the rest. The nav moves above on a phone.
@@ -90,7 +91,8 @@ export function SideNav({
   /** A small square before the title: a letter or a logo. */
   mark?: ReactNode;
   sub?: ReactNode;
-  groups: readonly { title?: string; items: readonly NavItem[] }[];
+  /** A group may carry a place hue: its icons sit in tiles of that tint (rule C6). */
+  groups: readonly { title?: string; hue?: Hue; items: readonly NavItem[] }[];
   current: string;
   onGo: (id: string) => void;
   collapsed?: boolean;
@@ -108,7 +110,7 @@ export function SideNav({
     <nav aria-label={label} className="flex h-full flex-col">
       <div className={cx("flex items-center gap-2 p-2", rail && "@3xl:flex-col @3xl:pt-3")}>
         {mark ? (
-          <span className="rounded-ctl bg-tk-act text-tk-on-act text-ui inline-flex size-8 shrink-0 items-center justify-center font-semibold">
+          <span className="rounded-ctl bg-tk-brand text-tk-on-brand text-ui inline-flex size-8 shrink-0 items-center justify-center font-semibold">
             {mark}
           </span>
         ) : null}
@@ -197,6 +199,7 @@ export function SideNav({
               key={g.title ?? i}
               className={cx(
                 "flex flex-col gap-0.5 px-2",
+                g.hue && PLACE[g.hue],
                 rail && "@3xl:items-center @3xl:gap-1",
                 rail && i > 0 && "@3xl:border-tk-line @3xl:border-t @3xl:pt-3",
               )}
@@ -223,7 +226,12 @@ export function SideNav({
                       : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
                   )}
                 >
-                  <span className="inline-flex size-4 shrink-0 items-center justify-center">
+                  <span
+                    className={cx(
+                      "inline-flex shrink-0 items-center justify-center",
+                      g.hue ? "rounded-ctl bg-tk-place-tint text-tk-place-text size-6" : "size-4",
+                    )}
+                  >
                     {it.icon}
                   </span>
                   <span className={cx("min-w-0 flex-1", rail && "@3xl:sr-only")}>{it.label}</span>
@@ -277,15 +285,23 @@ export function PageHeader({
   title,
   context,
   crumbs,
+  icon,
   children,
 }: {
   title: string;
   context?: ReactNode;
   crumbs?: ReactNode;
+  /** The page's icon, in a tile of the place hue around it (rule C6). */
+  icon?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <header className="flex flex-wrap items-end gap-x-3 gap-y-2 pb-3">
+      {icon ? (
+        <span className="rounded-card bg-tk-place-tint text-tk-place-text hidden size-10 shrink-0 items-center justify-center self-center sm:inline-flex">
+          {icon}
+        </span>
+      ) : null}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {crumbs}
         <h1 className="text-head text-tk-ink m-0 font-semibold">{title}</h1>
