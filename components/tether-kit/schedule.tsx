@@ -126,7 +126,9 @@ export function ScheduleGrid({
           .map((w) => w.charAt(0).toUpperCase())
           .join("")}
       </span>
-      <span className={cx("text-cap font-medium", style && "hidden @[4.5rem]:block")}>
+      <span
+        className={cx("text-cap font-medium", style && "hidden @[4.5rem]:block", style && ONE_LINE)}
+      >
         {s.title}
       </span>
       <span
