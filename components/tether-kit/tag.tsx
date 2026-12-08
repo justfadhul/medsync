@@ -1,93 +1,139 @@
-import type { LucideIcon } from "lucide-react";
-import type { ComponentProps } from "react";
-import { CheckIcon, ClockIcon, InfoIcon, SirenIcon, TriangleAlertIcon } from "lucide-react";
+import type { Health, TriageLevel } from "./health";
+import type { ReactNode } from "react";
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-import { FORCED_EDGE, ICON, ONE_LINE } from "./core";
+import { cx, ICON, NUM, ONE_LINE } from "./core";
+import { HEALTH_FILL, TRIAGE_FILL } from "./health";
 
-/**
- * Tags (inventory row 2). `Tag` labels a thing: a place, a count, a category. It never carries health.
- * `StatusTag` is the only part that carries clinical state, and it always shows an icon and a word, so state
- * is never colour alone. Red, amber and green exist in the kit only here, in `tone="danger"` buttons and in
- * the danger dialog.
- */
-
-// Minimum heights, so a long word wraps inside the pill instead of running out of its column: a tag never cuts
-// a word, least of all a health word. Type in rem follows the reader's text size. The transparent edge shows
-// in forced-colours mode.
-const TAG_SIZE = cn(
-  "inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-semibold leading-[1.2]",
-  // A badge stays one line: its words must be short.
+const BASE = cx(
+  "inline-flex h-5 max-w-full items-center gap-1 rounded-mark px-1.5 text-cap font-medium",
   ONE_LINE,
-  "in-data-[density=desk]:min-h-6 in-data-[density=desk]:px-2.5 in-data-[density=desk]:py-0.5 in-data-[density=desk]:text-xs",
-  "[&_svg]:size-3.5 [&_svg]:shrink-0 in-data-[density=desk]:[&_svg]:size-3",
-  FORCED_EDGE,
 );
 
-export type TagTone = "plain" | "accent" | "navy" | "outline";
-export type Area = "readings" | "medicines" | "visits" | "team" | "me";
-
-const TAG_TONE: Record<TagTone, string> = {
-  plain: "bg-pw-surface-3 text-pw-ink-2",
-  accent: "bg-pw-accent-tint text-pw-accent-text",
-  navy: "bg-pw-band text-pw-on-band",
-  outline: "border-pw-line-strong bg-transparent text-pw-ink",
+/**
+ * Where a piece of work stands (rule T1). Named by meaning, never by look:
+ * `todo` not started · `doing` in progress or needs someone · `live` happening right now · `done` finished or closed.
+ */
+export type WorkState = "todo" | "doing" | "live" | "done";
+const WORK: Record<WorkState, string> = {
+  todo: "border border-tk-line-strong text-tk-ink-2",
+  doing: "bg-tk-accent-tint text-tk-accent",
+  live: "bg-tk-act text-tk-on-act",
+  done: "bg-tk-sunk text-tk-ink-3",
 };
-
-const AREA_DOT: Record<Area, string> = {
-  readings: "bg-pw-area-readings",
-  medicines: "bg-pw-area-medicines",
-  visits: "bg-pw-area-visits",
-  team: "bg-pw-area-team",
-  me: "bg-pw-area-me",
-};
-
-/** A label. `area` adds the place dot: a dot only, never a fill behind the word. */
 export function Tag({
-  tone = "plain",
-  area,
-  className,
+  state = "todo",
+  icon,
   children,
-  ...rest
-}: ComponentProps<"span"> & { tone?: TagTone; area?: Area }) {
+}: {
+  state?: WorkState;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <span {...rest} className={cn(TAG_SIZE, TAG_TONE[tone], className)}>
-      {area ? (
-        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", AREA_DOT[area])} />
-      ) : null}
+    <span className={cx(BASE, WORK[state])}>
+      {icon}
       {children}
     </span>
   );
 }
 
-export type StatusTone = "stable" | "caution" | "critical" | "pending" | "info";
+/** A category or place: a cool tint and a word. Four hues; none is red, amber or green. */
+export type Hue = "violet" | "sky" | "plum" | "slate";
+const HUE: Record<Hue, string> = {
+  violet: "bg-tk-violet-tint text-tk-violet-text",
+  sky: "bg-tk-sky-tint text-tk-sky-text",
+  plum: "bg-tk-plum-tint text-tk-plum-text",
+  slate: "bg-tk-slate-tint text-tk-slate-text",
+};
+export function Label({
+  hue = "slate",
+  icon,
+  children,
+}: {
+  hue?: Hue;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <span className={cx(BASE, HUE[hue])}>
+      {icon}
+      {children}
+    </span>
+  );
+}
 
-const STATUS: Record<StatusTone, { cls: string; icon: LucideIcon }> = {
-  stable: { cls: "bg-pw-stable-tint text-pw-stable-text", icon: CheckIcon },
-  caution: { cls: "bg-pw-caution-tint text-pw-caution-text", icon: TriangleAlertIcon },
-  critical: { cls: "bg-pw-critical-tint text-pw-critical-text", icon: SirenIcon },
-  pending: { cls: "bg-pw-pending-tint text-pw-pending-text", icon: ClockIcon },
-  info: { cls: "bg-pw-info-tint text-pw-info-text", icon: InfoIcon },
+const HEALTH_ICON = {
+  ok: CircleCheckIcon,
+  caution: TriangleAlertIcon,
+  critical: CircleAlertIcon,
+  info: InfoIcon,
 };
 
-/**
- * Clinical or workflow state, always icon and word. `stable`, `caution` and `critical` are CSO-owned and mean
- * health ("In your range", "Above your target", "Danger"). Waiting, offline and loading are `pending` (grey).
- */
-export function StatusTag({
-  tone,
-  children,
-  className,
-}: {
-  tone: StatusTone;
-  /** The word. Required: a status is never colour alone. */
-  children: string;
-  className?: string;
-}) {
-  const { cls, icon: Icon } = STATUS[tone];
+/** The patient's state. Always an icon and a word; the colour is the third signal, never the only one. */
+export function StatusTag({ tone, children }: { tone: Health; children: ReactNode }) {
+  const I = HEALTH_ICON[tone];
   return (
-    <span className={cn(TAG_SIZE, cls, className)}>
-      <Icon {...ICON} strokeWidth={2.2} />
+    <span className={cx(BASE, HEALTH_FILL[tone])}>
+      <I {...ICON} className="size-3 shrink-0" />
+      {children}
+    </span>
+  );
+}
+
+/**
+ * A score in a square chip, with its name beside or above it. The caller gives the tone from the scoring engine's
+ * own band; with no tone the chip is plain. `label` is read out with the number.
+ */
+export function ScoreChip({
+  value,
+  tone,
+  label,
+  size = "m",
+}: {
+  value: number | string | null;
+  tone?: Health;
+  label: string;
+  size?: "m" | "l";
+}) {
+  return (
+    <span
+      aria-label={`${label} ${value ?? "not scored"}`}
+      className={cx(
+        "rounded-mark inline-flex shrink-0 items-center justify-center font-semibold",
+        NUM,
+        size === "l" ? "text-body h-7 min-w-7 px-1.5" : "text-cap h-5 min-w-5 px-1",
+        tone
+          ? HEALTH_FILL[tone]
+          : value == null
+            ? "border-tk-line-strong text-tk-ink-3 border border-dashed"
+            : "bg-tk-sunk text-tk-ink",
+      )}
+    >
+      {value ?? "–"}
+    </span>
+  );
+}
+
+/** A triage level: the CSO's chip, with the level and its colour word written out. */
+export function TriageTag({ level, children }: { level: TriageLevel | null; children: ReactNode }) {
+  return (
+    <span
+      className={cx(
+        BASE,
+        "border",
+        level ? TRIAGE_FILL[level] : "border-tk-line-strong text-tk-ink-3 border-dashed",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A count beside a label: tabs, headers, filters. Never a status. */
+export function Count({ children }: { children: ReactNode }) {
+  return (
+    <span className={cx("rounded-mark bg-tk-sunk text-micro text-tk-ink-2 px-1 font-medium", NUM)}>
       {children}
     </span>
   );

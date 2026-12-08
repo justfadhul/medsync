@@ -1,57 +1,304 @@
-import type { ComponentProps } from "react";
+"use client";
 
-import { cn } from "@/lib/utils";
-import { FORCED_EDGE } from "./core";
+import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
+import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon, XIcon } from "lucide-react";
 
-/**
- * Surfaces (Set 1, Set 1.1). `Card` is the white object on the grey ground: 22 px corners and 20 px padding for
- * patients, 18 px and 16 px at the desk. `flat` drops the shadow for a card inside a card. `Band` is the navy
- * header band: tickets, the health card, a patient's header at the desk. It re-points the colour tokens inside it,
- * so buttons, tags and focus rings take their on-band forms. For a card the person presses, use `CardLink`
- * or `CardButton` (card-action.tsx).
- */
-export const CARD_SURFACE = cn(
-  "bg-pw-surface text-pw-ink rounded-pw-card min-w-0 p-5",
-  "in-data-[density=desk]:rounded-[18px] in-data-[density=desk]:p-4",
-);
+import { IconButton } from "./button";
+import { cx, EASE, FOCUS, ICON, LABEL, NUM } from "./core";
+import { Count } from "./tag";
 
-export function Card({ flat, className, ...rest }: ComponentProps<"section"> & { flat?: boolean }) {
+/** A surface: white, a hairline edge, no shadow. Shadows are for things that float (rule E1). */
+export function Card({
+  children,
+  className,
+  flush,
+}: {
+  children: ReactNode;
+  className?: string;
+  flush?: boolean;
+}) {
   return (
     <section
-      {...rest}
-      className={cn(
-        CARD_SURFACE,
-        FORCED_EDGE,
-        flat ? "border-pw-line" : "shadow-pw-card",
+      className={cx(
+        "rounded-card border-tk-line bg-tk-surface min-w-0 border",
+        !flush && "p-3",
         className,
       )}
-    />
+    >
+      {children}
+    </section>
+  );
+}
+
+/** The header row of a card or panel: icon, title, a count, then actions pushed right. */
+export function CardHead({
+  icon,
+  title,
+  count,
+  aside,
+  children,
+}: {
+  icon?: ReactNode;
+  title: string;
+  count?: number | string;
+  aside?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="border-tk-line flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1">
+      {icon ? <span className="text-tk-ink-3">{icon}</span> : null}
+      <h3 className="text-ui text-tk-ink m-0 font-semibold">{title}</h3>
+      {count != null ? <Count>{count}</Count> : null}
+      {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
+      {children ? (
+        <span className="ml-auto flex flex-wrap items-center gap-1">{children}</span>
+      ) : null}
+    </header>
+  );
+}
+
+/** A record's fields as rows: icon, label, value. The label column is fixed so values line up down the card. */
+export interface Prop {
+  icon?: ReactNode;
+  label: string;
+  value: ReactNode;
+}
+export function Props({ items, className }: { items: readonly Prop[]; className?: string }) {
+  return (
+    <dl
+      className={cx("text-ui m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1", className)}
+    >
+      {items.map((p) => (
+        <div key={p.label} className="col-span-2 grid grid-cols-subgrid items-baseline">
+          <dt className="text-tk-ink-3 flex items-center gap-1.5">
+            {p.icon}
+            {p.label}
+          </dt>
+          <dd className="text-tk-ink m-0 min-w-0">{p.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Tabs<V extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  label: string;
+  tabs: readonly { value: V; label: string; count?: number }[];
+  value: V;
+  onChange: (v: V) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="border-tk-line flex gap-3 overflow-x-auto border-b px-3"
+    >
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="tab"
+          aria-selected={t.value === value}
+          onClick={() => onChange(t.value)}
+          className={cx(
+            "text-ui -mb-px inline-flex h-8 shrink-0 items-center gap-1.5 border-b-2 font-medium",
+            FOCUS,
+            EASE,
+            t.value === value
+              ? "border-tk-accent text-tk-ink"
+              : "text-tk-ink-3 hover:text-tk-ink border-transparent",
+          )}
+        >
+          {t.label}
+          {t.count != null ? <Count>{t.count}</Count> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const AVATAR_HUES = [
+  "bg-tk-violet-tint text-tk-violet-text",
+  "bg-tk-sky-tint text-tk-sky-text",
+  "bg-tk-plum-tint text-tk-plum-text",
+  "bg-tk-slate-tint text-tk-slate-text",
+];
+/** Initials in a cool tint chosen from the name, so the same person is the same colour everywhere. */
+export function Avatar({ name, size = "m" }: { name: string; size?: "s" | "m" | "l" }) {
+  const words = name
+    .replace(/[^\p{L}\s-]/gu, "")
+    .split(/\s+/)
+    .filter(Boolean);
+  const initials = (
+    (words[0]?.[0] ?? "") + (words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "")
+  ).toUpperCase();
+  let sum = 0;
+  for (const ch of name) sum += ch.charCodeAt(0);
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        size === "s" ? "text-micro size-5" : size === "m" ? "text-micro size-6" : "text-ui size-9",
+        AVATAR_HUES[sum % AVATAR_HUES.length],
+      )}
+    >
+      {initials}
+    </span>
+  );
+}
+
+/** Nothing to show, said plainly, with the one next step when there is one. */
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="rounded-card border-tk-line-strong flex flex-col items-start gap-1 border border-dashed p-3">
+      <p className="text-ui text-tk-ink m-0 font-medium">{title}</p>
+      {body ? <p className="text-cap text-tk-ink-3 m-0">{body}</p> : null}
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
   );
 }
 
 /**
- * Inside a band the tokens point at their on-band forms: text, edges, quiet fills, the main button and the focus
- * ring. Every part inside, now and in later sets, adapts without a class of its own.
+ * An operational figure. The change is an arrow, a number and a word in ink: never green or red, because a count
+ * of visits is not a patient's health (rule C1). Clinical readings use VitalTile.
  */
-const ON_BAND = cn(
-  "[--pw-ink:var(--pw-on-band)] [--pw-ink-2:var(--pw-on-band-2)] [--pw-ink-3:var(--pw-on-band-2)]",
-  "[--pw-act:var(--pw-on-band)] [--pw-on-act:var(--pw-band)]",
-  "[--pw-surface:transparent] [--pw-surface-3:var(--pw-band-glass)] [--pw-line-strong:var(--pw-on-band-2)]",
-  "[--pw-accent-text:var(--pw-on-band-accent)] [--pw-focus:var(--pw-on-band-accent)]",
-);
-
-export function Band({ className, ...rest }: ComponentProps<"section">) {
+export function Stat({
+  label,
+  value,
+  unit,
+  change,
+  note,
+}: {
+  label: string;
+  value: ReactNode;
+  unit?: string;
+  change?: { dir: "up" | "down" | "flat"; text: string };
+  note?: string;
+}) {
+  const Arrow =
+    change?.dir === "up"
+      ? ArrowUpRightIcon
+      : change?.dir === "down"
+        ? ArrowDownRightIcon
+        : ArrowRightIcon;
   return (
-    <section
-      {...rest}
-      data-surface="band"
-      className={cn(
-        "bg-pw-band text-pw-on-band rounded-pw-cascade min-w-0 p-5",
-        "in-data-[density=desk]:rounded-[18px] in-data-[density=desk]:px-5 in-data-[density=desk]:py-4",
-        ON_BAND,
-        FORCED_EDGE,
-        className,
-      )}
-    />
+    <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
+      <span className={LABEL}>{label}</span>
+      <span className="flex flex-wrap items-baseline gap-x-1.5">
+        <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{value}</span>
+        {unit ? <span className="text-cap text-tk-ink-3">{unit}</span> : null}
+        {change ? (
+          <span
+            className={cx(
+              "text-cap text-tk-ink-2 inline-flex items-center gap-0.5 font-medium",
+              NUM,
+            )}
+          >
+            <Arrow {...ICON} className="size-3" />
+            {change.text}
+          </span>
+        ) : null}
+      </span>
+      {note ? <span className="text-cap text-tk-ink-3">{note}</span> : null}
+    </div>
+  );
+}
+
+/** A row of figures split by hairlines, as one card. */
+export function StatRow({ children }: { children: ReactNode }) {
+  return (
+    <Card
+      flush
+      className="divide-tk-line grid grid-cols-2 @2xl:auto-cols-fr @2xl:grid-flow-col @2xl:grid-cols-none @2xl:divide-x"
+    >
+      {children}
+    </Card>
+  );
+}
+
+export interface DialogProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  /** Wide for sections side by side; medium for a short form. */
+  size?: "medium" | "wide";
+  /** The actions, right-aligned: the one primary last. */
+  actions?: ReactNode;
+  children: ReactNode;
+  /** Draws the panel in the page, not as a pop-up: for documentation and screenshots. */
+  inline?: boolean;
+}
+
+/** A centred landscape dialog on the native `<dialog>`: focus is trapped and Esc closes it. Nothing slides from an edge. */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  size = "medium",
+  actions,
+  children,
+  inline,
+}: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d || inline) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open, inline]);
+  const panel = (
+    <div className="flex max-h-[85dvh] flex-col">
+      <header className="border-tk-line flex items-start gap-3 border-b px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-title text-tk-ink m-0 font-semibold">{title}</h2>
+          {description ? <p className="text-ui text-tk-ink-3 m-0">{description}</p> : null}
+        </div>
+        <IconButton label="Close" onClick={onClose}>
+          <XIcon {...ICON} className="size-3.5" />
+        </IconButton>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{children}</div>
+      {actions ? (
+        <footer className="border-tk-line bg-tk-sunk flex flex-wrap justify-end gap-2 border-t px-4 py-2">
+          {actions}
+        </footer>
+      ) : null}
+    </div>
+  );
+  const shell = cx(
+    "w-full rounded-panel border border-tk-line bg-tk-surface p-0 text-tk-ink shadow-tk-float",
+    size === "wide" ? "max-w-4xl" : "max-w-xl",
+  );
+  if (inline)
+    return (
+      <div role="group" aria-label={title} className={cx(shell, "overflow-hidden")}>
+        {panel}
+      </div>
+    );
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      className={cx(shell, "backdrop:bg-tk-scrim m-auto overflow-hidden")}
+    >
+      {open ? panel : null}
+    </dialog>
   );
 }

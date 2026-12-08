@@ -1,0 +1,254 @@
+/*
+ * Tether Kit (staff) tokens. One file: the colour variables for light and dark, and the Tailwind theme that turns
+ * them into utilities. Rules: docs/tether-kit/RULEBOOK.md. Ink and accent come from the Jacaranda palette
+ * (docs/tether-kit/palettes/jacaranda.json); the triage values are CSO-owned and copied unchanged from it.
+ * Prototype only: the product's own tokens (MedSync Chroma) are untouched.
+ */
+:root {
+  --tk-bg: #fbfbfc;
+  --tk-surface: #ffffff;
+  --tk-sunk: #f5f6f9;
+  --tk-hover: #eff1f5;
+  --tk-line: #e4e7ee;
+  --tk-line-strong: #cdd2de;
+  --tk-ink: #1b2540;
+  --tk-ink-2: #4a5574;
+  --tk-ink-3: #66708c;
+  --tk-ink-4: #9aa3b8;
+  --tk-act: #1b2540;
+  --tk-on-act: #ffffff;
+  --tk-accent: #3f4fd0;
+  --tk-accent-fill: #a5b4fc;
+  --tk-accent-tint: #eceffe;
+  --tk-accent-line: #c7d2fe;
+  --tk-ok-tint: #dcfce7;
+  --tk-ok-text: #15803d;
+  --tk-caution-tint: #fef3c7;
+  --tk-caution-text: #92400e;
+  --tk-critical-tint: #fee2e2;
+  --tk-critical-text: #b91c1c;
+  --tk-emergency: #dc2626;
+  --tk-on-emergency: #ffffff;
+  --tk-info-tint: #e0f2fe;
+  --tk-info-text: #075985;
+  --tk-violet-tint: #ede9fe;
+  --tk-violet-text: #5b21b6;
+  --tk-sky-tint: #e0f2fe;
+  --tk-sky-text: #075985;
+  --tk-plum-tint: #fae8ff;
+  --tk-plum-text: #86198f;
+  --tk-slate-tint: #eef0f4;
+  --tk-slate-text: #4a5574;
+  --tk-triage-1-tint: #fee2e2;
+  --tk-triage-1-text: #b91c1c;
+  --tk-triage-1-edge: #dc2626;
+  --tk-triage-2-tint: #ffedd5;
+  --tk-triage-2-text: #7c2d12;
+  --tk-triage-2-edge: #f97316;
+  --tk-triage-3-tint: #fef9c3;
+  --tk-triage-3-text: #713f12;
+  --tk-triage-3-edge: #eab308;
+  --tk-triage-4-tint: #dcfce7;
+  --tk-triage-4-text: #15803d;
+  --tk-triage-4-edge: #22c55e;
+  --tk-triage-5-tint: #e0f2fe;
+  --tk-triage-5-text: #0c4a6e;
+  --tk-triage-5-edge: #0ea5e9;
+  --tk-scrim: rgba(27, 37, 64, 0.32);
+  --tk-shadow: 0 1px 2px rgba(27, 37, 64, 0.06), 0 12px 32px -12px rgba(27, 37, 64, 0.28);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --tk-bg: #0b1120;
+    --tk-surface: #121a2c;
+    --tk-sunk: #0f1626;
+    --tk-hover: #1c2539;
+    --tk-line: #232d45;
+    --tk-line-strong: #3a4563;
+    --tk-ink: #e8ecf3;
+    --tk-ink-2: #a9b2c7;
+    --tk-ink-3: #8f99b3;
+    --tk-ink-4: #5f6a86;
+    --tk-act: #e8ecf3;
+    --tk-on-act: #0b1120;
+    --tk-accent: #b4bffd;
+    --tk-accent-fill: #a5b4fc;
+    --tk-accent-tint: rgba(165, 180, 252, 0.16);
+    --tk-accent-line: rgba(165, 180, 252, 0.4);
+    --tk-ok-tint: rgba(34, 197, 94, 0.16);
+    --tk-ok-text: #4ade80;
+    --tk-caution-tint: rgba(245, 158, 11, 0.18);
+    --tk-caution-text: #fbbf24;
+    --tk-critical-tint: rgba(220, 38, 38, 0.16);
+    --tk-critical-text: #fca5a5;
+    --tk-emergency: #dc2626;
+    --tk-on-emergency: #ffffff;
+    --tk-info-tint: rgba(14, 165, 233, 0.16);
+    --tk-info-text: #7dd3fc;
+    --tk-violet-tint: rgba(139, 92, 246, 0.2);
+    --tk-violet-text: #c4b5fd;
+    --tk-sky-tint: rgba(14, 165, 233, 0.16);
+    --tk-sky-text: #7dd3fc;
+    --tk-plum-tint: rgba(192, 38, 211, 0.18);
+    --tk-plum-text: #f0abfc;
+    --tk-slate-tint: #1c2539;
+    --tk-slate-text: #a9b2c7;
+    --tk-triage-1-tint: rgba(220, 38, 38, 0.16);
+    --tk-triage-1-text: #fca5a5;
+    --tk-triage-1-edge: #ef4444;
+    --tk-triage-2-tint: rgba(67, 20, 7, 0.6);
+    --tk-triage-2-text: #fed7aa;
+    --tk-triage-2-edge: #f97316;
+    --tk-triage-3-tint: rgba(66, 32, 6, 0.5);
+    --tk-triage-3-text: #fef08a;
+    --tk-triage-3-edge: #eab308;
+    --tk-triage-4-tint: rgba(34, 197, 94, 0.16);
+    --tk-triage-4-text: #4ade80;
+    --tk-triage-4-edge: #22c55e;
+    --tk-triage-5-tint: rgba(8, 47, 73, 0.6);
+    --tk-triage-5-text: #bae6fd;
+    --tk-triage-5-edge: #0ea5e9;
+    --tk-scrim: rgba(0, 0, 0, 0.5);
+    --tk-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --tk-bg: #0b1120;
+  --tk-surface: #121a2c;
+  --tk-sunk: #0f1626;
+  --tk-hover: #1c2539;
+  --tk-line: #232d45;
+  --tk-line-strong: #3a4563;
+  --tk-ink: #e8ecf3;
+  --tk-ink-2: #a9b2c7;
+  --tk-ink-3: #8f99b3;
+  --tk-ink-4: #5f6a86;
+  --tk-act: #e8ecf3;
+  --tk-on-act: #0b1120;
+  --tk-accent: #b4bffd;
+  --tk-accent-fill: #a5b4fc;
+  --tk-accent-tint: rgba(165, 180, 252, 0.16);
+  --tk-accent-line: rgba(165, 180, 252, 0.4);
+  --tk-ok-tint: rgba(34, 197, 94, 0.16);
+  --tk-ok-text: #4ade80;
+  --tk-caution-tint: rgba(245, 158, 11, 0.18);
+  --tk-caution-text: #fbbf24;
+  --tk-critical-tint: rgba(220, 38, 38, 0.16);
+  --tk-critical-text: #fca5a5;
+  --tk-emergency: #dc2626;
+  --tk-on-emergency: #ffffff;
+  --tk-info-tint: rgba(14, 165, 233, 0.16);
+  --tk-info-text: #7dd3fc;
+  --tk-violet-tint: rgba(139, 92, 246, 0.2);
+  --tk-violet-text: #c4b5fd;
+  --tk-sky-tint: rgba(14, 165, 233, 0.16);
+  --tk-sky-text: #7dd3fc;
+  --tk-plum-tint: rgba(192, 38, 211, 0.18);
+  --tk-plum-text: #f0abfc;
+  --tk-slate-tint: #1c2539;
+  --tk-slate-text: #a9b2c7;
+  --tk-triage-1-tint: rgba(220, 38, 38, 0.16);
+  --tk-triage-1-text: #fca5a5;
+  --tk-triage-1-edge: #ef4444;
+  --tk-triage-2-tint: rgba(67, 20, 7, 0.6);
+  --tk-triage-2-text: #fed7aa;
+  --tk-triage-2-edge: #f97316;
+  --tk-triage-3-tint: rgba(66, 32, 6, 0.5);
+  --tk-triage-3-text: #fef08a;
+  --tk-triage-3-edge: #eab308;
+  --tk-triage-4-tint: rgba(34, 197, 94, 0.16);
+  --tk-triage-4-text: #4ade80;
+  --tk-triage-4-edge: #22c55e;
+  --tk-triage-5-tint: rgba(8, 47, 73, 0.6);
+  --tk-triage-5-text: #bae6fd;
+  --tk-triage-5-edge: #0ea5e9;
+  --tk-scrim: rgba(0, 0, 0, 0.5);
+  --tk-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+@theme inline {
+  --color-tk-bg: var(--tk-bg);
+  --color-tk-surface: var(--tk-surface);
+  --color-tk-sunk: var(--tk-sunk);
+  --color-tk-hover: var(--tk-hover);
+  --color-tk-line: var(--tk-line);
+  --color-tk-line-strong: var(--tk-line-strong);
+  --color-tk-ink: var(--tk-ink);
+  --color-tk-ink-2: var(--tk-ink-2);
+  --color-tk-ink-3: var(--tk-ink-3);
+  --color-tk-ink-4: var(--tk-ink-4);
+  --color-tk-act: var(--tk-act);
+  --color-tk-on-act: var(--tk-on-act);
+  --color-tk-accent: var(--tk-accent);
+  --color-tk-accent-fill: var(--tk-accent-fill);
+  --color-tk-accent-tint: var(--tk-accent-tint);
+  --color-tk-accent-line: var(--tk-accent-line);
+  --color-tk-ok-tint: var(--tk-ok-tint);
+  --color-tk-ok-text: var(--tk-ok-text);
+  --color-tk-caution-tint: var(--tk-caution-tint);
+  --color-tk-caution-text: var(--tk-caution-text);
+  --color-tk-critical-tint: var(--tk-critical-tint);
+  --color-tk-critical-text: var(--tk-critical-text);
+  --color-tk-emergency: var(--tk-emergency);
+  --color-tk-on-emergency: var(--tk-on-emergency);
+  --color-tk-info-tint: var(--tk-info-tint);
+  --color-tk-info-text: var(--tk-info-text);
+  --color-tk-violet-tint: var(--tk-violet-tint);
+  --color-tk-violet-text: var(--tk-violet-text);
+  --color-tk-sky-tint: var(--tk-sky-tint);
+  --color-tk-sky-text: var(--tk-sky-text);
+  --color-tk-plum-tint: var(--tk-plum-tint);
+  --color-tk-plum-text: var(--tk-plum-text);
+  --color-tk-slate-tint: var(--tk-slate-tint);
+  --color-tk-slate-text: var(--tk-slate-text);
+  --color-tk-triage-1-tint: var(--tk-triage-1-tint);
+  --color-tk-triage-1-text: var(--tk-triage-1-text);
+  --color-tk-triage-1-edge: var(--tk-triage-1-edge);
+  --color-tk-triage-2-tint: var(--tk-triage-2-tint);
+  --color-tk-triage-2-text: var(--tk-triage-2-text);
+  --color-tk-triage-2-edge: var(--tk-triage-2-edge);
+  --color-tk-triage-3-tint: var(--tk-triage-3-tint);
+  --color-tk-triage-3-text: var(--tk-triage-3-text);
+  --color-tk-triage-3-edge: var(--tk-triage-3-edge);
+  --color-tk-triage-4-tint: var(--tk-triage-4-tint);
+  --color-tk-triage-4-text: var(--tk-triage-4-text);
+  --color-tk-triage-4-edge: var(--tk-triage-4-edge);
+  --color-tk-triage-5-tint: var(--tk-triage-5-tint);
+  --color-tk-triage-5-text: var(--tk-triage-5-text);
+  --color-tk-triage-5-edge: var(--tk-triage-5-edge);
+  --color-tk-scrim: var(--tk-scrim);
+  --shadow-tk-float: var(--tk-shadow);
+  --font-tk: var(
+    --tk-font,
+    "Inter",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif
+  );
+  --font-tk-mono: var(--tk-font-mono, "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace);
+}
+/* The whole type, corner and motion scale. A part uses these steps and nothing else (tests/design/tether-kit.test.ts). */
+@theme {
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-cap: 0.75rem;
+  --text-cap--line-height: 1rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.375rem;
+  --text-title: 1rem;
+  --text-title--line-height: 1.5rem;
+  --text-head: 1.25rem;
+  --text-head--line-height: 1.75rem;
+  --text-fig: 1.75rem;
+  --text-fig--line-height: 2rem;
+  --radius-mark: 4px;
+  --radius-ctl: 6px;
+  --radius-card: 8px;
+  --radius-panel: 12px;
+  --ease-tk: cubic-bezier(0.16, 1, 0.3, 1);
+}
