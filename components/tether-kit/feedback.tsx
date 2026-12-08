@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   CheckIcon,
   CircleAlertIcon,
@@ -78,6 +78,17 @@ export function Popover({
       document.removeEventListener("keydown", key);
     };
   }, [open]);
+  /* Anchored to its trigger, but never off the screen: a panel that would cross an edge is nudged back in. */
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || !el) return;
+    el.style.translate = "";
+    const r = el.getBoundingClientRect();
+    const W = document.documentElement.clientWidth;
+    const dx = r.left < 8 ? 8 - r.left : r.right > W - 8 ? W - 8 - r.right : 0;
+    if (dx) el.style.translate = `${dx}px 0`;
+  }, [open]);
   return (
     <span ref={ref} className="relative inline-flex">
       {trigger({
@@ -87,6 +98,7 @@ export function Popover({
       })}
       {open ? (
         <div
+          ref={panel}
           role="dialog"
           aria-label={label}
           className={cx(

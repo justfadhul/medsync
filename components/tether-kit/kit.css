@@ -251,6 +251,15 @@
   --radius-card: 8px;
   --radius-panel: 12px;
   --ease-tk: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Unfolding in place (rule M4): a part of a card arrives where it will stay. 250 ms, staggered 40 ms by the part. */
+  --animate-tk-in: tk-in 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes tk-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+      filter: blur(3px);
+    }
+  }
 }
 
 /* Print (notes, prescriptions, charts): light ground whatever the screen theme, no shadows, and nothing marked

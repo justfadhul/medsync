@@ -200,6 +200,25 @@ A whole task over an engine in `lib/`. Each is built from the parts above.
 | ActivityFeed         | What happened across the hospital, filtered                     | A     | Built             |
 | ReportTile           | A figure with its period and comparison, for reports            | A     | Built             |
 
+### Dense work surfaces
+
+Added for busy lists and dashboards. Every small thing in a row has one fixed shape, so rows line up.
+
+| Part                             | Purpose                                                                       | Who     | Status |
+| -------------------------------- | ----------------------------------------------------------------------------- | ------- | ------ |
+| WorkList, WorkRow                | Dense rows whose parts share columns; a row unfolds its detail (M4)           | D N R A | Built  |
+| SheetTable                       | A spreadsheet-like grid with an active cell and other people's cells          | D N A   | Built  |
+| MorphCard                        | A short card that unfolds in place into its full form (M4)                    | D N R A | Built  |
+| Meta, ProgressRing, ProgressBar  | An icon and a count; a fraction as a ring or a bar                            | all     | Built  |
+| Stage, EntityChip, Pips          | A dot and a word; a lettered tile and a name; a priority in bars              | all     | Built  |
+| StatusTabs, ViewToggle, Presence | Tabs with counts; rows, sheet or cards; who else is here                      | all     | Built  |
+| PillSelect                       | A tinted value that opens to change it                                        | D N R A | Built  |
+| AccessList, TokenInput           | Who can open something and in what role; typed names that become chips        | D A     | Built  |
+| SwitchRow, Unfold, CopyLine      | A setting as a row that reveals what follows; a reference to copy             | all     | Built  |
+| CheckList                        | Tasks as pills: a tick strikes the words, then the item sinks to the end (M5) | D N     | Built  |
+| ScheduleGrid                     | A day by person or room: slots by state, the now line, gaps, a detail card    | D N R A | Built  |
+| Outcome                          | The end of a short flow: what was done, the key figure, what next             | all     | Built  |
+
 ## 9. Build order
 
 | Wave | Goal                                         | What                                                                                                                                                                                                                                                                                                                                                          |
@@ -220,7 +239,7 @@ A whole task over an engine in `lib/`. Each is built from the parts above.
 | 5 · Feedback and overlays | 10                      | 0       |
 | 6 · Clinical parts        | 37                      | 0       |
 | 7 · Clinical systems      | 0 (3 read-only screens) | 16      |
-| 8 · Operations parts      | 16                      | 0       |
+| 8 · Operations parts      | 16 (+22 dense parts)    | 0       |
 
 Classes 1 to 6 and 8 are built and shown live on the parts page (`node scripts/tether-kit/build-previews.mjs <out> parts`,
 source `scripts/tether-kit/parts.tsx`). The clinical systems in class 7 are what is left. A drawn signature pad is not

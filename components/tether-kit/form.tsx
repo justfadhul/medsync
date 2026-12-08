@@ -135,10 +135,13 @@ export function Switch({
   checked,
   onChange,
   label,
+  hideLabel,
 }: {
   checked: boolean;
   onChange: (on: boolean) => void;
   label: string;
+  /** The label is read out but not drawn: for a row that already says it. */
+  hideLabel?: boolean;
 }) {
   return (
     <button
@@ -163,7 +166,7 @@ export function Switch({
       >
         <span className={cx("size-2.5 rounded-full", checked ? "bg-tk-surface" : "bg-tk-ink-3")} />
       </span>
-      {label}
+      {hideLabel ? <span className="sr-only">{label}</span> : label}
     </button>
   );
 }

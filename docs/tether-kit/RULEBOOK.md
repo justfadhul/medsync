@@ -171,9 +171,16 @@ put **a lot of true information in a small space without it turning to noise**. 
 
 ## 12. Motion
 
-- **M1 · Colour changes only.** 150 ms on `cubic-bezier(0.16, 1, 0.3, 1)`. Nothing slides, scales or bounces.
+- **M1 · Colour changes only.** 150 ms on `cubic-bezier(0.16, 1, 0.3, 1)`. Nothing slides, scales or bounces, with the two exceptions in M4 and M5.
 - **M2 · No decorative motion.** A spinner for a wait is the only thing that moves on its own.
 - **M3 · Reduced motion is respected** by every transition and the spinner.
+- **M4 · A summary may unfold in place.** A card that opens from its short form to its full form (`MorphCard`) grows
+  where it sits: 250 ms on the same curve, its parts arriving 40 ms apart with a short fade. The motion shows that
+  the detail belongs to the summary; it is the only movement a part makes. It opens on a press, and on a pointer
+  resting on it only when the card floats over its neighbours, so nothing else on the screen is pushed.
+- **M5 · A finished item settles.** In a `CheckList`, a tick draws a line through the words (250 ms), and a moment
+  later the item sinks below what is still to do while the rest close up (250 ms, same curve). The move shows where
+  the item went, so nobody hunts for it. Unticking sends it back the same way.
 
 ## 13. Accessibility
 

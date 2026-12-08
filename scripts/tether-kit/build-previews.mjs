@@ -80,7 +80,7 @@ const compiler = await compile(input, { base: ROOT, onDependency() {} });
 const scanner = new Scanner({
   sources: [
     { base: join(ROOT, "components/tether-kit"), pattern: "**/*.{ts,tsx}", negated: false },
-    { base: join(ROOT, "scripts/tether-kit"), pattern: `${PAGE.file}.tsx`, negated: false },
+    { base: join(ROOT, "scripts/tether-kit"), pattern: `${PAGE.file}*.tsx`, negated: false },
   ],
 });
 const css = compiler.build(scanner.scan());

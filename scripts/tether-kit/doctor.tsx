@@ -31,7 +31,6 @@ import {
 } from "lucide-react";
 
 import {
-  ActivityFeed,
   AllergyList,
   AppShell,
   Banner,
@@ -39,7 +38,6 @@ import {
   Card,
   CardHead,
   CodeStatus,
-  Combobox,
   CommandPalette,
   ConfirmDialog,
   ConsciousnessInput,
@@ -71,7 +69,6 @@ import {
   PatientBar,
   PatientRow,
   ProblemList,
-  QueueRow,
   ResultPanel,
   RiskTag,
   SavedViews,
@@ -82,7 +79,6 @@ import {
   SignatureLine,
   Skeleton,
   SplitPane,
-  Stat,
   StatRow,
   StatusTag,
   SyncStatus,
@@ -96,15 +92,15 @@ import {
   VitalInput,
   VitalRows,
   VitalTile,
-  WaitMeter,
 } from "@/components/tether-kit";
+import { OrderFlow, ScheduleSection, Today } from "./doctor-today";
 import { deskData, floorData, NEWS2_WORDS, news2Tone, obsData, scoreNews2 } from "./show-data";
 
 const ic = "size-3.5";
 const hhmm = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const ME = "Dr Sample (you)";
 
-type Step = "line" | "called" | "with" | "tests" | "done" | "ward";
+export type Step = "line" | "called" | "with" | "tests" | "done" | "ward";
 const STEP: Record<Step, { state: WorkState; words: string }> = {
   line: { state: "todo", words: "In the line" },
   called: { state: "doing", words: "Called" },
@@ -113,7 +109,7 @@ const STEP: Record<Step, { state: WorkState; words: string }> = {
   done: { state: "done", words: "Done" },
   ward: { state: "live", words: "Admitted" },
 };
-interface Order {
+export interface Order {
   key: string;
   what: string;
   why?: string;
@@ -132,7 +128,7 @@ interface Score {
   provisional: boolean;
   at: string;
 }
-interface Pt {
+export interface Pt {
   id: string;
   name: string;
   who: string;
@@ -160,6 +156,9 @@ interface Pt {
   chart: boolean;
   plan: string;
   handed: boolean;
+  arrived: string;
+  team: { id: string; name: string; role: string; note?: string; fixed?: string }[];
+  shared: boolean;
 }
 
 const A_LISTED: AllergyState = {
@@ -230,6 +229,12 @@ function seed(): Pt[] {
     resus: false,
     risks: [],
     chart: false,
+    arrived: "",
+    shared: true,
+    team: [
+      { id: "me", name: ME, role: "lead", fixed: "You are the responsible doctor" },
+      { id: "na", name: "Nurse A", role: "nurse" },
+    ],
     plan: "",
     handed: false,
   } satisfies Partial<Pt>;
@@ -248,6 +253,7 @@ function seed(): Pt[] {
       levelText: q.levelText,
       step: i === 0 ? "with" : i === 1 ? "called" : i === 5 ? "tests" : "line",
       waited: Math.round(q.waitedMs / 60000),
+      arrived: q.arrived,
       allergies: [A_NONE, A_MISSING, A_LISTED][i % 3]!,
       results:
         i === 5
@@ -343,7 +349,7 @@ function seed(): Pt[] {
   };
   return [...clinic, three, ward];
 }
-interface Task {
+export interface Task {
   id: string;
   title: string;
   due: string;
@@ -519,87 +525,6 @@ function ObsDialog({
             value: i.value ? `${i.value}${i.unit ? ` ${i.unit}` : ""}` : null,
             points: i.points ?? null,
           }))}
-        />
-      </div>
-    </Dialog>
-  );
-}
-
-const TESTS = [
-  { value: "Sample test panel", label: "Sample test panel", hint: "Blood" },
-  { value: "Sample urine test", label: "Sample urine test", hint: "Urine" },
-  { value: "Chest X-ray", label: "Chest X-ray", hint: "Imaging" },
-  { value: "ECG", label: "ECG", hint: "Bedside" },
-];
-function OrderDialog({
-  open,
-  name,
-  onClose,
-  onOrder,
-}: {
-  open: boolean;
-  name: string;
-  onClose: () => void;
-  onOrder: (o: Omit<Order, "key" | "stage">) => void;
-}) {
-  const [what, setWhat] = useState<string | null>(null);
-  const [why, setWhy] = useState("");
-  const [urgent, setUrgent] = useState<"routine" | "urgent">("routine");
-  const [tried, setTried] = useState(false);
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="New order"
-      description={`For ${name}`}
-      actions={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            tone="primary"
-            onClick={() => {
-              setTried(true);
-              if (!what || !why.trim()) return;
-              onOrder({ what, why: why.trim(), urgent: urgent === "urgent" });
-              setWhat(null);
-              setWhy("");
-              setUrgent("routine");
-              setTried(false);
-            }}
-          >
-            Place order
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <Field label="Test" error={tried && !what ? "Choose a test." : undefined}>
-          {(ids) => (
-            <Combobox
-              {...ids}
-              options={TESTS}
-              value={what}
-              onChange={setWhat}
-              placeholder="Search tests"
-              empty="No test matches"
-            />
-          )}
-        </Field>
-        <Field
-          label="Clinical question"
-          hint="The lab reads this."
-          error={tried && !why.trim() ? "Say what you are asking." : undefined}
-        >
-          {(ids) => <Input {...ids} value={why} onChange={(e) => setWhy(e.target.value)} />}
-        </Field>
-        <Segments
-          label="Urgency"
-          value={urgent}
-          onChange={setUrgent}
-          options={[
-            { value: "routine", label: "Routine" },
-            { value: "urgent", label: "Urgent" },
-          ]}
         />
       </div>
     </Dialog>
@@ -1073,7 +998,7 @@ function Record({
           );
         }}
       />
-      <OrderDialog
+      <OrderFlow
         open={order}
         name={p.name}
         onClose={() => setOrder(false)}
@@ -1081,7 +1006,6 @@ function Record({
           up({
             orders: [...p.orders, { ...o, key: `o${p.orders.length + 1}-${o.what}`, stage: 0 }],
           });
-          setOrder(false);
           setTab("orders");
           say(`Ordered ${o.what} for ${p.name}`);
         }}
@@ -1118,7 +1042,7 @@ function Record({
 
 /* ─── The dashboard ─────────────────────────────────────────────────────────────────────────────────── */
 
-type Page = "today" | "patients" | "results" | "tasks" | "handover";
+type Page = "today" | "schedule" | "patients" | "results" | "tasks" | "handover";
 type Scene = "live" | "loading" | "empty" | "error" | "offline";
 type Theme = "auto" | "light" | "dark";
 const next: Partial<Record<Step, { to: Step; verb: string; said: string }>> = {
@@ -1210,9 +1134,7 @@ export function DoctorSite() {
   const ward = list.filter((p) => p.step === "ward");
   const done = list.filter((p) => p.step === "done");
   const waiting = clinic.filter((p) => p.step === "line" || p.step === "called");
-  const withMe = clinic.filter((p) => p.step === "with");
   const toReview = list.filter((p) => p.results && !p.results.reviewed);
-  const crit = list.filter((p) => p.critical && !p.critical.ack);
   const due = jobs.filter((t) => !t.done);
   const sync: SyncState = offline ? "offline" : "saved";
   const step = (p: Pt) => {
@@ -1234,44 +1156,9 @@ export function DoctorSite() {
       (!filters.includes("results") || (p.results && !p.results.reviewed)),
   );
   const sel = shown.find((p) => p.id === openId) ?? shown[0];
-  const row = (p: Pt, i: number) => (
-    <QueueRow
-      key={p.id}
-      position={i + 1}
-      name={p.name}
-      who={p.who}
-      code={p.code}
-      triage={<TriageTag level={p.level}>{p.levelText}</TriageTag>}
-      wait={
-        p.step === "line" || p.step === "called" ? (
-          <WaitMeter
-            minutes={p.waited}
-            target={30}
-            words={{ waited: (m) => `${m} min`, over: (m) => `${m} min over target` }}
-          />
-        ) : undefined
-      }
-      step={STEP[p.step]}
-      action={
-        <span className="flex gap-1">
-          {next[p.step] ? (
-            <Button
-              size="s"
-              tone={p.step === "called" ? "primary" : "secondary"}
-              onClick={() => step(p)}
-            >
-              {next[p.step]!.verb}
-            </Button>
-          ) : null}
-          <Button size="s" tone="ghost" onClick={() => open(p.id)}>
-            Open
-          </Button>
-        </span>
-      }
-    />
-  );
   const titles: Record<Page, string> = {
     today: "Today",
+    schedule: "Schedule",
     patients: "Patients",
     results: "Results to review",
     tasks: "Tasks",
@@ -1305,213 +1192,34 @@ export function DoctorSite() {
       );
     if (page === "today")
       return (
-        <div className="flex flex-col gap-3">
-          {crit.map((p) => (
-            <CriticalResult
-              key={p.id}
-              result={p.critical!.result}
-              word="Critical result"
-              told={`${p.name} · ${p.critical!.told}`}
-              action={
-                <span className="flex gap-1">
-                  <Button onClick={() => open(p.id)}>Open patient</Button>
-                  <Button
-                    tone="primary"
-                    onClick={() => {
-                      patch(p.id, {
-                        critical: { ...p.critical!, ack: `Acknowledged by you at ${hhmm()}` },
-                      });
-                      say(`Critical result acknowledged for ${p.name}`);
-                    }}
-                  >
-                    Acknowledge
-                  </Button>
-                </span>
-              }
-            />
-          ))}
-          <StatRow>
-            <Stat
-              label="Waiting for you"
-              value={waiting.length}
-              note={
-                waiting.length
-                  ? `Longest ${Math.max(...waiting.map((p) => p.waited))} min`
-                  : "Nobody waiting"
-              }
-            />
-            <Stat label="With you" value={withMe.length} note={withMe[0]?.name ?? "Room free"} />
-            <Stat
-              label="Results to review"
-              value={toReview.length}
-              note={crit.length ? `${crit.length} critical` : "None critical"}
-            />
-            <Stat
-              label="Tasks due"
-              value={due.length}
-              note={due.some((t) => t.late) ? "1 overdue" : "None overdue"}
-            />
-          </StatRow>
-          <div className="grid gap-3 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="flex min-w-0 flex-col gap-3">
-              <Card flush>
-                <CardHead
-                  icon={<IC.patient {...ICON} className={ic} />}
-                  title="Your clinic line"
-                  count={clinic.length}
-                  aside="Most urgent first"
-                >
-                  <Button
-                    size="s"
-                    tone="primary"
-                    disabledReason={
-                      waiting.some((p) => p.step === "line")
-                        ? undefined
-                        : "Nobody is waiting in the line"
-                    }
-                    onClick={callNext}
-                  >
-                    Call next
-                  </Button>
-                </CardHead>
-                <div className="px-3">
-                  {clinic.length ? (
-                    [...clinic]
-                      .sort((a, b) => (a.level ?? 4) - (b.level ?? 4) || b.waited - a.waited)
-                      .map(row)
-                  ) : (
-                    <div className="py-3">
-                      <EmptyState
-                        title="Nobody in your line"
-                        body="Patients appear here once reception or triage sends them to you."
-                      />
-                    </div>
-                  )}
-                </div>
-              </Card>
-              <Card flush>
-                <CardHead
-                  icon={<IC.bed {...ICON} className={ic} />}
-                  title="Your ward patients"
-                  count={ward.length}
-                />
-                <div className="flex flex-col gap-2 px-3 py-2">
-                  {ward.length ? (
-                    ward.map((p) => (
-                      <PatientRow
-                        key={p.id}
-                        name={p.name}
-                        who={p.who}
-                        place={p.place}
-                        onOpen={() => open(p.id)}
-                        score={
-                          <ScoreChip
-                            value={p.score?.total ?? null}
-                            tone={p.score?.tone}
-                            label="NEWS2"
-                          />
-                        }
-                        tags={
-                          <>
-                            {p.critical && !p.critical.ack ? (
-                              <StatusTag tone="critical">Critical result</StatusTag>
-                            ) : null}
-                            {p.allergies.state === "not_recorded" ? (
-                              <StatusTag tone="caution">Allergies not recorded</StatusTag>
-                            ) : null}
-                          </>
-                        }
-                      />
-                    ))
-                  ) : (
-                    <EmptyState
-                      title="No admitted patients"
-                      body="Patients you admit appear here."
-                    />
-                  )}
-                </div>
-              </Card>
-            </div>
-            <div className="flex min-w-0 flex-col gap-3">
-              <Card flush>
-                <CardHead
-                  icon={<ClipboardCheckIcon {...ICON} className={ic} />}
-                  title="Tasks"
-                  count={due.length}
-                >
-                  <Button size="s" tone="ghost" onClick={() => setPage("tasks")}>
-                    All tasks
-                  </Button>
-                </CardHead>
-                <div className="px-3">
-                  {jobs.length ? (
-                    jobs.slice(0, 4).map((t) => (
-                      <TaskItem
-                        key={t.id}
-                        title={t.title}
-                        due={t.due}
-                        late={t.late}
-                        done={t.done}
-                        onDone={(d) => {
-                          setTasks((x) => x.map((y) => (y.id === t.id ? { ...y, done: d } : y)));
-                          say(d ? `Done: ${t.title}` : `Reopened: ${t.title}`);
-                        }}
-                      />
-                    ))
-                  ) : (
-                    <p className="text-cap text-tk-ink-3 m-0 py-2">No tasks</p>
-                  )}
-                </div>
-              </Card>
-              <Card flush>
-                <CardHead
-                  icon={<IC.result {...ICON} className={ic} />}
-                  title="Results to review"
-                  count={toReview.length}
-                >
-                  <Button size="s" tone="ghost" onClick={() => setPage("results")}>
-                    All results
-                  </Button>
-                </CardHead>
-                <div className="flex flex-col gap-1 px-3 py-2">
-                  {toReview.length ? (
-                    toReview.map((p) => {
-                      const n = p.results!.rows.filter((r) => r.flag).length;
-                      return (
-                        <PatientRow
-                          key={p.id}
-                          name={p.name}
-                          who={p.results!.title}
-                          onOpen={() => open(p.id)}
-                          tags={
-                            n ? (
-                              <Tag state="doing">{n} flagged</Tag>
-                            ) : (
-                              <Tag state="todo">None flagged</Tag>
-                            )
-                          }
-                        />
-                      );
-                    })
-                  ) : (
-                    <p className="text-cap text-tk-ink-3 m-0">Nothing to review</p>
-                  )}
-                </div>
-              </Card>
-              <Card flush>
-                <CardHead title="Your activity" count={feed.length || undefined} />
-                <div className="px-3 py-1">
-                  <ActivityFeed
-                    label="Activity"
-                    items={feed.slice(0, 6)}
-                    empty="Nothing yet this session."
-                  />
-                </div>
-              </Card>
-            </div>
-          </div>
-        </div>
+        <Today
+          list={list}
+          jobs={jobs}
+          feed={feed}
+          STEP={STEP}
+          next={next}
+          open={open}
+          step={step}
+          patch={patch}
+          say={say}
+          callNext={callNext}
+          go={setPage}
+          setTask={(id, d) => {
+            const t = tasks.find((x) => x.id === id);
+            setTasks((x) => x.map((y) => (y.id === id ? { ...y, done: d } : y)));
+            if (t) say(d ? `Done: ${t.title}` : `Reopened: ${t.title}`);
+          }}
+          addTask={(title) => {
+            setTasks((x) => [
+              ...x,
+              { id: `n${x.length}`, title, due: "Today", pt: list[0]?.id ?? "", done: false },
+            ]);
+            say(`Added task: ${title}`);
+          }}
+        />
       );
+    if (page === "schedule")
+      return <ScheduleSection list={list} open={open} say={say} STEP={STEP} />;
     if (page === "patients")
       return (
         <div className="flex flex-col gap-3">
@@ -1850,6 +1558,11 @@ export function DoctorSite() {
                     id: "today",
                     label: "Today",
                     icon: <LayoutDashboardIcon {...ICON} className={ic} />,
+                  },
+                  {
+                    id: "schedule",
+                    label: "Schedule",
+                    icon: <IC.date {...ICON} className={ic} />,
                   },
                   {
                     id: "patients",

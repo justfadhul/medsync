@@ -9,6 +9,7 @@ import {
   ageFromDob,
   AllergyList,
   Button,
+  CheckList,
   DataTable,
   diffWords,
   FluidBalance,
@@ -16,6 +17,8 @@ import {
   MedicineLine,
   ObsGrid,
   PatientBar,
+  ProgressRing,
+  ScheduleGrid,
   ScoreChip,
   StatusTag,
   Tag,
@@ -243,5 +246,51 @@ describe("what the parts promise", () => {
       "same",
     ]);
     expect(groupPhone("0772123456789")).toBe("077 212 345");
+  });
+  it("M3, M4, M5: every moving part stands still for reduced motion", () => {
+    expect(src["core.ts"]).toMatch(/UNFOLD =[^;]*motion-reduce:transition-none/);
+    expect(src["core.ts"]).toMatch(/ARRIVE =[^;]*motion-reduce:animate-none/);
+    expect(src["dense.tsx"]).toContain("prefers-reduced-motion: reduce");
+    expect(css).toContain("@keyframes tk-in");
+  });
+  it("M5: a check list reads to do first and done last, and each tick is a named checkbox", () => {
+    const out = html(
+      createElement(CheckList, {
+        label: "Tasks",
+        onToggle: () => {},
+        items: [
+          { id: "a", title: "First", done: true },
+          { id: "b", title: "Second", done: false },
+        ],
+      }),
+    );
+    expect(out.indexOf("Second")).toBeLessThan(out.indexOf("First"));
+    expect(out).toContain('role="checkbox"');
+    expect(out).toContain('aria-checked="true"');
+  });
+  it("a progress ring says its fraction in words, and a schedule slot is a button with its time and state", () => {
+    expect(
+      html(createElement(ProgressRing, { done: 1, total: 4, label: "Visit steps done" })),
+    ).toContain("Visit steps done");
+    const out = html(
+      createElement(ScheduleGrid, {
+        label: "Today",
+        from: 8,
+        to: 12,
+        rows: [{ id: "r", name: "Dr Sample" }],
+        slots: [{ id: "s", row: "r", start: 540, end: 570, title: "Sample visit", look: "booked" }],
+        looks: {
+          booked: "Booked",
+          now: "In the room",
+          done: "Seen",
+          missed: "Did not attend",
+          risk: "Running late",
+        },
+        onSlot: () => {},
+        words: { who: "Clinician", gap: (m: number) => `${m}m` },
+      }),
+    );
+    expect(out).toContain("Sample visit · 9:00 to 9:30 · Booked");
+    expect(out).toContain("Did not attend");
   });
 });

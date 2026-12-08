@@ -28,3 +28,10 @@ export const LABEL = "text-cap font-medium text-tk-ink-3";
 
 /** On a touch screen a compact control keeps its look and gains a 40 px target. */
 export const TOUCH = "pointer-coarse:min-h-10";
+
+/** Rule M4: the one movement. A card unfolding in place: its height and the fade of what arrives, 250 ms. */
+export const UNFOLD =
+  "transition-[grid-template-rows,opacity,box-shadow,border-color] duration-250 ease-tk motion-reduce:transition-none";
+/** A part arriving inside an unfolding card; delay it by 40 ms per part with `arrive(i)`. */
+export const ARRIVE = "animate-tk-in motion-reduce:animate-none";
+export const arrive = (i: number) => ({ animationDelay: `${i * 40}ms` });
