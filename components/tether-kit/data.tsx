@@ -220,7 +220,7 @@ export function LineChart({
   });
   if (run.length) runs.push(run.join(" "));
   return (
-    <figure className="m-0">
+    <figure className="m-0 max-w-2xl">
       <svg
         viewBox={`0 0 ${W} ${height}`}
         role="img"

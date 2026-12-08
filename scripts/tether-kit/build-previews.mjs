@@ -12,11 +12,22 @@ import { build } from "esbuild";
 if (!process.argv[2]) throw new Error("usage: node scripts/tether-kit/build-previews.mjs <out>");
 const OUT = resolve(process.argv[2]);
 const ROOT = process.cwd();
-// A second argument "parts" builds the live parts page (scripts/tether-kit/parts.tsx) as tether-parts.html.
-const PARTS = process.argv[3] === "parts";
-const PAGE = PARTS
-  ? { file: "parts", root: "PartsSite", html: "tether-parts.html", title: "Tether Parts" }
-  : { file: "site", root: "Site", html: "tether-kit.html", title: "Tether Kit" };
+// A second argument builds another page: "parts" (every part, live) or "doctor" (a doctor's dashboard).
+const PAGES = {
+  parts: { file: "parts", root: "PartsSite", html: "tether-parts.html", title: "Tether Parts" },
+  doctor: {
+    file: "doctor",
+    root: "DoctorSite",
+    html: "tether-doctor.html",
+    title: "Doctor Dashboard",
+  },
+};
+const PAGE = PAGES[process.argv[3]] ?? {
+  file: "site",
+  root: "Site",
+  html: "tether-kit.html",
+  title: "Tether Kit",
+};
 
 const SHIMS = {
   react: "module.exports = window.React;",

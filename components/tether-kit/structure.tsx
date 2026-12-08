@@ -19,17 +19,19 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="bg-tk-bg font-tk text-ui text-tk-ink @container flex min-h-0 flex-col @3xl:flex-row">
-      <aside className="border-tk-line bg-tk-sunk shrink-0 border-b @3xl:w-52 @3xl:border-r @3xl:border-b-0">
-        {nav}
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        {top ? (
-          <div className="border-tk-line bg-tk-surface flex min-h-10 flex-wrap items-center gap-2 border-b px-3 py-1">
-            {top}
-          </div>
-        ) : null}
-        <div className="min-w-0 flex-1 p-3">{children}</div>
+    <div className="bg-tk-bg font-tk text-ui text-tk-ink @container flex min-h-0 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col @3xl:flex-row">
+        <aside className="border-tk-line bg-tk-sunk shrink-0 border-b @3xl:w-52 @3xl:border-r @3xl:border-b-0">
+          {nav}
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {top ? (
+            <div className="border-tk-line bg-tk-surface flex min-h-10 flex-wrap items-center gap-2 border-b px-3 py-1">
+              {top}
+            </div>
+          ) : null}
+          <div className="min-w-0 flex-1 p-3">{children}</div>
+        </div>
       </div>
     </div>
   );

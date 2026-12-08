@@ -70,7 +70,7 @@ export function QueueRow({
       <span className={cx("font-tk-mono text-cap text-tk-ink-3 w-5 text-right", NUM)}>
         {position}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-40 flex-1 flex-col">
         <span className="text-ui text-tk-ink font-medium">{name}</span>
         <span className={cx("flex flex-wrap gap-x-2", MUTED)}>
           {who}

@@ -64,12 +64,12 @@ export function PatientRow({
         <button
           type="button"
           onClick={onOpen}
-          className={cx("rounded-ctl flex min-w-0 flex-1 items-center gap-2", TOUCH, FOCUS)}
+          className={cx("rounded-ctl flex min-w-48 flex-1 items-center gap-2", TOUCH, FOCUS)}
         >
           {body}
         </button>
       ) : (
-        <span className="flex min-w-0 flex-1 items-center gap-2">{body}</span>
+        <span className="flex min-w-48 flex-1 items-center gap-2">{body}</span>
       )}
       {tags ? <span className="flex flex-wrap gap-1">{tags}</span> : null}
       {score}

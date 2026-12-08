@@ -1633,8 +1633,8 @@ function Recording() {
   });
   const any = result.parameters.some((p) => p.present);
   const tone: Health | undefined = any
-    ? result.hasSingleParameterThree && !news2Tone(result.total)
-      ? "caution"
+    ? result.hasSingleParameterThree
+      ? "critical"
       : news2Tone(result.total)
     : undefined;
   const words = { unable: "Unable to measure", site: "Site", reason: "Reason" };
@@ -2456,14 +2456,12 @@ function Ops({ feed }: { feed: Activity[] }) {
         <AssignmentBoard
           label="Assignments"
           people={STAFF.map((s) => ({ ...s, limit: 2 }))}
-          items={f.queue
-            .slice(0, 6)
-            .map((p) => ({
-              id: p.id,
-              title: p.name,
-              note: p.who,
-              tag: <TriageTag level={p.level}>{p.levelText}</TriageTag>,
-            }))}
+          items={f.queue.slice(0, 6).map((p) => ({
+            id: p.id,
+            title: p.name,
+            note: p.who,
+            tag: <TriageTag level={p.level}>{p.levelText}</TriageTag>,
+          }))}
           value={assign}
           onAssign={(id, person) => setAssign((a) => ({ ...a, [id]: person }))}
           words={{
