@@ -816,7 +816,11 @@ export function HomePage() {
           </Card>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
+        {/* Wide, the side column is its own panel: it stays in view and scrolls on its own. */}
+        <aside
+          aria-label="Needs you and on duty"
+          className="@5xl:rounded-panel @5xl:border-tk-line @5xl:bg-tk-sunk flex min-w-0 [scrollbar-gutter:stable] flex-col gap-3 @5xl:sticky @5xl:top-3 @5xl:max-h-[calc(100dvh-1.5rem)] @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border @5xl:p-2"
+        >
           <Card flush>
             <CardHead
               icon={<IC.flag {...ICON} className={ic} />}
@@ -873,7 +877,7 @@ export function HomePage() {
               ))}
             </ul>
           </Card>
-        </div>
+        </aside>
       </div>
     </>
   );
