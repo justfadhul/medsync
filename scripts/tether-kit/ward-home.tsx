@@ -28,6 +28,7 @@ import {
   cx,
   EmptyState,
   EntityChip,
+  HEALTH_FILL,
   IC,
   ICON,
   IconButton,
@@ -443,13 +444,19 @@ export function HomePage() {
           />
           <ul className="divide-tk-line m-0 list-none divide-y p-0">
             {emergencies.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+              <li
+                key={p.id}
+                className={cx(
+                  "flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2",
+                  HEALTH_FILL.critical,
+                )}
+              >
                 <StatusTag tone="critical">Emergency review</StatusTag>
                 <span className="flex min-w-48 flex-1 flex-col">
                   <span className="text-ui text-tk-ink font-semibold">
                     {p.bed} · {p.name}
                   </span>
-                  <span className="text-cap text-tk-ink-2">
+                  <span className="text-cap">
                     {p.dx} · vitals {toHm(p.lastVitalsMin)}, next {vitalsNext(p).words}
                   </span>
                 </span>
