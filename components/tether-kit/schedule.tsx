@@ -108,7 +108,7 @@ export function ScheduleGrid({
       style={style}
       title={`${s.title} · ${clockOf(s.start)} to ${clockOf(s.end)} · ${looks[s.look]}`}
       className={cx(
-        "rounded-ctl flex flex-col justify-center overflow-hidden border px-1.5 text-left",
+        "rounded-ctl flex flex-col justify-center overflow-hidden border px-2 text-left",
         FOCUS,
         EASE,
         SLOT[s.look],
@@ -143,16 +143,8 @@ export function ScheduleGrid({
   );
   return (
     <div className="@container">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
-        <span className={LABEL}>{label}</span>
-        {legend}
-      </div>
       {/* Wide: the grid */}
-      <div
-        role="group"
-        aria-label={label}
-        className="border-tk-line relative hidden border-t @4xl:block"
-      >
+      <div role="group" aria-label={label} className="relative hidden @4xl:block">
         <div className="grid grid-cols-[12rem_minmax(0,1fr)]">
           <div
             className={cx(
@@ -209,7 +201,7 @@ export function ScheduleGrid({
             const list = seen(r.id);
             return (
               <div key={r.id} className="col-span-2 grid grid-cols-subgrid">
-                <div className="border-tk-line flex h-11 items-center gap-2 border-r border-b px-3">
+                <div className="border-tk-line flex h-14 items-center gap-2.5 border-r border-b px-3">
                   <Avatar name={r.name} />
                   <span className="flex min-w-0 flex-col">
                     <span
@@ -227,7 +219,7 @@ export function ScheduleGrid({
                     ) : null}
                   </span>
                 </div>
-                <div className="border-tk-line relative h-11 border-b">
+                <div className="border-tk-line relative h-14 border-b">
                   {hours.map((h) => (
                     <span
                       key={h}
@@ -236,7 +228,7 @@ export function ScheduleGrid({
                     />
                   ))}
                   {r.notice ? (
-                    <span className="rounded-ctl border-tk-line-strong bg-tk-bg text-cap text-tk-ink-2 absolute inset-1.5 flex items-center border border-dashed px-2">
+                    <span className="rounded-ctl border-tk-line-strong bg-tk-bg text-cap text-tk-ink-2 absolute inset-2 flex items-center border border-dashed px-2">
                       {r.notice}
                     </span>
                   ) : (
@@ -245,7 +237,7 @@ export function ScheduleGrid({
                         const prev = list[i - 1];
                         const gap = prev ? s.start - prev.end : 0;
                         return prev &&
-                          gap > 0 &&
+                          gap >= 10 &&
                           gap <= 30 &&
                           prev.end >= S &&
                           s.start <= S + span ? (
@@ -266,7 +258,7 @@ export function ScheduleGrid({
                         ) : null;
                       })}
                       {list.map((s) =>
-                        button(s, "@container absolute inset-y-1", {
+                        button(s, "@container absolute inset-y-2", {
                           left: pct(lo(s.start)),
                           width: `calc(${((hi(s.end) - lo(s.start)) / span) * 100}% - 2px)`,
                         }),
@@ -288,7 +280,7 @@ export function ScheduleGrid({
         {open && detail && open.end > S && open.start < S + span ? (
           <div
             style={{
-              top: `calc(${2 + (summary ? 2.75 : 0) + (rows.findIndex((r) => r.id === open.row) + 1) * 2.75}rem + 2px)`,
+              top: `calc(${2 + (summary ? 2.75 : 0) + (rows.findIndex((r) => r.id === open.row) + 1) * 3.5}rem + 2px)`,
               left: `min(calc(12rem + (100% - 12rem) * ${(lo(open.start) - S) / span}), calc(100% - 20.5rem))`,
             }}
             className={cx(
@@ -301,7 +293,7 @@ export function ScheduleGrid({
         ) : null}
       </div>
       {/* Narrow: a list by person */}
-      <div className="border-tk-line flex flex-col border-t @4xl:hidden">
+      <div className="flex flex-col @4xl:hidden">
         {summary ? (
           <div className="border-tk-line flex flex-col border-b px-3 py-1.5">
             <span className="text-ui text-tk-ink font-medium">{summary.title}</span>
@@ -340,11 +332,10 @@ export function ScheduleGrid({
           </div>
         ))}
       </div>
-      {words.foot ? (
-        <p className="border-tk-line text-cap text-tk-ink-3 m-0 border-t px-3 py-1.5">
-          {words.foot}
-        </p>
-      ) : null}
+      <div className="border-tk-line flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-3 py-2">
+        {legend}
+        {words.foot ? <p className="text-cap text-tk-ink-3 m-0">{words.foot}</p> : null}
+      </div>
     </div>
   );
 }

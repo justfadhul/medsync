@@ -27,13 +27,14 @@ import {
   FlagIcon,
   LayoutDashboardIcon,
   PlusIcon,
-  SearchIcon,
 } from "lucide-react";
 
 import {
   AllergyList,
   AppShell,
+  Avatar,
   Banner,
+  Breadcrumb,
   Button,
   Card,
   CardHead,
@@ -68,6 +69,7 @@ import {
   PageHeader,
   PatientBar,
   PatientRow,
+  Popover,
   ProblemList,
   ResultPanel,
   RiskTag,
@@ -1043,6 +1045,13 @@ function Record({
 /* ─── The dashboard ─────────────────────────────────────────────────────────────────────────────────── */
 
 type Page = "today" | "schedule" | "patients" | "results" | "tasks" | "handover";
+const SCENES: { value: Scene; label: string }[] = [
+  { value: "live", label: "Busy" },
+  { value: "loading", label: "Loading" },
+  { value: "empty", label: "Empty" },
+  { value: "error", label: "Error" },
+  { value: "offline", label: "Offline" },
+];
 type Scene = "live" | "loading" | "empty" | "error" | "offline";
 type Theme = "auto" | "light" | "dark";
 const next: Partial<Record<Step, { to: Step; verb: string; said: string }>> = {
@@ -1136,6 +1145,13 @@ export function DoctorSite() {
   const waiting = clinic.filter((p) => p.step === "line" || p.step === "called");
   const toReview = list.filter((p) => p.results && !p.results.reviewed);
   const due = jobs.filter((t) => !t.done);
+  const [rail, setRail] = useState(() => {
+    try {
+      return localStorage.getItem("tk-doctor-rail") === "1";
+    } catch {
+      return false;
+    }
+  });
   const sync: SyncState = offline ? "offline" : "saved";
   const step = (p: Pt) => {
     const n = next[p.step];
@@ -1540,15 +1556,32 @@ export function DoctorSite() {
   return (
     <div className="bg-tk-bg font-tk text-ui text-tk-ink flex min-h-dvh flex-col antialiased [&>div:first-child]:flex-1">
       <AppShell
+        fill
+        collapsed={rail}
         nav={
           <SideNav
             label="Doctor workspace"
-            title={
-              <span className="flex flex-col">
-                <span className="text-ui text-tk-ink font-semibold">Sample hospital</span>
-                <span className="text-cap text-tk-ink-3">Medical outpatients</span>
-              </span>
-            }
+            mark="S"
+            title="Sample hospital"
+            sub="Medical outpatients"
+            collapsed={rail}
+            onCollapse={(v) => {
+              setRail(v);
+              try {
+                localStorage.setItem("tk-doctor-rail", v ? "1" : "0");
+              } catch {
+                /* The choice is a convenience; the page works without it. */
+              }
+            }}
+            search={{ label: "Find a patient", kbd: "Ctrl K", onOpen: () => setPalette(true) }}
+            footer={{
+              name: ME,
+              role: "MO · Room 2",
+              avatar: <Avatar name={ME} size="s" />,
+              status: (
+                <Tag state={offline ? "doing" : "live"}>{offline ? "Offline" : "On shift"}</Tag>
+              ),
+            }}
             current={page}
             onGo={(id) => setPage(id as Page)}
             groups={[
@@ -1599,13 +1632,7 @@ export function DoctorSite() {
         }
         top={
           <>
-            <Button
-              icon={<SearchIcon {...ICON} className={ic} />}
-              kbd="Ctrl K"
-              onClick={() => setPalette(true)}
-            >
-              Find a patient
-            </Button>
+            <Breadcrumb items={["Medical outpatients", titles[page]]} />
             <SyncStatus
               state={sync}
               words={{
@@ -1615,29 +1642,55 @@ export function DoctorSite() {
               }}
             />
             <span className="ml-auto flex flex-wrap items-center gap-2">
-              <Label>Show state</Label>
-              <Segments
-                label="Show state"
-                value={scene}
-                onChange={setScene}
-                options={[
-                  { value: "live", label: "Busy" },
-                  { value: "loading", label: "Loading" },
-                  { value: "empty", label: "Empty" },
-                  { value: "error", label: "Error" },
-                  { value: "offline", label: "Offline" },
-                ]}
-              />
-              <Segments
-                label="Theme"
-                value={theme}
-                onChange={setTheme}
-                options={[
-                  { value: "auto", label: "Auto" },
-                  { value: "light", label: "Light" },
-                  { value: "dark", label: "Dark" },
-                ]}
-              />
+              <Popover
+                label="Demo controls"
+                align="end"
+                trigger={(t) => (
+                  <Button {...t} size="s">
+                    Demo · {SCENES.find((x) => x.value === scene)!.label}
+                  </Button>
+                )}
+              >
+                {() => (
+                  <div className="flex w-72 flex-col gap-3 p-2">
+                    <div className="flex flex-col gap-1">
+                      <Label>Show state</Label>
+                      <Segments
+                        label="Show state"
+                        value={scene}
+                        onChange={setScene}
+                        options={SCENES}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Label>Theme</Label>
+                      <Segments
+                        label="Theme"
+                        value={theme}
+                        onChange={setTheme}
+                        options={[
+                          { value: "auto", label: "Auto" },
+                          { value: "light", label: "Light" },
+                          { value: "dark", label: "Dark" },
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <Button
+                        size="s"
+                        onClick={() => {
+                          setPts(all);
+                          setFeed([]);
+                          setScene("live");
+                          toasts.push("Dashboard reset");
+                        }}
+                      >
+                        Reset the demo
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </Popover>
             </span>
           </>
         }
@@ -1675,14 +1728,15 @@ export function DoctorSite() {
           >
             {page === "today" ? (
               <Button
-                onClick={() => {
-                  setPts(all);
-                  setFeed([]);
-                  setScene("live");
-                  toasts.push("Dashboard reset");
-                }}
+                tone="primary"
+                disabledReason={
+                  waiting.some((p) => p.step === "line")
+                    ? undefined
+                    : "Nobody is waiting in the line"
+                }
+                onClick={callNext}
               >
-                Reset the demo
+                Call next
               </Button>
             ) : null}
           </PageHeader>

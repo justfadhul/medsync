@@ -1163,7 +1163,7 @@ export interface CheckItem {
 }
 const SETTLE = "transform 250ms cubic-bezier(0.16, 1, 0.3, 1)";
 /**
- * Things to do, each a pill with a tick. Ticking one draws a line through its words; a moment later it sinks
+ * Things to do, one to a row, each with a square tick. Ticking one draws a line through its words; a moment later it sinks
  * below what is still to do, and the rest close up. Unticking sends it back. The order always reads the same
  * way: to do first, done last.
  */
@@ -1214,7 +1214,7 @@ export function CheckList({
   if (!items.length)
     return empty ? <p className="text-cap text-tk-ink-3 m-0 py-2">{empty}</p> : null;
   return (
-    <ul aria-label={label} className="m-0 flex list-none flex-col items-start gap-1.5 p-0">
+    <ul aria-label={label} className="m-0 flex list-none flex-col p-0">
       {order.map((i) => (
         <li
           key={i.id}
@@ -1222,7 +1222,7 @@ export function CheckList({
             if (el) nodes.current.set(i.id, el);
             else nodes.current.delete(i.id);
           }}
-          className="rounded-ctl border-tk-line bg-tk-surface shadow-tk-float relative flex max-w-full items-center gap-2 border py-1 pr-2.5 pl-1.5"
+          className="border-tk-line bg-tk-surface relative flex items-start gap-2.5 border-b py-2 last:border-b-0"
         >
           <button
             type="button"
@@ -1231,7 +1231,7 @@ export function CheckList({
             aria-label={i.title}
             onClick={() => onToggle(i.id, !i.done)}
             className={cx(
-              "grid size-5 shrink-0 place-items-center rounded-full border transition-colors duration-150",
+              "rounded-mark mt-0.5 grid size-4 shrink-0 place-items-center border transition-colors duration-150",
               EASE,
               FOCUS,
               TOUCH,
@@ -1240,9 +1240,9 @@ export function CheckList({
                 : "border-tk-line-strong bg-tk-surface hover:border-tk-accent text-transparent",
             )}
           >
-            <CheckIcon {...ICON} strokeWidth={2.5} className="size-3" />
+            <CheckIcon {...ICON} strokeWidth={3} className="size-2.5" />
           </button>
-          <span className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 flex-1 flex-col">
             <span
               className={cx(
                 "text-ui ease-tk self-start transition-[background-size,color] duration-250 motion-reduce:transition-none",

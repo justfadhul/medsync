@@ -2,26 +2,47 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckIcon, ChevronRightIcon, SearchIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  MenuIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react";
 
 import { Kbd } from "./button";
 import { cx, EASE, FOCUS, ICON, LABEL, NUM, TOUCH } from "./core";
 import { Count } from "./tag";
 
-/** A workspace: navigation at the side, a bar across the top, the page in the rest. The nav moves above on a phone. */
+/**
+ * A workspace: navigation at the side, a bar across the top, the page in the rest. The nav moves above on a phone.
+ * `collapsed` narrows the side to a rail of icons; `fill` pins the side to the height of the screen.
+ */
 export function AppShell({
   nav,
   top,
   children,
+  collapsed = false,
+  fill = false,
 }: {
   nav: ReactNode;
   top?: ReactNode;
   children: ReactNode;
+  collapsed?: boolean;
+  fill?: boolean;
 }) {
   return (
     <div className="bg-tk-bg font-tk text-ui text-tk-ink @container flex min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col @3xl:flex-row">
-        <aside className="border-tk-line bg-tk-sunk shrink-0 border-b @3xl:w-52 @3xl:border-r @3xl:border-b-0">
+        <aside
+          className={cx(
+            "border-tk-line bg-tk-sunk ease-tk shrink-0 border-b transition-[width] duration-250 motion-reduce:transition-none @3xl:border-r @3xl:border-b-0",
+            collapsed ? "@3xl:w-12" : "@3xl:w-56",
+            fill && "@3xl:sticky @3xl:top-0 @3xl:h-dvh @3xl:overflow-x-hidden @3xl:overflow-y-auto",
+          )}
+        >
           {nav}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -30,7 +51,7 @@ export function AppShell({
               {top}
             </div>
           ) : null}
-          <div className="min-w-0 flex-1 p-3">{children}</div>
+          <div className="min-w-0 flex-1 p-3 @3xl:px-5 @3xl:py-4">{children}</div>
         </div>
       </div>
     </div>
@@ -43,49 +64,205 @@ export interface NavItem {
   icon?: ReactNode;
   count?: number;
 }
-/** Workspace navigation. The current page is an accent tint with `aria-current`; a count is work waiting, never a status. */
+const NAV_BTN =
+  "rounded-ctl text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink size-8 shrink-0 items-center justify-center";
+/**
+ * Workspace navigation. The current page is an accent tint with `aria-current`; a count is work waiting, never a
+ * status. With `onCollapse` it can fold to a rail of icons, where each icon keeps its name as a title and its count
+ * as a small badge. On a phone the groups sit behind a menu button, so the page starts at the top of the screen.
+ */
 export function SideNav({
   label,
   title,
+  mark,
+  sub,
   groups,
   current,
   onGo,
+  collapsed = false,
+  onCollapse,
+  search,
+  footer,
+  words = { collapse: "Collapse the menu", expand: "Expand the menu", menu: "Menu" },
 }: {
   label: string;
   title?: ReactNode;
+  /** A small square before the title: a letter or a logo. */
+  mark?: ReactNode;
+  sub?: ReactNode;
   groups: readonly { title?: string; items: readonly NavItem[] }[];
   current: string;
   onGo: (id: string) => void;
+  collapsed?: boolean;
+  onCollapse?: (collapsed: boolean) => void;
+  /** A "find" row under the header. */
+  search?: { label: string; kbd?: string; onOpen: () => void };
+  /** Who is signed in, at the foot. */
+  footer?: { name: string; role: string; avatar: ReactNode; status?: ReactNode };
+  words?: { collapse: string; expand: string; menu: string };
 }) {
+  const [menu, setMenu] = useState(false);
+  const rail = collapsed && !!onCollapse;
+  const hide = rail && "@3xl:hidden";
   return (
-    <nav aria-label={label} className="flex flex-col gap-2 p-2">
-      {title ? <div className="text-ui text-tk-ink px-2 py-1 font-semibold">{title}</div> : null}
-      {groups.map((g, i) => (
-        <div key={g.title ?? i} className="flex flex-col gap-0.5">
-          {g.title ? <span className={cx(LABEL, "px-2 py-1")}>{g.title}</span> : null}
-          {g.items.map((it) => (
-            <button
-              key={it.id}
-              type="button"
-              aria-current={it.id === current ? "page" : undefined}
-              onClick={() => onGo(it.id)}
+    <nav aria-label={label} className="flex h-full flex-col">
+      <div className={cx("flex items-center gap-2 p-2", rail && "@3xl:flex-col")}>
+        {mark ? (
+          <span className="rounded-ctl bg-tk-act text-tk-on-act text-ui inline-flex size-8 shrink-0 items-center justify-center font-semibold">
+            {mark}
+          </span>
+        ) : null}
+        {title ? (
+          <span className={cx("flex min-w-0 flex-1 flex-col px-1", hide)}>
+            <span className="text-ui text-tk-ink font-semibold">{title}</span>
+            {sub ? <span className="text-cap text-tk-ink-3">{sub}</span> : null}
+          </span>
+        ) : null}
+        {search ? (
+          <button
+            type="button"
+            aria-label={search.label}
+            onClick={search.onOpen}
+            className={cx(NAV_BTN, FOCUS, EASE, "inline-flex @3xl:hidden")}
+          >
+            <SearchIcon {...ICON} className="size-4" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          aria-label={words.menu}
+          aria-expanded={menu}
+          onClick={() => setMenu((m) => !m)}
+          className={cx(NAV_BTN, FOCUS, EASE, "@3xl:hidden", !title && "ml-auto")}
+        >
+          {menu ? (
+            <XIcon {...ICON} className="size-4" />
+          ) : (
+            <MenuIcon {...ICON} className="size-4" />
+          )}
+        </button>
+        {onCollapse ? (
+          <button
+            type="button"
+            aria-label={collapsed ? words.expand : words.collapse}
+            title={collapsed ? words.expand : words.collapse}
+            aria-pressed={collapsed}
+            onClick={() => onCollapse(!collapsed)}
+            className={cx(NAV_BTN, FOCUS, EASE, "hidden @3xl:inline-flex")}
+          >
+            {collapsed ? (
+              <PanelLeftOpenIcon {...ICON} className="size-4" />
+            ) : (
+              <PanelLeftCloseIcon {...ICON} className="size-4" />
+            )}
+          </button>
+        ) : null}
+      </div>
+      <div
+        className={cx(
+          "ease-tk grid min-h-0 flex-1 transition-[grid-template-rows] duration-250 motion-reduce:transition-none @3xl:visible @3xl:grid-rows-[1fr]",
+          menu ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]",
+        )}
+      >
+        <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+          {search ? (
+            <div className="hidden px-2 @3xl:block">
+              <button
+                type="button"
+                title={rail ? search.label : undefined}
+                onClick={search.onOpen}
+                className={cx(
+                  "rounded-ctl border-tk-line bg-tk-surface text-ui text-tk-ink-3 hover:text-tk-ink hover:border-tk-line-strong flex h-8 w-full items-center gap-2 border px-2 text-left",
+                  rail && "@3xl:justify-center @3xl:px-0",
+                  FOCUS,
+                  EASE,
+                )}
+              >
+                <SearchIcon {...ICON} className="size-3.5 shrink-0" />
+                <span className={cx("min-w-0 flex-1", rail && "@3xl:sr-only")}>{search.label}</span>
+                {search.kbd ? (
+                  <span className={cx(hide)}>
+                    <Kbd>{search.kbd}</Kbd>
+                  </span>
+                ) : null}
+              </button>
+            </div>
+          ) : null}
+          {groups.map((g, i) => (
+            <div
+              key={g.title ?? i}
               className={cx(
-                "rounded-ctl text-ui flex h-7 items-center gap-2 px-2 text-left",
-                TOUCH,
-                FOCUS,
-                EASE,
-                it.id === current
-                  ? "bg-tk-accent-tint text-tk-accent font-medium"
-                  : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
+                "flex flex-col gap-0.5 px-2",
+                rail && i > 0 && "@3xl:border-tk-line @3xl:border-t @3xl:pt-2",
               )}
             >
-              {it.icon}
-              <span className="min-w-0 flex-1">{it.label}</span>
-              {it.count != null ? <Count>{it.count}</Count> : null}
-            </button>
+              {g.title ? <span className={cx(LABEL, "px-2 py-1", hide)}>{g.title}</span> : null}
+              {g.items.map((it) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  title={rail ? it.label : undefined}
+                  aria-current={it.id === current ? "page" : undefined}
+                  onClick={() => {
+                    onGo(it.id);
+                    setMenu(false);
+                  }}
+                  className={cx(
+                    "rounded-ctl text-ui relative flex h-8 items-center gap-2 px-2 text-left",
+                    rail && "@3xl:justify-center @3xl:px-0",
+                    TOUCH,
+                    FOCUS,
+                    EASE,
+                    it.id === current
+                      ? "bg-tk-accent-tint text-tk-accent font-medium"
+                      : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
+                  )}
+                >
+                  <span className="inline-flex size-4 shrink-0 items-center justify-center">
+                    {it.icon}
+                  </span>
+                  <span className={cx("min-w-0 flex-1", rail && "@3xl:sr-only")}>{it.label}</span>
+                  {it.count != null ? (
+                    <>
+                      <span className={cx(hide)}>
+                        <Count>{it.count}</Count>
+                      </span>
+                      {rail ? (
+                        <span
+                          aria-hidden
+                          className={cx(
+                            "bg-tk-ink text-tk-surface text-micro rounded-mark absolute -top-0.5 -right-0.5 hidden min-w-3.5 items-center justify-center px-0.5 font-medium @3xl:inline-flex",
+                            NUM,
+                          )}
+                        >
+                          {it.count}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : null}
+                </button>
+              ))}
+            </div>
           ))}
+          {footer ? (
+            <div
+              className={cx(
+                "border-tk-line mt-auto flex items-center gap-2 border-t p-2",
+                rail && "@3xl:flex-col",
+              )}
+            >
+              <span title={rail ? `${footer.name} · ${footer.role}` : undefined}>
+                {footer.avatar}
+              </span>
+              <span className={cx("flex min-w-0 flex-1 flex-col", hide)}>
+                <span className="text-ui text-tk-ink font-medium">{footer.name}</span>
+                <span className="text-cap text-tk-ink-3">{footer.role}</span>
+              </span>
+              {footer.status ? <span className={cx(hide)}>{footer.status}</span> : null}
+            </div>
+          ) : null}
         </div>
-      ))}
+      </div>
     </nav>
   );
 }

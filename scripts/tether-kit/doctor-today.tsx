@@ -169,7 +169,7 @@ export interface TodayProps {
 
 /* ─── Schedule ──────────────────────────────────────────────────────────────────────────────────────── */
 
-const HOURS = 5;
+const HOURS = 4;
 const LOOKS: Record<SlotLook, string> = {
   booked: "Booked",
   now: "In the room",
@@ -200,7 +200,7 @@ export function ScheduleSection({
   const before = order.filter((p) => p.step === "done" || p.step === "tests").length;
   const slots: Slot[] = [
     ...order.map((p, i) => {
-      const start = now - 12 - (before - i) * 35;
+      const start = now - 12 - (before - i) * 40;
       return {
         id: p.id,
         row: "me",
@@ -229,14 +229,12 @@ export function ScheduleSection({
       ["dc", 650, 680, "risk"],
       ["dc", 720, 750, "booked"],
       ["dc", 780, 810, "booked"],
-      ["na", 465, 480, "done"],
-      ["na", 485, 500, "done"],
-      ["na", 505, 520, "done"],
-      ["na", 530, 545, "done"],
-      ["na", 560, 575, "done"],
-      ["na", 595, 610, "now"],
-      ["na", 620, 635, "booked"],
-      ["na", 645, 660, "booked"],
+      ["na", 480, 500, "done"],
+      ["na", 510, 530, "done"],
+      ["na", 545, 565, "done"],
+      ["na", 580, 600, "now"],
+      ["na", 615, 635, "booked"],
+      ["na", 650, 670, "booked"],
     ].map(([row, start, end, look], i) => ({
       id: `s${i}`,
       row: row as string,
@@ -287,8 +285,8 @@ export function ScheduleSection({
     <Card flush>
       <CardHead
         icon={<IC.date {...ICON} className={ic} />}
-        title="Schedule"
-        aside={`${slots.length} visits · ${rows.length - 1} on shift`}
+        title="Today"
+        aside={`${slots.length} visits · ${rows.length - 1} on shift · all covered`}
       >
         <span className="flex flex-wrap items-center gap-1.5">
           <Button
@@ -345,12 +343,6 @@ export function ScheduleSection({
         looks={LOOKS}
         active={active}
         onSlot={setActive}
-        summary={{
-          title: "All covered",
-          note: `${slots.length} of ${slots.length} visits`,
-          message:
-            "Nothing needs cover. Sample line: Dr D’s booked patients went to Dr C this morning.",
-        }}
         words={{
           who: who === "rooms" ? "Room" : "Clinician",
           gap: (m) => `${m}m`,
@@ -731,7 +723,7 @@ export function Today({
     countN?: number | string,
     aside?: string,
   ) => (
-    <div key={title} className="mb-3 break-inside-avoid">
+    <div key={title}>
       <Card flush>
         <CardHead icon={icon} title={title} count={countN} aside={aside}>
           {head}
@@ -740,465 +732,851 @@ export function Today({
       </Card>
     </div>
   );
-  return (
-    <div className="@container flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusTabs
-          label="Patients by step"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: "all", label: "All", count: count("all") },
-            { value: "waiting", label: "Waiting", count: count("waiting") },
-            { value: "with", label: "With you", count: count("with") },
-            { value: "tests", label: "At tests", count: count("tests") },
-            { value: "ward", label: "Admitted", count: count("ward") },
-            { value: "done", label: "Seen", count: count("done") },
+  const pRoom = panel(
+    "In the room",
+    <IC.visit {...ICON} className={ic} />,
+    <div className="p-2">
+      {withMe[0] ? (
+        <MorphCard
+          key={withMe[0].id}
+          defaultOpen
+          icon={<IC.patient {...ICON} className="size-4" />}
+          title={withMe[0].name}
+          sub={`${withMe[0].who} · ${withMe[0].reason}`}
+          steps={visitSteps(withMe[0])}
+          people={withMe[0].team.map((m) => ({ name: m.name }))}
+          tags={flagsOf(withMe[0])}
+          words={{
+            open: "show the visit",
+            close: "hide the visit",
+            progress: (d, t) => `${d} of ${t}`,
+          }}
+          facts={[
+            {
+              key: "triage",
+              icon: <IC.flag {...ICON} className={ic} />,
+              label: "Triage",
+              value: withMe[0].levelText || "Not triaged",
+              control: withMe[0].level ? (
+                <TriageTag level={withMe[0].level}>{withMe[0].levelText}</TriageTag>
+              ) : undefined,
+            },
+            {
+              key: "wait",
+              icon: <IC.time {...ICON} className={ic} />,
+              label: "Arrived",
+              value: withMe[0].arrived,
+            },
           ]}
+          actions={
+            <Button size="s" tone="primary" onClick={() => open(withMe[0]!.id)}>
+              Open record
+            </Button>
+          }
         />
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setStamp(hhmm());
-              say("Refreshed the list");
-            }}
-            className="rounded-ctl text-cap text-tk-ink-3 hover:text-tk-ink focus-visible:outline-tk-accent outline-none focus-visible:outline-2"
+      ) : (
+        <EmptyState
+          title="Your room is free"
+          body="Call the next patient to start a visit."
+          action={
+            <Button
+              tone="primary"
+              disabledReason={
+                waiting.some((p) => p.step === "line") ? undefined : "Nobody is waiting in the line"
+              }
+              onClick={callNext}
+            >
+              Call next
+            </Button>
+          }
+        />
+      )}
+    </div>,
+    undefined,
+    undefined,
+    "Press the title to fold it",
+  );
+  const pTasks = panel(
+    "Tasks",
+    <IC.order {...ICON} className={ic} />,
+    <div className="px-3 py-2">
+      <CheckList
+        label="Tasks"
+        empty="No tasks"
+        onToggle={setTask}
+        items={jobs.map((t) => ({
+          id: t.id,
+          title: t.title,
+          done: t.done,
+          note: list.find((p) => p.id === t.pt)?.name,
+          aside: (
+            <>
+              {t.late && !t.done ? (
+                <span className="text-cap text-tk-ink font-semibold">{t.late}</span>
+              ) : null}
+              <span className={cx("text-cap text-tk-ink-3", NUM)}>{t.due}</span>
+              <Pips
+                value={t.done ? 0 : t.late ? 3 : 2}
+                label={t.done ? "Done" : t.late ? "High priority" : "Normal priority"}
+              />
+            </>
+          ),
+        }))}
+      />
+      <form
+        className="flex gap-1.5 pt-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (task.trim()) {
+            addTask(task.trim());
+            setTask2("");
+          }
+        }}
+      >
+        <Input
+          aria-label="New task"
+          placeholder="Add a task"
+          value={task}
+          onChange={(e) => setTask2(e.target.value)}
+        />
+        <Button type="submit" disabledReason={task.trim() ? undefined : "Type the task first"}>
+          Add
+        </Button>
+      </form>
+    </div>,
+    <Button size="s" tone="ghost" onClick={() => go("tasks")}>
+      All tasks
+    </Button>,
+    due.length,
+  );
+  const pOrders = panel(
+    "Orders in progress",
+    <IC.order {...ICON} className={ic} />,
+    <div className="flex flex-col px-3 py-1">
+      {orders.length ? (
+        orders.map(({ p, o }) => (
+          <div
+            key={`${p.id}-${o.key}`}
+            className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5 last:border-b-0"
           >
-            Updated {stamp}
-          </button>
-          <Presence
-            label="5 colleagues on shift in outpatients (sample)"
-            count={5}
-            people={[
-              { name: "Nurse A", here: true },
-              { name: "Dr B", here: true },
-              { name: "Dr C", here: true },
-              { name: "Nurse B" },
-            ]}
-          >
+            <span className="flex min-w-32 flex-1 flex-col">
+              <Stage hue={o.stage === 3 ? "slate" : o.urgent ? "plum" : "violet"}>
+                {o.what}
+                {o.urgent ? <span className="font-semibold"> · Urgent</span> : null}
+              </Stage>
+              <button
+                type="button"
+                onClick={() => open(p.id)}
+                className="rounded-mark text-cap text-tk-ink-3 hover:text-tk-ink focus-visible:outline-tk-accent text-left outline-none focus-visible:outline-2"
+              >
+                {p.name}
+              </button>
+            </span>
+            <ProgressRing done={o.stage + 1} total={4} label={STAGE_WORDS[o.stage]!} />
+            <span className="text-cap text-tk-ink-2 w-20">{STAGE_WORDS[o.stage]}</span>
             <Button
               size="s"
               tone="ghost"
-              icon={<PlusIcon {...ICON} className={ic} />}
-              onClick={() => say("Paged the outpatient team")}
+              disabledReason={o.stage === 3 ? "Already resulted" : undefined}
+              onClick={() =>
+                patch(p.id, {
+                  orders: p.orders.map((x) => (x.key === o.key ? { ...x, stage: x.stage + 1 } : x)),
+                })
+              }
             >
-              Page
+              Next
             </Button>
-          </Presence>
-          <ViewToggle
-            label="View"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "rows", label: "Rows", icon: <Rows3Icon {...ICON} className={ic} /> },
-              { value: "sheet", label: "Sheet", icon: <Columns3Icon {...ICON} className={ic} /> },
-              { value: "cards", label: "Cards", icon: <LayoutGridIcon {...ICON} className={ic} /> },
-            ]}
-          />
-          <Popover
-            label="Filters"
-            align="end"
-            trigger={(t) => (
-              <Button {...t} icon={<FilterIcon {...ICON} className={ic} />}>
-                Filters{filters.length ? ` · ${filters.length}` : ""}
-              </Button>
-            )}
+          </div>
+        ))
+      ) : (
+        <p className="text-cap text-tk-ink-3 m-0 py-2">Nothing requested</p>
+      )}
+    </div>,
+    undefined,
+    orders.filter((x) => x.o.stage < 3).length,
+    "Sample stages",
+  );
+  const pResults = panel(
+    "Results to review",
+    <IC.result {...ICON} className={ic} />,
+    <div className="flex flex-col gap-1 px-3 py-2">
+      {toReview.length ? (
+        toReview.map((p) => {
+          const n = p.results!.rows.filter((r) => r.flag).length;
+          const pend = p.results!.rows.filter((r) => r.value == null).length;
+          return (
+            <PatientRow
+              key={p.id}
+              name={p.name}
+              who={`${p.results!.title} · ${p.results!.collected}`}
+              onOpen={() => open(p.id)}
+              tags={
+                <>
+                  {p.critical && !p.critical.ack ? (
+                    <StatusTag tone="critical">Critical</StatusTag>
+                  ) : null}
+                  {n ? <Tag state="doing">{n} flagged</Tag> : <Tag state="todo">None flagged</Tag>}
+                  {pend ? <Tag state="todo">{pend} pending</Tag> : null}
+                </>
+              }
+            />
+          );
+        })
+      ) : (
+        <p className="text-cap text-tk-ink-3 m-0">Nothing to review</p>
+      )}
+    </div>,
+    <Button size="s" tone="ghost" onClick={() => go("results")}>
+      All results
+    </Button>,
+    toReview.length,
+  );
+  const pObs = panel(
+    "Ward observations",
+    <IC.vitals {...ICON} className={ic} />,
+    <div className="flex flex-col">
+      <div className="divide-tk-line border-tk-line grid grid-cols-2 divide-x border-b">
+        {chart.tiles.slice(0, 2).map((t) => (
+          <VitalTile key={t.key} vital={t} />
+        ))}
+      </div>
+      <div className="divide-tk-line border-tk-line grid grid-cols-2 divide-x border-b">
+        {chart.tiles.slice(2, 4).map((t) => (
+          <VitalTile key={t.key} vital={t} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+        <ScoreChip value={chart.news2?.total ?? null} tone={chart.news2?.tone} label="NEWS2" />
+        <span className="text-cap text-tk-ink-2">NEWS2 at {chart.news2?.at}</span>
+        {chart.news2 ? (
+          <Sparkline points={chart.news2.trend} label="NEWS2 over the night" width={88} />
+        ) : null}
+        <Button size="s" tone="ghost" onClick={() => open("obs")}>
+          Open chart
+        </Button>
+      </div>
+    </div>,
+    undefined,
+    undefined,
+    "Monitoring fixture patient",
+  );
+  const pBeds = panel(
+    "Beds",
+    <IC.bed {...ICON} className={ic} />,
+    <div className="flex flex-col gap-2 p-3">
+      <BedStrip beds={w.cells} label="Beds on the sample ward" />
+      <KeyValueGrid
+        items={w.segments.filter((s) => s.value).map((s) => ({ label: s.label, value: s.value }))}
+      />
+    </div>,
+    undefined,
+    `${w.occupied}/${w.total}`,
+    "Sample states on the product’s ward template",
+  );
+  const pFloor = panel(
+    "Clinic floor now",
+    <IC.staff {...ICON} className={ic} />,
+    <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1">
+        {f.steps.map((st) => (
+          <div key={st.key} className="flex items-center gap-3">
+            <span className="text-cap text-tk-ink-2 w-28">{st.label}</span>
+            <span className="min-w-0 flex-1">
+              <Meter
+                value={st.value}
+                max={Math.max(1, ...f.steps.map((x) => x.value))}
+                label={`${st.label}: ${st.value} people`}
+              />
+            </span>
+            <span className={cx("text-ui text-tk-ink w-6 text-right font-medium", NUM)}>
+              {st.value}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col">
+        {f.clinics.map((c) => (
+          <div
+            key={c.id}
+            className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-1.5"
           >
-            {() => (
-              <div className="flex w-64 flex-col gap-2">
-                <ChipGroup
-                  label="Filters"
-                  value={filters}
-                  onChange={setFilters}
-                  options={[
-                    { value: "flag", label: "Flagged" },
-                    { value: "results", label: "Results waiting" },
-                    { value: "allergy", label: "Allergies not recorded" },
-                    { value: "urgent", label: "Triage L1 or L2" },
-                  ]}
-                />
-                <div>
+            <span className="min-w-40 flex-1">
+              <EntityChip name={c.name} hue="sky" />
+            </span>
+            <span className={cx("text-cap text-tk-ink-3", NUM)}>{c.room}</span>
+            <span className="w-16">
+              <Meter
+                value={c.open}
+                max={Math.max(1, ...f.clinics.map((x) => x.open))}
+                label={`${c.open} waiting`}
+              />
+            </span>
+            <span className={cx("text-cap text-tk-ink-2 w-24 text-right", NUM)}>
+              {c.open} · {c.longest ?? "no wait"}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>,
+    undefined,
+    undefined,
+    "Clinic-floor fixture",
+  );
+  const pAccess = focus
+    ? panel(
+        "Record access",
+        <IC.restricted {...ICON} className={ic} />,
+        <div className="flex flex-col gap-2 p-3">
+          <SwitchRow
+            icon={<IC.staff {...ICON} className="size-4" />}
+            title="Whole care team"
+            note={
+              focus.shared
+                ? "Everyone on the team can open this record"
+                : "Only the people named below can open it"
+            }
+            checked={focus.shared}
+            onChange={(on) => {
+              patch(focus.id, { shared: on });
+              say(
+                on
+                  ? `${focus.name}: record open to the whole team`
+                  : `${focus.name}: record limited to named people`,
+              );
+            }}
+          />
+          <CopyLine
+            text={`record/${focus.code ?? focus.id}`}
+            label="Copy the record reference"
+            onCopy={() => say("Copied the record reference")}
+          />
+          <Unfold open={!focus.shared}>
+            <div className="flex flex-col gap-2 pt-1">
+              <span className="text-cap text-tk-ink-2 font-medium">Add people</span>
+              <TokenInput
+                label="Add people by name"
+                placeholder="Type a name: Nurse B, Dr C"
+                tokens={pending}
+                candidates={STAFF.filter((s) => !focus.team.some((m) => m.id === s.value))}
+                onAdd={(id) =>
+                  setPending((x) => [...x, { id, name: STAFF.find((s) => s.value === id)!.label }])
+                }
+                onRemove={(id) => setPending((x) => x.filter((t) => t.id !== id))}
+                words={{
+                  remove: (n) => `Remove ${n}`,
+                  unknown: (t) => `Nobody on shift is called “${t}”.`,
+                }}
+                action={
                   <Button
                     size="s"
-                    tone="ghost"
-                    disabledReason={filters.length ? undefined : "No filter is on"}
-                    onClick={() => setFilters([])}
+                    tone="primary"
+                    disabledReason={pending.length ? undefined : "Type a name first"}
+                    onClick={() => {
+                      patch(focus.id, {
+                        team: [
+                          ...focus.team,
+                          ...pending.map((t) => ({
+                            id: t.id,
+                            name: t.name,
+                            role: "consult",
+                          })),
+                        ],
+                      });
+                      say(`Added ${pending.map((t) => t.name).join(", ")} to ${focus.name}`);
+                      setPending([]);
+                    }}
                   >
-                    Clear
+                    Add
                   </Button>
-                </div>
-              </div>
-            )}
-          </Popover>
-          <Button
-            tone="primary"
-            icon={<PlusIcon {...ICON} className={ic} />}
-            disabledReason={
-              waiting.some((p) => p.step === "line") ? undefined : "Nobody is waiting in the line"
-            }
-            onClick={callNext}
-          >
-            Call next
-          </Button>
-        </span>
-      </div>
-      {crit.map((p) => (
-        <CriticalResult
-          key={p.id}
-          result={p.critical!.result}
-          word="Critical result"
-          told={`${p.name} · ${p.critical!.told}`}
-          action={
-            <span className="flex gap-1">
-              <Button onClick={() => open(p.id)}>Open patient</Button>
-              <Button
-                tone="primary"
-                onClick={() => {
-                  patch(p.id, {
-                    critical: { ...p.critical!, ack: `Acknowledged by you at ${hhmm()}` },
-                  });
-                  say(`Critical result acknowledged for ${p.name}`);
+                }
+              />
+              <AccessList
+                title="Named people"
+                members={focus.team as Member[]}
+                roles={ROLES}
+                onRole={(id, role) =>
+                  patch(focus.id, {
+                    team: focus.team.map((m) => (m.id === id ? { ...m, role } : m)),
+                  })
+                }
+                onRemove={(id) => {
+                  patch(focus.id, { team: focus.team.filter((m) => m.id !== id) });
+                  say("Removed from the record");
                 }}
-              >
-                Acknowledge
-              </Button>
-            </span>
+                words={{
+                  add: "Add",
+                  none: "Nobody matches",
+                  remove: (n) => `Remove ${n}`,
+                  role: (n) => `Role for ${n}`,
+                }}
+              />
+            </div>
+          </Unfold>
+        </div>,
+        undefined,
+        undefined,
+        focus.name,
+      )
+    : null;
+  const pShift = panel(
+    "On shift",
+    <IC.staff {...ICON} className={ic} />,
+    <div className="px-3">
+      {[
+        ["Nurse A", "Nurse", "sky", "Triage bay", "On shift"],
+        ["Dr B", "Registrar", "violet", "Room 1", "On shift"],
+        ["Dr C", "Consultant", "violet", "Room 3", "On shift"],
+        ["Nurse B", "Nurse", "sky", "Sample ward", "On break"],
+        ["Pharmacist E", "Pharmacy", "plum", "Dispensary", "On shift"],
+      ].map(([n, r, h, place, s]) => (
+        <StaffRow
+          key={n}
+          name={n!}
+          role={<RoleTag hue={h as "sky"}>{r}</RoleTag>}
+          place={place}
+          shift={{ state: s === "On shift" ? "live" : "doing", words: s! }}
+          action={
+            <Button size="s" tone="ghost" onClick={() => say(`Paged ${n}`)}>
+              Page
+            </Button>
           }
         />
       ))}
-      <StatRow>
-        <Stat
-          label="Waiting for you"
-          value={waiting.length}
-          note={
-            waiting.length
-              ? `Longest ${Math.max(...waiting.map((p) => p.waited))} min`
-              : "Nobody waiting"
-          }
-        />
-        <Stat label="With you" value={withMe.length} note={withMe[0]?.name ?? "Room free"} />
-        <Stat label="At tests" value={count("tests")} note="Back when resulted" />
-        <Stat
-          label="Seen today"
-          value={count("done")}
-          note={`of ${list.filter((p) => p.step !== "ward").length} in clinic`}
-        />
-        <Stat
-          label="Admitted"
-          value={ward.length}
-          note={crit.length ? `${crit.length} critical result` : "None critical"}
-        />
-        <Stat
-          label="Results to review"
-          value={toReview.length}
-          note={`${orders.filter((x) => x.o.stage < 3).length} orders in progress`}
-        />
-        <Stat
-          label="Tasks due"
-          value={due.length}
-          note={due.some((t) => t.late) ? "1 overdue" : "None overdue"}
-        />
-        <Stat label="Beds free" value={w.free} unit={`of ${w.total}`} note="Sample ward" />
-      </StatRow>
-
-      <Card flush>
-        <CardHead
-          icon={<ListIcon {...ICON} className={ic} />}
-          title="Your patients"
-          count={shown.length}
-          aside={
-            view === "rows"
-              ? "Open a row with the arrow to see its orders and progress"
-              : view === "sheet"
-                ? "Press a cell to select it; press a step again to move it on"
-                : "Rest on a card, or press it, to unfold it"
-          }
-        />
-        {!shown.length ? (
-          <div className="p-3">
-            <EmptyState
-              title={list.length ? "No patient matches" : "Nobody on your list"}
-              body={
-                list.length
-                  ? "Change the step or clear the filters."
-                  : "Patients appear here once reception or triage sends them to you."
-              }
-              action={
-                filters.length ? (
-                  <Button onClick={() => setFilters([])}>Clear filters</Button>
-                ) : undefined
-              }
-            />
-          </div>
-        ) : view === "rows" ? (
-          <WorkList label="Your patients" columns={10}>
-            {shown.map((p) => {
-              const steps = visitSteps(p);
-              const isOpen = expanded === p.id;
-              return (
-                <WorkRow key={p.id} open={isOpen} detail={sub(p)}>
-                  <span className="flex min-w-60 flex-1 items-center gap-1">
-                    <IconButton
-                      label={`${isOpen ? "Hide" : "Show"} details for ${p.name}`}
-                      size="s"
-                      aria-expanded={isOpen}
-                      onClick={() => setExpanded(isOpen ? null : p.id)}
-                    >
-                      <ChevronRightIcon
-                        {...ICON}
-                        className={cx(
-                          "ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
-                          isOpen && "rotate-90",
-                        )}
-                      />
-                    </IconButton>
-                    <PatientRow name={p.name} who={p.who} code={p.code} onOpen={() => open(p.id)} />
-                  </span>
-                  <EntityChip
-                    name={p.step === "ward" ? "Ward" : p.place}
-                    hue={p.step === "ward" ? "plum" : "sky"}
-                  />
-                  <span>
-                    {p.level ? (
-                      <TriageTag level={p.level}>{p.levelText}</TriageTag>
-                    ) : (
-                      <span className="text-cap text-tk-ink-4">Not triaged</span>
-                    )}
-                  </span>
-                  <ScoreChip value={p.score?.total ?? null} tone={p.score?.tone} label="NEWS2" />
-                  <span className="flex items-center gap-3">
-                    <Meta
-                      icon={<IC.result {...ICON} className={ic} />}
-                      label={
-                        p.results
-                          ? p.results.reviewed
-                            ? "Results reviewed"
-                            : "Results to review"
-                          : "No results"
-                      }
-                      strong={!!p.results && !p.results.reviewed}
-                    >
-                      {p.results ? p.results.rows.length : 0}
-                    </Meta>
-                    <Meta
-                      icon={<IC.order {...ICON} className={ic} />}
-                      label={`${p.orders.length} orders`}
-                    >
-                      {p.orders.length}
-                    </Meta>
-                    <Meta
-                      icon={<IC.note {...ICON} className={ic} />}
-                      label={
-                        p.signed
-                          ? "Note signed"
-                          : p.blocks || p.note.trim()
-                            ? "Note in draft"
-                            : "No note yet"
-                      }
-                    >
-                      {p.signed ? "Signed" : p.blocks || p.note.trim() ? "Draft" : "None"}
-                    </Meta>
-                  </span>
-                  <ProgressRing
-                    done={steps.filter((s) => s.done).length}
-                    total={steps.length}
-                    label={`Visit: ${steps.filter((s) => s.done).length} of ${steps.length} steps done`}
-                  />
-                  <Meta
-                    icon={<IC.time {...ICON} className={ic} />}
-                    label={
-                      p.step === "ward"
-                        ? p.place
-                        : `Arrived ${p.arrived}, waited ${p.waited} minutes`
-                    }
-                  >
-                    {p.step === "ward"
-                      ? p.place.replace("Ward · sample ", "")
-                      : `${p.arrived} · ${p.waited} min`}
-                  </Meta>
-                  <AvatarStack names={p.team.map((m) => m.name)} />
-                  <span className="flex flex-wrap items-center gap-1">
-                    <Tag state={STEP[p.step].state}>{STEP[p.step].words}</Tag>
-                    {flagsOf(p)}
-                  </span>
-                  <span className="ml-auto flex items-center justify-end gap-1 @5xl:justify-self-end">
-                    {act(p)}
-                    {menu(p)}
-                  </span>
-                </WorkRow>
-              );
-            })}
-          </WorkList>
-        ) : view === "sheet" ? (
-          <SheetTable
-            label="Your patients as a sheet"
-            rows={shown}
-            rowKey={(p) => p.id}
-            active={cell}
-            others={shown[1] ? [{ row: shown[1].id, col: "allergy", who: "Nurse A" }] : []}
-            onCell={(row, col) => {
-              const p = list.find((x) => x.id === row)!;
-              if (cell?.row === row && cell.col === col) {
-                if (col === "stage" && next[p.step]) step(p);
-                else open(row);
-              } else setCell({ row, col });
-            }}
-            columns={[
-              {
-                key: "name",
-                head: "Patient",
-                icon: <IC.patient {...ICON} className={ic} />,
-                cell: (p) => <EntityChip name={p.name} hue="violet" />,
-              },
-              {
-                key: "stage",
-                head: "Step",
-                icon: <IC.visit {...ICON} className={ic} />,
-                cell: (p) => <Stage hue={HUE[p.step]}>{STEP[p.step].words}</Stage>,
-              },
-              {
-                key: "place",
-                head: "Place",
-                icon: <IC.bed {...ICON} className={ic} />,
-                cell: (p) => <span className="text-tk-ink-2">{p.place}</span>,
-              },
-              {
-                key: "triage",
-                head: "Triage",
-                icon: <IC.flag {...ICON} className={ic} />,
-                cell: (p) =>
-                  p.level ? (
-                    <TriageTag level={p.level}>{p.levelText}</TriageTag>
-                  ) : (
-                    <span className="text-tk-ink-4">Not triaged</span>
-                  ),
-              },
-              {
-                key: "news",
-                head: "NEWS2",
-                icon: <IC.vitals {...ICON} className={ic} />,
-                cell: (p) => (
-                  <ScoreChip value={p.score?.total ?? null} tone={p.score?.tone} label="NEWS2" />
-                ),
-              },
-              {
-                key: "wait",
-                head: "Waited",
-                icon: <IC.time {...ICON} className={ic} />,
-                align: "right",
-                cell: (p) =>
-                  p.step === "ward" ? (
-                    <span className="text-tk-ink-4">Admitted</span>
-                  ) : (
-                    `${p.waited} min`
-                  ),
-              },
-              {
-                key: "allergy",
-                head: "Allergies",
-                icon: <IC.allergy {...ICON} className={ic} />,
-                cell: (p) =>
-                  p.allergies.state === "listed" ? (
-                    `${p.allergies.items.length} listed`
-                  ) : p.allergies.state === "none_known" ? (
-                    "None known"
-                  ) : (
-                    <StatusTag tone="caution">Not recorded</StatusTag>
-                  ),
-              },
-              {
-                key: "results",
-                head: "Results",
-                icon: <IC.result {...ICON} className={ic} />,
-                cell: (p) =>
-                  p.results ? (
-                    p.results.reviewed ? (
-                      "Reviewed"
-                    ) : (
-                      <span className="text-tk-ink font-medium">To review</span>
-                    )
-                  ) : (
-                    <span className="text-tk-ink-4">None</span>
-                  ),
-              },
-              {
-                key: "visit",
-                head: "Visit",
-                align: "right",
-                cell: (p) => {
-                  const s = visitSteps(p);
-                  return (
-                    <ProgressRing
-                      done={s.filter((x) => x.done).length}
-                      total={s.length}
-                      label="Visit steps done"
-                    />
-                  );
-                },
-              },
-            ]}
+    </div>,
+    undefined,
+    5,
+    "Sample staff",
+  );
+  const pArrivals = panel(
+    "Arrivals by hour",
+    <IC.time {...ICON} className={ic} />,
+    <div className="p-3">
+      <Heatmap
+        label="Arrivals by hour (sample)"
+        columns={["08", "09", "10", "11", "12", "13", "14"]}
+        rows={[
+          { label: "Mon", values: [4, 9, 12, 8, 5, 3, 6] },
+          { label: "Tue", values: [3, 7, 10, 9, 4, 2, 5] },
+          { label: "Wed", values: [5, 11, 14, 10, 6, 4, 7] },
+          { label: "Thu", values: [2, 6, 9, 7, 3, 0, 4] },
+        ]}
+      />
+    </div>,
+    undefined,
+    undefined,
+    "Sample counts",
+  );
+  const pActivity = panel(
+    "Your activity",
+    <IC.note {...ICON} className={ic} />,
+    <div className="px-3 py-1">
+      <ActivityFeed label="Activity" items={feed.slice(0, 8)} empty="Nothing yet this session." />
+    </div>,
+    undefined,
+    feed.length || undefined,
+  );
+  const presence = (
+    <Presence
+      label="5 colleagues on shift in outpatients (sample)"
+      count={5}
+      people={[
+        { name: "Nurse A", here: true },
+        { name: "Dr B", here: true },
+        { name: "Dr C", here: true },
+        { name: "Nurse B" },
+      ]}
+    >
+      <Button
+        size="s"
+        tone="ghost"
+        icon={<PlusIcon {...ICON} className={ic} />}
+        onClick={() => say("Paged the outpatient team")}
+      >
+        Page
+      </Button>
+    </Presence>
+  );
+  const section = (
+    id: string,
+    title: string,
+    note: string,
+    children: ReactNode,
+    aside?: ReactNode,
+  ) => (
+    <section
+      id={`sec-${id}`}
+      aria-labelledby={`h-${id}`}
+      className="flex scroll-mt-12 flex-col gap-2"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id={`h-${id}`} className="text-title text-tk-ink m-0 font-semibold">
+          {title}
+        </h2>
+        <span className="text-cap text-tk-ink-3">{note}</span>
+        {aside ? <span className="ml-auto flex flex-wrap items-center gap-2">{aside}</span> : null}
+      </div>
+      {children}
+    </section>
+  );
+  const jumps: [string, string, number?][] = [
+    ["patients", "Patients", count("all")],
+    ["needs", "Needs you", due.length + toReview.length],
+    ["schedule", "Schedule"],
+    ["ward", "Ward", ward.length],
+    ["dept", "Department"],
+  ];
+  return (
+    <div className="@container flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        {crit.map((p) => (
+          <CriticalResult
+            key={p.id}
+            result={p.critical!.result}
+            word="Critical result"
+            told={`${p.name} · ${p.critical!.told}`}
+            action={
+              <span className="flex gap-1">
+                <Button onClick={() => open(p.id)}>Open patient</Button>
+                <Button
+                  tone="primary"
+                  onClick={() => {
+                    patch(p.id, {
+                      critical: { ...p.critical!, ack: `Acknowledged by you at ${hhmm()}` },
+                    });
+                    say(`Critical result acknowledged for ${p.name}`);
+                  }}
+                >
+                  Acknowledge
+                </Button>
+              </span>
+            }
           />
-        ) : (
-          <div className="grid gap-2 p-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
-            {shown.map((p) => (
-              <MorphCard
-                key={p.id}
-                float
-                hover
-                icon={<IC.patient {...ICON} className="size-4" />}
-                title={p.name}
-                sub={`${p.who}${p.code ? ` · ${p.code}` : ""} · ${p.place}`}
-                steps={visitSteps(p)}
-                people={p.team.map((m) => ({ name: m.name }))}
-                tags={flagsOf(p)}
-                words={{
-                  open: "show the visit",
-                  close: "hide the visit",
-                  progress: (d, t) => `${d} of ${t}`,
+        ))}
+        <StatRow>
+          <Stat
+            label="Waiting for you"
+            value={waiting.length}
+            note={
+              waiting.length
+                ? `Longest ${Math.max(...waiting.map((p) => p.waited))} min`
+                : "Nobody waiting"
+            }
+          />
+          <Stat label="With you" value={withMe.length} note={withMe[0]?.name ?? "Room free"} />
+          <Stat label="At tests" value={count("tests")} note="Back when resulted" />
+          <Stat
+            label="Seen today"
+            value={count("done")}
+            note={`of ${list.filter((p) => p.step !== "ward").length} in clinic`}
+          />
+          <Stat
+            label="Admitted"
+            value={ward.length}
+            note={crit.length ? `${crit.length} critical result` : "None critical"}
+          />
+          <Stat
+            label="Results to review"
+            value={toReview.length}
+            note={`${orders.filter((x) => x.o.stage < 3).length} orders in progress`}
+          />
+          <Stat
+            label="Tasks due"
+            value={due.length}
+            note={due.some((t) => t.late) ? "1 overdue" : "None overdue"}
+          />
+          <Stat label="Beds free" value={w.free} unit={`of ${w.total}`} note="Sample ward" />
+        </StatRow>
+        <nav
+          aria-label="On this page"
+          className="bg-tk-bg border-tk-line sticky top-0 z-20 flex flex-wrap items-center gap-1 border-b py-1.5"
+        >
+          <span className="text-cap text-tk-ink-3 pr-1">On this page</span>
+          {jumps.map(([id, words, n]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() =>
+                document.getElementById(`sec-${id}`)?.scrollIntoView({ block: "start" })
+              }
+              className="rounded-ctl text-ui text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink focus-visible:outline-tk-accent inline-flex h-7 items-center gap-1.5 px-2 outline-none focus-visible:outline-2"
+            >
+              {words}
+              {n ? <span className={cx("text-cap text-tk-ink-3", NUM)}>{n}</span> : null}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {section(
+        "patients",
+        "Patients",
+        "Everyone on your list today, most urgent first",
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusTabs
+              label="Patients by step"
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { value: "all", label: "All", count: count("all") },
+                { value: "waiting", label: "Waiting", count: count("waiting") },
+                { value: "with", label: "With you", count: count("with") },
+                { value: "tests", label: "At tests", count: count("tests") },
+                { value: "ward", label: "Admitted", count: count("ward") },
+                { value: "done", label: "Seen", count: count("done") },
+              ]}
+            />
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setStamp(hhmm());
+                  say("Refreshed the list");
                 }}
-                facts={[
+                className="rounded-ctl text-cap text-tk-ink-3 hover:text-tk-ink focus-visible:outline-tk-accent outline-none focus-visible:outline-2"
+              >
+                Updated {stamp}
+              </button>
+              <ViewToggle
+                label="View"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "rows", label: "Rows", icon: <Rows3Icon {...ICON} className={ic} /> },
                   {
-                    key: "triage",
-                    icon: <IC.flag {...ICON} className={ic} />,
-                    label: "Triage",
-                    value: p.levelText || "Not triaged",
-                    control: p.level ? (
-                      <TriageTag level={p.level}>{p.levelText}</TriageTag>
-                    ) : (
-                      <span className="text-tk-ink-3">Not triaged</span>
-                    ),
+                    value: "sheet",
+                    label: "Sheet",
+                    icon: <Columns3Icon {...ICON} className={ic} />,
                   },
                   {
-                    key: "step",
-                    icon: <IC.time {...ICON} className={ic} />,
-                    label: "Step",
-                    value: STEP[p.step].words,
-                    control:
-                      p.step === "ward" || p.step === "done" ? (
-                        <Tag state={STEP[p.step].state}>{STEP[p.step].words}</Tag>
-                      ) : (
-                        <PillSelect
-                          label={`Step for ${p.name}`}
-                          hue={HUE[p.step]}
-                          value={p.step}
-                          onChange={(v) => {
-                            patch(p.id, { step: v as Step });
-                            say(`${p.name}: ${STEP[v as Step].words.toLowerCase()}`);
-                          }}
-                          options={(["line", "called", "with", "tests"] as Step[]).map((s) => ({
-                            value: s,
-                            label: STEP[s].words,
-                          }))}
+                    value: "cards",
+                    label: "Cards",
+                    icon: <LayoutGridIcon {...ICON} className={ic} />,
+                  },
+                ]}
+              />
+              <Popover
+                label="Filters"
+                align="end"
+                trigger={(t) => (
+                  <Button {...t} icon={<FilterIcon {...ICON} className={ic} />}>
+                    Filters{filters.length ? ` · ${filters.length}` : ""}
+                  </Button>
+                )}
+              >
+                {() => (
+                  <div className="flex w-64 flex-col gap-2">
+                    <ChipGroup
+                      label="Filters"
+                      value={filters}
+                      onChange={setFilters}
+                      options={[
+                        { value: "flag", label: "Flagged" },
+                        { value: "results", label: "Results waiting" },
+                        { value: "allergy", label: "Allergies not recorded" },
+                        { value: "urgent", label: "Triage L1 or L2" },
+                      ]}
+                    />
+                    <div>
+                      <Button
+                        size="s"
+                        tone="ghost"
+                        disabledReason={filters.length ? undefined : "No filter is on"}
+                        onClick={() => setFilters([])}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </Popover>
+            </span>
+          </div>
+          <Card flush>
+            <CardHead
+              icon={<ListIcon {...ICON} className={ic} />}
+              title="Your patients"
+              count={shown.length}
+              aside={
+                view === "rows"
+                  ? "Open a row with the arrow to see its orders and progress"
+                  : view === "sheet"
+                    ? "Press a cell to select it; press a step again to move it on"
+                    : "Rest on a card, or press it, to unfold it"
+              }
+            />
+            {!shown.length ? (
+              <div className="p-3">
+                <EmptyState
+                  title={list.length ? "No patient matches" : "Nobody on your list"}
+                  body={
+                    list.length
+                      ? "Change the step or clear the filters."
+                      : "Patients appear here once reception or triage sends them to you."
+                  }
+                  action={
+                    filters.length ? (
+                      <Button onClick={() => setFilters([])}>Clear filters</Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : view === "rows" ? (
+              <WorkList label="Your patients" columns={10}>
+                {shown.map((p) => {
+                  const steps = visitSteps(p);
+                  const isOpen = expanded === p.id;
+                  return (
+                    <WorkRow key={p.id} open={isOpen} detail={sub(p)}>
+                      <span className="flex min-w-60 flex-1 items-center gap-1">
+                        <IconButton
+                          label={`${isOpen ? "Hide" : "Show"} details for ${p.name}`}
+                          size="s"
+                          aria-expanded={isOpen}
+                          onClick={() => setExpanded(isOpen ? null : p.id)}
+                        >
+                          <ChevronRightIcon
+                            {...ICON}
+                            className={cx(
+                              "ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
+                              isOpen && "rotate-90",
+                            )}
+                          />
+                        </IconButton>
+                        <PatientRow
+                          name={p.name}
+                          who={p.who}
+                          code={p.code}
+                          onOpen={() => open(p.id)}
                         />
+                      </span>
+                      <EntityChip
+                        name={p.step === "ward" ? "Ward" : p.place}
+                        hue={p.step === "ward" ? "plum" : "sky"}
+                      />
+                      <span>
+                        {p.level ? (
+                          <TriageTag level={p.level}>{p.levelText}</TriageTag>
+                        ) : (
+                          <span className="text-cap text-tk-ink-4">Not triaged</span>
+                        )}
+                      </span>
+                      <ScoreChip
+                        value={p.score?.total ?? null}
+                        tone={p.score?.tone}
+                        label="NEWS2"
+                      />
+                      <span className="flex items-center gap-3">
+                        <Meta
+                          icon={<IC.result {...ICON} className={ic} />}
+                          label={
+                            p.results
+                              ? p.results.reviewed
+                                ? "Results reviewed"
+                                : "Results to review"
+                              : "No results"
+                          }
+                          strong={!!p.results && !p.results.reviewed}
+                        >
+                          {p.results ? p.results.rows.length : 0}
+                        </Meta>
+                        <Meta
+                          icon={<IC.order {...ICON} className={ic} />}
+                          label={`${p.orders.length} orders`}
+                        >
+                          {p.orders.length}
+                        </Meta>
+                        <Meta
+                          icon={<IC.note {...ICON} className={ic} />}
+                          label={
+                            p.signed
+                              ? "Note signed"
+                              : p.blocks || p.note.trim()
+                                ? "Note in draft"
+                                : "No note yet"
+                          }
+                        >
+                          {p.signed ? "Signed" : p.blocks || p.note.trim() ? "Draft" : "None"}
+                        </Meta>
+                      </span>
+                      <ProgressRing
+                        done={steps.filter((s) => s.done).length}
+                        total={steps.length}
+                        label={`Visit: ${steps.filter((s) => s.done).length} of ${steps.length} steps done`}
+                      />
+                      <Meta
+                        icon={<IC.time {...ICON} className={ic} />}
+                        label={
+                          p.step === "ward"
+                            ? p.place
+                            : `Arrived ${p.arrived}, waited ${p.waited} minutes`
+                        }
+                      >
+                        {p.step === "ward"
+                          ? p.place.replace("Ward · sample ", "")
+                          : `${p.arrived} · ${p.waited} min`}
+                      </Meta>
+                      <AvatarStack names={p.team.map((m) => m.name)} />
+                      <span className="flex flex-wrap items-center gap-1">
+                        <Tag state={STEP[p.step].state}>{STEP[p.step].words}</Tag>
+                        {flagsOf(p)}
+                      </span>
+                      <span className="ml-auto flex items-center justify-end gap-1 @5xl:justify-self-end">
+                        {act(p)}
+                        {menu(p)}
+                      </span>
+                    </WorkRow>
+                  );
+                })}
+              </WorkList>
+            ) : view === "sheet" ? (
+              <SheetTable
+                label="Your patients as a sheet"
+                rows={shown}
+                rowKey={(p) => p.id}
+                active={cell}
+                others={shown[1] ? [{ row: shown[1].id, col: "allergy", who: "Nurse A" }] : []}
+                onCell={(row, col) => {
+                  const p = list.find((x) => x.id === row)!;
+                  if (cell?.row === row && cell.col === col) {
+                    if (col === "stage" && next[p.step]) step(p);
+                    else open(row);
+                  } else setCell({ row, col });
+                }}
+                columns={[
+                  {
+                    key: "name",
+                    head: "Patient",
+                    icon: <IC.patient {...ICON} className={ic} />,
+                    cell: (p) => <EntityChip name={p.name} hue="violet" />,
+                  },
+                  {
+                    key: "stage",
+                    head: "Step",
+                    icon: <IC.visit {...ICON} className={ic} />,
+                    cell: (p) => <Stage hue={HUE[p.step]}>{STEP[p.step].words}</Stage>,
+                  },
+                  {
+                    key: "place",
+                    head: "Place",
+                    icon: <IC.bed {...ICON} className={ic} />,
+                    cell: (p) => <span className="text-tk-ink-2">{p.place}</span>,
+                  },
+                  {
+                    key: "triage",
+                    head: "Triage",
+                    icon: <IC.flag {...ICON} className={ic} />,
+                    cell: (p) =>
+                      p.level ? (
+                        <TriageTag level={p.level}>{p.levelText}</TriageTag>
+                      ) : (
+                        <span className="text-tk-ink-4">Not triaged</span>
                       ),
                   },
                   {
                     key: "news",
+                    head: "NEWS2",
                     icon: <IC.vitals {...ICON} className={ic} />,
-                    label: "NEWS2",
-                    value: p.score ? `NEWS2 ${p.score.total}` : "Not scored",
-                    control: (
+                    cell: (p) => (
                       <ScoreChip
                         value={p.score?.total ?? null}
                         tone={p.score?.tone}
@@ -1206,492 +1584,189 @@ export function Today({
                       />
                     ),
                   },
-                ]}
-                actions={
-                  <>
-                    <Button size="s" tone="primary" onClick={() => open(p.id)}>
-                      Open record
-                    </Button>
-                    {act(p)}
-                  </>
-                }
-              />
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <ScheduleSection list={list} open={open} say={say} STEP={STEP} />
-
-      <div className="gap-3 @3xl:columns-2 @6xl:columns-3">
-        {panel(
-          "In the room",
-          <IC.visit {...ICON} className={ic} />,
-          <div className="p-2">
-            {withMe[0] ? (
-              <MorphCard
-                key={withMe[0].id}
-                defaultOpen
-                icon={<IC.patient {...ICON} className="size-4" />}
-                title={withMe[0].name}
-                sub={`${withMe[0].who} · ${withMe[0].reason}`}
-                steps={visitSteps(withMe[0])}
-                people={withMe[0].team.map((m) => ({ name: m.name }))}
-                tags={flagsOf(withMe[0])}
-                words={{
-                  open: "show the visit",
-                  close: "hide the visit",
-                  progress: (d, t) => `${d} of ${t}`,
-                }}
-                facts={[
-                  {
-                    key: "triage",
-                    icon: <IC.flag {...ICON} className={ic} />,
-                    label: "Triage",
-                    value: withMe[0].levelText || "Not triaged",
-                    control: withMe[0].level ? (
-                      <TriageTag level={withMe[0].level}>{withMe[0].levelText}</TriageTag>
-                    ) : undefined,
-                  },
                   {
                     key: "wait",
+                    head: "Waited",
                     icon: <IC.time {...ICON} className={ic} />,
-                    label: "Arrived",
-                    value: withMe[0].arrived,
+                    align: "right",
+                    cell: (p) =>
+                      p.step === "ward" ? (
+                        <span className="text-tk-ink-4">Admitted</span>
+                      ) : (
+                        `${p.waited} min`
+                      ),
+                  },
+                  {
+                    key: "allergy",
+                    head: "Allergies",
+                    icon: <IC.allergy {...ICON} className={ic} />,
+                    cell: (p) =>
+                      p.allergies.state === "listed" ? (
+                        `${p.allergies.items.length} listed`
+                      ) : p.allergies.state === "none_known" ? (
+                        "None known"
+                      ) : (
+                        <StatusTag tone="caution">Not recorded</StatusTag>
+                      ),
+                  },
+                  {
+                    key: "results",
+                    head: "Results",
+                    icon: <IC.result {...ICON} className={ic} />,
+                    cell: (p) =>
+                      p.results ? (
+                        p.results.reviewed ? (
+                          "Reviewed"
+                        ) : (
+                          <span className="text-tk-ink font-medium">To review</span>
+                        )
+                      ) : (
+                        <span className="text-tk-ink-4">None</span>
+                      ),
+                  },
+                  {
+                    key: "visit",
+                    head: "Visit",
+                    align: "right",
+                    cell: (p) => {
+                      const s = visitSteps(p);
+                      return (
+                        <ProgressRing
+                          done={s.filter((x) => x.done).length}
+                          total={s.length}
+                          label="Visit steps done"
+                        />
+                      );
+                    },
                   },
                 ]}
-                actions={
-                  <Button size="s" tone="primary" onClick={() => open(withMe[0]!.id)}>
-                    Open record
-                  </Button>
-                }
               />
             ) : (
-              <EmptyState
-                title="Your room is free"
-                body="Call the next patient to start a visit."
-                action={
-                  <Button
-                    tone="primary"
-                    disabledReason={
-                      waiting.some((p) => p.step === "line")
-                        ? undefined
-                        : "Nobody is waiting in the line"
-                    }
-                    onClick={callNext}
-                  >
-                    Call next
-                  </Button>
-                }
-              />
-            )}
-          </div>,
-          undefined,
-          undefined,
-          "Press the title to fold it",
-        )}
-        {panel(
-          "Tasks",
-          <IC.order {...ICON} className={ic} />,
-          <div className="px-3 py-2">
-            <CheckList
-              label="Tasks"
-              empty="No tasks"
-              onToggle={setTask}
-              items={jobs.map((t) => ({
-                id: t.id,
-                title: t.title,
-                done: t.done,
-                note: list.find((p) => p.id === t.pt)?.name,
-                aside: (
-                  <>
-                    {t.late && !t.done ? (
-                      <span className="text-cap text-tk-ink font-semibold">{t.late}</span>
-                    ) : null}
-                    <span className={cx("text-cap text-tk-ink-3", NUM)}>{t.due}</span>
-                    <Pips
-                      value={t.done ? 0 : t.late ? 3 : 2}
-                      label={t.done ? "Done" : t.late ? "High priority" : "Normal priority"}
-                    />
-                  </>
-                ),
-              }))}
-            />
-            <form
-              className="flex gap-1.5 pt-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (task.trim()) {
-                  addTask(task.trim());
-                  setTask2("");
-                }
-              }}
-            >
-              <Input
-                aria-label="New task"
-                placeholder="Add a task"
-                value={task}
-                onChange={(e) => setTask2(e.target.value)}
-              />
-              <Button
-                type="submit"
-                disabledReason={task.trim() ? undefined : "Type the task first"}
-              >
-                Add
-              </Button>
-            </form>
-          </div>,
-          <Button size="s" tone="ghost" onClick={() => go("tasks")}>
-            All tasks
-          </Button>,
-          due.length,
-        )}
-        {panel(
-          "Orders in progress",
-          <IC.order {...ICON} className={ic} />,
-          <div className="flex flex-col px-3 py-1">
-            {orders.length ? (
-              orders.map(({ p, o }) => (
-                <div
-                  key={`${p.id}-${o.key}`}
-                  className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5 last:border-b-0"
-                >
-                  <span className="flex min-w-32 flex-1 flex-col">
-                    <Stage hue={o.stage === 3 ? "slate" : o.urgent ? "plum" : "violet"}>
-                      {o.what}
-                      {o.urgent ? <span className="font-semibold"> · Urgent</span> : null}
-                    </Stage>
-                    <button
-                      type="button"
-                      onClick={() => open(p.id)}
-                      className="rounded-mark text-cap text-tk-ink-3 hover:text-tk-ink focus-visible:outline-tk-accent text-left outline-none focus-visible:outline-2"
-                    >
-                      {p.name}
-                    </button>
-                  </span>
-                  <ProgressRing done={o.stage + 1} total={4} label={STAGE_WORDS[o.stage]!} />
-                  <span className="text-cap text-tk-ink-2 w-20">{STAGE_WORDS[o.stage]}</span>
-                  <Button
-                    size="s"
-                    tone="ghost"
-                    disabledReason={o.stage === 3 ? "Already resulted" : undefined}
-                    onClick={() =>
-                      patch(p.id, {
-                        orders: p.orders.map((x) =>
-                          x.key === o.key ? { ...x, stage: x.stage + 1 } : x,
-                        ),
-                      })
-                    }
-                  >
-                    Next
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <p className="text-cap text-tk-ink-3 m-0 py-2">Nothing requested</p>
-            )}
-          </div>,
-          undefined,
-          orders.filter((x) => x.o.stage < 3).length,
-          "Sample stages",
-        )}
-        {panel(
-          "Results to review",
-          <IC.result {...ICON} className={ic} />,
-          <div className="flex flex-col gap-1 px-3 py-2">
-            {toReview.length ? (
-              toReview.map((p) => {
-                const n = p.results!.rows.filter((r) => r.flag).length;
-                const pend = p.results!.rows.filter((r) => r.value == null).length;
-                return (
-                  <PatientRow
+              <div className="grid gap-2 p-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+                {shown.map((p) => (
+                  <MorphCard
                     key={p.id}
-                    name={p.name}
-                    who={`${p.results!.title} · ${p.results!.collected}`}
-                    onOpen={() => open(p.id)}
-                    tags={
-                      <>
-                        {p.critical && !p.critical.ack ? (
-                          <StatusTag tone="critical">Critical</StatusTag>
-                        ) : null}
-                        {n ? (
-                          <Tag state="doing">{n} flagged</Tag>
+                    float
+                    hover
+                    icon={<IC.patient {...ICON} className="size-4" />}
+                    title={p.name}
+                    sub={`${p.who}${p.code ? ` · ${p.code}` : ""} · ${p.place}`}
+                    steps={visitSteps(p)}
+                    people={p.team.map((m) => ({ name: m.name }))}
+                    tags={flagsOf(p)}
+                    words={{
+                      open: "show the visit",
+                      close: "hide the visit",
+                      progress: (d, t) => `${d} of ${t}`,
+                    }}
+                    facts={[
+                      {
+                        key: "triage",
+                        icon: <IC.flag {...ICON} className={ic} />,
+                        label: "Triage",
+                        value: p.levelText || "Not triaged",
+                        control: p.level ? (
+                          <TriageTag level={p.level}>{p.levelText}</TriageTag>
                         ) : (
-                          <Tag state="todo">None flagged</Tag>
-                        )}
-                        {pend ? <Tag state="todo">{pend} pending</Tag> : null}
+                          <span className="text-tk-ink-3">Not triaged</span>
+                        ),
+                      },
+                      {
+                        key: "step",
+                        icon: <IC.time {...ICON} className={ic} />,
+                        label: "Step",
+                        value: STEP[p.step].words,
+                        control:
+                          p.step === "ward" || p.step === "done" ? (
+                            <Tag state={STEP[p.step].state}>{STEP[p.step].words}</Tag>
+                          ) : (
+                            <PillSelect
+                              label={`Step for ${p.name}`}
+                              hue={HUE[p.step]}
+                              value={p.step}
+                              onChange={(v) => {
+                                patch(p.id, { step: v as Step });
+                                say(`${p.name}: ${STEP[v as Step].words.toLowerCase()}`);
+                              }}
+                              options={(["line", "called", "with", "tests"] as Step[]).map((s) => ({
+                                value: s,
+                                label: STEP[s].words,
+                              }))}
+                            />
+                          ),
+                      },
+                      {
+                        key: "news",
+                        icon: <IC.vitals {...ICON} className={ic} />,
+                        label: "NEWS2",
+                        value: p.score ? `NEWS2 ${p.score.total}` : "Not scored",
+                        control: (
+                          <ScoreChip
+                            value={p.score?.total ?? null}
+                            tone={p.score?.tone}
+                            label="NEWS2"
+                          />
+                        ),
+                      },
+                    ]}
+                    actions={
+                      <>
+                        <Button size="s" tone="primary" onClick={() => open(p.id)}>
+                          Open record
+                        </Button>
+                        {act(p)}
                       </>
                     }
                   />
-                );
-              })
-            ) : (
-              <p className="text-cap text-tk-ink-3 m-0">Nothing to review</p>
+                ))}
+              </div>
             )}
-          </div>,
-          <Button size="s" tone="ghost" onClick={() => go("results")}>
-            All results
-          </Button>,
-          toReview.length,
-        )}
-        {panel(
-          "Ward observations",
-          <IC.vitals {...ICON} className={ic} />,
-          <div className="flex flex-col">
-            <div className="divide-tk-line border-tk-line grid grid-cols-2 divide-x border-b">
-              {chart.tiles.slice(0, 2).map((t) => (
-                <VitalTile key={t.key} vital={t} />
-              ))}
-            </div>
-            <div className="divide-tk-line border-tk-line grid grid-cols-2 divide-x border-b">
-              {chart.tiles.slice(2, 4).map((t) => (
-                <VitalTile key={t.key} vital={t} />
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-              <ScoreChip
-                value={chart.news2?.total ?? null}
-                tone={chart.news2?.tone}
-                label="NEWS2"
-              />
-              <span className="text-cap text-tk-ink-2">NEWS2 at {chart.news2?.at}</span>
-              {chart.news2 ? (
-                <Sparkline points={chart.news2.trend} label="NEWS2 over the night" width={88} />
-              ) : null}
-              <Button size="s" tone="ghost" onClick={() => open("obs")}>
-                Open chart
-              </Button>
-            </div>
-          </div>,
-          undefined,
-          undefined,
-          "Monitoring fixture patient",
-        )}
-        {panel(
-          "Beds",
-          <IC.bed {...ICON} className={ic} />,
-          <div className="flex flex-col gap-2 p-3">
-            <BedStrip beds={w.cells} label="Beds on the sample ward" />
-            <KeyValueGrid
-              items={w.segments
-                .filter((s) => s.value)
-                .map((s) => ({ label: s.label, value: s.value }))}
-            />
-          </div>,
-          undefined,
-          `${w.occupied}/${w.total}`,
-          "Sample states on the product’s ward template",
-        )}
-        {panel(
-          "Clinic floor now",
-          <IC.staff {...ICON} className={ic} />,
-          <div className="flex flex-col gap-3 p-3">
-            <div className="flex flex-col gap-1">
-              {f.steps.map((st) => (
-                <div key={st.key} className="flex items-center gap-3">
-                  <span className="text-cap text-tk-ink-2 w-28">{st.label}</span>
-                  <span className="min-w-0 flex-1">
-                    <Meter
-                      value={st.value}
-                      max={Math.max(1, ...f.steps.map((x) => x.value))}
-                      label={`${st.label}: ${st.value} people`}
-                    />
-                  </span>
-                  <span className={cx("text-ui text-tk-ink w-6 text-right font-medium", NUM)}>
-                    {st.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-col">
-              {f.clinics.map((c) => (
-                <div
-                  key={c.id}
-                  className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-1.5"
-                >
-                  <span className="min-w-0 flex-1">
-                    <EntityChip name={c.name} hue="sky" />
-                  </span>
-                  <span className={cx("text-cap text-tk-ink-3", NUM)}>{c.room}</span>
-                  <span className="w-16">
-                    <Meter
-                      value={c.open}
-                      max={Math.max(1, ...f.clinics.map((x) => x.open))}
-                      label={`${c.open} waiting`}
-                    />
-                  </span>
-                  <span className={cx("text-cap text-tk-ink-2 w-24 text-right", NUM)}>
-                    {c.open} · {c.longest ?? "no wait"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>,
-          undefined,
-          undefined,
-          "Clinic-floor fixture",
-        )}
-        {focus
-          ? panel(
-              "Record access",
-              <IC.restricted {...ICON} className={ic} />,
-              <div className="flex flex-col gap-2 p-3">
-                <SwitchRow
-                  icon={<IC.staff {...ICON} className="size-4" />}
-                  title="Whole care team"
-                  note={
-                    focus.shared
-                      ? "Everyone on the team can open this record"
-                      : "Only the people named below can open it"
-                  }
-                  checked={focus.shared}
-                  onChange={(on) => {
-                    patch(focus.id, { shared: on });
-                    say(
-                      on
-                        ? `${focus.name}: record open to the whole team`
-                        : `${focus.name}: record limited to named people`,
-                    );
-                  }}
-                />
-                <CopyLine
-                  text={`record/${focus.code ?? focus.id}`}
-                  label="Copy the record reference"
-                  onCopy={() => say("Copied the record reference")}
-                />
-                <Unfold open={!focus.shared}>
-                  <div className="flex flex-col gap-2 pt-1">
-                    <span className="text-cap text-tk-ink-2 font-medium">Add people</span>
-                    <TokenInput
-                      label="Add people by name"
-                      placeholder="Type a name: Nurse B, Dr C"
-                      tokens={pending}
-                      candidates={STAFF.filter((s) => !focus.team.some((m) => m.id === s.value))}
-                      onAdd={(id) =>
-                        setPending((x) => [
-                          ...x,
-                          { id, name: STAFF.find((s) => s.value === id)!.label },
-                        ])
-                      }
-                      onRemove={(id) => setPending((x) => x.filter((t) => t.id !== id))}
-                      words={{
-                        remove: (n) => `Remove ${n}`,
-                        unknown: (t) => `Nobody on shift is called “${t}”.`,
-                      }}
-                      action={
-                        <Button
-                          size="s"
-                          tone="primary"
-                          disabledReason={pending.length ? undefined : "Type a name first"}
-                          onClick={() => {
-                            patch(focus.id, {
-                              team: [
-                                ...focus.team,
-                                ...pending.map((t) => ({
-                                  id: t.id,
-                                  name: t.name,
-                                  role: "consult",
-                                })),
-                              ],
-                            });
-                            say(`Added ${pending.map((t) => t.name).join(", ")} to ${focus.name}`);
-                            setPending([]);
-                          }}
-                        >
-                          Add
-                        </Button>
-                      }
-                    />
-                    <AccessList
-                      title="Named people"
-                      members={focus.team as Member[]}
-                      roles={ROLES}
-                      onRole={(id, role) =>
-                        patch(focus.id, {
-                          team: focus.team.map((m) => (m.id === id ? { ...m, role } : m)),
-                        })
-                      }
-                      onRemove={(id) => {
-                        patch(focus.id, { team: focus.team.filter((m) => m.id !== id) });
-                        say("Removed from the record");
-                      }}
-                      words={{
-                        add: "Add",
-                        none: "Nobody matches",
-                        remove: (n) => `Remove ${n}`,
-                        role: (n) => `Role for ${n}`,
-                      }}
-                    />
-                  </div>
-                </Unfold>
-              </div>,
-              undefined,
-              undefined,
-              focus.name,
-            )
-          : null}
-        {panel(
-          "On shift",
-          <IC.staff {...ICON} className={ic} />,
-          <div className="px-3">
-            {[
-              ["Nurse A", "Nurse", "sky", "Triage bay", "On shift"],
-              ["Dr B", "Registrar", "violet", "Room 1", "On shift"],
-              ["Dr C", "Consultant", "violet", "Room 3", "On shift"],
-              ["Nurse B", "Nurse", "sky", "Sample ward", "On break"],
-              ["Pharmacist E", "Pharmacy", "plum", "Dispensary", "On shift"],
-            ].map(([n, r, h, place, s]) => (
-              <StaffRow
-                key={n}
-                name={n!}
-                role={<RoleTag hue={h as "sky"}>{r}</RoleTag>}
-                place={place}
-                shift={{ state: s === "On shift" ? "live" : "doing", words: s! }}
-                action={
-                  <Button size="s" tone="ghost" onClick={() => say(`Paged ${n}`)}>
-                    Page
-                  </Button>
-                }
-              />
-            ))}
-          </div>,
-          undefined,
-          5,
-          "Sample staff",
-        )}
-        {panel(
-          "Arrivals by hour",
-          <IC.time {...ICON} className={ic} />,
-          <div className="p-3">
-            <Heatmap
-              label="Arrivals by hour (sample)"
-              columns={["08", "09", "10", "11", "12", "13", "14"]}
-              rows={[
-                { label: "Mon", values: [4, 9, 12, 8, 5, 3, 6] },
-                { label: "Tue", values: [3, 7, 10, 9, 4, 2, 5] },
-                { label: "Wed", values: [5, 11, 14, 10, 6, 4, 7] },
-                { label: "Thu", values: [2, 6, 9, 7, 3, 0, 4] },
-              ]}
-            />
-          </div>,
-          undefined,
-          undefined,
-          "Sample counts",
-        )}
-        {panel(
-          "Your activity",
-          <IC.note {...ICON} className={ic} />,
-          <div className="px-3 py-1">
-            <ActivityFeed
-              label="Activity"
-              items={feed.slice(0, 8)}
-              empty="Nothing yet this session."
-            />
-          </div>,
-          undefined,
-          feed.length || undefined,
-        )}
-      </div>
+          </Card>
+        </>,
+      )}
+      {section(
+        "needs",
+        "Needs you",
+        "The visit in your room and the work waiting on you",
+        <div className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+          {pRoom}
+          {pTasks}
+          <div className="flex flex-col gap-3 @3xl:col-span-2 @6xl:col-span-1">
+            {pResults}
+            {pOrders}
+          </div>
+        </div>,
+      )}
+      {section(
+        "schedule",
+        "Schedule",
+        "Today by clinician or room",
+        <ScheduleSection list={list} open={open} say={say} STEP={STEP} />,
+      )}
+      {section(
+        "ward",
+        "Ward",
+        "Your admitted patients and the sample ward",
+        <div className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+          {pObs}
+          {pBeds}
+          {pAccess}
+        </div>,
+      )}
+      {section(
+        "dept",
+        "Department",
+        "Outpatients right now",
+        <div className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+          {pFloor}
+          {pShift}
+          <div className="flex flex-col gap-3 @3xl:col-span-2 @6xl:col-span-1">
+            {pArrivals}
+            {pActivity}
+          </div>
+        </div>,
+        presence,
+      )}
     </div>
   );
 }
