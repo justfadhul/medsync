@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenIcon,
+  CircleAlertIcon,
   ClipboardListIcon,
   FileTextIcon,
   HistoryIcon,
@@ -30,7 +31,6 @@ import {
 import {
   AllergyList,
   AppShell,
-  Breadcrumb,
   Button,
   Card,
   CardHead,
@@ -43,7 +43,8 @@ import {
   EmptyState,
   Field,
   FlagList,
-  FlagTiles,
+  FloatCard,
+  HEALTH_FILL,
   IC,
   ICON,
   IconButton,
@@ -54,21 +55,20 @@ import {
   Notice,
   NUM,
   Outcome,
-  PageHeader,
   PatientActions,
-  PatientBar,
   PLACE,
   pointsTone,
   Popover,
-  ProgressRing,
   RoundStrip,
   ScaleInput,
   ScoreChip,
   Segments,
   SideLayout,
   SideNav,
+  StatusTag,
   SwitchRow,
   SyncStatus,
+  Tabs,
   Tag,
   Textarea,
   ToastRegion,
@@ -112,10 +112,11 @@ import {
   sampleDraft,
   TEST_NAME,
 } from "./clerk-data";
-import { NEWS2_WORDS, news2Tone } from "./show-data";
+import { news2Tone } from "./show-data";
 
 type Theme = "auto" | "light" | "dark";
 type Step = SectionId;
+type DockTab = "note" | "flags";
 const STEP_IDS = SECTIONS.map((s) => s.id);
 const SEX = PATIENT.sex;
 const OPT = CAT.data.option_sets as Record<string, { id: string; label: string }[]>;
@@ -520,73 +521,74 @@ function SystemsStep({ d, x, setH }: StepProps) {
   const st = systemStatuses(CAT, d.history, x.linked, SEX);
   return (
     <>
-      <FlagTiles
-        label="Systems at a glance"
-        cols={4}
-        items={systems.map((s, i) => ({
-          label: s.label,
-          value: st[i]!.yes.length
-            ? `${st[i]!.yes.length} yes`
-            : st[i]!.open
-              ? `${st[i]!.open} open`
-              : "Clear",
-          word: st[i]!.text,
-        }))}
-      />
-      <Card flush>
+      <p className="text-cap text-tk-ink-3 m-0">
+        Rest on a system, or tap it, to answer its questions. Nothing is answered until you answer
+        it.
+      </p>
+      <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
         {systems.map((sys, i) => {
           const s = st[i]!;
           const linkedHere = new Set(sys.items.map((it) => it.id).filter((id) => x.linked.has(id)));
           return (
-            <details key={sys.id} className="group/dis border-tk-line border-b last:border-b-0">
-              <summary className="text-ui text-tk-ink hover:bg-tk-hover flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 font-medium [&::-webkit-details-marker]:hidden">
-                {sys.label}
-                <Tag state={TONE_TAG[s.tone]}>{s.text}</Tag>
-                {s.open ? (
+            <FloatCard
+              key={sys.id}
+              label={sys.label}
+              glance={
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-cap text-tk-ink-3">{sys.label}</span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
+                      {s.yes.length ? `${s.yes.length} yes` : s.open ? `${s.open} open` : "Clear"}
+                    </span>
+                    <Tag state={TONE_TAG[s.tone]}>{s.text}</Tag>
+                  </span>
+                </span>
+              }
+              detail={
+                <div>
+                  {sys.items.map((it) => {
+                    const lk = x.linked.get(it.id);
+                    return (
+                      <YesNoRow
+                        key={it.id}
+                        label={it.label}
+                        locked={isRestricted(it.sensitivity)}
+                        value={d.history.ros[it.id]}
+                        onAnswer={(a) => setH((h) => setRos(h, it.id, a))}
+                        note={
+                          lk ? (
+                            <Tag state="done">
+                              {lk.answer === "yes" ? "Yes" : "No"}, from the complaint
+                            </Tag>
+                          ) : undefined
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              }
+              actions={
+                s.open ? (
                   <Button
                     size="s"
-                    tone="ghost"
-                    className="ml-auto"
-                    onClick={(e) => {
-                      e.preventDefault();
+                    onClick={() =>
                       setH((h) =>
                         nothingElse(
                           h,
                           sys.items.map((it) => it.id),
                           linkedHere,
                         ),
-                      );
-                    }}
+                      )
+                    }
                   >
                     Nothing else
                   </Button>
-                ) : null}
-              </summary>
-              <div className="px-3 pb-2">
-                {sys.items.map((it) => {
-                  const lk = x.linked.get(it.id);
-                  return (
-                    <YesNoRow
-                      key={it.id}
-                      label={it.label}
-                      locked={isRestricted(it.sensitivity)}
-                      value={d.history.ros[it.id]}
-                      onAnswer={(a) => setH((h) => setRos(h, it.id, a))}
-                      note={
-                        lk ? (
-                          <Tag state="done">
-                            {lk.answer === "yes" ? "Yes" : "No"}, from the complaint
-                          </Tag>
-                        ) : undefined
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </details>
+                ) : undefined
+              }
+            />
           );
         })}
-      </Card>
+      </div>
     </>
   );
 }
@@ -635,23 +637,25 @@ function PastStep({ d, set, setH }: StepProps) {
         />
       </Block>
       <Block title="Conditions">
-        {conds.map((c) => {
-          const a = d.history.past.conditions[c.id];
-          return (
-            <YesNoRow
-              key={c.id}
-              label={c.label}
-              locked={isRestricted(c.sensitivity)}
-              value={a?.answer}
-              onAnswer={(v) =>
-                setH((h) => ({
-                  ...h,
-                  past: { ...h.past, conditions: toggleEntry(h.past.conditions, c.id, v) },
-                }))
-              }
-            />
-          );
-        })}
+        <div className="grid gap-x-6 @3xl:grid-cols-2">
+          {conds.map((c) => {
+            const a = d.history.past.conditions[c.id];
+            return (
+              <YesNoRow
+                key={c.id}
+                label={c.label}
+                locked={isRestricted(c.sensitivity)}
+                value={a?.answer}
+                onAnswer={(v) =>
+                  setH((h) => ({
+                    ...h,
+                    past: { ...h.past, conditions: toggleEntry(h.past.conditions, c.id, v) },
+                  }))
+                }
+              />
+            );
+          })}
+        </div>
       </Block>
     </>
   );
@@ -665,38 +669,40 @@ function FamilyStep({ d, setH }: StepProps) {
   }[];
   return (
     <Block title="Conditions in the family">
-      {conds.map((c) => {
-        const a = d.history.family[c.id];
-        return (
-          <YesNoRow
-            key={c.id}
-            label={c.label}
-            locked={isRestricted(c.sensitivity)}
-            value={a?.answer}
-            onAnswer={(v) => setH((h) => ({ ...h, family: toggleEntry(h.family, c.id, v) }))}
-          >
-            {a?.answer === "yes" ? (
-              <Chips
-                label={`Who has ${c.label}`}
-                options={OPT.relations ?? []}
-                selected={(id) => !!a.relations?.includes(id)}
-                onPick={(id) =>
-                  setH((h) => ({
-                    ...h,
-                    family: {
-                      ...h.family,
-                      [c.id]: {
-                        ...h.family[c.id]!,
-                        relations: toggleIn(h.family[c.id]?.relations, id),
+      <div className="grid gap-x-6 @3xl:grid-cols-2">
+        {conds.map((c) => {
+          const a = d.history.family[c.id];
+          return (
+            <YesNoRow
+              key={c.id}
+              label={c.label}
+              locked={isRestricted(c.sensitivity)}
+              value={a?.answer}
+              onAnswer={(v) => setH((h) => ({ ...h, family: toggleEntry(h.family, c.id, v) }))}
+            >
+              {a?.answer === "yes" ? (
+                <Chips
+                  label={`Who has ${c.label}`}
+                  options={OPT.relations ?? []}
+                  selected={(id) => !!a.relations?.includes(id)}
+                  onPick={(id) =>
+                    setH((h) => ({
+                      ...h,
+                      family: {
+                        ...h.family,
+                        [c.id]: {
+                          ...h.family[c.id]!,
+                          relations: toggleIn(h.family[c.id]?.relations, id),
+                        },
                       },
-                    },
-                  }))
-                }
-              />
-            ) : null}
-          </YesNoRow>
-        );
-      })}
+                    }))
+                  }
+                />
+              ) : null}
+            </YesNoRow>
+          );
+        })}
+      </div>
     </Block>
   );
 }
@@ -817,27 +823,77 @@ const ACVPU = [
   { id: "U", label: "Unresponsive" },
 ] as const;
 
+function VitalBox({
+  label,
+  unit,
+  value,
+  onChange,
+  points,
+}: {
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (v: string) => void;
+  points?: number;
+}) {
+  const tone = points == null ? undefined : pointsTone(points);
+  const loud = tone === "caution" || tone === "critical";
+  return (
+    <label
+      className={cx(
+        "rounded-card focus-within:outline-tk-accent flex min-w-0 cursor-text flex-col gap-0.5 px-2.5 py-2 focus-within:outline-2 focus-within:outline-offset-1",
+        loud ? HEALTH_FILL[tone] : "border-tk-line bg-tk-surface border",
+      )}
+    >
+      <span className="text-cap opacity-80">{label}</span>
+      <span className="flex items-baseline gap-1">
+        <input
+          inputMode="decimal"
+          value={value}
+          placeholder="—"
+          onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
+          className={cx("text-title w-full min-w-0 bg-transparent font-semibold outline-none", NUM)}
+        />
+        <span className="text-cap opacity-80">{unit}</span>
+      </span>
+      <span className="text-cap flex items-center gap-1">
+        {loud ? <CircleAlertIcon {...ICON} className="size-3" /> : null}
+        {points == null ? (value ? "not scored" : "not recorded") : `scores ${points}`}
+      </span>
+    </label>
+  );
+}
+
+const EXAM_WORD: Record<ExamState, string> = {
+  not: "Not examined",
+  normal: "Nothing abnormal",
+  found: "Findings",
+};
+
 function ExamStep({ d, x, set }: StepProps) {
   const v = d.vitals;
-  const vit = (k: keyof Draft["vitals"], val: string) =>
-    set((o) => ({ ...o, vitals: { ...o.vitals, [k]: val } }));
+  const pts = (key: string) => {
+    const p = x.news?.parameters.find((q) => q.parameter === key);
+    return p?.present ? p.points : undefined;
+  };
   const box = (
     k: "rr" | "spo2" | "sbp" | "dbp" | "pulse" | "temp",
     label: string,
     unit: string,
+    key?: string,
   ) => (
-    <Field label={label}>
-      {(f) => (
-        <Input
-          {...f}
-          inputMode="decimal"
-          unit={unit}
-          value={v[k]}
-          onChange={(e) => vit(k, e.target.value.replace(/[^0-9.]/g, ""))}
-        />
-      )}
-    </Field>
+    <VitalBox
+      label={label}
+      unit={unit}
+      value={v[k]}
+      points={key ? pts(key) : undefined}
+      onChange={(val) => set((o) => ({ ...o, vitals: { ...o.vitals, [k]: val } }))}
+    />
   );
+  const scored = (key: string) => {
+    const n = pts(key);
+    return n == null ? "not recorded" : `scores ${n}`;
+  };
   const ex = (id: string) => d.exam[id] ?? { state: "not" as ExamState, text: "" };
   return (
     <>
@@ -845,27 +901,26 @@ function ExamStep({ d, x, set }: StepProps) {
         title="Vital signs"
         aside={
           x.news ? (
-            <ScoreChip
-              label="NEWS2"
-              value={x.news.total}
-              tone={x.news.provisional ? undefined : news2Tone(x.news.total)}
-            />
+            <span className="text-cap text-tk-ink-3">
+              NEWS2 {x.news.total}
+              {x.news.provisional ? " · incomplete until every parameter is recorded" : ""}
+            </span>
           ) : (
             <Tag>Not taken</Tag>
           )
         }
       >
-        <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-6">
-          {box("rr", "Respiratory rate", "/min")}
-          {box("spo2", "SpO₂", "%")}
-          {box("sbp", "Systolic BP", "mmHg")}
+        <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-6">
+          {box("rr", "Respiratory rate", "/min", "respiratory_rate")}
+          {box("spo2", "SpO₂", "%", "spo2")}
+          {box("sbp", "Systolic BP", "mmHg", "systolic_bp")}
           {box("dbp", "Diastolic BP", "mmHg")}
-          {box("pulse", "Pulse", "/min")}
-          {box("temp", "Temperature", "°C")}
+          {box("pulse", "Pulse", "/min", "pulse")}
+          {box("temp", "Temperature", "°C", "temperature")}
         </div>
-        <div className="flex flex-wrap gap-6 pt-3">
+        <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3">
           <div className="flex flex-col gap-1">
-            <Label>Breathing</Label>
+            <Label>Breathing · {scored("supplemental_oxygen")}</Label>
             <Chips
               label="Air or oxygen"
               options={[
@@ -882,7 +937,7 @@ function ExamStep({ d, x, set }: StepProps) {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label>Consciousness (ACVPU)</Label>
+            <Label>Consciousness (ACVPU) · {scored("consciousness")}</Label>
             <Chips
               label="Consciousness"
               options={ACVPU}
@@ -896,76 +951,54 @@ function ExamStep({ d, x, set }: StepProps) {
             />
           </div>
         </div>
-        {x.news ? (
-          <div className="pt-3">
-            <FlagTiles
-              label="NEWS2 by parameter"
-              cols={4}
-              items={x.news.parameters.map((p) => ({
-                label: (NEWS2_WORDS[p.parameter] ?? [p.parameter])[0],
-                value:
-                  p.present && p.value != null
-                    ? `${p.value}${(NEWS2_WORDS[p.parameter] ?? [])[1] ?? ""}`
-                    : "—",
-                flag: p.present ? pointsTone(p.points) : undefined,
-                word: p.present ? `scores ${p.points}` : "not recorded",
-              }))}
-            />
-            {x.news.provisional ? (
-              <p className="text-cap text-tk-ink-3 m-0 pt-2">
-                NEWS2 is incomplete until every parameter is recorded.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
       </Block>
-      <Block
-        title="Systems examined"
-        aside={
-          <Tag>
-            {x.examined} of {EXAM_SYSTEMS.length}
-          </Tag>
-        }
-      >
+      <div className="flex items-center gap-2">
+        <Label>Systems examined</Label>
+        <Tag>
+          {x.examined} of {EXAM_SYSTEMS.length}
+        </Tag>
+        <span className="text-cap text-tk-ink-3">Rest on a system, or tap it, to record it.</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-5">
         {EXAM_SYSTEMS.map((s) => {
           const e = ex(s.id);
+          const put = (p: Partial<typeof e>) =>
+            set((o) => ({ ...o, exam: { ...o.exam, [s.id]: { ...e, ...p } } }));
           return (
-            <div
+            <FloatCard
               key={s.id}
-              className="border-tk-line flex flex-col gap-2 border-b py-2 last:border-b-0"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-ui text-tk-ink min-w-0 flex-1">{s.name}</span>
-                <Segments<ExamState>
-                  label={s.name}
-                  value={e.state}
-                  onChange={(st) =>
-                    set((o) => ({ ...o, exam: { ...o.exam, [s.id]: { ...e, state: st } } }))
-                  }
-                  options={[
-                    { value: "not", label: "Not examined" },
-                    { value: "normal", label: "Nothing abnormal" },
-                    { value: "found", label: "Findings" },
-                  ]}
-                />
-              </div>
-              {e.state === "found" ? (
-                <Textarea
-                  aria-label={`${s.name} findings`}
-                  rows={2}
-                  value={e.text}
-                  onChange={(ev) =>
-                    set((o) => ({
-                      ...o,
-                      exam: { ...o.exam, [s.id]: { ...e, text: ev.target.value } },
-                    }))
-                  }
-                />
-              ) : null}
-            </div>
+              label={s.name}
+              glance={
+                <span className="flex flex-col">
+                  <span className="text-cap text-tk-ink-3">{s.name}</span>
+                  <span className="text-ui text-tk-ink font-semibold">{EXAM_WORD[e.state]}</span>
+                </span>
+              }
+              detail={
+                <div className="flex flex-col gap-2">
+                  <Chips
+                    label={s.name}
+                    options={(Object.keys(EXAM_WORD) as ExamState[]).map((k) => ({
+                      id: k,
+                      label: EXAM_WORD[k],
+                    }))}
+                    selected={(id) => e.state === id}
+                    onPick={(id) => put({ state: id as ExamState })}
+                  />
+                  {e.state === "found" ? (
+                    <Textarea
+                      aria-label={`${s.name} findings`}
+                      rows={3}
+                      value={e.text}
+                      onChange={(ev) => put({ text: ev.target.value })}
+                    />
+                  ) : null}
+                </div>
+              }
+            />
           );
         })}
-      </Block>
+      </div>
     </>
   );
 }
@@ -1262,7 +1295,8 @@ export function ClerkSite() {
   const [editing, setEditing] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const [theme, setTheme] = useState<Theme>("auto");
-  const [rail, setRail] = useState(false);
+  const [rail, setRail] = useState(true);
+  const [dock, setDock] = useState<DockTab>("note");
   const [saved, setSaved] = useState("09:41");
   const toasts = useToasts();
 
@@ -1284,6 +1318,7 @@ export function ClerkSite() {
     window.scrollTo({ top: 0 });
   };
   const done = Object.values(x.status).filter((s) => s.tone === "done").length;
+  const urgent = x.flags.filter((f) => f.level === "urgent");
   const blockers = (Object.entries(x.status) as [Step, { text: string; tone: string }][]).filter(
     ([, s]) => s.tone === "required",
   );
@@ -1331,17 +1366,61 @@ export function ClerkSite() {
         }
         top={
           <>
-            <Breadcrumb items={["Ward 4B", PATIENT.name, "Clerking"]} />
+            <span className="text-ui text-tk-ink flex flex-wrap items-center gap-x-2 font-semibold">
+              {PATIENT.name}
+              <span className="text-cap text-tk-ink-3 font-normal">
+                {PATIENT.ageYears} y · Male · sample
+              </span>
+              {d.signed ? (
+                <Tag state="done">Signed {d.signed}</Tag>
+              ) : (
+                <Tag state="doing">Draft</Tag>
+              )}
+            </span>
+            <StatusTag tone="caution">
+              {d.allergiesConfirmed
+                ? `Allergy: ${ALLERGIES.items.map((a) => a.name).join(", ")}`
+                : "Allergies: confirm at this visit"}
+            </StatusTag>
+            {x.news ? (
+              <span className="text-cap text-tk-ink-3 flex items-center gap-1.5">
+                NEWS2
+                <ScoreChip
+                  label="NEWS2"
+                  value={x.news.total}
+                  tone={x.news.provisional ? undefined : news2Tone(x.news.total)}
+                />
+                {x.news.provisional ? "incomplete" : null}
+              </span>
+            ) : null}
             <SyncStatus
               state="saved"
               words={{
-                saved: `Draft saved ${saved}`,
+                saved: `Saved ${saved}`,
                 saving: "Saving",
                 offline: "Offline · kept on this device",
               }}
             />
-            <span className="ml-auto flex items-center gap-2">
-              <ProgressRing done={done} total={10} label="Steps done" />
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              <PatientActions
+                label="Clerking actions"
+                actions={[
+                  {
+                    id: "back",
+                    label: "Back",
+                    key: "b",
+                    disabledReason: i === 0 ? "This is the first step" : undefined,
+                    onAct: () => go(STEP_IDS[i - 1]!),
+                  },
+                  {
+                    id: "next",
+                    label: i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign",
+                    key: "n",
+                    primary: true,
+                    onAct: () => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true)),
+                  },
+                ]}
+              />
               <Popover
                 label="Demo controls"
                 align="end"
@@ -1402,56 +1481,15 @@ export function ClerkSite() {
         }
       >
         <div className={cx("@container flex flex-col gap-3", PLACE[STEP_HUE(step)])}>
-          <PatientBar
-            name={PATIENT.name}
-            who={`${PATIENT.ageYears} y · Male`}
-            place="Sample, synthetic"
-            allergies={
-              d.allergiesConfirmed
-                ? { state: "listed", items: ALLERGIES.items.map((a) => a.name) }
-                : { state: "not_recorded", words: "Confirm at this visit" }
-            }
-            weight={null}
-            tag={
-              d.signed ? <Tag state="done">Signed {d.signed}</Tag> : <Tag state="doing">Draft</Tag>
-            }
-            actions={
-              <PatientActions
-                label="Clerking actions"
-                actions={[
-                  {
-                    id: "back",
-                    label: "Back",
-                    key: "b",
-                    disabledReason: i === 0 ? "This is the first step" : undefined,
-                    onAct: () => go(STEP_IDS[i - 1]!),
-                  },
-                  {
-                    id: "next",
-                    label: i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign",
-                    key: "n",
-                    primary: true,
-                    onAct: () => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true)),
-                  },
-                ]}
-              />
-            }
-          >
-            {x.news ? (
-              <span className="text-cap text-tk-ink-3 flex items-center gap-1.5">
-                NEWS2
-                <ScoreChip
-                  label="NEWS2"
-                  value={x.news.total}
-                  tone={x.news.provisional ? undefined : news2Tone(x.news.total)}
-                />
-                {x.news.provisional ? "incomplete" : null}
+          <div className="bg-tk-bg sticky top-0 z-30 -mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
+            <h1 className="text-title text-tk-ink m-0 flex items-center gap-2 font-semibold">
+              <span className="bg-tk-place-tint text-tk-place-text rounded-ctl inline-flex size-7 items-center justify-center">
+                {stepIcon(step)}
               </span>
-            ) : null}
-          </PatientBar>
-
-          <Card>
-            <div className="p-2">
+              <span className={NUM}>{meta.num}</span> {meta.title}
+              <Tag state={TONE_TAG[x.status[step].tone]}>{x.status[step].text}</Tag>
+            </h1>
+            <div className="ml-auto min-w-0">
               <RoundStrip
                 label="Clerking"
                 current={step}
@@ -1464,23 +1502,13 @@ export function ClerkSite() {
                 }))}
               />
             </div>
-          </Card>
+          </div>
 
           <SideLayout
             sideLabel="Flags and the note"
             width="24rem"
             main={
               <>
-                <PageHeader
-                  icon={stepIcon(step, "m")}
-                  title={`${meta.num} · ${meta.title}`}
-                  context={
-                    <span className="flex flex-wrap items-center gap-2">
-                      <Tag state={TONE_TAG[x.status[step].tone]}>{x.status[step].text}</Tag>
-                      <span>{meta.group === "history" ? "History" : "Assessment"}</span>
-                    </span>
-                  }
-                />
                 <Body key={step} d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
                 <div className="flex flex-wrap justify-between gap-2">
                   <Button
@@ -1499,15 +1527,34 @@ export function ClerkSite() {
               </>
             }
             side={
-              <>
-                <Card>
-                  <CardHead
-                    icon={<IC.flag {...ICON} className="size-4" />}
-                    title="Flags"
-                    count={x.flags.length}
+              <Card>
+                {urgent.length ? (
+                  <div className="border-tk-line border-b px-3 py-2">
+                    <FlagList
+                      words={{ urgent: "Urgent", caution: "Caution" }}
+                      flags={urgent.map((f) => ({
+                        key: f.label,
+                        level: f.level,
+                        label: f.label,
+                        reasons: f.reasons.map((r) => r.reason),
+                      }))}
+                    />
+                  </div>
+                ) : null}
+                <div className="px-3 pt-2">
+                  <Tabs<DockTab>
+                    label="Flags and the note"
+                    value={dock}
+                    onChange={setDock}
+                    tabs={[
+                      { value: "note", label: "Note" },
+                      { value: "flags", label: "Flags", count: x.flags.length },
+                    ]}
                   />
-                  <div className="px-3 pb-3">
-                    {x.flags.length ? (
+                </div>
+                <div className="px-3 py-3">
+                  {dock === "flags" ? (
+                    x.flags.length ? (
                       <FlagList
                         words={{ urgent: "Urgent", caution: "Caution" }}
                         flags={x.flags.map((f) => ({
@@ -1519,26 +1566,16 @@ export function ClerkSite() {
                       />
                     ) : (
                       <p className="text-ui text-tk-ink-3 m-0">No flag from the signed rules.</p>
-                    )}
-                  </div>
-                </Card>
-                <Card>
-                  <CardHead
-                    icon={<IC.note {...ICON} className="size-4" />}
-                    title="The note"
-                    aside={<span className="text-cap text-tk-ink-3">writes itself</span>}
-                  />
-                  <div className="px-3 pb-3">
-                    {x.blocks.length ? (
-                      <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
-                    ) : (
-                      <p className="text-ui text-tk-ink-3 m-0">
-                        Nothing yet: answers appear here as you go.
-                      </p>
-                    )}
-                  </div>
-                </Card>
-              </>
+                    )
+                  ) : x.blocks.length ? (
+                    <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
+                  ) : (
+                    <p className="text-ui text-tk-ink-3 m-0">
+                      Nothing yet: answers appear here as you go.
+                    </p>
+                  )}
+                </div>
+              </Card>
             }
           />
           <Notice>
