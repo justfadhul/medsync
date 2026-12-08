@@ -21,6 +21,7 @@ const PAGES = {
     html: "tether-doctor.html",
     title: "Doctor Dashboard",
   },
+  ward: { file: "ward", root: "WardSite", html: "tether-ward.html", title: "Ward Doctor Desk" },
 };
 const PAGE = PAGES[process.argv[3]] ?? {
   file: "site",
