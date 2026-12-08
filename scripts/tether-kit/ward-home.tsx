@@ -5,7 +5,7 @@
 import type { Patient, PatientId } from "./ward-data";
 import type { WardState } from "./ward-store";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -37,7 +37,6 @@ import {
   PageHeader,
   PatientRow,
   Popover,
-  Presence,
   ProgressRing,
   SheetTable,
   Stage,
@@ -429,14 +428,7 @@ export function HomePage() {
         title={WARD.name}
         context={`${NOW.label} · ${GRADE_LABEL[me.grade]} · patients sickest first`}
       >
-        <Presence
-          label={`${WARD.nursesOnShift.length} nurses and ${onDuty.length} doctors on duty`}
-          count={WARD.nursesOnShift.length + onDuty.length}
-          people={[
-            ...WARD.nursesOnShift.map((n) => ({ name: NURSES[n].name, here: true })),
-            ...onDuty.slice(0, 2).map((x) => ({ name: x.name, here: x.week[0] === "R" })),
-          ]}
-        />
+        <StaffStack />
       </PageHeader>
 
       {emergencies.length ? (
@@ -1039,6 +1031,110 @@ function ScoreMark({ pid }: { pid: PatientId }) {
   const { s } = useDesk();
   const n = scoreOf(patientOf(s, pid));
   return <StatusTag tone={n.tone}>{n.score}</StatusTag>;
+}
+
+/**
+ * Everyone on duty, as a stack that opens in place: press it and each profile arrives in turn; press again,
+ * press outside or Escape and the list folds away.
+ */
+function StaffStack() {
+  const { s, me } = useDesk();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  const staff = [
+    ...WARD.nursesOnShift.map((n) => ({
+      id: `n-${n}`,
+      name: NURSES[n].name,
+      role: NURSES[n].role,
+      words: "On shift",
+      live: true,
+    })),
+    ...Object.values(s.doctors)
+      .filter((x) => x.week[0] === "R" || x.week[0] === "OC")
+      .map((x) => ({
+        id: x.id,
+        name: x.id === me.id ? `${x.name} (you)` : x.name,
+        role: `${x.role} · Ext ${x.ext}`,
+        words: x.week[0] === "OC" ? "On call tonight" : "Ward round",
+        live: x.week[0] === "R",
+      })),
+  ];
+  const label = `${staff.length} staff on duty`;
+  return (
+    <span ref={ref} className="relative inline-flex">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`${label}. ${open ? "Hide" : "Show"} every profile`}
+        onClick={() => setOpen((o) => !o)}
+        className="rounded-ctl border-tk-line bg-tk-surface hover:border-tk-line-strong focus-visible:outline-tk-accent ease-tk inline-flex h-8 items-center gap-2 border pr-2 pl-1.5 transition-colors duration-150 outline-none focus-visible:outline-2 motion-reduce:transition-none"
+      >
+        <span className="flex gap-0.5">
+          {staff.slice(0, 5).map((p) => (
+            <span key={p.id} className="ring-tk-surface inline-flex rounded-full ring-2">
+              <Avatar name={p.name} size="s" />
+            </span>
+          ))}
+        </span>
+        <span className={cx("text-cap text-tk-ink-2 font-medium", NUM)}>
+          {staff.length} on duty
+        </span>
+        <ChevronRightIcon
+          {...ICON}
+          className={cx(
+            "ease-tk text-tk-ink-3 size-3.5 transition-transform duration-150 motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+        />
+      </button>
+      <div
+        className={cx(
+          "ease-tk absolute top-full right-0 z-20 mt-1 grid w-80 max-w-[calc(100vw-2rem)] transition-[grid-template-rows,opacity] duration-250 motion-reduce:transition-none",
+          open ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden" inert={!open}>
+          <ul
+            aria-label={label}
+            className="rounded-card border-tk-line bg-tk-surface shadow-tk-float divide-tk-line m-0 max-h-[70dvh] list-none divide-y overflow-y-auto border p-0"
+          >
+            {staff.map((p, i) => (
+              <li
+                key={`${p.id}-${open}`}
+                style={open ? { animationDelay: `${i * 40}ms` } : undefined}
+                className={cx(
+                  "flex items-center gap-2 px-3 py-2",
+                  open && "animate-tk-in motion-reduce:animate-none",
+                )}
+              >
+                <Avatar name={p.name} size="s" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-ui text-tk-ink font-medium">{p.name}</span>
+                  <span className={cx("text-cap text-tk-ink-3", NUM)}>{p.role}</span>
+                </span>
+                <Tag state={p.live ? "live" : "doing"}>{p.words}</Tag>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </span>
+  );
 }
 
 /* ─── Ward round ────────────────────────────────────────────────────────────────────────────────────── */
