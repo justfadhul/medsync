@@ -51,8 +51,6 @@ import {
   WorkRow,
 } from "@/components/tether-kit";
 import {
-  BED_STATE_LABEL,
-  BED_STATES,
   DISCHARGE_STATE_LABEL,
   DOCTORS,
   GRADE_LABEL,
@@ -66,10 +64,10 @@ import {
   URGENCY_LABEL,
   URGENCY_ORDER,
   WARD,
-  WARD_PLAN,
 } from "./ward-data";
 import { Block, PatientSummary, PlanByProblem, Score } from "./ward-parts";
 import { pageIcon } from "./ward-place";
+import { WardPlan } from "./ward-plan";
 import {
   callFrom,
   dischargeOf,
@@ -84,7 +82,6 @@ import {
   planProgress,
   rotaNeedsMe,
   roundState,
-  roundWords,
   scoreOf,
   seniorsAbove,
   shortDr,
@@ -102,11 +99,6 @@ function setRoundPick(pid: PatientId | null) {
   roundPick = pid;
 }
 
-const initials = (name: string) =>
-  name
-    .split(" ")
-    .map((x) => x[0])
-    .join("");
 const nextDose = (p: Patient): string => {
   const due = p.dueMeds
     .filter((m) => m.status === "due")
@@ -156,7 +148,6 @@ export function HomePage() {
   const [filters, setFilters] = useState<string[]>([]);
   const [expanded, setExpanded] = useState<PatientId | null>(null);
   const [cell, setCell] = useState<{ row: string; col: string } | null>(null);
-  const [bed, setBed] = useState<PatientId | null>(null);
 
   const all = sickest(s);
   const calling = (p: Patient) => openCalls(s).some((c) => c.patient === p.id);
@@ -422,7 +413,6 @@ export function HomePage() {
     });
 
   const onDuty = Object.values(s.doctors).filter((x) => x.week[0] === "R" || x.week[0] === "OC");
-  const picked = bed ? patientOf(s, bed) : null;
 
   return (
     <>
@@ -830,139 +820,9 @@ export function HomePage() {
             <CardHead
               icon={<IC.bed {...ICON} className={ic} />}
               title="Ward plan"
-              aside="Press a bed in use to see who is in it"
+              aside="Rest on a bed or press it for the detail"
             />
-            <div className="p-3">
-              <div className="@3xl:hidden">
-                <ul className="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
-                  {WARD_PLAN.beds.map((b) => {
-                    const p = s.patients.find((x) => x.bed === b.l);
-                    return (
-                      <li key={b.l}>
-                        {p ? (
-                          <button
-                            type="button"
-                            aria-pressed={bed === p.id}
-                            onClick={() => setBed(bed === p.id ? null : p.id)}
-                            className={cx(
-                              "rounded-ctl bg-tk-accent-tint text-tk-ink focus-visible:outline-tk-accent flex min-h-11 w-full flex-col items-start border px-2 py-1 text-left outline-none focus-visible:outline-2",
-                              bed === p.id ? "border-tk-accent" : "border-tk-line-strong",
-                            )}
-                          >
-                            <span className={cx("text-micro font-semibold", NUM)}>{b.l}</span>
-                            <span className="text-micro">{firstName(p)}</span>
-                          </button>
-                        ) : (
-                          <span className="rounded-ctl border-tk-line text-tk-ink-3 flex min-h-11 flex-col border border-dashed px-2 py-1">
-                            <span className={cx("text-micro font-medium", NUM)}>{b.l}</span>
-                            <span className="text-micro">
-                              {BED_STATE_LABEL[BED_STATES[b.l] ?? "free"]}
-                            </span>
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-              <div
-                className="rounded-card bg-tk-sunk relative hidden w-full @3xl:block"
-                style={{ aspectRatio: `${WARD_PLAN.width} / ${WARD_PLAN.height}` }}
-              >
-                {WARD_PLAN.rooms.map((r) => (
-                  <div
-                    key={r.n}
-                    className="rounded-card border-tk-line-strong bg-tk-surface absolute border"
-                    style={pos(r)}
-                  >
-                    <span className="text-micro text-tk-ink-3 absolute bottom-1 left-2">{r.n}</span>
-                  </div>
-                ))}
-                {WARD_PLAN.fixtures.map((f) => (
-                  <div
-                    key={f.n}
-                    className="rounded-ctl border-tk-line text-micro text-tk-ink-3 absolute flex items-center justify-center border border-dashed"
-                    style={pos(f)}
-                  >
-                    {f.n}
-                  </div>
-                ))}
-                {WARD_PLAN.beds.map((b) => {
-                  const p = s.patients.find((x) => x.bed === b.l);
-                  if (!p)
-                    return (
-                      <div
-                        key={b.l}
-                        className="rounded-ctl border-tk-line text-tk-ink-3 absolute flex flex-col items-center justify-center border border-dashed"
-                        style={pos(b)}
-                      >
-                        <span className={cx("text-micro font-medium", NUM)}>{b.l}</span>
-                        <span className="text-micro">
-                          {BED_STATE_LABEL[BED_STATES[b.l] ?? "free"]}
-                        </span>
-                      </div>
-                    );
-                  const n = scoreOf(p);
-                  const call = calling(p);
-                  return (
-                    <button
-                      key={b.l}
-                      type="button"
-                      aria-pressed={bed === p.id}
-                      aria-label={`${b.l}, ${p.name}, NEWS2 ${n.score}, ${n.word}${call ? ", open call" : ""}`}
-                      onClick={() => setBed(bed === p.id ? null : p.id)}
-                      className={cx(
-                        "rounded-ctl bg-tk-accent-tint text-tk-ink hover:border-tk-accent focus-visible:outline-tk-accent ease-tk absolute flex flex-col items-center justify-center gap-0.5 border transition-colors duration-150 outline-none focus-visible:outline-2 motion-reduce:transition-none",
-                        bed === p.id ? "border-tk-accent" : "border-tk-line-strong",
-                      )}
-                      style={pos(b)}
-                    >
-                      <span className={cx("text-micro font-semibold", NUM)}>
-                        {b.l} · {initials(p.name)}
-                      </span>
-                      {n.score >= 5 ? (
-                        <ScoreMark pid={p.id} />
-                      ) : (
-                        <span className={cx("text-micro text-tk-ink-2", NUM)}>NEWS2 {n.score}</span>
-                      )}
-                      {call ? <span className="text-micro font-semibold">Calling</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-              {picked ? (
-                <div className="border-tk-line animate-tk-in mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 motion-reduce:animate-none">
-                  <span className="flex min-w-48 flex-1 flex-col">
-                    <span className="text-ui text-tk-ink font-semibold">
-                      {picked.bed} · {picked.name}
-                    </span>
-                    <span className="text-cap text-tk-ink-2">
-                      {picked.who} · Day {picked.day} · {picked.dx}
-                    </span>
-                    <span className="text-cap text-tk-ink-3">
-                      Nurse {NURSES[picked.nurse].name} · {roundWords(s, picked.id)} · vitals{" "}
-                      {toHm(picked.lastVitalsMin)}, next {vitalsNext(picked).words}
-                    </span>
-                  </span>
-                  <Score pid={picked.id} />
-                  <span className="flex flex-wrap gap-1.5">
-                    <Button size="s" onClick={() => toRound(picked.id)}>
-                      Round card
-                    </Button>
-                    <Button size="s" tone="primary" onClick={() => openChart(picked.id)}>
-                      Chart
-                    </Button>
-                  </span>
-                </div>
-              ) : null}
-              <p className="text-cap text-tk-ink-3 m-0 pt-2">
-                {s.patients.length} in use ·{" "}
-                {Object.values(BED_STATES).filter((x) => x === "free").length} free ·{" "}
-                {Object.values(BED_STATES).filter((x) => x === "cleaning").length} cleaning ·{" "}
-                {Object.values(BED_STATES).filter((x) => x === "reserved").length} held. Only the
-                nurse in charge changes beds.
-              </p>
-            </div>
+            <WardPlan onRound={toRound} />
           </Card>
         </div>
 
@@ -1027,19 +887,6 @@ export function HomePage() {
       </div>
     </>
   );
-}
-
-const pos = (r: { x: number; y: number; w: number; h: number }) => ({
-  left: `${(r.x / WARD_PLAN.width) * 100}%`,
-  top: `${(r.y / WARD_PLAN.height) * 100}%`,
-  width: `${(r.w / WARD_PLAN.width) * 100}%`,
-  height: `${(r.h / WARD_PLAN.height) * 100}%`,
-});
-/** The score on a bed: icon, number and word, small enough for the plan. */
-function ScoreMark({ pid }: { pid: PatientId }) {
-  const { s } = useDesk();
-  const n = scoreOf(patientOf(s, pid));
-  return <StatusTag tone={n.tone}>{n.score}</StatusTag>;
 }
 
 /**
