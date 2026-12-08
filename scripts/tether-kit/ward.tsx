@@ -318,7 +318,7 @@ export function WardSite() {
                 }
               }}
               search={{
-                label: "Find a patient or bed",
+                label: "Find a patient",
                 kbd: "Ctrl K",
                 onOpen: () => setPalette(true),
               }}

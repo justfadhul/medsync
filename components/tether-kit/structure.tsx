@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { Kbd } from "./button";
-import { cx, EASE, FOCUS, ICON, LABEL, NUM, TOUCH } from "./core";
+import { cx, EASE, FOCUS, ICON, LABEL, NUM, ONE_LINE, TOUCH } from "./core";
 import { Count } from "./tag";
 
 /**
@@ -39,7 +39,7 @@ export function AppShell({
         <aside
           className={cx(
             "border-tk-line bg-tk-sunk ease-tk shrink-0 border-b transition-[width] duration-250 motion-reduce:transition-none @3xl:border-r @3xl:border-b-0",
-            collapsed ? "@3xl:w-12" : "@3xl:w-56",
+            collapsed ? "@3xl:w-14" : "@3xl:w-56",
             fill && "@3xl:sticky @3xl:top-0 @3xl:h-dvh @3xl:overflow-x-hidden @3xl:overflow-y-auto",
           )}
         >
@@ -106,7 +106,7 @@ export function SideNav({
   const hide = rail && "@3xl:hidden";
   return (
     <nav aria-label={label} className="flex h-full flex-col">
-      <div className={cx("flex items-center gap-2 p-2", rail && "@3xl:flex-col")}>
+      <div className={cx("flex items-center gap-2 p-2", rail && "@3xl:flex-col @3xl:pt-3")}>
         {mark ? (
           <span className="rounded-ctl bg-tk-act text-tk-on-act text-ui inline-flex size-8 shrink-0 items-center justify-center font-semibold">
             {mark}
@@ -173,13 +173,17 @@ export function SideNav({
                 onClick={search.onOpen}
                 className={cx(
                   "rounded-ctl border-tk-line bg-tk-surface text-ui text-tk-ink-3 hover:text-tk-ink hover:border-tk-line-strong flex h-8 w-full items-center gap-2 border px-2 text-left",
-                  rail && "@3xl:justify-center @3xl:px-0",
+                  rail && "@3xl:mx-auto @3xl:size-10 @3xl:justify-center @3xl:px-0",
                   FOCUS,
                   EASE,
                 )}
               >
                 <SearchIcon {...ICON} className="size-3.5 shrink-0" />
-                <span className={cx("min-w-0 flex-1", rail && "@3xl:sr-only")}>{search.label}</span>
+                <span
+                  className={cx("min-w-0 flex-1 overflow-hidden", ONE_LINE, rail && "@3xl:sr-only")}
+                >
+                  {search.label}
+                </span>
                 {search.kbd ? (
                   <span className={cx(hide)}>
                     <Kbd>{search.kbd}</Kbd>
@@ -193,7 +197,8 @@ export function SideNav({
               key={g.title ?? i}
               className={cx(
                 "flex flex-col gap-0.5 px-2",
-                rail && i > 0 && "@3xl:border-tk-line @3xl:border-t @3xl:pt-2",
+                rail && "@3xl:items-center @3xl:gap-1",
+                rail && i > 0 && "@3xl:border-tk-line @3xl:border-t @3xl:pt-3",
               )}
             >
               {g.title ? <span className={cx(LABEL, "px-2 py-1", hide)}>{g.title}</span> : null}
@@ -209,7 +214,7 @@ export function SideNav({
                   }}
                   className={cx(
                     "rounded-ctl text-ui relative flex h-8 items-center gap-2 px-2 text-left",
-                    rail && "@3xl:justify-center @3xl:px-0",
+                    rail && "@3xl:size-10 @3xl:justify-center @3xl:px-0",
                     TOUCH,
                     FOCUS,
                     EASE,
@@ -231,7 +236,7 @@ export function SideNav({
                         <span
                           aria-hidden
                           className={cx(
-                            "bg-tk-ink text-tk-surface text-micro rounded-mark absolute -top-0.5 -right-0.5 hidden min-w-3.5 items-center justify-center px-0.5 font-medium @3xl:inline-flex",
+                            "bg-tk-ink text-tk-surface text-micro rounded-mark absolute top-0.5 right-0.5 hidden h-3.5 min-w-3.5 items-center justify-center px-0.5 font-medium @3xl:inline-flex",
                             NUM,
                           )}
                         >
@@ -248,7 +253,7 @@ export function SideNav({
             <div
               className={cx(
                 "border-tk-line mt-auto flex items-center gap-2 border-t p-2",
-                rail && "@3xl:flex-col",
+                rail && "@3xl:flex-col @3xl:py-3",
               )}
             >
               <span title={rail ? `${footer.name} · ${footer.role}` : undefined}>
