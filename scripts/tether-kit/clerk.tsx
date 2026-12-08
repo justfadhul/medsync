@@ -1,0 +1,1624 @@
+/**
+ * The clerking desk on Tether Kit parts: the same shell, patient bar, glance parts and dialogs as the ward doctor desk.
+ * Ten steps from presenting complaint to plan; the note writes itself beside the work. Every list, flag, suggestion
+ * and score comes from the signed engines (`clerk-data.ts`); the patient is the synthetic Patient Three-3.
+ * Nothing is saved. No dose is shown or suggested.
+ */
+import type { Derived, Draft, ExamState } from "./clerk-data";
+import type { Complaint, History, PropValue, SymptomEntry, YesNo } from "@/lib/clerking/answers";
+import type { Property, Symptom } from "@/lib/clerking/catalogue";
+import type { Likelihood } from "@/lib/clerking/impression/board";
+import type { SectionId } from "@/lib/clerking/status";
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BookOpenIcon,
+  ClipboardListIcon,
+  FileTextIcon,
+  HistoryIcon,
+  HomeIcon,
+  LightbulbIcon,
+  ListChecksIcon,
+  LockIcon,
+  MessageSquareTextIcon,
+  PlusIcon,
+  StethoscopeIcon,
+  UsersIcon,
+  XIcon,
+} from "lucide-react";
+
+import {
+  AllergyList,
+  AppShell,
+  Breadcrumb,
+  Button,
+  Card,
+  CardHead,
+  CheckList,
+  Chip,
+  Combobox,
+  CountStepper,
+  cx,
+  Dialog,
+  EmptyState,
+  Field,
+  FlagList,
+  FlagTiles,
+  IC,
+  ICON,
+  IconButton,
+  Input,
+  Label,
+  MedicineList,
+  NoteBlocks,
+  Notice,
+  NUM,
+  Outcome,
+  PageHeader,
+  PatientActions,
+  PatientBar,
+  PLACE,
+  pointsTone,
+  Popover,
+  ProgressRing,
+  RoundStrip,
+  ScaleInput,
+  ScoreChip,
+  Segments,
+  SideLayout,
+  SideNav,
+  SwitchRow,
+  SyncStatus,
+  Tag,
+  Textarea,
+  ToastRegion,
+  useToasts,
+} from "@/components/tether-kit";
+import {
+  addComplaint,
+  applyProp,
+  cageScore,
+  durationText,
+  nothingElse,
+  packYears,
+  removeComplaint,
+  setAlcohol,
+  setDuration,
+  setFlag,
+  setRos,
+  setTobacco,
+  toggleAnswer,
+  toggleEntry,
+  toggleIn,
+  updateComplaint,
+} from "@/lib/clerking/answers";
+import { appliesTo, isRestricted, rosSystemsFor } from "@/lib/clerking/catalogue";
+import { SECTION_BLOCK, symptomSentence } from "@/lib/clerking/compose";
+import { OBS_WORD } from "@/lib/clerking/plan/observations";
+import { SECTIONS, systemStatuses } from "@/lib/clerking/status";
+import {
+  ALLERGIES,
+  blankDraft,
+  CAGE_ITEMS,
+  CAGE_NOTE,
+  CAT,
+  derive,
+  DX,
+  DX_NAME,
+  DX_OPTIONS,
+  EXAM_SYSTEMS,
+  MEDICINES,
+  PATIENT,
+  sampleDraft,
+  TEST_NAME,
+} from "./clerk-data";
+import { NEWS2_WORDS, news2Tone } from "./show-data";
+
+type Theme = "auto" | "light" | "dark";
+type Step = SectionId;
+const STEP_IDS = SECTIONS.map((s) => s.id);
+const SEX = PATIENT.sex;
+const OPT = CAT.data.option_sets as Record<string, { id: string; label: string }[]>;
+
+/* ─── Icons, one per step ─────────────────────────────────────────── */
+
+function stepIcon(id: Step, size: "s" | "m" = "s") {
+  const c = size === "s" ? "size-3.5" : "size-5";
+  const I = {
+    complaint: MessageSquareTextIcon,
+    history: BookOpenIcon,
+    systems: ListChecksIcon,
+    pmh: HistoryIcon,
+    fh: UsersIcon,
+    social: HomeIcon,
+    exam: StethoscopeIcon,
+    summary: FileTextIcon,
+    impression: LightbulbIcon,
+    plan: ClipboardListIcon,
+  }[id];
+  return <I {...ICON} className={c} />;
+}
+
+/** History steps sit in violet, the assessment in cyan (rule C6: a place hue, never a state). */
+const STEP_HUE = (id: Step) =>
+  SECTIONS.find((s) => s.id === id)!.group === "history" ? "violet" : "cyan";
+
+const TONE_TAG = {
+  done: "done",
+  partial: "doing",
+  required: "live",
+  open: "todo",
+} as const;
+
+/* ─── Small rows ─────────────────────────────────────────────────── */
+
+/** A yes / no question. Pressing the chosen answer again clears it back to "not asked" (Law 4). */
+function YesNoRow({
+  label,
+  value,
+  onAnswer,
+  locked,
+  note,
+  children,
+}: {
+  label: ReactNode;
+  value: YesNo | undefined;
+  onAnswer: (a: YesNo) => void;
+  locked?: boolean;
+  note?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="border-tk-line border-b py-2 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-ui text-tk-ink flex min-w-0 flex-1 items-center gap-1.5">
+          {label}
+          {locked ? (
+            <LockIcon {...ICON} aria-label="Restricted" className="text-tk-ink-3 size-3" />
+          ) : null}
+        </span>
+        {note ?? (
+          <span className="flex gap-1.5">
+            <Chip selected={value === "yes"} onClick={() => onAnswer("yes")}>
+              Yes
+            </Chip>
+            <Chip selected={value === "no"} onClick={() => onAnswer("no")}>
+              No
+            </Chip>
+          </span>
+        )}
+      </div>
+      {children ? <div className="pt-2 pl-1">{children}</div> : null}
+    </div>
+  );
+}
+
+function Chips({
+  label,
+  options,
+  selected,
+  onPick,
+}: {
+  label: string;
+  options: readonly { id: string; label: string }[];
+  selected: (id: string) => boolean;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <Chip key={o.id} selected={selected(o.id)} onClick={() => onPick(o.id)}>
+          {o.label}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+function Block({
+  title,
+  children,
+  aside,
+}: {
+  title: string;
+  children: ReactNode;
+  aside?: ReactNode;
+}) {
+  return (
+    <Card>
+      <CardHead title={title} aside={aside} />
+      <div className="px-3 pb-3">{children}</div>
+    </Card>
+  );
+}
+
+/* ─── One symptom's properties, as the catalogue lists them ───────── */
+
+function PropertyEditor({
+  symptom,
+  entry,
+  onChange,
+}: {
+  symptom: Symptom;
+  entry: SymptomEntry;
+  onChange: (e: SymptomEntry) => void;
+}) {
+  const props = CAT.properties(symptom.id);
+  const units = OPT.duration_unit ?? [];
+  const has = (p: Property, id: string) => {
+    const v: PropValue | undefined = entry.props[p.id];
+    return Array.isArray(v) ? v.includes(id) : v === id;
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      {symptom.duration ? (
+        <div className="flex flex-col gap-1">
+          <Label>How long</Label>
+          <span className="flex flex-wrap items-center gap-2">
+            <CountStepper
+              label="Duration"
+              min={1}
+              max={999}
+              value={entry.duration?.value ?? 0}
+              onChange={(n) =>
+                onChange(setDuration(entry, { delta: n - (entry.duration?.value ?? 0) }))
+              }
+            />
+            <Chips
+              label="Unit"
+              options={units}
+              selected={(id) => entry.duration?.unit === id}
+              onPick={(id) =>
+                onChange(setDuration(entry, { unit: id as "days", delta: entry.duration ? 0 : 1 }))
+              }
+            />
+          </span>
+        </div>
+      ) : null}
+      {props.map((p) => (
+        <div key={p.id} className="flex flex-col gap-1">
+          <Label>{p.label}</Label>
+          {p.kind === "one" || p.kind === "many" ? (
+            <Chips
+              label={p.label}
+              options={p.options}
+              selected={(id) => has(p, id)}
+              onPick={(id) => onChange(applyProp(entry, p, id))}
+            />
+          ) : p.kind === "count" ? (
+            <CountStepper
+              label={p.label}
+              value={Number(entry.props[p.id] ?? 0)}
+              onChange={(n) => onChange(applyProp(entry, p, n))}
+            />
+          ) : p.kind === "scale" ? (
+            <ScaleInput
+              label={p.label}
+              low="None"
+              high="Worst"
+              value={typeof entry.props[p.id] === "number" ? (entry.props[p.id] as number) : null}
+              onChange={(n) => onChange(applyProp(entry, p, n ?? Number(entry.props[p.id])))}
+            />
+          ) : (
+            <Input
+              aria-label={p.label}
+              value={String(entry.props[p.id] ?? "")}
+              unit={p.unit}
+              onChange={(e) => onChange(applyProp(entry, p, e.target.value))}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ComplaintDialog({
+  complaint,
+  onChange,
+  onClose,
+}: {
+  complaint: Complaint;
+  onChange: (c: Complaint) => void;
+  onClose: () => void;
+}) {
+  const s = complaint.symptom ? CAT.symptom(complaint.symptom) : undefined;
+  return (
+    <Dialog
+      open
+      size="wide"
+      onClose={onClose}
+      title={s?.label ?? complaint.text ?? "Complaint"}
+      description={
+        s
+          ? "The properties and red flags this complaint carries in the signed catalogue."
+          : "Typed words: uncatalogued, no properties. They never drive a flag."
+      }
+      actions={
+        <Button tone="primary" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      {s ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <PropertyEditor
+            symptom={s}
+            entry={complaint}
+            onChange={(e) => onChange({ ...complaint, ...e })}
+          />
+          <div className="flex flex-col gap-1">
+            <Label>Ask about</Label>
+            {s.red_flags.length ? (
+              s.red_flags.map((f) => (
+                <YesNoRow
+                  key={f.id}
+                  label={f.label}
+                  locked={isRestricted(f.sensitivity)}
+                  value={complaint.flags[f.id]}
+                  onAnswer={(a) => onChange({ ...complaint, ...setFlag(complaint, f.id, a) })}
+                />
+              ))
+            ) : (
+              <p className="text-ui text-tk-ink-3 m-0">The catalogue lists no red flags here.</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="text-ui text-tk-ink-2 m-0">{complaint.text}</p>
+      )}
+    </Dialog>
+  );
+}
+
+/* ─── The ten steps ──────────────────────────────────────────────── */
+
+interface StepProps {
+  d: Draft;
+  x: Derived;
+  set: (fn: (d: Draft) => Draft) => void;
+  setH: (fn: (h: History) => History) => void;
+  openComplaint: (key: string) => void;
+}
+
+const COMPLAINT_OPTIONS = CAT.symptoms
+  .filter((s) => s.offer_as_complaint && appliesTo(s.applies_to_sex, SEX))
+  .map((s) => ({ value: s.id, label: s.label, hint: s.synonyms.slice(0, 3).join(", ") }));
+
+function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
+  const [seq, setSeq] = useState(1);
+  const add = (id: string) => {
+    const key = `c${seq}`;
+    setSeq(seq + 1);
+    setH((h) => addComplaint(h, id, key));
+    openComplaint(key);
+  };
+  const picks = (CAT.data.complaint_quick_picks as string[])
+    .map((id) => CAT.symptom(id))
+    .filter((s): s is Symptom => !!s && appliesTo(s.applies_to_sex, SEX));
+  return (
+    <>
+      <Block title="History from">
+        <Chips
+          label="History from"
+          options={OPT.historian ?? []}
+          selected={(id) => d.header.historian === id}
+          onPick={(id) =>
+            set((x) => ({
+              ...x,
+              header: { ...x.header, historian: x.header.historian === id ? undefined : id },
+            }))
+          }
+        />
+      </Block>
+      <Block title="Complaints" aside={<Tag>{d.history.complaints.length}</Tag>}>
+        {d.history.complaints.length ? (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {d.history.complaints.map((c) => {
+              const s = c.symptom ? CAT.symptom(c.symptom) : undefined;
+              return (
+                <li key={c.key} className="border-tk-line flex items-start gap-2 border-b py-2">
+                  <button
+                    type="button"
+                    onClick={() => openComplaint(c.key)}
+                    className="hover:bg-tk-hover rounded-ctl flex min-w-0 flex-1 flex-col items-start px-1 py-0.5 text-left"
+                  >
+                    <span className="text-ui text-tk-ink font-semibold">{s?.label ?? c.text}</span>
+                    <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                      {c.duration ? `For ${durationText(c.duration)}` : "How long? Not asked yet"}
+                    </span>
+                    {s ? (
+                      <span className="text-cap text-tk-ink-3 line-clamp-2">
+                        {symptomSentence(CAT, s, c) || "Open to add its properties"}
+                      </span>
+                    ) : null}
+                  </button>
+                  <IconButton
+                    label={`Remove ${s?.label ?? c.text}`}
+                    onClick={() => setH((h) => removeComplaint(h, c.key))}
+                  >
+                    <XIcon {...ICON} className="size-3.5" />
+                  </IconButton>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState title="No complaint yet" body="Add what brought the patient in." />
+        )}
+        <div className="flex flex-col gap-2 pt-3">
+          <Combobox
+            aria-label="Add a complaint"
+            options={COMPLAINT_OPTIONS}
+            value={null}
+            onChange={(v) => v && add(v)}
+            placeholder="Search symptoms, synonyms and local words"
+            empty="No symptom in the catalogue matches"
+            lead={<PlusIcon {...ICON} className="size-3.5" />}
+          />
+          <Chips
+            label="Common complaints"
+            options={picks.map((s) => ({ id: s.id, label: s.label }))}
+            selected={(id) => d.history.complaints.some((c) => c.symptom === id)}
+            onPick={add}
+          />
+        </div>
+      </Block>
+    </>
+  );
+}
+
+function HistoryStep({ d, setH }: StepProps) {
+  const also = d.history.complaints.flatMap((c) => {
+    const s = c.symptom ? CAT.symptom(c.symptom) : undefined;
+    return s
+      ? s.also_ask.map((a) => ({ key: `${s.id}:${a.id}`, label: a.label, from: s.label }))
+      : [];
+  });
+  return (
+    <>
+      <Block title="The story">
+        <Field
+          label="In the patient's words"
+          hint="The facts from the complaint are already in the note."
+        >
+          {(f) => (
+            <Textarea
+              {...f}
+              rows={5}
+              value={d.history.story ?? ""}
+              onChange={(e) => setH((h) => ({ ...h, story: e.target.value }))}
+            />
+          )}
+        </Field>
+      </Block>
+      {also.length ? (
+        <Block title="Also asked, because of the complaints">
+          {also.map((a) => (
+            <YesNoRow
+              key={a.key}
+              label={
+                <span className="flex flex-col">
+                  {a.label}
+                  <span className="text-cap text-tk-ink-3">{a.from}</span>
+                </span>
+              }
+              value={d.history.alsoAsked[a.key]}
+              onAnswer={(v) =>
+                setH((h) => ({ ...h, alsoAsked: toggleAnswer(h.alsoAsked, a.key, v) }))
+              }
+            />
+          ))}
+        </Block>
+      ) : null}
+    </>
+  );
+}
+
+function SystemsStep({ d, x, setH }: StepProps) {
+  const systems = rosSystemsFor(CAT, SEX);
+  const st = systemStatuses(CAT, d.history, x.linked, SEX);
+  return (
+    <>
+      <FlagTiles
+        label="Systems at a glance"
+        cols={4}
+        items={systems.map((s, i) => ({
+          label: s.label,
+          value: st[i]!.yes.length
+            ? `${st[i]!.yes.length} yes`
+            : st[i]!.open
+              ? `${st[i]!.open} open`
+              : "Clear",
+          word: st[i]!.text,
+        }))}
+      />
+      <Card flush>
+        {systems.map((sys, i) => {
+          const s = st[i]!;
+          const linkedHere = new Set(sys.items.map((it) => it.id).filter((id) => x.linked.has(id)));
+          return (
+            <details key={sys.id} className="group/dis border-tk-line border-b last:border-b-0">
+              <summary className="text-ui text-tk-ink hover:bg-tk-hover flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 font-medium [&::-webkit-details-marker]:hidden">
+                {sys.label}
+                <Tag state={TONE_TAG[s.tone]}>{s.text}</Tag>
+                {s.open ? (
+                  <Button
+                    size="s"
+                    tone="ghost"
+                    className="ml-auto"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setH((h) =>
+                        nothingElse(
+                          h,
+                          sys.items.map((it) => it.id),
+                          linkedHere,
+                        ),
+                      );
+                    }}
+                  >
+                    Nothing else
+                  </Button>
+                ) : null}
+              </summary>
+              <div className="px-3 pb-2">
+                {sys.items.map((it) => {
+                  const lk = x.linked.get(it.id);
+                  return (
+                    <YesNoRow
+                      key={it.id}
+                      label={it.label}
+                      locked={isRestricted(it.sensitivity)}
+                      value={d.history.ros[it.id]}
+                      onAnswer={(a) => setH((h) => setRos(h, it.id, a))}
+                      note={
+                        lk ? (
+                          <Tag state="done">
+                            {lk.answer === "yes" ? "Yes" : "No"}, from the complaint
+                          </Tag>
+                        ) : undefined
+                      }
+                    />
+                  );
+                })}
+              </div>
+            </details>
+          );
+        })}
+      </Card>
+    </>
+  );
+}
+
+function PastStep({ d, set, setH }: StepProps) {
+  const conds = CAT.data.past_history.conditions as {
+    id: string;
+    label: string;
+    sensitivity?: string;
+  }[];
+  return (
+    <>
+      <Block title="Allergies">
+        <AllergyList
+          allergies={{
+            state: "listed",
+            items: ALLERGIES.items.map((a) => ({ substance: a.name, reaction: null })),
+          }}
+        />
+        <div className="pt-2">
+          <SwitchRow
+            icon={<IC.allergy {...ICON} className="size-4" />}
+            title="Still true today"
+            note="Confirm the listed allergies with the patient at this visit."
+            checked={d.allergiesConfirmed}
+            onChange={(on) => set((x) => ({ ...x, allergiesConfirmed: on }))}
+          />
+        </div>
+      </Block>
+      <Block title="Medicines before admission">
+        <MedicineList
+          empty="None recorded"
+          noDose="No dose recorded"
+          groups={[
+            {
+              key: "home",
+              title: "As the patient takes them",
+              items: MEDICINES.map((m) => ({
+                key: m.name,
+                name: m.name,
+                dose: null,
+                note: m.adherence === "sometimes_misses" ? "Sometimes misses" : undefined,
+              })),
+            },
+          ]}
+        />
+      </Block>
+      <Block title="Conditions">
+        {conds.map((c) => {
+          const a = d.history.past.conditions[c.id];
+          return (
+            <YesNoRow
+              key={c.id}
+              label={c.label}
+              locked={isRestricted(c.sensitivity)}
+              value={a?.answer}
+              onAnswer={(v) =>
+                setH((h) => ({
+                  ...h,
+                  past: { ...h.past, conditions: toggleEntry(h.past.conditions, c.id, v) },
+                }))
+              }
+            />
+          );
+        })}
+      </Block>
+    </>
+  );
+}
+
+function FamilyStep({ d, setH }: StepProps) {
+  const conds = CAT.data.family_history.conditions as {
+    id: string;
+    label: string;
+    sensitivity?: string;
+  }[];
+  return (
+    <Block title="Conditions in the family">
+      {conds.map((c) => {
+        const a = d.history.family[c.id];
+        return (
+          <YesNoRow
+            key={c.id}
+            label={c.label}
+            locked={isRestricted(c.sensitivity)}
+            value={a?.answer}
+            onAnswer={(v) => setH((h) => ({ ...h, family: toggleEntry(h.family, c.id, v) }))}
+          >
+            {a?.answer === "yes" ? (
+              <Chips
+                label={`Who has ${c.label}`}
+                options={OPT.relations ?? []}
+                selected={(id) => !!a.relations?.includes(id)}
+                onPick={(id) =>
+                  setH((h) => ({
+                    ...h,
+                    family: {
+                      ...h.family,
+                      [c.id]: {
+                        ...h.family[c.id]!,
+                        relations: toggleIn(h.family[c.id]?.relations, id),
+                      },
+                    },
+                  }))
+                }
+              />
+            ) : null}
+          </YesNoRow>
+        );
+      })}
+    </Block>
+  );
+}
+
+function SocialStep({ d, setH }: StepProps) {
+  const sh = CAT.data.social_history as {
+    tobacco: { status: { id: string; label: string }[] };
+    alcohol: { pattern: { id: string; label: string }[] };
+    living: { id: string; label: string }[];
+    activity: { id: string; label: string }[];
+  };
+  const so = d.history.social;
+  const smoked = so.tobacco === "former" || so.tobacco === "current";
+  const py = packYears(so.perDay, so.years);
+  const cage = cageScore(so.cage, CAGE_ITEMS);
+  const soc = (fn: (s: History["social"]) => History["social"]) =>
+    setH((h) => ({ ...h, social: fn(h.social) }));
+  return (
+    <>
+      <Block title="Tobacco">
+        <Chips
+          label="Tobacco"
+          options={sh.tobacco.status}
+          selected={(id) => so.tobacco === id}
+          onPick={(id) => soc((s) => setTobacco(s, id))}
+        />
+        {smoked ? (
+          <div className="flex flex-wrap items-end gap-4 pt-3">
+            <div className="flex flex-col gap-1">
+              <Label>Cigarettes a day</Label>
+              <CountStepper
+                label="Cigarettes a day"
+                value={so.perDay ?? 0}
+                onChange={(n) => soc((s) => ({ ...s, perDay: n }))}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label>Years</Label>
+              <CountStepper
+                label="Years"
+                value={so.years ?? 0}
+                onChange={(n) => soc((s) => ({ ...s, years: n }))}
+              />
+            </div>
+            <span className="text-ui text-tk-ink-2">
+              Pack-years <b className={cx("text-tk-ink", NUM)}>{py ?? "—"}</b>
+              <span className="text-cap text-tk-ink-3"> · worked out, never typed</span>
+            </span>
+          </div>
+        ) : null}
+      </Block>
+      <Block title="Alcohol">
+        <Chips
+          label="Alcohol"
+          options={sh.alcohol.pattern}
+          selected={(id) => so.alcohol === id}
+          onPick={(id) => soc((s) => setAlcohol(s, id))}
+        />
+        {so.alcohol && so.alcohol !== "none" ? (
+          <div className="pt-3">
+            <Label>CAGE</Label>
+            {CAGE_ITEMS.map((q) => (
+              <YesNoRow
+                key={q.id}
+                label={q.question}
+                value={so.cage?.[q.id]}
+                onAnswer={(v) => soc((s) => ({ ...s, cage: toggleAnswer(s.cage ?? {}, q.id, v) }))}
+              />
+            ))}
+            <p className={cx("text-ui text-tk-ink-2 m-0 pt-2", NUM)}>
+              CAGE {cage.yes} of {cage.of}
+              {cage.asked < cage.of ? ` · ${cage.of - cage.asked} not asked` : ""}
+            </p>
+            <p className="text-cap text-tk-ink-3 m-0">{CAGE_NOTE}</p>
+          </div>
+        ) : null}
+      </Block>
+      <Block title="Home and work">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <Label>Lives</Label>
+            <Chips
+              label="Lives"
+              options={sh.living}
+              selected={(id) => so.living === id}
+              onPick={(id) => soc((s) => ({ ...s, living: s.living === id ? undefined : id }))}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label>Day to day</Label>
+            <Chips
+              label="Day to day"
+              options={sh.activity}
+              selected={(id) => so.activity === id}
+              onPick={(id) => soc((s) => ({ ...s, activity: s.activity === id ? undefined : id }))}
+            />
+          </div>
+          <Field label="Work" optional>
+            {(f) => (
+              <Input
+                {...f}
+                value={so.occupation ?? ""}
+                onChange={(e) => soc((s) => ({ ...s, occupation: e.target.value || undefined }))}
+              />
+            )}
+          </Field>
+        </div>
+      </Block>
+    </>
+  );
+}
+
+const ACVPU = [
+  { id: "A", label: "Alert" },
+  { id: "C", label: "New confusion" },
+  { id: "V", label: "Voice" },
+  { id: "P", label: "Pain" },
+  { id: "U", label: "Unresponsive" },
+] as const;
+
+function ExamStep({ d, x, set }: StepProps) {
+  const v = d.vitals;
+  const vit = (k: keyof Draft["vitals"], val: string) =>
+    set((o) => ({ ...o, vitals: { ...o.vitals, [k]: val } }));
+  const box = (
+    k: "rr" | "spo2" | "sbp" | "dbp" | "pulse" | "temp",
+    label: string,
+    unit: string,
+  ) => (
+    <Field label={label}>
+      {(f) => (
+        <Input
+          {...f}
+          inputMode="decimal"
+          unit={unit}
+          value={v[k]}
+          onChange={(e) => vit(k, e.target.value.replace(/[^0-9.]/g, ""))}
+        />
+      )}
+    </Field>
+  );
+  const ex = (id: string) => d.exam[id] ?? { state: "not" as ExamState, text: "" };
+  return (
+    <>
+      <Block
+        title="Vital signs"
+        aside={
+          x.news ? (
+            <ScoreChip
+              label="NEWS2"
+              value={x.news.total}
+              tone={x.news.provisional ? undefined : news2Tone(x.news.total)}
+            />
+          ) : (
+            <Tag>Not taken</Tag>
+          )
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-6">
+          {box("rr", "Respiratory rate", "/min")}
+          {box("spo2", "SpO₂", "%")}
+          {box("sbp", "Systolic BP", "mmHg")}
+          {box("dbp", "Diastolic BP", "mmHg")}
+          {box("pulse", "Pulse", "/min")}
+          {box("temp", "Temperature", "°C")}
+        </div>
+        <div className="flex flex-wrap gap-6 pt-3">
+          <div className="flex flex-col gap-1">
+            <Label>Breathing</Label>
+            <Chips
+              label="Air or oxygen"
+              options={[
+                { id: "air", label: "Air" },
+                { id: "oxygen", label: "Oxygen" },
+              ]}
+              selected={(id) => v.oxygen === id}
+              onPick={(id) =>
+                set((o) => ({
+                  ...o,
+                  vitals: { ...o.vitals, oxygen: o.vitals.oxygen === id ? null : (id as "air") },
+                }))
+              }
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label>Consciousness (ACVPU)</Label>
+            <Chips
+              label="Consciousness"
+              options={ACVPU}
+              selected={(id) => v.acvpu === id}
+              onPick={(id) =>
+                set((o) => ({
+                  ...o,
+                  vitals: { ...o.vitals, acvpu: o.vitals.acvpu === id ? null : (id as "A") },
+                }))
+              }
+            />
+          </div>
+        </div>
+        {x.news ? (
+          <div className="pt-3">
+            <FlagTiles
+              label="NEWS2 by parameter"
+              cols={4}
+              items={x.news.parameters.map((p) => ({
+                label: (NEWS2_WORDS[p.parameter] ?? [p.parameter])[0],
+                value:
+                  p.present && p.value != null
+                    ? `${p.value}${(NEWS2_WORDS[p.parameter] ?? [])[1] ?? ""}`
+                    : "—",
+                flag: p.present ? pointsTone(p.points) : undefined,
+                word: p.present ? `scores ${p.points}` : "not recorded",
+              }))}
+            />
+            {x.news.provisional ? (
+              <p className="text-cap text-tk-ink-3 m-0 pt-2">
+                NEWS2 is incomplete until every parameter is recorded.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Block>
+      <Block
+        title="Systems examined"
+        aside={
+          <Tag>
+            {x.examined} of {EXAM_SYSTEMS.length}
+          </Tag>
+        }
+      >
+        {EXAM_SYSTEMS.map((s) => {
+          const e = ex(s.id);
+          return (
+            <div
+              key={s.id}
+              className="border-tk-line flex flex-col gap-2 border-b py-2 last:border-b-0"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-ui text-tk-ink min-w-0 flex-1">{s.name}</span>
+                <Segments<ExamState>
+                  label={s.name}
+                  value={e.state}
+                  onChange={(st) =>
+                    set((o) => ({ ...o, exam: { ...o.exam, [s.id]: { ...e, state: st } } }))
+                  }
+                  options={[
+                    { value: "not", label: "Not examined" },
+                    { value: "normal", label: "Nothing abnormal" },
+                    { value: "found", label: "Findings" },
+                  ]}
+                />
+              </div>
+              {e.state === "found" ? (
+                <Textarea
+                  aria-label={`${s.name} findings`}
+                  rows={2}
+                  value={e.text}
+                  onChange={(ev) =>
+                    set((o) => ({
+                      ...o,
+                      exam: { ...o.exam, [s.id]: { ...e, text: ev.target.value } },
+                    }))
+                  }
+                />
+              ) : null}
+            </div>
+          );
+        })}
+      </Block>
+    </>
+  );
+}
+
+function SummaryStep({ d, x, set }: StepProps) {
+  const hist = x.blocks.filter((b) => !["summary", "impression", "plan"].includes(b.key));
+  return (
+    <>
+      <Block
+        title="Your summary"
+        aside={
+          <Button
+            size="s"
+            tone={d.summaryReviewed ? "secondary" : "primary"}
+            onClick={() => set((o) => ({ ...o, summaryReviewed: !o.summaryReviewed }))}
+          >
+            {d.summaryReviewed ? "Reviewed · undo" : "Mark reviewed"}
+          </Button>
+        }
+      >
+        <Field label="One or two lines a colleague can act on" optional>
+          {(f) => (
+            <Textarea
+              {...f}
+              rows={3}
+              value={d.summary}
+              onChange={(e) =>
+                set((o) => ({ ...o, summary: e.target.value, summaryReviewed: false }))
+              }
+            />
+          )}
+        </Field>
+      </Block>
+      <Block title="What the note says so far">
+        <NoteBlocks blocks={hist} />
+      </Block>
+    </>
+  );
+}
+
+const LIKELY: { value: Likelihood; label: string }[] = [
+  { value: "likely", label: "Likely" },
+  { value: "possible", label: "Possible" },
+  { value: "unlikely", label: "Unlikely" },
+];
+
+function ImpressionStep({ d, x, set }: StepProps) {
+  const [all, setAll] = useState(false);
+  const shown = all ? x.suggested : x.suggested.slice(0, 8);
+  const lead = (id: string) =>
+    set((o) => ({
+      ...o,
+      leading: id,
+      differential: o.differential.filter((z) => z.id !== id),
+    }));
+  const diff = (id: string) =>
+    set((o) =>
+      o.differential.some((z) => z.id === id) || o.leading === id
+        ? o
+        : { ...o, differential: [...o.differential, { id, likelihood: "possible", reason: "" }] },
+    );
+  const name = (id: string) => DX_NAME[id] ?? id;
+  return (
+    <>
+      <Block title="Leading diagnosis" aside={d.leading ? null : <Tag state="live">Required</Tag>}>
+        {d.leading ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-body text-tk-ink font-semibold">{name(d.leading)}</span>
+            {DX.profile(d.leading)?.must_not_miss ? (
+              <Tag icon={<IC.flag {...ICON} className="size-3" />}>Must not miss</Tag>
+            ) : null}
+            <Button
+              size="s"
+              tone="ghost"
+              className="ml-auto"
+              onClick={() => set((o) => ({ ...o, leading: null }))}
+            >
+              Clear
+            </Button>
+          </div>
+        ) : null}
+        <div className="pt-2">
+          <Combobox
+            aria-label="Choose a diagnosis"
+            options={DX_OPTIONS}
+            value={null}
+            onChange={(v) => v && (d.leading ? diff(v) : lead(v))}
+            placeholder={d.leading ? "Add to the differential" : "Search the diagnosis list"}
+            empty="No diagnosis in the catalogue matches"
+          />
+        </div>
+      </Block>
+      <Block title="Differential" aside={<Tag>{d.differential.length}</Tag>}>
+        {d.differential.length ? (
+          d.differential.map((z) => {
+            const mnm = !!DX.profile(z.id)?.must_not_miss;
+            const short =
+              z.likelihood === "unlikely" &&
+              mnm &&
+              z.reason.trim().split(/\s+/).filter(Boolean).length < 3;
+            const upd = (p: Partial<typeof z>) =>
+              set((o) => ({
+                ...o,
+                differential: o.differential.map((y) => (y.id === z.id ? { ...y, ...p } : y)),
+              }));
+            return (
+              <div
+                key={z.id}
+                className="border-tk-line flex flex-col gap-2 border-b py-2 last:border-b-0"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-ui text-tk-ink min-w-0 flex-1 font-medium">
+                    {name(z.id)}
+                  </span>
+                  {mnm ? (
+                    <Tag icon={<IC.flag {...ICON} className="size-3" />}>Must not miss</Tag>
+                  ) : null}
+                  <Segments<Likelihood>
+                    label={`How likely is ${name(z.id)}`}
+                    value={z.likelihood}
+                    onChange={(l) => upd({ likelihood: l })}
+                    options={LIKELY}
+                  />
+                  <IconButton
+                    label={`Remove ${name(z.id)}`}
+                    onClick={() =>
+                      set((o) => ({
+                        ...o,
+                        differential: o.differential.filter((y) => y.id !== z.id),
+                      }))
+                    }
+                  >
+                    <XIcon {...ICON} className="size-3.5" />
+                  </IconButton>
+                </div>
+                {z.likelihood === "unlikely" && mnm ? (
+                  <Field
+                    label="Why it is unlikely"
+                    error={
+                      short
+                        ? "A must-not-miss marked unlikely needs a reason of three words or more."
+                        : undefined
+                    }
+                  >
+                    {(f) => (
+                      <Input
+                        {...f}
+                        value={z.reason}
+                        onChange={(e) => upd({ reason: e.target.value })}
+                      />
+                    )}
+                  </Field>
+                ) : null}
+              </div>
+            );
+          })
+        ) : (
+          <p className="text-ui text-tk-ink-3 m-0">
+            Nothing yet. Add from the list below or search.
+          </p>
+        )}
+      </Block>
+      <Block title="Also considered with these findings" aside={<Tag>{x.suggested.length}</Tag>}>
+        <p className="text-cap text-tk-ink-3 m-0 pb-2">
+          From the signed differential rules, in rule order with must-not-miss first. Never ranked
+          by likelihood; nothing is added until you add it.
+        </p>
+        <ul className="m-0 flex list-none flex-col p-0">
+          {shown.map((s) => (
+            <li
+              key={s.dxId}
+              className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-ui text-tk-ink font-medium">{name(s.dxId)}</span>
+                <span className="text-cap text-tk-ink-3">{s.why.join(" · ")}</span>
+              </span>
+              {s.mustNotMiss ? (
+                <Tag icon={<IC.flag {...ICON} className="size-3" />}>Must not miss</Tag>
+              ) : null}
+              {!d.leading ? (
+                <Button size="s" onClick={() => lead(s.dxId)}>
+                  Leading
+                </Button>
+              ) : null}
+              {s.forLeading ? null : (
+                <Button size="s" tone="ghost" onClick={() => diff(s.dxId)}>
+                  Differential
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {x.suggested.length > 8 ? (
+          <Button size="s" tone="ghost" onClick={() => setAll(!all)}>
+            {all ? "Show fewer" : `Show all ${x.suggested.length}`}
+          </Button>
+        ) : null}
+      </Block>
+    </>
+  );
+}
+
+function PlanStep({ d, x, set }: StepProps) {
+  const problems = [d.leading, ...d.differential.map((z) => z.id)].filter(Boolean) as string[];
+  const tests = [
+    ...new Set(problems.flatMap((id) => DX.profile(id)?.tests_to_decide ?? [])),
+  ].filter((t) => TEST_NAME[t]);
+  const req = x.required;
+  return (
+    <>
+      <Block
+        title="Observations"
+        aside={
+          req ? (
+            <Tag>
+              NEWS2 {x.news?.total}: at least {OBS_WORD[req.frequency].toLowerCase()}
+            </Tag>
+          ) : (
+            <Tag>No vital signs yet</Tag>
+          )
+        }
+      >
+        <Chips
+          label="How often"
+          options={(Object.keys(OBS_WORD) as (keyof typeof OBS_WORD)[]).map((k) => ({
+            id: k,
+            label: OBS_WORD[k],
+          }))}
+          selected={(id) => d.obs === id}
+          onPick={(id) => set((o) => ({ ...o, obs: o.obs === id ? null : id }))}
+        />
+        {req ? <p className="text-cap text-tk-ink-3 m-0 pt-2">{req.ref.text}</p> : null}
+      </Block>
+      <Block title="Tests to decide" aside={<Tag>{d.tests.length} chosen</Tag>}>
+        <CheckList
+          label="Tests to decide"
+          empty="Choose a leading diagnosis: its signed profile lists the tests that decide it."
+          items={tests.map((t) => ({
+            id: t,
+            title: TEST_NAME[t]!,
+            done: d.tests.includes(t),
+            note: problems
+              .filter((p) => DX.profile(p)?.tests_to_decide.includes(t))
+              .map((p) => DX_NAME[p])
+              .join(", "),
+          }))}
+          onToggle={(id, on) =>
+            set((o) => ({ ...o, tests: on ? [...o.tests, id] : o.tests.filter((t) => t !== id) }))
+          }
+        />
+      </Block>
+      <Block title="Plan in your words">
+        <Field
+          label="Management, review and who to tell"
+          hint="Medicines are prescribed on the chart, never here."
+        >
+          {(f) => (
+            <Textarea
+              {...f}
+              rows={4}
+              value={d.planText}
+              onChange={(e) => set((o) => ({ ...o, planText: e.target.value }))}
+            />
+          )}
+        </Field>
+      </Block>
+      <Notice>
+        Suggested care waits for the Clinical Safety Officer: the care list is unsigned, so none is
+        shown.
+      </Notice>
+    </>
+  );
+}
+
+const BODY: Record<Step, (p: StepProps) => ReactNode> = {
+  complaint: ComplaintStep,
+  history: HistoryStep,
+  systems: SystemsStep,
+  pmh: PastStep,
+  fh: FamilyStep,
+  social: SocialStep,
+  exam: ExamStep,
+  summary: SummaryStep,
+  impression: ImpressionStep,
+  plan: PlanStep,
+};
+
+/* ─── The desk ───────────────────────────────────────────────────── */
+
+export function ClerkSite() {
+  const [d, setD] = useState<Draft>(() => sampleDraft());
+  const [step, setStep] = useState<Step>("complaint");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [signing, setSigning] = useState(false);
+  const [theme, setTheme] = useState<Theme>("auto");
+  const [rail, setRail] = useState(false);
+  const [saved, setSaved] = useState("09:41");
+  const toasts = useToasts();
+
+  useEffect(() => {
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  const x = useMemo(() => derive(d), [d]);
+  const set = (fn: (o: Draft) => Draft) => {
+    setD((o) => fn(o));
+    const t = new Date();
+    setSaved(`${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`);
+  };
+  const setH = (fn: (h: History) => History) => set((o) => ({ ...o, history: fn(o.history) }));
+  const i = STEP_IDS.indexOf(step);
+  const go = (s: Step) => {
+    setStep(s);
+    window.scrollTo({ top: 0 });
+  };
+  const done = Object.values(x.status).filter((s) => s.tone === "done").length;
+  const blockers = (Object.entries(x.status) as [Step, { text: string; tone: string }][]).filter(
+    ([, s]) => s.tone === "required",
+  );
+  const meta = SECTIONS[i]!;
+  const Body = BODY[step];
+  const editingC = d.history.complaints.find((c) => c.key === editing) ?? null;
+
+  return (
+    <div className="bg-tk-bg text-tk-ink min-h-dvh">
+      <AppShell
+        collapsed={rail}
+        nav={
+          <SideNav
+            label="Clerking steps"
+            title="Clerking desk"
+            sub={`${PATIENT.name} · sample`}
+            mark="C"
+            current={step}
+            collapsed={rail}
+            onCollapse={setRail}
+            onGo={(id) => go(id as Step)}
+            groups={[
+              {
+                title: "History",
+                hue: "violet",
+                items: SECTIONS.filter((s) => s.group === "history").map((s) => ({
+                  id: s.id,
+                  label: `${s.num} ${s.short}`,
+                  icon: stepIcon(s.id),
+                  count: x.status[s.id].tone === "required" ? 1 : undefined,
+                })),
+              },
+              {
+                title: "Assessment",
+                hue: "cyan",
+                items: SECTIONS.filter((s) => s.group === "plan").map((s) => ({
+                  id: s.id,
+                  label: `${s.num} ${s.short}`,
+                  icon: stepIcon(s.id),
+                  count: x.status[s.id].tone === "required" ? 1 : undefined,
+                })),
+              },
+            ]}
+          />
+        }
+        top={
+          <>
+            <Breadcrumb items={["Ward 4B", PATIENT.name, "Clerking"]} />
+            <SyncStatus
+              state="saved"
+              words={{
+                saved: `Draft saved ${saved}`,
+                saving: "Saving",
+                offline: "Offline · kept on this device",
+              }}
+            />
+            <span className="ml-auto flex items-center gap-2">
+              <ProgressRing done={done} total={10} label="Steps done" />
+              <Popover
+                label="Demo controls"
+                align="end"
+                trigger={(t) => (
+                  <Button {...t} size="s">
+                    Demo
+                  </Button>
+                )}
+              >
+                {(shut) => (
+                  <div className="flex w-72 flex-col gap-3 p-2">
+                    <div className="flex flex-col gap-1">
+                      <Label>Theme</Label>
+                      <Segments
+                        label="Theme"
+                        value={theme}
+                        onChange={setTheme}
+                        options={[
+                          { value: "auto", label: "Auto" },
+                          { value: "light", label: "Light" },
+                          { value: "dark", label: "Dark" },
+                        ]}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Label>Start from</Label>
+                      <span className="flex flex-wrap gap-1.5">
+                        <Button
+                          size="s"
+                          onClick={() => {
+                            setD(sampleDraft());
+                            go("complaint");
+                            toasts.push("Sample patient loaded");
+                            shut();
+                          }}
+                        >
+                          The sample patient
+                        </Button>
+                        <Button
+                          size="s"
+                          tone="ghost"
+                          onClick={() => {
+                            setD(blankDraft());
+                            go("complaint");
+                            toasts.push("Blank clerking");
+                            shut();
+                          }}
+                        >
+                          A blank clerking
+                        </Button>
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </Popover>
+            </span>
+          </>
+        }
+      >
+        <div className={cx("@container flex flex-col gap-3", PLACE[STEP_HUE(step)])}>
+          <PatientBar
+            name={PATIENT.name}
+            who={`${PATIENT.ageYears} y · Male`}
+            place="Sample, synthetic"
+            allergies={
+              d.allergiesConfirmed
+                ? { state: "listed", items: ALLERGIES.items.map((a) => a.name) }
+                : { state: "not_recorded", words: "Confirm at this visit" }
+            }
+            weight={null}
+            tag={
+              d.signed ? <Tag state="done">Signed {d.signed}</Tag> : <Tag state="doing">Draft</Tag>
+            }
+            actions={
+              <PatientActions
+                label="Clerking actions"
+                actions={[
+                  {
+                    id: "back",
+                    label: "Back",
+                    key: "b",
+                    disabledReason: i === 0 ? "This is the first step" : undefined,
+                    onAct: () => go(STEP_IDS[i - 1]!),
+                  },
+                  {
+                    id: "next",
+                    label: i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign",
+                    key: "n",
+                    primary: true,
+                    onAct: () => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true)),
+                  },
+                ]}
+              />
+            }
+          >
+            {x.news ? (
+              <span className="text-cap text-tk-ink-3 flex items-center gap-1.5">
+                NEWS2
+                <ScoreChip
+                  label="NEWS2"
+                  value={x.news.total}
+                  tone={x.news.provisional ? undefined : news2Tone(x.news.total)}
+                />
+                {x.news.provisional ? "incomplete" : null}
+              </span>
+            ) : null}
+          </PatientBar>
+
+          <Card>
+            <div className="p-2">
+              <RoundStrip
+                label="Clerking"
+                current={step}
+                onPick={(id) => go(id as Step)}
+                stops={SECTIONS.map((s) => ({
+                  id: s.id,
+                  code: s.num,
+                  name: s.short,
+                  state: x.status[s.id].tone === "done" ? "done" : s.id === step ? "now" : "todo",
+                }))}
+              />
+            </div>
+          </Card>
+
+          <SideLayout
+            sideLabel="Flags and the note"
+            width="24rem"
+            main={
+              <>
+                <PageHeader
+                  icon={stepIcon(step, "m")}
+                  title={`${meta.num} · ${meta.title}`}
+                  context={
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Tag state={TONE_TAG[x.status[step].tone]}>{x.status[step].text}</Tag>
+                      <span>{meta.group === "history" ? "History" : "Assessment"}</span>
+                    </span>
+                  }
+                />
+                <Body key={step} d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
+                <div className="flex flex-wrap justify-between gap-2">
+                  <Button
+                    disabledReason={i === 0 ? "This is the first step" : undefined}
+                    onClick={() => go(STEP_IDS[i - 1]!)}
+                  >
+                    Back
+                  </Button>
+                  <Button
+                    tone="primary"
+                    onClick={() => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true))}
+                  >
+                    {i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign"}
+                  </Button>
+                </div>
+              </>
+            }
+            side={
+              <>
+                <Card>
+                  <CardHead
+                    icon={<IC.flag {...ICON} className="size-4" />}
+                    title="Flags"
+                    count={x.flags.length}
+                  />
+                  <div className="px-3 pb-3">
+                    {x.flags.length ? (
+                      <FlagList
+                        words={{ urgent: "Urgent", caution: "Caution" }}
+                        flags={x.flags.map((f) => ({
+                          key: f.label,
+                          level: f.level,
+                          label: f.label,
+                          reasons: f.reasons.map((r) => r.reason),
+                        }))}
+                      />
+                    ) : (
+                      <p className="text-ui text-tk-ink-3 m-0">No flag from the signed rules.</p>
+                    )}
+                  </div>
+                </Card>
+                <Card>
+                  <CardHead
+                    icon={<IC.note {...ICON} className="size-4" />}
+                    title="The note"
+                    aside={<span className="text-cap text-tk-ink-3">writes itself</span>}
+                  />
+                  <div className="px-3 pb-3">
+                    {x.blocks.length ? (
+                      <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
+                    ) : (
+                      <p className="text-ui text-tk-ink-3 m-0">
+                        Nothing yet: answers appear here as you go.
+                      </p>
+                    )}
+                  </div>
+                </Card>
+              </>
+            }
+          />
+          <Notice>
+            Sample: Patient Three-3 is synthetic, from the test fixtures. Lists, flags and
+            suggestions come from the signed clerking, examination and diagnosis catalogues. Nothing
+            is saved and no dose is ever suggested.
+          </Notice>
+        </div>
+      </AppShell>
+
+      {editingC ? (
+        <ComplaintDialog
+          complaint={editingC}
+          onChange={(c) => setH((h) => updateComplaint(h, c.key, () => c))}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+
+      <Dialog
+        open={signing}
+        onClose={() => setSigning(false)}
+        title={d.signed ? "Clerking signed" : "Review and sign"}
+        description={`${PATIENT.name} · ${done} of 10 steps done`}
+        actions={
+          d.signed ? (
+            <Button tone="primary" onClick={() => setSigning(false)}>
+              Close
+            </Button>
+          ) : (
+            <>
+              <Button tone="ghost" onClick={() => setSigning(false)}>
+                Keep working
+              </Button>
+              <Button
+                tone="primary"
+                disabledReason={
+                  blockers.length
+                    ? `${blockers.length} step${blockers.length > 1 ? "s" : ""} still required`
+                    : undefined
+                }
+                onClick={() => {
+                  const t = new Date();
+                  set((o) => ({
+                    ...o,
+                    signed: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`,
+                  }));
+                  toasts.push("Clerking signed · the note is on the chart");
+                }}
+              >
+                Sign the clerking
+              </Button>
+            </>
+          )
+        }
+      >
+        {d.signed ? (
+          <Outcome
+            title="Signed"
+            note={`At ${d.signed}. The note is on the chart; later changes are addenda.`}
+          />
+        ) : (
+          <CheckList
+            label="Before signing"
+            onToggle={(id) => {
+              setSigning(false);
+              go(id as Step);
+            }}
+            items={SECTIONS.map((s) => ({
+              id: s.id,
+              title: `${s.num} ${s.title}`,
+              done: x.status[s.id].tone === "done",
+              note: x.status[s.id].text,
+              aside:
+                x.status[s.id].tone === "required" ? <Tag state="live">Required</Tag> : undefined,
+            }))}
+          />
+        )}
+      </Dialog>
+
+      <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />
+    </div>
+  );
+}
