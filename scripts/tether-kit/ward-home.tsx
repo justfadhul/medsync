@@ -67,7 +67,6 @@ import {
 } from "./ward-data";
 import { Block, PatientSummary, PlanByProblem, Score } from "./ward-parts";
 import { pageIcon } from "./ward-place";
-import { WardPlan } from "./ward-plan";
 import {
   callFrom,
   dischargeOf,
@@ -814,15 +813,6 @@ export function HomePage() {
                 ))}
               </div>
             )}
-          </Card>
-
-          <Card flush>
-            <CardHead
-              icon={<IC.bed {...ICON} className={ic} />}
-              title="Ward plan"
-              aside="Rest on a bed or press it for the detail"
-            />
-            <WardPlan onRound={toRound} />
           </Card>
         </div>
 
