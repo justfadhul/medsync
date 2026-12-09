@@ -742,23 +742,54 @@ function SystemsStep({ d, x, setH }: StepProps) {
   const [sheet, setSheet] = useState(false);
   const [cell, setCell] = useState<{ row: string; col: string } | null>(null);
   const rows = systems.map((sys, i) => ({ sys, s: st[i]! }));
+  const firstOpen = rows.find((r) => r.s.open > 0)?.sys.id ?? systems[0]?.id ?? "";
+  const [sel, setSel] = useState(firstOpen);
+  const cur = rows.find((r) => r.sys.id === sel) ?? rows[0]!;
+  const reviewed = rows.filter((r) => r.s.tone === "done").length;
+  const positives = rows.flatMap((r) =>
+    r.s.yes.map((id) => ({
+      sys: r.sys.id,
+      id,
+      label: r.sys.items.find((it) => it.id === id)?.label ?? id,
+    })),
+  );
+  const clearSystem = (r: (typeof rows)[number]) => {
+    const linkedHere = new Set(r.sys.items.map((it) => it.id).filter((id) => x.linked.has(id)));
+    setH((h) =>
+      nothingElse(
+        h,
+        r.sys.items.map((it) => it.id),
+        linkedHere,
+      ),
+    );
+  };
+  const nextOpen = (after: string) => {
+    const i = rows.findIndex((r) => r.sys.id === after);
+    const later = [...rows.slice(i + 1), ...rows.slice(0, i)];
+    return later.find((r) => r.s.open > 0)?.sys.id ?? null;
+  };
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-cap text-tk-ink-3 m-0 min-w-0 flex-1">
-          {sheet
-            ? "Press a row's Open cell twice to say nothing else in that system."
-            : "Rest on a system, or tap it, to answer its questions. Nothing is answered until you answer it."}
-        </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="min-w-40 flex-1">
+          <ProgressBar
+            done={reviewed}
+            total={rows.length}
+            label={`${reviewed} of ${rows.length} systems reviewed`}
+          />
+        </span>
+        <span className={cx("text-cap text-tk-ink-2", NUM)}>
+          {reviewed} of {rows.length} systems reviewed
+        </span>
         <ViewToggle
           label="Systems view"
-          value={sheet ? "sheet" : "cards"}
+          value={sheet ? "sheet" : "focus"}
           onChange={(v) => setSheet(v === "sheet")}
           options={[
             {
-              value: "cards",
-              label: "Cards",
-              icon: <LayoutGridIcon {...ICON} className="size-3.5" />,
+              value: "focus",
+              label: "One system",
+              icon: <Rows3Icon {...ICON} className="size-3.5" />,
             },
             {
               value: "sheet",
@@ -768,6 +799,28 @@ function SystemsStep({ d, x, setH }: StepProps) {
           ]}
         />
       </div>
+      {positives.length ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-cap text-tk-ink-3">Positive</span>
+          {positives.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                setSheet(false);
+                setSel(p.sys);
+              }}
+              className={cx(
+                "rounded-mark border-tk-line text-cap text-tk-ink hover:bg-tk-hover border px-1.5 py-0.5",
+                FOCUS,
+                EASE,
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {sheet ? (
         <SheetTable
           label="Review of systems as a sheet"
@@ -776,17 +829,10 @@ function SystemsStep({ d, x, setH }: StepProps) {
           active={cell}
           onCell={(row, col) => {
             const r = rows.find((z) => z.sys.id === row)!;
-            if (cell?.row === row && cell.col === col && col === "open" && r.s.open) {
-              const linkedHere = new Set(
-                r.sys.items.map((it) => it.id).filter((id) => x.linked.has(id)),
-              );
-              setH((h) =>
-                nothingElse(
-                  h,
-                  r.sys.items.map((it) => it.id),
-                  linkedHere,
-                ),
-              );
+            if (cell?.row === row && cell.col === col && col === "open" && r.s.open) clearSystem(r);
+            else if (cell?.row === row && cell.col === col) {
+              setSel(row);
+              setSheet(false);
             } else setCell({ row, col });
           }}
           columns={[
@@ -832,73 +878,120 @@ function SystemsStep({ d, x, setH }: StepProps) {
           ]}
         />
       ) : (
-        <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
-          {systems.map((sys, i) => {
-            const s = st[i]!;
-            const linkedHere = new Set(
-              sys.items.map((it) => it.id).filter((id) => x.linked.has(id)),
-            );
-            return (
-              <FloatCard
-                key={sys.id}
-                label={sys.label}
-                glance={
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-cap text-tk-ink-3">{sys.label}</span>
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
-                        {s.yes.length ? `${s.yes.length} yes` : s.open ? `${s.open} open` : "Clear"}
-                      </span>
-                      <Tag state={TONE_TAG[s.tone]}>{s.text}</Tag>
+        <div className="rounded-card border-tk-line grid overflow-hidden border @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+          <nav
+            aria-label="Body systems"
+            className="border-tk-line bg-tk-sunk flex gap-1 overflow-x-auto border-b p-1.5 @3xl:flex-col @3xl:overflow-visible @3xl:border-r @3xl:border-b-0"
+          >
+            {rows.map((r) => {
+              const here = r.sys.id === cur.sys.id;
+              const mark = !r.s.open ? "all" : r.s.yes.length || r.s.no ? "some" : "none";
+              return (
+                <button
+                  key={r.sys.id}
+                  type="button"
+                  aria-current={here ? "true" : undefined}
+                  onClick={() => setSel(r.sys.id)}
+                  className={cx(
+                    "rounded-ctl flex shrink-0 items-center gap-2 px-2 py-1.5 text-left",
+                    FOCUS,
+                    EASE,
+                    here ? "bg-tk-surface shadow-tk-float" : "hover:bg-tk-hover",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cx(
+                      "inline-flex size-4 shrink-0 items-center justify-center rounded-full border",
+                      mark === "all"
+                        ? "border-tk-brand bg-tk-brand text-tk-on-brand"
+                        : mark === "some"
+                          ? "border-tk-brand"
+                          : "border-tk-line-strong",
+                    )}
+                  >
+                    {mark === "all" ? (
+                      <CheckIcon {...ICON} className="size-2.5" strokeWidth={3} />
+                    ) : mark === "some" ? (
+                      <span className="bg-tk-brand size-1.5 rounded-full" />
+                    ) : null}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span
+                      className={cx(
+                        "text-ui truncate",
+                        here ? "text-tk-ink font-semibold" : "text-tk-ink-2",
+                      )}
+                    >
+                      {r.sys.label}
+                    </span>
+                    <span className={cx("text-micro text-tk-ink-3 hidden @3xl:block", NUM)}>
+                      {r.s.yes.length ? `${r.s.yes.length} yes · ` : ""}
+                      {r.s.open ? `${r.s.open} open` : "all answered"}
                     </span>
                   </span>
-                }
-                detail={
-                  <div>
-                    {sys.items.map((it) => {
-                      const lk = x.linked.get(it.id);
-                      return (
-                        <YesNoRow
-                          key={it.id}
-                          label={it.label}
-                          locked={isRestricted(it.sensitivity)}
-                          value={d.history.ros[it.id]}
-                          onAnswer={(a) => setH((h) => setRos(h, it.id, a))}
-                          note={
-                            lk ? (
-                              <Tag state="done">
-                                {lk.answer === "yes" ? "Yes" : "No"}, from the complaint
-                              </Tag>
-                            ) : undefined
-                          }
-                        />
-                      );
-                    })}
-                  </div>
-                }
-                actions={
-                  s.open ? (
-                    <Button
-                      size="s"
-                      onClick={() =>
-                        setH((h) =>
-                          nothingElse(
-                            h,
-                            sys.items.map((it) => it.id),
-                            linkedHere,
-                          ),
-                        )
-                      }
-                    >
-                      Nothing else
-                    </Button>
-                  ) : undefined
-                }
-              />
-            );
-          })}
+                </button>
+              );
+            })}
+          </nav>
+          <section aria-label={cur.sys.label} className="flex min-w-0 flex-col">
+            <header className="border-tk-line flex flex-wrap items-center gap-2 border-b px-3 py-2">
+              <h3 className="text-ui text-tk-ink m-0 font-semibold">{cur.sys.label}</h3>
+              <Tag state={TONE_TAG[cur.s.tone]}>{cur.s.text}</Tag>
+              <span className="ml-auto flex flex-wrap gap-1.5">
+                <Button
+                  size="s"
+                  disabledReason={cur.s.open ? undefined : "Every question here is answered"}
+                  onClick={() => {
+                    clearSystem(cur);
+                    const n = nextOpen(cur.sys.id);
+                    if (n) setSel(n);
+                  }}
+                >
+                  Nothing else{cur.s.open ? ` · ${cur.s.open} to no` : ""}
+                </Button>
+                <Button
+                  size="s"
+                  tone="ghost"
+                  disabledReason={
+                    nextOpen(cur.sys.id) ? undefined : "No other system has open questions"
+                  }
+                  onClick={() => {
+                    const n = nextOpen(cur.sys.id);
+                    if (n) setSel(n);
+                  }}
+                >
+                  Next open system
+                </Button>
+              </span>
+            </header>
+            <div className="px-3 py-1">
+              {cur.sys.items.map((it) => {
+                const lk = x.linked.get(it.id);
+                return (
+                  <YesNoRow
+                    key={it.id}
+                    label={it.label}
+                    locked={isRestricted(it.sensitivity)}
+                    value={d.history.ros[it.id]}
+                    onAnswer={(a) => setH((h) => setRos(h, it.id, a))}
+                    note={
+                      lk ? (
+                        <Tag state="done">
+                          {lk.answer === "yes" ? "Yes" : "No"}, from the complaint
+                        </Tag>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+          </section>
         </div>
       )}
+      <p className="text-cap text-tk-ink-3 m-0">
+        Nothing is answered until you answer it. Answers carried from a complaint are marked.
+      </p>
     </>
   );
 }
