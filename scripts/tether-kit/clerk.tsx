@@ -30,7 +30,6 @@ import {
 
 import {
   AllergyList,
-  AppShell,
   Button,
   Card,
   CheckList,
@@ -62,8 +61,6 @@ import {
   ScaleInput,
   ScoreChip,
   Segments,
-  SideLayout,
-  SideNav,
   StatusTag,
   SwitchRow,
   SyncStatus,
@@ -1297,7 +1294,6 @@ export function ClerkSite() {
   const [editing, setEditing] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const [theme, setTheme] = useState<Theme>("auto");
-  const [rail, setRail] = useState(true);
   const [dock, setDock] = useState<DockTab>("note");
   const [saved, setSaved] = useState("09:41");
   const toasts = useToasts();
@@ -1330,44 +1326,14 @@ export function ClerkSite() {
 
   return (
     <div className="bg-tk-bg text-tk-ink min-h-dvh">
-      <AppShell
-        collapsed={rail}
-        nav={
-          <SideNav
-            label="Clerking steps"
-            title="Clerking desk"
-            sub={`${PATIENT.name} · sample`}
-            mark="C"
-            current={step}
-            collapsed={rail}
-            onCollapse={setRail}
-            onGo={(id) => go(id as Step)}
-            groups={[
-              {
-                title: "History",
-                hue: "violet",
-                items: SECTIONS.filter((s) => s.group === "history").map((s) => ({
-                  id: s.id,
-                  label: `${s.num} ${s.short}`,
-                  icon: stepIcon(s.id),
-                  count: x.status[s.id].tone === "required" ? 1 : undefined,
-                })),
-              },
-              {
-                title: "Assessment",
-                hue: "cyan",
-                items: SECTIONS.filter((s) => s.group === "plan").map((s) => ({
-                  id: s.id,
-                  label: `${s.num} ${s.short}`,
-                  icon: stepIcon(s.id),
-                  count: x.status[s.id].tone === "required" ? 1 : undefined,
-                })),
-              },
-            ]}
-          />
-        }
-        top={
-          <>
+      <main
+        className={cx(
+          "@container mx-auto flex max-w-[72rem] flex-col gap-3 p-3 sm:p-5",
+          PLACE[STEP_HUE(step)],
+        )}
+      >
+        <Card flush className="flex flex-col @5xl:h-[min(44rem,calc(100dvh-5.5rem))]">
+          <header className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2">
             <span className="text-ui text-tk-ink flex flex-wrap items-center gap-x-2 font-semibold">
               {PATIENT.name}
               <span className="text-cap text-tk-ink-3 font-normal">
@@ -1403,26 +1369,7 @@ export function ClerkSite() {
                 offline: "Offline · kept on this device",
               }}
             />
-            <span className="ml-auto flex flex-wrap items-center gap-2">
-              <PatientActions
-                label="Clerking actions"
-                actions={[
-                  {
-                    id: "back",
-                    label: "Back",
-                    key: "b",
-                    disabledReason: i === 0 ? "This is the first step" : undefined,
-                    onAct: () => go(STEP_IDS[i - 1]!),
-                  },
-                  {
-                    id: "next",
-                    label: i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign",
-                    key: "n",
-                    primary: true,
-                    onAct: () => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true)),
-                  },
-                ]}
-              />
+            <span className="ml-auto">
               <Popover
                 label="Demo controls"
                 align="end"
@@ -1479,11 +1426,8 @@ export function ClerkSite() {
                 )}
               </Popover>
             </span>
-          </>
-        }
-      >
-        <div className={cx("@container flex flex-col gap-3", PLACE[STEP_HUE(step)])}>
-          <div className="bg-tk-bg sticky top-0 z-30 -mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
+          </header>
+          <div className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2">
             <h1 className="text-title text-tk-ink m-0 flex items-center gap-2 font-semibold">
               <span className="bg-tk-place-tint text-tk-place-text rounded-ctl inline-flex size-7 items-center justify-center">
                 {stepIcon(step)}
@@ -1505,88 +1449,94 @@ export function ClerkSite() {
               />
             </div>
           </div>
-
-          <SideLayout
-            sideLabel="Flags and the note"
-            width="24rem"
-            main={
-              <Card className="flex flex-col gap-3">
-                <Body key={step} d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
-                <div className="border-tk-line flex flex-wrap justify-between gap-2 border-t pt-3">
-                  <Button
-                    disabledReason={i === 0 ? "This is the first step" : undefined}
-                    onClick={() => go(STEP_IDS[i - 1]!)}
-                  >
-                    Back
-                  </Button>
-                  <Button
-                    tone="primary"
-                    onClick={() => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true))}
-                  >
-                    {i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign"}
-                  </Button>
+          <div className="grid min-h-0 flex-1 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <div
+              key={step}
+              className="flex min-h-0 min-w-0 flex-col gap-3 p-3 @5xl:overflow-y-auto @5xl:overscroll-contain"
+            >
+              <Body d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
+            </div>
+            <aside
+              aria-label="Flags and the note"
+              className="border-tk-line min-w-0 border-t @5xl:min-h-0 @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border-t-0 @5xl:border-l"
+            >
+              {urgent.length ? (
+                <div className="border-tk-line border-b px-3 py-2">
+                  <FlagList
+                    words={{ urgent: "Urgent", caution: "Caution" }}
+                    flags={urgent.map((f) => ({
+                      key: f.label,
+                      level: f.level,
+                      label: f.label,
+                      reasons: f.reasons.map((r) => r.reason),
+                    }))}
+                  />
                 </div>
-              </Card>
-            }
-            side={
-              <Card>
-                {urgent.length ? (
-                  <div className="border-tk-line border-b px-3 py-2">
+              ) : null}
+              <div className="px-3 pt-2">
+                <Tabs<DockTab>
+                  label="Flags and the note"
+                  value={dock}
+                  onChange={setDock}
+                  tabs={[
+                    { value: "note", label: "Note" },
+                    { value: "flags", label: "Flags", count: x.flags.length },
+                  ]}
+                />
+              </div>
+              <div className="px-3 py-3">
+                {dock === "flags" ? (
+                  x.flags.length ? (
                     <FlagList
                       words={{ urgent: "Urgent", caution: "Caution" }}
-                      flags={urgent.map((f) => ({
+                      flags={x.flags.map((f) => ({
                         key: f.label,
                         level: f.level,
                         label: f.label,
                         reasons: f.reasons.map((r) => r.reason),
                       }))}
                     />
-                  </div>
-                ) : null}
-                <div className="px-3 pt-2">
-                  <Tabs<DockTab>
-                    label="Flags and the note"
-                    value={dock}
-                    onChange={setDock}
-                    tabs={[
-                      { value: "note", label: "Note" },
-                      { value: "flags", label: "Flags", count: x.flags.length },
-                    ]}
-                  />
-                </div>
-                <div className="px-3 py-3">
-                  {dock === "flags" ? (
-                    x.flags.length ? (
-                      <FlagList
-                        words={{ urgent: "Urgent", caution: "Caution" }}
-                        flags={x.flags.map((f) => ({
-                          key: f.label,
-                          level: f.level,
-                          label: f.label,
-                          reasons: f.reasons.map((r) => r.reason),
-                        }))}
-                      />
-                    ) : (
-                      <p className="text-ui text-tk-ink-3 m-0">No flag from the signed rules.</p>
-                    )
-                  ) : x.blocks.length ? (
-                    <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
                   ) : (
-                    <p className="text-ui text-tk-ink-3 m-0">
-                      Nothing yet: answers appear here as you go.
-                    </p>
-                  )}
-                </div>
-              </Card>
-            }
-          />
-          <Notice>
-            Sample: Patient Three-3 is synthetic, from the test fixtures. Lists, flags and
-            suggestions come from the signed clerking, examination and diagnosis catalogues. Nothing
-            is saved and no dose is ever suggested.
-          </Notice>
-        </div>
-      </AppShell>
+                    <p className="text-ui text-tk-ink-3 m-0">No flag from the signed rules.</p>
+                  )
+                ) : x.blocks.length ? (
+                  <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
+                ) : (
+                  <p className="text-ui text-tk-ink-3 m-0">
+                    Nothing yet: answers appear here as you go.
+                  </p>
+                )}
+              </div>
+            </aside>
+          </div>
+          <footer className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
+            <PatientActions
+              label="Clerking actions"
+              actions={[
+                {
+                  id: "back",
+                  label: "Back",
+                  key: "b",
+                  disabledReason: i === 0 ? "This is the first step" : undefined,
+                  onAct: () => go(STEP_IDS[i - 1]!),
+                },
+                {
+                  id: "next",
+                  label: i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign",
+                  key: "n",
+                  primary: true,
+                  onAct: () => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true)),
+                },
+              ]}
+            />
+          </footer>
+        </Card>
+        <Notice>
+          Sample: Patient Three-3 is synthetic, from the test fixtures. Lists, flags and suggestions
+          come from the signed clerking, examination and diagnosis catalogues. Nothing is saved and
+          no dose is ever suggested.
+        </Notice>
+      </main>
 
       {editingC ? (
         <ComplaintDialog
