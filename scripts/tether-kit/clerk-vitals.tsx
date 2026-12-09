@@ -14,7 +14,7 @@ import type { Acvpu } from "@/lib/clerking/exam/scores";
 import type { BpScheme, VitalClass, VitalKind } from "@/lib/clerking/vital-classification";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { CircleAlertIcon } from "lucide-react";
+import { ChevronDownIcon, CircleAlertIcon } from "lucide-react";
 
 import {
   Button,
@@ -149,8 +149,9 @@ function RowStatus({
 }
 
 /**
- * One vital as one row: name and what triage had, the value typed now, its label, its NEWS2 points.
- * Choosing the row opens its details in the side pane; the row fills with its state.
+ * One vital as one small card: name and points, the value typed now with its label, what triage
+ * had. Its extra settings (scale, scheme, rhythm, units) unfold inside the card when chosen; the
+ * card fills with its state.
  */
 function VitalRow({
   label,
@@ -166,6 +167,7 @@ function VitalRow({
   status,
   selected,
   onSelect,
+  more,
 }: {
   label: string;
   unit?: string;
@@ -181,6 +183,8 @@ function VitalRow({
   status: ReactNode;
   selected: boolean;
   onSelect: () => void;
+  /** Settings shown only while the card is chosen. */
+  more?: ReactNode;
 }) {
   const tone = points == null ? undefined : pointsTone(points);
   return (
@@ -188,49 +192,33 @@ function VitalRow({
       onClick={onSelect}
       onFocusCapture={onSelect}
       className={cx(
-        "rounded-ctl grid cursor-default items-center gap-x-3 gap-y-1 px-2 py-1.5",
-        "grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[8.5rem_8rem_minmax(0,1fr)_4.5rem]",
-        fill ? HEALTH_FILL[fill] : selected ? "bg-tk-accent-tint" : "hover:bg-tk-hover",
-        selected && "ring-tk-accent-line ring-2 ring-inset",
+        "rounded-card flex min-w-0 cursor-default flex-col gap-1 border px-2.5 py-2",
+        fill ? cx(HEALTH_FILL[fill], "border-transparent") : "border-tk-line bg-tk-surface",
+        selected && "ring-tk-accent-line ring-2",
       )}
     >
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onSelect}
-        className={cx("rounded-ctl flex min-w-0 flex-col text-left", FOCUS)}
-      >
-        <span className="text-ui text-tk-ink font-medium">{label}</span>
-        {triage === undefined ? null : (
-          <span className="text-cap text-tk-ink-3">
-            {triage ? `Triage ${triage}` : "Not at triage"}
-          </span>
-        )}
-      </button>
-      <span className="order-3 col-span-2 @xl:order-none @xl:col-span-1">
-        {control ?? (
-          <span className="border-tk-line focus-within:border-tk-accent flex items-baseline gap-1 border-b">
-            <input
-              inputMode={unit === "mmHg" ? "text" : "decimal"}
-              aria-label={label}
-              value={value ?? ""}
-              placeholder={placeholder ?? "—"}
-              onChange={(e) => onChange?.(e.target.value)}
-              className={cx(
-                "text-ui text-tk-ink w-full min-w-0 bg-transparent py-0.5 font-semibold outline-none",
-                NUM,
-              )}
+      <span className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={more ? selected : undefined}
+          onClick={onSelect}
+          className={cx(
+            "rounded-ctl text-ui text-tk-ink flex min-w-0 items-center gap-1 text-left font-medium",
+            FOCUS,
+          )}
+        >
+          <span className="min-w-0">{label}</span>
+          {more ? (
+            <ChevronDownIcon
+              {...ICON}
+              className={cx("text-tk-ink-3 size-3.5 shrink-0", selected && "rotate-180")}
             />
-            <span className="text-cap text-tk-ink-3 shrink-0">{unit}</span>
-          </span>
-        )}
-      </span>
-      <span className="order-4 col-span-2 min-w-0 @xl:order-none @xl:col-span-1">{status}</span>
-      <span className="justify-self-end">
+          ) : null}
+        </button>
         {points != null ? (
           <span
             className={cx(
-              "rounded-mark text-cap inline-flex items-center gap-1 px-1.5",
+              "rounded-mark text-cap inline-flex shrink-0 items-center gap-1 px-1.5",
               tone ? "font-semibold" : "text-tk-ink-2 bg-tk-sunk",
               NUM,
             )}
@@ -239,9 +227,41 @@ function VitalRow({
             {pointsText ?? `scores ${points}`}
           </span>
         ) : (
-          <span className="text-cap text-tk-ink-3">{pointsText ?? ""}</span>
+          <span className="text-cap text-tk-ink-3 shrink-0">{pointsText ?? ""}</span>
         )}
       </span>
+      {control ?? (
+        <span className="border-tk-line focus-within:border-tk-accent flex items-baseline gap-1 border-b">
+          <input
+            inputMode={unit === "mmHg" ? "text" : "decimal"}
+            aria-label={label}
+            value={value ?? ""}
+            placeholder={placeholder ?? "—"}
+            onChange={(e) => onChange?.(e.target.value)}
+            className={cx(
+              "text-body text-tk-ink w-full min-w-0 bg-transparent py-0.5 font-semibold outline-none",
+              NUM,
+            )}
+          />
+          <span className="text-cap text-tk-ink-3 shrink-0">{unit}</span>
+        </span>
+      )}
+      <span className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        {status}
+        {triage === undefined ? null : (
+          <span className="text-cap text-tk-ink-3 ml-auto">
+            {triage ? `Triage ${triage}` : "Not at triage"}
+          </span>
+        )}
+      </span>
+      {more && selected ? (
+        <div
+          className="border-tk-line mt-0.5 flex flex-col gap-1.5 border-t pt-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {more}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -585,9 +605,7 @@ export function VitalsPanel({
             ]}
           />
           {v.consc.method === "gcs" ? (
-            <span className="text-cap text-tk-ink-3">
-              Score eyes, verbal and motor under the Consciousness row.
-            </span>
+            <span className="text-cap text-tk-ink-3">Score eyes, verbal and motor below.</span>
           ) : (
             <ChipRow
               options={ACVPU}
@@ -607,7 +625,6 @@ export function VitalsPanel({
       ),
     },
   };
-  const open = detail[sel];
 
   return (
     <div className="flex flex-col gap-2">
@@ -652,8 +669,8 @@ export function VitalsPanel({
         </span>
       </section>
 
-      <div className="grid gap-3 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+      <div>
+        <ul className="m-0 grid list-none items-start gap-2 p-0 @xl:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
           <VitalRow
             label="Respiratory rate"
             unit="/min"
@@ -673,6 +690,7 @@ export function VitalsPanel({
               />
             }
             selected={sel === "rr"}
+            more={detail.rr.body}
             onSelect={pick("rr")}
           />
           <VitalRow
@@ -697,6 +715,7 @@ export function VitalsPanel({
               />
             }
             selected={sel === "spo2"}
+            more={detail.spo2.body}
             onSelect={pick("spo2")}
           />
           <VitalRow
@@ -717,10 +736,11 @@ export function VitalsPanel({
             triage={triageWord(t.oxygen)}
             status={v.oxygen ? null : <span className="text-cap opacity-80">NEWS2 needs it</span>}
             selected={sel === "air"}
+            more={detail.air.body}
             onSelect={pick("air")}
           />
           <VitalRow
-            label="Blood pressure"
+            label="BP"
             unit="mmHg"
             placeholder="118/76"
             value={v.bp}
@@ -739,6 +759,7 @@ export function VitalsPanel({
               />
             }
             selected={sel === "bp"}
+            more={detail.bp.body}
             onSelect={pick("bp")}
           />
           <VitalRow
@@ -765,6 +786,7 @@ export function VitalsPanel({
               />
             }
             selected={sel === "pulse"}
+            more={detail.pulse.body}
             onSelect={pick("pulse")}
           />
           <VitalRow
@@ -784,10 +806,11 @@ export function VitalsPanel({
               </span>
             }
             selected={sel === "consc"}
+            more={detail.consc.body}
             onSelect={pick("consc")}
           />
           {sel === "consc" && v.consc.method === "gcs" ? (
-            <li className="rounded-card border-tk-line border p-2">
+            <li className="rounded-card border-tk-line bg-tk-surface col-span-full border p-2">
               <GcsPanel consc={v.consc} onChange={(consc) => put({ consc })} />
             </li>
           ) : null}
@@ -810,6 +833,7 @@ export function VitalsPanel({
               />
             }
             selected={sel === "temp"}
+            more={detail.temp.body}
             onSelect={pick("temp")}
           />
           <VitalRow
@@ -840,6 +864,7 @@ export function VitalsPanel({
               />
             }
             selected={sel === "glucose"}
+            more={detail.glucose.body}
             onSelect={pick("glucose")}
           />
           <VitalRow
@@ -885,25 +910,14 @@ export function VitalsPanel({
               />
             }
             selected={sel === "body"}
+            more={detail.body.body}
             onSelect={pick("body")}
           />
         </ul>
-        <aside
-          aria-label={open.title}
-          className="rounded-card border-tk-line bg-tk-surface flex flex-col gap-2 self-start border p-3 @5xl:sticky @5xl:top-0"
-        >
-          <h3 className="text-ui text-tk-ink m-0 font-semibold">{open.title}</h3>
-          {open.body ?? (
-            <span className="text-cap text-tk-ink-3">
-              Nothing more to record here: type the value in its row.
-            </span>
-          )}
-          {open.note ? <span className="text-cap text-tk-ink-3">{open.note}</span> : null}
-          <p className="text-cap text-tk-ink-3 border-tk-line m-0 border-t pt-2">
-            NEWS2 is scored by the triage engine. Labels are adults only, none for BP in pregnancy,
-            and never change NEWS2. The triage set stays as it was. Sample data.
-          </p>
-        </aside>
+        <p className="text-cap text-tk-ink-3 m-0 mt-2">
+          NEWS2 is scored by the triage engine. Labels are adults only, none for BP in pregnancy,
+          and never change NEWS2. The triage set stays as it was. Sample data.
+        </p>
       </div>
     </div>
   );
