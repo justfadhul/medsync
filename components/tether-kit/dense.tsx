@@ -714,6 +714,27 @@ export function MorphCard({
       ) : (
         <ProgressBar done={done} total={steps.length} label={words.progress(done, steps.length)} />
       )}
+      {live ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          title={open ? words.close : words.open}
+          onClick={() => setPinned(!open)}
+          className={cx(
+            "rounded-ctl text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink inline-flex size-7 shrink-0 items-center justify-center",
+            FOCUS,
+          )}
+        >
+          <ChevronDownIcon
+            {...ICON}
+            className={cx(
+              "ease-tk size-4 transition-transform duration-150 motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      ) : null}
     </div>
   );
   const short = (
