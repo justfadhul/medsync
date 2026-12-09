@@ -168,6 +168,7 @@ function VitalRow({
   selected,
   onSelect,
   more,
+  beside,
 }: {
   label: string;
   unit?: string;
@@ -183,6 +184,8 @@ function VitalRow({
   status: ReactNode;
   selected: boolean;
   onSelect: () => void;
+  /** A control on the value line, after the typed value (the oxygen switch). */
+  beside?: ReactNode;
   /** The card has settings: they show in the strip under the cards while it is chosen. */
   more?: ReactNode;
 }) {
@@ -226,19 +229,22 @@ function VitalRow({
         )}
       </span>
       {control ?? (
-        <span className="border-tk-line focus-within:border-tk-accent flex items-baseline gap-1 border-b">
-          <input
-            inputMode={unit === "mmHg" ? "text" : "decimal"}
-            aria-label={label}
-            value={value ?? ""}
-            placeholder={placeholder ?? "—"}
-            onChange={(e) => onChange?.(e.target.value)}
-            className={cx(
-              "text-body text-tk-ink w-full min-w-0 bg-transparent py-0.5 font-semibold outline-none",
-              NUM,
-            )}
-          />
-          <span className="text-cap text-tk-ink-3 shrink-0">{unit}</span>
+        <span className="flex items-center gap-3">
+          <span className="border-tk-line focus-within:border-tk-accent flex min-w-0 flex-1 items-baseline gap-1 border-b">
+            <input
+              inputMode={unit === "mmHg" ? "text" : "decimal"}
+              aria-label={label}
+              value={value ?? ""}
+              placeholder={placeholder ?? "—"}
+              onChange={(e) => onChange?.(e.target.value)}
+              className={cx(
+                "text-body text-tk-ink w-full min-w-0 bg-transparent py-0.5 font-semibold outline-none",
+                NUM,
+              )}
+            />
+            <span className="text-cap text-tk-ink-3 shrink-0">{unit}</span>
+          </span>
+          {beside}
         </span>
       )}
       <span className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -392,7 +398,7 @@ function GcsPanel({
   );
 }
 
-type Sel = "rr" | "spo2" | "air" | "bp" | "pulse" | "consc" | "temp" | "glucose" | "body";
+type Sel = "rr" | "spo2" | "bp" | "pulse" | "consc" | "temp" | "glucose" | "body";
 
 export function VitalsPanel({
   d,
@@ -570,14 +576,6 @@ export function VitalsPanel({
         </div>
       ),
     },
-    air: {
-      title: "Air or oxygen",
-      body: (
-        <span className="text-cap text-tk-ink-3">
-          Oxygen adds 2 to NEWS2. Triage: {t.oxygen ?? "not recorded"}.
-        </span>
-      ),
-    },
     consc: {
       title: "Consciousness",
       body: (
@@ -655,7 +653,7 @@ export function VitalsPanel({
       </section>
 
       <div>
-        <ul className="m-0 grid list-none gap-2 p-0 @xl:grid-cols-2 @3xl:grid-cols-3 @xl:[&>li:last-child]:col-span-2 @3xl:[&>li:last-child]:col-span-1">
+        <ul className="m-0 grid list-none gap-2 p-0 @xl:grid-cols-2 @3xl:grid-cols-4">
           <VitalRow
             label="Respiratory rate"
             unit="/min"
@@ -682,10 +680,20 @@ export function VitalsPanel({
             label="SpO₂"
             unit="%"
             value={v.spo2}
-            onChange={(spo2) => put({ spo2 })}
+            onChange={(spo2) =>
+              // A reading typed with the switch off is a reading on air.
+              put({ spo2, ...(v.oxygen == null && spo2.trim() ? { oxygen: "air" as const } : {}) })
+            }
+            beside={
+              <Switch
+                label="On oxygen"
+                checked={v.oxygen === "oxygen"}
+                onChange={(on) => put({ oxygen: on ? "oxygen" : "air" })}
+              />
+            }
             {...sp}
             fill={fillOf(sp.points, sp.klass)}
-            triage={tv(t.spo2, "%")}
+            triage={t.spo2 == null ? null : `${t.spo2} %${t.oxygen ? ` on ${t.oxygen}` : ""}`}
             status={
               <RowStatus
                 error={parsed.errors.spo2}
@@ -695,34 +703,16 @@ export function VitalsPanel({
                 points={sp.points}
                 kept={kept("spo2")}
                 extra={
-                  <span className="text-cap opacity-80">{v.scale2 ? "scale 2" : "scale 1"}</span>
+                  <span className="text-cap opacity-80">
+                    {v.scale2 ? "scale 2" : "scale 1"}
+                    {ox ? ` · oxygen +${ox}` : ""}
+                  </span>
                 }
               />
             }
             selected={sel === "spo2"}
             more={detail.spo2.body}
             onSelect={pick("spo2")}
-          />
-          <VitalRow
-            label="Air or oxygen"
-            control={
-              <ChipRow
-                options={[
-                  { id: "air", label: "Air" },
-                  { id: "oxygen", label: "Oxygen" },
-                ]}
-                value={v.oxygen}
-                onPick={(o) => put({ oxygen: o ?? null })}
-              />
-            }
-            points={ox}
-            pointsText={ox == null ? undefined : v.oxygen === "oxygen" ? "+2" : "scores 0"}
-            fill={undefined}
-            triage={triageWord(t.oxygen)}
-            status={v.oxygen ? null : <span className="text-cap opacity-80">NEWS2 needs it</span>}
-            selected={sel === "air"}
-            more={detail.air.body}
-            onSelect={pick("air")}
           />
           <VitalRow
             label="BP"
