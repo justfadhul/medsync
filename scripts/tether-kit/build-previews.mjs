@@ -13,6 +13,7 @@ if (!process.argv[2]) throw new Error("usage: node scripts/tether-kit/build-prev
 const OUT = resolve(process.argv[2]);
 const ROOT = process.cwd();
 // A second argument builds another page: "parts" (every part, live) or "doctor" (a doctor's dashboard).
+// "library" is the library edition: the general parts and the upgrades (docs/tether-kit/CATALOGUE.md).
 const PAGES = {
   parts: { file: "parts", root: "PartsSite", html: "tether-parts.html", title: "Tether Parts" },
   doctor: {
@@ -23,6 +24,12 @@ const PAGES = {
   },
   ward: { file: "ward", root: "WardSite", html: "tether-ward.html", title: "Ward Doctor Desk" },
   clerk: { file: "clerk", root: "ClerkSite", html: "tether-clerk.html", title: "Clerking Desk" },
+  library: {
+    file: "library",
+    root: "LibrarySite",
+    html: "tether-library.html",
+    title: "Tether Library",
+  },
 };
 const PAGE = PAGES[process.argv[3]] ?? {
   file: "site",

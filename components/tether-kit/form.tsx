@@ -3,13 +3,14 @@
 import type {
   InputHTMLAttributes,
   ReactNode,
+  Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
 import { useId } from "react";
 import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon } from "lucide-react";
 
-import { cx, EASE, FOCUS, ICON, NUM, TOUCH } from "./core";
+import { cx, EASE, FOCUS, ICON, NUM, OFF, roveKeys, TOUCH } from "./core";
 
 /** The frame every text control shares: hairline edge, accent edge and ring on focus, a heavy ink edge when invalid. */
 const FRAME = cx(
@@ -70,9 +71,13 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   lead?: ReactNode;
   /** The unit, inside the edge after the value. */
   unit?: string;
+  /** Sits inside the edge, after the value and its unit: a clear or reveal button, a spinner, a keycap. */
+  trail?: ReactNode;
+  /** A ref to the `<input>` itself, to return focus to it. */
+  inputRef?: Ref<HTMLInputElement>;
 }
 
-export function Input({ prefix, lead, unit, className, ...rest }: InputProps) {
+export function Input({ prefix, lead, unit, trail, inputRef, className, ...rest }: InputProps) {
   const numeric = rest.inputMode === "numeric" || rest.inputMode === "decimal";
   return (
     <span className={cx(FRAME, wide(className), className)}>
@@ -80,8 +85,9 @@ export function Input({ prefix, lead, unit, className, ...rest }: InputProps) {
       {prefix ? (
         <span className="border-tk-line text-tk-ink-3 border-r pr-2 pl-2">{prefix}</span>
       ) : null}
-      <input {...rest} className={cx(BARE, numeric && NUM)} />
+      <input {...rest} ref={inputRef} className={cx(BARE, numeric && NUM)} />
       {unit ? <span className="text-cap text-tk-ink-3 pr-2">{unit}</span> : null}
+      {trail ? <span className="flex shrink-0 items-center pr-0.5">{trail}</span> : null}
     </span>
   );
 }
@@ -110,13 +116,26 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 
 export function Checkbox({
   label,
+  note,
+  disabledReason,
   className,
+  onChange,
   ...rest
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: ReactNode }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  label: ReactNode;
+  /** One line under the label: what ticking it means. */
+  note?: string;
+  /** Why it cannot be changed. It stays focusable and the reason is shown under the label (rule S4). */
+  disabledReason?: string;
+}) {
+  const off = !!disabledReason;
+  const sub = disabledReason ?? note;
   return (
     <label
       className={cx(
-        "text-ui text-tk-ink inline-flex min-h-6 cursor-pointer items-center gap-2",
+        "text-ui text-tk-ink inline-flex min-h-6 gap-2",
+        sub ? "items-start" : "items-center",
+        off ? "cursor-not-allowed" : "cursor-pointer",
         TOUCH,
         className,
       )}
@@ -124,9 +143,20 @@ export function Checkbox({
       <input
         type="checkbox"
         {...rest}
-        className={cx("rounded-mark accent-tk-accent size-3.5 shrink-0", FOCUS)}
+        aria-disabled={off || undefined}
+        onChange={off ? () => {} : onChange}
+        onClick={off ? (e) => e.preventDefault() : rest.onClick}
+        className={cx(
+          "rounded-mark accent-tk-accent size-3.5 shrink-0",
+          sub && "mt-0.5",
+          FOCUS,
+          OFF,
+        )}
       />
-      <span>{label}</span>
+      <span className="flex min-w-0 flex-col">
+        <span className={cx(off && "text-tk-ink-3")}>{label}</span>
+        {sub ? <span className="text-cap text-tk-ink-3">{sub}</span> : null}
+      </span>
     </label>
   );
 }
@@ -136,23 +166,29 @@ export function Switch({
   onChange,
   label,
   hideLabel,
+  disabledReason,
 }: {
   checked: boolean;
   onChange: (on: boolean) => void;
   label: string;
   /** The label is read out but not drawn: for a row that already says it. */
   hideLabel?: boolean;
+  /** Why it cannot be turned. It stays focusable; the reason is read out and shown on hover (rule S4). */
+  disabledReason?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      onClick={() => onChange(!checked)}
+      aria-disabled={disabledReason ? true : undefined}
+      title={disabledReason}
+      onClick={() => (disabledReason ? undefined : onChange(!checked))}
       className={cx(
         "rounded-ctl text-ui text-tk-ink inline-flex min-h-6 items-center gap-2",
         TOUCH,
         FOCUS,
+        OFF,
       )}
     >
       <span
@@ -167,6 +203,7 @@ export function Switch({
         <span className={cx("size-2.5 rounded-full", checked ? "bg-tk-surface" : "bg-tk-ink-3")} />
       </span>
       {hideLabel ? <span className="sr-only">{label}</span> : label}
+      {disabledReason ? <span className="sr-only">. {disabledReason}</span> : null}
     </button>
   );
 }
@@ -176,7 +213,10 @@ export interface Option<V extends string = string> {
   label: string;
 }
 
-/** One of two to four views or modes, all visible. The chosen one is a raised thumb (rule S1). */
+/**
+ * One of two to four views or modes, all visible. The chosen one is a raised thumb (rule S1). Tab reaches the
+ * chosen one; the arrow keys move and choose, as in any radio group.
+ */
 export function Segments<V extends string>({
   label,
   options,
@@ -192,14 +232,18 @@ export function Segments<V extends string>({
     <div
       role="radiogroup"
       aria-label={label}
+      onKeyDown={(e) => roveKeys(e, '[role="radio"]')?.click()}
       className="rounded-ctl bg-tk-sunk inline-flex h-7 max-w-full items-center gap-0.5 p-0.5"
     >
-      {options.map((o) => (
+      {options.map((o, i) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={o.value === value}
+          tabIndex={
+            o.value === value || (i === 0 && !options.some((x) => x.value === value)) ? 0 : -1
+          }
           onClick={() => onChange(o.value)}
           className={cx(
             "rounded-mark text-cap h-6 px-2 font-medium",
@@ -221,22 +265,28 @@ export function Segments<V extends string>({
 export function Chip({
   selected,
   onClick,
+  disabledReason,
   children,
 }: {
   selected: boolean;
   onClick?: () => void;
+  /** Why it cannot be chosen. It stays focusable; the reason is read out and shown on hover (rule S4). */
+  disabledReason?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
-      onClick={onClick}
+      aria-disabled={disabledReason ? true : undefined}
+      title={disabledReason}
+      onClick={disabledReason ? undefined : onClick}
       className={cx(
         "rounded-ctl text-cap inline-flex h-6 items-center gap-1 border px-2 font-medium",
         TOUCH,
         FOCUS,
         EASE,
+        OFF,
         selected
           ? "border-tk-accent-line bg-tk-accent-tint text-tk-accent"
           : "border-tk-line-strong bg-tk-surface text-tk-ink-2 hover:bg-tk-hover",
@@ -244,6 +294,7 @@ export function Chip({
     >
       {selected ? <CheckIcon {...ICON} className="size-3" /> : null}
       {children}
+      {disabledReason ? <span className="sr-only">. {disabledReason}</span> : null}
     </button>
   );
 }

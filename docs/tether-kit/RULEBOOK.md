@@ -7,6 +7,16 @@ Status: prototype. The look is settled by the owner (8 Dec 2026): compact, in th
 Jacaranda ink and lilac. Clinical wording, thresholds and colours on clinical values stay with the Clinical Safety
 Officer (CSO).
 
+The parts themselves, by tier and with their use in each workspace, are in `CATALOGUE.md`. Sections 17 to 21
+(which part when, the states every part has, naming, do and don't, taking ideas from references) were added with
+the library edition on 9 Dec 2026.
+
+**Where this sits.** `DESIGN-medsync.md` and `AGENTS.md` govern the product; this rulebook governs
+`components/tether-kit` and keeps their non-negotiables: health colours for the patient only and never alone, a
+place hue never on an action, no gradients between hues, no accent bars, no decorative motion, centred dialogs and
+no side sheets, tokens and no raw hex. Where the kit differs (its Jacaranda `tk-*` tokens, its lilac action
+colour, its seven type steps), the kit's tokens apply inside the kit and nowhere else.
+
 A rule has an id. Rules marked **tested** are enforced by `tests/design/tether-kit.test.ts`; a part that breaks
 one fails the build.
 
@@ -96,8 +106,9 @@ put **a lot of true information in a small space without it turning to noise**. 
   the main action" or "this is happening now", not "you chose this".
 - **S2 · One focus ring.** 2 px accent, 1 px off the edge, on keyboard focus only.
 - **S3 · Hover is a tint.** Rows and quiet controls take the `hover` fill. Nothing moves or grows.
-- **S4 · A disabled control says why.** Use `disabledReason`: the control stays focusable, looks inert, and the
-  reason is read out and shown on hover. Never a dead grey button with no explanation.
+- **S4 · A disabled control says why. (tested)** Use `disabledReason`: the control stays focusable, looks inert
+  (`OFF` in `core.ts`), and the reason is read out and shown on hover or under the label. Never a dead grey
+  control with no explanation, and never the bare `disabled` attribute on a new part.
 - **S5 · Busy holds its width.** A busy button swaps its icon for a spinner and ignores presses. For waits over a
   second, say what is happening in words.
 
@@ -190,8 +201,9 @@ put **a lot of true information in a small space without it turning to noise**. 
 
 ## 13. Accessibility
 
-- **X1 · Keyboard first.** Every action is reachable by Tab and operated by Enter or Space; dialogs trap focus and
-  close on Esc.
+- **X1 · Keyboard first. (tested)** Every action is reachable by Tab and operated by Enter or Space; dialogs trap
+  focus and close on Esc. A group of like things (segments, tabs, a menu, a tree, a calendar, accordion titles)
+  is one tab stop, and the arrow keys, Home and End move inside it (`roveKeys` in `core.ts`).
 - **X2 · Real elements.** Buttons are `button`, tables are `table` with `th scope`, a dialog is `dialog`.
 - **X3 · Icons are decoration** unless they stand alone; then `IconButton` requires a label.
 - **X4 · Graphs have words.** A sparkline, meter or bar carries a label that is read in its place.
@@ -205,14 +217,19 @@ put **a lot of true information in a small space without it turning to noise**. 
 3. Take data and words as props. No fetching, no engine calls, no clinical strings inside the part.
 4. Use only the tokens: the seven type steps, four corners, `tk-*` colours. Health colours come from `health.ts`.
 5. Give every missing value its own state and words.
-6. Add it to `index.ts`, show it on the kit page with product fixtures, and add a test for anything it promises.
+6. Add it to `index.ts`, show it on a preview page with product fixtures or labelled samples, add a test for
+   anything it promises, and add its row to `CATALOGUE.md` with its use in each workspace.
 7. Run `npm run typecheck && npm run lint && npx vitest run tests/design/tether-kit.test.ts`.
 
 ## 15. Where things are
 
 - `components/tether-kit/kit.css`: tokens and the Tailwind theme.
 - `components/tether-kit/health.ts`: the health and triage colours.
-- `components/tether-kit/*.tsx`: the parts.
+- `components/tether-kit/*.tsx`: the parts. `layout.tsx` holds the layout primitives; `library.tsx` the general
+  parts added with the library edition.
+- `docs/tether-kit/CATALOGUE.md`: every part, its status, file, use cases and what inspired it.
+- `scripts/tether-kit/library.tsx`: the library edition's page (`build-previews.mjs <out> library`);
+  `parts.tsx`: every older part (`... <out> parts`).
 - `scripts/tether-kit/site.tsx` and `show-data.ts`: the kit page and its sample data, over product fixtures.
 - `node scripts/tether-kit/build-previews.mjs <out>`: builds the page.
 
@@ -222,3 +239,100 @@ attio.com, measured on 8 Dec 2026: 14 px and 12 px Inter for almost all interfac
 hairline borders in place of shadows, near-black ink on white, one blue accent, small tinted tags, record cards
 as icon-and-value rows, and tables with 36 px rows. The kit takes the compactness, the hairlines, the record-row
 pattern and the quiet page. It leaves the marketing scale, the blue, and colour used for decoration.
+
+## 17. Which part when
+
+Pick by the question the reader is asking, not by how the part looks.
+
+| The need                                        | Use                                        | Not                                      |
+| ----------------------------------------------- | ------------------------------------------ | ---------------------------------------- |
+| Compare rows down a column                      | `DataTable`                                | `ListRow`s with values lined up by hand  |
+| Open one of a list of things                    | `RowList` and `ListRow`                    | A table with one column                  |
+| One record's fields                             | `Props` or `KeyValueGrid`                  | A two-column table                       |
+| Two to four views of the same thing             | `Segments`                                 | `Tabs` (those are for different content) |
+| Different content under one heading             | `Tabs`                                     | `Segments`                               |
+| One section that folds                          | `Disclosure`                               | `Accordion` with one item                |
+| Several sections, read one at a time            | `Accordion`                                | A page of `Disclosure`s all closed       |
+| Places inside places                            | `TreeNav`                                  | Nested `SideNav` groups                  |
+| The workspace's main pages                      | `SideNav`                                  | `TreeNav`                                |
+| A day where the weekday matters (book, roster)  | `DatePicker` or `Calendar`                 | `DateField`                              |
+| A date the person knows (birth, last period)    | `DateField` or `DateOfBirthField`          | A calendar to page through               |
+| Find something                                  | `SearchField` (a patient: `PatientSearch`) | An `Input` with a magnifier drawn on     |
+| A message that still holds (offline, read-only) | `Banner` with no dismiss                   | A toast                                  |
+| Something just happened                         | A toast                                    | A `Banner`                               |
+| A consequence that must be answered             | `ConfirmDialog`                            | A toast with a button                    |
+| Detail on one record without leaving the page   | `Dialog`, or a `Rail` beside the work      | A side sheet or drawer (rule L4)         |
+| Step through records one by one                 | `RecordPager`                              | `Pager` (that is for pages of a table)   |
+| A work state                                    | `Tag`                                      | `StatusTag`, or any red, amber or green  |
+| The patient's state                             | `StatusTag`, `ScoreChip`, `TriageTag`      | `Tag` or `Label`                         |
+| A number beside a heading or tab                | `Count`                                    | A tag                                    |
+| Gaps and columns                                | `Stack`, `Row`, `Grid`                     | One-off margins                          |
+| Waiting                                         | `Skeleton` in the shape of what is coming  | A spinner alone in an empty card         |
+
+## 18. The states every part has
+
+A part is not finished until each of these is drawn, or the part's comment says why it cannot occur.
+
+| State          | What it must do                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Rest           | Ink on the surface; the value is the darkest thing (principle 3).                                                  |
+| Hover          | The `hover` tint, 150 ms. Nothing moves or grows (rule S3).                                                        |
+| Focus          | `FOCUS`: the one ring, on keyboard focus only (rule S2). A group has one tab stop (rule X1).                       |
+| Pressed/chosen | One of the two selected looks (rule S1), and `aria-pressed`, `aria-selected`, `aria-checked` or `aria-current`.    |
+| Off            | `disabledReason`: focusable, `aria-disabled`, the `OFF` look, the reason read out and shown (rule S4).             |
+| Busy           | A spinner in the icon's place, same width, presses ignored, `aria-busy`; words for a wait over a second (rule S5). |
+| Loading        | A `Skeleton` in the part's own shape, with a name ("Loading the queue").                                           |
+| Empty          | `EmptyState`: what is missing in plain words, and the one next step.                                               |
+| Missing value  | Its own words. Never a blank, a zero or a dash (rule N1).                                                          |
+| Error          | One sentence on what to do, an icon, in ink; the field takes the heavy ink edge (rule A2).                         |
+| Narrow         | No sideways scroll at 320 px; a touch target of 40 px (rules L3, D3).                                              |
+| Dark           | Tokens only, so it follows the theme; check it once in dark.                                                       |
+| Reduced motion | Every transition and the spinner stand still (rule M3).                                                            |
+
+## 19. Naming
+
+- **G1 · A part is named for what it is, in one or two words.** `ListRow`, `DatePicker`. Not for where it is used
+  (`DoctorCard`) or how it looks (`BlueBox`).
+- **G2 · Props are named for meaning.** `state`, `tone`, `selected`, `busy`. Never a colour (`color="red"`).
+- **G3 · The same prop means the same thing everywhere.** `label` is the accessible name. `disabledReason` is why
+  a control is off. `busy` is a wait. `onGo` goes somewhere; `onChange` changes a value; `onToggle` opens or closes.
+  `words` holds the part's own short strings, so a screen can pass another language. `lead` and `trail` are the
+  slots before and after. `note` is one line under a title; `hint` is one line under a field's label.
+- **G4 · Sizes are `s`, `m`, `l`.** `m` is the default and is never written.
+- **G5 · Files are by tier, not by screen.** A general part goes in the tier file it belongs to (section 15). A
+  part only one screen needs stays in that screen's folder until a second screen asks for it.
+- **G6 · Tokens are `tk-` plus the job.** `tk-ink-2`, `tk-accent-tint`, `tk-sunk`. A new token is named for its
+  job, has light and dark values, and is added to `kit.css` only.
+
+## 20. Do and don't
+
+| Do                                                                        | Don't                                                         |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Use red, amber and green for the patient's state, with an icon and a word | Use them for errors, success, deltas, "active" or delete      |
+| Mark an error in ink with an icon and a sentence                          | Turn the field red, or the valid field green                  |
+| Use the accent for what is chosen, focused, or a link                     | Use a place hue on a button, link, focus ring or count        |
+| Keep one filled button per region                                         | Fill two buttons, or fill a tag                               |
+| Separate with a hairline or a sunk tint                                   | Add a coloured bar down an edge, a gradient or a glow         |
+| Open detail in a centred `Dialog` or beside the work in a `Rail`          | Slide a sheet or drawer in from an edge                       |
+| Change colour in 150 ms; unfold in place in 250 ms                        | Slide, scale, bounce, pulse for attention, or animate on load |
+| Use the durations 100, 150, 250 or 400 ms on `ease-tk`                    | Invent a duration or a spring                                 |
+| Say why a control is off                                                  | Leave a dead grey control                                     |
+| Let text wrap                                                             | Truncate a name, a medicine, an allergy or a reason           |
+| Pass clinical words, units and tones in as props                          | Write a clinical word, a dose or a range inside a part        |
+| Label every example "sample" and use no real names                        | Invent a patient, a reading or a reference range              |
+| Use `Stack`, `Row`, `Grid` and the 4 px steps                             | Use arbitrary margins, sizes, radii or hex colours            |
+| Upgrade a part in place, adding props                                     | Copy a part to change it, or rename a prop others use         |
+
+## 21. Taking ideas from references
+
+Reference boards and other products are a source of patterns, never of rules.
+
+- **R1 · Take the job, not the paint.** Note what the pattern lets the reader do (step through records, fold a
+  section, find a place in a tree). Build that with the kit's tokens.
+- **R2 · The rules win.** A reference's gradient becomes ink; its red and green deltas become an arrow, a number
+  and a word; its side sheet becomes a centred dialog or a rail; its bounce becomes a 150 ms colour change; its
+  left bar on the active row becomes the accent tint.
+- **R3 · Write down what was left out.** The catalogue records, for each reference, what was taken and what was
+  not, with the rule that decided it.
+- **R4 · A reference is not a reason to build.** A part is built when a screen needs it (section 14, step 1);
+  until then it is listed as proposed.

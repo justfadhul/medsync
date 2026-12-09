@@ -6,22 +6,36 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
+  Accordion,
   ageFromDob,
   AllergyList,
+  Breadcrumb,
   Button,
+  Calendar,
   CheckList,
+  Composer,
+  Count,
   DataTable,
   diffWords,
+  Divider,
   FluidBalance,
   groupPhone,
+  IconButton,
+  ListRow,
   MedicineLine,
+  monthGrid,
   ObsGrid,
   PatientBar,
   ProgressRing,
+  RecordPager,
   ScheduleGrid,
   ScoreChip,
+  Segments,
+  Skeleton,
   StatusTag,
+  Switch,
   Tag,
+  TreeNav,
   VitalRows,
 } from "@/components/tether-kit";
 
@@ -294,5 +308,189 @@ describe("what the parts promise", () => {
     );
     expect(out).toContain("Sample visit · 9:00 to 9:30 · Booked");
     expect(out).toContain("Did not attend");
+  });
+});
+
+/** The library edition (docs/tether-kit/CATALOGUE.md): the general parts and the upgrades to the existing ones. */
+describe("the library edition", () => {
+  it("S4: an icon button, a switch and a list row that are off stay focusable and say why", () => {
+    const btn = html(
+      createElement(IconButton, { label: "Refresh", disabledReason: "You are offline" }, "x"),
+    );
+    expect(btn).toContain('aria-disabled="true"');
+    expect(btn).not.toMatch(/\sdisabled(=|\s|>)/);
+    expect(btn).toContain('aria-label="Refresh. You are offline"');
+    const sw = html(
+      createElement(Switch, {
+        label: "Locked",
+        checked: false,
+        onChange: () => {},
+        disabledReason: "Set by your hospital",
+      }),
+    );
+    expect(sw).toContain('aria-disabled="true"');
+    expect(sw).toContain("Set by your hospital");
+    const row = html(
+      createElement(ListRow, { title: "Report", onGo: () => {}, disabledReason: "Being prepared" }),
+    );
+    expect(row).toContain('aria-disabled="true"');
+    expect(row).toContain("Being prepared");
+  });
+  it("X1: a radio group and a tree have one tab stop; the arrow keys do the rest", () => {
+    const seg = html(
+      createElement(Segments, {
+        label: "Range",
+        value: "week",
+        onChange: () => {},
+        options: [
+          { value: "day", label: "Day" },
+          { value: "week", label: "Week" },
+        ],
+      }),
+    );
+    expect(seg.match(/tabindex="0"/g)).toHaveLength(1);
+    const tree = html(
+      createElement(TreeNav, {
+        label: "Places",
+        current: "w1",
+        onGo: () => {},
+        defaultExpanded: ["a"],
+        nodes: [{ id: "a", label: "Block", children: [{ id: "w1", label: "Ward", count: 128 }] }],
+      }),
+    );
+    expect(tree).toContain('role="tree"');
+    expect(tree.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(tree).toContain('aria-level="2"');
+    expect(tree).toContain('aria-current="page"');
+    expect(tree).toContain('aria-expanded="true"');
+    // T4: a capped count shows 99+ and still reads the real number.
+    expect(tree).toContain("99+");
+    expect(tree).toContain('<span class="sr-only">128</span>');
+    expect(src["core.ts"]).toContain("export function roveKeys");
+  });
+  it("a month starts on Monday, names every day, and a day that cannot be chosen says why", () => {
+    const dec = monthGrid(2026, 11);
+    expect(dec[0]).toEqual([
+      null,
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+    ]);
+    expect(dec.every((w) => w.length === 7)).toBe(true);
+    expect(dec.flat().filter(Boolean)).toHaveLength(31);
+    expect(monthGrid(2027, 1).flat().filter(Boolean)).toHaveLength(28);
+    const out = html(
+      createElement(Calendar, {
+        label: "Day",
+        value: "2026-12-11",
+        onChange: () => {},
+        today: "2026-12-09",
+        min: "2026-12-03",
+        unavailable: (iso: string) => (iso === "2026-12-25" ? "Closed" : undefined),
+      }),
+    );
+    expect(out).toContain('role="grid"');
+    expect(out).toContain("December 2026");
+    expect(out).toContain('aria-label="Friday 11 December 2026"');
+    expect(out).toContain('aria-current="date"');
+    expect(out).toContain("Wednesday 9 December 2026 (today)");
+    expect(out).toContain("Friday 25 December 2026 . Closed");
+    expect(out).toContain("Outside the dates allowed");
+    expect(out.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(out.match(/tabindex="0"/g)).toHaveLength(1);
+  });
+  it("an accordion names what each title opens, and a breadcrumb's last crumb is the page, not a link", () => {
+    const acc = html(
+      createElement(Accordion, {
+        label: "Settings",
+        defaultOpen: ["a"],
+        items: [
+          { id: "a", title: "First", body: "Body A" },
+          { id: "b", title: "Second", body: "Body B", disabledReason: "Do the first" },
+        ],
+      }),
+    );
+    expect(acc).toContain('aria-expanded="true"');
+    expect(acc).toContain('aria-expanded="false"');
+    expect(acc).toContain("Body A");
+    expect(acc).not.toContain("Body B");
+    expect(acc).toContain("Do the first");
+    expect(acc).toContain('role="region"');
+    const crumbs = html(
+      createElement(Breadcrumb, {
+        items: [{ label: "Hospital", href: "/h" }, { label: "Wards", onGo: () => {} }, "Ward 1"],
+      }),
+    );
+    expect(crumbs).toContain('<a href="/h"');
+    expect(crumbs).toMatch(/aria-current="page"[^>]*>(<svg.*?<\/svg>)?<span[^>]*>Ward 1/);
+    expect(html(createElement(Breadcrumb, { items: ["A", "B"] }))).not.toMatch(/<a |<button/);
+  });
+  it("S5, N1: a composer never sends nothing, a pager says why it stops, and loading has a shape and a name", () => {
+    const empty = html(
+      createElement(Composer, {
+        label: "Message",
+        value: " ",
+        onChange: () => {},
+        onSend: () => {},
+      }),
+    );
+    expect(empty).toContain('aria-disabled="true"');
+    expect(empty).toContain("Write something to send");
+    const busy = html(
+      createElement(Composer, {
+        label: "Message",
+        value: "Hello",
+        onChange: () => {},
+        onSend: () => {},
+        busy: true,
+        status: "Sending",
+      }),
+    );
+    expect(busy).toContain('aria-busy="true"');
+    expect(busy).toContain('role="status"');
+    const pager = html(
+      createElement(RecordPager, {
+        index: 1,
+        total: 3,
+        onGo: () => {},
+        words: {
+          prev: "Previous",
+          next: "Next",
+          of: (i: number, t: number) => `${i} of ${t}`,
+          first: "This is the first",
+          last: "This is the last",
+        },
+      }),
+    );
+    expect(pager).toContain("1 of 3");
+    expect(pager).toContain('aria-label="Previous. This is the first"');
+    expect(pager.match(/aria-disabled="true"/g)).toHaveLength(1);
+    const table = html(
+      createElement(DataTable<{ id: string }>, {
+        label: "Queue",
+        loading: "Loading the queue",
+        rows: [],
+        rowKey: (r) => r.id,
+        columns: [{ key: "id", head: "Name", cell: (r) => r.id }],
+      }),
+    );
+    expect(table).toContain('role="status"');
+    expect(table).toContain('aria-label="Loading the queue"');
+    expect(html(createElement(Skeleton, { shape: "card" }))).toContain(
+      "motion-reduce:animate-none",
+    );
+  });
+  it("E4, T4: a divider is a hairline with a name, and a count can say what it counts", () => {
+    const d = html(createElement(Divider, { label: "Earlier today" }));
+    expect(d).toContain('role="separator"');
+    expect(d).toContain("Earlier today");
+    expect(src["layout.tsx"]).not.toMatch(/border-l-|gradient/);
+    expect(src["library.tsx"]).not.toMatch(/border-l-|gradient|translate|scale-/);
+    expect(
+      html(createElement(Count, { label: "waiting" } as ComponentProps<typeof Count>, 7)),
+    ).toContain("waiting");
   });
 });

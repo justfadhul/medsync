@@ -18,3 +18,5 @@ export * from "./ops";
 export * from "./dense";
 export * from "./schedule";
 export * from "./glance";
+export * from "./layout";
+export * from "./library";

@@ -3,7 +3,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { LoaderCircleIcon } from "lucide-react";
 
-import { cx, EASE, FOCUS, ICON, TOUCH } from "./core";
+import { cx, EASE, FOCUS, ICON, OFF, TOUCH } from "./core";
 import { EMERGENCY_FILL } from "./health";
 
 /**
@@ -34,6 +34,7 @@ export function buttonClass(tone: ButtonTone = "secondary", size: ButtonSize = "
     TOUCH,
     FOCUS,
     EASE,
+    OFF,
     off && "cursor-not-allowed opacity-50 hover:opacity-50",
   );
 }
@@ -48,6 +49,10 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   disabledReason?: string;
   /** A keyboard shortcut, shown as a keycap after the label. */
   kbd?: string;
+  /** An icon after the words: a chevron for "opens a list", an arrow for "goes somewhere". */
+  trail?: ReactNode;
+  /** Fills its column: the one action at the foot of a narrow card or a phone-width form. */
+  block?: boolean;
 }
 
 export function Button({
@@ -57,6 +62,8 @@ export function Button({
   busy,
   disabledReason,
   kbd,
+  trail,
+  block,
   children,
   onClick,
   className,
@@ -71,7 +78,7 @@ export function Button({
       aria-busy={busy || undefined}
       title={disabledReason ?? rest.title}
       onClick={off ? (e) => e.preventDefault() : onClick}
-      className={cx(buttonClass(tone, size, off), className)}
+      className={cx(buttonClass(tone, size, off), block && "w-full", className)}
     >
       {busy ? (
         <LoaderCircleIcon {...ICON} className="size-3.5 animate-spin motion-reduce:animate-none" />
@@ -79,6 +86,7 @@ export function Button({
         icon
       )}
       <span>{children}</span>
+      {trail}
       {kbd ? <Kbd>{kbd}</Kbd> : null}
       {disabledReason ? <span className="sr-only">. {disabledReason}</span> : null}
     </button>
@@ -90,6 +98,10 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
   label: string;
   size?: ButtonSize;
   tone?: "ghost" | "secondary";
+  /** Shows a spinner in the icon's place and ignores presses. */
+  busy?: boolean;
+  /** Why it cannot act. It stays focusable; the reason joins the name and the hover title (rule S4). */
+  disabledReason?: string;
 }
 
 /** An icon alone. `ghost` for actions inside a row or header; `secondary` when it stands on its own. */
@@ -97,16 +109,24 @@ export function IconButton({
   label,
   size = "m",
   tone = "ghost",
+  busy,
+  disabledReason,
   className,
   children,
+  onClick,
   ...rest
 }: IconButtonProps) {
+  const off = !!disabledReason || !!busy;
+  const name = disabledReason ? `${label}. ${disabledReason}` : label;
   return (
     <button
       type="button"
       {...rest}
-      aria-label={label}
-      title={label}
+      aria-label={name}
+      title={name}
+      aria-disabled={off || undefined}
+      aria-busy={busy || undefined}
+      onClick={off ? (e) => e.preventDefault() : onClick}
       className={cx(
         "rounded-ctl inline-flex shrink-0 items-center justify-center",
         size === "s" ? "size-6" : size === "m" ? "size-7" : "size-8",
@@ -114,10 +134,16 @@ export function IconButton({
         TONE[tone],
         FOCUS,
         EASE,
+        OFF,
+        "disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
     >
-      {children}
+      {busy ? (
+        <LoaderCircleIcon {...ICON} className="size-3.5 animate-spin motion-reduce:animate-none" />
+      ) : (
+        children
+      )}
     </button>
   );
 }

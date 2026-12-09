@@ -160,10 +160,29 @@ export function TriageTag({ level, children }: { level: TriageLevel | null; chil
 }
 
 /** A count beside a label: tabs, headers, filters. Never a status. */
-export function Count({ children }: { children: ReactNode }) {
+export function Count({
+  children,
+  max,
+  label,
+}: {
+  children: ReactNode;
+  /** A number above this is drawn as "99+", so a count never widens its row. The full number is still read out. */
+  max?: number;
+  /** What is being counted, read out after the number: "unread", "waiting". */
+  label?: string;
+}) {
+  const over = typeof children === "number" && max != null && children > max;
   return (
     <span className={cx("rounded-mark bg-tk-sunk text-micro text-tk-ink-2 px-1 font-medium", NUM)}>
-      {children}
+      {over ? (
+        <>
+          <span aria-hidden>{max}+</span>
+          <span className="sr-only">{children}</span>
+        </>
+      ) : (
+        children
+      )}
+      {label ? <span className="sr-only"> {label}</span> : null}
     </span>
   );
 }

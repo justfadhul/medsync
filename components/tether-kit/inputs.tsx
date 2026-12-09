@@ -2,7 +2,7 @@
 
 import type { Option } from "./form";
 import type { ReactNode } from "react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   BoldIcon,
   CheckIcon,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import { Button, IconButton } from "./button";
-import { cx, EASE, FOCUS, ICON, NUM, TOUCH } from "./core";
+import { cx, EASE, FOCUS, ICON, NUM, roveKeys, TOUCH } from "./core";
 import { Popover } from "./feedback";
 import { Input } from "./form";
 
@@ -278,6 +278,33 @@ export interface MenuItem {
   disabledReason?: string;
 }
 /** Actions behind a "more" button on a row or header. Verbs only; what is unavailable says why. */
+/** The open list: focus lands on the first action, and the arrow keys, Home and End move among them. */
+function MenuList({
+  label,
+  focusFirst,
+  children,
+}: {
+  label: string;
+  focusFirst: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (focusFirst) ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [focusFirst]);
+  return (
+    <ul
+      ref={ref}
+      role="menu"
+      aria-label={label}
+      onKeyDown={(e) => roveKeys(e, '[role="menuitem"]', "y")}
+      className="m-0 flex list-none flex-col p-0"
+    >
+      {children}
+    </ul>
+  );
+}
+
 export function Menu({
   label,
   items,
@@ -301,7 +328,7 @@ export function Menu({
       )}
     >
       {(close) => (
-        <ul role="menu" aria-label={label} className="m-0 flex list-none flex-col p-0">
+        <MenuList label={label} focusFirst={!defaultOpen}>
           {items.map((it) => (
             <li key={it.id} role="none">
               <button
@@ -333,7 +360,7 @@ export function Menu({
               </button>
             </li>
           ))}
-        </ul>
+        </MenuList>
       )}
     </Popover>
   );

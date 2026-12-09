@@ -312,20 +312,49 @@ export function PageHeader({
   );
 }
 
-export function Breadcrumb({ items }: { items: readonly string[] }) {
+/** A crumb is its words, or its words and where they lead. The last crumb is the page and is never a link. */
+export type Crumb = string | { label: string; href?: string; onGo?: () => void };
+
+/** Where this page sits. Crumbs with `href` or `onGo` are links back up; plain strings are words only. */
+export function Breadcrumb({
+  items,
+  label = "Breadcrumb",
+}: {
+  items: readonly Crumb[];
+  label?: string;
+}) {
+  const link = cx(
+    "rounded-mark text-tk-ink-3 hover:text-tk-ink underline-offset-2 hover:underline",
+    FOCUS,
+    EASE,
+  );
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={label}>
       <ol className="text-cap text-tk-ink-3 m-0 flex list-none flex-wrap items-center gap-1 p-0">
-        {items.map((it, i) => (
-          <li
-            key={it}
-            className="inline-flex items-center gap-1"
-            aria-current={i === items.length - 1 ? "page" : undefined}
-          >
-            {i ? <ChevronRightIcon {...ICON} className="size-3" /> : null}
-            <span className={cx(i === items.length - 1 && "text-tk-ink-2")}>{it}</span>
-          </li>
-        ))}
+        {items.map((it, i) => {
+          const c = typeof it === "string" ? { label: it } : it;
+          const last = i === items.length - 1;
+          return (
+            <li
+              key={`${i}-${c.label}`}
+              className="inline-flex items-center gap-1"
+              aria-current={last ? "page" : undefined}
+            >
+              {i ? <ChevronRightIcon {...ICON} className="size-3" /> : null}
+              {last || (!c.href && !c.onGo) ? (
+                <span className={cx(last && "text-tk-ink-2")}>{c.label}</span>
+              ) : c.href ? (
+                <a href={c.href} onClick={c.onGo} className={link}>
+                  {c.label}
+                </a>
+              ) : (
+                <button type="button" onClick={c.onGo} className={link}>
+                  {c.label}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );

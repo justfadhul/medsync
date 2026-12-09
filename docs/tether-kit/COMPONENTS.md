@@ -1,5 +1,8 @@
 # Tether Kit: components to make
 
+> The catalogue of every part, by tier, with use cases per workspace, is now `CATALOGUE.md` (library edition,
+> 9 Dec 2026). This file stays as the earlier build list and the wave plan for the clinical systems.
+
 The list of parts for the staff kit, classified, with what is built and the order to build the rest. Rules for
 every part: `RULEBOOK.md`. Staff screens only.
 

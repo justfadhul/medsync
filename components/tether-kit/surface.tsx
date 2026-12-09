@@ -2,11 +2,11 @@
 
 import type { Hue } from "./tag";
 import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon, XIcon } from "lucide-react";
 
 import { IconButton } from "./button";
-import { cx, EASE, FOCUS, ICON, LABEL, NUM } from "./core";
+import { cx, EASE, FOCUS, ICON, LABEL, NUM, roveKeys } from "./core";
 import { Count, HUE_FILL } from "./tag";
 
 /** A surface: white, a hairline edge, no shadow. Shadows are for things that float (rule E1). */
@@ -102,14 +102,16 @@ export function Tabs<V extends string>({
     <div
       role="tablist"
       aria-label={label}
+      onKeyDown={(e) => roveKeys(e, '[role="tab"]', "x")?.click()}
       className="border-tk-line flex gap-3 overflow-x-auto border-b px-3"
     >
-      {tabs.map((t) => (
+      {tabs.map((t, i) => (
         <button
           key={t.value}
           type="button"
           role="tab"
           aria-selected={t.value === value}
+          tabIndex={t.value === value || (i === 0 && !tabs.some((x) => x.value === value)) ? 0 : -1}
           onClick={() => onChange(t.value)}
           className={cx(
             "text-ui -mb-px inline-flex h-8 shrink-0 items-center gap-1.5 border-b-2 font-medium",
@@ -175,13 +177,24 @@ export function EmptyState({
   title,
   body,
   action,
+  icon,
 }: {
   title: string;
   body?: string;
   action?: ReactNode;
+  /** A plain icon for the kind of thing that is missing, in a sunk tile. Decoration: the title carries the meaning. */
+  icon?: ReactNode;
 }) {
   return (
     <div className="rounded-card border-tk-line-strong flex flex-col items-start gap-1 border border-dashed p-3">
+      {icon ? (
+        <span
+          aria-hidden
+          className="rounded-ctl bg-tk-sunk text-tk-ink-3 mb-1 inline-flex size-7 items-center justify-center"
+        >
+          {icon}
+        </span>
+      ) : null}
       <p className="text-ui text-tk-ink m-0 font-medium">{title}</p>
       {body ? <p className="text-cap text-tk-ink-3 m-0">{body}</p> : null}
       {action ? <div className="pt-1">{action}</div> : null}
@@ -261,6 +274,8 @@ export interface DialogProps {
   inline?: boolean;
   /** Closes only by its actions: no close button, and Esc does nothing. For a consequence that must be answered. */
   strict?: boolean;
+  /** The close button's name, for a screen in another language. */
+  closeLabel?: string;
 }
 
 /** A centred landscape dialog on the native `<dialog>`: focus is trapped and Esc closes it. Nothing slides from an edge. */
@@ -274,8 +289,10 @@ export function Dialog({
   children,
   inline,
   strict,
+  closeLabel = "Close",
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d || inline) return;
@@ -286,11 +303,17 @@ export function Dialog({
     <div className="flex max-h-[85dvh] flex-col">
       <header className="border-tk-line flex items-start gap-3 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-title text-tk-ink m-0 font-semibold">{title}</h2>
-          {description ? <p className="text-ui text-tk-ink-3 m-0">{description}</p> : null}
+          <h2 id={titleId} className="text-title text-tk-ink m-0 font-semibold">
+            {title}
+          </h2>
+          {description ? (
+            <p id={`${titleId}-d`} className="text-ui text-tk-ink-3 m-0">
+              {description}
+            </p>
+          ) : null}
         </div>
         {strict ? null : (
-          <IconButton label="Close" onClick={onClose}>
+          <IconButton label={closeLabel} onClick={onClose}>
             <XIcon {...ICON} className="size-3.5" />
           </IconButton>
         )}
@@ -316,6 +339,8 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
+      aria-describedby={description ? `${titleId}-d` : undefined}
       onClose={onClose}
       onCancel={strict ? (e) => e.preventDefault() : undefined}
       className={cx(shell, "backdrop:bg-tk-scrim m-auto overflow-hidden")}

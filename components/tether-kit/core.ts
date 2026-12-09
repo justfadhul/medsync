@@ -35,3 +35,39 @@ export const UNFOLD =
 /** A part arriving inside an unfolding card; delay it by 40 ms per part with `arrive(i)`. */
 export const ARRIVE = "animate-tk-in motion-reduce:animate-none";
 export const arrive = (i: number) => ({ animationDelay: `${i * 40}ms` });
+
+/**
+ * A control that cannot act: inert to look at, and the cursor says so. It is off by `aria-disabled`, never the
+ * `disabled` attribute, so it stays focusable and can say why (rule S4).
+ */
+export const OFF = "aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+
+/**
+ * Arrow keys inside a group (rule X1): moves focus among the parts matching `selector` inside the element that
+ * hears the key, wrapping at the ends; Home and End jump. Returns the part that took focus, so a radio group can
+ * also choose it. `axis` limits the keys to a row ("x") or a column ("y").
+ */
+export function roveKeys(
+  e: { key: string; currentTarget: HTMLElement; preventDefault: () => void },
+  selector: string,
+  axis: "x" | "y" | "both" = "both",
+): HTMLElement | null {
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(selector));
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  if (at < 0 || !items.length) return null;
+  const back = (axis !== "y" && e.key === "ArrowLeft") || (axis !== "x" && e.key === "ArrowUp");
+  const on = (axis !== "y" && e.key === "ArrowRight") || (axis !== "x" && e.key === "ArrowDown");
+  const to = on
+    ? (at + 1) % items.length
+    : back
+      ? (at - 1 + items.length) % items.length
+      : e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? items.length - 1
+          : -1;
+  if (to < 0) return null;
+  e.preventDefault();
+  items[to]!.focus();
+  return items[to]!;
+}

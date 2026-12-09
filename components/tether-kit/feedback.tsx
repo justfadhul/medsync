@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "./button";
-import { cx, ICON } from "./core";
+import { cx, FOCUS, ICON } from "./core";
 import { Dialog } from "./surface";
 
 /** A hint on hover and focus. Never the only place a fact lives (rule X3): it repeats or explains, it does not inform. */
@@ -134,10 +134,12 @@ export function ToastRegion({
   items,
   onDismiss,
   inline,
+  dismissLabel = "Dismiss",
 }: {
   items: readonly Toast[];
   onDismiss: (id: number) => void;
   inline?: boolean;
+  dismissLabel?: string;
 }) {
   return (
     <div
@@ -157,9 +159,9 @@ export function ToastRegion({
           {t.text}
           <button
             type="button"
-            aria-label="Dismiss"
+            aria-label={dismissLabel}
             onClick={() => onDismiss(t.id)}
-            className="rounded-mark inline-flex size-6 items-center justify-center opacity-70 hover:opacity-100"
+            className="rounded-mark inline-flex size-6 items-center justify-center opacity-70 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-current"
           >
             <XIcon {...ICON} className="size-3" />
           </button>
@@ -175,11 +177,19 @@ export function Banner({
   title,
   children,
   action,
+  icon,
+  onDismiss,
+  dismissLabel = "Dismiss",
 }: {
   tone?: "plain" | "accent";
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** Replaces the information mark: a cloud for offline, a lock for read-only. Decoration; the title says it. */
+  icon?: ReactNode;
+  /** Gives the banner a close button. Leave it off for a state that still holds (offline, read-only). */
+  onDismiss?: () => void;
+  dismissLabel?: string;
 }) {
   return (
     <div
@@ -189,15 +199,34 @@ export function Banner({
         tone === "accent" ? "border-tk-accent-line bg-tk-accent-tint" : "border-tk-line bg-tk-sunk",
       )}
     >
-      <InfoIcon
-        {...ICON}
-        className={cx("size-3.5 shrink-0", tone === "accent" ? "text-tk-accent" : "text-tk-ink-3")}
-      />
+      <span
+        aria-hidden
+        className={cx(
+          "inline-flex shrink-0 [&>svg]:size-3.5",
+          tone === "accent" ? "text-tk-accent" : "text-tk-ink-3",
+        )}
+      >
+        {icon ?? <InfoIcon {...ICON} />}
+      </span>
       <span className="text-ui text-tk-ink-2 min-w-0 flex-1">
         <span className="text-tk-ink font-semibold">{title}</span>
         {children ? <> {children}</> : null}
       </span>
       {action}
+      {onDismiss ? (
+        <button
+          type="button"
+          aria-label={dismissLabel}
+          title={dismissLabel}
+          onClick={onDismiss}
+          className={cx(
+            "rounded-ctl text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink inline-flex size-6 shrink-0 items-center justify-center pointer-coarse:min-h-10 pointer-coarse:min-w-10",
+            FOCUS,
+          )}
+        >
+          <XIcon {...ICON} className="size-3.5" />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -245,18 +274,51 @@ export function ConfirmDialog({
   );
 }
 
-/** The shape of what is coming: grey bars where the text will be. Still under reduced motion. */
-export function Skeleton({ lines = 3, label = "Loading" }: { lines?: number; label?: string }) {
+/**
+ * The shape of what is coming: grey bars where the content will be. Still under reduced motion. `shape` matches
+ * what is loading so nothing jumps when it lands: `lines` for text, `rows` for a list or table (a mark, two
+ * lines, a value), `card` for a stat or summary card.
+ */
+export function Skeleton({
+  lines = 3,
+  label = "Loading",
+  shape = "lines",
+}: {
+  lines?: number;
+  label?: string;
+  shape?: "lines" | "rows" | "card";
+}) {
   const widths = ["w-11/12", "w-8/12", "w-10/12", "w-6/12"];
+  const bar = "rounded-mark bg-tk-hover";
   return (
     <div
       role="status"
       aria-label={label}
-      className="flex animate-pulse flex-col gap-2 motion-reduce:animate-none"
+      className={cx(
+        "flex animate-pulse flex-col motion-reduce:animate-none",
+        shape === "rows" ? "divide-tk-line divide-y" : "gap-2",
+        shape === "card" && "rounded-card border-tk-line border p-3",
+      )}
     >
-      {Array.from({ length: lines }, (_, i) => (
-        <span key={i} className={cx("rounded-mark bg-tk-hover h-3", widths[i % widths.length])} />
-      ))}
+      {shape === "card" ? (
+        <>
+          <span className={cx(bar, "h-3 w-4/12")} />
+          <span className={cx(bar, "h-6 w-6/12")} />
+          <span className={cx(bar, "h-3 w-8/12")} />
+        </>
+      ) : (
+        Array.from({ length: lines }, (_, i) =>
+          shape === "rows" ? (
+            <span key={i} className="flex h-8 items-center gap-2 px-3">
+              <span className={cx(bar, "size-4 shrink-0")} />
+              <span className={cx(bar, "h-3", i % 2 ? "w-4/12" : "w-6/12")} />
+              <span className={cx(bar, "ml-auto h-3 w-2/12")} />
+            </span>
+          ) : (
+            <span key={i} className={cx(bar, "h-3", widths[i % widths.length])} />
+          ),
+        )
+      )}
     </div>
   );
 }

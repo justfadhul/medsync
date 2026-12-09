@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "lucide-react";
 
 import { cx, FOCUS, ICON, NUM } from "./core";
+import { Skeleton } from "./feedback";
 
 export interface Column<T> {
   key: string;
@@ -28,6 +29,8 @@ export interface DataTableProps<T> {
   sortBy?: string;
   onRow?: (row: T) => void;
   empty?: ReactNode;
+  /** Set while the rows are being fetched: the words to read out ("Loading the queue"). Rows take a skeleton's place. */
+  loading?: string;
   /** Row selection. With rows chosen, `bulk` takes the header's place: the count, then the actions. */
   selection?: {
     selected: ReadonlySet<string>;
@@ -54,6 +57,7 @@ export function DataTable<T>({
   sortBy,
   onRow,
   empty,
+  loading,
   selection,
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(
@@ -63,6 +67,7 @@ export function DataTable<T>({
     const col = sort ? columns.find((c) => c.key === sort.key) : null;
     return col?.sort ? [...rows].sort((a, b) => col.sort!(a, b) * sort!.dir) : rows;
   }, [rows, columns, sort]);
+  if (loading && !rows.length) return <Skeleton shape="rows" lines={5} label={loading} />;
   if (!rows.length && empty) return <>{empty}</>;
   const primary = columns.find((c) => c.primary) ?? columns[0]!;
   const chosen = selection ? rows.map(rowKey).filter((k) => selection.selected.has(k)) : [];
