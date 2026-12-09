@@ -618,7 +618,7 @@ export interface MorphFact {
   key: string;
   icon: ReactNode;
   label: string;
-  /** The short form, shown when the card is closed. */
+  /** The short form, shown when the card is closed. Null leaves the fact out of the closed card. */
   value: ReactNode;
   /** The full form, shown when open: usually a PillSelect or a tag. Falls back to `value`. */
   control?: ReactNode;
@@ -646,6 +646,8 @@ export interface MorphCardProps {
   /** Tags that must show in both forms, such as a patient's state. */
   tags?: ReactNode;
   words: { open: string; close: string; progress: (done: number, total: number) => string };
+  /** Count the steps in the progress bar but do not list them: the facts carry the detail. */
+  stepsHidden?: boolean;
   /** Opens over its neighbours, not by pushing them. Needed for `hover`. */
   float?: boolean;
   /** Also opens when a pointer rests on it. Only with `float`. */
@@ -671,6 +673,7 @@ export function MorphCard({
   words,
   float,
   hover,
+  stepsHidden,
   defaultOpen = false,
 }: MorphCardProps) {
   const [pinned, setPinned] = useState(defaultOpen);
@@ -715,15 +718,17 @@ export function MorphCard({
   );
   const short = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5">
-      {facts.map((f) => (
-        <span
-          key={f.key}
-          className={cx("text-cap text-tk-ink-2 inline-flex items-center gap-1", ONE_LINE)}
-        >
-          <span className="text-tk-ink-3">{f.icon}</span>
-          {f.value}
-        </span>
-      ))}
+      {facts
+        .filter((f) => f.value != null)
+        .map((f) => (
+          <span
+            key={f.key}
+            className={cx("text-cap text-tk-ink-2 inline-flex items-center gap-1", ONE_LINE)}
+          >
+            <span className="text-tk-ink-3">{f.icon}</span>
+            {f.value}
+          </span>
+        ))}
       {tags}
       <span className="ml-auto flex -space-x-1">
         {people.slice(0, 4).map((p) => (
@@ -783,68 +788,72 @@ export function MorphCard({
                 </span>
                 {tags}
               </div>
-              <ul className="border-tk-line m-0 ml-2 flex list-none flex-col border-l p-0">
-                {steps.map((s, i) => {
-                  const mark = (
-                    <span
-                      className={cx(
-                        "inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border",
-                        EASE,
-                        s.done
-                          ? "border-tk-brand bg-tk-brand text-tk-on-brand"
-                          : "border-tk-ink-3 bg-tk-surface",
-                      )}
-                    >
-                      {s.done ? <CheckIcon {...ICON} className="size-2.5" strokeWidth={3} /> : null}
-                    </span>
-                  );
-                  const text = (
-                    <>
+              {stepsHidden ? null : (
+                <ul className="border-tk-line m-0 ml-2 flex list-none flex-col border-l p-0">
+                  {steps.map((s, i) => {
+                    const mark = (
                       <span
                         className={cx(
-                          "text-ui",
-                          s.done ? "text-tk-ink-2" : "text-tk-ink font-medium",
+                          "inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border",
+                          EASE,
+                          s.done
+                            ? "border-tk-brand bg-tk-brand text-tk-on-brand"
+                            : "border-tk-ink-3 bg-tk-surface",
                         )}
                       >
-                        {s.label}
+                        {s.done ? (
+                          <CheckIcon {...ICON} className="size-2.5" strokeWidth={3} />
+                        ) : null}
                       </span>
-                      {s.note ? <span className="text-cap text-tk-ink-3">{s.note}</span> : null}
-                    </>
-                  );
-                  return (
-                    <li
-                      key={s.key}
-                      style={arrive(2 + i)}
-                      className={cx(
-                        "before:border-tk-line relative flex min-h-6 items-center pl-3 before:absolute before:top-1/2 before:left-0 before:w-2 before:border-t",
-                        ARRIVE,
-                      )}
-                    >
-                      {onStep ? (
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={s.done}
-                          onClick={() => onStep(s.key, !s.done)}
+                    );
+                    const text = (
+                      <>
+                        <span
                           className={cx(
-                            "rounded-ctl hover:bg-tk-hover flex items-center gap-2 px-1 text-left",
-                            TOUCH,
-                            FOCUS,
+                            "text-ui",
+                            s.done ? "text-tk-ink-2" : "text-tk-ink font-medium",
                           )}
                         >
-                          {mark}
-                          {text}
-                        </button>
-                      ) : (
-                        <span className="flex items-center gap-2 px-1">
-                          {mark}
-                          {text}
+                          {s.label}
                         </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {s.note ? <span className="text-cap text-tk-ink-3">{s.note}</span> : null}
+                      </>
+                    );
+                    return (
+                      <li
+                        key={s.key}
+                        style={arrive(2 + i)}
+                        className={cx(
+                          "before:border-tk-line relative flex min-h-6 items-center pl-3 before:absolute before:top-1/2 before:left-0 before:w-2 before:border-t",
+                          ARRIVE,
+                        )}
+                      >
+                        {onStep ? (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={s.done}
+                            onClick={() => onStep(s.key, !s.done)}
+                            className={cx(
+                              "rounded-ctl hover:bg-tk-hover flex items-center gap-2 px-1 text-left",
+                              TOUCH,
+                              FOCUS,
+                            )}
+                          >
+                            {mark}
+                            {text}
+                          </button>
+                        ) : (
+                          <span className="flex items-center gap-2 px-1">
+                            {mark}
+                            {text}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               <dl className="m-0 flex flex-col gap-1">
                 {facts.map((f, i) => (
                   <div

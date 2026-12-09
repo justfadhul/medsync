@@ -261,22 +261,23 @@ function Block({
 
 /* ─── One symptom's properties, as the catalogue lists them ───────── */
 
-function PropertyEditor({
-  symptom,
-  entry,
-  onChange,
-  compact,
-}: {
-  symptom: Symptom;
-  entry: SymptomEntry;
-  onChange: (e: SymptomEntry) => void;
-  /** Inside a review-of-systems row: the questions only, no note line or progress. */
-  compact?: boolean;
-}) {
+export interface PropRow {
+  key: string;
+  label: string;
+  /** The answer in words, or null while unasked. */
+  value: string | null;
+  control: ReactNode;
+}
+
+/** A symptom's catalogue questions (how long, then each property) with their answers and controls. */
+function propertyRows(
+  symptom: Symptom,
+  entry: SymptomEntry,
+  onChange: (e: SymptomEntry) => void,
+  onPickedOne?: () => void,
+): PropRow[] {
   const props = CAT.properties(symptom.id);
   const units = OPT.duration_unit ?? [];
-  const [editing, setEditing] = useState<string | null>(null);
-  const [left, setLeft] = useState<"left" | "all">("all");
   const has = (p: Property, id: string) => {
     const v: PropValue | undefined = entry.props[p.id];
     return Array.isArray(v) ? v.includes(id) : v === id;
@@ -291,7 +292,7 @@ function PropertyEditor({
     if (p.kind === "scale") return `${v} out of 10`;
     return p.unit ? `${v} ${p.unit}` : String(v);
   };
-  const rows: { key: string; label: string; value: string | null; control: ReactNode }[] = [
+  return [
     ...(symptom.duration
       ? [
           {
@@ -336,7 +337,7 @@ function PropertyEditor({
             selected={(id) => has(p, id)}
             onPick={(id) => {
               onChange(applyProp(entry, p, id));
-              if (p.kind === "one" && !has(p, id)) setEditing(null);
+              if (p.kind === "one" && !has(p, id)) onPickedOne?.();
             }}
           />
         ) : p.kind === "count" ? (
@@ -363,6 +364,84 @@ function PropertyEditor({
         ),
     })),
   ];
+}
+
+/**
+ * A symptom's properties in the unfolding card: closed it shows the answers so far and how many are asked;
+ * open, each property is answered in place.
+ */
+function PropertyCard({
+  symptom,
+  entry,
+  onChange,
+  title,
+  sub,
+  icon,
+  actions,
+  float,
+  defaultOpen,
+}: {
+  symptom: Symptom;
+  entry: SymptomEntry;
+  onChange: (e: SymptomEntry) => void;
+  title: string;
+  sub?: ReactNode;
+  icon?: ReactNode;
+  actions?: ReactNode;
+  /** Opens over its neighbours, and also on rest. */
+  float?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const rows = propertyRows(symptom, entry, onChange);
+  if (!rows.length)
+    return (
+      <p className="text-cap text-tk-ink-3 m-0">
+        The catalogue asks nothing more about {title.toLowerCase()}.
+      </p>
+    );
+  return (
+    <MorphCard
+      icon={icon}
+      title={title}
+      sub={sub}
+      stepsHidden
+      float={float}
+      hover={float}
+      defaultOpen={defaultOpen}
+      steps={rows.map((r) => ({ key: r.key, label: r.label, done: !!r.value }))}
+      facts={rows.map((r) => ({
+        key: r.key,
+        icon: null,
+        label: r.label,
+        value: r.value ? `${r.label}: ${r.value}` : null,
+        control: r.control,
+      }))}
+      people={[]}
+      actions={actions}
+      words={{
+        open: "show its questions",
+        close: "fold its questions",
+        progress: (n, t) => `${n} of ${t} asked`,
+      }}
+    />
+  );
+}
+
+function PropertyEditor({
+  symptom,
+  entry,
+  onChange,
+  compact,
+}: {
+  symptom: Symptom;
+  entry: SymptomEntry;
+  onChange: (e: SymptomEntry) => void;
+  /** Inside a review-of-systems row: the questions only, no note line or progress. */
+  compact?: boolean;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [left, setLeft] = useState<"left" | "all">("all");
+  const rows = propertyRows(symptom, entry, onChange, () => setEditing(null));
   const asked = rows.filter((r) => r.value).length;
   const shown = left === "left" ? rows.filter((r) => !r.value || r.key === editing) : rows;
   const sentence = symptomSentence(CAT, symptom, entry as Complaint);
@@ -573,58 +652,37 @@ function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
           <div className="grid gap-2 @3xl:grid-cols-2">
             {d.history.complaints.map((c) => {
               const s = c.symptom ? CAT.symptom(c.symptom) : undefined;
-              const props = s ? CAT.properties(s.id) : [];
-              const steps = [
-                ...(s?.duration
-                  ? [{ key: "duration", label: "How long", done: !!c.duration }]
-                  : []),
-                ...props.map((p) => {
-                  const v = c.props[p.id];
-                  return {
-                    key: p.id,
-                    label: p.label,
-                    done: Array.isArray(v) ? v.length > 0 : v != null && v !== "",
-                  };
-                }),
-              ];
-              return (
-                <MorphCard
+              const actions = (
+                <>
+                  <Button size="s" tone="primary" onClick={() => openComplaint(c.key)}>
+                    Red flags and more
+                  </Button>
+                  <Button
+                    size="s"
+                    tone="ghost"
+                    onClick={() => setH((h) => removeComplaint(h, c.key))}
+                  >
+                    Remove
+                  </Button>
+                </>
+              );
+              return s ? (
+                <PropertyCard
                   key={c.key}
                   float
-                  hover
                   icon={<MessageSquareTextIcon {...ICON} className="size-4" />}
-                  title={s?.label ?? c.text ?? "Complaint"}
-                  sub={c.duration ? `For ${durationText(c.duration)}` : "How long? Not asked yet"}
-                  steps={steps}
-                  people={[]}
-                  facts={[
-                    {
-                      key: "how-long",
-                      icon: <HistoryIcon {...ICON} className="size-3.5" />,
-                      label: "How long",
-                      value: c.duration ? durationText(c.duration) : "Not asked",
-                    },
-                  ]}
-                  words={{
-                    open: "show its history",
-                    close: "hide its history",
-                    progress: (n, t) => `${n} of ${t} asked`,
-                  }}
-                  actions={
-                    <>
-                      <Button size="s" tone="primary" onClick={() => openComplaint(c.key)}>
-                        Ask the rest
-                      </Button>
-                      <Button
-                        size="s"
-                        tone="ghost"
-                        onClick={() => setH((h) => removeComplaint(h, c.key))}
-                      >
-                        Remove
-                      </Button>
-                    </>
-                  }
+                  title={s.label}
+                  sub={symptomSentence(CAT, s, c) || "No question answered yet"}
+                  symptom={s}
+                  entry={c}
+                  onChange={(e) => setH((h) => updateComplaint(h, c.key, () => ({ ...c, ...e })))}
+                  actions={actions}
                 />
+              ) : (
+                <div key={c.key} className="rounded-card border-tk-line border p-2">
+                  <span className="text-ui text-tk-ink">{c.text}</span>
+                  <div className="flex gap-1.5 pt-2">{actions}</div>
+                </div>
               );
             })}
           </div>
@@ -997,9 +1055,10 @@ function SystemsStep({ d, x, setH }: StepProps) {
                   >
                     {lk || !CAT.symptom(it.id) ? null : (
                       <Unfold open={d.history.ros[it.id] === "yes"}>
-                        <div className="border-tk-line bg-tk-sunk rounded-card mt-2 border px-3 py-1">
-                          <PropertyEditor
-                            compact
+                        <div className="pt-2">
+                          <PropertyCard
+                            defaultOpen
+                            title={it.label}
                             symptom={CAT.symptom(it.id)!}
                             entry={d.history.rosDetail[it.id] ?? emptyEntry()}
                             onChange={(e) => setH((h) => updateRosDetail(h, it.id, () => e))}
