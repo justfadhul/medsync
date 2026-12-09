@@ -92,6 +92,8 @@ export interface Draft {
   leading: string | null;
   differential: DxPick[];
   tests: string[];
+  /** Tests ordered from the plan: a sample, sent nowhere. */
+  orders: Record<string, { why: string; urgent: boolean; at: string }>;
   planText: string;
   obs: string | null;
   signed: string | null;
@@ -135,6 +137,7 @@ export function sampleDraft(): Draft {
     leading: null,
     differential: [],
     tests: [],
+    orders: {},
     planText: "",
     obs: null,
     signed: null,

@@ -13,17 +13,22 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenIcon,
+  CalendarDaysIcon,
+  ChevronRightIcon,
   CircleAlertIcon,
   ClipboardListIcon,
+  Columns3Icon,
   FileTextIcon,
   HistoryIcon,
   HomeIcon,
+  LayoutGridIcon,
   LightbulbIcon,
   ListChecksIcon,
   ListIcon,
   LockIcon,
   MessageSquareTextIcon,
   PlusIcon,
+  Rows3Icon,
   SearchIcon,
   StethoscopeIcon,
   UsersIcon,
@@ -52,19 +57,25 @@ import {
   ICON,
   IconButton,
   Input,
+  KeyValueGrid,
   Label,
   MedicineList,
+  MorphCard,
   NoteBlocks,
   Notice,
   NUM,
   Outcome,
   PatientActions,
+  PillSelect,
   PLACE,
   pointsTone,
   Popover,
+  Presence,
+  ProgressBar,
   ScaleInput,
   ScoreChip,
   Segments,
+  SheetTable,
   StatusTag,
   SwitchRow,
   SyncStatus,
@@ -73,6 +84,9 @@ import {
   Textarea,
   ToastRegion,
   useToasts,
+  ViewToggle,
+  WorkList,
+  WorkRow,
 } from "@/components/tether-kit";
 import {
   addComplaint,
@@ -112,11 +126,12 @@ import {
   sampleDraft,
   TEST_NAME,
 } from "./clerk-data";
+import { ClerkSchedule, ClerkTodo, RecordAccessDialog, TestOrderDialog } from "./clerk-more";
 import { news2Tone } from "./show-data";
 
 type Theme = "auto" | "light" | "dark";
 type Step = SectionId;
-type DockTab = "note" | "flags";
+type DockTab = "note" | "todo" | "flags";
 const STEP_IDS = SECTIONS.map((s) => s.id);
 const SEX = PATIENT.sex;
 const OPT = CAT.data.option_sets as Record<string, { id: string; label: string }[]>;
@@ -217,6 +232,7 @@ function Chips({
 }
 
 function Block({
+  tools,
   title,
   children,
   aside,
@@ -224,12 +240,15 @@ function Block({
   title: string;
   children: ReactNode;
   aside?: ReactNode;
+  /** Controls pushed to the right of the heading: a view switch. */
+  tools?: ReactNode;
 }) {
   return (
     <section className="border-tk-line flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
       <header className="flex flex-wrap items-center gap-2">
         <h3 className="text-ui text-tk-ink m-0 font-semibold">{title}</h3>
         {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
+        {tools ? <span className="ml-auto">{tools}</span> : null}
       </header>
       <div>{children}</div>
     </section>
@@ -392,6 +411,7 @@ const COMPLAINT_OPTIONS = CAT.symptoms
 function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
   const [seq, setSeq] = useState(1);
   const [all, setAll] = useState(false);
+  const [cards, setCards] = useState(false);
   const add = (id: string) => {
     const key = `c${seq}`;
     setSeq(seq + 1);
@@ -403,21 +423,103 @@ function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
     .filter((s): s is Symptom => !!s && appliesTo(s.applies_to_sex, SEX));
   return (
     <>
-      <Block title="History from">
-        <Chips
-          label="History from"
-          options={OPT.historian ?? []}
-          selected={(id) => d.header.historian === id}
-          onPick={(id) =>
-            set((x) => ({
-              ...x,
-              header: { ...x.header, historian: x.header.historian === id ? undefined : id },
-            }))
-          }
-        />
-      </Block>
-      <Block title="Complaints" aside={<Tag>{d.history.complaints.length}</Tag>}>
-        {d.history.complaints.length ? (
+      <Block
+        title="Complaints"
+        aside={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Tag>{d.history.complaints.length}</Tag>
+            <span className="flex items-center gap-1.5">
+              History from
+              <PillSelect
+                label="History from"
+                value={d.header.historian ?? ""}
+                options={[
+                  { value: "", label: "Not said" },
+                  ...(OPT.historian ?? []).map((o) => ({ value: o.id, label: o.label })),
+                ]}
+                onChange={(v) =>
+                  set((x) => ({ ...x, header: { ...x.header, historian: v || undefined } }))
+                }
+              />
+            </span>
+          </span>
+        }
+        tools={
+          <ViewToggle
+            label="Complaints view"
+            value={cards ? "cards" : "list"}
+            onChange={(v) => setCards(v === "cards")}
+            options={[
+              { value: "list", label: "List", icon: <Rows3Icon {...ICON} className="size-3.5" /> },
+              {
+                value: "cards",
+                label: "Cards",
+                icon: <LayoutGridIcon {...ICON} className="size-3.5" />,
+              },
+            ]}
+          />
+        }
+      >
+        {d.history.complaints.length && cards ? (
+          <div className="grid gap-2 @3xl:grid-cols-2">
+            {d.history.complaints.map((c) => {
+              const s = c.symptom ? CAT.symptom(c.symptom) : undefined;
+              const props = s ? CAT.properties(s.id) : [];
+              const steps = [
+                ...(s?.duration
+                  ? [{ key: "duration", label: "How long", done: !!c.duration }]
+                  : []),
+                ...props.map((p) => {
+                  const v = c.props[p.id];
+                  return {
+                    key: p.id,
+                    label: p.label,
+                    done: Array.isArray(v) ? v.length > 0 : v != null && v !== "",
+                  };
+                }),
+              ];
+              return (
+                <MorphCard
+                  key={c.key}
+                  float
+                  hover
+                  icon={<MessageSquareTextIcon {...ICON} className="size-4" />}
+                  title={s?.label ?? c.text ?? "Complaint"}
+                  sub={c.duration ? `For ${durationText(c.duration)}` : "How long? Not asked yet"}
+                  steps={steps}
+                  people={[]}
+                  facts={[
+                    {
+                      key: "how-long",
+                      icon: <HistoryIcon {...ICON} className="size-3.5" />,
+                      label: "How long",
+                      value: c.duration ? durationText(c.duration) : "Not asked",
+                    },
+                  ]}
+                  words={{
+                    open: "show its history",
+                    close: "hide its history",
+                    progress: (n, t) => `${n} of ${t} asked`,
+                  }}
+                  actions={
+                    <>
+                      <Button size="s" tone="primary" onClick={() => openComplaint(c.key)}>
+                        Ask the rest
+                      </Button>
+                      <Button
+                        size="s"
+                        tone="ghost"
+                        onClick={() => setH((h) => removeComplaint(h, c.key))}
+                      >
+                        Remove
+                      </Button>
+                    </>
+                  }
+                />
+              );
+            })}
+          </div>
+        ) : d.history.complaints.length ? (
           <ul className="m-0 flex list-none flex-col p-0">
             {d.history.complaints.map((c) => {
               const s = c.symptom ? CAT.symptom(c.symptom) : undefined;
@@ -540,78 +642,221 @@ function HistoryStep({ d, setH }: StepProps) {
 function SystemsStep({ d, x, setH }: StepProps) {
   const systems = rosSystemsFor(CAT, SEX);
   const st = systemStatuses(CAT, d.history, x.linked, SEX);
+  const [sheet, setSheet] = useState(false);
+  const [cell, setCell] = useState<{ row: string; col: string } | null>(null);
+  const rows = systems.map((sys, i) => ({ sys, s: st[i]! }));
   return (
     <>
-      <p className="text-cap text-tk-ink-3 m-0">
-        Rest on a system, or tap it, to answer its questions. Nothing is answered until you answer
-        it.
-      </p>
-      <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
-        {systems.map((sys, i) => {
-          const s = st[i]!;
-          const linkedHere = new Set(sys.items.map((it) => it.id).filter((id) => x.linked.has(id)));
-          return (
-            <FloatCard
-              key={sys.id}
-              label={sys.label}
-              glance={
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-cap text-tk-ink-3">{sys.label}</span>
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
-                      {s.yes.length ? `${s.yes.length} yes` : s.open ? `${s.open} open` : "Clear"}
-                    </span>
-                    <Tag state={TONE_TAG[s.tone]}>{s.text}</Tag>
-                  </span>
-                </span>
-              }
-              detail={
-                <div>
-                  {sys.items.map((it) => {
-                    const lk = x.linked.get(it.id);
-                    return (
-                      <YesNoRow
-                        key={it.id}
-                        label={it.label}
-                        locked={isRestricted(it.sensitivity)}
-                        value={d.history.ros[it.id]}
-                        onAnswer={(a) => setH((h) => setRos(h, it.id, a))}
-                        note={
-                          lk ? (
-                            <Tag state="done">
-                              {lk.answer === "yes" ? "Yes" : "No"}, from the complaint
-                            </Tag>
-                          ) : undefined
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              }
-              actions={
-                s.open ? (
-                  <Button
-                    size="s"
-                    onClick={() =>
-                      setH((h) =>
-                        nothingElse(
-                          h,
-                          sys.items.map((it) => it.id),
-                          linkedHere,
-                        ),
-                      )
-                    }
-                  >
-                    Nothing else
-                  </Button>
-                ) : undefined
-              }
-            />
-          );
-        })}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-cap text-tk-ink-3 m-0 min-w-0 flex-1">
+          {sheet
+            ? "Press a row's Open cell twice to say nothing else in that system."
+            : "Rest on a system, or tap it, to answer its questions. Nothing is answered until you answer it."}
+        </p>
+        <ViewToggle
+          label="Systems view"
+          value={sheet ? "sheet" : "cards"}
+          onChange={(v) => setSheet(v === "sheet")}
+          options={[
+            {
+              value: "cards",
+              label: "Cards",
+              icon: <LayoutGridIcon {...ICON} className="size-3.5" />,
+            },
+            {
+              value: "sheet",
+              label: "Sheet",
+              icon: <Columns3Icon {...ICON} className="size-3.5" />,
+            },
+          ]}
+        />
       </div>
+      {sheet ? (
+        <SheetTable
+          label="Review of systems as a sheet"
+          rows={rows}
+          rowKey={(r) => r.sys.id}
+          active={cell}
+          onCell={(row, col) => {
+            const r = rows.find((z) => z.sys.id === row)!;
+            if (cell?.row === row && cell.col === col && col === "open" && r.s.open) {
+              const linkedHere = new Set(
+                r.sys.items.map((it) => it.id).filter((id) => x.linked.has(id)),
+              );
+              setH((h) =>
+                nothingElse(
+                  h,
+                  r.sys.items.map((it) => it.id),
+                  linkedHere,
+                ),
+              );
+            } else setCell({ row, col });
+          }}
+          columns={[
+            {
+              key: "system",
+              head: "System",
+              icon: <ListChecksIcon {...ICON} className="size-3.5" />,
+              cell: (r) => <span className="text-ui text-tk-ink font-semibold">{r.sys.label}</span>,
+            },
+            {
+              key: "yes",
+              head: "Positive",
+              cell: (r) =>
+                r.s.yes.length ? (
+                  <span className="text-ui text-tk-ink">
+                    {r.s.yes
+                      .map((id) => r.sys.items.find((it) => it.id === id)?.label ?? id)
+                      .join(", ")}
+                  </span>
+                ) : (
+                  <span className="text-cap text-tk-ink-4">None</span>
+                ),
+            },
+            {
+              key: "no",
+              head: "No",
+              align: "right",
+              cell: (r) => <span className={NUM}>{r.s.no}</span>,
+            },
+            {
+              key: "open",
+              head: "Open",
+              align: "right",
+              cell: (r) => (
+                <span className={cx(NUM, r.s.open > 0 && "font-semibold")}>{r.s.open}</span>
+              ),
+            },
+            {
+              key: "state",
+              head: "State",
+              cell: (r) => <Tag state={TONE_TAG[r.s.tone]}>{r.s.text}</Tag>,
+            },
+          ]}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
+          {systems.map((sys, i) => {
+            const s = st[i]!;
+            const linkedHere = new Set(
+              sys.items.map((it) => it.id).filter((id) => x.linked.has(id)),
+            );
+            return (
+              <FloatCard
+                key={sys.id}
+                label={sys.label}
+                glance={
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-cap text-tk-ink-3">{sys.label}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
+                        {s.yes.length ? `${s.yes.length} yes` : s.open ? `${s.open} open` : "Clear"}
+                      </span>
+                      <Tag state={TONE_TAG[s.tone]}>{s.text}</Tag>
+                    </span>
+                  </span>
+                }
+                detail={
+                  <div>
+                    {sys.items.map((it) => {
+                      const lk = x.linked.get(it.id);
+                      return (
+                        <YesNoRow
+                          key={it.id}
+                          label={it.label}
+                          locked={isRestricted(it.sensitivity)}
+                          value={d.history.ros[it.id]}
+                          onAnswer={(a) => setH((h) => setRos(h, it.id, a))}
+                          note={
+                            lk ? (
+                              <Tag state="done">
+                                {lk.answer === "yes" ? "Yes" : "No"}, from the complaint
+                              </Tag>
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                }
+                actions={
+                  s.open ? (
+                    <Button
+                      size="s"
+                      onClick={() =>
+                        setH((h) =>
+                          nothingElse(
+                            h,
+                            sys.items.map((it) => it.id),
+                            linkedHere,
+                          ),
+                        )
+                      }
+                    >
+                      Nothing else
+                    </Button>
+                  ) : undefined
+                }
+              />
+            );
+          })}
+        </div>
+      )}
     </>
   );
+}
+
+/** The clerker's reminders: each gap the clerking still has. One is done when its gap is filled or ticked. */
+function todoList(d: Draft, x: Derived) {
+  const v = d.vitals;
+  const sys = systemStatuses(CAT, d.history, x.linked, SEX);
+  const rosOpen = sys.filter((s) => s.tone !== "done").length;
+  return [
+    {
+      id: "allergy",
+      title: "Confirm allergies with the patient",
+      note: "04 Past history",
+      filled: d.allergiesConfirmed,
+    },
+    {
+      id: "ros",
+      title: "Finish the review of systems",
+      note: `03 · ${rosOpen} systems still open`,
+      filled: !rosOpen,
+    },
+    {
+      id: "dbp",
+      title: "Record diastolic blood pressure",
+      note: "07 Examination",
+      filled: !!v.dbp,
+    },
+    {
+      id: "air",
+      title: "Record air or oxygen",
+      note: "07 · NEWS2 is incomplete without it",
+      filled: !!v.oxygen,
+    },
+    {
+      id: "acvpu",
+      title: "Record consciousness (ACVPU)",
+      note: "07 · NEWS2 is incomplete without it",
+      filled: !!v.acvpu,
+    },
+    {
+      id: "exam",
+      title: "Examine each system",
+      note: `07 · ${x.examined} of ${EXAM_SYSTEMS.length} examined`,
+      filled: x.examined === EXAM_SYSTEMS.length,
+    },
+    { id: "summary", title: "Review the summary", note: "08 Summary", filled: d.summaryReviewed },
+    {
+      id: "leading",
+      title: "Choose a leading diagnosis",
+      note: "09 Impression",
+      filled: !!d.leading,
+    },
+    { id: "obs", title: "Set how often observations are done", note: "10 Plan", filled: !!d.obs },
+  ];
 }
 
 /** Conditions answered yes in past history, with how long, as the header's known diagnoses. */
@@ -1241,6 +1486,11 @@ function PlanStep({ d, x, set }: StepProps) {
     ...new Set(problems.flatMap((id) => DX.profile(id)?.tests_to_decide ?? [])),
   ].filter((t) => TEST_NAME[t]);
   const req = x.required;
+  const [ordering, setOrdering] = useState<{ test: string | null } | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  const decides = (t: string) =>
+    problems.filter((p) => DX.profile(p)?.tests_to_decide.includes(t)).map((p) => DX_NAME[p]!);
+  const rows = [...new Set([...tests, ...Object.keys(d.orders)])];
   return (
     <>
       <Block
@@ -1266,23 +1516,137 @@ function PlanStep({ d, x, set }: StepProps) {
         />
         {req ? <p className="text-cap text-tk-ink-3 m-0 pt-2">{req.ref.text}</p> : null}
       </Block>
-      <Block title="Tests to decide" aside={<Tag>{d.tests.length} chosen</Tag>}>
-        <CheckList
-          label="Tests to decide"
-          empty="Choose a leading diagnosis: its signed profile lists the tests that decide it."
-          items={tests.map((t) => ({
-            id: t,
-            title: TEST_NAME[t]!,
-            done: d.tests.includes(t),
-            note: problems
-              .filter((p) => DX.profile(p)?.tests_to_decide.includes(t))
-              .map((p) => DX_NAME[p])
-              .join(", "),
-          }))}
-          onToggle={(id, on) =>
-            set((o) => ({ ...o, tests: on ? [...o.tests, id] : o.tests.filter((t) => t !== id) }))
-          }
-        />
+      <Block
+        title="Tests to decide"
+        aside={<Tag>{Object.keys(d.orders).length} ordered</Tag>}
+        tools={
+          <Button
+            size="s"
+            icon={<PlusIcon {...ICON} className="size-3.5" />}
+            onClick={() => setOrdering({ test: null })}
+          >
+            Order a test
+          </Button>
+        }
+      >
+        {rows.length ? (
+          <WorkList label="Tests to decide" columns={4}>
+            {rows.map((t) => {
+              const o = d.orders[t];
+              const isOpen = shown === t;
+              const stages = [
+                { key: "chosen", label: "Chosen", done: true },
+                { key: "requested", label: "Requested", done: !!o },
+                { key: "taken", label: "Sample taken", done: false },
+                { key: "result", label: "Result back", done: false },
+              ];
+              const done = stages.filter((z) => z.done).length;
+              return (
+                <WorkRow
+                  key={t}
+                  open={isOpen}
+                  detail={
+                    <div className="flex flex-col gap-2">
+                      <ol className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+                        {stages.map((z) => (
+                          <li key={z.key} className="text-cap flex items-center gap-1.5">
+                            <span
+                              aria-hidden
+                              className={cx(
+                                "size-2 rounded-full",
+                                z.done ? "bg-tk-brand" : "border-tk-line-strong border",
+                              )}
+                            />
+                            <span className={z.done ? "text-tk-ink" : "text-tk-ink-3"}>
+                              {z.label}
+                              {z.done ? "" : " · not yet"}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                      {o ? (
+                        <KeyValueGrid
+                          items={[
+                            { label: "Clinical question", value: o.why },
+                            { label: "Urgency", value: o.urgent ? "Urgent" : "Routine" },
+                            { label: "Ordered", value: `${o.at} · sample, not sent` },
+                          ]}
+                        />
+                      ) : (
+                        <span className="text-cap text-tk-ink-3">
+                          Not ordered yet. The lab is not linked in this preview.
+                        </span>
+                      )}
+                    </div>
+                  }
+                >
+                  <span className="flex min-w-48 flex-1 items-center gap-1">
+                    <IconButton
+                      label={`${isOpen ? "Hide" : "Show"} progress for ${TEST_NAME[t]}`}
+                      size="s"
+                      aria-expanded={isOpen}
+                      onClick={() => setShown(isOpen ? null : t)}
+                    >
+                      <ChevronRightIcon
+                        {...ICON}
+                        className={cx(
+                          "ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
+                          isOpen && "rotate-90",
+                        )}
+                      />
+                    </IconButton>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-ui text-tk-ink font-semibold">{TEST_NAME[t]}</span>
+                      <span className="text-cap text-tk-ink-3">
+                        {decides(t).length
+                          ? `Decides ${decides(t).join(", ")}`
+                          : "Ordered from the full list"}
+                      </span>
+                    </span>
+                  </span>
+                  <ProgressBar
+                    done={done}
+                    total={stages.length}
+                    label={`${TEST_NAME[t]}: ${done} of ${stages.length}`}
+                  />
+                  <Tag state={o ? "doing" : "todo"}>{o ? "Requested" : "Not ordered"}</Tag>
+                  <span className="ml-auto flex justify-end @5xl:justify-self-end">
+                    <Button
+                      size="s"
+                      tone={o ? "ghost" : "primary"}
+                      disabledReason={o ? "Already ordered" : undefined}
+                      onClick={() => setOrdering({ test: t })}
+                    >
+                      Order
+                    </Button>
+                  </span>
+                </WorkRow>
+              );
+            })}
+          </WorkList>
+        ) : (
+          <EmptyState
+            title="No test to decide yet"
+            body="Choose a leading diagnosis: its signed profile lists the tests that decide it. Or order one from the full list."
+          />
+        )}
+        {ordering ? (
+          <TestOrderDialog
+            key={ordering.test ?? "new"}
+            open
+            initial={ordering.test}
+            decides={decides}
+            onClose={() => setOrdering(null)}
+            onOrder={(t, o) => {
+              set((z) => ({
+                ...z,
+                orders: { ...z.orders, [t]: o },
+                tests: z.tests.includes(t) ? z.tests : [...z.tests, t],
+              }));
+              setShown(t);
+            }}
+          />
+        ) : null}
       </Block>
       <Block title="Plan in your words">
         <Field
@@ -1478,6 +1842,9 @@ export function ClerkSite() {
   const [signing, setSigning] = useState(false);
   const [theme, setTheme] = useState<Theme>("auto");
   const [dock, setDock] = useState<DockTab>("note");
+  const [view, setView] = useState<"clerking" | "schedule">("clerking");
+  const [access, setAccess] = useState(false);
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState("09:41");
   const toasts = useToasts();
 
@@ -1493,6 +1860,10 @@ export function ClerkSite() {
     setSaved(`${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`);
   };
   const setH = (fn: (h: History) => History) => set((o) => ({ ...o, history: fn(o.history) }));
+  const todos = todoList(d, x).map(({ filled, ...t }) => ({
+    ...t,
+    done: filled || !!ticked[t.id],
+  }));
   const i = STEP_IDS.indexOf(step);
   const go = (s: Step) => {
     setStep(s);
@@ -1511,7 +1882,7 @@ export function ClerkSite() {
     <div className="bg-tk-bg text-tk-ink min-h-dvh">
       <main
         className={cx(
-          "@container mx-auto flex max-w-[72rem] flex-col gap-3 p-3 sm:p-5",
+          "@container mx-auto flex max-w-[80rem] flex-col gap-3 p-3 sm:p-5",
           PLACE[STEP_HUE(step)],
         )}
       >
@@ -1559,15 +1930,144 @@ export function ClerkSite() {
                 {x.news.provisional ? "incomplete" : null}
               </span>
             ) : null}
-            <SyncStatus
-              state="saved"
-              words={{
-                saved: `Saved ${saved}`,
-                saving: "Saving",
-                offline: "Offline · kept on this device",
-              }}
-            />
-            <span className="ml-auto">
+
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              <Presence
+                label="3 people on this clerking (sample)"
+                count={3}
+                people={[
+                  { name: "Dr Sample", here: true },
+                  { name: "Nurse A", here: true },
+                  { name: "Dr C" },
+                ]}
+              >
+                <Button
+                  size="s"
+                  tone="ghost"
+                  icon={<LockIcon {...ICON} className="size-3.5" />}
+                  onClick={() => setAccess(true)}
+                >
+                  Access
+                </Button>
+              </Presence>
+              <ViewToggle
+                label="View"
+                value={view}
+                onChange={setView}
+                options={[
+                  {
+                    value: "clerking",
+                    label: "Clerking",
+                    icon: <FileTextIcon {...ICON} className="size-3.5" />,
+                  },
+                  {
+                    value: "schedule",
+                    label: "Schedule",
+                    icon: <CalendarDaysIcon {...ICON} className="size-3.5" />,
+                  },
+                ]}
+              />
+            </span>
+          </header>
+          {view === "schedule" ? (
+            <div className="min-h-0 flex-1 p-3 @5xl:overflow-y-auto">
+              <ClerkSchedule say={toasts.push} onOpen={() => setView("clerking")} />
+            </div>
+          ) : (
+            <>
+              <div className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-1.5">
+                <h1 className="text-title text-tk-ink m-0 flex min-w-0 items-center gap-2 font-semibold">
+                  <span className="bg-tk-place-tint text-tk-place-text rounded-ctl inline-flex size-6 shrink-0 items-center justify-center">
+                    {stepIcon(step)}
+                  </span>
+                  <span className={NUM}>{meta.num}</span>
+                  <span className="truncate">{meta.title}</span>
+                  <Tag state={TONE_TAG[x.status[step].tone]}>{x.status[step].text}</Tag>
+                </h1>
+                <StepTrack current={step} onPick={go} state={(id) => x.status[id].tone} />
+              </div>
+              <div className="grid min-h-0 flex-1 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
+                <div
+                  key={step}
+                  className="flex min-h-0 min-w-0 flex-col gap-3 p-3 @5xl:overflow-y-auto @5xl:overscroll-contain"
+                >
+                  <Body d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
+                </div>
+                <aside
+                  aria-label="Flags and the note"
+                  className="border-tk-line min-w-0 border-t @5xl:min-h-0 @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border-t-0 @5xl:border-l"
+                >
+                  {urgent.length ? (
+                    <div className="border-tk-line border-b px-3 py-2">
+                      <FlagList
+                        words={{ urgent: "Urgent", caution: "Caution" }}
+                        flags={urgent.map((f) => ({
+                          key: f.label,
+                          level: f.level,
+                          label: f.label,
+                          reasons: f.reasons.map((r) => r.reason),
+                        }))}
+                      />
+                    </div>
+                  ) : null}
+                  <div className="px-3 pt-2">
+                    <Tabs<DockTab>
+                      label="Flags and the note"
+                      value={dock}
+                      onChange={setDock}
+                      tabs={[
+                        { value: "note", label: "Note" },
+                        {
+                          value: "todo",
+                          label: "To do",
+                          count: todos.filter((t) => !t.done).length,
+                        },
+                        { value: "flags", label: "Flags", count: x.flags.length },
+                      ]}
+                    />
+                  </div>
+                  <div className="px-3 py-3">
+                    {dock === "todo" ? (
+                      <ClerkTodo
+                        items={todos}
+                        onToggle={(id, on) => setTicked((t) => ({ ...t, [id]: on }))}
+                      />
+                    ) : dock === "flags" ? (
+                      x.flags.length ? (
+                        <FlagList
+                          words={{ urgent: "Urgent", caution: "Caution" }}
+                          flags={x.flags.map((f) => ({
+                            key: f.label,
+                            level: f.level,
+                            label: f.label,
+                            reasons: f.reasons.map((r) => r.reason),
+                          }))}
+                        />
+                      ) : (
+                        <p className="text-ui text-tk-ink-3 m-0">No flag from the signed rules.</p>
+                      )
+                    ) : x.blocks.length ? (
+                      <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
+                    ) : (
+                      <p className="text-ui text-tk-ink-3 m-0">
+                        Nothing yet: answers appear here as you go.
+                      </p>
+                    )}
+                  </div>
+                </aside>
+              </div>
+            </>
+          )}
+          <footer className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
+            <span className="mr-auto flex flex-wrap items-center gap-2">
+              <SyncStatus
+                state="saved"
+                words={{
+                  saved: `Saved ${saved}`,
+                  saving: "Saving",
+                  offline: "Offline · kept on this device",
+                }}
+              />
               <Popover
                 label="Demo controls"
                 align="end"
@@ -1624,98 +2124,31 @@ export function ClerkSite() {
                 )}
               </Popover>
             </span>
-          </header>
-          <div className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-1.5">
-            <h1 className="text-title text-tk-ink m-0 flex min-w-0 items-center gap-2 font-semibold">
-              <span className="bg-tk-place-tint text-tk-place-text rounded-ctl inline-flex size-6 shrink-0 items-center justify-center">
-                {stepIcon(step)}
-              </span>
-              <span className={NUM}>{meta.num}</span>
-              <span className="truncate">{meta.title}</span>
-              <Tag state={TONE_TAG[x.status[step].tone]}>{x.status[step].text}</Tag>
-            </h1>
-            <StepTrack current={step} onPick={go} state={(id) => x.status[id].tone} />
-          </div>
-          <div className="grid min-h-0 flex-1 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
-            <div
-              key={step}
-              className="flex min-h-0 min-w-0 flex-col gap-3 p-3 @5xl:overflow-y-auto @5xl:overscroll-contain"
-            >
-              <Body d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
-            </div>
-            <aside
-              aria-label="Flags and the note"
-              className="border-tk-line min-w-0 border-t @5xl:min-h-0 @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border-t-0 @5xl:border-l"
-            >
-              {urgent.length ? (
-                <div className="border-tk-line border-b px-3 py-2">
-                  <FlagList
-                    words={{ urgent: "Urgent", caution: "Caution" }}
-                    flags={urgent.map((f) => ({
-                      key: f.label,
-                      level: f.level,
-                      label: f.label,
-                      reasons: f.reasons.map((r) => r.reason),
-                    }))}
-                  />
-                </div>
-              ) : null}
-              <div className="px-3 pt-2">
-                <Tabs<DockTab>
-                  label="Flags and the note"
-                  value={dock}
-                  onChange={setDock}
-                  tabs={[
-                    { value: "note", label: "Note" },
-                    { value: "flags", label: "Flags", count: x.flags.length },
-                  ]}
-                />
-              </div>
-              <div className="px-3 py-3">
-                {dock === "flags" ? (
-                  x.flags.length ? (
-                    <FlagList
-                      words={{ urgent: "Urgent", caution: "Caution" }}
-                      flags={x.flags.map((f) => ({
-                        key: f.label,
-                        level: f.level,
-                        label: f.label,
-                        reasons: f.reasons.map((r) => r.reason),
-                      }))}
-                    />
-                  ) : (
-                    <p className="text-ui text-tk-ink-3 m-0">No flag from the signed rules.</p>
-                  )
-                ) : x.blocks.length ? (
-                  <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
-                ) : (
-                  <p className="text-ui text-tk-ink-3 m-0">
-                    Nothing yet: answers appear here as you go.
-                  </p>
-                )}
-              </div>
-            </aside>
-          </div>
-          <footer className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
-            <PatientActions
-              label="Clerking actions"
-              actions={[
-                {
-                  id: "back",
-                  label: "Back",
-                  key: "b",
-                  disabledReason: i === 0 ? "This is the first step" : undefined,
-                  onAct: () => go(STEP_IDS[i - 1]!),
-                },
-                {
-                  id: "next",
-                  label: i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign",
-                  key: "n",
-                  primary: true,
-                  onAct: () => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true)),
-                },
-              ]}
-            />
+            {view === "clerking" ? (
+              <PatientActions
+                label="Clerking actions"
+                actions={[
+                  {
+                    id: "back",
+                    label: "Back",
+                    key: "b",
+                    disabledReason: i === 0 ? "This is the first step" : undefined,
+                    onAct: () => go(STEP_IDS[i - 1]!),
+                  },
+                  {
+                    id: "next",
+                    label: i < 9 ? `Next: ${SECTIONS[i + 1]!.short}` : "Review and sign",
+                    key: "n",
+                    primary: true,
+                    onAct: () => (i < 9 ? go(STEP_IDS[i + 1]!) : setSigning(true)),
+                  },
+                ]}
+              />
+            ) : (
+              <Button tone="primary" onClick={() => setView("clerking")}>
+                Back to the clerking
+              </Button>
+            )}
           </footer>
         </Card>
         <Notice>
@@ -1793,6 +2226,8 @@ export function ClerkSite() {
           />
         )}
       </Dialog>
+
+      <RecordAccessDialog open={access} onClose={() => setAccess(false)} say={toasts.push} />
 
       <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />
     </div>
