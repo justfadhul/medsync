@@ -565,24 +565,27 @@ function InlineDetail({
   const asking = rows.filter((r) => !r.value || r.key === editing);
   return (
     <div className="flex flex-col">
-      <div className="text-cap text-tk-ink-2 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-0.5">
-        {answered.map((r, i) => (
-          <span key={r.key} className="inline-flex items-center gap-1">
-            {i ? <span className="text-tk-ink-3">·</span> : null}
-            <button
-              type="button"
-              title={`Change ${r.label.toLowerCase()}`}
-              onClick={() => {
-                setEditing(r.key);
-                setOpen(true);
-              }}
-              className={cx("rounded-ctl hover:bg-tk-hover hover:text-tk-ink px-0.5", FOCUS)}
-            >
-              {r.value}
-            </button>
-          </span>
+      <div className="flex flex-wrap items-center gap-1 pt-1">
+        {answered.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            title={`Change ${r.label.toLowerCase()}`}
+            aria-pressed={open && editing === r.key}
+            onClick={() => {
+              setEditing(r.key);
+              setOpen(true);
+            }}
+            className={cx(
+              "rounded-mark border-tk-line bg-tk-surface hover:border-tk-line-strong hover:bg-tk-hover text-cap inline-flex max-w-full min-w-0 items-baseline gap-1 border px-1.5 py-0.5 text-left",
+              open && editing === r.key && "border-tk-accent-line bg-tk-accent-tint",
+              FOCUS,
+            )}
+          >
+            <span className="text-tk-ink-3 shrink-0">{r.label}</span>
+            <span className={"text-tk-ink min-w-0 truncate font-medium"}>{r.value}</span>
+          </button>
         ))}
-        {!answered.length ? <span className="text-tk-ink-3">Nothing asked yet</span> : null}
         <button
           type="button"
           aria-expanded={open}
@@ -591,11 +594,12 @@ function InlineDetail({
             setOpen(!open);
           }}
           className={cx(
-            "rounded-ctl text-tk-accent hover:bg-tk-hover ml-1 inline-flex items-center gap-0.5 px-1 font-medium",
+            "rounded-mark text-cap text-tk-accent hover:bg-tk-hover inline-flex items-center gap-1 border border-dashed px-1.5 py-0.5 font-medium",
+            open ? "border-tk-accent-line" : "border-tk-line-strong",
             FOCUS,
           )}
         >
-          {open ? "Fold" : left ? `${left} to ask` : "Change"}
+          {open ? "Fold" : left ? `${left} of ${rows.length} to ask` : "All asked"}
           <ChevronDownIcon
             {...ICON}
             className={cx(
