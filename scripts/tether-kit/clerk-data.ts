@@ -112,8 +112,8 @@ export interface Draft {
 
 const blankVitals: VitalsDraft = { oxygen: null, consc: { method: "acvpu" } };
 
-/** Systems upgraded to the catalogue's items; the others keep the simple record for now. */
-export const STRUCTURED = new Set(["general"]);
+/** Systems built on the catalogue's items: all ten now. */
+export const STRUCTURED = new Set(EXAM_CATALOGUE.data.systems.map((s) => s.id));
 
 /**
  * Air or oxygen is one fact, owned by General's Oxygen item (shared_facts): the SpO₂ switch and
@@ -328,7 +328,9 @@ export function derive(d: Draft) {
 
   const recordedIn = (sys: string) =>
     !!d.ex.systems?.[sys]?.notExamined ||
-    EXAM_CATALOGUE.itemsOf(sys).some((it) => it.id in d.ex.entries);
+    EXAM_CATALOGUE.itemsOf(sys).some((it) => it.id in d.ex.entries) ||
+    (sys === "cardiovascular" && !!d.ex.blocks.pulses) ||
+    (sys === "nervous" && !!(d.ex.blocks.power || d.ex.blocks.reflexes || d.ex.blocks.amts));
   const examined = EXAM_SYSTEMS.filter((s) =>
     STRUCTURED.has(s.id) ? recordedIn(s.id) : d.exam[s.id] && d.exam[s.id]!.state !== "not",
   ).length;

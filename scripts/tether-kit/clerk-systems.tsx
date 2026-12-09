@@ -2,7 +2,7 @@
  * The examination's systems, from the signed examination catalogue (MS-EMR-EXAM-CAT-001) and its
  * engines: answers (unrecorded, normal, finding, not examined; mirrors and shared facts write one
  * owner), classifiers (GTFCC hydration, IMAM MUAC, distress, BMI), exam flags and the composer.
- * General is the first system built this way; the others keep the simple record until their turn.
+ * All ten systems are built this way, with their blocks, links and the intimate-examination gate.
  * Unrecorded is never normal. Consciousness and air or oxygen are one fact with the vital signs.
  */
 import type { Derived, Draft } from "./clerk-data";
@@ -42,7 +42,15 @@ import * as A from "@/lib/clerking/exam/answers";
 import { appliesToSex } from "@/lib/clerking/exam/catalogue";
 import { EXAM_CATALOGUE as CAT } from "@/lib/clerking/exam/load";
 import { placeOfTarget } from "@/lib/clerking/exam/suggest";
-import { EXAM_SYSTEMS, PATIENT, STRUCTURED } from "./clerk-data";
+import { EXAM_SYSTEMS, PATIENT } from "./clerk-data";
+import {
+  AmtsBlock,
+  gateIsOpen,
+  IntimateGate,
+  LinkRow,
+  MotorBlock,
+  PulsesBlock,
+} from "./clerk-exam-blocks";
 import { ACVPU, ChipRow, GcsPanel } from "./clerk-vitals";
 
 type Set = (fn: (d: Draft) => Draft) => void;
@@ -75,6 +83,14 @@ function classifierOf(item: ExamItem): string | null {
   if (item.id === "ex.general.build") return "bmi_who";
   return null;
 }
+
+/** Scores that belong to a whole system, shown under its header once they have something to say. */
+const SYSTEM_RESULTS: Record<string, string[]> = {
+  respiratory: ["respiratory_distress_severity", "acute_asthma_severity", "crb65"],
+  nervous: ["rosier"],
+  eyes_ent_neck: ["dr_review"],
+  feet: ["iwgdf_risk", "dfi_iwgdf_idsa", "sinbad"],
+};
 
 const RESULT_TONE: Record<ClassifierResult["tone"], Health | undefined> = {
   ok: "ok",
@@ -173,6 +189,59 @@ function Stepper({
   );
 }
 
+/** A body map as a small grid: lungs front and back, three zones a side; the abdomen's nine
+ *  regions as they lie; spine levels in a run. Each cell says its zone, chosen ones are ticked. */
+function ZoneMap({
+  a,
+  has,
+  onPick,
+}: {
+  a: ExamAttribute;
+  has: (id: string) => boolean;
+  onPick: (id: string) => void;
+}) {
+  const zones = CAT.zones(a);
+  const cell = (z: { id: string; label: string }) => (
+    <button
+      key={z.id}
+      type="button"
+      aria-pressed={has(z.id)}
+      onClick={() => onPick(z.id)}
+      className={cx(
+        "text-cap inline-flex min-h-7 items-center justify-center gap-1 border px-1.5 py-1 text-center font-medium",
+        has(z.id)
+          ? "border-tk-accent-line bg-tk-accent-tint text-tk-accent"
+          : "border-tk-line bg-tk-surface text-tk-ink-2 hover:bg-tk-hover",
+        FOCUS,
+      )}
+    >
+      {has(z.id) ? <CheckIcon {...ICON} className="size-3 shrink-0" /> : null}
+      {z.label}
+    </button>
+  );
+  const views = (["front", "back"] as const).filter((v) => zones.some((z) => z.view === v));
+  if (views.length)
+    return (
+      <span className="flex flex-wrap gap-4">
+        {views.map((v) => (
+          <span key={v} className="flex flex-col gap-1">
+            <span className="text-cap text-tk-ink-3">{v === "front" ? "Front" : "Back"}</span>
+            <span className="rounded-ctl grid w-56 grid-cols-2 gap-px overflow-hidden">
+              {zones.filter((z) => z.view === v).map(cell)}
+            </span>
+          </span>
+        ))}
+      </span>
+    );
+  if (zones.length === 9)
+    return (
+      <span className="rounded-ctl grid max-w-md grid-cols-3 gap-px overflow-hidden">
+        {zones.map(cell)}
+      </span>
+    );
+  return <span className="flex flex-wrap gap-px">{zones.map(cell)}</span>;
+}
+
 function AttributeRow({
   item,
   a,
@@ -205,6 +274,8 @@ function AttributeRow({
       </span>
       {a.kind === "number" ? (
         <Stepper a={a} value={typeof v === "number" ? v : undefined} onSet={write} />
+      ) : a.kind === "zones" ? (
+        <ZoneMap a={a} has={has} onPick={(z) => write(z)} />
       ) : a.kind === "scale" ? (
         <span className="flex flex-wrap gap-1">
           {Array.from({ length: (a.range?.[1] ?? 10) - (a.range?.[0] ?? 0) + 1 }, (_, i) => {
@@ -357,7 +428,7 @@ function ItemRow({
               </Chip>
             ))}
           </span>
-        ) : always ? (
+        ) : always && item.id !== "ex.eyes_ent_neck.visual_acuity" ? (
           <span>
             <Chip
               selected={entry?.state === "negative"}
@@ -658,12 +729,14 @@ function StructuredSystem({
   x,
   set,
   focus,
+  onGo,
 }: {
   id: string;
   d: Draft;
   x: Derived;
   set: Set;
   focus: { part?: string; item?: string } | null;
+  onGo: (system: string, part?: string, item?: string) => void;
 }) {
   const system = CAT.system(id)!;
   const [partId, setPartId] = useState(focus?.part ?? system.parts[0]!.id);
@@ -687,13 +760,16 @@ function StructuredSystem({
         itemFlags.set(it, { level: f.level, badge: f.badge });
     }
 
-  const items = (pid: string) =>
-    CAT.itemsOf(id, pid).filter((it) => it.response.type !== "link" && appliesToSex(it, SEX));
+  const items = (pid: string) => CAT.itemsOf(id, pid).filter((it) => appliesToSex(it, SEX));
   const counts = (pid: string) => {
-    const list = items(pid);
+    const list = items(pid).filter((it) => it.response.type !== "link");
     return { done: list.filter((it) => it.id in ex.entries).length, of: list.length };
   };
   const sysNe = ex.systems?.[id]?.notExamined;
+  const locked = !!system.gate && !gateIsOpen(ex);
+  const sysResults = (SYSTEM_RESULTS[id] ?? [])
+    .map((c) => x.exam.results.get(c))
+    .filter((r): r is ClassifierResult => !!r && r.status !== "none" && !!(r.text || r.reason));
   const recorded = CAT.itemsOf(id).filter((it) => it.id in ex.entries).length;
   const total = CAT.itemsOf(id).filter(
     (it) => it.response.type !== "link" && appliesToSex(it, SEX),
@@ -702,7 +778,7 @@ function StructuredSystem({
   const para = x.exam.blocks.find((b) => b.id === id)?.text;
 
   const restNormal = () => {
-    const r = A.everythingElseNormal(CAT, ex, id, { sex: SEX });
+    const r = A.everythingElseNormal(CAT, ex, id, { sex: SEX, gateOpen: gateIsOpen(ex) });
     set((o) => ({ ...o, ex: r.draft }));
     setToast({
       text: r.set.length
@@ -782,6 +858,14 @@ function StructuredSystem({
         </div>
       </header>
 
+      {sysResults.length ? (
+        <div className="border-tk-line flex flex-col gap-1 border-b px-4 py-2">
+          {sysResults.map((r) => (
+            <Result key={r.id} r={r} />
+          ))}
+        </div>
+      ) : null}
+
       {toast ? (
         <p
           role="status"
@@ -853,21 +937,60 @@ function StructuredSystem({
               <ConsciousnessPart d={d} set={set} />
             </div>
           ) : null}
-          <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0 empty:hidden">
-            {items(part.id).map((it) => (
-              <ItemRow
-                key={it.id}
-                item={it}
+          {system.gate ? (
+            <div className="px-4 pt-3">
+              <IntimateGate
                 ex={ex}
-                x={x}
-                open={open === it.id}
-                onOpen={(o) => setOpen(o ? it.id : open === it.id ? null : open)}
                 onEx={onEx}
-                onNotExamined={() => setNe({ kind: "item", id: it.id, label: it.label })}
-                flag={itemFlags.get(it.id) ?? null}
+                reason0={
+                  x.exam.suggestions.find((s) => s.target.startsWith(`ex.${id}`))?.reasons[0] ?? ""
+                }
+                onDeclined={() =>
+                  set((o) => ({ ...o, ex: A.setSystemNotExamined(o.ex, id, { id: "declined" }) }))
+                }
               />
-            ))}
+            </div>
+          ) : null}
+          {part.block === "amts" ? (
+            <div className="px-4 pt-3">
+              <AmtsBlock ex={ex} onEx={onEx} />
+            </div>
+          ) : null}
+          <ul
+            className={cx(
+              "divide-tk-line m-0 flex list-none flex-col divide-y p-0 empty:hidden",
+              locked && "pointer-events-none opacity-50",
+            )}
+            inert={locked}
+          >
+            {items(part.id).map((it) =>
+              it.response.type === "link" ? (
+                <LinkRow key={it.id} item={it} ex={ex} x={x} onGo={onGo} />
+              ) : (
+                <ItemRow
+                  key={it.id}
+                  item={it}
+                  ex={ex}
+                  x={x}
+                  open={open === it.id}
+                  onOpen={(o) => setOpen(o ? it.id : open === it.id ? null : open)}
+                  onEx={onEx}
+                  onNotExamined={() => setNe({ kind: "item", id: it.id, label: it.label })}
+                  flag={itemFlags.get(it.id) ?? null}
+                />
+              ),
+            )}
           </ul>
+          {part.block === "pulses_grid" ? (
+            <div className="px-4 pb-3">
+              <PulsesBlock ex={ex} onEx={onEx} />
+            </div>
+          ) : null}
+          {part.block === "motor_grids" ? (
+            <div className="px-4 pb-3">
+              <MotorBlock ex={ex} x={x} onEx={onEx} />
+            </div>
+          ) : null}
         </>
       )}
 
@@ -919,49 +1042,6 @@ function StructuredSystem({
   );
 }
 
-/* ─── A system not yet upgraded ───────────────────────────────────── */
-
-type ExamState = "not" | "normal" | "found";
-const EXAM_WORD: Record<ExamState, string> = {
-  not: "Not examined",
-  normal: "Nothing abnormal",
-  found: "Findings",
-};
-
-function SimpleSystem({ id, d, set }: { id: string; d: Draft; set: Set }) {
-  const name = EXAM_SYSTEMS.find((s) => s.id === id)?.name ?? id;
-  const e = d.exam[id] ?? { state: "not" as ExamState, text: "" };
-  const put = (p: Partial<typeof e>) =>
-    set((o) => ({ ...o, exam: { ...o.exam, [id]: { ...e, ...p } } }));
-  return (
-    <section
-      aria-label={name}
-      className="rounded-card border-tk-line bg-tk-surface flex flex-col gap-2 border p-3"
-    >
-      <h3 className="text-title text-tk-ink m-0 font-semibold">{name}</h3>
-      <span className="text-cap text-tk-ink-3">
-        This system still takes a simple record. Its catalogue items come in its own round.
-      </span>
-      <ChipRow
-        options={(Object.keys(EXAM_WORD) as ExamState[]).map((k) => ({
-          id: k,
-          label: EXAM_WORD[k],
-        }))}
-        value={e.state}
-        onPick={(s) => put({ state: s ?? "not" })}
-      />
-      {e.state === "found" ? (
-        <Textarea
-          aria-label={`${name} findings`}
-          rows={3}
-          value={e.text}
-          onChange={(ev) => put({ text: ev.target.value })}
-        />
-      ) : null}
-    </section>
-  );
-}
-
 /* ─── The systems view ────────────────────────────────────────────── */
 
 export function SystemsPanel({ d, x, set }: { d: Draft; x: Derived; set: Set }) {
@@ -971,18 +1051,12 @@ export function SystemsPanel({ d, x, set }: { d: Draft; x: Derived; set: Set }) 
   const ex = d.ex;
 
   const word = (id: string): { text: string; tone?: "found" } => {
-    if (STRUCTURED.has(id)) {
-      if (ex.systems?.[id]?.notExamined) return { text: "Not examined" };
-      const its = CAT.itemsOf(id);
-      const rec = its.filter((it) => it.id in ex.entries).length;
-      const pos = its.filter((it) => ex.entries[it.id]?.state === "positive").length;
-      if (!rec) return { text: "—" };
-      return pos ? { text: `${pos} found`, tone: "found" } : { text: `${rec} normal` };
-    }
-    const e = d.exam[id];
-    return !e || e.state === "not"
-      ? { text: "—" }
-      : { text: EXAM_WORD[e.state], ...(e.state === "found" ? { tone: "found" as const } : {}) };
+    if (ex.systems?.[id]?.notExamined) return { text: "Not examined" };
+    const its = CAT.itemsOf(id);
+    const rec = its.filter((it) => it.id in ex.entries).length;
+    const pos = its.filter((it) => ex.entries[it.id]?.state === "positive").length;
+    if (!rec) return { text: "—" };
+    return pos ? { text: `${pos} found`, tone: "found" } : { text: `${rec} normal` };
   };
 
   const todo = x.exam.suggestions.filter((s) => !s.done);
@@ -1073,11 +1147,19 @@ export function SystemsPanel({ d, x, set }: { d: Draft; x: Derived; set: Set }) 
         })}
       </div>
 
-      {STRUCTURED.has(sys) ? (
-        <StructuredSystem key={`${sys}-${key}`} id={sys} d={d} x={x} set={set} focus={focus} />
-      ) : (
-        <SimpleSystem id={sys} d={d} set={set} />
-      )}
+      <StructuredSystem
+        key={`${sys}-${key}`}
+        id={sys}
+        d={d}
+        x={x}
+        set={set}
+        focus={focus}
+        onGo={(system, part, item) => {
+          setSys(system);
+          setFocus({ ...(part ? { part } : {}), ...(item ? { item } : {}) });
+          setKey((k) => k + 1);
+        }}
+      />
     </div>
   );
 }
