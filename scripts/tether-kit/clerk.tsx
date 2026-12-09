@@ -62,7 +62,6 @@ import {
   KeyValueGrid,
   Label,
   MedicineList,
-  MorphCard,
   NoteBlocks,
   Notice,
   NUM,
@@ -113,7 +112,7 @@ import {
 } from "@/lib/clerking/answers";
 import { appliesTo, isRestricted, rosSystemsFor } from "@/lib/clerking/catalogue";
 import { SECTION_BLOCK, symptomSentence } from "@/lib/clerking/compose";
-import { operationGroups, OPERATIONS } from "@/lib/clerking/pick-lists";
+import { OCCUPATIONS, operationGroups, OPERATIONS } from "@/lib/clerking/pick-lists";
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { SECTIONS, systemStatuses } from "@/lib/clerking/status";
 import {
@@ -376,67 +375,6 @@ function propertyRows(
         ),
     })),
   ];
-}
-
-/**
- * A symptom's properties in the unfolding card: closed it shows the answers so far and how many are asked;
- * open, each property is answered in place.
- */
-function PropertyCard({
-  symptom,
-  entry,
-  onChange,
-  title,
-  sub,
-  icon,
-  actions,
-  float,
-  defaultOpen,
-}: {
-  symptom: Symptom;
-  entry: SymptomEntry;
-  onChange: (e: SymptomEntry) => void;
-  title: string;
-  sub?: ReactNode;
-  icon?: ReactNode;
-  actions?: ReactNode;
-  /** Opens over its neighbours, and also on rest. */
-  float?: boolean;
-  defaultOpen?: boolean;
-}) {
-  const rows = propertyRows(symptom, entry, onChange);
-  if (!rows.length)
-    return (
-      <p className="text-cap text-tk-ink-3 m-0">
-        The catalogue asks nothing more about {title.toLowerCase()}.
-      </p>
-    );
-  return (
-    <MorphCard
-      icon={icon}
-      title={title}
-      sub={sub}
-      stepsHidden
-      float={float}
-      hover={float}
-      defaultOpen={defaultOpen}
-      steps={rows.map((r) => ({ key: r.key, label: r.label, done: !!r.value }))}
-      facts={rows.map((r) => ({
-        key: r.key,
-        icon: null,
-        label: r.label,
-        value: r.value ? `${r.label}: ${r.value}` : null,
-        control: r.control,
-      }))}
-      people={[]}
-      actions={actions}
-      words={{
-        open: "show its questions",
-        close: "fold its questions",
-        progress: (n, t) => `${n} of ${t} asked`,
-      }}
-    />
-  );
 }
 
 function PropertyEditor({
@@ -708,6 +646,8 @@ function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
   const [seq, setSeq] = useState(1);
   const [all, setAll] = useState(false);
   const [cards, setCards] = useState(false);
+  /** The one complaint card whose questions are showing. */
+  const [cardOpen, setCardOpen] = useState<string | null>(null);
   const add = (id: string) => {
     const key = `c${seq}`;
     setSeq(seq + 1);
@@ -774,18 +714,39 @@ function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
                   </Button>
                 </>
               );
+              const open = cardOpen === c.key;
               return s ? (
-                <PropertyCard
+                <div
                   key={c.key}
-                  float
-                  icon={<MessageSquareTextIcon {...ICON} className="size-4" />}
-                  title={s.label}
-                  sub={symptomSentence(CAT, s, c) || "No question answered yet"}
-                  symptom={s}
-                  entry={c}
-                  onChange={(e) => setH((h) => updateComplaint(h, c.key, () => ({ ...c, ...e })))}
-                  actions={actions}
-                />
+                  className={cx(
+                    "rounded-card bg-tk-surface flex flex-col border p-2",
+                    open ? "border-tk-line-strong @3xl:col-span-2" : "border-tk-line",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <MessageSquareTextIcon {...ICON} className="text-tk-ink-3 size-4 shrink-0" />
+                    <span className="text-ui text-tk-ink min-w-0 flex-1 font-semibold">
+                      {s.label}
+                    </span>
+                    <Button size="s" tone="ghost" onClick={() => openComplaint(c.key)}>
+                      Red flags and more
+                    </Button>
+                    <IconButton
+                      size="s"
+                      label={`Remove ${s.label}`}
+                      onClick={() => setH((h) => removeComplaint(h, c.key))}
+                    >
+                      <XIcon {...ICON} className="size-3.5" />
+                    </IconButton>
+                  </div>
+                  <InlineDetail
+                    symptom={s}
+                    entry={c}
+                    onChange={(e) => setH((h) => updateComplaint(h, c.key, () => ({ ...c, ...e })))}
+                    open={open}
+                    setOpen={(o) => setCardOpen(o ? c.key : null)}
+                  />
+                </div>
               ) : (
                 <div key={c.key} className="rounded-card border-tk-line border p-2">
                   <span className="text-ui text-tk-ink">{c.text}</span>
@@ -1319,9 +1280,9 @@ const NO_DURATION = { id: "", label: "", duration: false } as unknown as Symptom
 function PastConditions({
   d,
   setH,
-  conds: all,
+  conds: every,
 }: Pick<StepProps, "d" | "setH"> & { conds: Cond[] }) {
-  const conds = all.filter((c) => appliesTo(c.applies_to_sex, SEX));
+  const conds = every.filter((c) => appliesTo(c.applies_to_sex, SEX));
   const answers = d.history.past.conditions;
   const since = OPT[CAT.data.past_history.since_options_ref as string] ?? [];
   const yes = conds.filter((c) => answers[c.id]?.answer === "yes");
@@ -1329,6 +1290,7 @@ function PastConditions({
   const open = conds.filter((c) => !answers[c.id]);
   const [detail, setDetail] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [all, setAll] = useState(false);
   const cond = (fn: (m: History["past"]["conditions"]) => History["past"]["conditions"]) =>
     setH((h) => ({ ...h, past: { ...h.past, conditions: fn(h.past.conditions) } }));
   const add = (id: string) => {
@@ -1361,18 +1323,52 @@ function PastConditions({
         </span>
       }
     >
-      <Combobox
-        aria-label="Add a condition the patient has"
-        options={[...open, ...no].map((c) => ({
-          value: c.id,
-          label: c.label,
-          hint: answers[c.id]?.answer === "no" ? "Answered no" : undefined,
-        }))}
-        value={null}
-        onChange={(v) => v && add(v)}
-        placeholder="Search the conditions catalogue"
-        empty="No condition in the catalogue matches"
-        lead={<PlusIcon {...ICON} className="size-3.5" />}
+      <span className="flex flex-wrap gap-1.5">
+        <span className="min-w-56 flex-1">
+          <Combobox
+            aria-label="Add a condition the patient has"
+            options={[...open, ...no].map((c) => ({
+              value: c.id,
+              label: c.label,
+              hint: answers[c.id]?.answer === "no" ? "Answered no" : undefined,
+            }))}
+            value={null}
+            onChange={(v) => v && add(v)}
+            placeholder="Search the conditions catalogue"
+            empty="No condition in the catalogue matches"
+            lead={<PlusIcon {...ICON} className="size-3.5" />}
+          />
+        </span>
+        <Button icon={<ListIcon {...ICON} className="size-3.5" />} onClick={() => setAll(true)}>
+          All conditions
+        </Button>
+      </span>
+      <CatalogueDialog
+        open={all}
+        onClose={() => setAll(false)}
+        title="All conditions"
+        description={`${conds.length} in the signed catalogue for this patient. Tap one the patient has; tap again to take it off.`}
+        groups={[
+          { id: "has", label: "Has", items: yes },
+          { id: "open", label: "Not asked yet", items: open },
+          { id: "no", label: "Answered no", items: no },
+        ]
+          .map((g) => ({
+            ...g,
+            items: g.items.map((c) => ({ ...c, locked: isRestricted(c.sensitivity) })),
+          }))
+          .filter((g) => g.items.length)}
+        selected={(id) => answers[id]?.answer === "yes"}
+        onPick={(id) =>
+          answers[id]?.answer === "yes"
+            ? cond((m) => {
+                const next = { ...m };
+                delete next[id];
+                return next;
+              })
+            : add(id)
+        }
+        empty="No condition in the catalogue matches."
       />
       <ul className="m-0 flex list-none flex-col p-0 pt-2">
         {yes.map((c) => {
@@ -1476,6 +1472,7 @@ function PastOperations({ d, setH }: Pick<StepProps, "d" | "setH">) {
   const ops = d.history.past.operations;
   const list = ops === "none" ? [] : (ops ?? []);
   const [typed, setTyped] = useState("");
+  const [all, setAll] = useState(false);
   const setOps = (next: History["past"]["operations"]) =>
     setH((h) => ({ ...h, past: { ...h.past, operations: next } }));
   const options = operationGroups(SEX).flatMap((g) =>
@@ -1506,6 +1503,30 @@ function PastOperations({ d, setH }: Pick<StepProps, "d" | "setH">) {
             placeholder="Search operations by name"
             empty="Not on the list: type it below"
             lead={<PlusIcon {...ICON} className="size-3.5" />}
+          />
+          <span className="pt-1.5">
+            <Button
+              size="s"
+              icon={<ListIcon {...ICON} className="size-3.5" />}
+              onClick={() => setAll(true)}
+            >
+              All operations
+            </Button>
+          </span>
+          <CatalogueDialog
+            open={all}
+            onClose={() => setAll(false)}
+            title="All operations"
+            description={`${options.length} on the list, by specialty. Tap each one the patient has had.`}
+            groups={operationGroups(SEX)}
+            selected={(id) => list.some((o) => o.code === id)}
+            onPick={(id) => {
+              const o = options.find((x) => x.value === id);
+              if (!o) return;
+              if (list.some((x) => x.code === id)) setOps(list.filter((x) => x.code !== id));
+              else addOp({ text: o.label, code: o.value });
+            }}
+            empty="Nothing on the list matches. Type it in the box below the search instead."
           />
           <form
             className="flex gap-1.5 pt-1.5"
@@ -1637,47 +1658,167 @@ function PastTransfusions({ d, setH }: Pick<StepProps, "d" | "setH">) {
 }
 
 function FamilyStep({ d, setH }: StepProps) {
-  const conds = CAT.data.family_history.conditions as {
-    id: string;
-    label: string;
-    sensitivity?: string;
-  }[];
+  const conds = CAT.data.family_history.conditions as Cond[];
+  const rel = OPT.relations ?? [];
+  const fam = d.history.family;
+  const yes = conds.filter((c) => fam[c.id]?.answer === "yes");
+  const no = conds.filter((c) => fam[c.id]?.answer === "no");
+  const open = conds.filter((c) => !fam[c.id]);
+  const [asking, setAsking] = useState(false);
+  const setFam = (fn: (f: History["family"]) => History["family"]) =>
+    setH((h) => ({ ...h, family: fn(h.family) }));
+  const byRelative = rel
+    .map((r) => ({
+      r,
+      has: yes.filter((c) => fam[c.id]?.relations?.includes(r.id)).map((c) => c.label),
+    }))
+    .filter((x) => x.has.length);
+  const name = (c: Cond) => (
+    <span className="inline-flex items-center gap-1">
+      {c.label}
+      {isRestricted(c.sensitivity) ? (
+        <LockIcon {...ICON} aria-label="Restricted" className="text-tk-ink-3 size-3" />
+      ) : null}
+    </span>
+  );
   return (
-    <Block title="Conditions in the family">
-      <div className="grid gap-x-6 @3xl:grid-cols-2">
-        {conds.map((c) => {
-          const a = d.history.family[c.id];
+    <Block
+      title="Conditions in the family"
+      tools={
+        <span className="flex items-center gap-2">
+          <span className="w-28">
+            <ProgressBar
+              done={conds.length - open.length}
+              total={conds.length}
+              label={`${conds.length - open.length} of ${conds.length} asked`}
+            />
+          </span>
+          <span className={cx("text-cap text-tk-ink-2", NUM)}>
+            {conds.length - open.length} of {conds.length} asked
+          </span>
+        </span>
+      }
+    >
+      {open.length ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-cap text-tk-ink-3">Add what runs in the family</span>
+          {open.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setFam((f) => ({ ...f, [c.id]: { answer: "yes" } }))}
+              className={cx(
+                "rounded-mark border-tk-line-strong text-cap text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink inline-flex items-center gap-1 border border-dashed px-1.5 py-0.5",
+                FOCUS,
+              )}
+            >
+              <PlusIcon {...ICON} className="size-3" />
+              {name(c)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <ul className="m-0 flex list-none flex-col p-0 pt-2">
+        {yes.map((c) => {
+          const who = fam[c.id]?.relations ?? [];
           return (
+            <li
+              key={c.id}
+              className="border-tk-line grid items-center gap-x-3 gap-y-1 border-b py-2 last:border-b-0 sm:grid-cols-[11rem_minmax(0,1fr)_auto]"
+            >
+              <span className="text-ui text-tk-ink flex flex-col font-medium">
+                {name(c)}
+                <span className="text-cap text-tk-ink-3 font-normal">
+                  {who.length
+                    ? `${who.length} relative${who.length > 1 ? "s" : ""}`
+                    : "Who has it?"}
+                </span>
+              </span>
+              <Chips
+                label={`Who has ${c.label}`}
+                options={rel}
+                selected={(id) => who.includes(id)}
+                onPick={(id) =>
+                  setFam((f) => ({
+                    ...f,
+                    [c.id]: { ...f[c.id]!, relations: toggleIn(f[c.id]?.relations, id) },
+                  }))
+                }
+              />
+              <IconButton
+                size="s"
+                label={`Remove ${c.label}`}
+                onClick={() =>
+                  setFam((f) => {
+                    const next = { ...f };
+                    delete next[c.id];
+                    return next;
+                  })
+                }
+              >
+                <XIcon {...ICON} className="size-3.5" />
+              </IconButton>
+            </li>
+          );
+        })}
+        {!yes.length ? (
+          <li className="text-ui text-tk-ink-3 py-2">Nothing recorded as running in the family.</li>
+        ) : null}
+      </ul>
+      {byRelative.length ? (
+        <div className="flex flex-wrap items-center gap-1 pt-2">
+          <span className="text-cap text-tk-ink-3 pr-1">By relative</span>
+          {byRelative.map(({ r, has }) => (
+            <span
+              key={r.id}
+              className="rounded-mark border-tk-line text-cap inline-flex items-baseline gap-1 border px-1.5 py-0.5"
+            >
+              <span className="text-tk-ink-3">{r.label}</span>
+              <span className="text-tk-ink font-medium">{has.join(", ")}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {no.length ? (
+        <p className="text-cap text-tk-ink-3 m-0 pt-2">
+          Not in the family: {no.map((c) => c.label).join(", ")}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-1.5 pt-2">
+        <Button
+          size="s"
+          disabledReason={open.length ? undefined : "Every condition is asked"}
+          onClick={() => setAsking(!asking)}
+        >
+          {asking ? "Fold the list" : `Ask through the rest · ${open.length}`}
+        </Button>
+        <Button
+          size="s"
+          tone="ghost"
+          disabledReason={open.length ? undefined : "Every condition is asked"}
+          onClick={() =>
+            setFam((f) => ({
+              ...f,
+              ...Object.fromEntries(open.map((c) => [c.id, { answer: "no" as const }])),
+            }))
+          }
+        >
+          None of the rest{open.length ? ` · ${open.length} to no` : ""}
+        </Button>
+      </div>
+      <Unfold open={asking && open.length > 0}>
+        <div className="grid gap-x-6 pt-1 @3xl:grid-cols-2">
+          {open.map((c) => (
             <YesNoRow
               key={c.id}
               label={c.label}
               locked={isRestricted(c.sensitivity)}
-              value={a?.answer}
-              onAnswer={(v) => setH((h) => ({ ...h, family: toggleEntry(h.family, c.id, v) }))}
-            >
-              {a?.answer === "yes" ? (
-                <Chips
-                  label={`Who has ${c.label}`}
-                  options={OPT.relations ?? []}
-                  selected={(id) => !!a.relations?.includes(id)}
-                  onPick={(id) =>
-                    setH((h) => ({
-                      ...h,
-                      family: {
-                        ...h.family,
-                        [c.id]: {
-                          ...h.family[c.id]!,
-                          relations: toggleIn(h.family[c.id]?.relations, id),
-                        },
-                      },
-                    }))
-                  }
-                />
-              ) : null}
-            </YesNoRow>
-          );
-        })}
-      </div>
+              value={undefined}
+              onAnswer={(v) => setFam((f) => toggleEntry(f, c.id, v))}
+            />
+          ))}
+        </div>
+      </Unfold>
     </Block>
   );
 }
@@ -1775,15 +1916,13 @@ function SocialStep({ d, setH }: StepProps) {
               onPick={(id) => soc((s) => ({ ...s, activity: s.activity === id ? undefined : id }))}
             />
           </div>
-          <Field label="Work" optional>
-            {(f) => (
-              <Input
-                {...f}
-                value={so.occupation ?? ""}
-                onChange={(e) => soc((s) => ({ ...s, occupation: e.target.value || undefined }))}
-              />
-            )}
-          </Field>
+          <OccupationPicker
+            value={so.occupation}
+            code={so.occupationCode}
+            onChange={(occupation, occupationCode) =>
+              soc((s) => ({ ...s, occupation, occupationCode }))
+            }
+          />
         </div>
       </Block>
     </>
@@ -2453,6 +2592,198 @@ const ALL_SYMPTOMS = (() => {
 })();
 
 /** Every symptom the catalogue offers as a complaint, by body system, with a filter. */
+const OCC_OPTIONS = OCCUPATIONS.groups.flatMap((g) =>
+  g.items.map((o) => ({ value: o.id, label: o.label, hint: g.label })),
+);
+
+/**
+ * Work: picked from the occupations list by search or from the whole list by kind of work, or typed
+ * as the patient says it. A pick keeps its list id beside the words; typed words have none.
+ */
+function OccupationPicker({
+  value,
+  code,
+  onChange,
+}: {
+  value: string | undefined;
+  code: string | undefined;
+  onChange: (occupation: string | undefined, code: string | undefined) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState("");
+  const pick = (id: string) => {
+    const o = OCC_OPTIONS.find((x) => x.value === id);
+    if (o) onChange(o.label, o.value);
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <Label>Work</Label>
+      {value ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="rounded-mark border-tk-line text-ui inline-flex items-baseline gap-1.5 border px-2 py-0.5">
+            <span className="text-tk-ink font-medium">{value}</span>
+            <span className="text-cap text-tk-ink-3">
+              {code ? OCC_OPTIONS.find((o) => o.value === code)?.hint : "typed"}
+            </span>
+          </span>
+          <Button size="s" tone="ghost" onClick={() => onChange(undefined, undefined)}>
+            Change
+          </Button>
+        </span>
+      ) : (
+        <>
+          <span className="flex flex-wrap gap-1.5">
+            <span className="min-w-56 flex-1">
+              <Combobox
+                aria-label="Search occupations"
+                options={OCC_OPTIONS}
+                value={null}
+                onChange={(v) => v && pick(v)}
+                placeholder="Search occupations"
+                empty="Not on the list: type it instead"
+                lead={<SearchIcon {...ICON} className="size-3.5" />}
+              />
+            </span>
+            <Button icon={<ListIcon {...ICON} className="size-3.5" />} onClick={() => setAll(true)}>
+              All occupations
+            </Button>
+            <Button tone="ghost" onClick={() => setTyping(!typing)}>
+              Type my own
+            </Button>
+          </span>
+          <Unfold open={typing}>
+            <form
+              className="flex gap-1.5 pt-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (typed.trim()) onChange(typed.trim(), undefined);
+                setTyped("");
+                setTyping(false);
+              }}
+            >
+              <span className="min-w-0 flex-1">
+                <Input
+                  aria-label="Work, as the patient says it"
+                  placeholder="As the patient says it"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                />
+              </span>
+              <Button
+                size="s"
+                type="submit"
+                disabledReason={typed.trim() ? undefined : "Type it first"}
+              >
+                Use
+              </Button>
+            </form>
+          </Unfold>
+        </>
+      )}
+      <p className="text-cap text-tk-ink-3 m-0">
+        Optional. List {OCCUPATIONS.id} is a draft awaiting the Clinical Safety Officer.
+      </p>
+      <CatalogueDialog
+        open={all}
+        onClose={() => setAll(false)}
+        title="All occupations"
+        description={`${OCC_OPTIONS.length} on the list, by kind of work`}
+        groups={OCCUPATIONS.groups}
+        selected={(id) => code === id}
+        onPick={(id) => {
+          pick(id);
+          setAll(false);
+        }}
+        empty="Nothing on the list matches. Close this and use Type my own."
+      />
+    </div>
+  );
+}
+
+/** A whole pick list by group, with a filter: the "show all" behind every catalogue search. */
+function CatalogueDialog({
+  open,
+  onClose,
+  title,
+  description,
+  groups,
+  selected,
+  onPick,
+  empty,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description: string;
+  groups: readonly {
+    id: string;
+    label: string;
+    items: readonly { id: string; label: string; terms?: readonly string[]; locked?: boolean }[];
+  }[];
+  selected: (id: string) => boolean;
+  onPick: (id: string) => void;
+  empty: string;
+}) {
+  const [q, setQ] = useState("");
+  const words = q.trim().toLowerCase();
+  const shown = groups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((o) =>
+        `${o.label} ${(o.terms ?? []).join(" ")}`.toLowerCase().includes(words),
+      ),
+    }))
+    .filter((g) => g.items.length);
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="wide"
+      title={title}
+      description={description}
+      actions={
+        <Button tone="primary" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Input
+          aria-label={`Filter: ${title}`}
+          placeholder="Filter by name"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          lead={<SearchIcon {...ICON} className="size-3.5" />}
+        />
+        {shown.length ? (
+          <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((g) => (
+              <section key={g.id} className="flex flex-col gap-1">
+                <h3 className="text-cap text-tk-ink-3 m-0 font-semibold">{g.label}</h3>
+                <div className="flex flex-wrap gap-1">
+                  {g.items.map((o) => (
+                    <Chip key={o.id} selected={selected(o.id)} onClick={() => onPick(o.id)}>
+                      <span className="inline-flex items-center gap-1">
+                        {o.label}
+                        {o.locked ? (
+                          <LockIcon {...ICON} aria-label="Restricted" className="size-3" />
+                        ) : null}
+                      </span>
+                    </Chip>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <p className="text-ui text-tk-ink-3 m-0">{empty}</p>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 function AllSymptomsDialog({
   open,
   onClose,
