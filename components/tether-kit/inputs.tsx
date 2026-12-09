@@ -170,6 +170,23 @@ export function Combobox({
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(!!defaultOpen);
   const [at, setAt] = useState(0);
+  const [up, setUp] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  /** Open upward when the space below, inside the nearest scrolling box, is too short for the list. */
+  const place = () => {
+    const el = box.current;
+    if (!el) return;
+    let clip: { top: number; bottom: number } = { top: 0, bottom: window.innerHeight };
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) {
+        const r = p.getBoundingClientRect();
+        clip = { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, window.innerHeight) };
+        break;
+      }
+    }
+    const r = el.getBoundingClientRect();
+    setUp(clip.bottom - r.bottom < 236 && r.top - clip.top > clip.bottom - r.bottom);
+  };
   const found = useMemo(
     () =>
       options.filter((o) =>
@@ -183,7 +200,7 @@ export function Combobox({
     setOpen(false);
   };
   return (
-    <span className="relative block">
+    <span ref={box} className="relative block">
       <Input
         {...ids}
         role="combobox"
@@ -193,7 +210,10 @@ export function Combobox({
         lead={lead}
         placeholder={chosen ? chosen.label : placeholder}
         value={open ? q : (chosen?.label ?? "")}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          place();
+          setOpen(true);
+        }}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onChange={(e) => {
           setQ(e.target.value);
@@ -213,7 +233,10 @@ export function Combobox({
         <ul
           id={listId}
           role="listbox"
-          className="rounded-card border-tk-line bg-tk-surface shadow-tk-float absolute top-full right-0 left-0 z-30 m-0 mt-1 flex max-h-56 list-none flex-col overflow-y-auto border p-1"
+          className={cx(
+            "rounded-card border-tk-line bg-tk-surface shadow-tk-float absolute right-0 left-0 z-30 m-0 flex max-h-56 list-none flex-col overflow-y-auto overscroll-contain border p-1",
+            up ? "bottom-full mb-1" : "top-full mt-1",
+          )}
         >
           {found.length ? (
             found.map((o, i) => (
@@ -225,7 +248,7 @@ export function Combobox({
                 onClick={() => pick(o.value)}
                 onMouseEnter={() => setAt(i)}
                 className={cx(
-                  "rounded-ctl text-ui flex min-h-7 cursor-pointer items-center gap-2 px-2 py-0.5",
+                  "rounded-ctl text-ui flex min-h-7 shrink-0 cursor-pointer items-center gap-2 px-2 py-1",
                   i === at ? "bg-tk-hover text-tk-ink" : "text-tk-ink-2",
                 )}
               >

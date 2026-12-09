@@ -20,9 +20,11 @@ import {
   HomeIcon,
   LightbulbIcon,
   ListChecksIcon,
+  ListIcon,
   LockIcon,
   MessageSquareTextIcon,
   PlusIcon,
+  SearchIcon,
   StethoscopeIcon,
   UsersIcon,
   XIcon,
@@ -30,6 +32,7 @@ import {
 
 import {
   AllergyList,
+  Avatar,
   Button,
   Card,
   CheckList,
@@ -38,10 +41,12 @@ import {
   CountStepper,
   cx,
   Dialog,
+  EASE,
   EmptyState,
   Field,
   FlagList,
   FloatCard,
+  FOCUS,
   HEALTH_FILL,
   IC,
   ICON,
@@ -57,7 +62,6 @@ import {
   PLACE,
   pointsTone,
   Popover,
-  RoundStrip,
   ScaleInput,
   ScoreChip,
   Segments,
@@ -387,6 +391,7 @@ const COMPLAINT_OPTIONS = CAT.symptoms
 
 function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
   const [seq, setSeq] = useState(1);
+  const [all, setAll] = useState(false);
   const add = (id: string) => {
     const key = `c${seq}`;
     setSeq(seq + 1);
@@ -447,14 +452,31 @@ function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
           <EmptyState title="No complaint yet" body="Add what brought the patient in." />
         )}
         <div className="flex flex-col gap-2 pt-3">
-          <Combobox
-            aria-label="Add a complaint"
-            options={COMPLAINT_OPTIONS}
-            value={null}
-            onChange={(v) => v && add(v)}
-            placeholder="Search symptoms, synonyms and local words"
-            empty="No symptom in the catalogue matches"
-            lead={<PlusIcon {...ICON} className="size-3.5" />}
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <Combobox
+                aria-label="Add a complaint"
+                options={COMPLAINT_OPTIONS}
+                value={null}
+                onChange={(v) => v && add(v)}
+                placeholder="Search symptoms, synonyms and local words"
+                empty="No symptom in the catalogue matches"
+                lead={<PlusIcon {...ICON} className="size-3.5" />}
+              />
+            </div>
+            <Button icon={<ListIcon {...ICON} className="size-3.5" />} onClick={() => setAll(true)}>
+              All symptoms
+            </Button>
+          </div>
+          <AllSymptomsDialog
+            open={all}
+            onClose={() => setAll(false)}
+            has={(id) => d.history.complaints.some((c) => c.symptom === id)}
+            onAdd={(id) => {
+              const key = `c${seq}`;
+              setSeq(seq + 1);
+              setH((h) => addComplaint(h, id, key));
+            }}
           />
           <Chips
             label="Common complaints"
@@ -590,6 +612,18 @@ function SystemsStep({ d, x, setH }: StepProps) {
       </div>
     </>
   );
+}
+
+/** Conditions answered yes in past history, with how long, as the header's known diagnoses. */
+function known(d: Draft): string[] {
+  const conds = CAT.data.past_history.conditions as { id: string; label: string }[];
+  const since = OPT[CAT.data.past_history.since_options_ref as string] ?? [];
+  return conds
+    .filter((c) => d.history.past.conditions[c.id]?.answer === "yes")
+    .map((c) => {
+      const s = since.find((o) => o.id === d.history.past.conditions[c.id]?.since)?.label;
+      return s ? `${c.label} · ${s.toLowerCase()}` : c.label;
+    });
 }
 
 function PastStep({ d, set, setH }: StepProps) {
@@ -1273,6 +1307,155 @@ function PlanStep({ d, x, set }: StepProps) {
   );
 }
 
+/**
+ * The ten steps as one slim row of numbered keys: filled when done, ringed when open, a dot when still
+ * required. The name shows on hover and is read out; the count says it in words.
+ */
+function StepTrack({
+  current,
+  onPick,
+  state,
+}: {
+  current: Step;
+  onPick: (s: Step) => void;
+  state: (s: Step) => string;
+}) {
+  const done = SECTIONS.filter((s) => state(s.id) === "done").length;
+  return (
+    <nav aria-label="Clerking steps" className="ml-auto flex min-w-0 items-center gap-2">
+      <span className={cx("text-cap text-tk-ink-3 whitespace-nowrap", NUM)}>
+        {done} of {SECTIONS.length} done
+      </span>
+      <ol className="m-0 flex list-none flex-wrap gap-0.5 p-0">
+        {SECTIONS.map((s) => {
+          const t = state(s.id);
+          const here = s.id === current;
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                title={`${s.num} ${s.title}`}
+                aria-label={`${s.num} ${s.title}: ${t === "done" ? "done" : t === "required" ? "required" : "to do"}`}
+                aria-current={here ? "step" : undefined}
+                onClick={() => onPick(s.id)}
+                className={cx(
+                  "rounded-ctl font-tk-mono text-micro relative inline-flex h-6 w-7 items-center justify-center border",
+                  NUM,
+                  FOCUS,
+                  EASE,
+                  t === "done"
+                    ? "border-tk-brand bg-tk-brand text-tk-on-brand"
+                    : "border-tk-line bg-tk-surface text-tk-ink-2 hover:bg-tk-hover",
+                  here && "ring-tk-accent ring-2 ring-offset-1",
+                )}
+              >
+                {s.num}
+                {t === "required" ? (
+                  <span
+                    aria-hidden
+                    className="bg-tk-ink absolute top-0.5 right-0.5 size-1 rounded-full"
+                  />
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+const SYSTEM_NAME = new Map(
+  (CAT.data.review_of_systems.systems as { id: string; label: string }[]).map((s) => [
+    s.id,
+    s.label,
+  ]),
+);
+const ALL_SYMPTOMS = (() => {
+  const groups = new Map<string, Symptom[]>();
+  for (const s of CAT.symptoms) {
+    if (!s.offer_as_complaint || !appliesTo(s.applies_to_sex, SEX)) continue;
+    const g = s.systems[0] === "eye" ? "ent" : (s.systems[0] ?? "gen");
+    groups.set(g, [...(groups.get(g) ?? []), s]);
+  }
+  return [...groups.entries()]
+    .map(([id, list]) => ({
+      id,
+      label: SYSTEM_NAME.get(id) ?? "Other",
+      list: list.sort((a, b) => a.label.localeCompare(b.label)),
+    }))
+    .sort(
+      (a, b) =>
+        (CAT.data.review_of_systems.systems as { id: string }[]).findIndex((s) => s.id === a.id) -
+        (CAT.data.review_of_systems.systems as { id: string }[]).findIndex((s) => s.id === b.id),
+    );
+})();
+
+/** Every symptom the catalogue offers as a complaint, by body system, with a filter. */
+function AllSymptomsDialog({
+  open,
+  onClose,
+  has,
+  onAdd,
+}: {
+  open: boolean;
+  onClose: () => void;
+  has: (id: string) => boolean;
+  onAdd: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const words = q.trim().toLowerCase();
+  const shown = ALL_SYMPTOMS.map((g) => ({
+    ...g,
+    list: g.list.filter((s) =>
+      `${s.label} ${s.synonyms.join(" ")} ${s.local_terms.join(" ")}`.toLowerCase().includes(words),
+    ),
+  })).filter((g) => g.list.length);
+  const count = ALL_SYMPTOMS.reduce((n, g) => n + g.list.length, 0);
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="wide"
+      title="All symptoms"
+      description={`${count} complaints from the signed catalogue, by body system`}
+      actions={
+        <Button tone="primary" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Input
+          aria-label="Filter symptoms"
+          placeholder="Filter by name, synonym or local word"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          lead={<SearchIcon {...ICON} className="size-3.5" />}
+        />
+        {shown.length ? (
+          <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((g) => (
+              <section key={g.id} className="flex flex-col gap-1">
+                <h3 className="text-cap text-tk-ink-3 m-0 font-semibold">{g.label}</h3>
+                <div className="flex flex-wrap gap-1">
+                  {g.list.map((s) => (
+                    <Chip key={s.id} selected={has(s.id)} onClick={() => !has(s.id) && onAdd(s.id)}>
+                      {s.label}
+                    </Chip>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <p className="text-ui text-tk-ink-3 m-0">No symptom in the catalogue matches.</p>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 const BODY: Record<Step, (p: StepProps) => ReactNode> = {
   complaint: ComplaintStep,
   history: HistoryStep,
@@ -1334,15 +1517,30 @@ export function ClerkSite() {
       >
         <Card flush className="flex flex-col @5xl:h-[min(44rem,calc(100dvh-5.5rem))]">
           <header className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2">
-            <span className="text-ui text-tk-ink flex flex-wrap items-center gap-x-2 font-semibold">
-              {PATIENT.name}
-              <span className="text-cap text-tk-ink-3 font-normal">
-                {PATIENT.ageYears} y · Male · sample
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span title="No photo on file">
+                <Avatar name={PATIENT.name} size="l" />
               </span>
-              {d.signed ? (
-                <Tag state="done">Signed {d.signed}</Tag>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-ui text-tk-ink flex flex-wrap items-center gap-x-2 font-semibold">
+                  {PATIENT.name}
+                  {d.signed ? (
+                    <Tag state="done">Signed {d.signed}</Tag>
+                  ) : (
+                    <Tag state="doing">Draft</Tag>
+                  )}
+                </span>
+                <span className="text-cap text-tk-ink-3">
+                  {PATIENT.ageYears} y · Male · sample · no photo on file
+                </span>
+              </span>
+            </span>
+            <span className="text-cap text-tk-ink-3 flex flex-wrap items-center gap-1">
+              Known
+              {known(d).length ? (
+                known(d).map((k) => <Tag key={k}>{k}</Tag>)
               ) : (
-                <Tag state="doing">Draft</Tag>
+                <span className="text-tk-ink-2">none recorded</span>
               )}
             </span>
             <StatusTag tone="caution">
@@ -1427,27 +1625,16 @@ export function ClerkSite() {
               </Popover>
             </span>
           </header>
-          <div className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2">
-            <h1 className="text-title text-tk-ink m-0 flex items-center gap-2 font-semibold">
-              <span className="bg-tk-place-tint text-tk-place-text rounded-ctl inline-flex size-7 items-center justify-center">
+          <div className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-1.5">
+            <h1 className="text-title text-tk-ink m-0 flex min-w-0 items-center gap-2 font-semibold">
+              <span className="bg-tk-place-tint text-tk-place-text rounded-ctl inline-flex size-6 shrink-0 items-center justify-center">
                 {stepIcon(step)}
               </span>
-              <span className={NUM}>{meta.num}</span> {meta.title}
+              <span className={NUM}>{meta.num}</span>
+              <span className="truncate">{meta.title}</span>
               <Tag state={TONE_TAG[x.status[step].tone]}>{x.status[step].text}</Tag>
             </h1>
-            <div className="ml-auto min-w-0">
-              <RoundStrip
-                label="Clerking"
-                current={step}
-                onPick={(id) => go(id as Step)}
-                stops={SECTIONS.map((s) => ({
-                  id: s.id,
-                  code: s.num,
-                  name: s.short,
-                  state: x.status[s.id].tone === "done" ? "done" : s.id === step ? "now" : "todo",
-                }))}
-              />
-            </div>
+            <StepTrack current={step} onPick={go} state={(id) => x.status[id].tone} />
           </div>
           <div className="grid min-h-0 flex-1 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
             <div

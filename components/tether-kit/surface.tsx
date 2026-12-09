@@ -136,10 +136,13 @@ export function Avatar({
   name,
   size = "m",
   hue,
+  photo,
 }: {
   name: string;
   size?: "s" | "m" | "l";
   hue?: Hue;
+  /** The person's photo on file. Without one, their initials stand in; never a stock face. */
+  photo?: string;
 }) {
   const words = name
     .replace(/[^\p{L}\s-]/gu, "")
@@ -154,10 +157,15 @@ export function Avatar({
       className={cx(
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
         size === "s" ? "text-micro size-5" : size === "m" ? "text-micro size-6" : "text-ui size-9",
-        HUE_FILL[hue ?? "slate"],
+        photo ? "bg-tk-sunk overflow-hidden" : HUE_FILL[hue ?? "slate"],
       )}
     >
-      {initials}
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a kit part, not tied to next/image
+        <img src={photo} alt="" className="size-full object-cover" />
+      ) : (
+        initials
+      )}
     </span>
   );
 }
