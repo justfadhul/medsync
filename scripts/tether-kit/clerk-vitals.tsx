@@ -34,11 +34,11 @@ import { acvpuOf, acvpuSuggestion, gcsText, gcsTotal } from "@/lib/clerking/exam
 import { bmiOf, news2Band, plausibleRange } from "@/lib/clerking/exam/vitals";
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { BP_SCHEMES, classifyVital, DEFAULT_BP_SCHEME } from "@/lib/clerking/vital-classification";
-import { parseNow, PATIENT, TRIAGE_VITALS } from "./clerk-data";
+import { parseNow, PATIENT, TRIAGE_VITALS, withOxygen } from "./clerk-data";
 
 type RangeKey = Parameters<typeof plausibleRange>[1];
 
-const ACVPU: { id: Acvpu; label: string }[] = [
+export const ACVPU: { id: Acvpu; label: string }[] = [
   { id: "A", label: "Alert" },
   { id: "C", label: "New confusion" },
   { id: "V", label: "Voice" },
@@ -71,7 +71,7 @@ const CLASS_TONE: Record<VitalClass["tone"], Health | undefined> = {
   critical: "critical",
 };
 
-function ChipRow<T extends string>({
+export function ChipRow<T extends string>({
   options,
   value,
   onPick,
@@ -278,7 +278,7 @@ const AIRWAY = EXAM_CATALOGUE.data.reference_entries["REF-EX-GCS-AIRWAY"] as
  * "Not testable" and its reasons (recorded as NT, never scored 1). The total shows only when all
  * three are scored; below 15 ACVPU is the clinician's choice, with the suggestion beside it.
  */
-function GcsPanel({
+export function GcsPanel({
   consc,
   onChange,
 }: {
@@ -682,13 +682,16 @@ export function VitalsPanel({
             value={v.spo2}
             onChange={(spo2) =>
               // A reading typed with the switch off is a reading on air.
-              put({ spo2, ...(v.oxygen == null && spo2.trim() ? { oxygen: "air" as const } : {}) })
+              set((o) => {
+                const n = { ...o, vitals: { ...o.vitals, spo2 } };
+                return o.vitals.oxygen == null && spo2.trim() ? withOxygen(n, "air") : n;
+              })
             }
             beside={
               <Switch
                 label="On oxygen"
                 checked={v.oxygen === "oxygen"}
-                onChange={(on) => put({ oxygen: on ? "oxygen" : "air" })}
+                onChange={(on) => set((o) => withOxygen(o, on ? "oxygen" : "air"))}
               />
             }
             {...sp}

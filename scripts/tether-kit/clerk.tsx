@@ -4,7 +4,7 @@
  * and score comes from the signed engines (`clerk-data.ts`); the patient is the synthetic Patient Three-3.
  * Nothing is saved. No dose is shown or suggested.
  */
-import type { Derived, Draft, ExamState } from "./clerk-data";
+import type { Derived, Draft } from "./clerk-data";
 import type { Complaint, History, PropValue, SymptomEntry, YesNo } from "@/lib/clerking/answers";
 import type { Property, Symptom } from "@/lib/clerking/catalogue";
 import type { Likelihood } from "@/lib/clerking/impression/board";
@@ -51,7 +51,6 @@ import {
   EmptyState,
   Field,
   FlagList,
-  FloatCard,
   FOCUS,
   IC,
   ICON,
@@ -131,6 +130,7 @@ import {
   TEST_NAME,
 } from "./clerk-data";
 import { ClerkSchedule, ClerkTodo, RecordAccessDialog, TestOrderDialog } from "./clerk-more";
+import { SystemsPanel } from "./clerk-systems";
 import { VitalsPanel } from "./clerk-vitals";
 import { news2Tone } from "./show-data";
 
@@ -1929,15 +1929,8 @@ function SocialStep({ d, setH }: StepProps) {
   );
 }
 
-const EXAM_WORD: Record<ExamState, string> = {
-  not: "Not examined",
-  normal: "Nothing abnormal",
-  found: "Findings",
-};
-
 function ExamStep({ d, x, set }: StepProps) {
   const [part, setPart] = useState<"vitals" | "systems">("vitals");
-  const ex = (id: string) => d.exam[id] ?? { state: "not" as ExamState, text: "" };
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -1952,61 +1945,7 @@ function ExamStep({ d, x, set }: StepProps) {
         />
       </div>
       {part === "vitals" ? <VitalsPanel d={d} x={x} set={set} /> : null}
-      {part === "systems" ? (
-        <>
-          <div className="flex items-center gap-2">
-            <Label>Systems examined</Label>
-            <Tag>
-              {x.examined} of {EXAM_SYSTEMS.length}
-            </Tag>
-            <span className="text-cap text-tk-ink-3">
-              Rest on a system, or tap it, to record it.
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-5">
-            {EXAM_SYSTEMS.map((s) => {
-              const e = ex(s.id);
-              const put = (p: Partial<typeof e>) =>
-                set((o) => ({ ...o, exam: { ...o.exam, [s.id]: { ...e, ...p } } }));
-              return (
-                <FloatCard
-                  key={s.id}
-                  label={s.name}
-                  glance={
-                    <span className="flex flex-col">
-                      <span className="text-cap text-tk-ink-3">{s.name}</span>
-                      <span className="text-ui text-tk-ink font-semibold">
-                        {EXAM_WORD[e.state]}
-                      </span>
-                    </span>
-                  }
-                  detail={
-                    <div className="flex flex-col gap-2">
-                      <Chips
-                        label={s.name}
-                        options={(Object.keys(EXAM_WORD) as ExamState[]).map((k) => ({
-                          id: k,
-                          label: EXAM_WORD[k],
-                        }))}
-                        selected={(id) => e.state === id}
-                        onPick={(id) => put({ state: id as ExamState })}
-                      />
-                      {e.state === "found" ? (
-                        <Textarea
-                          aria-label={`${s.name} findings`}
-                          rows={3}
-                          value={e.text}
-                          onChange={(ev) => put({ text: ev.target.value })}
-                        />
-                      ) : null}
-                    </div>
-                  }
-                />
-              );
-            })}
-          </div>
-        </>
-      ) : null}
+      {part === "systems" ? <SystemsPanel d={d} x={x} set={set} /> : null}
     </>
   );
 }

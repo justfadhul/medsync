@@ -6,7 +6,11 @@
  * The starting patient is the synthetic Patient Three-3 from tests/clerking/three3.ts.
  */
 import type { History } from "@/lib/clerking/answers";
-import type { Consciousness, VitalsDraft as ExamVitalsDraft } from "@/lib/clerking/exam/payload";
+import type {
+  Consciousness,
+  ExamDraft,
+  VitalsDraft as ExamVitalsDraft,
+} from "@/lib/clerking/exam/payload";
 import type { Board, BoardRow, Likelihood } from "@/lib/clerking/impression/board";
 import type { Linked } from "@/lib/clerking/linkage";
 import type { AdultVitals } from "@/lib/triage/types";
@@ -21,9 +25,12 @@ import TEST_MENU from "@/data/emr/test-catalogue.v1.json";
 import ADD_TERMS from "@/docs/emr/clerking-v2/summary-impression/diagnosis-terms.v1.1-addendum.json";
 import { emptyHistory } from "@/lib/clerking/answers";
 import { compose } from "@/lib/clerking/compose";
-import { EXAM_CATALOGUE } from "@/lib/clerking/exam/load";
+import { composeExam } from "@/lib/clerking/exam/compose";
+import { evaluateExamFlags } from "@/lib/clerking/exam/flags";
+import { EXAM_CATALOGUE, EXAM_SIGNOFF } from "@/lib/clerking/exam/load";
 import { emptyExam } from "@/lib/clerking/exam/payload";
 import { acvpuOf } from "@/lib/clerking/exam/scores";
+import { suggestions as examSuggestions } from "@/lib/clerking/exam/suggest";
 import { parseVitalsDraft } from "@/lib/clerking/exam/vitals";
 import { evaluateFlags, toBadges } from "@/lib/clerking/flags";
 import { dxLive, parseDxCatalogue } from "@/lib/clerking/impression/catalogue";
@@ -89,6 +96,8 @@ export interface Draft {
   allergiesConfirmed: boolean;
   vitals: VitalsDraft;
   exam: Record<string, { state: ExamState; text: string }>;
+  /** The structured examination (catalogue items), General first; the rest still use `exam`. */
+  ex: ExamDraft;
   summary: string;
   summaryReviewed: boolean;
   leading: string | null;
@@ -102,6 +111,24 @@ export interface Draft {
 }
 
 const blankVitals: VitalsDraft = { oxygen: null, consc: { method: "acvpu" } };
+
+/** Systems upgraded to the catalogue's items; the others keep the simple record for now. */
+export const STRUCTURED = new Set(["general"]);
+
+/**
+ * Air or oxygen is one fact, owned by General's Oxygen item (shared_facts): the SpO₂ switch and
+ * the item write it together. Choosing the same answer keeps the modality already recorded.
+ */
+export function withOxygen(d: Draft, o: "air" | "oxygen" | null): Draft {
+  const id = "ex.general.oxygen";
+  const choice = o === "oxygen" ? "supplemental_oxygen" : o === "air" ? "room_air" : null;
+  const cur = d.ex.entries[id];
+  const entries = { ...d.ex.entries };
+  if (!choice) delete entries[id];
+  else if (cur?.choice !== choice)
+    entries[id] = { state: o === "oxygen" ? "positive" : "negative", choice };
+  return { ...d, vitals: { ...d.vitals, oxygen: o }, ex: { ...d.ex, entries } };
+}
 
 /** The set taken at triage (sample): read-only here, never copied into this set. */
 export const TRIAGE_VITALS = THREE3_VITALS;
@@ -117,6 +144,7 @@ export function sampleDraft(): Draft {
     allergiesConfirmed: false,
     vitals: { ...blankVitals },
     exam: {},
+    ex: emptyExam(EXAM_CATALOGUE.version),
     summary: "",
     summaryReviewed: false,
     leading: null,
@@ -159,7 +187,11 @@ export function adultVitals(v: VitalsDraft): AdultVitals {
 
 export const EXAM_SYSTEMS = EXAM_CATALOGUE.data.systems.map((s) => ({ id: s.id, name: s.name }));
 
-function examText(d: Draft, news: ReturnType<typeof scoreNews2> | null): string {
+function examText(
+  d: Draft,
+  news: ReturnType<typeof scoreNews2> | null,
+  blocks: readonly { id: string; text: string }[],
+): string {
   const v = d.vitals;
   const p = parseNow(v).values;
   const kept = (k: string) => (v.confirmed?.includes(k) ? " (confirmed)" : "");
@@ -182,12 +214,19 @@ function examText(d: Draft, news: ReturnType<typeof scoreNews2> | null): string 
       `Vital signs: ${bits.join(", ")}.${news ? ` NEWS2 ${news.total}${news.provisional ? " (incomplete)" : ""}.` : ""}`,
     );
   for (const s of EXAM_SYSTEMS) {
+    if (STRUCTURED.has(s.id)) {
+      const b = blocks.find((x) => x.id === s.id);
+      if (b) lines.push(b.text);
+      continue;
+    }
     const e = d.exam[s.id];
     if (!e || e.state === "not") continue;
     lines.push(
       `${s.name}: ${e.state === "normal" ? "nothing abnormal found" : e.text.trim() || "findings not yet written"}.`,
     );
   }
+  const ne = blocks.find((x) => x.id === "not_examined");
+  if (ne) lines.push(ne.text);
   return lines.join("\n");
 }
 
@@ -238,25 +277,61 @@ export function derive(d: Draft) {
   const news = scoreNews2(av);
   const triageNews = scoreNews2(TRIAGE_VITALS);
   const sex = PATIENT.sex;
+  const x0 = {
+    cat: EXAM_CATALOGUE,
+    history: { cat: CAT, answers: h, linked },
+    // Consciousness is one fact: the vital signs' ACVPU or GCS is General's block (shared_facts).
+    exam: { ...d.ex, blocks: { ...d.ex.blocks, consciousness: d.vitals.consc } },
+    patient: { ageYears: PATIENT.ageYears, sex, pregnant: null },
+    settings: { outbreakMode: false, encounterType: "inpatient" },
+    medicines: MEDICINES.map((m) => ({ name: m.name, adherence: m.adherence })),
+    vitals: {
+      sbp: av.systolicBp,
+      dbp: anyNow ? pv.dbp : null,
+      pulse: av.pulse,
+      rr: av.respiratoryRate,
+      spo2: av.spo2,
+      temp: av.temperature,
+      glucose: pv.glucose,
+      glucoseReads: pv.glucoseReads,
+      glucoseContext: pv.glucoseContext,
+      weight: pv.weight,
+      height: pv.height,
+      waist: pv.waist,
+    },
+    news2Latest: news,
+    dxRefs: { refValue: (id: string) => DX.refValue(id) },
+  };
+  const examF = evaluateExamFlags(x0, EXAM_SIGNOFF);
+  const x = { ...x0, results: examF.results };
+  const examBlocks = composeExam({ x, results: examF.results, saved: null, audience: "clinician" });
   const allergyInput = {
     status: ALLERGIES.status,
     items: ALLERGIES.items.map((a) => ({ name: a.name, reactions: a.reactions })),
   };
   const flags = toBadges(
-    evaluateFlags(CAT, {
-      history: h,
-      linked,
-      patient: { ageYears: PATIENT.ageYears, sex },
-      settings: { outbreakMode: false },
-      medicines: MEDICINES.map((m) => ({ name: m.name, adherence: m.adherence })),
-      allergies: allergyInput,
-      news2: news,
-      signoff: CLERKING_SIGNOFF,
-    }),
+    [
+      ...evaluateFlags(CAT, {
+        history: h,
+        linked,
+        patient: { ageYears: PATIENT.ageYears, sex },
+        settings: { outbreakMode: false },
+        medicines: MEDICINES.map((m) => ({ name: m.name, adherence: m.adherence })),
+        allergies: allergyInput,
+        news2: news,
+        signoff: CLERKING_SIGNOFF,
+      }),
+      ...examF.flags,
+    ],
     true,
   );
 
-  const examined = Object.values(d.exam).filter((e) => e.state !== "not").length;
+  const recordedIn = (sys: string) =>
+    !!d.ex.systems?.[sys]?.notExamined ||
+    EXAM_CATALOGUE.itemsOf(sys).some((it) => it.id in d.ex.entries);
+  const examined = EXAM_SYSTEMS.filter((s) =>
+    STRUCTURED.has(s.id) ? recordedIn(s.id) : d.exam[s.id] && d.exam[s.id]!.state !== "not",
+  ).length;
   const vitalsDone = anyNow && !news.provisional;
   const examTone = vitalsDone && examined ? "done" : anyNow || examined ? "partial" : "open";
   const missing = [
@@ -283,7 +358,7 @@ export function derive(d: Draft) {
   });
 
   const sectionText = {
-    exam: examText(d, news),
+    exam: examText(d, news, examBlocks),
     summary: d.summary,
     impression: impressionText(d),
     plan: planText(d),
@@ -301,30 +376,6 @@ export function derive(d: Draft) {
     audience: "clinical",
   }).map((b) => ({ key: b.key, head: b.head, text: b.text }));
 
-  const x = {
-    cat: EXAM_CATALOGUE,
-    history: { cat: CAT, answers: h, linked },
-    exam: emptyExam(EXAM_CATALOGUE.version),
-    patient: { ageYears: PATIENT.ageYears, sex, pregnant: null },
-    settings: { outbreakMode: false, encounterType: "inpatient" },
-    medicines: MEDICINES.map((m) => ({ name: m.name, adherence: m.adherence })),
-    vitals: {
-      sbp: av.systolicBp,
-      dbp: anyNow ? pv.dbp : null,
-      pulse: av.pulse,
-      rr: av.respiratoryRate,
-      spo2: av.spo2,
-      temp: av.temperature,
-      glucose: pv.glucose,
-      glucoseReads: pv.glucoseReads,
-      glucoseContext: pv.glucoseContext,
-      weight: pv.weight,
-      height: pv.height,
-      waist: pv.waist,
-    },
-    news2Latest: news,
-    dxRefs: { refValue: (id: string) => DX.refValue(id) },
-  };
   const suggested = suggestions({
     x,
     dx: DX,
@@ -352,6 +403,13 @@ export function derive(d: Draft) {
     suggested,
     required,
     examined,
+    exam: {
+      x,
+      results: examF.results,
+      flags: examF.flags,
+      blocks: examBlocks,
+      suggestions: examSuggestions(x),
+    },
   };
 }
 export type Derived = ReturnType<typeof derive>;
