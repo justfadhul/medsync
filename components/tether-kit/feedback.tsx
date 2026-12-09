@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   CheckIcon,
   CircleAlertIcon,
@@ -25,13 +25,28 @@ export function Tooltip({
   children: (props: { "aria-describedby": string }) => ReactNode;
 }) {
   const id = useId();
+  /* Esc puts the hint away without moving focus; it comes back when the pointer or focus leaves and returns. */
+  const [away, setAway] = useState(false);
   return (
-    <span className="group/tip relative inline-flex">
+    <span
+      className="group/tip relative inline-flex"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !away) setAway(true);
+      }}
+      onMouseLeave={() => setAway(false)}
+      onBlur={() => setAway(false)}
+    >
       {children({ "aria-describedby": id })}
       <span
         id={id}
         role="tooltip"
-        className="rounded-ctl bg-tk-act text-cap text-tk-on-act pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 w-max max-w-56 -translate-x-1/2 px-1.5 py-0.5 opacity-0 group-focus-within/tip:opacity-100 group-hover/tip:opacity-100"
+        className={cx(
+          "rounded-ctl bg-tk-act text-cap text-tk-on-act absolute bottom-full left-1/2 z-30 mb-1 w-max max-w-56 -translate-x-1/2 px-1.5 py-0.5 opacity-0",
+          /* The hint stays while the pointer is on it: an unseen strip bridges the gap to its trigger. */
+          "invisible before:absolute before:inset-x-0 before:top-full before:h-1",
+          !away &&
+            "group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100",
+        )}
       >
         {text}
       </span>
@@ -63,13 +78,25 @@ export function Popover({
 }: PopoverProps) {
   const [open, setOpen] = useState(defaultOpen);
   const ref = useRef<HTMLSpanElement>(null);
+  /* Opened by a press (not drawn open for documentation): focus goes into the panel, and back to the button
+     when it closes by Esc or by choosing. A press elsewhere leaves focus where the press put it. */
+  const [byPress, setByPress] = useState(false);
+  const [backs, setBacks] = useState(0);
+  const shut = useCallback(() => {
+    setOpen(false);
+    setBacks((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    if (backs && byPress)
+      ref.current?.querySelector<HTMLElement>("[aria-haspopup],button,[tabindex]")?.focus();
+  }, [backs, byPress]);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") shut();
     };
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
@@ -77,7 +104,7 @@ export function Popover({
       document.removeEventListener("mousedown", down);
       document.removeEventListener("keydown", key);
     };
-  }, [open]);
+  }, [open, shut]);
   /* Anchored to its trigger, but never off the screen: a panel that would cross an edge is nudged back in. */
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -88,25 +115,30 @@ export function Popover({
     const W = document.documentElement.clientWidth;
     const dx = r.left < 8 ? 8 - r.left : r.right > W - 8 ? W - 8 - r.right : 0;
     if (dx) el.style.translate = `${dx}px 0`;
-  }, [open]);
+    if (byPress && !el.contains(document.activeElement)) el.focus();
+  }, [open, byPress]);
   return (
     <span ref={ref} className="relative inline-flex">
       {trigger({
         "aria-expanded": open,
         "aria-haspopup": "dialog",
-        onClick: () => setOpen((o) => !o),
+        onClick: () => {
+          setByPress(true);
+          setOpen((o) => !o);
+        },
       })}
       {open ? (
         <div
           ref={panel}
           role="dialog"
           aria-label={label}
+          tabIndex={-1}
           className={cx(
             "rounded-card border-tk-line bg-tk-surface shadow-tk-float absolute top-full z-30 mt-1 min-w-48 border p-1",
             align === "end" ? "right-0" : "left-0",
           )}
         >
-          {children(() => setOpen(false))}
+          {children(shut)}
         </div>
       ) : null}
     </span>
@@ -116,20 +148,28 @@ export function Popover({
 export interface Toast {
   id: number;
   text: string;
+  /** One way back, never a next step: "Undo". Pressing it runs `onAct` and closes the toast. */
+  action?: { label: string; onAct: () => void };
 }
-/** Holds the toasts. `push("Sent to pharmacy")` shows one for four seconds. */
+/**
+ * Holds the toasts. `push("Sent to pharmacy")` shows one for four seconds. With an action
+ * (`push("Moved to Ward 2", { label: "Undo", onAct })`) it stays for ten, so there is time to reach the button.
+ */
 export function useToasts() {
   const [items, setItems] = useState<Toast[]>([]);
   const next = useRef(1);
   const dismiss = (id: number) => setItems((x) => x.filter((t) => t.id !== id));
-  const push = (text: string) => {
+  const push = (text: string, action?: Toast["action"]) => {
     const id = next.current++;
-    setItems((x) => [...x, { id, text }]);
-    setTimeout(() => dismiss(id), 4000);
+    setItems((x) => [...x, { id, text, action }]);
+    setTimeout(() => dismiss(id), action ? 10000 : 4000);
   };
   return { items, push, dismiss };
 }
-/** "Saved", "Sent to pharmacy". A toast confirms; it never carries something that needs action (use a Banner). */
+/**
+ * "Saved", "Sent to pharmacy". A toast confirms; it never carries something that needs action (use a Banner).
+ * The one action it may offer is a way back ("Undo"), and only for something that can truly be undone.
+ */
 export function ToastRegion({
   items,
   onDismiss,
@@ -157,6 +197,18 @@ export function ToastRegion({
         >
           <CheckIcon {...ICON} className="size-3.5" />
           {t.text}
+          {t.action ? (
+            <button
+              type="button"
+              onClick={() => {
+                t.action!.onAct();
+                onDismiss(t.id);
+              }}
+              className="rounded-mark px-1 font-semibold underline underline-offset-2 outline-none hover:no-underline focus-visible:outline-2 focus-visible:outline-current"
+            >
+              {t.action.label}
+            </button>
+          ) : null}
           <button
             type="button"
             aria-label={dismissLabel}

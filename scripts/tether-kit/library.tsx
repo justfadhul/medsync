@@ -1,4 +1,4 @@
-import type { AccordionItem, TreeNode } from "@/components/tether-kit";
+import type { AccordionItem, DateRange, Signature, TreeNode } from "@/components/tether-kit";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
@@ -28,11 +28,16 @@ import {
   CardHead,
   Checkbox,
   Chip,
+  ChoiceCards,
   Composer,
+  ContextMenu,
   Count,
+  CountStepper,
   DataTable,
   DatePicker,
+  DateRangePicker,
   Dialog,
+  Disclosure,
   Divider,
   EmptyState,
   Field,
@@ -40,21 +45,36 @@ import {
   ICON,
   IconButton,
   Label,
+  LineChart,
   ListRow,
   Menu,
+  NodeCanvas,
+  NumberInput,
   PasswordField,
+  RadioGroup,
   RecordPager,
   Row,
   RowList,
   SearchField,
   Segments,
+  Select,
+  SignaturePad,
   Skeleton,
+  Slider,
+  SpanChart,
   Stack,
+  Stat,
+  StatRow,
   Switch,
   Tabs,
   Tag,
+  Textarea,
   TextLink,
+  ToastRegion,
+  Tooltip,
   TreeNav,
+  useToasts,
+  VoiceInput,
 } from "@/components/tether-kit";
 
 /**
@@ -145,6 +165,8 @@ const NAV: [string, string][] = [
   ["lists", "Lists"],
   ["feedback", "Feedback"],
   ["composites", "Composites"],
+  ["more", "Second set"],
+  ["states", "More states"],
 ];
 const TODAY = "2026-12-09";
 
@@ -171,6 +193,19 @@ export function LibrarySite() {
   const [tab, setTab] = useState("all");
   const [banner, setBanner] = useState(true);
   const [on, setOn] = useState(true);
+  const toasts = useToasts();
+  const [range, setRange] = useState<DateRange>({ from: "2026-12-07", to: "2026-12-11" });
+  const [choice, setChoice] = useState<string[]>(["walk"]);
+  const [many, setMany] = useState<string[]>(["a"]);
+  const [zoom, setZoom] = useState(14);
+  const [node, setNode] = useState("desk");
+  const [said, setSaid] = useState("");
+  const [sig, setSig] = useState<Signature>(null);
+  const [sig2, setSig2] = useState<Signature>({ kind: "typed", name: "Person A (sample)" });
+  const [last, setLast] = useState("Nothing chosen yet (sample)");
+  const [n, setN] = useState(2);
+  const [num, setNum] = useState("12");
+  const [radio, setRadio] = useState<string | null>("a");
   return (
     <div className="bg-tk-bg font-tk text-ui text-tk-ink min-h-dvh antialiased">
       <header className="border-tk-line bg-tk-surface sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2">
@@ -578,6 +613,341 @@ export function LibrarySite() {
             </Dialog>
           </Ex>
         </Part>
+        <Part id="more" title="Second set (new)">
+          <Ex
+            title="SpanChart"
+            use="New. Things that last for days, one row each: leave on a roster, a rota month. A kind is a cool hue with a legend, never a state."
+          >
+            <SpanChart
+              label="Sample fortnight"
+              from="2026-12-07"
+              days={14}
+              today={TODAY}
+              rows={[
+                { id: "a", name: "Person A (sample)", note: "Sample role" },
+                { id: "b", name: "Person B (sample)" },
+                { id: "c", name: "Person C (sample)" },
+              ]}
+              spans={[
+                {
+                  id: "1",
+                  row: "a",
+                  start: "2026-12-08",
+                  end: "2026-12-11",
+                  title: "Days",
+                  kind: "day",
+                },
+                {
+                  id: "2",
+                  row: "a",
+                  start: "2026-12-10",
+                  end: "2026-12-12",
+                  title: "Course",
+                  kind: "course",
+                },
+                {
+                  id: "3",
+                  row: "a",
+                  start: "2026-12-15",
+                  end: "2026-12-18",
+                  title: "Nights",
+                  kind: "night",
+                },
+                {
+                  id: "4",
+                  row: "b",
+                  start: "2026-12-03",
+                  end: "2026-12-09",
+                  title: "Leave",
+                  kind: "leave",
+                },
+                {
+                  id: "5",
+                  row: "b",
+                  start: "2026-12-14",
+                  end: "2026-12-24",
+                  title: "Days",
+                  kind: "day",
+                },
+              ]}
+              kinds={{
+                day: { label: "Day shifts (sample)", hue: "sky" },
+                night: { label: "Night shifts (sample)", hue: "violet" },
+                leave: { label: "Leave (sample)", hue: "slate" },
+                course: { label: "Course (sample)", hue: "cyan" },
+              }}
+              onSpan={(id) => setLast(`Opened span ${id} (sample)`)}
+            />
+          </Ex>
+          <Ex
+            title="DateRangePicker and Slider"
+            use="New. A report's period or a stretch of leave; a setting on a range that can also be typed. A slider is never for a dose."
+          >
+            <Field
+              label="Report period (sample)"
+              hint="First press is the first day, the second the last."
+            >
+              {(ids) => (
+                <DateRangePicker
+                  {...ids}
+                  label="Report period"
+                  placeholder="Choose the days"
+                  value={range}
+                  onChange={setRange}
+                  today={TODAY}
+                />
+              )}
+            </Field>
+            <Field label="Days shown on the roster (sample)">
+              {(ids) => (
+                <Slider
+                  {...ids}
+                  label="Days shown"
+                  value={zoom}
+                  onChange={setZoom}
+                  min={7}
+                  max={31}
+                  unit="days"
+                />
+              )}
+            </Field>
+            <Slider
+              label="Locked setting (sample)"
+              value={20}
+              onChange={() => {}}
+              min={0}
+              max={100}
+              step={5}
+              unit="%"
+              disabledReason="Sample reason: set by your hospital"
+            />
+          </Ex>
+          <Ex
+            title="ChoiceCards"
+            use="New. A choice where each option needs room to explain itself: a visit type, a report to run. One, or several."
+          >
+            <ChoiceCards
+              label="Sample kind of visit"
+              value={choice}
+              onChange={setChoice}
+              options={[
+                { value: "walk", title: "Walk-in (sample)", note: "Seen in turn", meta: "12" },
+                { value: "booked", title: "Booked (sample)", note: "Has a time", meta: "8" },
+                {
+                  value: "review",
+                  title: "Review (sample)",
+                  disabledReason: "Sample reason: no clinic today",
+                },
+              ]}
+            />
+            <ChoiceCards
+              multiple
+              label="Sample reports"
+              value={many}
+              onChange={setMany}
+              options={[
+                { value: "a", title: "Report A (sample)", note: "A line about it" },
+                { value: "b", title: "Report B (sample)", note: "A line about it" },
+              ]}
+            />
+          </Ex>
+          <Ex
+            title="ContextMenu and a toast with an action"
+            use="New. A right-click (or Shift and F10) opens the same actions as the row's own menu. A toast may offer one way back."
+          >
+            <ContextMenu
+              label="Row actions"
+              onSelect={(id) => setLast(`Chose "${id}" from the context menu (sample)`)}
+              items={[
+                { id: "open", label: "Open (sample)" },
+                { id: "move", label: "Move (sample)" },
+                {
+                  id: "archive",
+                  label: "Archive (sample)",
+                  disabledReason: "Sample reason: still in use",
+                },
+              ]}
+            >
+              <RowList label="Sample rows with a context menu" bordered>
+                <ListRow
+                  title="Right-click this row (sample)"
+                  note="Or focus it and press Shift and F10"
+                  onGo={() => {}}
+                />
+              </RowList>
+            </ContextMenu>
+            <p role="status" className="text-cap text-tk-ink-2 m-0">
+              {last}
+            </p>
+            <Row>
+              <Button
+                onClick={() =>
+                  toasts.push("Moved to Ward 2 (sample)", {
+                    label: "Undo",
+                    onAct: () => setLast("Undone (sample)"),
+                  })
+                }
+              >
+                Move and show a toast
+              </Button>
+              <ToastRegion
+                inline
+                onDismiss={() => {}}
+                items={[
+                  { id: 0, text: "Archived (sample)", action: { label: "Undo", onAct: () => {} } },
+                ]}
+              />
+            </Row>
+          </Ex>
+          <Ex
+            title="NodeCanvas"
+            use="New, first edition. A small map of linked things: shows, pans and selects; it does not edit. Arrow keys move between nodes."
+          >
+            <NodeCanvas
+              label="Sample map"
+              selected={node}
+              onSelect={setNode}
+              height={240}
+              nodes={[
+                { id: "desk", label: "Front desk (sample)", note: "Start", x: 16, y: 20 },
+                { id: "triage", label: "Triage (sample)", x: 200, y: 20 },
+                { id: "clinic", label: "Clinic (sample)", x: 200, y: 98 },
+                { id: "lab", label: "Lab (sample)", x: 16, y: 176 },
+                { id: "pharmacy", label: "Pharmacy (sample)", x: 200, y: 176 },
+              ]}
+              edges={[
+                { from: "desk", to: "triage" },
+                { from: "triage", to: "clinic" },
+                { from: "clinic", to: "lab" },
+                { from: "clinic", to: "pharmacy" },
+              ]}
+            />
+          </Ex>
+          <Ex
+            title="LineChart with a read-out"
+            use="Upgraded. The value under the pointer; with focus, Left and Right read the same values. Ink only: it does not judge."
+          >
+            <LineChart
+              label="Visits by hour (sample)"
+              unit="visits"
+              readout={{ label: "Read the visits by hour", gap: "No entry" }}
+              points={[
+                { at: "08:00", value: 4 },
+                { at: "09:00", value: 9 },
+                { at: "10:00", value: 12 },
+                { at: "11:00", value: null },
+                { at: "12:00", value: 7 },
+                { at: "13:00", value: 5 },
+              ]}
+            />
+          </Ex>
+          <Ex
+            title="VoiceInput"
+            use="New. Speak instead of type, where the browser can. It hands words to a field to read and correct; it never sends."
+          >
+            <VoiceInput onText={(t) => setSaid((x) => (x ? `${x} ${t}` : t))} />
+            <Textarea
+              aria-label="What was heard (sample)"
+              value={said}
+              onChange={(e) => setSaid(e.target.value)}
+              placeholder="What you say appears here to check (sample)"
+            />
+            <Divider label="Its other states, drawn (sample)" />
+            <VoiceInput state="listening" onText={() => {}} />
+            <VoiceInput state="denied" onText={() => {}} />
+            <VoiceInput state="unsupported" onText={() => {}} />
+          </Ex>
+          <Ex
+            title="SignaturePad"
+            use="New. A mark drawn or a name typed, with an unsigned state and Clear. It records a mark; it does not prove who made it. Clinical signing stays with PIN."
+          >
+            <SignaturePad label="Signature (sample)" value={sig} onChange={setSig} />
+            <Divider label="Typed (sample)" />
+            <SignaturePad label="Typed signature (sample)" value={sig2} onChange={setSig2} />
+          </Ex>
+        </Part>
+
+        <Part id="states" title="More states on older parts (upgraded)">
+          <Ex
+            title="Fields that are off say why"
+            use="Upgraded. Select, Textarea, Input, NumberInput, CountStepper, Combobox and RadioGroup options take a disabledReason."
+          >
+            <Field label="Locked choice (sample)" hint="Sample reason: set at registration">
+              {(ids) => (
+                <Select
+                  {...ids}
+                  disabledReason="Sample reason: set at registration"
+                  defaultValue="a"
+                >
+                  <option value="a">Option A (sample)</option>
+                  <option value="b">Option B (sample)</option>
+                </Select>
+              )}
+            </Field>
+            <Textarea
+              aria-label="Locked note (sample)"
+              rows={2}
+              value="A sample note that cannot be changed."
+              disabledReason="Sample reason: the record is closed"
+            />
+            <Row align="start" gap={4}>
+              <span className="w-40">
+                <NumberInput label="Sample count" unit="items" value={num} onChange={setNum} />
+              </span>
+              <span className="w-40">
+                <NumberInput
+                  label="Locked count"
+                  unit="items"
+                  value="5"
+                  onChange={() => {}}
+                  disabledReason="Sample reason: stock is being counted"
+                />
+              </span>
+              <CountStepper label="People (sample)" value={n} onChange={setN} min={0} max={3} />
+            </Row>
+            <RadioGroup
+              label="Sample options"
+              value={radio}
+              onChange={setRadio}
+              options={[
+                { value: "a", label: "Option A (sample)", note: "A line about it" },
+                {
+                  value: "b",
+                  label: "Option B (sample)",
+                  disabledReason: "Sample reason: not open today",
+                },
+              ]}
+            />
+          </Ex>
+          <Ex
+            title="Loading, a failed photo, a fold and a hint"
+            use="Upgraded. Stat and Card have a loading form; an Avatar falls back to initials; Disclosure unfolds in place; a Tooltip closes on Esc."
+          >
+            <StatRow>
+              <Stat label="Waiting (sample)" value={12} unit="people" />
+              <Stat label="Seen today (sample)" value="" loading="Loading the figure" />
+            </StatRow>
+            <Card loading="Loading the card" />
+            <Row>
+              <Avatar name="Sample Person" photo="missing-photo.jpg" />
+              <span className="text-cap text-tk-ink-3">
+                A photo that fails to load falls back to initials.
+              </span>
+              <Tooltip text="A sample hint. Esc puts it away.">
+                {(p) => <Button {...p}>Hover or focus me</Button>}
+              </Tooltip>
+            </Row>
+            <Card flush>
+              <Disclosure title="A section that folds (sample)" summary="2 lines">
+                <p className="text-ui text-tk-ink-2 m-0">Sample text that unfolds in place.</p>
+              </Disclosure>
+              <Disclosure title="Open to start (sample)" defaultOpen>
+                <p className="text-ui text-tk-ink-2 m-0">Sample text that is open to start.</p>
+              </Disclosure>
+            </Card>
+          </Ex>
+        </Part>
+        <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />
       </main>
     </div>
   );

@@ -512,6 +512,8 @@ export interface CalendarProps {
   max?: string;
   /** Today, YYYY-MM-DD. Pass it from the server so the screen and the record agree; else the device's date. */
   today?: string;
+  /** A span of days to show as chosen, ends included: the ends take the chosen look, the days between a tint. */
+  range?: { from: string; to: string };
   /** Why a day cannot be chosen ("Clinic closed"); return nothing for a day that can. */
   unavailable?: (iso: string) => string | undefined;
   words?: { prev: string; next: string; today: string; outOfRange: string };
@@ -530,6 +532,7 @@ export function Calendar({
   min,
   max,
   today,
+  range,
   unavailable,
   words = {
     prev: "Previous month",
@@ -629,11 +632,12 @@ export function Calendar({
             <tr key={wi}>
               {w.map((iso, di) => {
                 if (!iso) return <td key={di} />;
-                const chosen = iso === value;
+                const chosen = iso === value || iso === range?.from || iso === range?.to;
+                const between = !!range?.from && !!range.to && iso > range.from && iso < range.to;
                 const off = why(iso);
                 const isToday = iso === now;
                 return (
-                  <td key={di} role="gridcell" aria-selected={chosen} className="p-0">
+                  <td key={di} role="gridcell" aria-selected={chosen || between} className="p-0">
                     <button
                       type="button"
                       data-tk-day={iso}
@@ -655,7 +659,10 @@ export function Calendar({
                         OFF,
                         chosen
                           ? "border-tk-accent-line bg-tk-accent-tint text-tk-accent font-semibold"
-                          : cx("text-tk-ink border-transparent", !off && "hover:bg-tk-hover"),
+                          : cx(
+                              "text-tk-ink border-transparent",
+                              between ? "bg-tk-accent-tint" : !off && "hover:bg-tk-hover",
+                            ),
                         isToday && "font-semibold",
                       )}
                     >

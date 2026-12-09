@@ -24,8 +24,10 @@ const FRAME =
   "flex h-7 items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-ui text-tk-ink focus-within:border-tk-accent focus-within:outline-2 focus-within:outline-tk-accent-line";
 const STEP_BTN = cx(
   "inline-flex h-full w-7 shrink-0 items-center justify-center text-tk-ink-2 hover:bg-tk-hover",
+  "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent",
   TOUCH,
   FOCUS,
+  EASE,
 );
 
 /** A number with its unit inside the edge, step buttons, and a unit switch when the caller offers more than one. */
@@ -40,7 +42,20 @@ export interface NumberInputProps extends Ids {
   min?: number;
   max?: number;
   label: string;
+  /** Why the number cannot be changed. The field stays focusable and readable (rule S4). */
+  disabledReason?: string;
+  /** The names of the step buttons and the unit list, for a screen in another language. */
+  words?: {
+    less: (label: string) => string;
+    more: (label: string) => string;
+    unit: (label: string) => string;
+  };
 }
+const STEP_WORDS = {
+  less: (label: string) => `Less ${label}`,
+  more: (label: string) => `More ${label}`,
+  unit: (label: string) => `Unit for ${label}`,
+};
 export function NumberInput({
   value,
   onChange,
@@ -51,18 +66,27 @@ export function NumberInput({
   min,
   max,
   label,
+  disabledReason,
+  words = STEP_WORDS,
   ...ids
 }: NumberInputProps) {
+  const off = !!disabledReason;
   const bump = (by: number) => {
+    if (off) return;
     const n = Number(value || 0) + by;
     const c = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
     onChange(String(Math.round(c * 1000) / 1000));
   };
   return (
-    <span className={cx(FRAME, "w-full overflow-hidden")}>
+    <span
+      title={disabledReason}
+      className={cx(FRAME, "w-full overflow-hidden", off && "bg-tk-sunk text-tk-ink-3")}
+    >
+      {off ? <span className="sr-only">{disabledReason}</span> : null}
       <button
         type="button"
-        aria-label={`Less ${label}`}
+        aria-label={words.less(label)}
+        aria-disabled={off || undefined}
         onClick={() => bump(-step)}
         className={cx(STEP_BTN, "border-tk-line border-r")}
       >
@@ -71,6 +95,8 @@ export function NumberInput({
       <input
         {...ids}
         aria-label={label}
+        aria-disabled={off || undefined}
+        readOnly={off}
         inputMode="decimal"
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
@@ -81,9 +107,9 @@ export function NumberInput({
       />
       {units && units.length > 1 ? (
         <select
-          aria-label={`Unit for ${label}`}
+          aria-label={words.unit(label)}
           value={unit}
-          onChange={(e) => onUnit?.(e.target.value)}
+          onChange={(e) => (off ? undefined : onUnit?.(e.target.value))}
           className="text-cap text-tk-ink-2 self-stretch bg-transparent pr-1 outline-none"
         >
           {units.map((u) => (
@@ -95,7 +121,8 @@ export function NumberInput({
       )}
       <button
         type="button"
-        aria-label={`More ${label}`}
+        aria-label={words.more(label)}
+        aria-disabled={off || undefined}
         onClick={() => bump(step)}
         className={cx(STEP_BTN, "border-tk-line border-l")}
       >
@@ -112,19 +139,33 @@ export function CountStepper({
   label,
   min = 0,
   max = 99,
+  disabledReason,
+  words = { fewer: "Fewer", more: "More", least: "This is the least", most: "This is the most" },
 }: {
   value: number;
   onChange: (n: number) => void;
   label: string;
   min?: number;
   max?: number;
+  /** Why the count cannot be changed (rule S4). */
+  disabledReason?: string;
+  /** The names of the two buttons, and why each stops at its end. */
+  words?: { fewer: string; more: string; least: string; most: string };
 }) {
+  const noLess = disabledReason ?? (value <= min ? words.least : undefined);
+  const noMore = disabledReason ?? (value >= max ? words.most : undefined);
   return (
-    <span role="group" aria-label={label} className={cx(FRAME, "inline-flex overflow-hidden")}>
+    <span
+      role="group"
+      aria-label={label}
+      title={disabledReason}
+      className={cx(FRAME, "inline-flex overflow-hidden")}
+    >
       <button
         type="button"
-        aria-label="Fewer"
-        onClick={() => onChange(Math.max(min, value - 1))}
+        aria-label={noLess ? `${words.fewer}. ${noLess}` : words.fewer}
+        aria-disabled={noLess ? true : undefined}
+        onClick={() => (noLess ? undefined : onChange(Math.max(min, value - 1)))}
         className={STEP_BTN}
       >
         <MinusIcon {...ICON} className="size-3" />
@@ -132,8 +173,9 @@ export function CountStepper({
       <output className={cx("min-w-7 px-1 text-center font-medium", NUM)}>{value}</output>
       <button
         type="button"
-        aria-label="More"
-        onClick={() => onChange(Math.min(max, value + 1))}
+        aria-label={noMore ? `${words.more}. ${noMore}` : words.more}
+        aria-disabled={noMore ? true : undefined}
+        onClick={() => (noMore ? undefined : onChange(Math.min(max, value + 1)))}
         className={STEP_BTN}
       >
         <PlusIcon {...ICON} className="size-3" />
@@ -155,6 +197,7 @@ export function Combobox({
   empty,
   lead,
   defaultOpen,
+  disabledReason,
   ...ids
 }: Ids & {
   options: readonly ComboOption[];
@@ -164,11 +207,15 @@ export function Combobox({
   empty: string;
   lead?: ReactNode;
   defaultOpen?: boolean;
+  /** Why the choice cannot be changed. The field stays focusable and shows its value; the list does not open. */
+  disabledReason?: string;
 }) {
+  const off = !!disabledReason;
   const listId = useId();
   const chosen = options.find((o) => o.value === value) ?? null;
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState(!!defaultOpen);
+  const [isOpen, setOpen] = useState(!!defaultOpen);
+  const open = isOpen && !off;
   const [at, setAt] = useState(0);
   const [up, setUp] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -207,6 +254,7 @@ export function Combobox({
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
+        disabledReason={disabledReason}
         lead={lead}
         placeholder={chosen ? chosen.label : placeholder}
         value={open ? q : (chosen?.label ?? "")}
@@ -374,7 +422,8 @@ export function RadioGroup<V extends string>({
   onChange,
 }: {
   label: string;
-  options: readonly (Option<V> & { note?: string })[];
+  /** An option with `disabledReason` cannot be chosen and says why in its line. */
+  options: readonly (Option<V> & { note?: string; disabledReason?: string })[];
   value: V | null;
   onChange: (v: V) => void;
 }) {
@@ -385,24 +434,36 @@ export function RadioGroup<V extends string>({
         <label
           key={o.value}
           className={cx(
-            "rounded-ctl flex cursor-pointer items-start gap-2 border px-2 py-1.5",
+            "rounded-ctl flex items-start gap-2 border px-2 py-1.5",
+            o.disabledReason ? "cursor-not-allowed" : "cursor-pointer",
             TOUCH,
             EASE,
             o.value === value
               ? "border-tk-accent-line bg-tk-accent-tint"
-              : "border-tk-line hover:bg-tk-hover",
+              : cx("border-tk-line", !o.disabledReason && "hover:bg-tk-hover"),
           )}
         >
           <input
             type="radio"
             name={name}
             checked={o.value === value}
-            onChange={() => onChange(o.value)}
-            className={cx("accent-tk-accent mt-0.5 size-3.5", FOCUS)}
+            aria-disabled={o.disabledReason ? true : undefined}
+            onClick={o.disabledReason ? (e) => e.preventDefault() : undefined}
+            onChange={() => (o.disabledReason ? undefined : onChange(o.value))}
+            className={cx("accent-tk-accent mt-0.5 size-3.5 aria-disabled:opacity-50", FOCUS)}
           />
           <span className="flex flex-col">
-            <span className="text-ui text-tk-ink font-medium">{o.label}</span>
-            {o.note ? <span className="text-cap text-tk-ink-3">{o.note}</span> : null}
+            <span
+              className={cx(
+                "text-ui font-medium",
+                o.disabledReason ? "text-tk-ink-3" : "text-tk-ink",
+              )}
+            >
+              {o.label}
+            </span>
+            {o.disabledReason || o.note ? (
+              <span className="text-cap text-tk-ink-3">{o.disabledReason ?? o.note}</span>
+            ) : null}
           </span>
         </label>
       ))}

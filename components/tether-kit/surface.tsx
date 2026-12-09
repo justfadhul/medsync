@@ -2,7 +2,7 @@
 
 import type { Hue } from "./tag";
 import type { ReactNode } from "react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon, XIcon } from "lucide-react";
 
 import { IconButton } from "./button";
@@ -14,21 +14,40 @@ export function Card({
   children,
   className,
   flush,
+  loading,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
   flush?: boolean;
+  /** Set while the card's content is being fetched: the words to read out. Bars take the content's place. */
+  loading?: string;
 }) {
   return (
     <section
+      aria-busy={loading ? true : undefined}
       className={cx(
         "rounded-card border-tk-line bg-tk-surface min-w-0 border",
-        !flush && "p-3",
+        (!flush || loading) && "p-3",
         className,
       )}
     >
-      {children}
+      {loading ? <Bars label={loading} widths={["w-4/12", "w-10/12", "w-7/12"]} /> : children}
     </section>
+  );
+}
+
+/** Grey bars where content will be, with a name. Still under reduced motion. (`Skeleton` is the general part.) */
+function Bars({ label, widths }: { label: string; widths: readonly string[] }) {
+  return (
+    <span
+      role="status"
+      aria-label={label}
+      className="flex animate-pulse flex-col gap-2 motion-reduce:animate-none"
+    >
+      {widths.map((w, i) => (
+        <span key={i} className={cx("rounded-mark bg-tk-hover h-3", w)} />
+      ))}
+    </span>
   );
 }
 
@@ -143,9 +162,11 @@ export function Avatar({
   name: string;
   size?: "s" | "m" | "l";
   hue?: Hue;
-  /** The person's photo on file. Without one, their initials stand in; never a stock face. */
+  /** The person's photo on file. Without one, or if it fails to load, their initials stand in; never a stock face. */
   photo?: string;
 }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = photo && failed !== photo ? photo : undefined;
   const words = name
     .replace(/[^\p{L}\s-]/gu, "")
     .split(/\s+/)
@@ -159,12 +180,12 @@ export function Avatar({
       className={cx(
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
         size === "s" ? "text-micro size-5" : size === "m" ? "text-micro size-6" : "text-ui size-9",
-        photo ? "bg-tk-sunk overflow-hidden" : HUE_FILL[hue ?? "slate"],
+        src ? "bg-tk-sunk overflow-hidden" : HUE_FILL[hue ?? "slate"],
       )}
     >
-      {photo ? (
+      {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- a kit part, not tied to next/image
-        <img src={photo} alt="" className="size-full object-cover" />
+        <img src={src} alt="" onError={() => setFailed(src)} className="size-full object-cover" />
       ) : (
         initials
       )}
@@ -212,13 +233,29 @@ export function Stat({
   unit,
   change,
   note,
+  loading,
 }: {
   label: string;
   value: ReactNode;
   unit?: string;
   change?: { dir: "up" | "down" | "flat"; text: string };
   note?: string;
+  /** Set while the figure is being fetched: the words to read out. The label stays; a bar holds the figure's place. */
+  loading?: string;
 }) {
+  if (loading)
+    return (
+      <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
+        <span className={LABEL}>{label}</span>
+        <span
+          role="status"
+          aria-label={loading}
+          className="flex h-7 animate-pulse items-center motion-reduce:animate-none"
+        >
+          <span className="rounded-mark bg-tk-hover h-5 w-16" />
+        </span>
+      </div>
+    );
   const Arrow =
     change?.dir === "up"
       ? ArrowUpRightIcon
@@ -293,11 +330,20 @@ export function Dialog({
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  /* Focus goes back to whatever opened the dialog, in every browser, if it is still on the page. */
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d || inline) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (open && !d.open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      d.showModal();
+    }
+    if (!open && d.open) {
+      d.close();
+      if (opener.current?.isConnected) opener.current.focus();
+      opener.current = null;
+    }
   }, [open, inline]);
   const panel = (
     <div className="flex max-h-[85dvh] flex-col">

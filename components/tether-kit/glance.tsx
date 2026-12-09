@@ -94,7 +94,7 @@ export function FloatCard({
           aria-expanded={open}
           aria-label={`${label}: ${open ? "hide" : "show"} the detail`}
           onClick={() => setPinned(!open)}
-          className={cx("rounded-ctl block w-full text-left", FOCUS)}
+          className={cx("rounded-ctl block w-full cursor-pointer text-left", FOCUS, EASE)}
         >
           {glance}
         </button>
@@ -189,7 +189,7 @@ export function PeopleStack({
         aria-label={`${words}. ${open ? "Hide" : "Show"} everyone`}
         onClick={() => setOpen((o) => !o)}
         className={cx(
-          "rounded-ctl border-tk-line bg-tk-surface hover:border-tk-line-strong inline-flex h-8 items-center gap-2 border pr-2 pl-1.5",
+          "rounded-ctl border-tk-line bg-tk-surface hover:border-tk-line-strong inline-flex h-8 items-center gap-2 border pr-2 pl-1.5 pointer-coarse:min-h-10",
           FOCUS,
           EASE,
         )}
@@ -553,7 +553,12 @@ export function RoundStrip({
               onClick={onPick ? () => onPick(s.id) : undefined}
               aria-current={current === s.id ? "step" : undefined}
               aria-label={`${s.code} ${s.name}: ${s.state === "done" ? "done" : s.state === "now" ? "now" : "to do"}`}
-              className={cx("rounded-ctl flex flex-col items-center gap-0.5 px-0.5", FOCUS)}
+              className={cx(
+                "rounded-ctl flex flex-col items-center gap-0.5 px-0.5 pointer-coarse:min-h-10",
+                onPick ? "hover:bg-tk-hover cursor-pointer" : "cursor-default",
+                FOCUS,
+                EASE,
+              )}
             >
               <span
                 className={cx(

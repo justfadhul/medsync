@@ -12,31 +12,52 @@ import {
   Breadcrumb,
   Button,
   Calendar,
+  Card,
+  ChartReadout,
   CheckList,
+  ChoiceCards,
   Composer,
   Count,
+  CountStepper,
   DataTable,
   diffWords,
+  Disclosure,
   Divider,
   FluidBalance,
   groupPhone,
   IconButton,
+  LineChart,
   ListRow,
   MedicineLine,
   monthGrid,
+  nextRange,
+  NodeCanvas,
+  nodeToward,
+  NumberInput,
   ObsGrid,
   PatientBar,
   ProgressRing,
+  RadioGroup,
   RecordPager,
   ScheduleGrid,
   ScoreChip,
   Segments,
+  Select,
+  SignaturePad,
   Skeleton,
+  Slider,
+  snapToStep,
+  SpanChart,
+  spanLanes,
+  Stat,
   StatusTag,
   Switch,
   Tag,
+  Textarea,
+  ToastRegion,
   TreeNav,
   VitalRows,
+  VoiceInput,
 } from "@/components/tether-kit";
 
 /** The Tether Kit (staff) rules that a machine can hold: docs/tether-kit/RULEBOOK.md, the ones marked "tested". */
@@ -492,5 +513,239 @@ describe("the library edition", () => {
     expect(
       html(createElement(Count, { label: "waiting" } as ComponentProps<typeof Count>, 7)),
     ).toContain("waiting");
+  });
+});
+
+/** The second set: the parts first listed as proposed, and the upgrades listed as "seen but not done". */
+describe("the library edition, second set", () => {
+  it("C6, N7: a span chart names every bar with its days and kind, lanes overlapping spans, and has a legend", () => {
+    const spans = [
+      { id: "1", row: "a", start: "2026-12-08", end: "2026-12-11", title: "Days", kind: "day" },
+      { id: "2", row: "a", start: "2026-12-10", end: "2026-12-12", title: "Course" },
+      { id: "3", row: "a", start: "2026-12-12", end: "2026-12-13", title: "Later" },
+      { id: "4", row: "b", start: "2026-12-01", end: "2026-12-08", title: "Leave" },
+    ];
+    expect(spanLanes(spans)).toEqual({ "1": 0, "2": 1, "3": 0, "4": 0 });
+    const out = html(
+      createElement(SpanChart, {
+        label: "Fortnight",
+        from: "2026-12-07",
+        days: 14,
+        today: "2026-12-09",
+        rows: [
+          { id: "a", name: "Person A" },
+          { id: "b", name: "Person B" },
+          { id: "c", name: "Person C" },
+        ],
+        spans,
+        kinds: { day: { label: "Day shifts", hue: "sky" } },
+        onSpan: () => {},
+      }),
+    );
+    expect(out).toContain('aria-label="Days · 8 Dec 2026 to 11 Dec 2026 · Day shifts"');
+    expect(out).toContain("Leave · 1 Dec 2026 to 8 Dec 2026 · continues beyond the days shown");
+    expect(out).toContain("Nothing in these days");
+    expect(out).toContain("Wednesday 9 Dec 2026 (today)");
+    expect(out).toMatch(/<li[^>]*><span[^>]*><\/span>Day shifts<\/li>/);
+  });
+  it("a date range takes its first day, then its last, earliest first; a typed slider value snaps to its step", () => {
+    const none = { from: "", to: "" };
+    expect(nextRange(none, "2026-12-10")).toEqual({ from: "2026-12-10", to: "" });
+    expect(nextRange({ from: "2026-12-10", to: "" }, "2026-12-07")).toEqual({
+      from: "2026-12-07",
+      to: "2026-12-10",
+    });
+    expect(nextRange({ from: "2026-12-07", to: "2026-12-10" }, "2026-12-20")).toEqual({
+      from: "2026-12-20",
+      to: "",
+    });
+    expect(snapToStep("23", 0, 100, 5)).toBe(25);
+    expect(snapToStep("900", 7, 31, 1)).toBe(31);
+    expect(snapToStep("abc", 0, 10, 1)).toBeNull();
+    expect(snapToStep(" ", 0, 10, 1)).toBeNull();
+    const out = html(
+      createElement(Slider, {
+        label: "Days shown",
+        value: 14,
+        onChange: () => {},
+        min: 7,
+        max: 31,
+        unit: "days",
+        disabledReason: "Set by your hospital",
+      }),
+    );
+    expect(out).toContain('type="range"');
+    expect(out).toContain('aria-valuetext="14 days"');
+    expect(out).toContain('aria-label="Days shown. Type the value"');
+    expect(out).toContain("Set by your hospital");
+    expect(out).not.toMatch(/\sdisabled(=|\s|>)/);
+  });
+  it("S1, S4: choice cards are one radio group with one tab stop, or tick boxes, and an option that is off says why", () => {
+    const options = [
+      { value: "a", title: "A" },
+      { value: "b", title: "B", disabledReason: "No clinic today" },
+    ];
+    const one = html(
+      createElement(ChoiceCards, { label: "Kind", value: ["a"], onChange: () => {}, options }),
+    );
+    expect(one).toContain('role="radiogroup"');
+    expect(one.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(one).toContain('aria-checked="true"');
+    expect(one).toContain("No clinic today");
+    const many = html(
+      createElement(ChoiceCards, {
+        label: "Kind",
+        value: [],
+        onChange: () => {},
+        options,
+        multiple: true,
+      }),
+    );
+    expect(many.match(/role="checkbox"/g)).toHaveLength(2);
+  });
+  it("X4: a node map is also a list in words, and the arrow keys find the nearest node that way", () => {
+    const nodes = [
+      { id: "a", label: "Desk", x: 0, y: 0 },
+      { id: "b", label: "Triage", x: 200, y: 0 },
+      { id: "c", label: "Lab", x: 200, y: 120 },
+    ];
+    expect(nodeToward(nodes, "a", "ArrowRight")).toBe("b");
+    expect(nodeToward(nodes, "b", "ArrowDown")).toBe("c");
+    expect(nodeToward(nodes, "a", "ArrowLeft")).toBeNull();
+    expect(nodeToward(nodes, "a", "Enter")).toBeNull();
+    const out = html(
+      createElement(NodeCanvas, {
+        label: "Map",
+        nodes,
+        edges: [
+          { from: "a", to: "b" },
+          { from: "b", to: "c" },
+        ],
+        selected: "a",
+        onSelect: () => {},
+      }),
+    );
+    expect(out).toContain('aria-label="Desk, leads to Triage"');
+    expect(out).toContain("<li>Lab, no links out</li>");
+    expect(out.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(out).toContain('aria-pressed="true"');
+  });
+  it("voice input says plainly when it cannot listen, and a signature pad says when it is unsigned", () => {
+    const voice = (state: "idle" | "listening" | "unsupported" | "denied") =>
+      html(createElement(VoiceInput, { onText: () => {}, state }));
+    expect(voice("idle")).toContain("Speak");
+    expect(voice("listening")).toContain('aria-pressed="true"');
+    expect(voice("listening")).toContain("Stop listening");
+    expect(voice("unsupported")).toContain('aria-disabled="true"');
+    expect(voice("unsupported")).toContain("This browser cannot turn speech into words");
+    expect(voice("denied")).toContain("The microphone is blocked");
+    expect(src["advanced.tsx"]).not.toMatch(/onSend|submit\(/);
+    const pad = html(
+      createElement(SignaturePad, { label: "Signature", value: null, onChange: () => {} }),
+    );
+    expect(pad).toContain("Not signed");
+    expect(pad).toContain('data-tk-signed="no"');
+    expect(pad).toContain("Nothing to clear");
+    expect(pad).toContain("<canvas");
+    const typed = html(
+      createElement(SignaturePad, {
+        label: "Signature",
+        value: { kind: "typed", name: "Sample Person" },
+        onChange: () => {},
+      }),
+    );
+    expect(typed).toContain("Signed by typing a name");
+    expect(typed).toContain('value="Sample Person"');
+    expect(src["advanced.tsx"]).not.toMatch(/legally|binding/i);
+  });
+  it("X4: a chart read-out is a slider for the keyboard, and a toast's action is a button", () => {
+    const out = html(
+      createElement(ChartReadout, {
+        label: "Read the values",
+        points: [
+          { x: 0, y: 0.5, at: "08:00", text: "4 visits" },
+          { x: 1, y: null, at: "09:00", text: "No entry" },
+        ],
+      }),
+    );
+    expect(out).toContain('role="slider"');
+    expect(out).toContain('tabindex="0"');
+    expect(out).toContain('aria-valuemax="2"');
+    const chart = html(
+      createElement(LineChart, {
+        label: "Visits",
+        unit: "visits",
+        points: [{ at: "08:00", value: 4 }],
+        readout: { label: "Read the visits", gap: "No entry" },
+      }),
+    );
+    expect(chart).toContain('aria-label="Read the visits"');
+    expect(html(createElement(LineChart, { label: "Visits", points: [] }))).not.toContain("slider");
+    const toast = html(
+      createElement(ToastRegion, {
+        inline: true,
+        onDismiss: () => {},
+        items: [{ id: 1, text: "Moved", action: { label: "Undo", onAct: () => {} } }],
+      }),
+    );
+    expect(toast).toMatch(/<button[^>]*>Undo<\/button>/);
+  });
+  it("S4: older fields that are off stay focusable and say why; a stepper says why it stops", () => {
+    const sel = html(createElement(Select, { disabledReason: "Set at registration" }));
+    const txt = html(createElement(Textarea, { disabledReason: "The record is closed" }));
+    const num = html(
+      createElement(NumberInput, {
+        label: "Count",
+        unit: "items",
+        value: "5",
+        onChange: () => {},
+        disabledReason: "Stock is being counted",
+      }),
+    );
+    for (const [out, why] of [
+      [sel, "Set at registration"],
+      [txt, "The record is closed"],
+      [num, "Stock is being counted"],
+    ] as const) {
+      expect(out).toContain('aria-disabled="true"');
+      expect(out).toContain(why);
+      expect(out).not.toMatch(/\sdisabled(=|\s|>)/);
+    }
+    expect(num).toContain('aria-label="Less Count"');
+    const step = html(
+      createElement(CountStepper, { label: "People", value: 0, onChange: () => {} }),
+    );
+    expect(step).toContain('aria-label="Fewer. This is the least"');
+    expect(step.match(/aria-disabled="true"/g)).toHaveLength(1);
+    const radio = html(
+      createElement(RadioGroup, {
+        label: "Options",
+        value: "a",
+        onChange: () => {},
+        options: [
+          { value: "a", label: "A" },
+          { value: "b", label: "B", disabledReason: "Not open today" },
+        ],
+      }),
+    );
+    expect(radio).toContain("Not open today");
+    expect(radio.match(/aria-disabled="true"/g)).toHaveLength(1);
+  });
+  it("loading has a name on a card and a stat, and a fold is a button that says whether it is open", () => {
+    const card = html(createElement(Card, { loading: "Loading the card" }));
+    expect(card).toContain('aria-busy="true"');
+    expect(card).toContain('aria-label="Loading the card"');
+    const stat = html(
+      createElement(Stat, { label: "Waiting", value: "", loading: "Loading the figure" }),
+    );
+    expect(stat).toContain("Waiting");
+    expect(stat).toContain('aria-label="Loading the figure"');
+    const fold = html(
+      createElement(Disclosure, { title: "More" } as ComponentProps<typeof Disclosure>, "Body"),
+    );
+    expect(fold).toContain('aria-expanded="false"');
+    expect(fold).toContain("Body");
+    expect(fold).toContain("inert");
+    expect(src["structure.tsx"]).not.toContain("<details");
   });
 });

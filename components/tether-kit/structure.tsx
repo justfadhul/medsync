@@ -2,7 +2,7 @@
 
 import type { Hue } from "./tag";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { Kbd } from "./button";
-import { cx, EASE, FOCUS, ICON, LABEL, NUM, ONE_LINE, TOUCH } from "./core";
+import { cx, EASE, FOCUS, ICON, LABEL, NUM, ONE_LINE, TOUCH, UNFOLD } from "./core";
 import { Count, PLACE } from "./tag";
 
 /**
@@ -508,22 +508,41 @@ export function Disclosure({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  const id = useId();
   return (
-    <details open={defaultOpen} className="group/dis border-tk-line border-b last:border-b-0">
-      <summary
+    <div className="border-tk-line border-b last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
         className={cx(
-          "text-ui text-tk-ink hover:bg-tk-hover flex min-h-8 cursor-pointer list-none items-center gap-2 px-3 font-medium [&::-webkit-details-marker]:hidden",
+          "text-ui text-tk-ink hover:bg-tk-hover flex min-h-8 w-full cursor-pointer items-center gap-2 px-3 text-left font-medium",
           FOCUS,
+          EASE,
         )}
       >
-        <ChevronRightIcon {...ICON} className="text-tk-ink-3 size-3.5 group-open/dis:rotate-90" />
+        <ChevronRightIcon {...ICON} className={cx("text-tk-ink-3 size-3.5", open && "rotate-90")} />
         {title}
         {summary ? (
           <span className="text-cap text-tk-ink-3 ml-auto font-normal">{summary}</span>
         ) : null}
-      </summary>
-      <div className="px-3 pt-1 pb-3">{children}</div>
-    </details>
+      </button>
+      {/* Unfolds in place (rule M4). The content stays mounted while closed, so what was typed in it is kept. */}
+      <div
+        id={id}
+        className={cx(
+          "grid",
+          UNFOLD,
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className={cx("min-h-0 overflow-hidden", !open && "invisible")} inert={!open}>
+          <div className="px-3 pt-1 pb-3">{children}</div>
+        </div>
+      </div>
+    </div>
   );
 }
 

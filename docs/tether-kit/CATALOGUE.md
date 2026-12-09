@@ -3,7 +3,8 @@
 Every part in `components/tether-kit`, in tiers from the foundations up, with what each is for and which Tether
 workspace uses it. The rules are in `RULEBOOK.md`. Staff workspaces only; the patient side is out of scope.
 
-- **Edition:** first, 9 Dec 2026. 214 exported parts and helpers across 21 source files.
+- **Edition:** first, 9 Dec 2026, with its second set the same day. 227 exported parts and helpers across 23
+  source files.
 - **See it live:** `node scripts/tether-kit/build-previews.mjs <out> library` (this edition's new and upgraded
   parts, `scripts/tether-kit/library.tsx`) and `... <out> parts` (every older part, `scripts/tether-kit/parts.tsx`).
 - **Guard tests:** `npx vitest run tests/design/tether-kit.test.ts`.
@@ -14,12 +15,12 @@ workspace uses it. The rules are in `RULEBOOK.md`. Staff workspaces only; the pa
 
 **Status**
 
-| Word     | Means                                                                                |
-| -------- | ------------------------------------------------------------------------------------ |
-| exists   | Built before this edition and not changed by it.                                     |
-| upgraded | Built before; changed in this edition. The line says what changed. Props only added. |
-| new      | Added in this edition.                                                               |
-| proposed | Not built. Listed in section 11 with the reason.                                     |
+| Word     | Means                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| exists   | Built before this edition and not changed by it.                                                     |
+| upgraded | Built before; changed in this edition. The line, or section 12, says what changed. Props only added. |
+| new      | Added in this edition.                                                                               |
+| proposed | Not built. Listed at the end of section 11 with the reason.                                          |
 
 **Workspaces:** D doctor · N nurse · R reception and triage · C clinician (other clinical staff) · HA hospital
 admin · SA super admin · All.
@@ -39,9 +40,9 @@ idea was taken and the rule kept.
 | B1  | A summary card: figure, small trend chart, a setting row, a link row | `ListRow` (the link row), `SwitchRow`, `Stat` with `Sparkline`          | The orange gradient under the line (rule E4); 24 px corners (rule E2)     |
 | B2  | Schedule send: a day select and a time select over a month calendar  | `Calendar`, `DatePicker`; `TimeField` already covers the time           | The frosted glass panel (rule E1)                                         |
 | B3  | An appointment request in a pop-up, with "3 of 12" and Approve       | `RecordPager`; the recipe "detail dialog" (section 10)                  | Nothing; it is already a centred dialog                                   |
-| B4  | Projects as a Gantt chart                                            | Proposed: `SpanChart` (section 11)                                      | Red and blue bars as decoration (rule C1)                                 |
-| B5  | A node map with an outliner and a context menu                       | `TreeNav` for the outliner; `Menu` gains arrow keys                     | The node canvas: no Tether screen needs one                               |
-| B6  | An activity heatmap with a hover card                                | `Heatmap` exists                                                        | Two hues blended in one row (rule E4)                                     |
+| B4  | Projects as a Gantt chart                                            | `SpanChart` (section 11)                                                | Red and blue bars as decoration (rule C1)                                 |
+| B5  | A node map with an outliner and a context menu                       | `TreeNav`, `NodeCanvas`, `ContextMenu`; `Menu` gains arrow keys         | Editing on the canvas: the first edition shows, pans and selects          |
+| B6  | An activity heatmap with a hover card                                | `Heatmap` exists; `LineChart` gains a read-out (`ChartReadout`)         | Two hues blended in one row (rule E4)                                     |
 | B7  | A month timeline with a pop-up list of the day's jobs                | `ScheduleGrid` and `RosterGrid` exist; `RowList` for the pop-up list    | Colour-coded bars with no legend (rule C6 needs one)                      |
 | B8  | Chart cards with rainbow gradient lines                              | `LineChart`, `Stat`, `ReportTile` exist                                 | Gradients between hues, glow (rule E4). Charts stay in ink                |
 | B9  | The anatomy of a sidebar: groups, sub-items, a count, folders        | `TreeNav`; `Count` gains `max`; `SideNav` exists                        | Nothing                                                                   |
@@ -52,7 +53,7 @@ idea was taken and the rule kept.
 | B14 | A date picker and a time list with AM and PM                         | `Calendar`, `DatePicker`                                                | AM and PM: Tether uses the 24-hour clock (`TimeField`)                    |
 | B15 | Navigation parts: trees, menu rows with counts, active rows          | `TreeNav`, `ListRow`, `Count`                                           | The green "active" fill and the blue left bar on the active row (C1, E4)  |
 | B16 | Field states: focus, error, success, reveal password, select, date   | `PasswordField`, `Input` gains a trailing slot, `DatePicker` error edge | Red error and green success edges: an error is ink with an icon (rule A2) |
-| B17 | A prompt composer: status strip, context chip, attach, send or stop  | `Composer`                                                              | Voice input and the green "running" tint (rule C1)                        |
+| B17 | A prompt composer: status strip, context chip, attach, send or stop  | `Composer`                                                              | The green "running" tint (rule C1). `VoiceInput` is a separate part       |
 
 ## 2. Foundations
 
@@ -82,12 +83,12 @@ idea was taken and the rule kept.
 | `Switch`                              | upgraded | `form.tsx`   | Yes or no that applies at once. Upgraded: `disabledReason`                                             | All        | B1, B10     |
 | `Segments`                            | upgraded | `form.tsx`   | Two to four views, all visible. Upgraded: one tab stop; arrow keys move and choose                     | All        | B11, B14    |
 | `Chip`, `ChipGroup`                   | upgraded | `form.tsx`   | An answer among a handful, one or many. Upgraded: `disabledReason` on a chip                           | D N R C    |             |
-| `RadioGroup`                          | exists   | `inputs.tsx` | One of several, each with a line of explanation                                                        | All        |             |
+| `RadioGroup`                          | upgraded | `inputs.tsx` | One of several, each with a line of explanation                                                        | All        |             |
 | `YesNoUnknown`                        | exists   | `inputs.tsx` | Three answers, because "not asked" is not "no"                                                         | D N R C    |             |
-| `ScaleInput`, `CountStepper`          | exists   | `inputs.tsx` | A 0 to 10 scale; a small count with minus and plus                                                     | D N C      |             |
+| `ScaleInput`, `CountStepper`          | upgraded | `inputs.tsx` | A 0 to 10 scale; a small count with minus and plus                                                     | D N C      |             |
 | `Menu`                                | upgraded | `inputs.tsx` | The actions behind "more". Upgraded: focus lands on the first action; arrow keys, Home and End move    | All        | B5          |
 | `PillSelect`                          | exists   | `dense.tsx`  | A value changed in place, drawn as the tag it is                                                       | D N HA     | Dash        |
-| `ViewToggle`                          | exists   | `dense.tsx`  | Switch how one list is drawn: rows, sheet, board                                                       | D N HA     | Dash        |
+| `ViewToggle`                          | upgraded | `dense.tsx`  | Switch how one list is drawn: rows, sheet, board                                                       | D N HA     | Dash        |
 | `Tag`                                 | exists   | `tag.tsx`    | A work state: to do, doing, live, done. Never a colour of health                                       | All        |             |
 | `Label`                               | exists   | `tag.tsx`    | A category or a place, in one cool hue                                                                 | All        |             |
 | `StatusTag`, `ScoreChip`, `TriageTag` | exists   | `tag.tsx`    | The patient's state, a score, a triage level: icon, word and the signed colour                         | D N R C    |             |
@@ -99,18 +100,18 @@ idea was taken and the rule kept.
 | -------------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------- | ---------- | ------------ |
 | `Field`                          | exists   | `form.tsx`    | Label, control, then hint or error. Wraps every input below                           | All        | B16          |
 | `Input`                          | upgraded | `form.tsx`    | One line of text. Upgraded: a `trail` slot inside the edge, `inputRef`                | All        | B16          |
-| `Select`, `Textarea`             | exists   | `form.tsx`    | Many choices; several lines of text                                                   | All        | B16          |
+| `Select`, `Textarea`             | upgraded | `form.tsx`    | Many choices; several lines of text                                                   | All        | B16          |
 | `SearchField`                    | new      | `library.tsx` | The one search box: clear, busy, shortcut, results read out. Lists, desks, pickers    | All        | B3, B10      |
 | `PasswordField`                  | new      | `library.tsx` | A password or PIN that can be shown while typed. Sign-in, PIN set-up, account pages   | All        | B16          |
 | `Calendar`                       | new      | `library.tsx` | A month of days to choose from, Monday first, with reasons on days that are closed    | R HA D N   | B2, B14, B16 |
 | `DatePicker`                     | new      | `library.tsx` | A day chosen from a calendar under a button. Booking, rostering, leave, report ranges | R HA D N   | B2, B14      |
 | `DateField`, `TimeField`         | exists   | `inputs.tsx`  | A date or 24-hour time the person types, with quick picks                             | All        | B14          |
 | `DateOfBirthField`, `ageFromDob` | exists   | `inputs.tsx`  | A date of birth as three boxes, with the age                                          | R D N C    |              |
-| `NumberInput`                    | exists   | `inputs.tsx`  | A number with its unit inside the edge                                                | D N C      |              |
+| `NumberInput`                    | upgraded | `inputs.tsx`  | A number with its unit inside the edge                                                | D N C      |              |
 | `PhoneField`, `groupPhone`       | exists   | `inputs.tsx`  | A phone number after a fixed country code                                             | R HA       |              |
 | `CodeField`                      | exists   | `inputs.tsx`  | A booking code or one-time code                                                       | R All      |              |
-| `Combobox`                       | exists   | `inputs.tsx`  | Search and pick one of many                                                           | All        | B16          |
-| `TokenInput`                     | exists   | `dense.tsx`   | Type a name and it becomes the person: assign, share, invite                          | D N HA SA  | Dash         |
+| `Combobox`                       | upgraded | `inputs.tsx`  | Search and pick one of many                                                           | All        | B16          |
+| `TokenInput`                     | upgraded | `dense.tsx`   | Type a name and it becomes the person: assign, share, invite                          | D N HA SA  | Dash         |
 | `RichText`                       | exists   | `inputs.tsx`  | A note with headings, bold and lists                                                  | D N C      |              |
 | `FileDrop`                       | exists   | `inputs.tsx`  | Attach a scan or photo: drop or browse, each file listed and removable                | R D HA SA  |              |
 | `PinConfirm`                     | exists   | `inputs.tsx`  | Sign or co-sign with a PIN                                                            | D N C      |              |
@@ -130,7 +131,7 @@ idea was taken and the rule kept.
 | `SyncStatus`                           | exists   | `feedback.tsx`           | Saved, saving, or offline with changes waiting                                          | D N R C    |             |
 | `Outcome`                              | exists   | `dense.tsx`              | How an action ended: what happened, the reference, the detail                           | R HA D     | Dash        |
 | `ProgressBar`, `ProgressRing`, `Meter` | exists   | `dense.tsx`, `spark.tsx` | How far through, or how much of a whole, always with its number                         | All        | Dash        |
-| `Tooltip`                              | exists   | `feedback.tsx`           | A hint on hover and focus. Never the only place a fact lives                            | All        | B6          |
+| `Tooltip`                              | upgraded | `feedback.tsx`           | A hint on hover and focus. Never the only place a fact lives                            | All        | B6          |
 
 ## 6. Navigation
 
@@ -152,18 +153,18 @@ idea was taken and the rule kept.
 
 | Part                                                             | Status   | File                                                 | What it is for                                                                   | Workspaces | Inspired by      |
 | ---------------------------------------------------------------- | -------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ---------------- |
-| `Card`, `CardHead`                                               | exists   | `surface.tsx`                                        | A surface with a hairline; its header row                                        | All        | attio            |
+| `Card`, `CardHead`                                               | upgraded | `surface.tsx`                                        | A surface with a hairline; its header row                                        | All        | attio            |
 | `Props`, `Fact`, `KeyValueGrid`                                  | exists   | `surface.tsx`, `clinical.tsx`, `data.tsx`            | One record's fields, aligned to read down                                        | All        | attio, B3        |
 | `RowList`, `ListRow`                                             | new      | `library.tsx`                                        | A list of things to open, not compare: inbox, settings, pick lists, pop-up lists | All        | B1, B7, B10, B15 |
 | `DataTable`, `TwoLine`, `Code`                                   | upgraded | `table.tsx`                                          | Rows compared down a column. Upgraded: `loading` draws skeleton rows with a name | All        |                  |
 | `SheetTable`                                                     | exists   | `dense.tsx`                                          | A sheet where one cell is yours and another person's is marked                   | HA N       | Dash             |
 | `WorkList`, `WorkRow`, `GroupedList`                             | exists   | `dense.tsx`, `data.tsx`                              | Dense rows whose parts line up; rows under headed groups                         | D N R HA   | Dash             |
 | `Board`                                                          | exists   | `data.tsx`                                           | Columns of cards by stage                                                        | HA D N     |                  |
-| `Avatar`, `AvatarStack`, `PersonChip`, `PeopleStack`, `Presence` | exists   | `surface.tsx`, `data.tsx`, `glance.tsx`, `dense.tsx` | People: one, a few, who is here                                                  | All        | Dash, B12        |
+| `Avatar`, `AvatarStack`, `PersonChip`, `PeopleStack`, `Presence` | upgraded | `surface.tsx`, `data.tsx`, `glance.tsx`, `dense.tsx` | People: one, a few, who is here                                                  | All        | Dash, B12        |
 | `EntityChip`, `Meta`, `Stage`, `Pips`                            | exists   | `dense.tsx`                                          | A named thing, an icon with a value, a pipeline step, a small level              | All        | Dash             |
-| `Stat`, `StatRow`, `ReportTile`                                  | exists   | `surface.tsx`, `ops.tsx`                             | An operational figure with its change, in ink                                    | HA SA D    | B1, B11          |
+| `Stat`, `StatRow`, `ReportTile`                                  | upgraded | `surface.tsx`, `ops.tsx`                             | An operational figure with its change, in ink                                    | HA SA D    | B1, B11          |
 | `Sparkline`, `SegBar`                                            | exists   | `spark.tsx`                                          | A trend beside its value; parts of a whole, named and counted                    | All        | B1               |
-| `LineChart`, `BarChart`, `Heatmap`                               | exists   | `data.tsx`                                           | One series against time; counts by category; load by two things                  | HA SA D N  | B6, B8, B11      |
+| `LineChart`, `BarChart`, `Heatmap`                               | upgraded | `data.tsx`                                           | One series against time; counts by category; load by two things                  | HA SA D N  | B6, B8, B11      |
 | `Timeline`, `ActivityFeed`, `AuditTrail`                         | exists   | `data.tsx`, `ops.tsx`, `record.tsx`                  | What happened, when and by whom                                                  | All        | B12              |
 | `DiffText`, `diffWords`                                          | exists   | `data.tsx`                                           | What changed between two versions                                                | D SA       |                  |
 | `TrendChip`, `DueClock`, `FlagTiles`, `ResultCompare`            | exists   | `glance.tsx`                                         | A value and where it is heading; time to the next thing due; readings as tiles   | D N        | Dash             |
@@ -176,39 +177,39 @@ All overlays are centred dialogs or small anchored panels. Nothing slides in fro
 | ---------------------------------- | -------- | ------------------------- | ------------------------------------------------------------------------------------ | ---------- | ----------- |
 | `Dialog`                           | upgraded | `surface.tsx`             | The centred landscape pop-up. Upgraded: named by its title for readers; `closeLabel` | All        | B3, B12     |
 | `ConfirmDialog`                    | exists   | `feedback.tsx`            | Confirm a consequence in words; closes only by its two buttons                       | All        |             |
-| `Popover`                          | exists   | `feedback.tsx`            | A small panel anchored to its button; never off the screen                           | All        | B2, B7      |
-| `FloatCard`, `MorphCard`, `Unfold` | exists   | `glance.tsx`, `dense.tsx` | A summary that unfolds in place into its detail (rule M4)                            | D N        | Dash        |
+| `Popover`                          | upgraded | `feedback.tsx`            | A small panel anchored to its button; never off the screen                           | All        | B2, B7      |
+| `FloatCard`, `MorphCard`, `Unfold` | upgraded | `glance.tsx`, `dense.tsx` | A summary that unfolds in place into its detail (rule M4)                            | D N        | Dash        |
 
 ## 9. Layout shells
 
-| Part                    | Status | File                          | What it is for                                                   | Workspaces | Inspired by |
-| ----------------------- | ------ | ----------------------------- | ---------------------------------------------------------------- | ---------- | ----------- |
-| `SplitPane`             | exists | `structure.tsx`               | A list beside the record it opens                                | All        | B10         |
-| `SideLayout`, `Rail`    | exists | `glance.tsx`, `structure.tsx` | A main column and a context column (rule L1)                     | D N C      | Dash        |
-| `Section`, `Disclosure` | exists | `structure.tsx`               | A titled group; one group that opens and closes                  | All        |             |
-| `Accordion`             | new    | `library.tsx`                 | Several sections, one open at a time: settings, long forms, help | HA SA R D  | B13         |
+| Part                    | Status   | File                          | What it is for                                                   | Workspaces | Inspired by |
+| ----------------------- | -------- | ----------------------------- | ---------------------------------------------------------------- | ---------- | ----------- |
+| `SplitPane`             | exists   | `structure.tsx`               | A list beside the record it opens                                | All        | B10         |
+| `SideLayout`, `Rail`    | exists   | `glance.tsx`, `structure.tsx` | A main column and a context column (rule L1)                     | D N C      | Dash        |
+| `Section`, `Disclosure` | upgraded | `structure.tsx`               | A titled group; one group that opens and closes                  | All        |             |
+| `Accordion`             | new      | `library.tsx`                 | Several sections, one open at a time: settings, long forms, help | HA SA R D  | B13         |
 
 ## 10. Composites and clinical domain parts
 
 Composites are built from the tiers above. Clinical parts carry safety rules (section 10 of the rulebook) and take
 every clinical word, unit and tone as a prop.
 
-| Part                                                                                               | Status | File                         | What it is for                                                                          | Workspaces |
-| -------------------------------------------------------------------------------------------------- | ------ | ---------------------------- | --------------------------------------------------------------------------------------- | ---------- |
-| `Composer`                                                                                         | new    | `library.tsx`                | Write and send a message or short note, with what it is about as chips. Inspired by B17 | D N R HA   |
-| `SwitchRow`, `AccessList`, `CheckList`                                                             | exists | `dense.tsx`                  | A setting as a row; who is on a team; things to do                                      | HA SA D N  |
-| `ActionQueue`, `PatientActions`, `RoundStrip`, `ShiftRibbon`                                       | exists | `glance.tsx`                 | What is waiting, the main actions, a round, a person's day (Dash)                       | D N        |
-| `ScheduleGrid`, `RosterGrid`, `BookingSlotPicker`                                                  | exists | `schedule.tsx`, `ops.tsx`    | A day by person; who works when; choose a time                                          | R HA D N   |
-| `QueueRow`, `WaitMeter`, `CheckInForm`, `PatientSearch`                                            | exists | `ops.tsx`                    | The queue and the front desk                                                            | R N        |
-| `ClinicCard`, `RoomStatus`, `RoleTag`, `StaffRow`, `AssignmentBoard`, `ApprovalItem`               | exists | `ops.tsx`                    | Running clinics, rooms, staff and requests                                              | HA SA R    |
-| `PaymentLine`, `Receipt`, `StockLine`                                                              | exists | `ops.tsx`                    | Charges and stock                                                                       | R HA       |
-| `PatientBar`, `PatientRow`                                                                         | exists | `clinical.tsx`, `record.tsx` | The patient, always on screen (rule K1)                                                 | D N R C    |
-| `VitalRows`, `VitalTile`, `ObsGrid`, `VitalInput`, `ObsSetForm`, `ConsciousnessInput`, `PainScale` | exists | `clinical.tsx`, `record.tsx` | Reading and recording observations                                                      | D N C      |
-| `FlagList`, `RiskTag`, `CodeStatus`, `CriticalResult`, `ScoreBreakdown`                            | exists | `clinical.tsx`, `record.tsx` | What the rules raised and why                                                           | D N C      |
-| `AllergyList`, `ProblemList`, `MedicineLine`, `MedicineList`, `DoseCell`, `DiagnosisPicker`        | exists | `record.tsx`                 | The record's lists                                                                      | D N C      |
-| `ResultRow`, `ResultPanel`, `RangeBar`, `OrderLine`, `TaskItem`, `FluidBalance`                    | exists | `record.tsx`                 | Results, orders, tasks, fluids                                                          | D N C      |
-| `NoteBlocks`, `HandoverCard`, `EncounterCard`, `SignatureLine`, `RestrictedMask`, `BodyMap`        | exists | `clinical.tsx`, `record.tsx` | Notes, handover, visits, signing                                                        | D N C      |
-| `BedCell`, `BedStrip`                                                                              | exists | `clinical.tsx`               | Beds at a glance                                                                        | N D HA     |
+| Part                                                                                               | Status   | File                         | What it is for                                                                          | Workspaces |
+| -------------------------------------------------------------------------------------------------- | -------- | ---------------------------- | --------------------------------------------------------------------------------------- | ---------- |
+| `Composer`                                                                                         | new      | `library.tsx`                | Write and send a message or short note, with what it is about as chips. Inspired by B17 | D N R HA   |
+| `SwitchRow`, `AccessList`, `CheckList`                                                             | upgraded | `dense.tsx`                  | A setting as a row; who is on a team; things to do                                      | HA SA D N  |
+| `ActionQueue`, `PatientActions`, `RoundStrip`, `ShiftRibbon`                                       | upgraded | `glance.tsx`                 | What is waiting, the main actions, a round, a person's day (Dash)                       | D N        |
+| `ScheduleGrid`, `RosterGrid`, `BookingSlotPicker`                                                  | upgraded | `schedule.tsx`, `ops.tsx`    | A day by person; who works when; choose a time                                          | R HA D N   |
+| `QueueRow`, `WaitMeter`, `CheckInForm`, `PatientSearch`                                            | upgraded | `ops.tsx`                    | The queue and the front desk                                                            | R N        |
+| `ClinicCard`, `RoomStatus`, `RoleTag`, `StaffRow`, `AssignmentBoard`, `ApprovalItem`               | exists   | `ops.tsx`                    | Running clinics, rooms, staff and requests                                              | HA SA R    |
+| `PaymentLine`, `Receipt`, `StockLine`                                                              | exists   | `ops.tsx`                    | Charges and stock                                                                       | R HA       |
+| `PatientBar`, `PatientRow`                                                                         | upgraded | `clinical.tsx`, `record.tsx` | The patient, always on screen (rule K1)                                                 | D N R C    |
+| `VitalRows`, `VitalTile`, `ObsGrid`, `VitalInput`, `ObsSetForm`, `ConsciousnessInput`, `PainScale` | exists   | `clinical.tsx`, `record.tsx` | Reading and recording observations                                                      | D N C      |
+| `FlagList`, `RiskTag`, `CodeStatus`, `CriticalResult`, `ScoreBreakdown`                            | exists   | `clinical.tsx`, `record.tsx` | What the rules raised and why                                                           | D N C      |
+| `AllergyList`, `ProblemList`, `MedicineLine`, `MedicineList`, `DoseCell`, `DiagnosisPicker`        | exists   | `record.tsx`                 | The record's lists                                                                      | D N C      |
+| `ResultRow`, `ResultPanel`, `RangeBar`, `OrderLine`, `TaskItem`, `FluidBalance`                    | exists   | `record.tsx`                 | Results, orders, tasks, fluids                                                          | D N C      |
+| `NoteBlocks`, `HandoverCard`, `EncounterCard`, `SignatureLine`, `RestrictedMask`, `BodyMap`        | exists   | `clinical.tsx`, `record.tsx` | Notes, handover, visits, signing                                                        | D N C      |
+| `BedCell`, `BedStrip`                                                                              | exists   | `clinical.tsx`               | Beds at a glance                                                                        | N D HA     |
 
 **Recipes** (no new part; compose these):
 
@@ -218,37 +219,60 @@ every clinical word, unit and tone as a prop.
 - **Dashboard row** (B11): `Grid min="s"` of `Stat` tiles, then `Grid min="l"` of `Card`s with a `LineChart`.
 - **Settings page** (B1, B10): `Accordion` or `Section`s of `SwitchRow` and `ListRow`.
 
-## 11. Proposed, not built
+## 11. The second set
 
-Left out of this edition on purpose. Each needs a screen that asks for it before it is built (rulebook 14, step 1).
+First listed here as proposed; built on 9 Dec 2026 when the owner asked for them. All are in
+`components/tether-kit/advanced.tsx` unless the row says otherwise, and all are on the library preview page.
 
-| Proposed part        | From      | What it would do                                         | Why it waits                                                         |
-| -------------------- | --------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| `SpanChart`          | B4, B7    | Bars across days: stays on a ward, leave, a roster month | No screen needs it yet; `ScheduleGrid` covers a single day           |
-| `DateRangePicker`    | B2, B14   | Two days chosen on one calendar                          | Report ranges use two `DatePicker`s for now                          |
-| Chart hover read-out | B6, B11   | The value under the pointer on `LineChart` and `Heatmap` | Needs a keyboard equivalent designed first (rule X4)                 |
-| `ChoiceCard`         | B10       | A card that is itself a radio or tick box                | `RadioGroup` already gives each choice a line of explanation         |
-| `ContextMenu`        | B5        | `Menu` on a right-click or long press                    | Every action must also be reachable from a visible button            |
-| Toast with an action | (review)  | "Undo" on a toast                                        | Changes `useToasts`; wants a decision on which actions may be undone |
-| `Slider`             | (general) | A value dragged along a range                            | Clinical values are typed and checked, not dragged                   |
-| Node canvas          | B5        | A free map of linked cards                               | No Tether workspace has a use for it                                 |
-| Voice input          | B17       | Dictate into the composer                                | A clinical-safety decision, not a component decision                 |
-| Signature pad        | (earlier) | A drawn signature                                        | Signing is by PIN (`PinConfirm`)                                     |
+| Part                                        | Status   | What it is for                                                                                                    | Workspaces | Inspired by |
+| ------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- | ---------- | ----------- |
+| `SpanChart`, `spanLanes`                    | new      | Things that last for days, one row each: leave, a rota month. Kinds are cool hues with a legend, never states     | HA N D R   | B4, B7      |
+| `DateRangePicker`, `nextRange`              | new      | Two days on one calendar: a report's period, a stretch of leave. `Calendar` gained `range` for it                 | HA SA R    | B2, B14     |
+| `ChartReadout` (`readout.tsx`)              | new      | The value under the pointer on `LineChart`; with focus, Left and Right read the same values (a slider to readers) | HA SA D N  | B6, B11     |
+| `LineChart`, `Heatmap` (`data.tsx`)         | upgraded | `LineChart` takes `readout`; each `Heatmap` cell has its row, column and value as its hover title                 | HA SA D N  | B6, B11     |
+| `ChoiceCards`                               | new      | A choice where each option needs room to explain itself; one or several                                           | R HA SA    | B10         |
+| `ContextMenu`                               | new      | A row's actions on a right-click, long press or Shift and F10. A shortcut, never the only way to an action        | All        | B5          |
+| `ToastRegion`, `useToasts` (`feedback.tsx`) | upgraded | A toast may carry one way back ("Undo"): `push(text, { label, onAct })`; it then stays ten seconds                | All        |             |
+| `Slider`, `snapToStep`                      | new      | A setting on a range that can also be typed. Never for a dose or any clinical value                               | HA SA      |             |
+| `NodeCanvas`, `nodeToward`                  | new      | A small map of linked things: shows, pans, selects; arrow keys move between nodes; the same map as a list         | HA SA      | B5          |
+| `VoiceInput`                                | new      | Speak instead of type where the browser can. Hands words to a field to check; never sends, saves or signs         | D N R C    | B17         |
+| `SignaturePad`                              | new      | A mark drawn, or a name typed, with an unsigned state and Clear. Records a mark; proves nothing about who made it | R HA       |             |
 
-## 12. Upgrades seen but not done
+Limits of this first edition, said plainly:
 
-Found while reviewing the older parts against the rulebook; small enough to do next.
+- `VoiceInput` uses the browser's own speech service, which may send the sound off the device, and is missing in
+  some browsers (it then says so and stays off). Whether any Tether screen may offer it for clinical words is a
+  decision for the owner and the CSO; no screen uses it yet. Listening with a real microphone was not tested.
+- `SignaturePad` is not how a clinical record is signed (that is `PinConfirm`), and the kit makes no claim that a
+  drawn or typed mark is valid for any form. A drawn mark keeps the ink colour of the theme it was drawn in.
+- `NodeCanvas` does not edit, zoom or lay itself out; the caller gives each node its place.
+- `SpanChart` shows up to about a month; it does not drag, resize or scroll.
+- `ContextMenu` by long press works only where the device sends a context-menu event (not iOS Safari).
+- The chart read-out is on `LineChart` only. `BarChart` and `Heatmap` already print every value.
 
-- `Select`, `Textarea`, `Combobox`, `NumberInput`: no `disabledReason`; they rely on the native `disabled`.
-- `RadioGroup`: no per-option `disabledReason`.
-- `Tooltip`: check it closes on Esc and stays open while the pointer is on it.
-- `Popover`: return focus to its button when it closes; move focus into the panel when it opens.
-- `Dialog`: return focus to the button that opened it (the native `dialog` does this in most browsers; not tested here).
-- `Stat`, `StatRow`, `Card`: no loading form of their own; wrap with `Skeleton shape="card"` for now.
-- `Avatar`: no "not available" form for a photo that fails to load.
-- `CommandPalette`, `Combobox`, `PatientSearch`: each draws its own search box; move them onto `SearchField`.
-- `Disclosure`: native `details`, so it opens with no unfold; leave, or rebuild on `Unfold` to match `Accordion`.
-- `glance.tsx`, `dense.tsx`, `ops.tsx`, `record.tsx`: reviewed only for focus rings (all present); their states
-  were not walked one by one.
-- English words still inside parts ("Close", "Dismiss", "Less", "More", "Fewer"): now props on `Dialog`, `Banner`
-  and `ToastRegion`; the steppers in `inputs.tsx` still hold theirs.
+**Still proposed, not built:** nothing from the first list. New ideas go here with the screen that asks for them.
+
+## 12. Upgrades from the review
+
+Found while reviewing the older parts against the rulebook. Done on 9 Dec 2026 unless marked open.
+
+| Item                                               | State | What changed                                                                                                                                                                                                                       |
+| -------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Select`, `Textarea`, `Input`                      | done  | `disabledReason`: focusable, readable, `aria-disabled`, reason read out and on hover                                                                                                                                               |
+| `NumberInput`                                      | done  | `disabledReason`; `words` for "Less", "More" and "Unit for" (defaults unchanged)                                                                                                                                                   |
+| `CountStepper`                                     | done  | `disabledReason`; `words`; each button says why it stops at its end                                                                                                                                                                |
+| `Combobox`                                         | done  | `disabledReason`: shows its value, does not open                                                                                                                                                                                   |
+| `RadioGroup`                                       | done  | An option takes `disabledReason` and shows it as its line                                                                                                                                                                          |
+| `Popover`                                          | done  | Focus moves into the panel when opened by a press, and back to its button on Esc or on choosing                                                                                                                                    |
+| `Dialog`                                           | done  | Focus returns to whatever opened it, in every browser                                                                                                                                                                              |
+| `Tooltip`                                          | done  | Esc puts it away; it stays while the pointer is on it                                                                                                                                                                              |
+| `Stat`, `Card`                                     | done  | `loading`: bars in the part's own shape, with a name                                                                                                                                                                               |
+| `Avatar`                                           | done  | A photo that fails to load falls back to initials                                                                                                                                                                                  |
+| `PatientSearch`                                    | done  | Uses `SearchField` (gains the clear button; `words.clear` optional)                                                                                                                                                                |
+| `Disclosure`                                       | done  | A button with `aria-expanded` that unfolds in place (rule M4); content stays mounted while closed                                                                                                                                  |
+| `glance.tsx`, `dense.tsx`, `ops.tsx`, `record.tsx` | done  | Every raw button checked for focus ring, hover, transition, touch target and cursor; ten gaps closed in `FloatCard`, `PeopleStack`, `RoundStrip`, `ViewToggle`, `MorphCard`, `CheckList`, `TokenInput`, `RosterGrid`, `PatientRow` |
+| `CommandPalette` onto `SearchField`                | open  | Not moved: its input is the dialog's 40 px frameless title bar; `SearchField` is a framed 28 px control. Moving it would change how the palette looks, which the owner asked not to do. Needs a `bare` form of `SearchField` first |
+| `Combobox` onto `SearchField`                      | open  | Not moved: it is a value field that shows what was chosen, not a search box; a magnifier and a clear button would change what it says                                                                                              |
+| `ViewToggle`                                       | open  | A radio group without arrow keys or a single tab stop (use `roveKeys`)                                                                                                                                                             |
+| `FloatCard`, `PeopleStack`, `RoundStrip`           | open  | A few English words are still inside the parts ("show the detail", "Show everyone", "done", "to do")                                                                                                                               |
+| The parts in `glance`, `dense`, `ops`, `record`    | open  | The walk was of their interactive elements. Their empty, loading and missing-value states were not each exercised by hand; `disabledReason` was not added to parts that have no off state today                                    |

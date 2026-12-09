@@ -5,12 +5,12 @@ import type { Dob } from "./inputs";
 import type { Hue, WorkState } from "./tag";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { SearchIcon } from "lucide-react";
 
 import { Button } from "./button";
-import { cx, EASE, FOCUS, ICON, LABEL, NUM, ONE_LINE, TOUCH } from "./core";
+import { cx, EASE, FOCUS, LABEL, NUM, ONE_LINE, TOUCH } from "./core";
 import { Field, Input, Select, Textarea } from "./form";
 import { DateOfBirthField, PhoneField } from "./inputs";
+import { SearchField } from "./library";
 import { Meter, Sparkline } from "./spark";
 import { Avatar } from "./surface";
 import { Code } from "./table";
@@ -224,18 +224,19 @@ export function PatientSearch({
     register: string;
     start: string;
     found: (n: number) => string;
+    /** The clear button's name. */
+    clear?: string;
   };
 }) {
   const q = query.trim();
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        aria-label={words.label}
-        type="search"
-        lead={<SearchIcon {...ICON} className="size-3.5" />}
+      <SearchField
+        label={words.label}
         placeholder={words.placeholder}
         value={query}
-        onChange={(e) => onQuery(e.target.value)}
+        onChange={onQuery}
+        clearLabel={words.clear ?? "Clear search"}
       />
       <p role="status" className={cx("m-0", MUTED)}>
         {!q ? words.start : hits.length ? words.found(hits.length) : words.none(q)}
@@ -520,7 +521,7 @@ export function RosterGrid({
                           aria-label={words.cell(s.name, d, k.label)}
                           title={k.label}
                           onClick={() => onChange(s.id, i, next(k.id))}
-                          className={cx(cls, "hover:border-tk-accent", FOCUS, EASE)}
+                          className={cx(cls, "hover:border-tk-accent", TOUCH, FOCUS, EASE)}
                         >
                           {k.off ? "·" : k.code}
                         </button>

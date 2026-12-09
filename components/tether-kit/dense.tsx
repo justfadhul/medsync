@@ -231,6 +231,7 @@ export function ViewToggle<V extends string>({
           onClick={() => onChange(o.value)}
           className={cx(
             "rounded-mark inline-flex h-6 w-7 items-center justify-center",
+            TOUCH,
             FOCUS,
             EASE,
             o.value === value
@@ -695,7 +696,13 @@ export function MorphCard({
         aria-expanded={live ? open : undefined}
         aria-label={live ? `${title}: ${open ? words.close : words.open}` : undefined}
         onClick={live ? () => setPinned(!open) : undefined}
-        className={cx("rounded-ctl flex min-w-0 flex-1 items-center gap-2 text-left", TOUCH, FOCUS)}
+        className={cx(
+          "rounded-ctl flex min-w-0 flex-1 items-center gap-2 text-left",
+          live ? "cursor-pointer" : "cursor-default",
+          TOUCH,
+          FOCUS,
+          EASE,
+        )}
       >
         {icon ? <span className="text-tk-ink-3 shrink-0">{icon}</span> : null}
         <span
@@ -724,6 +731,7 @@ export function MorphCard({
           className={cx(
             "rounded-ctl text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink inline-flex size-7 shrink-0 items-center justify-center",
             FOCUS,
+            EASE,
           )}
         >
           <ChevronDownIcon
@@ -859,6 +867,7 @@ export function MorphCard({
                               "rounded-ctl hover:bg-tk-hover flex items-center gap-2 px-1 text-left",
                               TOUCH,
                               FOCUS,
+                              EASE,
                             )}
                           >
                             {mark}
@@ -1081,8 +1090,9 @@ export function TokenInput({
               aria-label={words.remove(t.name)}
               onClick={() => onRemove(t.id)}
               className={cx(
-                "text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink inline-flex size-4 items-center justify-center rounded-full",
+                "text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink inline-flex size-4 items-center justify-center rounded-full pointer-coarse:size-8",
                 FOCUS,
+                EASE,
               )}
             >
               <XIcon {...ICON} className="size-3" />

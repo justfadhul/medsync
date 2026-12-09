@@ -64,7 +64,12 @@ export function PatientRow({
         <button
           type="button"
           onClick={onOpen}
-          className={cx("rounded-ctl flex min-w-48 flex-1 items-center gap-2", TOUCH, FOCUS)}
+          className={cx(
+            "rounded-ctl hover:bg-tk-hover flex min-w-48 flex-1 cursor-pointer items-center gap-2",
+            TOUCH,
+            FOCUS,
+            EASE,
+          )}
         >
           {body}
         </button>

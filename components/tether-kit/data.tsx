@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { cx, LABEL, NUM } from "./core";
 import { HEALTH_FILL } from "./health";
+import { ChartReadout } from "./readout";
 import { Avatar } from "./surface";
 import { Count } from "./tag";
 
@@ -194,6 +195,7 @@ export interface ChartBand {
 /**
  * One measured series against time. The line is ink; a reference band is drawn only when the caller gives one,
  * and is named inside the plot. Every point is also in the table underneath for a screen reader (rule X4).
+ * With `readout`, the value under the pointer is shown, and Left and Right read the same values from the keyboard.
  */
 export function LineChart({
   label,
@@ -203,6 +205,7 @@ export function LineChart({
   min,
   max,
   height = 140,
+  readout,
 }: {
   label: string;
   unit?: string;
@@ -211,6 +214,8 @@ export function LineChart({
   min?: number;
   max?: number;
   height?: number;
+  /** Turns on the read-out. `gap` is the words for a point with no entry; `label` names the control. */
+  readout?: { label: string; gap: string };
 }) {
   const vals = points.flatMap((p) => (p.value == null ? [] : [p.value]));
   const lo = min ?? Math.min(...vals, ...bands.map((b) => b.from));
@@ -230,7 +235,18 @@ export function LineChart({
   });
   if (run.length) runs.push(run.join(" "));
   return (
-    <figure className="m-0 max-w-2xl">
+    <figure className="relative m-0 max-w-2xl">
+      {readout ? (
+        <ChartReadout
+          label={readout.label}
+          points={points.map((p, i) => ({
+            x: x(i) / W,
+            y: p.value == null ? null : y(p.value) / height,
+            at: p.at,
+            text: p.value == null ? readout.gap : `${p.value}${unit ? ` ${unit}` : ""}`,
+          }))}
+        />
+      ) : null}
       <svg
         viewBox={`0 0 ${W} ${height}`}
         role="img"
@@ -409,6 +425,7 @@ export function Heatmap({
               {r.values.map((v, i) => (
                 <td
                   key={i}
+                  title={`${r.label} · ${columns[i] ?? ""}: ${v}`}
                   className={cx(
                     "rounded-mark h-6 min-w-7 text-center",
                     NUM,

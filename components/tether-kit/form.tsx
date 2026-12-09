@@ -17,6 +17,7 @@ const FRAME = cx(
   "flex h-7 items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-ui text-tk-ink",
   "focus-within:border-tk-accent focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-tk-accent-line",
   "has-[:disabled]:bg-tk-sunk has-[:disabled]:text-tk-ink-3 has-[[aria-invalid=true]]:border-2 has-[[aria-invalid=true]]:border-tk-ink",
+  "has-[[aria-disabled=true]]:bg-tk-sunk has-[[aria-disabled=true]]:text-tk-ink-3",
   TOUCH,
   EASE,
 );
@@ -75,12 +76,30 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   trail?: ReactNode;
   /** A ref to the `<input>` itself, to return focus to it. */
   inputRef?: Ref<HTMLInputElement>;
+  /** Why the value cannot be changed. The field stays focusable and readable; the reason is read out (rule S4). */
+  disabledReason?: string;
 }
 
-export function Input({ prefix, lead, unit, trail, inputRef, className, ...rest }: InputProps) {
+/** The reason a control is off, for a screen reader; sighted readers get it as the hover title. */
+const Why = ({ children }: { children?: string }) =>
+  children ? <span className="sr-only">{children}</span> : null;
+
+export function Input({
+  prefix,
+  lead,
+  unit,
+  trail,
+  inputRef,
+  disabledReason,
+  className,
+  ...rest
+}: InputProps) {
   const numeric = rest.inputMode === "numeric" || rest.inputMode === "decimal";
+  if (disabledReason)
+    rest = { ...rest, readOnly: true, "aria-disabled": true, title: disabledReason };
   return (
     <span className={cx(FRAME, wide(className), className)}>
+      <Why>{disabledReason}</Why>
       {lead ? <span className="text-tk-ink-3 pl-2">{lead}</span> : null}
       {prefix ? (
         <span className="border-tk-line text-tk-ink-3 border-r pr-2 pl-2">{prefix}</span>
@@ -92,10 +111,28 @@ export function Input({ prefix, lead, unit, trail, inputRef, className, ...rest 
   );
 }
 
-export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({
+  className,
+  children,
+  disabledReason,
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  /** Why the choice cannot be changed. It stays focusable and shows its value; the list does not open (rule S4). */
+  disabledReason?: string;
+}) {
+  const off = !!disabledReason;
   return (
     <span className={cx(FRAME, "relative", wide(className), className)}>
-      <select {...rest} className={cx(BARE, "appearance-none pr-7")}>
+      <Why>{disabledReason}</Why>
+      <select
+        {...rest}
+        aria-disabled={off || undefined}
+        title={disabledReason ?? rest.title}
+        onMouseDown={off ? (e) => e.preventDefault() : rest.onMouseDown}
+        onKeyDown={off ? (e) => (e.key === "Tab" ? undefined : e.preventDefault()) : rest.onKeyDown}
+        onChange={off ? () => {} : rest.onChange}
+        className={cx(BARE, "appearance-none pr-7", off && "cursor-not-allowed")}
+      >
         {children}
       </select>
       <ChevronsUpDownIcon
@@ -106,9 +143,19 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
   );
 }
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({
+  className,
+  disabledReason,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  /** Why the text cannot be changed. It stays focusable and readable (rule S4). */
+  disabledReason?: string;
+}) {
+  if (disabledReason)
+    rest = { ...rest, readOnly: true, "aria-disabled": true, title: disabledReason };
   return (
     <span className={cx(FRAME, "h-auto", wide(className), className)}>
+      <Why>{disabledReason}</Why>
       <textarea rows={3} {...rest} className={cx(BARE, "resize-y py-1.5")} />
     </span>
   );

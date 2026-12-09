@@ -15,7 +15,8 @@ the library edition on 9 Dec 2026.
 `components/tether-kit` and keeps their non-negotiables: health colours for the patient only and never alone, a
 place hue never on an action, no gradients between hues, no accent bars, no decorative motion, centred dialogs and
 no side sheets, tokens and no raw hex. Where the kit differs (its Jacaranda `tk-*` tokens, its lilac action
-colour, its seven type steps), the kit's tokens apply inside the kit and nowhere else.
+colour, its seven type steps), the kit's tokens apply inside the kit and nowhere else. The owner confirmed this
+precedence on 9 Dec 2026: inside `components/tether-kit` the kit's tokens govern.
 
 A rule has an id. Rules marked **tested** are enforced by `tests/design/tether-kit.test.ts`; a part that breaks
 one fails the build.
@@ -244,30 +245,40 @@ pattern and the quiet page. It leaves the marketing scale, the blue, and colour 
 
 Pick by the question the reader is asking, not by how the part looks.
 
-| The need                                        | Use                                        | Not                                      |
-| ----------------------------------------------- | ------------------------------------------ | ---------------------------------------- |
-| Compare rows down a column                      | `DataTable`                                | `ListRow`s with values lined up by hand  |
-| Open one of a list of things                    | `RowList` and `ListRow`                    | A table with one column                  |
-| One record's fields                             | `Props` or `KeyValueGrid`                  | A two-column table                       |
-| Two to four views of the same thing             | `Segments`                                 | `Tabs` (those are for different content) |
-| Different content under one heading             | `Tabs`                                     | `Segments`                               |
-| One section that folds                          | `Disclosure`                               | `Accordion` with one item                |
-| Several sections, read one at a time            | `Accordion`                                | A page of `Disclosure`s all closed       |
-| Places inside places                            | `TreeNav`                                  | Nested `SideNav` groups                  |
-| The workspace's main pages                      | `SideNav`                                  | `TreeNav`                                |
-| A day where the weekday matters (book, roster)  | `DatePicker` or `Calendar`                 | `DateField`                              |
-| A date the person knows (birth, last period)    | `DateField` or `DateOfBirthField`          | A calendar to page through               |
-| Find something                                  | `SearchField` (a patient: `PatientSearch`) | An `Input` with a magnifier drawn on     |
-| A message that still holds (offline, read-only) | `Banner` with no dismiss                   | A toast                                  |
-| Something just happened                         | A toast                                    | A `Banner`                               |
-| A consequence that must be answered             | `ConfirmDialog`                            | A toast with a button                    |
-| Detail on one record without leaving the page   | `Dialog`, or a `Rail` beside the work      | A side sheet or drawer (rule L4)         |
-| Step through records one by one                 | `RecordPager`                              | `Pager` (that is for pages of a table)   |
-| A work state                                    | `Tag`                                      | `StatusTag`, or any red, amber or green  |
-| The patient's state                             | `StatusTag`, `ScoreChip`, `TriageTag`      | `Tag` or `Label`                         |
-| A number beside a heading or tab                | `Count`                                    | A tag                                    |
-| Gaps and columns                                | `Stack`, `Row`, `Grid`                     | One-off margins                          |
-| Waiting                                         | `Skeleton` in the shape of what is coming  | A spinner alone in an empty card         |
+| The need                                        | Use                                                 | Not                                                          |
+| ----------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------ |
+| Compare rows down a column                      | `DataTable`                                         | `ListRow`s with values lined up by hand                      |
+| Open one of a list of things                    | `RowList` and `ListRow`                             | A table with one column                                      |
+| One record's fields                             | `Props` or `KeyValueGrid`                           | A two-column table                                           |
+| Two to four views of the same thing             | `Segments`                                          | `Tabs` (those are for different content)                     |
+| Different content under one heading             | `Tabs`                                              | `Segments`                                                   |
+| One section that folds                          | `Disclosure`                                        | `Accordion` with one item                                    |
+| Several sections, read one at a time            | `Accordion`                                         | A page of `Disclosure`s all closed                           |
+| Places inside places                            | `TreeNav`                                           | Nested `SideNav` groups                                      |
+| The workspace's main pages                      | `SideNav`                                           | `TreeNav`                                                    |
+| A day where the weekday matters (book, roster)  | `DatePicker` or `Calendar`                          | `DateField`                                                  |
+| A date the person knows (birth, last period)    | `DateField` or `DateOfBirthField`                   | A calendar to page through                                   |
+| Find something                                  | `SearchField` (a patient: `PatientSearch`)          | An `Input` with a magnifier drawn on                         |
+| A message that still holds (offline, read-only) | `Banner` with no dismiss                            | A toast                                                      |
+| Something just happened                         | A toast                                             | A `Banner`                                                   |
+| A consequence that must be answered             | `ConfirmDialog`                                     | A toast with a button                                        |
+| Detail on one record without leaving the page   | `Dialog`, or a `Rail` beside the work               | A side sheet or drawer (rule L4)                             |
+| Step through records one by one                 | `RecordPager`                                       | `Pager` (that is for pages of a table)                       |
+| A work state                                    | `Tag`                                               | `StatusTag`, or any red, amber or green                      |
+| The patient's state                             | `StatusTag`, `ScoreChip`, `TriageTag`               | `Tag` or `Label`                                             |
+| A number beside a heading or tab                | `Count`                                             | A tag                                                        |
+| Gaps and columns                                | `Stack`, `Row`, `Grid`                              | One-off margins                                              |
+| Waiting                                         | `Skeleton` in the shape of what is coming           | A spinner alone in an empty card                             |
+| Things that last for days, by person or place   | `SpanChart`                                         | `ScheduleGrid` (that is one day, by the hour)                |
+| A period of days                                | `DateRangePicker`                                   | Two `DatePicker`s                                            |
+| A choice where each option needs a line or two  | `ChoiceCards`                                       | `Chip`s with long words                                      |
+| A setting on a range, exact figure not critical | `Slider` (it also takes a typed number)             | A slider for a dose or any clinical value: use `NumberInput` |
+| The exact value at a point on a chart           | `LineChart` with `readout`                          | A tooltip on each dot                                        |
+| A way back from something just done             | A toast with one action ("Undo")                    | A toast with a next step, or two actions                     |
+| A row's actions, faster                         | `ContextMenu` around the row, as well as its `Menu` | `ContextMenu` as the only way to an action                   |
+| How a few things link                           | `NodeCanvas`                                        | A drawing with no list for a screen reader                   |
+| Words by voice                                  | `VoiceInput` feeding a field the person checks      | Anything that sends, saves or signs what was heard           |
+| A mark on a non-clinical form                   | `SignaturePad`                                      | `SignaturePad` to sign a clinical record: use `PinConfirm`   |
 
 ## 18. The states every part has
 
