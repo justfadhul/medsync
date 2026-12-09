@@ -1,7 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { LoaderCircleIcon } from "lucide-react";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
 
 import { cx, EASE, FOCUS, ICON, OFF, TOUCH } from "./core";
 import { EMERGENCY_FILL } from "./health";
@@ -154,5 +154,55 @@ export function Kbd({ children }: { children: ReactNode }) {
     <kbd className="font-tk-mono text-micro rounded-mark border border-current/25 px-1 leading-4 opacity-80">
       {children}
     </kbd>
+  );
+}
+
+/**
+ * The end of a text field: a spinner while it works, else a clear button when there is something to clear, else a
+ * shortcut. SearchField and Combobox share it, so busy and clear look and read the same in both. `bare` drops the
+ * inset a framed field needs.
+ */
+export function FieldTrail({
+  busy,
+  onClear,
+  clearLabel = "Clear",
+  shortcut,
+  bare,
+}: {
+  busy?: boolean;
+  /** Given only while there is something to clear. */
+  onClear?: () => void;
+  clearLabel?: string;
+  shortcut?: string;
+  bare?: boolean;
+}) {
+  if (busy)
+    return (
+      <LoaderCircleIcon
+        {...ICON}
+        className={cx(
+          "text-tk-ink-3 size-3.5 animate-spin motion-reduce:animate-none",
+          !bare && "mr-1.5",
+        )}
+      />
+    );
+  if (onClear)
+    return (
+      <IconButton
+        label={clearLabel}
+        size="s"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onClear}
+      >
+        <XIcon {...ICON} className="size-3" />
+      </IconButton>
+    );
+  if (!shortcut) return null;
+  return bare ? (
+    <Kbd>{shortcut}</Kbd>
+  ) : (
+    <span className="text-tk-ink-3 mr-1.5 inline-flex">
+      <Kbd>{shortcut}</Kbd>
+    </span>
   );
 }

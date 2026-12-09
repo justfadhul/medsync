@@ -46,7 +46,10 @@ export interface FloatCardProps {
   tone?: Health | null;
   /** Also opens while a pointer rests on it. On by default; touch opens on press. */
   hover?: boolean;
+  /** What the button says after the label: "Bed 4: show the detail". */
+  words?: { show: string; hide: string };
 }
+const FLOAT_WORDS = { show: "show the detail", hide: "hide the detail" };
 
 /**
  * A card that tells the most at a glance and unfolds in place, over its neighbours, when pressed or rested on. Its
@@ -60,6 +63,7 @@ export function FloatCard({
   actions,
   tone,
   hover = true,
+  words = FLOAT_WORDS,
 }: FloatCardProps) {
   const [pinned, setPinned] = useState(false);
   const [resting, setResting] = useState(false);
@@ -92,7 +96,7 @@ export function FloatCard({
         <button
           type="button"
           aria-expanded={open}
-          aria-label={`${label}: ${open ? "hide" : "show"} the detail`}
+          aria-label={`${label}: ${open ? words.hide : words.show}`}
           onClick={() => setPinned(!open)}
           className={cx("rounded-ctl block w-full cursor-pointer text-left", FOCUS, EASE)}
         >
@@ -152,12 +156,16 @@ export interface StackPerson {
  * A few faces and a count that unfolds into everyone, each arriving in turn. Press, press outside or Escape to
  * fold. Use it for who is on duty, who is in a room, who has seen a note, who signed.
  */
+const STACK_VERBS = { show: "Show everyone", hide: "Hide everyone" };
 export function PeopleStack({
   people,
   words,
   max = 5,
   align = "end",
+  verbs = STACK_VERBS,
 }: {
+  /** What the button will do, said after `words`: "12 on duty. Show everyone". */
+  verbs?: { show: string; hide: string };
   people: readonly StackPerson[];
   /** The button's words and the list's name: "12 on duty". */
   words: string;
@@ -181,12 +189,14 @@ export function PeopleStack({
       document.removeEventListener("keydown", key);
     };
   }, [open]);
+  if (!people.length)
+    return <span className={cx("text-cap text-tk-ink-3 font-medium", NUM)}>{words}</span>;
   return (
     <span ref={ref} className="relative inline-flex">
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`${words}. ${open ? "Hide" : "Show"} everyone`}
+        aria-label={`${words}. ${open ? verbs.hide : verbs.show}`}
         onClick={() => setOpen((o) => !o)}
         className={cx(
           "rounded-ctl border-tk-line bg-tk-surface hover:border-tk-line-strong inline-flex h-8 items-center gap-2 border pr-2 pl-1.5 pointer-coarse:min-h-10",
@@ -269,11 +279,15 @@ export function FlagTiles({
   items,
   cols = 4,
   label,
+  empty,
 }: {
   items: readonly FlagTile[];
   cols?: 2 | 3 | 4;
   label: string;
+  /** What to say when there is nothing to show: "No measurements yet". Without it an empty list draws nothing. */
+  empty?: string;
 }) {
+  if (!items.length) return empty ? <p className="text-cap text-tk-ink-3 m-0">{empty}</p> : null;
   return (
     <ul
       aria-label={label}
@@ -521,12 +535,24 @@ export interface RoundStop {
  * A round as a line of stops: done ticked in lilac, the current one ringed, the rest open. The count says it in
  * words. Press a stop to go to it. Use it for a ward round, a drug round, a clinic list, a checklist of rooms.
  */
+const ROUND_WORDS = {
+  done: "done",
+  now: "now",
+  todo: "to do",
+  count: (done: number, all: number) => `${done} of ${all} done`,
+};
 export function RoundStrip({
   stops,
   label,
   onPick,
   current,
+  words = ROUND_WORDS,
+  empty,
 }: {
+  /** What to say when the round has no stops: "No patients on this round". */
+  empty?: string;
+  /** Each state in words, and the count line: "3 of 8 done". */
+  words?: { done: string; now: string; todo: string; count: (done: number, all: number) => string };
   stops: readonly RoundStop[];
   label: string;
   onPick?: (id: string) => void;
@@ -534,10 +560,16 @@ export function RoundStrip({
   current?: string;
 }) {
   const done = stops.filter((s) => s.state === "done").length;
+  if (!stops.length && empty)
+    return (
+      <p className="text-cap text-tk-ink-3 m-0">
+        {label} · {empty}
+      </p>
+    );
   return (
     <div className="flex flex-col gap-1.5">
       <span className={cx("text-cap text-tk-ink-2", NUM)}>
-        {label} · {done} of {stops.length} done
+        {label} · {words.count(done, stops.length)}
       </span>
       <ol className="m-0 flex list-none flex-wrap items-start gap-x-1 gap-y-2 p-0">
         {stops.map((s, i) => (
@@ -552,7 +584,7 @@ export function RoundStrip({
               type="button"
               onClick={onPick ? () => onPick(s.id) : undefined}
               aria-current={current === s.id ? "step" : undefined}
-              aria-label={`${s.code} ${s.name}: ${s.state === "done" ? "done" : s.state === "now" ? "now" : "to do"}`}
+              aria-label={`${s.code} ${s.name}: ${words[s.state]}`}
               className={cx(
                 "rounded-ctl flex flex-col items-center gap-0.5 px-0.5 pointer-coarse:min-h-10",
                 onPick ? "hover:bg-tk-hover cursor-pointer" : "cursor-default",
@@ -807,6 +839,7 @@ export function PatientActions({
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
+  if (!actions.length) return null;
   return (
     <div role="toolbar" aria-label={label} className="flex flex-wrap items-center gap-1.5">
       {actions.map((a) => (

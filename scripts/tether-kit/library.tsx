@@ -10,6 +10,8 @@ import {
   CloudOffIcon,
   FileTextIcon,
   InboxIcon,
+  LayoutGridIcon,
+  ListIcon,
   PlusIcon,
   RefreshCwIcon,
   StethoscopeIcon,
@@ -19,6 +21,8 @@ import {
 
 import {
   Accordion,
+  ApprovalItem,
+  AuditTrail,
   Avatar,
   Banner,
   Breadcrumb,
@@ -29,8 +33,10 @@ import {
   Checkbox,
   Chip,
   ChoiceCards,
+  Combobox,
   Composer,
   ContextMenu,
+  CopyLine,
   Count,
   CountStepper,
   DataTable,
@@ -41,6 +47,7 @@ import {
   Divider,
   EmptyState,
   Field,
+  FlagTiles,
   Grid,
   ICON,
   IconButton,
@@ -51,13 +58,19 @@ import {
   NodeCanvas,
   NumberInput,
   PasswordField,
+  PeopleStack,
   RadioGroup,
+  Receipt,
   RecordPager,
+  ReportTile,
+  ResultPanel,
+  RoundStrip,
   Row,
   RowList,
   SearchField,
   Segments,
   Select,
+  SheetTable,
   SignaturePad,
   Skeleton,
   Slider,
@@ -71,9 +84,11 @@ import {
   Textarea,
   TextLink,
   ToastRegion,
+  TokenInput,
   Tooltip,
   TreeNav,
   useToasts,
+  ViewToggle,
   VoiceInput,
 } from "@/components/tether-kit";
 
@@ -194,6 +209,9 @@ export function LibrarySite() {
   const [banner, setBanner] = useState(true);
   const [on, setOn] = useState(true);
   const toasts = useToasts();
+  const [view, setView] = useState("rows");
+  const [bareQ, setBareQ] = useState("");
+  const [combo, setCombo] = useState<string | null>("a");
   const [range, setRange] = useState<DateRange>({ from: "2026-12-07", to: "2026-12-11" });
   const [choice, setChoice] = useState<string[]>(["walk"]);
   const [many, setMany] = useState<string[]>(["a"]);
@@ -945,6 +963,178 @@ export function LibrarySite() {
                 <p className="text-ui text-tk-ink-2 m-0">Sample text that is open to start.</p>
               </Disclosure>
             </Card>
+          </Ex>
+          <Ex
+            title="A search with no frame, and a choice that loads or clears"
+            use="Upgraded. SearchField has a bare form for the head of a panel (the command palette uses it). Combobox shares its spinner and clear button: busy, and clearLabel."
+          >
+            <div className="rounded-card border-tk-line bg-tk-surface border">
+              <SearchField
+                bare
+                label="Search this panel (sample)"
+                placeholder="Search this panel (sample)"
+                shortcut="/"
+                value={bareQ}
+                onChange={setBareQ}
+                className="border-tk-line h-10 border-b px-3"
+              />
+              <p className="text-cap text-tk-ink-3 m-0 px-3 py-2">
+                {bareQ ? `Sample results for "${bareQ}"` : "The panel's edge is the frame."}
+              </p>
+            </div>
+            <Row align="start" gap={4}>
+              <span className="w-48">
+                <Field label="Still loading (sample)">
+                  {(ids) => (
+                    <Combobox
+                      {...ids}
+                      busy
+                      options={[]}
+                      value={null}
+                      onChange={() => {}}
+                      placeholder="Loading the list"
+                      empty="Loading the list"
+                    />
+                  )}
+                </Field>
+              </span>
+              <span className="w-48">
+                <Field label="Can be cleared (sample)">
+                  {(ids) => (
+                    <Combobox
+                      {...ids}
+                      clearLabel="Clear the choice"
+                      options={[
+                        { value: "a", label: "Option A (sample)" },
+                        { value: "b", label: "Option B (sample)" },
+                      ]}
+                      value={combo}
+                      onChange={setCombo}
+                      placeholder="Choose one"
+                      empty="Nothing matches"
+                    />
+                  )}
+                </Field>
+              </span>
+            </Row>
+            <Row>
+              <ViewToggle
+                label="Sample view"
+                value={view}
+                onChange={setView}
+                options={[
+                  {
+                    value: "rows",
+                    label: "Rows",
+                    icon: <ListIcon {...ICON} className="size-3.5" />,
+                  },
+                  {
+                    value: "grid",
+                    label: "Grid",
+                    icon: <LayoutGridIcon {...ICON} className="size-3.5" />,
+                  },
+                ]}
+              />
+              <span className="text-cap text-tk-ink-3">
+                One tab stop; the arrow keys move and choose.
+              </span>
+            </Row>
+          </Ex>
+          <Ex
+            title="Nothing yet, said in words"
+            use="Upgraded. FlagTiles, RoundStrip, PeopleStack, SheetTable, ResultPanel, AuditTrail, Receipt and RosterGrid say when they are empty instead of drawing a blank."
+          >
+            <FlagTiles label="Sample readings" items={[]} empty="No sample readings yet" />
+            <RoundStrip label="Sample round" stops={[]} empty="no stops on this round" />
+            <Row>
+              <PeopleStack people={[]} words="Nobody on duty (sample)" />
+            </Row>
+            <SheetTable
+              label="Sample sheet"
+              columns={[
+                { key: "a", head: "Column A", cell: () => null },
+                { key: "b", head: "Column B", cell: () => null },
+              ]}
+              rows={[] as { id: string }[]}
+              rowKey={(r) => r.id}
+              active={null}
+              onCell={() => {}}
+              empty="No rows on this sample sheet"
+            />
+            <ResultPanel
+              title="Sample panel"
+              collected="Sent, sample time"
+              results={[]}
+              flagged={(n) => `${n} flagged`}
+              empty="No results have come back (sample)"
+            />
+            <AuditTrail label="Sample changes" entries={[]} empty="No changes recorded (sample)" />
+            <Receipt
+              title="Sample receipt"
+              number="SAMPLE-0"
+              lines={[]}
+              paid={0}
+              words={{
+                total: "Total",
+                paid: "Paid",
+                due: "Due",
+                settled: "Settled",
+                none: "Nothing charged yet (sample)",
+              }}
+            />
+          </Ex>
+          <Ex
+            title="Loading, no figure, off with a reason, and long words"
+            use="Upgraded. ReportTile has loading and missing forms; CopyLine, TokenInput and ApprovalItem say why they cannot act; long text wraps and is never cut."
+          >
+            <Grid min="s" gap={3}>
+              <ReportTile
+                title="Sample count"
+                value={0}
+                period="Sample period"
+                loading="Counting"
+              />
+              <ReportTile
+                title="Sample count"
+                value={null}
+                period="Sample period"
+                missing="Not counted yet"
+              />
+              <ReportTile
+                title="A sample tile whose title is long enough to wrap onto a second line"
+                value={12}
+                unit="items"
+                period="Sample period"
+                trend={[3, 5, 4, 8, 12]}
+              />
+            </Grid>
+            <CopyLine text="" label="Copy the link" missing="No link yet (sample)" />
+            <TokenInput
+              label="Sample people"
+              placeholder="Add a person"
+              tokens={[{ id: "a", name: "Sample Person" }]}
+              candidates={[]}
+              onAdd={() => {}}
+              onRemove={() => {}}
+              words={{ remove: (n) => `Remove ${n}`, unknown: (t) => `Nobody called ${t}` }}
+              disabledReason="Sample reason: the list is locked"
+            />
+            <ApprovalItem
+              title="A sample request with a long title that has to wrap rather than be cut short at the edge"
+              by="Sample Person"
+              at="sample time"
+              onApprove={() => {}}
+              onReject={() => {}}
+              disabledReason="Sample reason: only the owner can decide"
+              words={{
+                approve: "Approve",
+                reject: "Reject",
+                reason: "Reason",
+                needReason: "Give a reason",
+                confirmReject: "Reject it",
+                back: "Back",
+              }}
+            />
           </Ex>
         </Part>
         <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />

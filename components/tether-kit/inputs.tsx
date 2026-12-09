@@ -14,7 +14,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 
-import { Button, IconButton } from "./button";
+import { Button, FieldTrail, IconButton } from "./button";
 import { cx, EASE, FOCUS, ICON, NUM, roveKeys, TOUCH } from "./core";
 import { Popover } from "./feedback";
 import { Input } from "./form";
@@ -198,8 +198,14 @@ export function Combobox({
   lead,
   defaultOpen,
   disabledReason,
+  busy,
+  clearLabel,
   ...ids
 }: Ids & {
+  /** The options are still being fetched: a spinner at the end, the same one a search box shows. */
+  busy?: boolean;
+  /** Give it to let the choice be emptied: a clear button at the end, named by this, while something is chosen. */
+  clearLabel?: string;
   options: readonly ComboOption[];
   value: string | null;
   onChange: (value: string | null) => void;
@@ -255,7 +261,24 @@ export function Combobox({
         aria-controls={listId}
         aria-autocomplete="list"
         disabledReason={disabledReason}
+        aria-busy={busy || undefined}
         lead={lead}
+        trail={
+          busy || (clearLabel && chosen && !off) ? (
+            <FieldTrail
+              busy={busy}
+              clearLabel={clearLabel}
+              onClear={
+                clearLabel && chosen && !off
+                  ? () => {
+                      onChange(null);
+                      setQ("");
+                    }
+                  : undefined
+              }
+            />
+          ) : undefined
+        }
         placeholder={chosen ? chosen.label : placeholder}
         value={open ? q : (chosen?.label ?? "")}
         onFocus={() => {

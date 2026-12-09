@@ -15,6 +15,7 @@ import {
 
 import { Kbd } from "./button";
 import { cx, EASE, FOCUS, ICON, LABEL, NUM, ONE_LINE, TOUCH, UNFOLD } from "./core";
+import { SearchField } from "./library";
 import { Count, PLACE } from "./tag";
 
 /**
@@ -665,28 +666,27 @@ export function CommandPalette({
   };
   const body = (
     <div className="flex flex-col">
-      <label className="border-tk-line flex h-10 items-center gap-2 border-b px-3">
-        <SearchIcon {...ICON} className="text-tk-ink-3 size-3.5" />
-        <input
-          autoFocus={!inline}
-          value={q}
-          aria-label={placeholder}
-          placeholder={placeholder}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setAt(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") setAt((a) => Math.min(found.length - 1, a + 1));
-            else if (e.key === "ArrowUp") setAt((a) => Math.max(0, a - 1));
-            else if (e.key === "Enter" && found[at]) run(found[at].id);
-            else return;
-            e.preventDefault();
-          }}
-          className="text-body text-tk-ink placeholder:text-tk-ink-4 min-w-0 flex-1 bg-transparent outline-none"
-        />
-        <Kbd>Esc</Kbd>
-      </label>
+      <SearchField
+        bare
+        clearable={false}
+        autoFocus={!inline}
+        label={placeholder}
+        placeholder={placeholder}
+        shortcut="Esc"
+        value={q}
+        onChange={(v) => {
+          setQ(v);
+          setAt(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") setAt((a) => Math.min(found.length - 1, a + 1));
+          else if (e.key === "ArrowUp") setAt((a) => Math.max(0, a - 1));
+          else if (e.key === "Enter" && found[at]) run(found[at].id);
+          else return;
+          e.preventDefault();
+        }}
+        className="border-tk-line h-10 border-b px-3"
+      />
       <ul
         role="listbox"
         aria-label={placeholder}

@@ -15,7 +15,7 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { Button, IconButton, Kbd } from "./button";
+import { Button, FieldTrail, IconButton } from "./button";
 import { cx, EASE, FOCUS, ICON, NUM, OFF, roveKeys, TOUCH } from "./core";
 import { Unfold } from "./dense";
 import { Popover } from "./feedback";
@@ -48,6 +48,10 @@ export function SearchField({
   shortcut,
   clearLabel = "Clear search",
   className,
+  bare,
+  clearable = true,
+  autoFocus,
+  onKeyDown,
   ...ids
 }: Ids & {
   /** The accessible name: "Search patients". A search box has no visible label, so this is required. */
@@ -61,51 +65,92 @@ export function SearchField({
   shortcut?: string;
   clearLabel?: string;
   className?: string;
+  /**
+   * No frame of its own: the icon, the box and the end sit on whatever holds them. For a search that is the head of
+   * a panel which already has an edge, such as the command palette. The holder shows where focus is.
+   */
+  bare?: boolean;
+  /**
+   * False where Escape and the clear button belong to the holder (a palette closes on Escape). The bare box is then a
+   * plain text box with the search role, because a browser's own search box swallows the first Escape to clear itself.
+   */
+  clearable?: boolean;
+  autoFocus?: boolean;
+  /** Runs first. Call `preventDefault` to keep a key (arrows in a list) from the box's own handling. */
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const keys = (e: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
+    if (e.key === "Enter") onSubmit?.(value);
+    if (e.key === "Escape" && value && clearable) {
+      e.stopPropagation();
+      onChange("");
+    }
+  };
+  const trail = (
+    <FieldTrail
+      busy={busy}
+      bare={bare}
+      shortcut={shortcut}
+      clearLabel={clearLabel}
+      onClear={
+        clearable && value
+          ? () => {
+              onChange("");
+              ref.current?.focus();
+            }
+          : undefined
+      }
+    />
+  );
+  const said = (
+    <span role="status" aria-live="polite" className="sr-only">
+      {results}
+    </span>
+  );
+  if (bare)
+    return (
+      <>
+        <label className={cx("flex items-center gap-2", className)}>
+          <SearchIcon {...ICON} className="text-tk-ink-3 size-3.5" />
+          <input
+            {...ids}
+            ref={ref}
+            type={clearable ? "search" : "text"}
+            role={clearable ? undefined : "searchbox"}
+            autoFocus={autoFocus}
+            aria-label={label}
+            aria-busy={busy || undefined}
+            value={value}
+            placeholder={placeholder}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={keys}
+            className="text-body text-tk-ink placeholder:text-tk-ink-4 min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {trail}
+        </label>
+        {said}
+      </>
+    );
   return (
     <>
       <Input
         {...ids}
         inputRef={ref}
         type="search"
+        autoFocus={autoFocus}
         aria-label={label}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") onSubmit?.(value);
-          if (e.key === "Escape" && value) {
-            e.stopPropagation();
-            onChange("");
-          }
-        }}
+        onKeyDown={keys}
         className={cx("[&_input::-webkit-search-cancel-button]:hidden", className)}
         lead={<SearchIcon {...ICON} className="size-3.5" />}
-        trail={
-          busy ? (
-            <LoaderCircleIcon {...ICON} className={cx(SPIN, "text-tk-ink-3 mr-1.5")} />
-          ) : value ? (
-            <IconButton
-              label={clearLabel}
-              size="s"
-              onClick={() => {
-                onChange("");
-                ref.current?.focus();
-              }}
-            >
-              <XIcon {...ICON} className="size-3" />
-            </IconButton>
-          ) : shortcut ? (
-            <span className="text-tk-ink-3 mr-1.5 inline-flex">
-              <Kbd>{shortcut}</Kbd>
-            </span>
-          ) : null
-        }
+        trail={trail}
       />
-      <span role="status" aria-live="polite" className="sr-only">
-        {results}
-      </span>
+      {said}
     </>
   );
 }

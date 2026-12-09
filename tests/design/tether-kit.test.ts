@@ -9,6 +9,8 @@ import {
   Accordion,
   ageFromDob,
   AllergyList,
+  ApprovalItem,
+  AuditTrail,
   Breadcrumb,
   Button,
   Calendar,
@@ -16,13 +18,17 @@ import {
   ChartReadout,
   CheckList,
   ChoiceCards,
+  Combobox,
   Composer,
+  CopyLine,
   Count,
   CountStepper,
   DataTable,
   diffWords,
   Disclosure,
   Divider,
+  FlagTiles,
+  FloatCard,
   FluidBalance,
   groupPhone,
   IconButton,
@@ -35,14 +41,22 @@ import {
   nodeToward,
   NumberInput,
   ObsGrid,
+  PatientActions,
   PatientBar,
+  PeopleStack,
   ProgressRing,
   RadioGroup,
+  Receipt,
   RecordPager,
+  ReportTile,
+  ResultPanel,
+  RoundStrip,
   ScheduleGrid,
   ScoreChip,
+  SearchField,
   Segments,
   Select,
+  SheetTable,
   SignaturePad,
   Skeleton,
   Slider,
@@ -50,12 +64,15 @@ import {
   SpanChart,
   spanLanes,
   Stat,
+  StatusTabs,
   StatusTag,
   Switch,
   Tag,
   Textarea,
   ToastRegion,
+  TokenInput,
   TreeNav,
+  ViewToggle,
   VitalRows,
   VoiceInput,
 } from "@/components/tether-kit";
@@ -747,5 +764,222 @@ describe("the library edition, second set", () => {
     expect(fold).toContain("Body");
     expect(fold).toContain("inert");
     expect(src["structure.tsx"]).not.toContain("<details");
+  });
+});
+
+describe("the library edition, third pass", () => {
+  it("the palette's search is the bare SearchField, and a combobox borrows its spinner and clear button", () => {
+    expect(src["structure.tsx"]).toMatch(/<SearchField\s+bare/);
+    expect(src["structure.tsx"]).not.toContain("<input");
+    const bare = html(
+      createElement(SearchField, {
+        bare: true,
+        clearable: false,
+        label: "Jump to",
+        value: "abc",
+        onChange: () => {},
+        shortcut: "Esc",
+      }),
+    );
+    expect(bare).toContain('type="text"');
+    expect(bare).toContain('role="searchbox"');
+    expect(bare).toContain('aria-label="Jump to"');
+    expect(bare).toContain("<kbd");
+    expect(bare).not.toContain("<button");
+    expect(bare).not.toContain("border-tk-line-strong");
+    const framed = html(
+      createElement(SearchField, { label: "Search", value: "abc", onChange: () => {} }),
+    );
+    expect(framed).toContain('aria-label="Clear search"');
+    const opts = [{ value: "a", label: "A" }];
+    const base = { options: opts, onChange: () => {}, empty: "None" };
+    const busy = html(createElement(Combobox, { ...base, value: null, busy: true }));
+    expect(busy).toContain('aria-busy="true"');
+    expect(busy).toContain("animate-spin");
+    const clear = html(createElement(Combobox, { ...base, value: "a", clearLabel: "Clear it" }));
+    expect(clear).toContain('aria-label="Clear it"');
+    expect(
+      html(createElement(Combobox, { ...base, value: null, clearLabel: "Clear it" })),
+    ).not.toContain("Clear it");
+    expect(html(createElement(Combobox, { ...base, value: "a" }))).not.toContain("<button");
+  });
+  it("a view toggle and status tabs are one tab stop, moved with the arrow keys", () => {
+    const view = html(
+      createElement(ViewToggle, {
+        label: "View",
+        value: "b",
+        onChange: () => {},
+        options: [
+          { value: "a", label: "Rows", icon: null },
+          { value: "b", label: "Grid", icon: null },
+          { value: "c", label: "Board", icon: null },
+        ],
+      }),
+    );
+    expect(view.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(view.match(/tabindex="-1"/g)).toHaveLength(2);
+    const tabs = html(
+      createElement(StatusTabs, {
+        label: "Status",
+        value: "a",
+        onChange: () => {},
+        tabs: [
+          { value: "a", label: "All" },
+          { value: "b", label: "Waiting" },
+        ],
+      }),
+    );
+    expect(tabs.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(src["dense.tsx"]!.match(/roveKeys\(e, /g)).toHaveLength(2);
+  });
+  it("the words a float card, a people stack and a round strip speak can be replaced", () => {
+    const card = html(
+      createElement(FloatCard, {
+        glance: "G",
+        label: "Bed 4",
+        words: { show: "fungua", hide: "funga" },
+      }),
+    );
+    expect(card).toContain('aria-label="Bed 4: fungua"');
+    expect(html(createElement(FloatCard, { glance: "G", label: "Bed 4" }))).toContain(
+      'aria-label="Bed 4: show the detail"',
+    );
+    const people = [{ id: "a", name: "Sample Person" }];
+    expect(
+      html(
+        createElement(PeopleStack, {
+          people,
+          words: "1 here",
+          verbs: { show: "Onyesha", hide: "Ficha" },
+        }),
+      ),
+    ).toContain('aria-label="1 here. Onyesha"');
+    expect(html(createElement(PeopleStack, { people, words: "1 here" }))).toContain(
+      'aria-label="1 here. Show everyone"',
+    );
+    const stops = [{ id: "a", code: "1", name: "Stop", state: "todo" as const }];
+    const round = html(
+      createElement(RoundStrip, {
+        stops,
+        label: "Round",
+        words: { done: "imekamilika", now: "sasa", todo: "bado", count: (d, n) => `${d}/${n}` },
+      }),
+    );
+    expect(round).toContain('aria-label="1 Stop: bado"');
+    expect(round).toContain("0/1");
+    expect(html(createElement(RoundStrip, { stops, label: "Round" }))).toContain("0 of 1 done");
+    for (const w of ['"hide" : "show"', '"Hide" : "Show"', '"to do"}`'])
+      expect(src["glance.tsx"]).not.toContain(w);
+  });
+  it("parts with nothing to show say so in words, and never a blank or a false 'settled'", () => {
+    expect(
+      html(createElement(FlagTiles, { items: [], label: "Readings", empty: "None yet" })),
+    ).toBe('<p class="text-cap text-tk-ink-3 m-0">None yet</p>');
+    expect(
+      html(createElement(RoundStrip, { stops: [], label: "Round", empty: "no stops" })),
+    ).toContain("no stops");
+    const nobody = html(createElement(PeopleStack, { people: [], words: "Nobody on duty" }));
+    expect(nobody).toContain("Nobody on duty");
+    expect(nobody).not.toContain("<button");
+    expect(html(createElement(PatientActions, { actions: [], label: "Actions" }))).toBe("");
+    expect(
+      html(
+        createElement(ViewToggle, { label: "View", value: "", onChange: () => {}, options: [] }),
+      ),
+    ).toBe("");
+    const sheet = html(
+      createElement(SheetTable, {
+        label: "Sheet",
+        columns: [{ key: "a", head: "A", cell: () => null }],
+        rows: [],
+        rowKey: () => "",
+        active: null,
+        onCell: () => {},
+        empty: "No rows",
+      }),
+    );
+    expect(sheet).toContain("No rows");
+    expect(
+      html(
+        createElement(ResultPanel, {
+          title: "Panel",
+          collected: "Sent",
+          results: [],
+          flagged: (n) => `${n}`,
+          empty: "No results yet",
+        }),
+      ),
+    ).toContain("No results yet");
+    expect(
+      html(createElement(AuditTrail, { label: "Changes", entries: [], empty: "No changes" })),
+    ).toContain("No changes");
+    const words = {
+      total: "Total",
+      paid: "Paid",
+      due: "Due",
+      settled: "Settled",
+      none: "Nothing charged",
+    };
+    const receipt = html(
+      createElement(Receipt, { title: "Receipt", number: "0", lines: [], paid: 0, words }),
+    );
+    expect(receipt).toContain("Nothing charged");
+    expect(receipt).not.toContain("Settled");
+  });
+  it("a tile that is loading or has no figure says which; parts that cannot act stay focusable and say why", () => {
+    const loading = html(
+      createElement(ReportTile, { title: "Count", value: 0, period: "Today", loading: "Counting" }),
+    );
+    expect(loading).toContain('aria-label="Counting"');
+    expect(loading).toContain("Count");
+    const none = html(
+      createElement(ReportTile, {
+        title: "Count",
+        value: null,
+        period: "Today",
+        missing: "Not counted",
+      }),
+    );
+    expect(none).toContain("Not counted");
+    const copy = html(createElement(CopyLine, { text: "", label: "Copy", missing: "No link yet" }));
+    expect(copy).toContain("No link yet");
+    expect(copy).toContain('aria-disabled="true"');
+    const tokens = html(
+      createElement(TokenInput, {
+        label: "People",
+        placeholder: "Add",
+        tokens: [{ id: "a", name: "Sample Person" }],
+        candidates: [],
+        onAdd: () => {},
+        onRemove: () => {},
+        words: { remove: (n) => `Remove ${n}`, unknown: (t) => t },
+        disabledReason: "The list is locked",
+      }),
+    );
+    expect(tokens.match(/aria-disabled="true"/g)).toHaveLength(2);
+    expect(tokens).toContain("readOnly");
+    const item = html(
+      createElement(ApprovalItem, {
+        title: "Request",
+        by: "Sample Person",
+        at: "now",
+        onApprove: () => {},
+        onReject: () => {},
+        disabledReason: "Only the owner can decide",
+        words: {
+          approve: "Approve",
+          reject: "Reject",
+          reason: "Reason",
+          needReason: "Need",
+          confirmReject: "Reject it",
+          back: "Back",
+        },
+      }),
+    );
+    expect(item.match(/aria-disabled="true"/g)).toHaveLength(2);
+    for (const out of [copy, tokens, item]) expect(out).not.toMatch(/\sdisabled(=|\s|>)/);
+  });
+  it("a line chart is only a positioned box when it has a read-out, so older pages draw as before", () => {
+    expect(src["data.tsx"]).toContain('cx("m-0 max-w-2xl", readout && "relative")');
   });
 });

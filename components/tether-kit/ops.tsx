@@ -471,10 +471,12 @@ export function RosterGrid({
   kinds: readonly ShiftKind[];
   value: Record<string, readonly string[]>;
   onChange?: (staffId: string, day: number, kind: string) => void;
+  /** `none` is what the grid says when nobody is on the roster yet. */
   words: {
     staff: string;
     onDuty: string;
     cell: (name: string, day: string, shift: string) => string;
+    none?: string;
   };
 }) {
   const kind = (id: string | undefined) =>
@@ -499,6 +501,13 @@ export function RosterGrid({
             </tr>
           </thead>
           <tbody>
+            {!staff.length && words.none ? (
+              <tr>
+                <td colSpan={days.length + 1} className={cx("px-2 py-3", MUTED)}>
+                  {words.none}
+                </td>
+              </tr>
+            ) : null}
             {staff.map((s) => (
               <tr key={s.id} className="border-tk-line border-b">
                 <th scope="row" className="px-2 py-1 text-left font-normal">
@@ -669,7 +678,13 @@ export function ApprovalItem({
   onApprove,
   onReject,
   words,
+  busy,
+  disabledReason,
 }: {
+  /** The decision is being saved: the pressed button spins and neither can be pressed twice. */
+  busy?: boolean;
+  /** Why this person cannot decide it: "Only the head of department can approve leave". Both buttons say it. */
+  disabledReason?: string;
   title: string;
   by: string;
   at: string;
@@ -734,6 +749,8 @@ export function ApprovalItem({
               {words.back}
             </Button>
             <Button
+              busy={busy}
+              disabledReason={disabledReason}
               onClick={() => {
                 setTried(true);
                 if (reason.trim()) onReject(reason.trim());
@@ -745,8 +762,10 @@ export function ApprovalItem({
         </div>
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={() => setRejecting(true)}>{words.reject}</Button>
-          <Button tone="primary" onClick={onApprove}>
+          <Button disabledReason={disabledReason} onClick={() => setRejecting(true)}>
+            {words.reject}
+          </Button>
+          <Button tone="primary" busy={busy} disabledReason={disabledReason} onClick={onApprove}>
             {words.approve}
           </Button>
         </div>
@@ -822,7 +841,8 @@ export function Receipt({
   paid: number;
   method?: string;
   currency?: string;
-  words: { total: string; paid: string; due: string; settled: string };
+  /** `none` is what the receipt says when nothing has been charged yet; with no lines it never says "settled". */
+  words: { total: string; paid: string; due: string; settled: string; none?: string };
   action?: ReactNode;
 }) {
   const total = lines.reduce((n, l) => n + (l.waived ? 0 : l.amount), 0);
@@ -847,6 +867,7 @@ export function Receipt({
         <Code>{number}</Code>
       </header>
       <div>
+        {!lines.length && words.none ? <p className={cx("m-0", MUTED)}>{words.none}</p> : null}
         {lines.map((l) => (
           <PaymentLine
             key={l.key}
@@ -864,7 +885,7 @@ export function Receipt({
         {sum(words.due, due, true)}
       </dl>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {due === 0 ? <Tag state="done">{words.settled}</Tag> : <span />}
+        {due === 0 && lines.length ? <Tag state="done">{words.settled}</Tag> : <span />}
         {action}
       </div>
     </article>
@@ -968,7 +989,13 @@ export function ReportTile({
   trend,
   onOpen,
   open,
+  loading,
+  missing,
 }: {
+  /** The figure is being counted: the title stays, the figure is a placeholder, and this is what is read out. */
+  loading?: string;
+  /** What to say when there is no figure (value is null): "Not counted yet". Never a zero that was not measured. */
+  missing?: string;
   title: string;
   value: ReactNode;
   unit?: string;
@@ -982,10 +1009,22 @@ export function ReportTile({
       <span className={LABEL}>{title}</span>
       <span className="flex flex-wrap items-end justify-between gap-2">
         <span className="flex items-baseline gap-1">
-          <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{value}</span>
-          {unit ? <span className={MUTED}>{unit}</span> : null}
+          {loading ? (
+            <span
+              role="status"
+              aria-label={loading}
+              className="rounded-mark bg-tk-hover my-1 inline-block h-6 w-16 animate-pulse motion-reduce:animate-none"
+            />
+          ) : value == null && missing ? (
+            <span className="text-ui text-tk-ink-3">{missing}</span>
+          ) : (
+            <>
+              <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{value}</span>
+              {unit ? <span className={MUTED}>{unit}</span> : null}
+            </>
+          )}
         </span>
-        {trend ? (
+        {trend && trend.length > 1 && !loading ? (
           <Sparkline points={trend} label={`${title}: ${period}`} width={88} height={24} />
         ) : null}
       </span>

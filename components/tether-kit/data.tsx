@@ -235,7 +235,7 @@ export function LineChart({
   });
   if (run.length) runs.push(run.join(" "));
   return (
-    <figure className="relative m-0 max-w-2xl">
+    <figure className={cx("m-0 max-w-2xl", readout && "relative")}>
       {readout ? (
         <ChartReadout
           label={readout.label}

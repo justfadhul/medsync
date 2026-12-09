@@ -8,7 +8,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon, CopyIcon, UserPlusIcon, XIcon } from "lucide-react";
 
 import { IconButton } from "./button";
-import { ARRIVE, arrive, cx, EASE, FOCUS, ICON, NUM, ONE_LINE, TOUCH, UNFOLD } from "./core";
+import {
+  ARRIVE,
+  arrive,
+  cx,
+  EASE,
+  FOCUS,
+  ICON,
+  NUM,
+  ONE_LINE,
+  roveKeys,
+  TOUCH,
+  UNFOLD,
+} from "./core";
 import { PersonChip } from "./data";
 import { Select, Switch } from "./form";
 import { Combobox } from "./inputs";
@@ -214,18 +226,23 @@ export function ViewToggle<V extends string>({
   value: V;
   onChange: (v: V) => void;
 }) {
+  if (!options.length) return null;
   return (
     <div
       role="radiogroup"
       aria-label={label}
+      onKeyDown={(e) => roveKeys(e, '[role="radio"]')?.click()}
       className="rounded-ctl bg-tk-sunk inline-flex h-7 items-center gap-0.5 p-0.5"
     >
-      {options.map((o) => (
+      {options.map((o, i) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={o.value === value}
+          tabIndex={
+            o.value === value || (i === 0 && !options.some((x) => x.value === value)) ? 0 : -1
+          }
           aria-label={o.label}
           title={o.label}
           onClick={() => onChange(o.value)}
@@ -258,18 +275,21 @@ export function StatusTabs<V extends string>({
   value: V;
   onChange: (v: V) => void;
 }) {
+  if (!tabs.length) return null;
   return (
     <div
       role="tablist"
       aria-label={label}
+      onKeyDown={(e) => roveKeys(e, '[role="tab"]', "x")?.click()}
       className="rounded-ctl bg-tk-sunk inline-flex max-w-full flex-wrap items-center gap-0.5 p-0.5"
     >
-      {tabs.map((t) => (
+      {tabs.map((t, i) => (
         <button
           key={t.value}
           type="button"
           role="tab"
           aria-selected={t.value === value}
+          tabIndex={t.value === value || (i === 0 && !tabs.some((x) => x.value === value)) ? 0 : -1}
           onClick={() => onChange(t.value)}
           className={cx(
             "rounded-mark text-cap inline-flex h-6 items-center gap-1.5 px-2 font-medium",
@@ -373,7 +393,10 @@ export function SheetTable<T>({
   active,
   onCell,
   others = [],
+  empty,
 }: {
+  /** What the sheet says under its headings when it has no rows: "No patients on this list". */
+  empty?: string;
   label: string;
   columns: readonly SheetColumn<T>[];
   rows: readonly T[];
@@ -405,6 +428,13 @@ export function SheetTable<T>({
           </tr>
         </thead>
         <tbody>
+          {!rows.length && empty ? (
+            <tr>
+              <td colSpan={columns.length} className="text-cap text-tk-ink-3 px-2 py-3">
+                {empty}
+              </td>
+            </tr>
+          ) : null}
           {rows.map((row) => {
             const rk = rowKey(row);
             return (
@@ -990,11 +1020,15 @@ export function CopyLine({
   text,
   label,
   onCopy,
+  missing,
 }: {
   text: string;
   label: string;
   onCopy?: (text: string) => void;
+  /** What to show when there is nothing to copy yet: "No link yet". The button stays in place and says why. */
+  missing?: string;
 }) {
+  const none = !text && missing ? missing : undefined;
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -1003,10 +1037,15 @@ export function CopyLine({
   }, [copied]);
   return (
     <div className="flex items-center gap-2 px-1.5">
-      <span className={cx("font-tk-mono text-cap text-tk-ink-3 min-w-0 flex-1", NUM)}>{text}</span>
+      <span
+        className={cx("text-cap text-tk-ink-3 min-w-0 flex-1", none ? "" : "font-tk-mono", NUM)}
+      >
+        {none ?? text}
+      </span>
       <IconButton
         label={label}
         size="s"
+        disabledReason={none}
         onClick={() => {
           void navigator.clipboard?.writeText(text).catch(() => {});
           setCopied(true);
@@ -1036,7 +1075,10 @@ export function TokenInput({
   onRemove,
   action,
   words,
+  disabledReason,
 }: {
+  /** Why nobody can be added or removed now. The names stay readable; the box says why and takes no typing. */
+  disabledReason?: string;
   label: string;
   placeholder: string;
   tokens: readonly { id: string; name: string }[];
@@ -1087,10 +1129,13 @@ export function TokenInput({
             {t.name}
             <button
               type="button"
-              aria-label={words.remove(t.name)}
-              onClick={() => onRemove(t.id)}
+              aria-label={
+                disabledReason ? `${words.remove(t.name)}. ${disabledReason}` : words.remove(t.name)
+              }
+              aria-disabled={disabledReason ? true : undefined}
+              onClick={disabledReason ? undefined : () => onRemove(t.id)}
               className={cx(
-                "text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink inline-flex size-4 items-center justify-center rounded-full pointer-coarse:size-8",
+                "text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink inline-flex size-4 items-center justify-center rounded-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:size-8",
                 FOCUS,
                 EASE,
               )}
@@ -1100,7 +1145,10 @@ export function TokenInput({
           </span>
         ))}
         <input
-          aria-label={label}
+          aria-label={disabledReason ? `${label}. ${disabledReason}` : label}
+          aria-disabled={disabledReason ? true : undefined}
+          readOnly={!!disabledReason}
+          title={disabledReason}
           value={text}
           placeholder={tokens.length ? "" : placeholder}
           onChange={(e) => {
@@ -1113,7 +1161,7 @@ export function TokenInput({
             if (e.key === "Enter") {
               e.preventDefault();
               settle(text);
-            } else if (e.key === "Backspace" && !text && tokens.length)
+            } else if (e.key === "Backspace" && !text && tokens.length && !disabledReason)
               onRemove(tokens[tokens.length - 1]!.id);
           }}
           onBlur={() => text && find(text) && settle(text)}
@@ -1124,6 +1172,7 @@ export function TokenInput({
       {miss ? (
         <span className="text-cap text-tk-ink font-medium">{words.unknown(miss)}</span>
       ) : null}
+      {disabledReason ? <span className="text-cap text-tk-ink-3">{disabledReason}</span> : null}
     </div>
   );
 }

@@ -807,13 +807,16 @@ export function NodeCanvas({
                   "rounded-card absolute flex cursor-pointer flex-col justify-center border px-2 py-1 text-left",
                   FOCUS,
                   EASE,
-                  on
-                    ? "border-tk-accent-line bg-tk-accent-tint"
-                    : "border-tk-line-strong bg-tk-surface hover:bg-tk-hover",
+                  "bg-tk-surface",
+                  on ? "border-tk-accent-line" : "border-tk-line-strong hover:bg-tk-hover",
                 )}
               >
-                <span className="text-ui text-tk-ink font-medium">{n.label}</span>
-                {n.note ? <span className="text-cap text-tk-ink-3">{n.note}</span> : null}
+                {/* The tint is see-through in dark mode, so it sits over the surface and the links stay behind. */}
+                {on ? (
+                  <span aria-hidden className="bg-tk-accent-tint rounded-card absolute inset-0" />
+                ) : null}
+                <span className="text-ui text-tk-ink relative font-medium">{n.label}</span>
+                {n.note ? <span className="text-cap text-tk-ink-3 relative">{n.note}</span> : null}
               </button>
             );
           })}

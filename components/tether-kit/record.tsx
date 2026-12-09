@@ -328,11 +328,14 @@ export function ResultPanel({
   collected,
   results,
   flagged,
+  empty,
 }: {
   title: string;
   collected: string;
   results: readonly Result[];
   flagged: (n: number) => string;
+  /** What the panel says when no result has come back: "Sent, no results yet". */
+  empty?: string;
 }) {
   const n = results.filter((r) => r.flag).length;
   return (
@@ -342,6 +345,7 @@ export function ResultPanel({
         <span className="text-cap text-tk-ink-3">{collected}</span>
         {n ? <span className="text-cap text-tk-ink ml-auto font-medium">{flagged(n)}</span> : null}
       </header>
+      {!results.length && empty ? <p className={cx("m-0", MISSING)}>{empty}</p> : null}
       {results.map((r) => (
         <ResultRow key={r.key} result={r} />
       ))}
@@ -654,7 +658,16 @@ export function FluidBalance({
   words,
 }: {
   hours: readonly FluidHour[];
-  words: { hour: string; in: string; out: string; balance: string; total: string; none: string };
+  /** `empty` is what the chart says under its headings when no hour has been charted. */
+  words: {
+    hour: string;
+    in: string;
+    out: string;
+    balance: string;
+    total: string;
+    none: string;
+    empty?: string;
+  };
 }) {
   const balances = hours.map((_, i) =>
     hours.slice(0, i + 1).reduce((n, h) => n + (h.inMl ?? 0) - (h.outMl ?? 0), 0),
@@ -691,6 +704,13 @@ export function FluidBalance({
           </tr>
         </thead>
         <tbody>
+          {!hours.length && words.empty ? (
+            <tr>
+              <td colSpan={4} className={cx("px-3 py-3", MISSING)}>
+                {words.empty}
+              </td>
+            </tr>
+          ) : null}
           {hours.map((h, i) => {
             const empty = h.inMl == null && h.outMl == null;
             const running = balances[i]!;
@@ -1144,7 +1164,17 @@ export interface AuditEntry {
   to?: string;
 }
 /** Who changed what and when. The record is append-only, so this list only ever grows; nothing here can be edited. */
-export function AuditTrail({ label, entries }: { label: string; entries: readonly AuditEntry[] }) {
+export function AuditTrail({
+  label,
+  entries,
+  empty,
+}: {
+  label: string;
+  entries: readonly AuditEntry[];
+  /** What to say when nothing has been recorded: "No changes recorded". */
+  empty?: string;
+}) {
+  if (!entries.length && empty) return <p className={cx("m-0", MISSING)}>{empty}</p>;
   return (
     <ol aria-label={label} className="m-0 flex list-none flex-col p-0">
       {entries.map((e) => (
