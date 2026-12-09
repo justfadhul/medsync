@@ -2204,7 +2204,7 @@ export function ClerkSite() {
               <div className="grid min-h-0 flex-1 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
                 <div
                   key={step}
-                  className="flex min-h-0 min-w-0 flex-col gap-3 p-3 @5xl:overflow-y-auto @5xl:overscroll-contain"
+                  className="flex min-h-0 min-w-0 flex-col gap-3 p-3 *:shrink-0 @5xl:overflow-y-auto @5xl:overscroll-contain"
                 >
                   <Body d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
                 </div>
