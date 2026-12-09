@@ -84,6 +84,7 @@ import {
   Tag,
   Textarea,
   ToastRegion,
+  Unfold,
   useToasts,
   ViewToggle,
   WorkList,
@@ -94,6 +95,7 @@ import {
   applyProp,
   cageScore,
   durationText,
+  emptyEntry,
   nothingElse,
   packYears,
   removeComplaint,
@@ -106,6 +108,7 @@ import {
   toggleEntry,
   toggleIn,
   updateComplaint,
+  updateRosDetail,
 } from "@/lib/clerking/answers";
 import { appliesTo, isRestricted, rosSystemsFor } from "@/lib/clerking/catalogue";
 import { SECTION_BLOCK, symptomSentence } from "@/lib/clerking/compose";
@@ -205,7 +208,7 @@ function YesNoRow({
           </span>
         )}
       </div>
-      {children ? <div className="pt-2 pl-1">{children}</div> : null}
+      {children ?? null}
     </div>
   );
 }
@@ -262,10 +265,13 @@ function PropertyEditor({
   symptom,
   entry,
   onChange,
+  compact,
 }: {
   symptom: Symptom;
   entry: SymptomEntry;
   onChange: (e: SymptomEntry) => void;
+  /** Inside a review-of-systems row: the questions only, no note line or progress. */
+  compact?: boolean;
 }) {
   const props = CAT.properties(symptom.id);
   const units = OPT.duration_unit ?? [];
@@ -360,33 +366,39 @@ function PropertyEditor({
   const asked = rows.filter((r) => r.value).length;
   const shown = left === "left" ? rows.filter((r) => !r.value || r.key === editing) : rows;
   const sentence = symptomSentence(CAT, symptom, entry as Complaint);
+  if (compact && !rows.length)
+    return <p className="text-cap text-tk-ink-3 m-0">The catalogue asks nothing more here.</p>;
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-card border-tk-line bg-tk-sunk flex flex-col gap-1 border px-3 py-2">
-        <span className="text-cap text-tk-ink-3">Goes into the note as</span>
-        <span className="text-ui text-tk-ink">{sentence || "Nothing yet: answer below."}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="min-w-40 flex-1">
-          <ProgressBar
-            done={asked}
-            total={rows.length}
-            label={`${asked} of ${rows.length} asked`}
-          />
-        </span>
-        <span className={cx("text-cap text-tk-ink-2", NUM)}>
-          {asked} of {rows.length} asked
-        </span>
-        <Segments
-          label="Which questions"
-          value={left}
-          onChange={setLeft}
-          options={[
-            { value: "left", label: "Left to ask" },
-            { value: "all", label: "All" },
-          ]}
-        />
-      </div>
+      {compact ? null : (
+        <>
+          <div className="rounded-card border-tk-line bg-tk-sunk flex flex-col gap-1 border px-3 py-2">
+            <span className="text-cap text-tk-ink-3">Goes into the note as</span>
+            <span className="text-ui text-tk-ink">{sentence || "Nothing yet: answer below."}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="min-w-40 flex-1">
+              <ProgressBar
+                done={asked}
+                total={rows.length}
+                label={`${asked} of ${rows.length} asked`}
+              />
+            </span>
+            <span className={cx("text-cap text-tk-ink-2", NUM)}>
+              {asked} of {rows.length} asked
+            </span>
+            <Segments
+              label="Which questions"
+              value={left}
+              onChange={setLeft}
+              options={[
+                { value: "left", label: "Left to ask" },
+                { value: "all", label: "All" },
+              ]}
+            />
+          </div>
+        </>
+      )}
       <ul className="m-0 flex list-none flex-col p-0">
         {shown.map((r) => {
           const open = !r.value || editing === r.key;
@@ -982,7 +994,20 @@ function SystemsStep({ d, x, setH }: StepProps) {
                         </Tag>
                       ) : undefined
                     }
-                  />
+                  >
+                    {lk || !CAT.symptom(it.id) ? null : (
+                      <Unfold open={d.history.ros[it.id] === "yes"}>
+                        <div className="border-tk-line bg-tk-sunk rounded-card mt-2 border px-3 py-1">
+                          <PropertyEditor
+                            compact
+                            symptom={CAT.symptom(it.id)!}
+                            entry={d.history.rosDetail[it.id] ?? emptyEntry()}
+                            onChange={(e) => setH((h) => updateRosDetail(h, it.id, () => e))}
+                          />
+                        </div>
+                      </Unfold>
+                    )}
+                  </YesNoRow>
                 );
               })}
             </div>
