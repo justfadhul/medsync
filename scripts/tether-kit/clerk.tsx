@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenIcon,
   CalendarDaysIcon,
+  CheckIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   ClipboardListIcon,
@@ -268,70 +269,160 @@ function PropertyEditor({
 }) {
   const props = CAT.properties(symptom.id);
   const units = OPT.duration_unit ?? [];
+  const [editing, setEditing] = useState<string | null>(null);
+  const [left, setLeft] = useState<"left" | "all">("all");
   const has = (p: Property, id: string) => {
     const v: PropValue | undefined = entry.props[p.id];
     return Array.isArray(v) ? v.includes(id) : v === id;
   };
+  const answer = (p: Property): string | null => {
+    const v = entry.props[p.id];
+    if (v == null || v === "" || (Array.isArray(v) && !v.length)) return null;
+    if (p.kind === "one" || p.kind === "many") {
+      const ids = Array.isArray(v) ? v : [String(v)];
+      return ids.map((id) => p.options.find((o) => o.id === id)?.label ?? id).join(", ");
+    }
+    if (p.kind === "scale") return `${v} out of 10`;
+    return p.unit ? `${v} ${p.unit}` : String(v);
+  };
+  const rows: { key: string; label: string; value: string | null; control: ReactNode }[] = [
+    ...(symptom.duration
+      ? [
+          {
+            key: "duration",
+            label: "How long",
+            value: entry.duration ? durationText(entry.duration) : null,
+            control: (
+              <span className="flex flex-wrap items-center gap-2">
+                <CountStepper
+                  label="Duration"
+                  min={1}
+                  max={999}
+                  value={entry.duration?.value ?? 0}
+                  onChange={(n) =>
+                    onChange(setDuration(entry, { delta: n - (entry.duration?.value ?? 0) }))
+                  }
+                />
+                <Chips
+                  label="Unit"
+                  options={units}
+                  selected={(id) => entry.duration?.unit === id}
+                  onPick={(id) =>
+                    onChange(
+                      setDuration(entry, { unit: id as "days", delta: entry.duration ? 0 : 1 }),
+                    )
+                  }
+                />
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...props.map((p) => ({
+      key: p.id,
+      label: p.label,
+      value: answer(p),
+      control:
+        p.kind === "one" || p.kind === "many" ? (
+          <Chips
+            label={p.label}
+            options={p.options}
+            selected={(id) => has(p, id)}
+            onPick={(id) => {
+              onChange(applyProp(entry, p, id));
+              if (p.kind === "one" && !has(p, id)) setEditing(null);
+            }}
+          />
+        ) : p.kind === "count" ? (
+          <CountStepper
+            label={p.label}
+            value={Number(entry.props[p.id] ?? 0)}
+            onChange={(n) => onChange(applyProp(entry, p, n))}
+          />
+        ) : p.kind === "scale" ? (
+          <ScaleInput
+            label={p.label}
+            low="None"
+            high="Worst"
+            value={typeof entry.props[p.id] === "number" ? (entry.props[p.id] as number) : null}
+            onChange={(n) => onChange(applyProp(entry, p, n ?? Number(entry.props[p.id])))}
+          />
+        ) : (
+          <Input
+            aria-label={p.label}
+            value={String(entry.props[p.id] ?? "")}
+            unit={p.unit}
+            onChange={(e) => onChange(applyProp(entry, p, e.target.value))}
+          />
+        ),
+    })),
+  ];
+  const asked = rows.filter((r) => r.value).length;
+  const shown = left === "left" ? rows.filter((r) => !r.value || r.key === editing) : rows;
+  const sentence = symptomSentence(CAT, symptom, entry as Complaint);
   return (
     <div className="flex flex-col gap-3">
-      {symptom.duration ? (
-        <div className="flex flex-col gap-1">
-          <Label>How long</Label>
-          <span className="flex flex-wrap items-center gap-2">
-            <CountStepper
-              label="Duration"
-              min={1}
-              max={999}
-              value={entry.duration?.value ?? 0}
-              onChange={(n) =>
-                onChange(setDuration(entry, { delta: n - (entry.duration?.value ?? 0) }))
-              }
-            />
-            <Chips
-              label="Unit"
-              options={units}
-              selected={(id) => entry.duration?.unit === id}
-              onPick={(id) =>
-                onChange(setDuration(entry, { unit: id as "days", delta: entry.duration ? 0 : 1 }))
-              }
-            />
-          </span>
-        </div>
-      ) : null}
-      {props.map((p) => (
-        <div key={p.id} className="flex flex-col gap-1">
-          <Label>{p.label}</Label>
-          {p.kind === "one" || p.kind === "many" ? (
-            <Chips
-              label={p.label}
-              options={p.options}
-              selected={(id) => has(p, id)}
-              onPick={(id) => onChange(applyProp(entry, p, id))}
-            />
-          ) : p.kind === "count" ? (
-            <CountStepper
-              label={p.label}
-              value={Number(entry.props[p.id] ?? 0)}
-              onChange={(n) => onChange(applyProp(entry, p, n))}
-            />
-          ) : p.kind === "scale" ? (
-            <ScaleInput
-              label={p.label}
-              low="None"
-              high="Worst"
-              value={typeof entry.props[p.id] === "number" ? (entry.props[p.id] as number) : null}
-              onChange={(n) => onChange(applyProp(entry, p, n ?? Number(entry.props[p.id])))}
-            />
-          ) : (
-            <Input
-              aria-label={p.label}
-              value={String(entry.props[p.id] ?? "")}
-              unit={p.unit}
-              onChange={(e) => onChange(applyProp(entry, p, e.target.value))}
-            />
-          )}
-        </div>
-      ))}
+      <div className="rounded-card border-tk-line bg-tk-sunk flex flex-col gap-1 border px-3 py-2">
+        <span className="text-cap text-tk-ink-3">Goes into the note as</span>
+        <span className="text-ui text-tk-ink">{sentence || "Nothing yet: answer below."}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-40 flex-1">
+          <ProgressBar
+            done={asked}
+            total={rows.length}
+            label={`${asked} of ${rows.length} asked`}
+          />
+        </span>
+        <span className={cx("text-cap text-tk-ink-2", NUM)}>
+          {asked} of {rows.length} asked
+        </span>
+        <Segments
+          label="Which questions"
+          value={left}
+          onChange={setLeft}
+          options={[
+            { value: "left", label: "Left to ask" },
+            { value: "all", label: "All" },
+          ]}
+        />
+      </div>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {shown.map((r) => {
+          const open = !r.value || editing === r.key;
+          return (
+            <li
+              key={r.key}
+              className="border-tk-line grid gap-x-3 gap-y-1 border-b py-2 last:border-b-0 sm:grid-cols-[8.5rem_minmax(0,1fr)]"
+            >
+              <span className="text-cap text-tk-ink-2 pt-1 font-medium">{r.label}</span>
+              {open ? (
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  {r.control}
+                  {r.value ? (
+                    <span>
+                      <Button size="s" tone="ghost" onClick={() => setEditing(null)}>
+                        Done
+                      </Button>
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="flex min-w-0 items-center gap-2">
+                  <CheckIcon {...ICON} className="text-tk-accent size-3.5 shrink-0" />
+                  <span className="text-ui text-tk-ink min-w-0 flex-1">{r.value}</span>
+                  <Button size="s" tone="ghost" onClick={() => setEditing(r.key)}>
+                    Change
+                  </Button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+        {!shown.length ? (
+          <li className="text-ui text-tk-ink-3 py-2">Every question here is asked.</li>
+        ) : null}
+      </ul>
     </div>
   );
 }
@@ -354,7 +445,7 @@ function ComplaintDialog({
       title={s?.label ?? complaint.text ?? "Complaint"}
       description={
         s
-          ? "The properties and red flags this complaint carries in the signed catalogue."
+          ? "What the signed catalogue asks about this complaint. Answered questions fold to one line."
           : "Typed words: uncatalogued, no properties. They never drive a flag."
       }
       actions={
@@ -370,8 +461,14 @@ function ComplaintDialog({
             entry={complaint}
             onChange={(e) => onChange({ ...complaint, ...e })}
           />
-          <div className="flex flex-col gap-1">
-            <Label>Ask about</Label>
+          <div className="lg:border-tk-line flex flex-col gap-1 lg:border-l lg:pl-4">
+            <span className="flex items-center gap-2 pb-1">
+              <span className="text-ui text-tk-ink font-semibold">Red flags to ask</span>
+              <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                {s.red_flags.filter((f) => complaint.flags[f.id]).length} of {s.red_flags.length}{" "}
+                asked
+              </span>
+            </span>
             {s.red_flags.length ? (
               s.red_flags.map((f) => (
                 <YesNoRow
