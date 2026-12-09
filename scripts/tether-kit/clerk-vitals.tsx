@@ -150,8 +150,8 @@ function RowStatus({
 
 /**
  * One vital as one small card: name and points, the value typed now with its label, what triage
- * had. Its extra settings (scale, scheme, rhythm, units) unfold inside the card when chosen; the
- * card fills with its state.
+ * had. Cards never change size: a chosen card's settings (scale, scheme, rhythm, units) show in
+ * one strip under the cards. The card fills with its state.
  */
 function VitalRow({
   label,
@@ -183,7 +183,7 @@ function VitalRow({
   status: ReactNode;
   selected: boolean;
   onSelect: () => void;
-  /** Settings shown only while the card is chosen. */
+  /** The card has settings: they show in the strip under the cards while it is chosen. */
   more?: ReactNode;
 }) {
   const tone = points == null ? undefined : pointsTone(points);
@@ -200,7 +200,7 @@ function VitalRow({
       <span className="flex items-center justify-between gap-2">
         <button
           type="button"
-          aria-expanded={more ? selected : undefined}
+          aria-pressed={selected}
           onClick={onSelect}
           className={cx(
             "rounded-ctl text-ui text-tk-ink flex min-w-0 items-center gap-1 text-left font-medium",
@@ -208,12 +208,7 @@ function VitalRow({
           )}
         >
           <span className="min-w-0">{label}</span>
-          {more ? (
-            <ChevronDownIcon
-              {...ICON}
-              className={cx("text-tk-ink-3 size-3.5 shrink-0", selected && "rotate-180")}
-            />
-          ) : null}
+          {more ? <ChevronDownIcon {...ICON} className="text-tk-ink-3 size-3.5 shrink-0" /> : null}
         </button>
         {points != null ? (
           <span
@@ -254,14 +249,6 @@ function VitalRow({
           </span>
         )}
       </span>
-      {more && selected ? (
-        <div
-          className="border-tk-line mt-0.5 flex flex-col gap-1.5 border-t pt-1.5"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {more}
-        </div>
-      ) : null}
     </li>
   );
 }
@@ -484,7 +471,7 @@ export function VitalsPanel({
     spo2: {
       title: "SpO₂",
       body: (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="flex items-center justify-between gap-2">
             <span className="text-ui text-tk-ink">
               {v.scale2 ? "Scale 2: target 88–92% recorded" : "Scale 1"}
@@ -505,7 +492,7 @@ export function VitalsPanel({
     bp: {
       title: "Blood pressure",
       body: (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="text-cap text-tk-ink-2">Label by</span>
           <span className="flex flex-wrap gap-1">
             {BP_SCHEMES.map((s) => (
@@ -524,7 +511,7 @@ export function VitalsPanel({
     pulse: {
       title: "Pulse",
       body: (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="text-cap text-tk-ink-2">Rhythm</span>
           <ChipRow options={RHYTHM} value={v.rhythm} onPick={(rhythm) => put({ rhythm })} />
           {v.rhythm && v.rhythm !== "regular" ? (
@@ -556,7 +543,7 @@ export function VitalsPanel({
     glucose: {
       title: "Capillary glucose",
       body: (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="flex flex-wrap items-center gap-1">
             {(["mmol/L", "mg/dL"] as const).map((u) => (
               <Chip
@@ -594,7 +581,7 @@ export function VitalsPanel({
     consc: {
       title: "Consciousness",
       body: (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Segments
             label="How consciousness is recorded"
             value={v.consc.method}
@@ -604,9 +591,7 @@ export function VitalsPanel({
               { value: "gcs", label: "GCS" },
             ]}
           />
-          {v.consc.method === "gcs" ? (
-            <span className="text-cap text-tk-ink-3">Score eyes, verbal and motor below.</span>
-          ) : (
+          {v.consc.method === "gcs" ? null : (
             <ChipRow
               options={ACVPU}
               value={v.consc.acvpu}
@@ -670,7 +655,7 @@ export function VitalsPanel({
       </section>
 
       <div>
-        <ul className="m-0 grid list-none items-start gap-2 p-0 @xl:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
+        <ul className="m-0 grid list-none gap-2 p-0 @xl:grid-cols-2 @3xl:grid-cols-3 @xl:[&>li:last-child]:col-span-2 @3xl:[&>li:last-child]:col-span-1">
           <VitalRow
             label="Respiratory rate"
             unit="/min"
@@ -809,11 +794,6 @@ export function VitalsPanel({
             more={detail.consc.body}
             onSelect={pick("consc")}
           />
-          {sel === "consc" && v.consc.method === "gcs" ? (
-            <li className="rounded-card border-tk-line bg-tk-surface col-span-full border p-2">
-              <GcsPanel consc={v.consc} onChange={(consc) => put({ consc })} />
-            </li>
-          ) : null}
           <VitalRow
             label="Temperature"
             unit="°C"
@@ -914,6 +894,20 @@ export function VitalsPanel({
             onSelect={pick("body")}
           />
         </ul>
+        {detail[sel].body ? (
+          <section
+            aria-label={`${detail[sel].title} settings`}
+            className="rounded-card border-tk-line bg-tk-surface mt-2 flex flex-col gap-2 border px-2.5 py-2"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h3 className="text-ui text-tk-ink m-0 font-semibold">{detail[sel].title}</h3>
+              {detail[sel].body}
+            </div>
+            {sel === "consc" && v.consc.method === "gcs" ? (
+              <GcsPanel consc={v.consc} onChange={(consc) => put({ consc })} />
+            ) : null}
+          </section>
+        ) : null}
         <p className="text-cap text-tk-ink-3 m-0 mt-2">
           NEWS2 is scored by the triage engine. Labels are adults only, none for BP in pregnancy,
           and never change NEWS2. The triage set stays as it was. Sample data.
