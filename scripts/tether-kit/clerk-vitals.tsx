@@ -9,6 +9,7 @@
 
 import type { Derived, Draft, VitalsDraft } from "./clerk-data";
 import type { Health } from "@/components/tether-kit";
+import type { Consciousness } from "@/lib/clerking/exam/payload";
 import type { Acvpu } from "@/lib/clerking/exam/scores";
 import type { BpScheme, VitalClass, VitalKind } from "@/lib/clerking/vital-classification";
 import type { ReactNode } from "react";
@@ -19,6 +20,7 @@ import {
   Button,
   Chip,
   cx,
+  FOCUS,
   HEALTH_FILL,
   ICON,
   NUM,
@@ -28,7 +30,7 @@ import {
   Switch,
 } from "@/components/tether-kit";
 import { EXAM_CATALOGUE } from "@/lib/clerking/exam/load";
-import { acvpuOf, acvpuSuggestion, gcsTotal } from "@/lib/clerking/exam/scores";
+import { acvpuOf, acvpuSuggestion, gcsText, gcsTotal } from "@/lib/clerking/exam/scores";
 import { bmiOf, news2Band, plausibleRange } from "@/lib/clerking/exam/vitals";
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { BP_SCHEMES, classifyVital, DEFAULT_BP_SCHEME } from "@/lib/clerking/vital-classification";
@@ -93,103 +95,297 @@ function ChipRow<T extends string>({
   );
 }
 
-/** One vital: the value typed now, what it scores, its label, and what triage had. */
-function VitalCard({
+type Fill = Health | undefined;
+/** The worse of a vital's NEWS2 points and its label: the row fills with it, words and icon say why. */
+const fillOf = (points?: number, klass?: VitalClass | null): Fill => {
+  const a = points == null ? undefined : pointsTone(points);
+  const b = klass ? CLASS_TONE[klass.tone] : undefined;
+  return a === "critical" || b === "critical" ? "critical" : (a ?? b);
+};
+
+/** What a row says after its value: an error, the range check with Keep, or the label. */
+function RowStatus({
+  error,
+  outOfRange,
+  onKeep,
+  klass,
+  kept,
+  extra,
+  points,
+}: {
+  points?: number;
+  error?: string;
+  outOfRange?: string | null;
+  onKeep?: () => void;
+  klass?: VitalClass | null;
+  kept?: boolean;
+  extra?: ReactNode;
+}) {
+  const ct = klass ? CLASS_TONE[klass.tone] : undefined;
+  // A "normal" label beside a scoring NEWS2 value reads as a contradiction (BP labels only look up).
+  if (klass && !ct && points) klass = null;
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {error ? (
+        <span className="text-cap text-tk-ink-2">{error}</span>
+      ) : outOfRange ? (
+        <>
+          <span className="text-cap text-tk-ink-2">Outside {outOfRange}: keep?</span>
+          <Button size="s" onClick={onKeep}>
+            Keep
+          </Button>
+        </>
+      ) : klass ? (
+        ct ? (
+          <StatusTag tone={ct}>{klass.label}</StatusTag>
+        ) : (
+          <span className="text-cap text-tk-ink-2">{klass.label}</span>
+        )
+      ) : null}
+      {kept ? <span className="text-cap text-tk-ink-3">kept, out of range</span> : null}
+      {extra}
+    </span>
+  );
+}
+
+/**
+ * One vital as one row: name and what triage had, the value typed now, its label, its NEWS2 points.
+ * Choosing the row opens its details in the side pane; the row fills with its state.
+ */
+function VitalRow({
   label,
   unit,
   value,
   placeholder,
   onChange,
+  control,
   points,
-  klass,
+  pointsText,
+  fill,
   triage,
-  error,
-  outOfRange,
-  kept,
-  onKeep,
-  children,
+  status,
+  selected,
+  onSelect,
 }: {
   label: string;
-  unit: string;
-  value: string;
+  unit?: string;
+  value?: string;
   placeholder?: string;
-  onChange: (v: string) => void;
+  onChange?: (v: string) => void;
+  /** In place of a typed value (chips, a summary). */
+  control?: ReactNode;
   points?: number;
-  klass?: VitalClass | null;
-  /** What triage had; null when it took none; leave out where triage never takes it. */
+  pointsText?: string;
+  fill: Fill;
   triage?: string | null;
-  error?: string;
-  outOfRange?: string | null;
-  kept?: boolean;
-  onKeep?: () => void;
-  children?: ReactNode;
+  status: ReactNode;
+  selected: boolean;
+  onSelect: () => void;
 }) {
   const tone = points == null ? undefined : pointsTone(points);
-  const ct = klass ? CLASS_TONE[klass.tone] : undefined;
   return (
-    <div className="rounded-card border-tk-line bg-tk-surface flex min-w-0 flex-col gap-1.5 border p-2.5">
-      <label className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-cap text-tk-ink-2 flex items-center justify-between gap-2 font-medium">
-          {label}
-          {points != null ? (
-            <span
+    <li
+      onClick={onSelect}
+      onFocusCapture={onSelect}
+      className={cx(
+        "rounded-ctl grid cursor-default items-center gap-x-3 gap-y-1 px-2 py-1.5",
+        "grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[8.5rem_8rem_minmax(0,1fr)_4.5rem]",
+        fill ? HEALTH_FILL[fill] : selected ? "bg-tk-accent-tint" : "hover:bg-tk-hover",
+        selected && "ring-tk-accent-line ring-2 ring-inset",
+      )}
+    >
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        className={cx("rounded-ctl flex min-w-0 flex-col text-left", FOCUS)}
+      >
+        <span className="text-ui text-tk-ink font-medium">{label}</span>
+        {triage === undefined ? null : (
+          <span className="text-cap text-tk-ink-3">
+            {triage ? `Triage ${triage}` : "Not at triage"}
+          </span>
+        )}
+      </button>
+      <span className="order-3 col-span-2 @xl:order-none @xl:col-span-1">
+        {control ?? (
+          <span className="border-tk-line focus-within:border-tk-accent flex items-baseline gap-1 border-b">
+            <input
+              inputMode={unit === "mmHg" ? "text" : "decimal"}
+              aria-label={label}
+              value={value ?? ""}
+              placeholder={placeholder ?? "—"}
+              onChange={(e) => onChange?.(e.target.value)}
               className={cx(
-                "rounded-mark text-cap inline-flex items-center gap-1 px-1.5",
-                tone ? HEALTH_FILL[tone] : "bg-tk-sunk text-tk-ink-2",
+                "text-ui text-tk-ink w-full min-w-0 bg-transparent py-0.5 font-semibold outline-none",
                 NUM,
               )}
-            >
-              {tone ? <CircleAlertIcon {...ICON} className="size-3" /> : null}
-              scores {points}
-            </span>
-          ) : null}
-        </span>
-        <span className="border-tk-line focus-within:border-tk-accent flex items-baseline gap-1 border-b">
-          <input
-            inputMode={unit === "mmHg" ? "text" : "decimal"}
-            value={value}
-            placeholder={placeholder ?? "—"}
-            aria-invalid={!!error || undefined}
-            onChange={(e) => onChange(e.target.value)}
+            />
+            <span className="text-cap text-tk-ink-3 shrink-0">{unit}</span>
+          </span>
+        )}
+      </span>
+      <span className="order-4 col-span-2 min-w-0 @xl:order-none @xl:col-span-1">{status}</span>
+      <span className="justify-self-end">
+        {points != null ? (
+          <span
             className={cx(
-              "text-title text-tk-ink w-full min-w-0 bg-transparent py-0.5 font-semibold outline-none",
+              "rounded-mark text-cap inline-flex items-center gap-1 px-1.5",
+              tone ? "font-semibold" : "text-tk-ink-2 bg-tk-sunk",
               NUM,
             )}
-          />
-          <span className="text-cap text-tk-ink-3 shrink-0">{unit}</span>
-        </span>
-      </label>
-      <span className="flex min-h-5 flex-wrap items-center gap-1.5">
-        {error ? (
-          <span className="text-cap text-tk-ink-2">{error}</span>
-        ) : outOfRange ? (
-          <>
-            <span className="text-cap text-tk-ink-2">
-              Outside the usual range ({outOfRange}): keep?
-            </span>
-            <Button size="s" onClick={onKeep}>
-              Keep
-            </Button>
-          </>
-        ) : klass ? (
-          ct ? (
-            <StatusTag tone={ct}>{klass.label}</StatusTag>
-          ) : (
-            <span className="text-cap text-tk-ink-2">{klass.label}</span>
-          )
-        ) : null}
-        {kept ? <span className="text-cap text-tk-ink-3">kept, out of range</span> : null}
-        {klass ? <span className="text-cap text-tk-ink-3">· {klass.scheme}</span> : null}
+          >
+            {tone ? <CircleAlertIcon {...ICON} className="size-3" /> : null}
+            {pointsText ?? `scores ${points}`}
+          </span>
+        ) : (
+          <span className="text-cap text-tk-ink-3">{pointsText ?? ""}</span>
+        )}
       </span>
-      {triage === undefined ? null : (
-        <span className="text-cap text-tk-ink-3">
-          {triage ? `Triage ${triage}` : "Not taken at triage"}
+    </li>
+  );
+}
+
+type GcsKey = "E" | "V" | "M";
+const GCS = EXAM_CATALOGUE.data.scales.gcs as unknown as {
+  components: Record<GcsKey, [number, string][]>;
+  not_testable: Record<GcsKey, string[]>;
+};
+const GCS_PARTS: { k: GcsKey; name: string }[] = [
+  { k: "E", name: "Eyes" },
+  { k: "V", name: "Verbal" },
+  { k: "M", name: "Motor" },
+];
+const AIRWAY = EXAM_CATALOGUE.data.reference_entries["REF-EX-GCS-AIRWAY"] as
+  | { value: number; meaning: string; status: string }
+  | undefined;
+
+/**
+ * GCS by the catalogue's own words (GCS-AID): each part a column of its responses, best first, with
+ * "Not testable" and its reasons (recorded as NT, never scored 1). The total shows only when all
+ * three are scored; below 15 ACVPU is the clinician's choice, with the suggestion beside it.
+ */
+function GcsPanel({
+  consc,
+  onChange,
+}: {
+  consc: Consciousness;
+  onChange: (c: Consciousness) => void;
+}) {
+  const total = gcsTotal(consc);
+  const text = gcsText(consc);
+  const suggestion = acvpuSuggestion(consc);
+  const set = (k: GcsKey, n: number | undefined, nt?: string) =>
+    onChange({
+      ...consc,
+      [k]: n,
+      nt: { ...consc.nt, [k]: nt },
+      acvpu: undefined,
+    });
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid gap-2 @xl:grid-cols-3">
+        {GCS_PARTS.map(({ k, name }) => {
+          const nt = consc.nt?.[k];
+          return (
+            <fieldset
+              key={k}
+              className="rounded-ctl border-tk-line m-0 flex min-w-0 flex-col border p-1.5"
+            >
+              <legend className="text-cap text-tk-ink-2 flex w-full items-center justify-between px-1 font-medium">
+                {name}
+                <span className={cx("text-tk-ink", NUM)}>
+                  {nt ? `${k}NT` : consc[k] ? `${k}${consc[k]}` : `${k}?`}
+                </span>
+              </legend>
+              {GCS.components[k].map(([n, label]) => {
+                const on = !nt && consc[k] === n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => set(k, on ? undefined : n)}
+                    className={cx(
+                      "rounded-ctl text-ui flex items-center gap-2 px-1.5 py-1 text-left",
+                      on ? "bg-tk-accent-tint text-tk-ink" : "text-tk-ink-2 hover:bg-tk-hover",
+                      FOCUS,
+                    )}
+                  >
+                    <span
+                      className={cx(
+                        "rounded-mark text-cap inline-flex size-5 shrink-0 items-center justify-center border font-semibold",
+                        on ? "border-tk-brand bg-tk-brand text-tk-on-brand" : "border-tk-line",
+                        NUM,
+                      )}
+                    >
+                      {n}
+                    </span>
+                    <span className="min-w-0">{label}</span>
+                  </button>
+                );
+              })}
+              <div className="border-tk-line mt-1 flex flex-col gap-1 border-t px-1 pt-1.5">
+                <span className="text-cap text-tk-ink-3">Not testable</span>
+                <span className="flex flex-wrap gap-1">
+                  {GCS.not_testable[k].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      aria-pressed={nt === r}
+                      onClick={() => set(k, undefined, nt === r ? undefined : r)}
+                      className={cx(
+                        "rounded-ctl text-cap border px-1.5 py-0.5 text-left",
+                        nt === r
+                          ? "border-tk-brand bg-tk-accent-tint text-tk-ink"
+                          : "border-tk-line text-tk-ink-2 hover:bg-tk-hover",
+                        FOCUS,
+                      )}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            </fieldset>
+          );
+        })}
+      </div>
+      <div className="rounded-ctl bg-tk-sunk flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-1.5">
+        <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
+          {text ?? "GCS: score eyes, verbal and motor"}
         </span>
-      )}
-      {children}
+        {total == null && text ? (
+          <span className="text-cap text-tk-ink-3">
+            The total shows only when all three are scored.
+          </span>
+        ) : null}
+        {total != null && AIRWAY && total <= AIRWAY.value ? (
+          <StatusTag tone="critical">
+            {AIRWAY.meaning} (at or below {AIRWAY.value}; draft reference)
+          </StatusTag>
+        ) : null}
+      </div>
+      {total === 15 ? (
+        <span className="text-cap text-tk-ink-2">GCS 15: NEWS2 reads A.</span>
+      ) : total != null || text ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-cap text-tk-ink-2">
+            For NEWS2, choose ACVPU.
+            {suggestion ? ` Suggested from the GCS: ${suggestion}. You decide.` : ""}
+          </span>
+          <ChipRow
+            options={ACVPU}
+            value={consc.acvpu}
+            onPick={(a) => onChange({ ...consc, acvpu: a })}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
+
+type Sel = "rr" | "spo2" | "air" | "bp" | "pulse" | "consc" | "temp" | "glucose" | "body";
 
 export function VitalsPanel({
   d,
@@ -231,8 +427,6 @@ export function VitalsPanel({
   const kept = (k: RangeKey) => !!v.confirmed?.includes(k) && !parsed.implausible.includes(k);
   const t = TRIAGE_VITALS;
   const tv = (n: number | null, u: string) => (n == null ? null : `${n} ${u}`);
-  const gcs = gcsTotal(v.consc);
-  const suggestion = acvpuSuggestion(v.consc);
   const acvpu = acvpuOf(v.consc);
   const missing = news.parameters
     .filter((q) => !q.present)
@@ -249,79 +443,30 @@ export function VitalsPanel({
       : null;
   const bmi = bmiOf(p.weight, p.height);
   const gluNeedsContext = (p.glucose != null || !!p.glucoseReads) && !v.glucoseContext;
-  const bpBits = (v.bp ?? "").trim();
 
-  return (
-    <div className="flex flex-col gap-3">
-      <section
-        aria-label="NEWS2"
-        className="rounded-card border-tk-line bg-tk-sunk flex flex-wrap items-center gap-x-5 gap-y-2 border p-3"
-      >
-        <span className="flex items-baseline gap-2">
-          <span className="text-cap text-tk-ink-2 font-medium">NEWS2</span>
-          <span className={cx("text-heading-m text-tk-ink font-semibold", NUM)}>{news.total}</span>
-          {news.provisional ? <span className="text-cap text-tk-ink-2">incomplete</span> : null}
-        </span>
-        <span className="flex flex-col">
-          {bandTone ? (
-            <StatusTag tone={bandTone}>{news2Band(news)}</StatusTag>
-          ) : (
-            <span className="text-ui text-tk-ink">{news2Band(news)}</span>
-          )}
-          <span className="text-cap text-tk-ink-3 pt-0.5">
-            {now
-              ? "From the set being taken now"
-              : "From the triage set (sample) until this set is taken"}
-          </span>
-        </span>
-        {x.required ? (
-          <span className="flex flex-col">
-            <span className="text-cap text-tk-ink-3">Observe at least</span>
-            <span className="text-ui text-tk-ink font-medium">
-              {OBS_WORD[x.required.frequency]}
-            </span>
-          </span>
-        ) : null}
-        <span className="ml-auto flex max-w-full flex-col items-end text-right">
-          <span className="text-cap text-tk-ink-3">
-            {missing.length ? `Missing: ${missing.join(", ")}` : "Every NEWS2 parameter is in"}
-          </span>
-          <span className="text-cap text-tk-ink-3">
-            Triage set: NEWS2 {x.triageNews.total}
-            {x.triageNews.provisional ? ", incomplete" : ""}
-          </span>
-        </span>
-      </section>
+  const [sel, setSel] = useState<Sel>("rr");
+  const pick = (k: Sel) => () => setSel(k);
+  const triageWord = (w: string | null | undefined) => w ?? null;
 
-      <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2 @4xl:grid-cols-3">
-        <VitalCard
-          label="Respiratory rate"
-          unit="/min"
-          value={v.rr ?? ""}
-          onChange={(rr) => put({ rr })}
-          points={pts("respiratory_rate")}
-          klass={cls("rr", p.rr)}
-          triage={tv(t.respiratoryRate, "/min")}
-          error={parsed.errors.rr}
-          outOfRange={off("rr")}
-          kept={kept("rr")}
-          onKeep={() => keep("rr")}
-        />
-        <VitalCard
-          label="SpO₂"
-          unit="%"
-          value={v.spo2 ?? ""}
-          onChange={(spo2) => put({ spo2 })}
-          points={pts("spo2")}
-          klass={cls("spo2", p.spo2)}
-          triage={tv(t.spo2, "%")}
-          error={parsed.errors.spo2}
-          outOfRange={off("spo2")}
-          kept={kept("spo2")}
-          onKeep={() => keep("spo2")}
-        >
+  const rr = { points: pts("respiratory_rate"), klass: cls("rr", p.rr) };
+  const sp = { points: pts("spo2"), klass: cls("spo2", p.spo2) };
+  const bpK = p.sbp != null && p.dbp != null ? cls("bp", { sbp: p.sbp, dbp: p.dbp }) : null;
+  const bp = { points: pts("systolic_bp"), klass: bpK };
+  const pu = { points: pts("pulse"), klass: cls("pulse", p.pulse) };
+  const te = { points: pts("temperature"), klass: cls("temp", p.temp) };
+  const gl = { klass: cls("glucose", p.glucoseReads ?? p.glucose) };
+  const ox = pts("supplemental_oxygen");
+  const co = pts("consciousness");
+  const gcs = gcsText(v.consc);
+
+  const detail: Record<Sel, { title: string; body: ReactNode; note?: string }> = {
+    rr: { title: "Respiratory rate", body: null },
+    spo2: {
+      title: "SpO₂",
+      body: (
+        <div className="flex flex-col gap-1.5">
           <span className="flex items-center justify-between gap-2">
-            <span className="text-cap text-tk-ink-2">
+            <span className="text-ui text-tk-ink">
               {v.scale2 ? "Scale 2: target 88–92% recorded" : "Scale 1"}
             </span>
             <Switch
@@ -331,46 +476,36 @@ export function VitalsPanel({
               onChange={(on) => put({ scale2: on || undefined })}
             />
           </span>
-        </VitalCard>
-        <VitalCard
-          label="Blood pressure"
-          unit="mmHg"
-          placeholder="118/76"
-          value={v.bp ?? ""}
-          onChange={(bp) => put({ bp })}
-          points={pts("systolic_bp")}
-          klass={p.sbp != null && p.dbp != null ? cls("bp", { sbp: p.sbp, dbp: p.dbp }) : null}
-          triage={t.systolicBp == null ? null : `${t.systolicBp} systolic (no diastolic)`}
-          error={parsed.errors.bp}
-          outOfRange={off("bp_systolic") ?? off("bp_diastolic")}
-          kept={kept("bp_systolic") || kept("bp_diastolic")}
-          onKeep={() => keep("bp_systolic", "bp_diastolic")}
-        >
-          <span className="flex flex-wrap items-center gap-1">
-            <span className="text-cap text-tk-ink-3">Label by</span>
+          <span className="text-cap text-tk-ink-3">
+            Scale 2 only when a clinician has recorded an 88–92% target.
+          </span>
+        </div>
+      ),
+    },
+    bp: {
+      title: "Blood pressure",
+      body: (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-cap text-tk-ink-2">Label by</span>
+          <span className="flex flex-wrap gap-1">
             {BP_SCHEMES.map((s) => (
               <Chip key={s.id} selected={scheme === s.id} onClick={() => setScheme(s.id)}>
                 {s.label}
               </Chip>
             ))}
           </span>
-          {bpBits && !parsed.errors.bp ? null : (
-            <span className="text-cap text-tk-ink-3">NEWS2 scores the systolic only.</span>
-          )}
-        </VitalCard>
-        <VitalCard
-          label="Pulse"
-          unit="/min"
-          value={v.pulse ?? ""}
-          onChange={(pulse) => put({ pulse })}
-          points={pts("pulse")}
-          klass={cls("pulse", p.pulse)}
-          triage={tv(t.pulse, "/min")}
-          error={parsed.errors.pulse}
-          outOfRange={off("pulse")}
-          kept={kept("pulse")}
-          onKeep={() => keep("pulse")}
-        >
+          <span className="text-cap text-tk-ink-3">
+            Type it as 118/76. NEWS2 scores the systolic only. The label scheme is a view, never
+            saved.
+          </span>
+        </div>
+      ),
+    },
+    pulse: {
+      title: "Pulse",
+      body: (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-cap text-tk-ink-2">Rhythm</span>
           <ChipRow options={RHYTHM} value={v.rhythm} onPick={(rhythm) => put({ rhythm })} />
           {v.rhythm && v.rhythm !== "regular" ? (
             <span className="flex items-center gap-2">
@@ -394,33 +529,14 @@ export function VitalsPanel({
               </span>
             </span>
           ) : null}
-        </VitalCard>
-        <VitalCard
-          label="Temperature"
-          unit="°C"
-          value={v.temp ?? ""}
-          onChange={(temp) => put({ temp })}
-          points={pts("temperature")}
-          klass={cls("temp", p.temp)}
-          triage={tv(t.temperature, "°C")}
-          error={parsed.errors.temp}
-          outOfRange={off("temp")}
-          kept={kept("temp")}
-          onKeep={() => keep("temp")}
-        />
-        <VitalCard
-          label="Capillary glucose"
-          unit={v.glucoseUnit ?? "mmol/L"}
-          placeholder="— or HI / LO"
-          value={v.glucose ?? ""}
-          onChange={(glucose) => put({ glucose })}
-          klass={cls("glucose", p.glucoseReads ?? p.glucose)}
-          triage={null}
-          error={parsed.errors.glucose}
-          outOfRange={off("glucose")}
-          kept={kept("glucose")}
-          onKeep={() => keep("glucose")}
-        >
+        </div>
+      ),
+    },
+    temp: { title: "Temperature", body: null },
+    glucose: {
+      title: "Capillary glucose",
+      body: (
+        <div className="flex flex-col gap-1.5">
           <span className="flex flex-wrap items-center gap-1">
             {(["mmol/L", "mg/dL"] as const).map((u) => (
               <Chip
@@ -435,102 +551,43 @@ export function VitalsPanel({
               <span className={cx("text-cap text-tk-ink-3", NUM)}>= {p.glucose} mmol/L</span>
             ) : null}
           </span>
+          <span className="text-cap text-tk-ink-2">Taken</span>
           <ChipRow
             options={GLU_CONTEXT}
             value={v.glucoseContext}
             onPick={(glucoseContext) => put({ glucoseContext })}
           />
-          {gluNeedsContext ? (
-            <span className="text-cap text-tk-ink-2">
-              Choose random, fasting or 2 hours after food or glucose.
-            </span>
-          ) : (
-            <span className="text-cap text-tk-ink-3">Not part of NEWS2.</span>
-          )}
-        </VitalCard>
-      </div>
-
-      <div className="grid gap-2 @3xl:grid-cols-2">
-        <div className="rounded-card border-tk-line flex flex-col gap-1.5 border p-2.5">
-          <span className="text-cap text-tk-ink-2 flex items-center justify-between font-medium">
-            Air or oxygen
-            {pts("supplemental_oxygen") != null ? (
-              <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                {v.oxygen === "oxygen" ? "on oxygen = +2" : "scores 0"}
-              </span>
-            ) : null}
-          </span>
-          <ChipRow
-            options={[
-              { id: "air", label: "Air" },
-              { id: "oxygen", label: "Oxygen" },
-            ]}
-            value={v.oxygen}
-            onPick={(o) => put({ oxygen: o ?? null })}
-          />
           <span className="text-cap text-tk-ink-3">
-            {v.oxygen ? "" : "NEWS2 is incomplete without it. "}
-            Triage: {t.oxygen ?? "not recorded"}
+            A meter reading of HI or LO is kept as a word. Not part of NEWS2.
           </span>
         </div>
-        <div className="rounded-card border-tk-line flex flex-col gap-1.5 border p-2.5">
-          <span className="text-cap text-tk-ink-2 flex items-center justify-between gap-2 font-medium">
-            Consciousness
-            <Segments
-              label="How consciousness is recorded"
-              value={v.consc.method}
-              onChange={(method) => put({ consc: { method } })}
-              options={[
-                { value: "acvpu", label: "ACVPU" },
-                { value: "gcs", label: "GCS" },
-              ]}
-            />
-          </span>
+      ),
+    },
+    air: {
+      title: "Air or oxygen",
+      body: (
+        <span className="text-cap text-tk-ink-3">
+          Oxygen adds 2 to NEWS2. Triage: {t.oxygen ?? "not recorded"}.
+        </span>
+      ),
+    },
+    consc: {
+      title: "Consciousness",
+      body: (
+        <div className="flex flex-col gap-2">
+          <Segments
+            label="How consciousness is recorded"
+            value={v.consc.method}
+            onChange={(method) => put({ consc: { method } })}
+            options={[
+              { value: "acvpu", label: "ACVPU" },
+              { value: "gcs", label: "GCS" },
+            ]}
+          />
           {v.consc.method === "gcs" ? (
-            <div className="flex flex-col gap-1">
-              {(
-                [
-                  ["E", "Eyes", 4],
-                  ["V", "Verbal", 5],
-                  ["M", "Motor", 6],
-                ] as const
-              ).map(([k, name, max]) => (
-                <span key={k} className="flex flex-wrap items-center gap-1">
-                  <span className="text-cap text-tk-ink-2 w-12">{name}</span>
-                  {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
-                    <Chip
-                      key={n}
-                      selected={v.consc[k] === n}
-                      onClick={() =>
-                        put({
-                          consc: {
-                            ...v.consc,
-                            [k]: v.consc[k] === n ? undefined : n,
-                            acvpu: undefined,
-                          },
-                        })
-                      }
-                    >
-                      {n}
-                    </Chip>
-                  ))}
-                </span>
-              ))}
-              <span className="text-cap text-tk-ink-2">
-                {gcs == null
-                  ? "GCS: answer eyes, verbal and motor"
-                  : gcs === 15
-                    ? "GCS 15: ACVPU A"
-                    : `GCS ${gcs}. Suggested from the GCS: ${suggestion ?? "none"}. You decide.`}
-              </span>
-              {gcs != null && gcs < 15 ? (
-                <ChipRow
-                  options={ACVPU}
-                  value={v.consc.acvpu}
-                  onPick={(a) => put({ consc: { ...v.consc, acvpu: a } })}
-                />
-              ) : null}
-            </div>
+            <span className="text-cap text-tk-ink-3">
+              Score eyes, verbal and motor under the Consciousness row.
+            </span>
           ) : (
             <ChipRow
               options={ACVPU}
@@ -538,50 +595,316 @@ export function VitalsPanel({
               onPick={(a) => put({ consc: { method: "acvpu", acvpu: a } })}
             />
           )}
-          <span className="text-cap text-tk-ink-3">
-            {acvpu ? `NEWS2 reads ${acvpu}` : "NEWS2 is incomplete without it"}. Triage:{" "}
-            {t.consciousness ?? "not recorded"}
-          </span>
         </div>
-      </div>
+      ),
+    },
+    body: {
+      title: "Weight and height",
+      body: (
+        <span className="text-cap text-tk-ink-3">
+          BMI is worked out from both, to one decimal place.
+        </span>
+      ),
+    },
+  };
+  const open = detail[sel];
 
-      <div className="grid grid-cols-1 gap-2 @xl:grid-cols-3">
-        <VitalCard
-          label="Weight"
-          unit="kg"
-          value={v.weight ?? ""}
-          onChange={(weight) => put({ weight })}
-          error={parsed.errors.weight}
-          outOfRange={off("weight")}
-          kept={kept("weight")}
-          onKeep={() => keep("weight")}
-        />
-        <VitalCard
-          label="Height"
-          unit="cm"
-          value={v.height ?? ""}
-          onChange={(height) => put({ height })}
-          error={parsed.errors.height}
-          outOfRange={off("height")}
-          kept={kept("height")}
-          onKeep={() => keep("height")}
-        />
-        <div className="rounded-card border-tk-line bg-tk-sunk flex flex-col justify-center gap-0.5 border p-2.5">
-          <span className="text-cap text-tk-ink-2 font-medium">BMI</span>
-          <span className={cx("text-title text-tk-ink font-semibold", NUM)}>
-            {bmi ?? "—"}
-            <span className="text-cap text-tk-ink-3 font-normal"> kg/m²</span>
+  return (
+    <div className="flex flex-col gap-2">
+      <section
+        aria-label="NEWS2"
+        className={cx(
+          "rounded-card flex flex-wrap items-center gap-x-5 gap-y-1 border px-3 py-2",
+          bandTone ? cx(HEALTH_FILL[bandTone], "border-transparent") : "border-tk-line bg-tk-sunk",
+        )}
+      >
+        <span className="flex items-baseline gap-2">
+          <span className="text-cap font-medium">NEWS2</span>
+          <span className={cx("text-heading-m font-semibold", NUM)}>{news.total}</span>
+          {news.provisional ? <span className="text-cap">incomplete</span> : null}
+        </span>
+        <span className="flex flex-col">
+          {bandTone ? (
+            <StatusTag tone={bandTone}>{news2Band(news)}</StatusTag>
+          ) : (
+            <span className="text-ui">{news2Band(news)}</span>
+          )}
+          <span className="text-cap opacity-80">
+            {now
+              ? "From the set being taken now"
+              : "From the triage set (sample) until this set is taken"}
           </span>
-          <span className="text-cap text-tk-ink-3">Worked out from weight and height.</span>
-        </div>
-      </div>
+        </span>
+        {x.required ? (
+          <span className="flex flex-col">
+            <span className="text-cap opacity-80">Observe at least</span>
+            <span className="text-ui font-medium">{OBS_WORD[x.required.frequency]}</span>
+          </span>
+        ) : null}
+        <span className="ml-auto flex max-w-full flex-col items-end text-right">
+          <span className="text-cap opacity-80">
+            {missing.length ? `Missing: ${missing.join(", ")}` : "Every NEWS2 parameter is in"}
+          </span>
+          <span className="text-cap opacity-80">
+            Triage set: NEWS2 {x.triageNews.total}
+            {x.triageNews.provisional ? ", incomplete" : ""}
+          </span>
+        </span>
+      </section>
 
-      <p className="text-cap text-tk-ink-3 m-0">
-        NEWS2 is scored by the triage engine. The labels are adults only (18 and over), there is no
-        BP label in pregnancy, and the labels never change NEWS2. Scale 2 only on a recorded 88–92%
-        target. Below GCS 15, ACVPU is yours to choose. The triage set stays as it was. Sample data;
-        nothing is saved.
-      </p>
+      <div className="grid gap-3 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+          <VitalRow
+            label="Respiratory rate"
+            unit="/min"
+            value={v.rr}
+            onChange={(rr) => put({ rr })}
+            {...rr}
+            fill={fillOf(rr.points, rr.klass)}
+            triage={tv(t.respiratoryRate, "/min")}
+            status={
+              <RowStatus
+                error={parsed.errors.rr}
+                outOfRange={off("rr")}
+                onKeep={() => keep("rr")}
+                klass={rr.klass}
+                points={rr.points}
+                kept={kept("rr")}
+              />
+            }
+            selected={sel === "rr"}
+            onSelect={pick("rr")}
+          />
+          <VitalRow
+            label="SpO₂"
+            unit="%"
+            value={v.spo2}
+            onChange={(spo2) => put({ spo2 })}
+            {...sp}
+            fill={fillOf(sp.points, sp.klass)}
+            triage={tv(t.spo2, "%")}
+            status={
+              <RowStatus
+                error={parsed.errors.spo2}
+                outOfRange={off("spo2")}
+                onKeep={() => keep("spo2")}
+                klass={sp.klass}
+                points={sp.points}
+                kept={kept("spo2")}
+                extra={
+                  <span className="text-cap opacity-80">{v.scale2 ? "scale 2" : "scale 1"}</span>
+                }
+              />
+            }
+            selected={sel === "spo2"}
+            onSelect={pick("spo2")}
+          />
+          <VitalRow
+            label="Air or oxygen"
+            control={
+              <ChipRow
+                options={[
+                  { id: "air", label: "Air" },
+                  { id: "oxygen", label: "Oxygen" },
+                ]}
+                value={v.oxygen}
+                onPick={(o) => put({ oxygen: o ?? null })}
+              />
+            }
+            points={ox}
+            pointsText={ox == null ? undefined : v.oxygen === "oxygen" ? "+2" : "scores 0"}
+            fill={undefined}
+            triage={triageWord(t.oxygen)}
+            status={v.oxygen ? null : <span className="text-cap opacity-80">NEWS2 needs it</span>}
+            selected={sel === "air"}
+            onSelect={pick("air")}
+          />
+          <VitalRow
+            label="Blood pressure"
+            unit="mmHg"
+            placeholder="118/76"
+            value={v.bp}
+            onChange={(b) => put({ bp: b })}
+            {...bp}
+            fill={fillOf(bp.points, bp.klass)}
+            triage={t.systolicBp == null ? null : `${t.systolicBp} systolic`}
+            status={
+              <RowStatus
+                error={parsed.errors.bp}
+                outOfRange={off("bp_systolic") ?? off("bp_diastolic")}
+                onKeep={() => keep("bp_systolic", "bp_diastolic")}
+                klass={bp.klass}
+                points={bp.points}
+                kept={kept("bp_systolic") || kept("bp_diastolic")}
+              />
+            }
+            selected={sel === "bp"}
+            onSelect={pick("bp")}
+          />
+          <VitalRow
+            label="Pulse"
+            unit="/min"
+            value={v.pulse}
+            onChange={(pulse) => put({ pulse })}
+            {...pu}
+            fill={fillOf(pu.points, pu.klass)}
+            triage={tv(t.pulse, "/min")}
+            status={
+              <RowStatus
+                error={parsed.errors.pulse}
+                outOfRange={off("pulse")}
+                onKeep={() => keep("pulse")}
+                klass={pu.klass}
+                points={pu.points}
+                kept={kept("pulse")}
+                extra={
+                  v.rhythm && v.rhythm !== "regular" ? (
+                    <span className="text-cap opacity-80">irregular</span>
+                  ) : null
+                }
+              />
+            }
+            selected={sel === "pulse"}
+            onSelect={pick("pulse")}
+          />
+          <VitalRow
+            label="Consciousness"
+            control={
+              <span className="text-ui font-semibold">
+                {acvpu ? (ACVPU.find((a) => a.id === acvpu)?.label ?? acvpu) : "—"}
+              </span>
+            }
+            points={co}
+            fill={co == null ? undefined : pointsTone(co)}
+            triage={triageWord(t.consciousness)}
+            status={
+              <span className="text-cap opacity-80">
+                {gcs ?? (acvpu ? "ACVPU" : "Choose ACVPU or score GCS")}
+                {gcs && !acvpu ? " · choose ACVPU" : ""}
+              </span>
+            }
+            selected={sel === "consc"}
+            onSelect={pick("consc")}
+          />
+          {sel === "consc" && v.consc.method === "gcs" ? (
+            <li className="rounded-card border-tk-line border p-2">
+              <GcsPanel consc={v.consc} onChange={(consc) => put({ consc })} />
+            </li>
+          ) : null}
+          <VitalRow
+            label="Temperature"
+            unit="°C"
+            value={v.temp}
+            onChange={(temp) => put({ temp })}
+            {...te}
+            fill={fillOf(te.points, te.klass)}
+            triage={tv(t.temperature, "°C")}
+            status={
+              <RowStatus
+                error={parsed.errors.temp}
+                outOfRange={off("temp")}
+                onKeep={() => keep("temp")}
+                klass={te.klass}
+                points={te.points}
+                kept={kept("temp")}
+              />
+            }
+            selected={sel === "temp"}
+            onSelect={pick("temp")}
+          />
+          <VitalRow
+            label="Glucose"
+            unit={v.glucoseUnit ?? "mmol/L"}
+            placeholder="— or HI/LO"
+            value={v.glucose}
+            onChange={(glucose) => put({ glucose })}
+            pointsText="no NEWS2"
+            fill={fillOf(undefined, gl.klass)}
+            triage={null}
+            status={
+              <RowStatus
+                error={parsed.errors.glucose}
+                outOfRange={off("glucose")}
+                onKeep={() => keep("glucose")}
+                klass={gl.klass}
+                kept={kept("glucose")}
+                extra={
+                  gluNeedsContext ? (
+                    <span className="text-cap">Choose when it was taken</span>
+                  ) : v.glucoseContext ? (
+                    <span className="text-cap opacity-80">
+                      {GLU_CONTEXT.find((g) => g.id === v.glucoseContext)?.label.toLowerCase()}
+                    </span>
+                  ) : null
+                }
+              />
+            }
+            selected={sel === "glucose"}
+            onSelect={pick("glucose")}
+          />
+          <VitalRow
+            label="Weight · height"
+            control={
+              <span className="flex items-baseline gap-1">
+                <input
+                  inputMode="decimal"
+                  aria-label="Weight"
+                  placeholder="kg"
+                  value={v.weight ?? ""}
+                  onChange={(e) => put({ weight: e.target.value })}
+                  className={cx(
+                    "border-tk-line text-ui w-full min-w-0 border-b bg-transparent py-0.5 font-semibold outline-none",
+                    NUM,
+                  )}
+                />
+                <input
+                  inputMode="decimal"
+                  aria-label="Height"
+                  placeholder="cm"
+                  value={v.height ?? ""}
+                  onChange={(e) => put({ height: e.target.value })}
+                  className={cx(
+                    "border-tk-line text-ui w-full min-w-0 border-b bg-transparent py-0.5 font-semibold outline-none",
+                    NUM,
+                  )}
+                />
+              </span>
+            }
+            pointsText="no NEWS2"
+            fill={undefined}
+            status={
+              <RowStatus
+                error={parsed.errors.weight ?? parsed.errors.height}
+                outOfRange={off("weight") ?? off("height")}
+                onKeep={() => keep("weight", "height")}
+                extra={
+                  <span className={cx("text-cap", NUM)}>
+                    {bmi ? `BMI ${bmi} kg/m²` : "kg · cm · BMI worked out"}
+                  </span>
+                }
+              />
+            }
+            selected={sel === "body"}
+            onSelect={pick("body")}
+          />
+        </ul>
+        <aside
+          aria-label={open.title}
+          className="rounded-card border-tk-line bg-tk-surface flex flex-col gap-2 self-start border p-3 @5xl:sticky @5xl:top-0"
+        >
+          <h3 className="text-ui text-tk-ink m-0 font-semibold">{open.title}</h3>
+          {open.body ?? (
+            <span className="text-cap text-tk-ink-3">
+              Nothing more to record here: type the value in its row.
+            </span>
+          )}
+          {open.note ? <span className="text-cap text-tk-ink-3">{open.note}</span> : null}
+          <p className="text-cap text-tk-ink-3 border-tk-line m-0 border-t pt-2">
+            NEWS2 is scored by the triage engine. Labels are adults only, none for BP in pregnancy,
+            and never change NEWS2. The triage set stays as it was. Sample data.
+          </p>
+        </aside>
+      </div>
     </div>
   );
 }
