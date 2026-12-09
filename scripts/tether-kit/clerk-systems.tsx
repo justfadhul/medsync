@@ -12,6 +12,8 @@ import type { ClassifierResult } from "@/lib/clerking/exam/classifiers";
 import type { ExamDraft, ExamEntry, NotExamined } from "@/lib/clerking/exam/payload";
 import { useState } from "react";
 import {
+  BanIcon,
+  CheckIcon,
   ChevronDownIcon,
   CircleAlertIcon,
   LockIcon,
@@ -28,7 +30,9 @@ import {
   FOCUS,
   HEALTH_FILL,
   ICON,
+  IconButton,
   NUM,
+  ProgressBar,
   Segments,
   StatusTag,
   Tag,
@@ -300,21 +304,31 @@ function ItemRow({
     onOpen(st === "positive" && entry?.state !== "positive" && CAT.allAttributes(item).length > 0);
   };
 
+  const mark: "none" | "normal" | "found" | "ne" =
+    entry?.state === "not_examined"
+      ? "ne"
+      : entry?.state === "positive"
+        ? "found"
+        : entry
+          ? "normal"
+          : "none";
+
   return (
     <li
       className={cx(
-        "rounded-ctl flex flex-col gap-1.5 px-2.5 py-2",
-        fill ? HEALTH_FILL[fill] : "bg-tk-surface",
+        "grid items-start gap-x-4 gap-y-2 px-3 py-2.5 @xl:grid-cols-[12rem_minmax(0,1fr)_auto]",
+        fill ? HEALTH_FILL[fill] : open ? "bg-tk-sunk" : "",
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="text-ui text-tk-ink flex min-w-0 items-center gap-1.5 font-medium @xl:w-44">
-          {RESTRICTED(item.sensitivity) ? (
-            <LockIcon {...ICON} className="text-tk-ink-3 size-3.5" aria-label="Restricted" />
-          ) : null}
-          {item.label}
-        </span>
+      <span className="text-ui text-tk-ink flex min-w-0 items-center gap-2 pt-0.5 font-medium">
+        <StateMark mark={mark} />
+        <span className="min-w-0">{item.label}</span>
+        {RESTRICTED(item.sensitivity) ? (
+          <LockIcon {...ICON} className="text-tk-ink-3 size-3.5 shrink-0" aria-label="Restricted" />
+        ) : null}
+      </span>
 
+      <div className="flex min-w-0 flex-col gap-2">
         {entry?.state === "not_examined" ? (
           <span className="flex flex-wrap items-center gap-2">
             <Tag>Not examined</Tag>
@@ -344,89 +358,154 @@ function ItemRow({
             ))}
           </span>
         ) : always ? (
-          <Chip
-            selected={entry?.state === "negative"}
-            onClick={() => onEx((e) => A.setState(CAT, e, item.id, "negative"))}
-          >
-            {r.type === "classified" ? "No signs" : "Not undernourished"}
-          </Chip>
+          <span>
+            <Chip
+              selected={entry?.state === "negative"}
+              onClick={() => onEx((e) => A.setState(CAT, e, item.id, "negative"))}
+            >
+              {r.type === "classified" ? "No signs" : "Not undernourished"}
+            </Chip>
+          </span>
         ) : pair ? (
-          <span className="flex gap-1">
-            <Chip selected={entry?.state === "negative"} onClick={() => setState("negative")}>
-              {pair.negative}
-            </Chip>
-            <Chip selected={positive} onClick={() => setState("positive")}>
-              {pair.positive}
-            </Chip>
+          <Pair
+            negative={pair.negative}
+            positive={pair.positive}
+            value={entry?.state === "negative" ? "negative" : positive ? "positive" : null}
+            onPick={setState}
+          />
+        ) : null}
+
+        {canOpen && !open ? (
+          <span className="flex flex-wrap items-center gap-1">
+            {summary.map((p) => (
+              <span
+                key={p.k}
+                className="rounded-ctl border-tk-line bg-tk-surface text-cap text-tk-ink inline-flex gap-1 border px-1.5 py-0.5"
+              >
+                <span className="text-tk-ink-3">{p.label}</span>
+                {p.w}
+              </span>
+            ))}
+            <button
+              type="button"
+              aria-expanded={false}
+              onClick={() => onOpen(true)}
+              className={cx(
+                "rounded-ctl border-tk-line-strong text-cap text-tk-ink-2 hover:bg-tk-hover inline-flex items-center gap-1 border border-dashed px-1.5 py-0.5",
+                FOCUS,
+              )}
+            >
+              {asked > 0 ? `${asked} of ${attrs.length} to describe` : "Edit"}
+              <ChevronDownIcon {...ICON} className="size-3" />
+            </button>
           </span>
         ) : null}
 
-        <span className="ml-auto flex items-center gap-1.5">
-          {flag ? (
-            <StatusTag tone={flag.level === "urgent" ? "critical" : "caution"}>
-              {flag.badge}
-            </StatusTag>
-          ) : null}
-          {entry?.state === "not_examined" ? null : (
+        {canOpen && open ? (
+          <div className="rounded-ctl border-tk-line bg-tk-surface flex flex-col gap-2 border p-2.5">
+            {attrs.map((a) => (
+              <AttributeRow key={a.id} item={item} a={a} ex={ex} onEx={onEx} />
+            ))}
+            {hint ? <span className="text-cap text-tk-ink-3">{hint}</span> : null}
             <button
               type="button"
-              onClick={onNotExamined}
-              className={cx("rounded-ctl text-cap text-tk-ink-3 hover:text-tk-ink px-1", FOCUS)}
+              aria-expanded
+              onClick={() => onOpen(false)}
+              className={cx(
+                "rounded-ctl text-cap text-tk-ink-2 hover:text-tk-ink inline-flex items-center gap-1 self-start",
+                FOCUS,
+              )}
             >
-              Not examined
+              <ChevronDownIcon {...ICON} className="size-3 rotate-180" />
+              Fold
             </button>
-          )}
-        </span>
+          </div>
+        ) : null}
+
+        {result && (entry || canOpen) ? <Result r={result} /> : null}
       </div>
 
-      {canOpen && !open ? (
-        <div className="flex flex-wrap items-center gap-1 @xl:pl-47">
-          {summary.map((p) => (
-            <span
-              key={p.k}
-              className="rounded-ctl bg-tk-sunk text-cap text-tk-ink inline-flex gap-1 px-1.5 py-0.5"
-            >
-              <span className="text-tk-ink-3">{p.label}</span>
-              {p.w}
-            </span>
-          ))}
-          <button
-            type="button"
-            aria-expanded={false}
-            onClick={() => onOpen(true)}
-            className={cx(
-              "rounded-ctl border-tk-line-strong text-cap text-tk-ink-2 hover:bg-tk-hover inline-flex items-center gap-1 border border-dashed px-1.5 py-0.5",
-              FOCUS,
-            )}
-          >
-            {asked > 0 ? `${asked} of ${attrs.length} to describe` : "Edit"}
-            <ChevronDownIcon {...ICON} className="size-3" />
-          </button>
-          {result ? <Result r={result} /> : null}
-        </div>
-      ) : null}
-
-      {canOpen && open ? (
-        <div className="border-tk-line flex flex-col gap-2 border-t pt-2 @xl:ml-47">
-          {attrs.map((a) => (
-            <AttributeRow key={a.id} item={item} a={a} ex={ex} onEx={onEx} />
-          ))}
-          {result ? <Result r={result} /> : null}
-          {hint ? <span className="text-cap text-tk-ink-3">{hint}</span> : null}
-          <span>
-            <Button size="s" onClick={() => onOpen(false)}>
-              Fold
-            </Button>
-          </span>
-        </div>
-      ) : null}
-
-      {!canOpen && result && entry ? (
-        <div className="@xl:pl-47">
-          <Result r={result} />
-        </div>
-      ) : null}
+      <span className="flex items-center gap-1.5 justify-self-end">
+        {flag ? (
+          <StatusTag tone={flag.level === "urgent" ? "critical" : "caution"}>
+            {flag.badge}
+          </StatusTag>
+        ) : null}
+        {entry?.state === "not_examined" ? null : (
+          <IconButton label={`${item.label}: not examined`} onClick={onNotExamined}>
+            <BanIcon {...ICON} className="size-3.5" />
+          </IconButton>
+        )}
+      </span>
     </li>
+  );
+}
+
+/** Where an item stands, beside its name: a ring unrecorded, a tick normal, a dot found. The answer
+ *  words beside it say the same, so the mark is never the only sign. */
+function StateMark({ mark }: { mark: "none" | "normal" | "found" | "ne" }) {
+  const label = { none: "Not recorded", normal: "Normal", found: "Finding", ne: "Not examined" }[
+    mark
+  ];
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className="grid size-4 shrink-0 place-items-center"
+    >
+      {mark === "found" ? (
+        <span className="bg-tk-brand size-2.5 rounded-full" />
+      ) : mark === "normal" ? (
+        <CheckIcon {...ICON} className="text-tk-ink-2 size-3.5" />
+      ) : mark === "ne" ? (
+        <MinusIcon {...ICON} className="text-tk-ink-3 size-3.5" />
+      ) : (
+        <span className="border-tk-line-strong size-2.5 rounded-full border" />
+      )}
+    </span>
+  );
+}
+
+/** The item's own two words as one joined control; the same word again clears it. */
+function Pair({
+  negative,
+  positive,
+  value,
+  onPick,
+}: {
+  negative: string;
+  positive: string;
+  value: "negative" | "positive" | null;
+  onPick: (v: "negative" | "positive") => void;
+}) {
+  const btn = (v: "negative" | "positive", text: string) => {
+    const on = value === v;
+    return (
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={() => onPick(v)}
+        className={cx(
+          "text-cap inline-flex h-6 items-center gap-1 px-2.5 font-medium",
+          on
+            ? v === "positive"
+              ? "bg-tk-accent-tint text-tk-accent"
+              : "bg-tk-sunk text-tk-ink"
+            : "text-tk-ink-2 hover:bg-tk-hover",
+          FOCUS,
+        )}
+      >
+        {on ? <CheckIcon {...ICON} className="size-3" /> : null}
+        {text}
+      </button>
+    );
+  };
+  return (
+    <span className="rounded-ctl border-tk-line-strong divide-tk-line-strong inline-flex divide-x self-start overflow-hidden border">
+      {btn("negative", negative)}
+      {btn("positive", positive)}
+    </span>
   );
 }
 
@@ -616,6 +695,9 @@ function StructuredSystem({
   };
   const sysNe = ex.systems?.[id]?.notExamined;
   const recorded = CAT.itemsOf(id).filter((it) => it.id in ex.entries).length;
+  const total = CAT.itemsOf(id).filter(
+    (it) => it.response.type !== "link" && appliesToSex(it, SEX),
+  ).length;
   const found = CAT.itemsOf(id).filter((it) => ex.entries[it.id]?.state === "positive").length;
   const para = x.exam.blocks.find((b) => b.id === id)?.text;
 
@@ -633,18 +715,38 @@ function StructuredSystem({
   return (
     <section
       aria-label={system.name}
-      className="rounded-card border-tk-line bg-tk-surface flex flex-col gap-3 border p-3"
+      className="rounded-card border-tk-line bg-tk-surface shadow-card flex flex-col overflow-hidden border"
     >
-      <header className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-col">
+      <header className="border-tk-line bg-tk-sunk flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <div className="flex flex-col gap-1">
           <h3 className="text-title text-tk-ink m-0 font-semibold">{system.name}</h3>
-          <span className="text-cap text-tk-ink-3">
-            {sysNe
-              ? `Not examined: ${neLabel(sysNe)}`
-              : recorded
-                ? `${recorded} recorded · ${found} ${found === 1 ? "finding" : "findings"}`
-                : "Nothing recorded yet. Unrecorded is never written as normal."}
-          </span>
+          {sysNe ? (
+            <span className="flex items-center gap-2">
+              <Tag>Not examined</Tag>
+              <span className="text-cap text-tk-ink-2">{neLabel(sysNe)}</span>
+            </span>
+          ) : (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <ProgressBar
+                done={recorded}
+                total={total}
+                label={`${recorded} of ${total} recorded`}
+              />
+              <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                {recorded} of {total} recorded
+              </span>
+              {found ? (
+                <span className={cx("text-cap text-tk-ink font-medium", NUM)}>
+                  {found} {found === 1 ? "finding" : "findings"}
+                </span>
+              ) : null}
+              {recorded ? null : (
+                <span className="text-cap text-tk-ink-3">
+                  Unrecorded is never written as normal.
+                </span>
+              )}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Button
@@ -683,7 +785,7 @@ function StructuredSystem({
       {toast ? (
         <p
           role="status"
-          className="rounded-ctl bg-tk-sunk text-cap text-tk-ink-2 m-0 flex items-center gap-2 px-2 py-1.5"
+          className="border-tk-line text-cap text-tk-ink-2 m-0 flex items-center gap-2 border-b px-4 py-1.5"
         >
           {toast.text}
           {Object.keys(toast.undo.entries).length ? (
@@ -707,25 +809,51 @@ function StructuredSystem({
 
       {sysNe ? null : (
         <>
-          <Segments
-            label={`${system.name} parts`}
-            value={part.id}
-            onChange={(p) => (setPartId(p), setOpen(null))}
-            options={system.parts.map((p) => {
+          <div
+            role="tablist"
+            aria-label={`${system.name} parts`}
+            className="border-tk-line flex gap-1 overflow-x-auto border-b px-3"
+          >
+            {system.parts.map((p) => {
               const c = counts(p.id);
-              const label =
-                p.block === "consciousness"
-                  ? `${p.label}${d.vitals.consc.acvpu || d.vitals.consc.E ? " ✓" : ""}`
-                  : c.of && c.done >= c.of
-                    ? `${p.label} ✓`
-                    : c.done
-                      ? `${p.label} ${c.done}/${c.of}`
-                      : p.label;
-              return { value: p.id, label };
+              const on = p.id === part.id;
+              const conscDone = !!(d.vitals.consc.acvpu || d.vitals.consc.E);
+              const full = p.block === "consciousness" ? conscDone : c.of > 0 && c.done >= c.of;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => (setPartId(p.id), setOpen(null))}
+                  className={cx(
+                    "text-ui -mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2",
+                    on
+                      ? "border-tk-brand text-tk-ink font-medium"
+                      : "text-tk-ink-2 hover:text-tk-ink border-transparent",
+                    FOCUS,
+                  )}
+                >
+                  {p.label}
+                  {full ? (
+                    <CheckIcon {...ICON} className="size-3.5" aria-label="all recorded" />
+                  ) : c.done ? (
+                    <span
+                      className={cx("rounded-mark bg-tk-sunk text-cap text-tk-ink-2 px-1", NUM)}
+                    >
+                      {c.done}/{c.of}
+                    </span>
+                  ) : null}
+                </button>
+              );
             })}
-          />
-          {part.block === "consciousness" ? <ConsciousnessPart d={d} set={set} /> : null}
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          </div>
+          {part.block === "consciousness" ? (
+            <div className="px-4 pt-3">
+              <ConsciousnessPart d={d} set={set} />
+            </div>
+          ) : null}
+          <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0 empty:hidden">
             {items(part.id).map((it) => (
               <ItemRow
                 key={it.id}
@@ -743,9 +871,9 @@ function StructuredSystem({
         </>
       )}
 
-      <div className="border-tk-line flex flex-col gap-1 border-t pt-2">
+      <div className="border-tk-line flex flex-col gap-1 border-t px-4 py-3">
         <span className="text-cap text-tk-ink-3">In the note</span>
-        <p className="text-ui text-tk-ink m-0">
+        <p className="rounded-ctl bg-tk-sunk text-ui text-tk-ink m-0 px-3 py-2">
           {para ??
             (sysNe
               ? `Not examined: ${neLabel(sysNe)}.`
