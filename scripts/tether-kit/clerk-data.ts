@@ -6,9 +6,10 @@
  * The starting patient is the synthetic Patient Three-3 from tests/clerking/three3.ts.
  */
 import type { History } from "@/lib/clerking/answers";
+import type { Consciousness, VitalsDraft as ExamVitalsDraft } from "@/lib/clerking/exam/payload";
 import type { Board, BoardRow, Likelihood } from "@/lib/clerking/impression/board";
 import type { Linked } from "@/lib/clerking/linkage";
-import type { Acvpu, AdultVitals } from "@/lib/triage/types";
+import type { AdultVitals } from "@/lib/triage/types";
 
 import CAGE from "@/data/clerking/cage.v1.json";
 import DX_RAW from "@/data/clerking/clerking-diagnosis-catalogue.v1.json";
@@ -22,6 +23,8 @@ import { emptyHistory } from "@/lib/clerking/answers";
 import { compose } from "@/lib/clerking/compose";
 import { EXAM_CATALOGUE } from "@/lib/clerking/exam/load";
 import { emptyExam } from "@/lib/clerking/exam/payload";
+import { acvpuOf } from "@/lib/clerking/exam/scores";
+import { parseVitalsDraft } from "@/lib/clerking/exam/vitals";
 import { evaluateFlags, toBadges } from "@/lib/clerking/flags";
 import { dxLive, parseDxCatalogue } from "@/lib/clerking/impression/catalogue";
 import { CLINICAL_VIEWER } from "@/lib/clerking/impression/facts";
@@ -65,15 +68,14 @@ export const TEST_NAME: Readonly<Record<string, string>> = Object.fromEntries(
 
 /* ─── The draft ───────────────────────────────────────────────────── */
 
-export interface VitalsDraft {
-  rr: string;
-  spo2: string;
-  sbp: string;
-  dbp: string;
-  pulse: string;
-  temp: string;
+/**
+ * The vitals being taken now: the real desk's draft (one BP field, rhythm, scale 2, glucose with its
+ * context, body size, confirmed out-of-range values), plus air or oxygen and consciousness, which
+ * the desk reads from General.
+ */
+export interface VitalsDraft extends ExamVitalsDraft {
   oxygen: "air" | "oxygen" | null;
-  acvpu: Acvpu | null;
+  consc: Consciousness;
 }
 export type ExamState = "not" | "normal" | "found";
 export interface DxPick {
@@ -99,38 +101,21 @@ export interface Draft {
   signed: string | null;
 }
 
-const blankVitals: VitalsDraft = {
-  rr: "",
-  spo2: "",
-  sbp: "",
-  dbp: "",
-  pulse: "",
-  temp: "",
-  oxygen: null,
-  acvpu: null,
-};
+const blankVitals: VitalsDraft = { oxygen: null, consc: { method: "acvpu" } };
+
+/** The set taken at triage (sample): read-only here, never copied into this set. */
+export const TRIAGE_VITALS = THREE3_VITALS;
 
 export const PATIENT = SAMPLE_PATIENT;
 export const MEDICINES = SAMPLE_MEDICINES;
 export const ALLERGIES = SAMPLE_ALLERGIES;
 
 export function sampleDraft(): Draft {
-  const v = THREE3_VITALS;
-  const s = (n: number | null) => (n == null ? "" : String(n));
   return {
     header: { ...SAMPLE_HEADER },
     history: patientThree3(),
     allergiesConfirmed: false,
-    vitals: {
-      rr: s(v.respiratoryRate),
-      spo2: s(v.spo2),
-      sbp: s(v.systolicBp),
-      dbp: "",
-      pulse: s(v.pulse),
-      temp: s(v.temperature),
-      oxygen: v.oxygen,
-      acvpu: v.consciousness,
-    },
+    vitals: { ...blankVitals },
     exam: {},
     summary: "",
     summaryReviewed: false,
@@ -155,18 +140,20 @@ export function blankDraft(): Draft {
 
 /* ─── What the engines say about it ───────────────────────────────── */
 
-const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
+/** This set through the desk's own parser: decimal comma, "118/76", range checks, HI and LO. */
+export const parseNow = (v: VitalsDraft) => parseVitalsDraft(EXAM_CATALOGUE, v);
 
 export function adultVitals(v: VitalsDraft): AdultVitals {
+  const p = parseNow(v).values;
   return {
-    respiratoryRate: num(v.rr),
-    spo2: num(v.spo2),
-    spo2Scale: "scale1",
+    respiratoryRate: p.rr,
+    spo2: p.spo2,
+    spo2Scale: v.scale2 ? "scale2" : "scale1",
     oxygen: v.oxygen,
-    systolicBp: num(v.sbp),
-    pulse: num(v.pulse),
-    consciousness: v.acvpu,
-    temperature: num(v.temp),
+    systolicBp: p.sbp,
+    pulse: p.pulse,
+    consciousness: acvpuOf(v.consc),
+    temperature: p.temp,
   };
 }
 
@@ -174,12 +161,20 @@ export const EXAM_SYSTEMS = EXAM_CATALOGUE.data.systems.map((s) => ({ id: s.id, 
 
 function examText(d: Draft, news: ReturnType<typeof scoreNews2> | null): string {
   const v = d.vitals;
+  const p = parseNow(v).values;
+  const kept = (k: string) => (v.confirmed?.includes(k) ? " (confirmed)" : "");
   const bits = [
-    v.rr && `respiratory rate ${v.rr}/min`,
-    v.spo2 && `SpO₂ ${v.spo2}% on ${v.oxygen === "oxygen" ? "oxygen" : "air"}`,
-    v.sbp && `BP ${v.sbp}${v.dbp ? `/${v.dbp}` : ""} mmHg`,
-    v.pulse && `pulse ${v.pulse}/min`,
-    v.temp && `temperature ${v.temp} °C`,
+    p.rr != null && `respiratory rate ${p.rr}/min${kept("rr")}`,
+    p.spo2 != null &&
+      `SpO₂ ${p.spo2}% on ${v.oxygen === "oxygen" ? "oxygen" : "air"}${v.scale2 ? " (scale 2)" : ""}`,
+    p.sbp != null && `BP ${p.sbp}/${p.dbp} mmHg`,
+    p.pulse != null &&
+      `pulse ${p.pulse}/min${v.rhythm && v.rhythm !== "regular" ? ", irregular" : ""}`,
+    p.temp != null && `temperature ${p.temp} °C`,
+    p.glucoseReads
+      ? `glucose meter reads ${p.glucoseReads}`
+      : p.glucose != null &&
+        `glucose ${p.glucose} mmol/L${p.glucoseContext ? ` (${p.glucoseContext.replaceAll("_", " ")})` : ""}`,
   ].filter(Boolean);
   const lines: string[] = [];
   if (bits.length)
@@ -234,9 +229,14 @@ function boardOf(d: Draft): Board {
 export function derive(d: Draft) {
   const h = d.history;
   const linked: Map<string, Linked> = linkedAnswers(CAT, h.complaints);
-  const av = adultVitals(d.vitals);
-  const anyVital = Object.values(av).some((x) => x != null && x !== "scale1");
-  const news = anyVital ? scoreNews2(av) : null;
+  const nowAv = adultVitals(d.vitals);
+  const pv = parseNow(d.vitals).values;
+  const anyNow = Object.values(nowAv).some((x) => x != null && x !== "scale1" && x !== "scale2");
+  /** NEWS2 from this set once any of it is taken; until then the triage set's, said as such. */
+  const newsFrom: "now" | "triage" = anyNow ? "now" : "triage";
+  const av = anyNow ? nowAv : TRIAGE_VITALS;
+  const news = scoreNews2(av);
+  const triageNews = scoreNews2(TRIAGE_VITALS);
   const sex = PATIENT.sex;
   const allergyInput = {
     status: ALLERGIES.status,
@@ -257,8 +257,8 @@ export function derive(d: Draft) {
   );
 
   const examined = Object.values(d.exam).filter((e) => e.state !== "not").length;
-  const vitalsDone = !!news && !news.provisional;
-  const examTone = vitalsDone && examined ? "done" : anyVital || examined ? "partial" : "open";
+  const vitalsDone = anyNow && !news.provisional;
+  const examTone = vitalsDone && examined ? "done" : anyNow || examined ? "partial" : "open";
   const missing = [
     ...(d.leading ? [] : ["req.impression"]),
     ...(d.planText.trim() || d.tests.length || d.obs ? [] : ["req.plan"]),
@@ -310,15 +310,17 @@ export function derive(d: Draft) {
     medicines: MEDICINES.map((m) => ({ name: m.name, adherence: m.adherence })),
     vitals: {
       sbp: av.systolicBp,
-      dbp: num(d.vitals.dbp),
+      dbp: anyNow ? pv.dbp : null,
       pulse: av.pulse,
       rr: av.respiratoryRate,
       spo2: av.spo2,
       temp: av.temperature,
-      glucose: null,
-      weight: null,
-      height: null,
-      waist: null,
+      glucose: pv.glucose,
+      glucoseReads: pv.glucoseReads,
+      glucoseContext: pv.glucoseContext,
+      weight: pv.weight,
+      height: pv.height,
+      waist: pv.waist,
     },
     news2Latest: news,
     dxRefs: { refValue: (id: string) => DX.refValue(id) },
@@ -339,7 +341,18 @@ export function derive(d: Draft) {
       })
     : null;
 
-  return { linked, news, flags, status, blocks, suggested, required, examined };
+  return {
+    linked,
+    news,
+    newsFrom,
+    triageNews,
+    flags,
+    status,
+    blocks,
+    suggested,
+    required,
+    examined,
+  };
 }
 export type Derived = ReturnType<typeof derive>;
 

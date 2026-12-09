@@ -17,7 +17,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  CircleAlertIcon,
   ClipboardListIcon,
   Columns3Icon,
   FileTextIcon,
@@ -54,7 +53,6 @@ import {
   FlagList,
   FloatCard,
   FOCUS,
-  HEALTH_FILL,
   IC,
   ICON,
   IconButton,
@@ -69,7 +67,6 @@ import {
   PatientActions,
   PillSelect,
   PLACE,
-  pointsTone,
   Popover,
   Presence,
   ProgressBar,
@@ -112,6 +109,7 @@ import {
 } from "@/lib/clerking/answers";
 import { appliesTo, isRestricted, rosSystemsFor } from "@/lib/clerking/catalogue";
 import { SECTION_BLOCK, symptomSentence } from "@/lib/clerking/compose";
+import { acvpuOf } from "@/lib/clerking/exam/scores";
 import { OCCUPATIONS, operationGroups, OPERATIONS } from "@/lib/clerking/pick-lists";
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { SECTIONS, systemStatuses } from "@/lib/clerking/status";
@@ -127,11 +125,13 @@ import {
   DX_OPTIONS,
   EXAM_SYSTEMS,
   MEDICINES,
+  parseNow,
   PATIENT,
   sampleDraft,
   TEST_NAME,
 } from "./clerk-data";
 import { ClerkSchedule, ClerkTodo, RecordAccessDialog, TestOrderDialog } from "./clerk-more";
+import { VitalsPanel } from "./clerk-vitals";
 import { news2Tone } from "./show-data";
 
 type Theme = "auto" | "light" | "dark";
@@ -1172,9 +1172,9 @@ function todoList(d: Draft, x: Derived) {
     },
     {
       id: "dbp",
-      title: "Record diastolic blood pressure",
-      note: "07 Examination",
-      filled: !!v.dbp,
+      title: "Record blood pressure (systolic/diastolic)",
+      note: "07 Examination · triage had systolic only",
+      filled: !!parseNow(v).values.dbp,
     },
     {
       id: "air",
@@ -1184,9 +1184,9 @@ function todoList(d: Draft, x: Derived) {
     },
     {
       id: "acvpu",
-      title: "Record consciousness (ACVPU)",
+      title: "Record consciousness (ACVPU or GCS)",
       note: "07 · NEWS2 is incomplete without it",
-      filled: !!v.acvpu,
+      filled: !!acvpuOf(v.consc),
     },
     {
       id: "exam",
@@ -1929,55 +1929,6 @@ function SocialStep({ d, setH }: StepProps) {
   );
 }
 
-const ACVPU = [
-  { id: "A", label: "Alert" },
-  { id: "C", label: "New confusion" },
-  { id: "V", label: "Voice" },
-  { id: "P", label: "Pain" },
-  { id: "U", label: "Unresponsive" },
-] as const;
-
-function VitalBox({
-  label,
-  unit,
-  value,
-  onChange,
-  points,
-}: {
-  label: string;
-  unit: string;
-  value: string;
-  onChange: (v: string) => void;
-  points?: number;
-}) {
-  const tone = points == null ? undefined : pointsTone(points);
-  const loud = tone === "caution" || tone === "critical";
-  return (
-    <label
-      className={cx(
-        "rounded-card focus-within:outline-tk-accent flex min-w-0 cursor-text flex-col gap-0.5 px-2.5 py-2 focus-within:outline-2 focus-within:outline-offset-1",
-        loud ? HEALTH_FILL[tone] : "border-tk-line bg-tk-surface border",
-      )}
-    >
-      <span className="text-cap opacity-80">{label}</span>
-      <span className="flex items-baseline gap-1">
-        <input
-          inputMode="decimal"
-          value={value}
-          placeholder="—"
-          onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
-          className={cx("text-title w-full min-w-0 bg-transparent font-semibold outline-none", NUM)}
-        />
-        <span className="text-cap opacity-80">{unit}</span>
-      </span>
-      <span className="text-cap flex items-center gap-1">
-        {loud ? <CircleAlertIcon {...ICON} className="size-3" /> : null}
-        {points == null ? (value ? "not scored" : "not recorded") : `scores ${points}`}
-      </span>
-    </label>
-  );
-}
-
 const EXAM_WORD: Record<ExamState, string> = {
   not: "Not examined",
   normal: "Nothing abnormal",
@@ -1985,134 +1936,77 @@ const EXAM_WORD: Record<ExamState, string> = {
 };
 
 function ExamStep({ d, x, set }: StepProps) {
-  const v = d.vitals;
-  const pts = (key: string) => {
-    const p = x.news?.parameters.find((q) => q.parameter === key);
-    return p?.present ? p.points : undefined;
-  };
-  const box = (
-    k: "rr" | "spo2" | "sbp" | "dbp" | "pulse" | "temp",
-    label: string,
-    unit: string,
-    key?: string,
-  ) => (
-    <VitalBox
-      label={label}
-      unit={unit}
-      value={v[k]}
-      points={key ? pts(key) : undefined}
-      onChange={(val) => set((o) => ({ ...o, vitals: { ...o.vitals, [k]: val } }))}
-    />
-  );
-  const scored = (key: string) => {
-    const n = pts(key);
-    return n == null ? "not recorded" : `scores ${n}`;
-  };
+  const [part, setPart] = useState<"vitals" | "systems">("vitals");
   const ex = (id: string) => d.exam[id] ?? { state: "not" as ExamState, text: "" };
   return (
     <>
-      <Block
-        title="Vital signs"
-        aside={
-          x.news ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <Segments
+          label="Part of the examination"
+          value={part}
+          onChange={setPart}
+          options={[
+            { value: "vitals", label: "Vital signs" },
+            { value: "systems", label: `Systems · ${x.examined} of ${EXAM_SYSTEMS.length}` },
+          ]}
+        />
+      </div>
+      {part === "vitals" ? <VitalsPanel d={d} x={x} set={set} /> : null}
+      {part === "systems" ? (
+        <>
+          <div className="flex items-center gap-2">
+            <Label>Systems examined</Label>
+            <Tag>
+              {x.examined} of {EXAM_SYSTEMS.length}
+            </Tag>
             <span className="text-cap text-tk-ink-3">
-              NEWS2 {x.news.total}
-              {x.news.provisional ? " · incomplete until every parameter is recorded" : ""}
+              Rest on a system, or tap it, to record it.
             </span>
-          ) : (
-            <Tag>Not taken</Tag>
-          )
-        }
-      >
-        <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-6">
-          {box("rr", "Respiratory rate", "/min", "respiratory_rate")}
-          {box("spo2", "SpO₂", "%", "spo2")}
-          {box("sbp", "Systolic BP", "mmHg", "systolic_bp")}
-          {box("dbp", "Diastolic BP", "mmHg")}
-          {box("pulse", "Pulse", "/min", "pulse")}
-          {box("temp", "Temperature", "°C", "temperature")}
-        </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3">
-          <div className="flex flex-col gap-1">
-            <Label>Breathing · {scored("supplemental_oxygen")}</Label>
-            <Chips
-              label="Air or oxygen"
-              options={[
-                { id: "air", label: "Air" },
-                { id: "oxygen", label: "Oxygen" },
-              ]}
-              selected={(id) => v.oxygen === id}
-              onPick={(id) =>
-                set((o) => ({
-                  ...o,
-                  vitals: { ...o.vitals, oxygen: o.vitals.oxygen === id ? null : (id as "air") },
-                }))
-              }
-            />
           </div>
-          <div className="flex flex-col gap-1">
-            <Label>Consciousness (ACVPU) · {scored("consciousness")}</Label>
-            <Chips
-              label="Consciousness"
-              options={ACVPU}
-              selected={(id) => v.acvpu === id}
-              onPick={(id) =>
-                set((o) => ({
-                  ...o,
-                  vitals: { ...o.vitals, acvpu: o.vitals.acvpu === id ? null : (id as "A") },
-                }))
-              }
-            />
+          <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-5">
+            {EXAM_SYSTEMS.map((s) => {
+              const e = ex(s.id);
+              const put = (p: Partial<typeof e>) =>
+                set((o) => ({ ...o, exam: { ...o.exam, [s.id]: { ...e, ...p } } }));
+              return (
+                <FloatCard
+                  key={s.id}
+                  label={s.name}
+                  glance={
+                    <span className="flex flex-col">
+                      <span className="text-cap text-tk-ink-3">{s.name}</span>
+                      <span className="text-ui text-tk-ink font-semibold">
+                        {EXAM_WORD[e.state]}
+                      </span>
+                    </span>
+                  }
+                  detail={
+                    <div className="flex flex-col gap-2">
+                      <Chips
+                        label={s.name}
+                        options={(Object.keys(EXAM_WORD) as ExamState[]).map((k) => ({
+                          id: k,
+                          label: EXAM_WORD[k],
+                        }))}
+                        selected={(id) => e.state === id}
+                        onPick={(id) => put({ state: id as ExamState })}
+                      />
+                      {e.state === "found" ? (
+                        <Textarea
+                          aria-label={`${s.name} findings`}
+                          rows={3}
+                          value={e.text}
+                          onChange={(ev) => put({ text: ev.target.value })}
+                        />
+                      ) : null}
+                    </div>
+                  }
+                />
+              );
+            })}
           </div>
-        </div>
-      </Block>
-      <div className="flex items-center gap-2">
-        <Label>Systems examined</Label>
-        <Tag>
-          {x.examined} of {EXAM_SYSTEMS.length}
-        </Tag>
-        <span className="text-cap text-tk-ink-3">Rest on a system, or tap it, to record it.</span>
-      </div>
-      <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-5">
-        {EXAM_SYSTEMS.map((s) => {
-          const e = ex(s.id);
-          const put = (p: Partial<typeof e>) =>
-            set((o) => ({ ...o, exam: { ...o.exam, [s.id]: { ...e, ...p } } }));
-          return (
-            <FloatCard
-              key={s.id}
-              label={s.name}
-              glance={
-                <span className="flex flex-col">
-                  <span className="text-cap text-tk-ink-3">{s.name}</span>
-                  <span className="text-ui text-tk-ink font-semibold">{EXAM_WORD[e.state]}</span>
-                </span>
-              }
-              detail={
-                <div className="flex flex-col gap-2">
-                  <Chips
-                    label={s.name}
-                    options={(Object.keys(EXAM_WORD) as ExamState[]).map((k) => ({
-                      id: k,
-                      label: EXAM_WORD[k],
-                    }))}
-                    selected={(id) => e.state === id}
-                    onPick={(id) => put({ state: id as ExamState })}
-                  />
-                  {e.state === "found" ? (
-                    <Textarea
-                      aria-label={`${s.name} findings`}
-                      rows={3}
-                      value={e.text}
-                      onChange={(ev) => put({ text: ev.target.value })}
-                    />
-                  ) : null}
-                </div>
-              }
-            />
-          );
-        })}
-      </div>
+        </>
+      ) : null}
     </>
   );
 }
