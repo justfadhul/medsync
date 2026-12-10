@@ -22,6 +22,12 @@ const PAGES = {
     html: "tether-doctor.html",
     title: "Doctor Dashboard",
   },
+  doctor2: {
+    file: "doctor2",
+    root: "Doctor2Site",
+    html: "tether-doctor2.html",
+    title: "Doctor Desk",
+  },
   ward: { file: "ward", root: "WardSite", html: "tether-ward.html", title: "Ward Doctor Desk" },
   clerk: { file: "clerk", root: "ClerkSite", html: "tether-clerk.html", title: "Clerking Desk" },
   rx: { file: "rx", root: "RxSite", html: "tether-rx.html", title: "Prescribing" },

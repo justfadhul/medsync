@@ -212,7 +212,7 @@ const CRIT: Result = {
   flag: { tone: "critical", word: "Critical low" },
 };
 
-function seed(): Pt[] {
+export function seed(): Pt[] {
   const f = floorData();
   const d = deskData();
   const o = obsData();
