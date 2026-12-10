@@ -1,22 +1,46 @@
 /**
- * The diagnosis board for step 09 of the clerking prototype: the visit's diagnoses as a map. The
- * leading and co-existing diagnoses stand on the left of the tree, what is linked under each hangs
- * to its right (complication of, secondary to, with), and the patient's own context (age, sex,
- * pregnancy, known conditions, exposures) sits in a first column, tied to the diagnoses it is a
- * risk factor for. Select a diagnosis and the signed catalogues' offers appear as dashed cards:
- * nothing is added or linked until the clinician does it.
+ * The diagnosis board for step 09 of the clerking prototype: the visit's diagnoses as a mind map.
+ * An outliner on the left lists what is on the visit; the dotted canvas on the right holds a card
+ * for each diagnosis, joined by labelled connectors (complication of, secondary to, with), with
+ * the patient's own context (age, sex, pregnancy, known conditions, exposures) as cards of its own,
+ * tied to the diagnoses it is a risk factor for. Select a diagnosis and the signed catalogues'
+ * offers appear as faded cards: nothing is added or linked until the clinician does it.
  *
  * Everything shown is derived by the real engines in lib/clerking/impression (places, associations,
- * stages, risk-line); the layout is fixed by the tree, never dragged, so the same record always
- * draws the same map.
+ * stages, risk-line). Cards start where the tree puts them and can be dragged; where a card sits is
+ * a view of the record, never part of it.
  */
 import type { Derived, Draft, DxLink } from "./clerk-data";
+import type { MenuItem } from "@/components/tether-kit";
 import type { Association } from "@/lib/clerking/impression/associations";
 import type { Card } from "@/lib/clerking/impression/relations";
 import type { DueLabel } from "@/lib/clerking/impression/relations-catalogue";
-import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
-import { PlusIcon, StarIcon } from "lucide-react";
+import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CircleHelpIcon,
+  CornerDownRightIcon,
+  EyeIcon,
+  EyeOffIcon,
+  Link2Icon,
+  ListIcon,
+  MapIcon,
+  MaximizeIcon,
+  MousePointer2Icon,
+  PanelLeftIcon,
+  PinIcon,
+  PlusIcon,
+  SearchIcon,
+  StarIcon,
+  Trash2Icon,
+  UnlinkIcon,
+  XIcon,
+  ZapIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react";
 
 import {
   Button,
@@ -28,63 +52,84 @@ import {
   FOCUS,
   IC,
   ICON,
+  IconButton,
+  Menu,
   NUM,
+  Popover,
   SwitchRow,
   Tag,
 } from "@/components/tether-kit";
+import { counts } from "@/lib/clerking/impression/evidence";
 import { relWord } from "@/lib/clerking/impression/relations";
 import { riskWords } from "@/lib/clerking/impression/risk-line";
 import { stageNote } from "@/lib/clerking/impression/stages";
 
-/* ─── Geometry: one tree, laid out left to right ───────────────────── */
+/* ─── Geometry ─────────────────────────────────────────────────────── */
 
-const W = 208; // a diagnosis card
-const H_DX = 68;
+const W = 232; // a diagnosis card
+const H_DX = 104;
 const H_GHOST = 36;
-const W_CTX = 168;
-const H_CTX = 44;
-const GAP_X = 136; // room for the relation's words on the connector
-const GAP_Y = 12;
+const W_CTX = 184;
+const CTX_ROW = 4; // context cards to a row, along the top
+const PLUS_AT = 0.78; // how far down a card's edge its round plus sits
+const H_CTX = 48;
+const GAP_X = 132; // room for the relation's words on the connector
+const GAP_Y = 16;
 const GHOSTS = 5;
+const PAD_X = 24;
+const PAD_TOP = 72; // clears the toolbar that floats over the canvas
+const PAD_END = 96; // clears the zoom rail and the add button
+const DOT = 20;
+const ZOOM_MIN = 0.4;
+const ZOOM_MAX = 1.5;
 
 type Sel =
   | { kind: "dx"; id: string }
   | { kind: "ghost"; parent: string; dxId: string }
-  | { kind: "ctx"; id: string };
+  | { kind: "ctx"; id: string }
+  | { kind: "link"; id: string };
 
-interface TNode {
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface TNode extends Box {
   key: string;
   kind: "dx" | "ghost" | "more";
-  h: number;
-  /** The connector's words from its parent: "complication of", "with". */
+  /** The connector's words to its parent: "complication of", "with". */
   rel: string | null;
   card?: Card;
   assoc?: Association;
   parent?: string;
   more?: number;
   children: TNode[];
-  x: number;
-  y: number;
 }
 
-interface Ctx {
+interface Ctx extends Box {
   id: string;
+  key: string;
   title: string;
   sub: string;
   icon: ReactNode;
-  y: number;
 }
 
 interface Line {
   key: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+  /** The sentence runs from `from`, through the words, to `to`: the arrowhead is on `to`. */
+  from: Box;
+  to: Box;
   words: string | null;
-  /** Solid: a link in the record. Dashed: derived, or an offer not yet added. */
-  dashed: boolean;
+  /** link: in the record. risk: derived from the record. offer: the catalogue's, not yet added. */
+  tone: "link" | "risk" | "offer";
+  arrow: boolean;
+  edgeId?: string;
+  says?: string;
 }
+
+type Pos = Record<string, { x: number; y: number }>;
 
 /** Stack a subtree from `top`; a parent sits at the middle of its children. Returns the height used. */
 function place(n: TNode, depth: number, top: number, x0: number): number {
@@ -111,7 +156,44 @@ function place(n: TNode, depth: number, top: number, x0: number): number {
   return used;
 }
 
+/** Where the clinician dragged a card wins; what hangs under a moved card moves with it. */
+function settle(n: TNode, pos: Pos, dx: number, dy: number) {
+  const p = pos[n.key];
+  const nx = p ? p.x : n.x + dx;
+  const ny = p ? p.y : n.y + dy;
+  const ddx = nx - n.x;
+  const ddy = ny - n.y;
+  n.x = nx;
+  n.y = ny;
+  for (const c of n.children) settle(c, pos, ddx, ddy);
+}
+
 const flat = (n: TNode): TNode[] => [n, ...n.children.flatMap(flat)];
+
+/** A connector between two cards: it leaves and enters by the sides that face each other. */
+function route(a: Box, b: Box, sideways = false) {
+  let x1: number, y1: number, x2: number, y2: number;
+  let across = true;
+  const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const gy = sideways ? -Infinity : Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  if (gx >= gy && b.x >= a.x + a.w) {
+    [x1, y1, x2, y2] = [a.x + a.w, a.y + a.h / 2, b.x, b.y + b.h / 2];
+  } else if (gx >= gy && a.x >= b.x + b.w) {
+    [x1, y1, x2, y2] = [a.x, a.y + a.h / 2, b.x + b.w, b.y + b.h / 2];
+  } else if (b.y >= a.y + a.h / 2) {
+    across = false;
+    [x1, y1, x2, y2] = [a.x + a.w / 2, a.y + a.h, b.x + b.w / 2, b.y];
+  } else {
+    across = false;
+    [x1, y1, x2, y2] = [a.x + a.w / 2, a.y, b.x + b.w / 2, b.y + b.h];
+  }
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const d = across
+    ? `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`
+    : `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+  return { d, mx, my };
+}
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -143,30 +225,59 @@ export interface BoardProps {
   onUnlink: (edgeId: string) => void;
   /** Write a diagnosis's derived risk-factor line in the note, or leave it out. */
   onRiskLine: (id: string, on: boolean) => void;
+  /** Open the full list of diagnoses to add one. */
+  onAdd: () => void;
+  /** Back to the working list. */
+  onList: () => void;
 }
+
+const selKey = (s: Sel | null) =>
+  !s
+    ? null
+    : s.kind === "dx"
+      ? s.id
+      : s.kind === "ctx"
+        ? `ctx:${s.id}`
+        : s.kind === "ghost"
+          ? `ghost:${s.parent}:${s.dxId}`
+          : null;
+
+const wide = () => typeof window !== "undefined" && window.matchMedia("(min-width: 834px)").matches;
 
 export function DxBoard(props: BoardProps) {
   const { d, x } = props;
   const imp = x.imp;
   const pl = imp.places;
   const roots = [pl.leading, ...pl.coexisting].filter((c): c is Card => !!c);
+  const diffs = imp.board.differential;
   const [picked, setPicked] = useState<Sel | null>(null);
   const [allFor, setAllFor] = useState<string | null>(null);
   const [relate, setRelate] = useState<string | null>(null);
+  const [pos, setPos] = useState<Pos>({});
+  const [zoom, setZoom] = useState(1);
+  const [offersOn, setOffersOn] = useState(true);
+  const [outline, setOutline] = useState(wide);
+  const dots = useId();
 
+  const isDiff = (id: string) => diffs.some((r) => r.dx.logicalId === id);
   // The selection, while it still exists; else the leading diagnosis.
   const sel: Sel | null =
     picked?.kind === "dx" && !pl.cardOf.has(picked.id) && !isDiff(picked.id)
       ? null
       : picked?.kind === "ghost" && !pl.cardOf.has(picked.parent)
         ? null
-        : picked;
-  function isDiff(id: string) {
-    return imp.board.differential.some((r) => r.dx.logicalId === id);
-  }
+        : picked?.kind === "link" && !imp.edges.some((e) => e.id === picked.id)
+          ? null
+          : picked;
   const focus: Sel | null =
     sel ?? (pl.leading ? { kind: "dx", id: pl.leading.row.dx.logicalId } : null);
-  const offersFor = focus?.kind === "dx" ? focus.id : focus?.kind === "ghost" ? focus.parent : null;
+  const offersFor = !offersOn
+    ? null
+    : focus?.kind === "dx"
+      ? focus.id
+      : focus?.kind === "ghost"
+        ? focus.parent
+        : null;
 
   /** A diagnosis's offers the board can still take: not yet linked, and linkable if on the visit. */
   const offers = (id: string) =>
@@ -182,6 +293,7 @@ export function DxBoard(props: BoardProps) {
         kids.push({
           key: `ghost:${id}:${a.dxId}`,
           kind: "ghost",
+          w: W,
           h: H_GHOST,
           rel: relWord({ type: a.relationType, label: a.label }),
           assoc: a,
@@ -194,6 +306,7 @@ export function DxBoard(props: BoardProps) {
         kids.push({
           key: `more:${id}`,
           kind: "more",
+          w: W,
           h: H_GHOST,
           rel: null,
           parent: id,
@@ -206,6 +319,7 @@ export function DxBoard(props: BoardProps) {
     return {
       key: id,
       kind: "dx",
+      w: W,
       h: H_DX,
       rel: card.via ? relWord(card.via) : null,
       card,
@@ -229,319 +343,763 @@ export function DxBoard(props: BoardProps) {
         .join(" · "),
       sub: p.pregnancy === "unknown" ? "Pregnancy: not recorded" : "The patient",
       icon: <IC.patient {...ICON} className="size-3.5" />,
-      y: 0,
     },
     ...imp.known.map((k) => ({
       id: k.logicalId,
       title: k.display,
       sub: "Known condition",
       icon: <IC.note {...ICON} className="size-3.5" />,
-      y: 0,
     })),
     ...imp.exposures.map((e) => ({
       id: e.id,
       title: e.display,
       sub: "From the social history",
       icon: <IC.vitals {...ICON} className="size-3.5" />,
-      y: 0,
     })),
-  ];
-  ctx.forEach((c, n) => (c.y = n * (H_CTX + GAP_Y)));
+  ].map((c, n) => {
+    const key = `ctx:${c.id}`;
+    const at = pos[key];
+    return {
+      ...c,
+      key,
+      x: at?.x ?? PAD_X + (n % CTX_ROW) * (W_CTX + GAP_Y),
+      y: at?.y ?? PAD_TOP + Math.floor(n / CTX_ROW) * (H_CTX + GAP_Y),
+      w: W_CTX,
+      h: H_CTX,
+    };
+  });
 
-  const x0 = W_CTX + GAP_X;
+  /* The tree where the layout puts it, then wherever the clinician dragged its cards. */
+  const x0 = PAD_X;
   const trees = roots.map(build);
-  let top = 0;
+  // The context runs along the top; the tree starts under it, with room for a risk-factor line.
+  const top0 = PAD_TOP + Math.ceil(ctx.length / CTX_ROW) * (H_CTX + GAP_Y) + 40;
+  let top = top0;
   for (const t of trees) top += place(t, 0, top, x0) + GAP_Y * 2;
+  const autoBottom = trees.length ? top - GAP_Y * 2 : top0 - 48;
+  for (const t of trees) settle(t, pos, 0, 0);
   const nodes = trees.flatMap(flat);
-  const at = new Map(nodes.map((n) => [n.key, n]));
-  const width = Math.max(x0 + W, ...nodes.map((n) => n.x + W));
-  const height = Math.max(
-    ctx.length * (H_CTX + GAP_Y) - GAP_Y,
-    ...nodes.map((n) => n.y + n.h),
-    H_DX,
-  );
+  const at = new Map<string, Box>(nodes.map((n) => [n.key, n]));
+
+  /* The differential: weighed, not part of the tree. Its cards float, unconnected, below it. */
+  const loose = diffs.map((row, n) => {
+    const id = row.dx.logicalId;
+    const moved = pos[id];
+    return {
+      row,
+      key: id,
+      x: moved?.x ?? x0 + n * (W + 24),
+      y: moved?.y ?? autoBottom + 48,
+      w: W,
+      h: H_DX,
+    };
+  });
+
+  const boxes: Box[] = [...ctx, ...nodes, ...loose];
+  const width = Math.max(...boxes.map((b) => b.x + b.w)) + PAD_END;
+  const height = Math.max(...boxes.map((b) => b.y + b.h)) + PAD_END;
 
   /* Connectors: the tree's own, links to a known condition, and derived risk factors. */
   const lines: Line[] = [];
   for (const n of nodes)
-    for (const c of n.children)
-      if (c.kind !== "more")
+    for (const c of n.children) {
+      if (c.kind === "more") continue;
+      if (c.kind === "ghost")
         lines.push({
           key: `${n.key}>${c.key}`,
-          x1: n.x + W,
-          y1: n.y + n.h / 2,
-          x2: c.x,
-          y2: c.y + c.h / 2,
+          // Offers leave from the round plus, below where the links arrive.
+          from: { x: n.x + n.w + 12, y: n.y + n.h * PLUS_AT, w: 0, h: 0 },
+          to: c,
           words: c.rel,
-          dashed: c.kind === "ghost",
+          tone: "offer",
+          arrow: false,
         });
+      else
+        lines.push({
+          key: `${c.key}>${n.key}`,
+          from: c,
+          to: n,
+          words: c.rel,
+          tone: "link",
+          arrow: c.card?.via?.relationType !== "associated_with",
+          edgeId: c.card?.via?.id,
+          says: `${c.card!.row.dx.display}, ${c.rel} ${n.card!.row.dx.display}`,
+        });
+    }
   const ctxAt = new Map(ctx.map((c) => [c.id, c]));
-  const fromCtx = (id: string, to: TNode, words: string, dashed: boolean) => {
-    const c = ctxAt.get(id);
-    if (c)
-      lines.push({
-        key: `${id}>${to.key}:${words}`,
-        x1: W_CTX,
-        y1: c.y + H_CTX / 2,
-        x2: to.x,
-        y2: to.y + to.h / 2,
-        words,
-        dashed,
-      });
-  };
   for (const n of nodes) {
     if (n.kind !== "dx" || !n.card) continue;
+    const name = n.card.row.dx.display;
     for (const c of n.card.clauses) {
       if (!c.fromCondition) continue;
-      if (c.known) fromCtx(c.otherId, n, relWord(c.edge), false);
-      else {
-        const o = at.get(c.otherId);
-        if (o)
-          lines.push({
-            key: `${o.key}>${n.key}:clause`,
-            x1: o.x + W,
-            y1: o.y + o.h / 2,
-            x2: n.x,
-            y2: n.y + n.h / 2,
-            words: relWord(c.edge),
-            dashed: false,
-          });
-      }
+      const other: Box | undefined = c.known ? ctxAt.get(c.otherId) : at.get(c.otherId);
+      if (other)
+        lines.push({
+          key: `${n.key}>${c.otherId}:clause`,
+          from: n,
+          to: other,
+          words: relWord(c.edge),
+          tone: "link",
+          arrow: c.edge.relationType !== "associated_with",
+          edgeId: c.edge.id,
+          says: `${name}, ${relWord(c.edge)} ${c.other}`,
+        });
     }
     const risk = imp.risk.get(n.key);
-    for (const f of risk?.factors ?? [])
-      if (f.logicalId) fromCtx(f.logicalId, n, "risk factor", true);
-    for (const e of risk?.exposures ?? []) fromCtx(e.id, n, "risk factor", true);
+    const riskFrom = (id: string) => {
+      const c = ctxAt.get(id);
+      if (c)
+        lines.push({
+          key: `${id}>${n.key}:risk`,
+          from: c,
+          to: n,
+          words: "risk factor",
+          tone: "risk",
+          arrow: true,
+        });
+    };
+    for (const f of risk?.factors ?? []) if (f.logicalId) riskFrom(f.logicalId);
+    for (const e of risk?.exposures ?? []) riskFrom(e.id);
   }
 
-  // Bring the selected diagnosis's offers into view: they hang one column to its right.
+  /* Keep the selected card on screen, with room for the offers that hang one column to its right. */
   const scroller = useRef<HTMLDivElement>(null);
-  const focusNode = focus?.kind === "dx" ? at.get(focus.id) : undefined;
-  const nodeX = focusNode?.x ?? 0;
-  const reach = focusNode ? focusNode.x + (W + GAP_X) * (focusNode.children.length ? 2 : 1) : 0;
+  // An offer keeps its parent in view: the offer hangs beside it.
+  const focusKey = focus?.kind === "ghost" ? focus.parent : selKey(focus);
+  const reach = offersFor && offersFor === focusKey ? GAP_X + W : 0;
   useEffect(() => {
     const el = scroller.current;
-    if (!el || !reach) return;
+    if (!el || !focusKey) return;
+    const n = el.querySelector<HTMLElement>(`[data-node="${CSS.escape(focusKey)}"]`);
+    if (!n) return;
+    const l = n.offsetLeft * zoom;
+    const t = n.offsetTop * zoom;
+    const r = l + (n.offsetWidth + reach) * zoom;
+    const b = t + n.offsetHeight * zoom;
+    let left = el.scrollLeft;
+    if (r + 64 > left + el.clientWidth) left = r + 64 - el.clientWidth;
     // Never past the selected card itself: on a phone it stays at the left edge.
-    const need = Math.min(reach + 32 - el.clientWidth, nodeX - 8);
-    if (need > el.scrollLeft) el.scrollLeft = need;
-  }, [reach, nodeX]);
+    if (l - 16 < left) left = Math.max(0, l - 16);
+    let up = el.scrollTop;
+    if (b + 24 > up + el.clientHeight) up = b + 24 - el.clientHeight;
+    if (t - PAD_TOP < up) up = Math.max(0, t - PAD_TOP);
+    if (left !== el.scrollLeft || up !== el.scrollTop) el.scrollTo(left, up);
+  }, [focusKey, reach, zoom]);
 
-  const isSel = (s: Sel) =>
-    !!focus &&
-    focus.kind === s.kind &&
-    (s.kind === "ghost" && focus.kind === "ghost"
-      ? s.parent === focus.parent && s.dxId === focus.dxId
-      : "id" in s && "id" in focus && s.id === focus.id);
+  /* Dragging: a card with the mouse or pen (a finger scrolls), or the dotted ground to pan. */
+  const drag = useRef<{
+    key: string | null;
+    sx: number;
+    sy: number;
+    ox: number;
+    oy: number;
+    moved: boolean;
+  } | null>(null);
+  const dragged = useRef(false);
+  const grab = (e: ReactPointerEvent<HTMLElement>, key: string, b: Box) => {
+    if (e.button !== 0 || e.pointerType === "touch") return;
+    if ((e.target as HTMLElement).closest('[aria-haspopup],[role="dialog"],[data-nodrag]')) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { key, sx: e.clientX, sy: e.clientY, ox: b.x, oy: b.y, moved: false };
+  };
+  const pan = (e: ReactPointerEvent<HTMLElement>) => {
+    const el = scroller.current;
+    if (!el || e.button !== 0 || e.pointerType !== "mouse") return;
+    if ((e.target as HTMLElement).closest("[data-node],button")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = {
+      key: null,
+      sx: e.clientX,
+      sy: e.clientY,
+      ox: el.scrollLeft,
+      oy: el.scrollTop,
+      moved: false,
+    };
+  };
+  const move = (e: ReactPointerEvent<HTMLElement>) => {
+    const g = drag.current;
+    if (!g) return;
+    const dx = e.clientX - g.sx;
+    const dy = e.clientY - g.sy;
+    if (!g.moved && Math.hypot(dx, dy) < 4) return;
+    g.moved = true;
+    if (g.key === null) scroller.current?.scrollTo(g.ox - dx, g.oy - dy);
+    else {
+      const key = g.key;
+      const to = { x: Math.max(8, g.ox + dx / zoom), y: Math.max(8, g.oy + dy / zoom) };
+      setPos((o) => ({ ...o, [key]: to }));
+    }
+  };
+  const drop = () => {
+    dragged.current = !!drag.current?.moved && drag.current.key !== null;
+    drag.current = null;
+  };
+  /** A press that was not a drag selects. */
+  const pick = (s: Sel) => {
+    if (dragged.current) dragged.current = false;
+    else setPicked(s);
+  };
+  const dragProps = (key: string, b: Box) => ({
+    "data-node": key,
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => grab(e, key, b),
+    onPointerMove: move,
+    onPointerUp: drop,
+    onPointerCancel: drop,
+  });
 
-  const nodeBase = cx(
-    "absolute text-left transition-[border-color,background-color,box-shadow] duration-150",
+  const fit = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const z = Math.min(1, el.clientWidth / width, el.clientHeight / height);
+    setZoom(Math.max(ZOOM_MIN, Math.round(z * 20) / 20));
+    el.scrollTo(0, 0);
+  };
+  const step = (by: number) =>
+    setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + by) * 10) / 10)));
+
+  const isSel = (s: Sel) => !!focus && focus.kind === s.kind && selKey(focus) === selKey(s);
+  const linkSel = focus?.kind === "link" ? focus.id : null;
+
+  const menuFor = (id: string): MenuItem[] => {
+    const card = pl.cardOf.get(id);
+    const lead = card?.row.slot === "leading";
+    const mi = (mid: string, label: string, icon: ReactNode): MenuItem => ({
+      id: mid,
+      label,
+      icon,
+    });
+    return [
+      mi("open", "Open details", <EyeIcon {...ICON} className="size-3.5" />),
+      mi("outline", "Show in the outliner", <PanelLeftIcon {...ICON} className="size-3.5" />),
+      ...(card
+        ? [mi("relate", "Relate to…", <Link2Icon {...ICON} className="size-3.5" />)]
+        : [mi("coexist", "Keep as co-existing", <PinIcon {...ICON} className="size-3.5" />)]),
+      ...(lead ? [] : [mi("lead", "Make leading", <StarIcon {...ICON} className="size-3.5" />)]),
+      ...(card?.via ? [mi("unlink", "Unlink", <UnlinkIcon {...ICON} className="size-3.5" />)] : []),
+      mi("remove", "Remove from the visit", <Trash2Icon {...ICON} className="size-3.5" />),
+    ];
+  };
+  const onMenu = (id: string, action: string) => {
+    const via = pl.cardOf.get(id)?.via;
+    if (action === "open") props.onDetails(id);
+    else if (action === "outline") {
+      setOutline(true);
+      setPicked({ kind: "dx", id });
+    } else if (action === "relate") setRelate(id);
+    else if (action === "coexist") props.onCoexist(id);
+    else if (action === "lead") props.onMakeLeading(id);
+    else if (action === "unlink" && via) props.onUnlink(via.id);
+    else if (action === "remove") props.onRemove(id);
+  };
+
+  const cardBase = cx(
+    "bg-tk-surface absolute flex cursor-grab touch-pan-x touch-pan-y flex-col border select-none",
+    "transition-[border-color,background-color] duration-150",
     EASE,
-    FOCUS,
   );
+  const relateOf = focus?.kind === "dx" && pl.cardOf.has(focus.id) ? focus.id : null;
+  const moved = Object.keys(pos).length;
+  const findable = [
+    ...[...pl.cardOf.values()].map((c) => ({
+      value: c.row.dx.logicalId,
+      label: c.row.dx.display,
+      hint: c.row.slot === "leading" ? "Leading" : c.via ? "Linked" : "Co-existing",
+    })),
+    ...diffs.map((r) => ({ value: r.dx.logicalId, label: r.dx.display, hint: "Differential" })),
+    ...ctx.map((c) => ({ value: c.key, label: c.title, hint: c.sub })),
+  ];
 
   return (
     <section
       aria-label="Diagnosis board"
-      className="border-tk-line rounded-card flex flex-col border"
+      className="border-tk-line rounded-card flex flex-col overflow-hidden border"
     >
-      {roots.length ? (
-        <div
-          ref={scroller}
-          role="group"
-          aria-label="Diagnoses and how they are linked. Scrolls sideways."
-          tabIndex={-1}
-          className="bg-tk-sunk rounded-t-card overflow-auto p-4"
-        >
-          <div className="relative" style={{ width, height }}>
-            <svg
-              aria-hidden
-              width={width}
-              height={height}
-              className="text-tk-ink-4 pointer-events-none absolute inset-0"
-            >
-              {lines.map((l) => {
-                const mid = (l.x1 + l.x2) / 2;
-                return (
-                  <path
-                    key={l.key}
-                    d={`M ${l.x1} ${l.y1} C ${mid} ${l.y1}, ${mid} ${l.y2}, ${l.x2} ${l.y2}`}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                    strokeDasharray={l.dashed ? "4 4" : undefined}
-                  />
-                );
-              })}
-            </svg>
-            {lines.map((l) =>
-              l.words ? (
-                <span
-                  key={l.key}
-                  aria-hidden
-                  className={cx(
-                    "text-cap bg-tk-sunk absolute -translate-x-full -translate-y-1/2 px-1.5 whitespace-nowrap",
-                    l.dashed ? "text-tk-ink-3" : "text-tk-ink-2 font-medium",
-                  )}
-                  style={{ left: l.x2 - 10, top: l.y2 }}
-                >
-                  {l.words}
-                </span>
-              ) : null,
-            )}
+      <div className="flex h-[clamp(27rem,64vh,40rem)] flex-col md:flex-row">
+        {outline ? (
+          <Outliner
+            x={x}
+            ctx={ctx}
+            focus={focus}
+            offers={offers}
+            onPick={setPicked}
+            onDetails={props.onDetails}
+            onClose={() => setOutline(false)}
+          />
+        ) : null}
 
-            {ctx.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={isSel({ kind: "ctx", id: c.id })}
-                onClick={() => setPicked({ kind: "ctx", id: c.id })}
-                style={{ left: 0, top: c.y, width: W_CTX, height: H_CTX }}
-                className={cx(
-                  nodeBase,
-                  "border-tk-line bg-tk-surface rounded-ctl hover:border-tk-line-strong flex items-center gap-2 border px-2.5",
-                  "aria-pressed:border-tk-accent aria-pressed:ring-tk-accent aria-pressed:ring-1",
+        <div className="bg-tk-sunk relative min-h-0 min-w-0 flex-1">
+          <div
+            ref={scroller}
+            role="group"
+            aria-label="The diagnosis map. Scrolls both ways; drag the ground to pan."
+            tabIndex={-1}
+            onPointerDown={pan}
+            onPointerMove={move}
+            onPointerUp={drop}
+            onPointerCancel={drop}
+            className="absolute inset-0 cursor-grab overflow-auto"
+          >
+            <div
+              className="relative"
+              style={{
+                width: width * zoom,
+                height: height * zoom,
+                minWidth: "100%",
+                minHeight: "100%",
+              }}
+            >
+              <svg
+                aria-hidden
+                className="text-tk-line-strong pointer-events-none absolute inset-0 size-full"
+              >
+                <defs>
+                  <pattern
+                    id={dots}
+                    width={DOT * zoom}
+                    height={DOT * zoom}
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <circle cx={DOT * zoom * 0.5} cy={DOT * zoom * 0.5} r={1} fill="currentColor" />
+                  </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill={`url(#${dots})`} />
+              </svg>
+
+              <div
+                className="absolute top-0 left-0 origin-top-left"
+                style={{ width, height, transform: `scale(${zoom})` }}
+              >
+                <svg
+                  aria-hidden
+                  width={width}
+                  height={height}
+                  className="pointer-events-none absolute inset-0"
+                >
+                  <defs>
+                    <g className="text-tk-ink">
+                      <marker
+                        id={`${dots}-link`}
+                        markerWidth="9"
+                        markerHeight="9"
+                        refX="8"
+                        refY="4.5"
+                        orient="auto"
+                        markerUnits="userSpaceOnUse"
+                      >
+                        <path d="M 0 0 L 9 4.5 L 0 9 z" fill="currentColor" />
+                      </marker>
+                    </g>
+                    <g className="text-tk-ink-4">
+                      <marker
+                        id={`${dots}-risk`}
+                        markerWidth="8"
+                        markerHeight="8"
+                        refX="7"
+                        refY="4"
+                        orient="auto"
+                        markerUnits="userSpaceOnUse"
+                      >
+                        <path d="M 0 0 L 8 4 L 0 8 z" fill="currentColor" />
+                      </marker>
+                    </g>
+                  </defs>
+                  {lines.map((l) => (
+                    <path
+                      key={l.key}
+                      d={route(l.from, l.to, l.tone === "offer").d}
+                      fill="none"
+                      stroke="currentColor"
+                      className={l.tone === "link" ? "text-tk-ink" : "text-tk-ink-4"}
+                      strokeWidth={l.tone === "link" ? 1.75 : 1.25}
+                      strokeDasharray={
+                        l.tone === "link" ? "5 4" : l.tone === "risk" ? "1.5 4" : undefined
+                      }
+                      strokeLinecap="round"
+                      markerEnd={l.arrow ? `url(#${dots}-${l.tone})` : undefined}
+                    />
+                  ))}
+                </svg>
+
+                {lines.map((l) => {
+                  if (!l.words) return null;
+                  const { mx, my } = route(l.from, l.to);
+                  const at2 = { left: mx, top: my };
+                  return l.tone === "link" && l.edgeId ? (
+                    <button
+                      key={l.key}
+                      type="button"
+                      data-nodrag
+                      aria-pressed={linkSel === l.edgeId}
+                      aria-label={`${l.says}. Why are these connected?`}
+                      title="Why are these connected?"
+                      onClick={() => setPicked({ kind: "link", id: l.edgeId! })}
+                      style={at2}
+                      className={cx(
+                        "text-cap bg-tk-ink text-tk-surface absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full px-2 py-0.5 font-medium whitespace-nowrap",
+                        "aria-pressed:ring-tk-accent aria-pressed:ring-offset-tk-sunk aria-pressed:ring-2 aria-pressed:ring-offset-1",
+                        FOCUS,
+                      )}
+                    >
+                      {l.words}
+                    </button>
+                  ) : (
+                    <span
+                      key={l.key}
+                      aria-hidden
+                      // An offer's words sit beside its card: five fan out from one point.
+                      style={
+                        l.tone === "offer" ? { left: l.to.x - 8, top: l.to.y + l.to.h / 2 } : at2
+                      }
+                      className={cx(
+                        "text-cap text-tk-ink-3 bg-tk-sunk absolute -translate-y-1/2 px-1.5 whitespace-nowrap",
+                        l.tone === "offer"
+                          ? "-translate-x-full"
+                          : "border-tk-line -translate-x-1/2 rounded-full border",
+                      )}
+                    >
+                      {l.words}
+                    </span>
+                  );
+                })}
+
+                {ctx.map((c) => {
+                  const s: Sel = { kind: "ctx", id: c.id };
+                  const on = isSel(s);
+                  return (
+                    <div
+                      key={c.key}
+                      {...dragProps(c.key, c)}
+                      onClick={() => pick(s)}
+                      style={{ left: c.x, top: c.y, width: c.w, height: c.h }}
+                      className={cx(
+                        cardBase,
+                        "rounded-card justify-center px-2.5",
+                        on
+                          ? "border-tk-ink z-20 border-dashed"
+                          : "border-tk-line hover:border-tk-line-strong",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={on}
+                        className={cx("rounded-ctl flex items-center gap-2 text-left", FOCUS)}
+                      >
+                        <span className="text-tk-ink-3 shrink-0">{c.icon}</span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-ui text-tk-ink truncate font-medium">
+                            {c.title}
+                          </span>
+                          <span className="text-cap text-tk-ink-3 truncate">{c.sub}</span>
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {nodes.map((n) => {
+                  if (n.kind === "more")
+                    return (
+                      <button
+                        key={n.key}
+                        type="button"
+                        onClick={() => setAllFor(n.parent!)}
+                        style={{ left: n.x, top: n.y, width: n.w, height: n.h }}
+                        className={cx(
+                          "text-cap text-tk-ink-2 hover:bg-tk-hover rounded-ctl absolute px-3 text-left font-medium",
+                          FOCUS,
+                        )}
+                      >
+                        {`Show ${n.more} more from the catalogue`}
+                      </button>
+                    );
+                  if (n.kind === "ghost") {
+                    const a = n.assoc!;
+                    const s: Sel = { kind: "ghost", parent: n.parent!, dxId: a.dxId };
+                    const on = isSel(s);
+                    return (
+                      <button
+                        key={n.key}
+                        type="button"
+                        data-node={n.key}
+                        aria-pressed={on}
+                        aria-label={`${a.display}: offered by the catalogue, ${n.rel} ${imp.nameOf(n.parent!)}. Not added.`}
+                        onClick={() => setPicked(s)}
+                        style={{ left: n.x, top: n.y, width: n.w, height: n.h }}
+                        className={cx(
+                          "text-ui rounded-card absolute flex items-center gap-1.5 border px-2.5 text-left",
+                          "transition-[border-color,background-color,color] duration-150",
+                          EASE,
+                          FOCUS,
+                          on
+                            ? "border-tk-ink bg-tk-surface text-tk-ink z-20 border-dashed"
+                            : "border-tk-line bg-tk-surface/60 text-tk-ink-3 hover:bg-tk-surface hover:text-tk-ink-2",
+                        )}
+                      >
+                        <PlusIcon {...ICON} className="size-3.5 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">{a.display}</span>
+                        {a.mustNotMiss ? (
+                          <IC.isolation {...ICON} className="size-3 shrink-0" />
+                        ) : null}
+                      </button>
+                    );
+                  }
+                  const card = n.card!;
+                  const row = card.row;
+                  const id = n.key;
+                  const lead = row.slot === "leading";
+                  const stage = imp.stages.get(id);
+                  const grade = d.imp.meta[id]?.severity;
+                  const s: Sel = { kind: "dx", id };
+                  const on = isSel(s);
+                  const more = offers(id).length;
+                  return (
+                    <DxCard
+                      key={id}
+                      box={n}
+                      drag={dragProps(id, n)}
+                      className={cardBase}
+                      selected={on}
+                      accent={lead}
+                      icon={
+                        lead ? (
+                          <StarIcon {...ICON} className="text-tk-accent size-3.5 fill-current" />
+                        ) : card.via ? (
+                          <CornerDownRightIcon {...ICON} className="size-3.5" />
+                        ) : (
+                          <IC.note {...ICON} className="size-3.5" />
+                        )
+                      }
+                      title={row.dx.display}
+                      says={
+                        card.via && card.parentId
+                          ? `${cap(relWord(card.via))} ${imp.nameOf(card.parentId).toLowerCase()}`
+                          : lead
+                            ? "Primary for this visit"
+                            : "Co-existing at this visit"
+                      }
+                      then={
+                        grade
+                          ? `${cap(grade)} (your grading)`
+                          : stage
+                            ? "insufficient" in stage
+                              ? "Severity not yet known"
+                              : cap(stage.words)
+                            : more
+                              ? `${more} in the catalogue to link under it`
+                              : "Nothing more in the catalogue to link"
+                      }
+                      tags={[
+                        lead ? "Leading" : card.via ? "Linked" : "Co-existing",
+                        ...(row.likelihood ? [cap(row.likelihood)] : []),
+                      ]}
+                      mnm={row.mustNotMiss}
+                      evidence={imp.col(id) ? counts(imp.col(id)!) : null}
+                      menu={menuFor(id)}
+                      onMenu={(a) => onMenu(id, a)}
+                      onPick={() => pick(s)}
+                      onOpen={() => props.onDetails(id)}
+                      plus={on || offersFor === id ? () => setRelate(id) : undefined}
+                    />
+                  );
+                })}
+
+                {loose.map((b) => {
+                  const id = b.key;
+                  const s: Sel = { kind: "dx", id };
+                  return (
+                    <DxCard
+                      key={id}
+                      box={b}
+                      drag={dragProps(id, b)}
+                      className={cardBase}
+                      selected={isSel(s)}
+                      accent={false}
+                      icon={<CircleHelpIcon {...ICON} className="size-3.5" />}
+                      title={b.row.dx.display}
+                      says="Still being weighed"
+                      then="Not linked until you keep it"
+                      tags={["Differential", ...(b.row.likelihood ? [cap(b.row.likelihood)] : [])]}
+                      mnm={b.row.mustNotMiss}
+                      evidence={imp.col(id) ? counts(imp.col(id)!) : null}
+                      menu={menuFor(id)}
+                      onMenu={(a) => onMenu(id, a)}
+                      onPick={() => pick(s)}
+                      onOpen={() => props.onDetails(id)}
+                    />
+                  );
+                })}
+
+                {roots.length || loose.length ? null : (
+                  <div
+                    className="absolute flex max-w-72 flex-col gap-1"
+                    style={{ left: x0, top: top0 }}
+                  >
+                    <span className="text-ui text-tk-ink font-semibold">
+                      Nothing on the map yet
+                    </span>
+                    <p className="text-ui text-tk-ink-3 m-0">
+                      Add the diagnosis you would treat for now with the plus button. Its
+                      complications, what it can cause and what goes with it then appear here to
+                      link.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* The toolbar floats over the ground, as on any map */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-start justify-between gap-2">
+            <div className="pointer-events-auto flex items-center gap-2">
+              <IconButton
+                tone="secondary"
+                label={outline ? "Hide the outliner" : "Show the outliner"}
+                aria-pressed={outline}
+                onClick={() => setOutline((o) => !o)}
+                className="bg-tk-surface"
+              >
+                <PanelLeftIcon {...ICON} className="size-4" />
+              </IconButton>
+              <span className="border-tk-line bg-tk-surface rounded-ctl text-ui text-tk-ink flex h-8 items-center gap-2 border px-2.5 font-medium max-sm:hidden">
+                <MapIcon {...ICON} className="text-tk-ink-3 size-3.5" />
+                Diagnosis map
+              </span>
+            </div>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <div
+                role="group"
+                aria-label="View"
+                className="border-tk-line bg-tk-surface rounded-ctl flex items-center border p-0.5"
+              >
+                <IconButton
+                  size="s"
+                  label="Map view"
+                  aria-pressed
+                  className="bg-tk-ink text-tk-surface"
+                >
+                  <MapIcon {...ICON} className="size-3.5" />
+                </IconButton>
+                <IconButton size="s" label="Working list view" onClick={props.onList}>
+                  <ListIcon {...ICON} className="size-3.5" />
+                </IconButton>
+              </div>
+              <Popover
+                label="Find on the map"
+                align="end"
+                trigger={(t) => (
+                  <IconButton
+                    tone="secondary"
+                    label="Find on the map"
+                    {...t}
+                    className="bg-tk-surface"
+                  >
+                    <SearchIcon {...ICON} className="size-4" />
+                  </IconButton>
                 )}
               >
-                <span className="text-tk-ink-3 shrink-0">{c.icon}</span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-ui text-tk-ink truncate font-medium">{c.title}</span>
-                  <span className="text-cap text-tk-ink-3 truncate">{c.sub}</span>
-                </span>
-              </button>
-            ))}
-
-            {nodes.map((n) => {
-              if (n.kind === "more")
-                return (
-                  <button
-                    key={n.key}
-                    type="button"
-                    onClick={() => setAllFor(n.parent!)}
-                    style={{ left: n.x, top: n.y, width: W, height: n.h }}
-                    className={cx(
-                      nodeBase,
-                      "text-cap text-tk-ink-2 hover:bg-tk-hover rounded-ctl px-3 font-medium",
-                    )}
-                  >
-                    {`Show ${n.more} more from the catalogue`}
-                  </button>
-                );
-              if (n.kind === "ghost") {
-                const a = n.assoc!;
-                const s: Sel = { kind: "ghost", parent: n.parent!, dxId: a.dxId };
-                return (
-                  <button
-                    key={n.key}
-                    type="button"
-                    aria-pressed={isSel(s)}
-                    aria-label={`${a.display}: offered by the catalogue, ${n.rel} ${imp.nameOf(n.parent!)}. Not added.`}
-                    onClick={() => setPicked(s)}
-                    style={{ left: n.x, top: n.y, width: W, height: n.h }}
-                    className={cx(
-                      nodeBase,
-                      "text-ui text-tk-ink-2 border-tk-line-strong rounded-ctl hover:bg-tk-surface flex items-center gap-1.5 border border-dashed px-2.5",
-                      "aria-pressed:border-tk-accent aria-pressed:bg-tk-surface aria-pressed:text-tk-ink aria-pressed:border-solid",
-                    )}
-                  >
-                    <PlusIcon {...ICON} className="size-3.5 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{a.display}</span>
-                    {a.supportedBy.length ? (
-                      <span className={cx("text-cap text-tk-ink-3 shrink-0", NUM)}>
-                        {`${a.supportedBy.length} for`}
-                      </span>
-                    ) : null}
-                    {a.mustNotMiss ? <IC.isolation {...ICON} className="size-3 shrink-0" /> : null}
-                  </button>
-                );
-              }
-              const row = n.card!.row;
-              const lead = row.slot === "leading";
-              const stage = imp.stages.get(n.key);
-              const grade = d.imp.meta[n.key]?.severity;
-              const s: Sel = { kind: "dx", id: n.key };
-              return (
-                <button
-                  key={n.key}
-                  type="button"
-                  aria-pressed={isSel(s)}
-                  aria-label={`${row.dx.display}: ${
-                    n.rel && n.card!.parentId
-                      ? `${n.rel} ${imp.nameOf(n.card!.parentId)}`
-                      : lead
-                        ? "leading diagnosis"
-                        : "co-existing"
-                  }`}
-                  onClick={() => setPicked(s)}
-                  style={{ left: n.x, top: n.y, width: W, height: n.h }}
-                  className={cx(
-                    nodeBase,
-                    "rounded-card flex flex-col justify-between border px-3 py-2",
-                    lead
-                      ? "border-tk-accent-line bg-tk-accent-tint"
-                      : "border-tk-line-strong bg-tk-surface",
-                    "aria-pressed:border-tk-accent aria-pressed:ring-tk-accent aria-pressed:ring-1",
-                  )}
-                >
-                  <span className="text-ui text-tk-ink line-clamp-2 leading-snug font-medium">
-                    {row.dx.display}
-                  </span>
-                  <span className="text-cap text-tk-ink-3 flex items-center gap-1.5">
-                    {lead ? (
-                      <span className="text-tk-accent inline-flex items-center gap-1 font-semibold">
-                        <StarIcon {...ICON} className="size-3 fill-current" />
-                        Leading
-                      </span>
-                    ) : (
-                      <span>{n.card!.parentId ? "Linked" : "Co-existing"}</span>
-                    )}
-                    {stage || grade ? (
-                      <span className="truncate">
-                        {"· "}
-                        {grade
-                          ? `${cap(grade)} (your grading)`
-                          : "insufficient" in stage!
-                            ? "Severity not yet known"
-                            : cap(stage!.words)}
-                      </span>
-                    ) : null}
-                    {row.mustNotMiss ? (
-                      <IC.isolation {...ICON} className="ml-auto size-3 shrink-0" />
-                    ) : null}
-                  </span>
-                </button>
-              );
-            })}
+                {(close) => (
+                  <div className="w-64 p-1">
+                    <Combobox
+                      aria-label="Find a card on the map"
+                      options={findable}
+                      value={null}
+                      onChange={(v) => {
+                        if (v)
+                          setPicked(
+                            v.startsWith("ctx:")
+                              ? { kind: "ctx", id: v.slice(4) }
+                              : { kind: "dx", id: v },
+                          );
+                        close();
+                      }}
+                      placeholder="Find a card"
+                      empty="Nothing on the map by that name"
+                    />
+                  </div>
+                )}
+              </Popover>
+              <IconButton
+                tone="secondary"
+                label="Relate the selected diagnosis to another"
+                disabledReason={
+                  relateOf ? undefined : "Select a diagnosis of this visit to relate it"
+                }
+                onClick={() => relateOf && setRelate(relateOf)}
+                className="bg-tk-surface"
+              >
+                <Link2Icon {...ICON} className="size-4" />
+              </IconButton>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="bg-tk-sunk rounded-t-card flex flex-col gap-1 px-4 py-6">
-          <span className="text-ui text-tk-ink font-semibold">Nothing on the board yet</span>
-          <p className="text-ui text-tk-ink-3 m-0">
-            Add the diagnosis you would treat for now below. Its complications, what it can cause
-            and what goes with it then appear here to link.
-          </p>
-        </div>
-      )}
 
-      {/* The differential: weighed, not yet part of the map */}
-      {imp.board.differential.length ? (
-        <div className="border-tk-line flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
-          <span className="text-cap text-tk-ink-3">
-            {`Differential (${imp.board.differential.length}) · not linked until you keep one`}
-          </span>
-          {imp.board.differential.map((r) => (
-            <Chip
-              key={r.dx.logicalId}
-              selected={isSel({ kind: "dx", id: r.dx.logicalId })}
-              onClick={() => setPicked({ kind: "dx", id: r.dx.logicalId })}
+          <div className="absolute top-1/2 right-3 z-30 flex -translate-y-1/2 flex-col gap-2">
+            <IconButton
+              tone="secondary"
+              label="Zoom in"
+              disabledReason={zoom >= ZOOM_MAX ? "As close as the map goes" : undefined}
+              onClick={() => step(0.1)}
+              className="bg-tk-surface"
             >
-              {r.dx.display}
-              {r.likelihood ? ` · ${r.likelihood}` : ""}
-            </Chip>
-          ))}
+              <ZoomInIcon {...ICON} className="size-4" />
+            </IconButton>
+            <IconButton
+              tone="secondary"
+              label="Zoom out"
+              disabledReason={zoom <= ZOOM_MIN ? "As far out as the map goes" : undefined}
+              onClick={() => step(-0.1)}
+              className="bg-tk-surface"
+            >
+              <ZoomOutIcon {...ICON} className="size-4" />
+            </IconButton>
+            <IconButton
+              tone="secondary"
+              label="Fit the whole map"
+              onClick={fit}
+              className="bg-tk-surface"
+            >
+              <MaximizeIcon {...ICON} className="size-4" />
+            </IconButton>
+            <IconButton
+              tone="secondary"
+              label={offersOn ? "Hide the catalogue's offers" : "Show the catalogue's offers"}
+              aria-pressed={!offersOn}
+              onClick={() => setOffersOn((o) => !o)}
+              className="bg-tk-surface"
+            >
+              {offersOn ? (
+                <EyeOffIcon {...ICON} className="size-4" />
+              ) : (
+                <EyeIcon {...ICON} className="size-4" />
+              )}
+            </IconButton>
+          </div>
+
+          <div className="absolute bottom-3 left-3 z-30">
+            <IconButton
+              tone="secondary"
+              label="Tidy the map: put every card back in its place"
+              disabledReason={moved ? undefined : "No card has been moved"}
+              onClick={() => setPos({})}
+              className="bg-tk-surface"
+            >
+              <ZapIcon {...ICON} className="size-4" />
+            </IconButton>
+          </div>
+          <button
+            type="button"
+            aria-label="Add a diagnosis"
+            title="Add a diagnosis"
+            onClick={props.onAdd}
+            className={cx(
+              "bg-tk-act text-tk-on-act rounded-ctl absolute right-3 bottom-3 z-30 flex size-9 items-center justify-center",
+              FOCUS,
+            )}
+          >
+            <PlusIcon {...ICON} className="size-4" />
+          </button>
         </div>
-      ) : null}
+      </div>
 
       <div className="border-tk-line border-t px-4 py-3" aria-live="polite">
         {focus ? (
@@ -552,12 +1110,14 @@ export function DxBoard(props: BoardProps) {
       </div>
 
       <p className="border-tk-line text-cap text-tk-ink-3 m-0 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-2">
-        <Key dashed={false} words="Linked in the record" />
-        <Key dashed words="Risk factor on record (derived), or a catalogue offer not yet added" />
+        <Key tone="link" words="Linked in the record: read along the arrow" />
+        <Key tone="risk" words="Risk factor on record (derived)" />
+        <Key tone="offer" words="A catalogue offer, not yet added" />
         <span className="inline-flex items-center gap-1">
           <IC.isolation {...ICON} className="size-3" />
           Must not miss
         </span>
+        <span className={NUM}>{`${Math.round(zoom * 100)}%`}</span>
       </p>
 
       {relate ? (
@@ -575,19 +1135,401 @@ export function DxBoard(props: BoardProps) {
   );
 }
 
-function Key({ dashed, words }: { dashed: boolean; words: string }) {
+function Key({ tone, words }: { tone: Line["tone"]; words: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <svg aria-hidden width="20" height="6" className="text-tk-ink-4">
+      <svg
+        aria-hidden
+        width="22"
+        height="6"
+        className={tone === "link" ? "text-tk-ink" : "text-tk-ink-4"}
+      >
         <path
-          d="M 0 3 H 20"
+          d="M 1 3 H 21"
           stroke="currentColor"
-          strokeWidth={1.5}
-          strokeDasharray={dashed ? "4 4" : undefined}
+          strokeWidth={tone === "link" ? 1.75 : 1.25}
+          strokeLinecap="round"
+          strokeDasharray={tone === "link" ? "5 4" : tone === "risk" ? "1.5 4" : undefined}
         />
       </svg>
       {words}
     </span>
+  );
+}
+
+/* ─── A diagnosis card ─────────────────────────────────────────────── */
+
+function DxCard({
+  box,
+  drag,
+  className,
+  selected,
+  accent,
+  icon,
+  title,
+  says,
+  then,
+  tags,
+  mnm,
+  evidence,
+  menu,
+  onMenu,
+  onPick,
+  onOpen,
+  plus,
+}: {
+  box: Box;
+  drag: object;
+  className: string;
+  selected: boolean;
+  accent: boolean;
+  icon: ReactNode;
+  title: string;
+  says: string;
+  then: string;
+  tags: string[];
+  mnm: boolean;
+  evidence: { for: number; against: number } | null;
+  menu: MenuItem[];
+  onMenu: (id: string) => void;
+  onPick: () => void;
+  onOpen: () => void;
+  /** The round plus on its edge: relate it to another. Only on the selected card. */
+  plus?: () => void;
+}) {
+  return (
+    <div
+      {...drag}
+      onClick={onPick}
+      onDoubleClick={(e) => {
+        if (!(e.target as HTMLElement).closest('[aria-haspopup],[role="dialog"],[data-nodrag]'))
+          onOpen();
+      }}
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+      className={cx(
+        className,
+        "rounded-card gap-1 py-2 pr-1.5 pl-3",
+        accent ? "bg-tk-accent-tint" : null,
+        selected
+          ? "border-tk-ink z-20 border-dashed"
+          : accent
+            ? "border-tk-accent-line"
+            : "border-tk-line hover:border-tk-line-strong",
+      )}
+    >
+      <div className="flex h-7 items-center gap-2">
+        <span className="text-tk-ink-3 shrink-0">{icon}</span>
+        <button
+          type="button"
+          aria-pressed={selected}
+          title={title}
+          className={cx(
+            "text-ui text-tk-ink rounded-ctl min-w-0 flex-1 cursor-grab truncate text-left font-semibold",
+            FOCUS,
+          )}
+        >
+          {title}
+        </button>
+        <Menu label={`Actions for ${title}`} items={menu} onSelect={onMenu} />
+      </div>
+      <p className="text-cap text-tk-ink-2 m-0 truncate pr-1.5">{says}</p>
+      <p className="text-cap text-tk-ink-3 m-0 truncate pr-1.5">{then}</p>
+      <div className="mt-auto flex items-center gap-1 overflow-hidden pr-1.5">
+        {tags.map((t, n) => (
+          <span
+            key={t}
+            className={cx(
+              "text-cap rounded-ctl shrink-0 px-1.5 font-medium",
+              n === 0 && accent ? "bg-tk-accent text-tk-surface" : "bg-tk-sunk text-tk-ink-2",
+            )}
+          >
+            {t}
+          </span>
+        ))}
+        {mnm ? (
+          <span
+            title="Must not miss"
+            className="text-cap bg-tk-sunk text-tk-ink-2 rounded-ctl inline-flex shrink-0 items-center gap-1 px-1.5 font-medium"
+          >
+            <IC.isolation {...ICON} className="size-3" />
+            <span className="sr-only">Must not miss</span>
+          </span>
+        ) : null}
+        {evidence ? (
+          <span className={cx("text-cap text-tk-ink-3 ml-auto shrink-0", NUM)}>
+            {`${evidence.for} for · ${evidence.against} against`}
+          </span>
+        ) : null}
+      </div>
+      {plus ? (
+        <button
+          type="button"
+          data-nodrag
+          aria-label={`Relate ${title} to another diagnosis`}
+          title="Relate to…"
+          onClick={(e) => {
+            e.stopPropagation();
+            plus();
+          }}
+          className={cx(
+            "bg-tk-ink text-tk-surface absolute top-[78%] -right-3 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full",
+            FOCUS,
+          )}
+        >
+          <PlusIcon {...ICON} className="size-3.5" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/* ─── The outliner ─────────────────────────────────────────────────── */
+
+function Outliner({
+  x,
+  ctx,
+  focus,
+  offers,
+  onPick,
+  onDetails,
+  onClose,
+}: {
+  x: Derived;
+  ctx: Ctx[];
+  focus: Sel | null;
+  offers: (id: string) => Association[];
+  onPick: (s: Sel) => void;
+  onDetails: (id: string) => void;
+  onClose: () => void;
+}) {
+  const imp = x.imp;
+  const pl = imp.places;
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
+  const [withOffers, setWithOffers] = useState(false);
+  const [mnmOnly, setMnmOnly] = useState(false);
+  const on = (s: Sel) => !!focus && selKey(focus) === selKey(s) && focus.kind === s.kind;
+  const toggle = (id: string) =>
+    setShut((o) => {
+      const next = new Set(o);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const rows = (card: Card, depth: number): ReactNode[] => {
+    const id = card.row.dx.logicalId;
+    const mine = withOffers ? offers(id).filter((a) => !mnmOnly || a.mustNotMiss) : [];
+    const open = !shut.has(id);
+    const shown = !mnmOnly || card.row.mustNotMiss;
+    const deeper = mnmOnly ? depth : depth + 1;
+    const s: Sel = { kind: "dx", id };
+    return [
+      shown ? (
+        <OutRow
+          key={id}
+          depth={depth}
+          icon={
+            card.row.slot === "leading" ? (
+              <StarIcon {...ICON} className="text-tk-accent size-3.5 fill-current" />
+            ) : card.via ? (
+              <CornerDownRightIcon {...ICON} className="size-3.5" />
+            ) : (
+              <IC.note {...ICON} className="size-3.5" />
+            )
+          }
+          title={card.row.dx.display}
+          hint={card.via ? relWord(card.via) : undefined}
+          mnm={card.row.mustNotMiss}
+          selected={on(s)}
+          caret={
+            card.children.length || mine.length
+              ? { open, toggle: () => toggle(id), of: card.row.dx.display }
+              : undefined
+          }
+          onClick={() => onPick(s)}
+          onOpen={() => onDetails(id)}
+        />
+      ) : null,
+      ...(open || !shown
+        ? [
+            ...card.children.flatMap((c) => rows(c, deeper)),
+            ...mine.map((a) => {
+              const g: Sel = { kind: "ghost", parent: id, dxId: a.dxId };
+              return (
+                <OutRow
+                  key={`${id}:${a.dxId}`}
+                  depth={deeper}
+                  faded
+                  icon={<PlusIcon {...ICON} className="size-3.5" />}
+                  title={a.display}
+                  hint="offered"
+                  mnm={a.mustNotMiss}
+                  selected={on(g)}
+                  onClick={() => onPick(g)}
+                />
+              );
+            }),
+          ]
+        : []),
+    ];
+  };
+
+  const leading = pl.leading ? rows(pl.leading, 0).filter(Boolean) : [];
+  const also = pl.coexisting.flatMap((c) => rows(c, 0)).filter(Boolean);
+  const diff = imp.board.differential.filter((r) => !mnmOnly || r.mustNotMiss);
+  const empty = !leading.length && !also.length && !diff.length;
+
+  return (
+    <aside
+      aria-label="Outliner"
+      className="border-tk-line bg-tk-surface flex shrink-0 flex-col max-md:max-h-60 max-md:border-b md:w-64 md:border-r"
+    >
+      <div className="flex items-center justify-between gap-2 px-3 pt-3">
+        <span className="text-ui text-tk-ink font-semibold">Outliner</span>
+        <IconButton size="s" label="Close the outliner" onClick={onClose}>
+          <XIcon {...ICON} className="size-3.5" />
+        </IconButton>
+      </div>
+      <div
+        role="group"
+        aria-label="Show in the outliner"
+        className="flex flex-wrap gap-1.5 px-3 pt-2"
+      >
+        <Chip selected={mnmOnly} onClick={() => setMnmOnly((v) => !v)}>
+          Must not miss
+        </Chip>
+        <Chip selected={withOffers} onClick={() => setWithOffers((v) => !v)}>
+          Catalogue offers
+        </Chip>
+      </div>
+      <p className="text-cap text-tk-ink-3 m-0 flex items-center gap-1.5 px-3 pt-2.5">
+        <MousePointer2Icon {...ICON} className="size-3 shrink-0" />
+        Click to select a card, double-click to open it
+      </p>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 py-3">
+        {leading.length ? <OutGroup title="Leading">{leading}</OutGroup> : null}
+        {also.length ? <OutGroup title="Also this visit">{also}</OutGroup> : null}
+        {diff.length ? (
+          <OutGroup title="Differential">
+            {diff.map((r) => {
+              const s: Sel = { kind: "dx", id: r.dx.logicalId };
+              return (
+                <OutRow
+                  key={r.dx.logicalId}
+                  depth={0}
+                  icon={<CircleHelpIcon {...ICON} className="size-3.5" />}
+                  title={r.dx.display}
+                  hint={r.likelihood ?? undefined}
+                  mnm={r.mustNotMiss}
+                  selected={on(s)}
+                  onClick={() => onPick(s)}
+                  onOpen={() => onDetails(r.dx.logicalId)}
+                />
+              );
+            })}
+          </OutGroup>
+        ) : null}
+        {empty ? (
+          <p className="text-ui text-tk-ink-3 m-0 px-1.5">
+            {mnmOnly ? "No must-not-miss diagnosis on the visit." : "Nothing on the visit yet."}
+          </p>
+        ) : null}
+        {mnmOnly ? null : (
+          <OutGroup title="In this patient">
+            {ctx.map((c) => {
+              const s: Sel = { kind: "ctx", id: c.id };
+              return (
+                <OutRow
+                  key={c.key}
+                  depth={0}
+                  icon={c.icon}
+                  title={c.title}
+                  selected={on(s)}
+                  onClick={() => onPick(s)}
+                />
+              );
+            })}
+          </OutGroup>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function OutGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-cap text-tk-ink-3 px-1.5 pb-0.5 font-semibold tracking-wide uppercase">
+        {title}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function OutRow({
+  depth,
+  icon,
+  title,
+  hint,
+  mnm,
+  faded,
+  selected,
+  caret,
+  onClick,
+  onOpen,
+}: {
+  depth: number;
+  icon: ReactNode;
+  title: string;
+  hint?: string;
+  mnm?: boolean;
+  faded?: boolean;
+  selected: boolean;
+  caret?: { open: boolean; toggle: () => void; of: string };
+  onClick: () => void;
+  onOpen?: () => void;
+}) {
+  return (
+    <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
+      {caret ? (
+        <button
+          type="button"
+          aria-expanded={caret.open}
+          aria-label={`${caret.open ? "Collapse" : "Expand"} ${caret.of}`}
+          onClick={caret.toggle}
+          className={cx(
+            "text-tk-ink-3 hover:bg-tk-hover rounded-ctl flex size-5 shrink-0 items-center justify-center",
+            FOCUS,
+          )}
+        >
+          {caret.open ? (
+            <ChevronDownIcon {...ICON} className="size-3" />
+          ) : (
+            <ChevronRightIcon {...ICON} className="size-3" />
+          )}
+        </button>
+      ) : (
+        <span aria-hidden className="size-5 shrink-0" />
+      )}
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onClick}
+        onDoubleClick={onOpen}
+        className={cx(
+          "rounded-ctl text-ui hover:bg-tk-hover flex min-h-8 min-w-0 flex-1 items-center gap-2 px-1.5 text-left",
+          "aria-pressed:bg-tk-accent-tint",
+          faded ? "text-tk-ink-3" : "text-tk-ink",
+          FOCUS,
+        )}
+      >
+        <span className="text-tk-ink-3 shrink-0">{icon}</span>
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {mnm ? <IC.isolation {...ICON} className="text-tk-ink-3 size-3 shrink-0" /> : null}
+        {hint ? <span className="text-cap text-tk-ink-3 shrink-0">{hint}</span> : null}
+      </button>
+    </div>
   );
 }
 
@@ -602,6 +1544,38 @@ function Inspector({
 }: BoardProps & { sel: Sel; onRelate: (id: string) => void }) {
   const imp = x.imp;
   const findingText = (ref: string) => imp.findings.get(ref)?.text ?? null;
+
+  if (sel.kind === "link") {
+    const e = imp.edges.find((z) => z.id === sel.id);
+    if (!e) return null;
+    const child = imp.nameOf(e.conditionId);
+    const parent = imp.nameOf(e.relatedConditionId);
+    const listed =
+      !!d.rel.find((l) => l.id === e.id)?.ref ||
+      !!imp.catalogued(e.conditionId, e.relatedConditionId);
+    return (
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <div className="flex min-w-56 flex-1 flex-col gap-1.5">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-ui text-tk-ink font-semibold">Why these are connected</span>
+            <Tag>{listed ? "Listed in the signed catalogue" : "Your own link"}</Tag>
+          </span>
+          <p className="text-ui text-tk-ink-2 m-0">
+            {`You linked them: “${child}, ${relWord(e)} ${parent.toLowerCase()}”. It is written that way in the note and kept in the record.`}
+            {listed ? "" : " This pair is not in the signed catalogue."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="s" onClick={() => on.onUnlink(e.id)}>
+            Unlink
+          </Button>
+          <Button size="s" tone="ghost" onClick={() => on.onDetails(e.conditionId)}>
+            Details
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (sel.kind === "ctx") {
     const bears = [...imp.risk]
@@ -749,7 +1723,7 @@ function Inspector({
           </p>
           <p className="text-cap text-tk-ink-3 m-0">
             {n
-              ? `The signed catalogue lists ${n} ${n === 1 ? "diagnosis" : "diagnoses"} that can be linked under it: the dashed cards.`
+              ? `The signed catalogue lists ${n} ${n === 1 ? "diagnosis" : "diagnoses"} that can be linked under it: the faded cards.`
               : "The signed catalogue lists nothing more to link under it."}
           </p>
         </div>

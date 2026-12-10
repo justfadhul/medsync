@@ -3060,6 +3060,8 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
               return { ...i, meta: { ...i.meta, [id]: next } };
             })
           }
+          onAdd={() => setBrowse(true)}
+          onList={() => setMode("list")}
         />
       ) : (
         <>
