@@ -67,7 +67,6 @@ import { stageNote } from "@/lib/clerking/impression/stages";
 /* ─── Geometry ─────────────────────────────────────────────────────── */
 
 const W = 232; // a diagnosis card
-const H_DX = 104;
 const H_GHOST = 36;
 const W_CTX = 184;
 const CTX_ROW = 4; // context cards to a row, along the top
@@ -76,6 +75,8 @@ const H_CTX = 48;
 const GAP_X = 132; // room for the relation's words on the connector
 const GAP_Y = 16;
 const GHOSTS = 5;
+const LOOSE_SAYS = "Still being weighed";
+const LOOSE_THEN = "Not linked until you keep it";
 const PAD_X = 24;
 const PAD_TOP = 72; // clears the toolbar that floats over the canvas
 const PAD_END = 96; // clears the zoom rail and the add button
@@ -101,6 +102,9 @@ interface TNode extends Box {
   kind: "dx" | "ghost" | "more";
   /** The connector's words to its parent: "complication of", "with". */
   rel: string | null;
+  /** A diagnosis card's two lines: where it stands, then its severity or what can be linked. */
+  says?: string;
+  then?: string;
   card?: Card;
   assoc?: Association;
   parent?: string;
@@ -196,6 +200,12 @@ function route(a: Box, b: Box, sideways = false) {
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* A card is as tall as its words: nothing clinical is cut short (a name wraps, it is never clipped). */
+const linesOf = (s: string, perLine: number) => Math.max(1, Math.ceil(s.length / perLine));
+const cardH = (title: string, says: string, then: string) =>
+  16 + Math.max(28, linesOf(title, 19) * 20) + (linesOf(says, 36) + linesOf(then, 36)) * 16 + 32;
+const ghostH = (title: string) => H_GHOST + (linesOf(title, 25) - 1) * 18;
 
 const HOW: { id: DueLabel | "with"; label: string }[] = [
   { id: "complication", label: "Complication of" },
@@ -294,7 +304,7 @@ export function DxBoard(props: BoardProps) {
           key: `ghost:${id}:${a.dxId}`,
           kind: "ghost",
           w: W,
-          h: H_GHOST,
+          h: ghostH(a.display),
           rel: relWord({ type: a.relationType, label: a.label }),
           assoc: a,
           parent: id,
@@ -316,12 +326,32 @@ export function DxBoard(props: BoardProps) {
           y: 0,
         });
     }
+    const stage = imp.stages.get(id);
+    const grade = d.imp.meta[id]?.severity;
+    const more = offers(id).length;
+    const says =
+      card.via && card.parentId
+        ? `${cap(relWord(card.via))} ${imp.nameOf(card.parentId).toLowerCase()}`
+        : card.row.slot === "leading"
+          ? "Primary for this visit"
+          : "Co-existing at this visit";
+    const then = grade
+      ? `${cap(grade)} (your grading)`
+      : stage
+        ? "insufficient" in stage
+          ? "Severity not yet known"
+          : cap(stage.words)
+        : more
+          ? `${more} in the catalogue to link under it`
+          : "Nothing more in the catalogue to link";
     return {
       key: id,
       kind: "dx",
       w: W,
-      h: H_DX,
+      h: cardH(card.row.dx.display, says, then),
       rel: card.via ? relWord(card.via) : null,
+      says,
+      then,
       card,
       children: kids,
       x: 0,
@@ -331,7 +361,7 @@ export function DxBoard(props: BoardProps) {
 
   /* The patient's context: who they are, what they are known to have, what they are exposed to. */
   const p = imp.patient;
-  const ctx: Ctx[] = [
+  const ctxList = [
     {
       id: "patient",
       title: [
@@ -356,16 +386,18 @@ export function DxBoard(props: BoardProps) {
       sub: "From the social history",
       icon: <IC.vitals {...ICON} className="size-3.5" />,
     })),
-  ].map((c, n) => {
+  ];
+  const ctxH = Math.max(...ctxList.map((c) => H_CTX + (linesOf(c.title, 18) - 1) * 18));
+  const ctx: Ctx[] = ctxList.map((c, n) => {
     const key = `ctx:${c.id}`;
     const at = pos[key];
     return {
       ...c,
       key,
       x: at?.x ?? PAD_X + (n % CTX_ROW) * (W_CTX + GAP_Y),
-      y: at?.y ?? PAD_TOP + Math.floor(n / CTX_ROW) * (H_CTX + GAP_Y),
+      y: at?.y ?? PAD_TOP + Math.floor(n / CTX_ROW) * (ctxH + GAP_Y),
       w: W_CTX,
-      h: H_CTX,
+      h: ctxH,
     };
   });
 
@@ -373,7 +405,7 @@ export function DxBoard(props: BoardProps) {
   const x0 = PAD_X;
   const trees = roots.map(build);
   // The context runs along the top; the tree starts under it, with room for a risk-factor line.
-  const top0 = PAD_TOP + Math.ceil(ctx.length / CTX_ROW) * (H_CTX + GAP_Y) + 40;
+  const top0 = PAD_TOP + Math.ceil(ctx.length / CTX_ROW) * (ctxH + GAP_Y) + 40;
   let top = top0;
   for (const t of trees) top += place(t, 0, top, x0) + GAP_Y * 2;
   const autoBottom = trees.length ? top - GAP_Y * 2 : top0 - 48;
@@ -391,7 +423,7 @@ export function DxBoard(props: BoardProps) {
       x: moved?.x ?? x0 + n * (W + 24),
       y: moved?.y ?? autoBottom + 48,
       w: W,
-      h: H_DX,
+      h: cardH(row.dx.display, LOOSE_SAYS, LOOSE_THEN),
     };
   });
 
@@ -787,10 +819,10 @@ export function DxBoard(props: BoardProps) {
                       >
                         <span className="text-tk-ink-3 shrink-0">{c.icon}</span>
                         <span className="flex min-w-0 flex-col">
-                          <span className="text-ui text-tk-ink truncate font-medium">
+                          <span className="text-ui text-tk-ink leading-[18px] font-medium">
                             {c.title}
                           </span>
-                          <span className="text-cap text-tk-ink-3 truncate">{c.sub}</span>
+                          <span className="text-cap text-tk-ink-3">{c.sub}</span>
                         </span>
                       </button>
                     </div>
@@ -827,7 +859,7 @@ export function DxBoard(props: BoardProps) {
                         onClick={() => setPicked(s)}
                         style={{ left: n.x, top: n.y, width: n.w, height: n.h }}
                         className={cx(
-                          "text-ui rounded-card absolute flex items-center gap-1.5 border px-2.5 text-left",
+                          "text-ui rounded-card absolute flex items-center gap-1.5 border px-2.5 text-left leading-[18px]",
                           "transition-[border-color,background-color,color] duration-150",
                           EASE,
                           FOCUS,
@@ -837,7 +869,7 @@ export function DxBoard(props: BoardProps) {
                         )}
                       >
                         <PlusIcon {...ICON} className="size-3.5 shrink-0" />
-                        <span className="min-w-0 flex-1 truncate">{a.display}</span>
+                        <span className="min-w-0 flex-1">{a.display}</span>
                         {a.mustNotMiss ? (
                           <IC.isolation {...ICON} className="size-3 shrink-0" />
                         ) : null}
@@ -848,11 +880,8 @@ export function DxBoard(props: BoardProps) {
                   const row = card.row;
                   const id = n.key;
                   const lead = row.slot === "leading";
-                  const stage = imp.stages.get(id);
-                  const grade = d.imp.meta[id]?.severity;
                   const s: Sel = { kind: "dx", id };
                   const on = isSel(s);
-                  const more = offers(id).length;
                   return (
                     <DxCard
                       key={id}
@@ -871,24 +900,8 @@ export function DxBoard(props: BoardProps) {
                         )
                       }
                       title={row.dx.display}
-                      says={
-                        card.via && card.parentId
-                          ? `${cap(relWord(card.via))} ${imp.nameOf(card.parentId).toLowerCase()}`
-                          : lead
-                            ? "Primary for this visit"
-                            : "Co-existing at this visit"
-                      }
-                      then={
-                        grade
-                          ? `${cap(grade)} (your grading)`
-                          : stage
-                            ? "insufficient" in stage
-                              ? "Severity not yet known"
-                              : cap(stage.words)
-                            : more
-                              ? `${more} in the catalogue to link under it`
-                              : "Nothing more in the catalogue to link"
-                      }
+                      says={n.says!}
+                      then={n.then!}
                       tags={[
                         lead ? "Leading" : card.via ? "Linked" : "Co-existing",
                         ...(row.likelihood ? [cap(row.likelihood)] : []),
@@ -917,8 +930,8 @@ export function DxBoard(props: BoardProps) {
                       accent={false}
                       icon={<CircleHelpIcon {...ICON} className="size-3.5" />}
                       title={b.row.dx.display}
-                      says="Still being weighed"
-                      then="Not linked until you keep it"
+                      says={LOOSE_SAYS}
+                      then={LOOSE_THEN}
                       tags={["Differential", ...(b.row.likelihood ? [cap(b.row.likelihood)] : [])]}
                       mnm={b.row.mustNotMiss}
                       evidence={imp.col(id) ? counts(imp.col(id)!) : null}
@@ -1217,14 +1230,13 @@ function DxCard({
             : "border-tk-line hover:border-tk-line-strong",
       )}
     >
-      <div className="flex h-7 items-center gap-2">
-        <span className="text-tk-ink-3 shrink-0">{icon}</span>
+      <div className="flex min-h-7 items-start gap-2">
+        <span className="text-tk-ink-3 mt-[7px] shrink-0">{icon}</span>
         <button
           type="button"
           aria-pressed={selected}
-          title={title}
           className={cx(
-            "text-ui text-tk-ink rounded-ctl min-w-0 flex-1 cursor-grab truncate text-left font-semibold",
+            "text-ui text-tk-ink rounded-ctl min-w-0 flex-1 cursor-grab py-1 text-left leading-5 font-semibold",
             FOCUS,
           )}
         >
@@ -1232,8 +1244,8 @@ function DxCard({
         </button>
         <Menu label={`Actions for ${title}`} items={menu} onSelect={onMenu} />
       </div>
-      <p className="text-cap text-tk-ink-2 m-0 truncate pr-1.5">{says}</p>
-      <p className="text-cap text-tk-ink-3 m-0 truncate pr-1.5">{then}</p>
+      <p className="text-cap text-tk-ink-2 m-0 pr-1.5 leading-4">{says}</p>
+      <p className="text-cap text-tk-ink-3 m-0 pr-1.5 leading-4">{then}</p>
       <div className="mt-auto flex items-center gap-1 overflow-hidden pr-1.5">
         {tags.map((t, n) => (
           <span
@@ -1525,9 +1537,11 @@ function OutRow({
         )}
       >
         <span className="text-tk-ink-3 shrink-0">{icon}</span>
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="flex min-w-0 flex-1 flex-col py-1 leading-[18px]">
+          {title}
+          {hint ? <span className="text-cap text-tk-ink-3">{hint}</span> : null}
+        </span>
         {mnm ? <IC.isolation {...ICON} className="text-tk-ink-3 size-3 shrink-0" /> : null}
-        {hint ? <span className="text-cap text-tk-ink-3 shrink-0">{hint}</span> : null}
       </button>
     </div>
   );

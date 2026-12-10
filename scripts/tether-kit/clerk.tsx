@@ -37,6 +37,7 @@ import {
   ListIcon,
   LockIcon,
   MessageSquareTextIcon,
+  MinusIcon,
   PlusIcon,
   Rows3Icon,
   SearchIcon,
@@ -140,6 +141,8 @@ import {
   pendingSuggestions,
   withMark,
 } from "@/lib/clerking/impression/evidence";
+import { relWord } from "@/lib/clerking/impression/relations";
+import { stageNote } from "@/lib/clerking/impression/stages";
 import { SUGGESTION_CHIPS } from "@/lib/clerking/impression/suggest";
 import { OCCUPATIONS, operationGroups, OPERATIONS } from "@/lib/clerking/pick-lists";
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
@@ -3636,33 +3639,93 @@ function DxDetails({
         : row.mustNotMiss
           ? "Differential · must not miss"
           : "Differential";
-  const chipList = (list: Finding[], what: string) =>
-    list.length && col ? (
-      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-        {list.map((f) => (
-          <li key={f.ref}>
-            <MarkChip
-              f={f}
-              x={x}
-              state={cellState(col, f.ref)}
-              label={`${f.text}: ${what}. Select to change.`}
-              onClick={() => onCycle(col, f)}
-            />
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="text-ui text-tk-ink-3 m-0">None.</p>
-    );
+  const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const card = imp.places.cardOf.get(id);
+  const placed =
+    card?.via && card.parentId
+      ? `${sentence(relWord(card.via))} ${imp.nameOf(card.parentId).toLowerCase()}`
+      : role;
+  const stage = imp.stages.get(id);
+  const tally = col ? counts(col) : { for: 0, against: 0 };
   const pending = col ? pendingSuggestions(col) : 0;
-  const group = (title: string, children: ReactNode) => (
-    <section className="flex flex-col gap-2">
-      <h4 className="text-cap text-tk-ink-3 m-0 font-semibold tracking-[0.06em] uppercase">
-        {title}
-      </h4>
+  const tests = p?.tests_to_decide ?? [];
+  const planned = tests.filter((t) => d.tests.includes(t)).length;
+  const facts: { label: string; value: string }[] = [
+    { label: "On this visit as", value: placed },
+    {
+      label: "Evidence marked",
+      value: `${tally.for} for · ${tally.against} against${pending ? ` · ${pending} suggested` : ""}`,
+    },
+    ...(meta.severity
+      ? [{ label: "Severity", value: `${sentence(meta.severity)} (your grading)` }]
+      : stage
+        ? [{ label: "Severity", value: sentence(stageNote(stage)) }]
+        : []),
+    {
+      label: "Still to ask",
+      value: asks.length
+        ? `${asks.length} ${asks.length === 1 ? "question" : "questions"}`
+        : "Nothing",
+    },
+    ...(tests.length ? [{ label: "Tests in plan", value: `${planned} of ${tests.length}` }] : []),
+  ];
+
+  /** A titled part of the dialog: the title, a count beside it, a control at the right. */
+  const part = (title: string, aside: string | null, children: ReactNode, tools?: ReactNode) => (
+    <section className="flex flex-col gap-1">
+      <header className="flex min-h-8 flex-wrap items-center gap-2">
+        <h4 className="text-ui text-tk-ink m-0 font-semibold">{title}</h4>
+        {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
+        {tools ? <span className="ml-auto">{tools}</span> : null}
+      </header>
       {children}
     </section>
   );
+  /** A labelled row inside a part: rows are split by hairlines, never boxed. */
+  const line = (key: string, label: ReactNode, children: ReactNode) => (
+    <div
+      key={key}
+      className="border-tk-line flex flex-col gap-1.5 border-t py-2.5 first:border-t-0 @xl:flex-row @xl:items-start @xl:gap-4"
+    >
+      <span className="text-ui text-tk-ink-2 flex shrink-0 items-center gap-1.5 @xl:min-h-7 @xl:w-28">
+        {label}
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+  const evidence = (
+    key: string,
+    icon: ReactNode,
+    label: string,
+    list: Finding[],
+    what: string,
+    none: string,
+  ) =>
+    line(
+      key,
+      <>
+        <span className="text-tk-ink-3">{icon}</span>
+        {label}
+        <span className={cx("text-cap text-tk-ink-3", NUM)}>{list.length}</span>
+      </>,
+      list.length && col ? (
+        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+          {list.map((f) => (
+            <li key={f.ref}>
+              <MarkChip
+                f={f}
+                x={x}
+                state={cellState(col, f.ref)}
+                label={`${f.text}: ${what}. Select to change.`}
+                onClick={() => onCycle(col, f)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-ui text-tk-ink-3 m-0 flex items-center @xl:min-h-7">{none}</p>
+      ),
+    );
   const pickOne = (
     label: string,
     options: { id: string; label: string }[],
@@ -3696,89 +3759,143 @@ function DxDetails({
       }
     >
       <div className="flex flex-col gap-5">
-        {row.mustNotMiss || row.timeCritical ? (
-          <span className="flex flex-wrap items-center gap-2">
-            {row.mustNotMiss ? <MnmTag unlikely={row.likelihood === "unlikely"} /> : null}
-            {row.timeCritical ? <TimeCritical /> : null}
-          </span>
-        ) : null}
-        <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-2">
+        {/* At a glance: where it stands, before the detail */}
+        <div className="bg-tk-sunk rounded-card flex flex-col gap-3 px-4 py-3">
+          {row.mustNotMiss || row.timeCritical ? (
+            <span className="flex flex-wrap items-center gap-2">
+              {row.mustNotMiss ? <MnmTag unlikely={row.likelihood === "unlikely"} /> : null}
+              {row.timeCritical ? <TimeCritical /> : null}
+            </span>
+          ) : null}
+          <dl className="m-0 grid grid-cols-2 gap-x-8 gap-y-3 @3xl:flex @3xl:flex-wrap">
+            {facts.map((t) => (
+              <div key={t.label} className="flex min-w-0 flex-col gap-0.5">
+                <dt className="text-cap text-tk-ink-3">{t.label}</dt>
+                <dd className={cx("text-ui text-tk-ink m-0 font-medium", NUM)}>{t.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 @3xl:grid-cols-2">
           <div className="flex flex-col gap-5">
-            {group(
+            {part(
               "Evidence",
-              <>
-                <span className="text-cap text-tk-ink-3">Suggested</span>
-                {chipList(marks(["suggested_for", "suggested_against"]), "suggested")}
-                {pending && col ? (
-                  <Button size="s" className="self-start" onClick={() => onAccept(col)}>
-                    {`Accept suggested (${pending})`}
-                  </Button>
-                ) : null}
-                <span className="text-cap text-tk-ink-3">For</span>
-                {chipList(marks(["for"]), "for")}
-                <span className="text-cap text-tk-ink-3">Against</span>
-                {chipList(marks(["against"]), "against")}
-              </>,
+              "Select a finding to change its mark",
+              <div className="flex flex-col">
+                {evidence(
+                  "suggested",
+                  <LightbulbIcon {...ICON} className="size-3.5" />,
+                  "Suggested",
+                  marks(["suggested_for", "suggested_against"]),
+                  "suggested",
+                  "Nothing recorded suggests a mark.",
+                )}
+                {evidence(
+                  "for",
+                  <PlusIcon {...ICON} className="size-3.5" />,
+                  "For",
+                  marks(["for"]),
+                  "for",
+                  "Nothing marked for it yet.",
+                )}
+                {evidence(
+                  "against",
+                  <MinusIcon {...ICON} className="size-3.5" />,
+                  "Against",
+                  marks(["against"]),
+                  "against",
+                  "Nothing marked against it.",
+                )}
+              </div>,
+              pending && col ? (
+                <Button size="s" onClick={() => onAccept(col)}>
+                  {`Accept suggested (${pending})`}
+                </Button>
+              ) : undefined,
             )}
             {asks.length
-              ? group("Not asked yet", <AskList rows={asks} setH={setH} go={go} showFor={false} />)
-              : null}
-          </div>
-          <div className="flex flex-col gap-5">
-            {group(
-              "Onset",
-              pickOne(
-                "Onset",
-                onsets.map((o) => ({ id: o, label: ONSET_WORD[o] })),
-                meta.onset,
-                (o) => setMeta({ onset: o as OnsetId | undefined }),
-              ),
-            )}
-            {p?.severity.kind === "clinician"
-              ? group(
-                  "Severity",
-                  <>
-                    {pickOne(
-                      "Severity",
-                      p.severity.options.map((o) => ({ id: o, label: o })),
-                      meta.severity,
-                      (s) => setMeta({ severity: s }),
-                    )}
-                    <p className="text-cap text-tk-ink-3 m-0">
-                      Your grading. MedSync does not grade automatically without a signed rule.
-                    </p>
-                  </>,
+              ? part(
+                  "Not asked yet",
+                  `${asks.length} that would help decide`,
+                  <AskList rows={asks} setH={setH} go={go} showFor={false} />,
                 )
               : null}
-            {p?.tests_to_decide.length
-              ? group(
+          </div>
+
+          <div className="flex flex-col gap-5">
+            {part(
+              "Qualify it",
+              null,
+              <div className="flex flex-col">
+                {line(
+                  "onset",
+                  "Onset",
+                  pickOne(
+                    "Onset",
+                    onsets.map((o) => ({ id: o, label: ONSET_WORD[o] })),
+                    meta.onset,
+                    (o) => setMeta({ onset: o as OnsetId | undefined }),
+                  ),
+                )}
+                {p?.severity.kind === "clinician"
+                  ? line(
+                      "severity",
+                      "Severity",
+                      <div className="flex flex-col gap-1.5">
+                        {pickOne(
+                          "Severity",
+                          p.severity.options.map((o) => ({ id: o, label: o })),
+                          meta.severity,
+                          (v) => setMeta({ severity: v }),
+                        )}
+                        <p className="text-cap text-tk-ink-3 m-0">
+                          Your grading. MedSync does not grade automatically without a signed rule.
+                        </p>
+                      </div>,
+                    )
+                  : stage
+                    ? line(
+                        "stage",
+                        "Severity",
+                        <p className="text-ui text-tk-ink m-0 flex items-center @xl:min-h-7">
+                          {sentence(stageNote(stage))}
+                        </p>,
+                      )
+                    : null}
+              </div>,
+            )}
+            {tests.length
+              ? part(
                   "Tests that would help decide",
-                  <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                    {p.tests_to_decide.map((t) => {
-                      const planned = d.tests.includes(t);
-                      return (
-                        <li key={t} className="flex min-h-8 items-center justify-between gap-3">
-                          <span className="text-ui text-tk-ink">{imp.testName(t)}</span>
-                          {planned ? (
-                            <span className="text-cap text-tk-accent inline-flex items-center gap-1 font-semibold">
-                              <CheckIcon {...ICON} className="size-3" />
-                              In plan
-                            </span>
-                          ) : TEST_NAME[t] ? (
-                            <Button
-                              size="s"
-                              onClick={() => set((o) => ({ ...o, tests: [...o.tests, t] }))}
-                            >
-                              Add to plan
-                            </Button>
-                          ) : (
-                            <span className="text-cap text-tk-ink-3">
-                              Not on this hospital’s test menu
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
+                  `${planned} of ${tests.length} in the plan`,
+                  <ul className="m-0 flex list-none flex-col p-0">
+                    {tests.map((t) => (
+                      <li
+                        key={t}
+                        className="border-tk-line flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t py-1.5 first:border-t-0"
+                      >
+                        <span className="text-ui text-tk-ink">{imp.testName(t)}</span>
+                        {d.tests.includes(t) ? (
+                          <span className="text-cap text-tk-accent inline-flex items-center gap-1 font-semibold">
+                            <CheckIcon {...ICON} className="size-3" />
+                            In plan
+                          </span>
+                        ) : TEST_NAME[t] ? (
+                          <Button
+                            size="s"
+                            icon={<PlusIcon {...ICON} className="size-3.5" />}
+                            onClick={() => set((o) => ({ ...o, tests: [...o.tests, t] }))}
+                          >
+                            Add to plan
+                          </Button>
+                        ) : (
+                          <span className="text-cap text-tk-ink-3">
+                            Not on this hospital’s test menu
+                          </span>
+                        )}
+                      </li>
+                    ))}
                   </ul>,
                 )
               : null}
@@ -3786,9 +3903,9 @@ function DxDetails({
               <ReasonField row={row} onReason={onReason} />
             ) : null}
             <Field label="Your reasoning">
-              {(f) => (
+              {(fl) => (
                 <Textarea
-                  {...f}
+                  {...fl}
                   rows={3}
                   value={meta.reasoning ?? ""}
                   onChange={(e) => setMeta({ reasoning: e.target.value || undefined })}

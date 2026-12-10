@@ -354,7 +354,12 @@ function impressionOf(d: Draft, x: Parameters<typeof columns>[0]["x"]) {
   const findings = new Map<string, Finding>(recordedFindings(x).map((f) => [f.ref, f]));
   const notExplained = unexplained(ev);
   const allAsks = asks({ x, dx: DX, board, viewer: CLINICAL_VIEWER });
-  const testName = (id: string) => TEST_NAME[id] ?? id.replace(/^test\./, "").replace(/_/g, " ");
+  /* A test the hospital's menu does not name: its catalogue id in words, short ids as initials. */
+  const testName = (id: string) => {
+    if (TEST_NAME[id]) return TEST_NAME[id];
+    const words = id.replace(/^test\./, "").replace(/_/g, " ");
+    return words.length <= 4 ? words.toUpperCase() : words.charAt(0).toUpperCase() + words.slice(1);
+  };
   const onIds = new Set(d.dx.map((e) => e.id));
 
   /* The board's relations (dx-relations, ADR 0220), read by the real engines. */
