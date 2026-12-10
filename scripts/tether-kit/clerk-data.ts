@@ -11,14 +11,18 @@ import type {
   ExamDraft,
   VitalsDraft as ExamVitalsDraft,
 } from "@/lib/clerking/exam/payload";
+import type { Association } from "@/lib/clerking/impression/associations";
 import type { ImpressionDraft, RecordedDx } from "@/lib/clerking/impression/board";
 import type { Finding, FindingRef } from "@/lib/clerking/impression/facts";
+import type { Edge, Known } from "@/lib/clerking/impression/relations";
+import type { DueLabel } from "@/lib/clerking/impression/relations-catalogue";
 import type { Linked } from "@/lib/clerking/linkage";
 import type { SummaryDraft } from "@/lib/clerking/summary/review";
 import type { AdultVitals } from "@/lib/triage/types";
 
 import CAGE from "@/data/clerking/cage.v1.json";
 import DX_RAW from "@/data/clerking/clerking-diagnosis-catalogue.v1.json";
+import DX_RAW_RISKS from "@/data/clerking/dx-risk-factors.v1.json";
 import DX_SIGN from "@/data/clerking/dx-signoff.v1.json";
 import PACK_TERMS from "@/data/emr/clinical-fact-concepts.v1.5.json";
 import V12_TERMS from "@/data/emr/diagnosis-terms.v1.2.json";
@@ -26,8 +30,10 @@ import BASE_TERMS from "@/data/emr/diagnosis-terms.v1.json";
 import TEST_MENU from "@/data/emr/test-catalogue.v1.json";
 import ADD_TERMS from "@/docs/emr/clerking-v2/summary-impression/diagnosis-terms.v1.1-addendum.json";
 import { emptyHistory } from "@/lib/clerking/answers";
+import { isRestricted } from "@/lib/clerking/catalogue";
 import { compose } from "@/lib/clerking/compose";
 import { composeExam } from "@/lib/clerking/exam/compose";
+import { pregnancyState } from "@/lib/clerking/exam/context";
 import { evaluateExamFlags } from "@/lib/clerking/exam/flags";
 import { EXAM_CATALOGUE, EXAM_SIGNOFF } from "@/lib/clerking/exam/load";
 import { emptyExam } from "@/lib/clerking/exam/payload";
@@ -36,12 +42,19 @@ import { suggestions as examSuggestions } from "@/lib/clerking/exam/suggest";
 import { parseVitalsDraft } from "@/lib/clerking/exam/vitals";
 import { evaluateFlags, toBadges } from "@/lib/clerking/flags";
 import { asks } from "@/lib/clerking/impression/ask";
+import { associationsLive, associationsOf } from "@/lib/clerking/impression/associations";
 import { basisLine } from "@/lib/clerking/impression/basis";
-import { buildBoard, EMPTY_IMPRESSION, signBlocks } from "@/lib/clerking/impression/board";
+import { buildBoard, EMPTY_IMPRESSION, onBoard, signBlocks } from "@/lib/clerking/impression/board";
 import { dxLive, parseDxCatalogue } from "@/lib/clerking/impression/catalogue";
 import { composeImpression } from "@/lib/clerking/impression/compose";
 import { columns, matrix, unexplained } from "@/lib/clerking/impression/evidence";
 import { atomRef, CLINICAL_VIEWER, recordedFindings } from "@/lib/clerking/impression/facts";
+import { riskLinesOf } from "@/lib/clerking/impression/refine";
+import { places, refusal } from "@/lib/clerking/impression/relations";
+import { cataloguedRelation } from "@/lib/clerking/impression/relations-catalogue";
+import { exposuresFrom } from "@/lib/clerking/impression/risk-line";
+import { stageInputsFrom } from "@/lib/clerking/impression/stage-inputs";
+import { stagesOf } from "@/lib/clerking/impression/stages";
 import { suggestions } from "@/lib/clerking/impression/suggest";
 import { linkedAnswers } from "@/lib/clerking/linkage";
 import { CLERKING_CATALOGUE, CLERKING_SIGNOFF } from "@/lib/clerking/load";
@@ -108,6 +121,16 @@ export interface DxEntry {
   /** Final rather than working (confirmed rather than provisional); never for a differential. */
   final?: boolean;
 }
+/** One relation as the real desk records it: `child` due_to `parent` with its label, or the two
+ *  associated. `ref` names the signed catalogue entry it came from, when it came from one. */
+export interface DxLink {
+  id: string;
+  child: string;
+  parent: string;
+  type: "due_to" | "associated_with";
+  label: DueLabel | null;
+  ref: string | null;
+}
 export interface Draft {
   header: { historian?: string };
   history: History;
@@ -122,6 +145,9 @@ export interface Draft {
   dx: DxEntry[];
   /** Step 09's draft as the real desk keeps it: order, likelihood, reasons, evidence, meta. */
   imp: ImpressionDraft;
+  /** Links between diagnoses (the record's condition relations): the child is due to, or goes
+   *  with, the parent. A parent may be a known condition (`known:<id>`). */
+  rel: DxLink[];
   tests: string[];
   /** Tests ordered from the plan: a sample, sent nowhere. */
   orders: Record<string, { why: string; urgent: boolean; at: string }>;
@@ -168,6 +194,7 @@ export function sampleDraft(): Draft {
     sum: { mode: "composed" },
     dx: [],
     imp: { ...EMPTY_IMPRESSION, catalogueVersion: DX.version },
+    rel: [],
     tests: [],
     orders: {},
     planText: "",
@@ -278,6 +305,36 @@ function recordedOf(d: Draft): RecordedDx[] {
   }));
 }
 
+const EXPOSURES = (
+  DX_RAW_RISKS as unknown as { exposures_from_social_history: { id: string; display: string }[] }
+).exposures_from_social_history;
+
+/**
+ * The conditions answered yes in the past history, as the board's background (the real desk reads
+ * the problem list). One carries a catalogue id only when the catalogue has a diagnosis of exactly
+ * that id (hypertension is dx.hypertension); restricted ones stay off the board.
+ */
+function knownOf(d: Draft): Known[] {
+  const conds = CAT.data.past_history.conditions as {
+    id: string;
+    label: string;
+    sensitivity?: string;
+  }[];
+  return conds
+    .filter(
+      (c) => d.history.past.conditions[c.id]?.answer === "yes" && !isRestricted(c.sensitivity),
+    )
+    .map((c) => ({
+      id: `known:${c.id}`,
+      logicalId: `known:${c.id}`,
+      termId: DX_NAME[`dx.${c.id}`] ? `dx.${c.id}` : null,
+      display: c.label,
+      code: null,
+      restricted: false,
+      since: "",
+    }));
+}
+
 /**
  * Step 09 as the real desk derives it (components/clerking/impression/model.ts): the board, the
  * evidence columns, what is not yet explained, the suggestions, the questions, the basis lines,
@@ -299,6 +356,54 @@ function impressionOf(d: Draft, x: Parameters<typeof columns>[0]["x"]) {
   const allAsks = asks({ x, dx: DX, board, viewer: CLINICAL_VIEWER });
   const testName = (id: string) => TEST_NAME[id] ?? id.replace(/^test\./, "").replace(/_/g, " ");
   const onIds = new Set(d.dx.map((e) => e.id));
+
+  /* The board's relations (dx-relations, ADR 0220), read by the real engines. */
+  const known = knownOf(d);
+  const linkable = new Set([
+    ...onBoard({ ...board, differential: [] }).map((r) => r.dx.logicalId),
+    ...known.map((k) => k.logicalId),
+  ]);
+  const edges: Edge[] = d.rel
+    .filter((l) => linkable.has(l.child) && linkable.has(l.parent))
+    .map((l, n) => ({
+      id: l.id,
+      logicalId: l.id,
+      conditionId: l.child,
+      relatedConditionId: l.parent,
+      relationType: l.type,
+      label: l.label,
+      position: n + 1,
+      qualifiers: [],
+      restricted: false,
+      origin: l.ref ?? undefined,
+    }));
+  const pl = places(board, edges, known);
+  const knownDx = (k: Known) => k.termId;
+  const cards = [...pl.cardOf.values()];
+  const stages = stagesOf(
+    cards.map((c) => c.row),
+    stageInputsFrom(x),
+  );
+  const exposures = exposuresFrom(x.history.answers.social);
+  const risk = riskLinesOf({
+    pl,
+    edges,
+    known,
+    knownDx,
+    exposures,
+    classOf: (id) => DX.profile(id)?.restricted_class ?? null,
+    canSee: () => true,
+  });
+  const names = Object.fromEntries(
+    Object.entries(DX_NAME).map(([id, display]) => [id, { display }]),
+  );
+  const nameOf = (id: string) =>
+    pl.cardOf.get(id)?.row.dx.display ?? known.find((k) => k.logicalId === id)?.display ?? id;
+  const drop = { places: pl, board, edges, known, knownDx };
+  // In the note, only the known conditions a relation names: the rest are in the past history.
+  const namedKnown = known.filter((k) =>
+    edges.some((e) => e.conditionId === k.logicalId || e.relatedConditionId === k.logicalId),
+  );
   return {
     board,
     cols,
@@ -322,12 +427,43 @@ function impressionOf(d: Draft, x: Parameters<typeof columns>[0]["x"]) {
       }),
     testName,
     blocks: signBlocks(board),
+    /* The diagnosis board */
+    patient: { ...x.patient, pregnancy: pregnancyState(x) },
+    known,
+    edges,
+    places: pl,
+    stages,
+    risk,
+    exposures: EXPOSURES.filter((e) => exposures.has(e.id)),
+    nameOf,
+    /** What the signed catalogues link under a diagnosis: complications, effects, what goes with it. */
+    assoc: (id: string): Association[] => {
+      const row = pl.cardOf.get(id)?.row;
+      if (!row || !associationsLive()) return [];
+      return associationsOf(
+        { dxId: row.dx.dxId, logicalId: id },
+        { x, dx: { cat: DX, names }, live: LIVE, viewer: CLINICAL_VIEWER, board, relations: edges },
+      ).filter((a) => DX_NAME[a.dxId]);
+    },
+    /** Why `child` cannot be linked under `parent`, in the engine's words; null when it can. */
+    refusal: (child: string, parent: string) => refusal(drop, child, parent, nameOf),
+    /** The relation a signed catalogue lists for the pair, if any (the default in "Relate to"). */
+    catalogued: (child: string, parent: string) => {
+      const c = pl.cardOf.get(child)?.row.dx.dxId;
+      const p =
+        pl.cardOf.get(parent)?.row.dx.dxId ?? known.find((k) => k.logicalId === parent)?.termId;
+      return c && p ? cataloguedRelation(c, p) : null;
+    },
     text: composeImpression({
       board,
       draft: d.imp,
       findings,
       unexplained: notExplained,
       audience: "clinical",
+      relations: edges,
+      background: namedKnown,
+      stages,
+      risk,
     }),
   };
 }

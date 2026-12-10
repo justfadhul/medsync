@@ -4,10 +4,11 @@
  * and score comes from the signed engines (`clerk-data.ts`); the patient is the synthetic Patient Three-3.
  * Nothing is saved. No dose is shown or suggested.
  */
-import type { Derived, Draft } from "./clerk-data";
+import type { Derived, Draft, DxLink } from "./clerk-data";
 import type { Complaint, History, PropValue, SymptomEntry, YesNo } from "@/lib/clerking/answers";
 import type { Property, Symptom } from "@/lib/clerking/catalogue";
 import type { AskRow } from "@/lib/clerking/impression/ask";
+import type { Association } from "@/lib/clerking/impression/associations";
 import type { BoardRow, DxMeta, Likelihood } from "@/lib/clerking/impression/board";
 import type { OnsetId } from "@/lib/clerking/impression/catalogue";
 import type { CellState, Column as EvColumn } from "@/lib/clerking/impression/evidence";
@@ -144,6 +145,7 @@ import { OCCUPATIONS, operationGroups, OPERATIONS } from "@/lib/clerking/pick-li
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { SECTIONS, systemStatuses } from "@/lib/clerking/status";
 import { hashString, markReviewed } from "@/lib/clerking/summary/review";
+import { DxBoard } from "./clerk-board";
 import {
   ALLERGIES,
   blankDraft,
@@ -2889,6 +2891,7 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
   const imp = x.imp;
   const b = imp.board;
   const lead = b.leading;
+  const [mode, setMode] = useState<"list" | "board">("list");
   const [view, setView] = useState<"list" | "matrix">("list");
   const wide = useWide();
   const matrixOn = wide && view === "matrix";
@@ -2916,6 +2919,8 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
       const old = o.dx.find((e) => e.slot === "leading")?.id ?? null;
       return {
         ...o,
+        // The old leading becomes a differential, and a differential carries no links.
+        rel: o.rel.filter((l) => l.child !== old && l.parent !== old),
         dx: o.dx.map((e) =>
           e.id === row.dx.logicalId
             ? { id: e.id, slot: "leading" as const }
@@ -2929,6 +2934,7 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
   const toDifferential = (row: BoardRow) =>
     set((o) => ({
       ...o,
+      rel: o.rel.filter((l) => l.child !== row.dx.logicalId && l.parent !== row.dx.logicalId),
       dx: o.dx.map((e) =>
         e.id === row.dx.logicalId ? { id: e.id, slot: "differential" as const } : e,
       ),
@@ -2936,6 +2942,7 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
   const remove = (row: BoardRow) =>
     set((o) => ({
       ...o,
+      rel: o.rel.filter((l) => l.child !== row.dx.logicalId && l.parent !== row.dx.logicalId),
       dx: o.dx.filter((e) => e.id !== row.dx.logicalId),
       imp: withoutDx(o.imp, row.dx.logicalId),
     }));
@@ -2943,6 +2950,27 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
     set((o) => ({
       ...o,
       dx: o.dx.map((e) => (e.id === row.dx.logicalId ? { ...e, final } : e)),
+    }));
+  const rowOf = (id: string) =>
+    [lead, ...b.differential, ...b.also].find((r) => r?.dx.logicalId === id) ?? null;
+  const link = (l: Omit<DxLink, "id">) =>
+    set((o) => ({ ...o, rel: [...o.rel, { ...l, id: `${l.child}>${l.parent}` }] }));
+  /** "Add a linked diagnosis": on the visit (if not already) and linked, in one step. */
+  const addLinked = (parent: string, a: Association) =>
+    set((o) => ({
+      ...o,
+      dx: o.dx.some((e) => e.id === a.dxId) ? o.dx : [...o.dx, { id: a.dxId, slot: "also" }],
+      rel: [
+        ...o.rel,
+        {
+          id: `${a.dxId}>${parent}`,
+          child: a.dxId,
+          parent,
+          type: a.relationType,
+          label: a.label,
+          ref: a.ref,
+        },
+      ],
     }));
   const onReason = (id: string, text: string) =>
     setImp((i) => ({ ...i, reasons: { ...i.reasons, [id]: text } }));
@@ -2986,291 +3014,353 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
 
   return (
     <>
-      {/* Leading: primary for this visit */}
-      <section
-        aria-labelledby="imp-leading"
-        className="border-tk-line rounded-card flex flex-col gap-3 border px-4 py-4"
-      >
-        {lead ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span
-                id="imp-leading"
-                className="text-cap text-tk-accent inline-flex items-center gap-1.5 font-semibold tracking-[0.06em] uppercase"
-              >
-                <StarIcon {...ICON} className="size-3.5 fill-current" />
-                Leading · primary for this visit
-              </span>
-              <Segments<"working" | "final">
-                label={`Status of ${lead.dx.display}`}
-                value={d.dx.find((e) => e.id === lead.dx.logicalId)?.final ? "final" : "working"}
-                onChange={(v) => setFinal(lead, v === "final")}
-                options={[
-                  { value: "working", label: "Working" },
-                  { value: "final", label: "Final" },
-                ]}
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="flex flex-wrap items-center gap-2">
-                <h3 className="text-heading-s text-tk-ink m-0">{lead.dx.display}</h3>
-                {lead.mustNotMiss ? <MnmTag unlikely={false} /> : null}
-                {lead.timeCritical ? <TimeCritical /> : null}
-              </span>
-              <span className="text-cap text-tk-ink-3">Not coded</span>
-            </div>
-            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-cap text-tk-ink-3">Supports it</span>
-                {supports.length ? (
-                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                    {supports.map((f) => (
-                      <li key={f.ref}>
-                        <span className="bg-tk-accent-tint text-cap text-tk-ink rounded-ctl inline-flex min-h-7 items-center gap-1 pr-0.5 pl-2">
-                          <span className="font-tk-mono">+</span>
-                          <FindingWords item={f} x={x} />
-                          <button
-                            type="button"
-                            aria-label={`Remove ${f.text} from the support`}
-                            onClick={() =>
-                              setImp((i) => withMark(i, lead.dx.logicalId, f.ref, "blank", stamp()))
-                            }
-                            className={cx(
-                              "hover:bg-tk-surface rounded-ctl inline-flex size-6 items-center justify-center",
-                              FOCUS,
-                            )}
-                          >
-                            <XIcon {...ICON} className="size-3" />
-                          </button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-ui text-tk-ink-3 m-0">
-                    {leadCol && leadCol.suggested.size
-                      ? "Nothing accepted yet. Open the matrix or Details to accept."
-                      : "Nothing accepted yet."}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-col gap-1.5" aria-live="polite">
-                <span className="text-cap text-tk-ink-3">Not yet explained by any diagnosis</span>
-                {imp.unexplained.length ? (
-                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                    {imp.unexplained.map((f) => (
-                      <li key={f.ref}>
-                        <button
-                          type="button"
-                          onClick={() => setImp((i) => explainWithLeading(i, b, f.ref, stamp()))}
-                          aria-label={`${f.text}: link it to ${lead.dx.display}`}
-                          className={cx(
-                            "text-cap text-tk-ink border-tk-line-strong rounded-ctl hover:bg-tk-hover inline-flex min-h-7 items-center gap-1 border border-dashed px-2",
-                            FOCUS,
-                          )}
-                        >
-                          <FindingWords item={f} x={x} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-ui text-tk-ink-3 m-0">
-                    Everything recorded is explained by a diagnosis.
-                  </p>
-                )}
-              </div>
-            </div>
-            <p className={cx("text-cap text-tk-ink-3 m-0", NUM)} aria-live="polite">
-              {[
-                leadMeta.onset ? ONSET_WORD[leadMeta.onset] : null,
-                leadMeta.severity ? `${leadMeta.severity} (your grading)` : null,
-                `${nTests} ${nTests === 1 ? "test" : "tests"} in plan`,
-                missingReasons
-                  ? `${missingReasons} must-not-miss ${missingReasons === 1 ? "needs" : "need"} a reason`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button size="s" onClick={() => toDifferential(lead)}>
-                Move to differential
-              </Button>
-              <Button size="s" tone="ghost" onClick={() => setOpen(lead.dx.logicalId)}>
-                Details
-              </Button>
-              <Button
-                size="s"
-                tone="ghost"
-                title="Added by mistake: remove"
-                onClick={() => remove(lead)}
-              >
-                Remove
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <span id="imp-leading" className="text-ui text-tk-ink font-semibold">
-              No leading diagnosis yet
-            </span>
-            <p className="text-ui text-tk-ink-3 m-0">
-              Add the diagnosis you would treat for now below, or pick it from what the findings
-              suggest.
-            </p>
-          </>
-        )}
-      </section>
-
-      {/* Also this visit: co-existing */}
-      {b.also.length ? (
-        <Block title="Also this visit: co-existing">
-          <ul className="m-0 flex list-none flex-col p-0">
-            {b.also.map((row) => (
-              <li
-                key={row.dx.logicalId}
-                className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
-              >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-ui text-tk-ink font-medium">{row.dx.display}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <Segments<"list" | "board">
+          label="Impression view"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "list", label: "Working list" },
+            { value: "board", label: "Diagnosis board" },
+          ]}
+        />
+        <span className="text-cap text-tk-ink-3">
+          {mode === "board"
+            ? "How the diagnoses relate, in this patient. Select a card to see what links to it."
+            : "Weigh the differential; open the board to link complications and causes."}
+        </span>
+      </div>
+      {mode === "board" ? (
+        <DxBoard
+          d={d}
+          x={x}
+          onDetails={setOpen}
+          onMakeLeading={(id) => {
+            const r = rowOf(id);
+            if (r) makeLeading(r);
+          }}
+          onCoexist={(id) =>
+            set((o) => ({
+              ...o,
+              dx: o.dx.map((e) => (e.id === id ? { id, slot: "also" as const } : e)),
+            }))
+          }
+          onRemove={(id) => {
+            const r = rowOf(id);
+            if (r) remove(r);
+          }}
+          onAddLinked={addLinked}
+          onLink={link}
+          onUnlink={(id) => set((o) => ({ ...o, rel: o.rel.filter((l) => l.id !== id) }))}
+          onRiskLine={(id, on) =>
+            setImp((i) => {
+              const next = { ...(i.meta[id] ?? {}) };
+              if (on) next.risk = true;
+              else delete next.risk;
+              return { ...i, meta: { ...i.meta, [id]: next } };
+            })
+          }
+        />
+      ) : (
+        <>
+          {/* Leading: primary for this visit */}
+          <section
+            aria-labelledby="imp-leading"
+            className="border-tk-line rounded-card flex flex-col gap-3 border px-4 py-4"
+          >
+            {lead ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span
+                    id="imp-leading"
+                    className="text-cap text-tk-accent inline-flex items-center gap-1.5 font-semibold tracking-[0.06em] uppercase"
+                  >
+                    <StarIcon {...ICON} className="size-3.5 fill-current" />
+                    Leading · primary for this visit
+                  </span>
+                  <Segments<"working" | "final">
+                    label={`Status of ${lead.dx.display}`}
+                    value={
+                      d.dx.find((e) => e.id === lead.dx.logicalId)?.final ? "final" : "working"
+                    }
+                    onChange={(v) => setFinal(lead, v === "final")}
+                    options={[
+                      { value: "working", label: "Working" },
+                      { value: "final", label: "Final" },
+                    ]}
+                  />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-heading-s text-tk-ink m-0">{lead.dx.display}</h3>
+                    {lead.mustNotMiss ? <MnmTag unlikely={false} /> : null}
+                    {lead.timeCritical ? <TimeCritical /> : null}
+                  </span>
                   <span className="text-cap text-tk-ink-3">Not coded</span>
+                </div>
+                <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-cap text-tk-ink-3">Supports it</span>
+                    {supports.length ? (
+                      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                        {supports.map((f) => (
+                          <li key={f.ref}>
+                            <span className="bg-tk-accent-tint text-cap text-tk-ink rounded-ctl inline-flex min-h-7 items-center gap-1 pr-0.5 pl-2">
+                              <span className="font-tk-mono">+</span>
+                              <FindingWords item={f} x={x} />
+                              <button
+                                type="button"
+                                aria-label={`Remove ${f.text} from the support`}
+                                onClick={() =>
+                                  setImp((i) =>
+                                    withMark(i, lead.dx.logicalId, f.ref, "blank", stamp()),
+                                  )
+                                }
+                                className={cx(
+                                  "hover:bg-tk-surface rounded-ctl inline-flex size-6 items-center justify-center",
+                                  FOCUS,
+                                )}
+                              >
+                                <XIcon {...ICON} className="size-3" />
+                              </button>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-ui text-tk-ink-3 m-0">
+                        {leadCol && leadCol.suggested.size
+                          ? "Nothing accepted yet. Open the matrix or Details to accept."
+                          : "Nothing accepted yet."}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1.5" aria-live="polite">
+                    <span className="text-cap text-tk-ink-3">
+                      Not yet explained by any diagnosis
+                    </span>
+                    {imp.unexplained.length ? (
+                      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                        {imp.unexplained.map((f) => (
+                          <li key={f.ref}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setImp((i) => explainWithLeading(i, b, f.ref, stamp()))
+                              }
+                              aria-label={`${f.text}: link it to ${lead.dx.display}`}
+                              className={cx(
+                                "text-cap text-tk-ink border-tk-line-strong rounded-ctl hover:bg-tk-hover inline-flex min-h-7 items-center gap-1 border border-dashed px-2",
+                                FOCUS,
+                              )}
+                            >
+                              <FindingWords item={f} x={x} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-ui text-tk-ink-3 m-0">
+                        Everything recorded is explained by a diagnosis.
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <p className={cx("text-cap text-tk-ink-3 m-0", NUM)} aria-live="polite">
+                  {[
+                    leadMeta.onset ? ONSET_WORD[leadMeta.onset] : null,
+                    leadMeta.severity ? `${leadMeta.severity} (your grading)` : null,
+                    `${nTests} ${nTests === 1 ? "test" : "tests"} in plan`,
+                    missingReasons
+                      ? `${missingReasons} must-not-miss ${missingReasons === 1 ? "needs" : "need"} a reason`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="s" onClick={() => toDifferential(lead)}>
+                    Move to differential
+                  </Button>
+                  <Button size="s" tone="ghost" onClick={() => setOpen(lead.dx.logicalId)}>
+                    Details
+                  </Button>
+                  <Button
+                    size="s"
+                    tone="ghost"
+                    title="Added by mistake: remove"
+                    onClick={() => remove(lead)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span id="imp-leading" className="text-ui text-tk-ink font-semibold">
+                  No leading diagnosis yet
                 </span>
-                <Button size="s" tone="ghost" onClick={() => setOpen(row.dx.logicalId)}>
-                  Details
-                </Button>
-                <Button
-                  size="s"
-                  tone="ghost"
-                  title="Added by mistake: remove"
-                  onClick={() => remove(row)}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Block>
-      ) : null}
+                <p className="text-ui text-tk-ink-3 m-0">
+                  Add the diagnosis you would treat for now below, or pick it from what the findings
+                  suggest.
+                </p>
+              </>
+            )}
+          </section>
 
-      {/* Differential: the clinician's order and likelihood; must-not-miss pinned until reasoned */}
-      <Block
-        title={`Differential (${b.differential.length})`}
-        tools={
-          wide ? (
-            <Segments<"list" | "matrix">
-              label="Differential view"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "list", label: "List" },
-                { value: "matrix", label: "Evidence matrix" },
-              ]}
-            />
-          ) : null
-        }
-      >
-        {matrixOn ? (
-          <EvidenceMatrix
-            x={x}
-            all={allRows}
-            onAll={setAllRows}
-            onCycle={onCycle}
-            onAccept={onAccept}
-            onDetails={setOpen}
-          />
-        ) : b.differential.length ? (
-          <>
-            <p className="text-cap text-tk-ink-3 m-0 pb-1">
-              Must-not-miss stay on top until you mark them unlikely, with a reason.
-            </p>
-            <ol className="m-0 flex list-none flex-col p-0">
-              {b.differential.map((row) => {
-                const col = imp.col(row.dx.logicalId);
-                const c = col ? counts(col) : { for: 0, against: 0 };
-                const moveTo = (dir: -1 | 1) => {
-                  const next = move(b, row.dx.logicalId, dir);
-                  if (next) setImp((i) => ({ ...i, order: next }));
-                };
-                return (
+          {/* Also this visit: co-existing */}
+          {b.also.length ? (
+            <Block title="Also this visit: co-existing">
+              <ul className="m-0 flex list-none flex-col p-0">
+                {b.also.map((row) => (
                   <li
                     key={row.dx.logicalId}
-                    className="border-tk-line flex flex-col gap-2 border-b py-3 last:border-b-0"
+                    className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
                   >
-                    <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                      <span className="flex shrink-0 flex-col">
-                        <IconButton
-                          label={`Move ${row.dx.display} up`}
-                          disabled={!canMove(b, row.dx.logicalId, -1)}
-                          onClick={() => moveTo(-1)}
-                        >
-                          <ArrowUpIcon {...ICON} className="size-3.5" />
-                        </IconButton>
-                        <IconButton
-                          label={`Move ${row.dx.display} down`}
-                          disabled={!canMove(b, row.dx.logicalId, 1)}
-                          onClick={() => moveTo(1)}
-                        >
-                          <ArrowDownIcon {...ICON} className="size-3.5" />
-                        </IconButton>
-                      </span>
-                      <span
-                        className={cx("font-tk-mono text-cap text-tk-ink-3 w-6 shrink-0 pt-1", NUM)}
-                      >{`#${row.position}`}</span>
-                      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="text-body text-tk-ink font-medium">
-                            {row.dx.display}
-                          </span>
-                          {row.mustNotMiss ? (
-                            <MnmTag unlikely={row.likelihood === "unlikely"} />
-                          ) : null}
-                          {row.timeCritical ? <TimeCritical /> : null}
-                          <span
-                            className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}
-                          >{`${c.for} for · ${c.against} against`}</span>
-                        </span>
-                        <span className="text-cap text-tk-ink-3">{imp.basis(row)}</span>
-                      </div>
-                      <Chips
-                        label={`Likelihood of ${row.dx.display}`}
-                        options={LIKELY.map((l) => ({ id: l.value, label: l.label }))}
-                        selected={(l) => row.likelihood === l}
-                        onPick={(l) =>
-                          setImp((i) => withLikelihood(i, row.dx.logicalId, l as Likelihood))
-                        }
-                      />
-                    </div>
-                    <div className="flex flex-wrap gap-2 @3xl:pl-[4.5rem]">
-                      <Button size="s" tone="ghost" onClick={() => setOpen(row.dx.logicalId)}>
-                        Details
-                      </Button>
-                      <Button size="s" tone="ghost" onClick={() => makeLeading(row)}>
-                        Make leading
-                      </Button>
-                      <Button
-                        size="s"
-                        tone="ghost"
-                        title="Added by mistake: remove"
-                        onClick={() => remove(row)}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                    {row.mustNotMiss && row.likelihood === "unlikely" ? (
-                      <div className="@3xl:pl-[4.5rem]">
-                        <ReasonField row={row} onReason={onReason} />
-                      </div>
-                    ) : null}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-ui text-tk-ink font-medium">{row.dx.display}</span>
+                      <span className="text-cap text-tk-ink-3">Not coded</span>
+                    </span>
+                    <Button size="s" tone="ghost" onClick={() => setOpen(row.dx.logicalId)}>
+                      Details
+                    </Button>
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      title="Added by mistake: remove"
+                      onClick={() => remove(row)}
+                    >
+                      Remove
+                    </Button>
                   </li>
-                );
-              })}
-            </ol>
-          </>
-        ) : (
-          <p className="text-ui text-tk-ink-3 m-0">No differential yet.</p>
-        )}
-      </Block>
+                ))}
+              </ul>
+            </Block>
+          ) : null}
+
+          {/* Differential: the clinician's order and likelihood; must-not-miss pinned until reasoned */}
+          <Block
+            title={`Differential (${b.differential.length})`}
+            tools={
+              wide ? (
+                <Segments<"list" | "matrix">
+                  label="Differential view"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "list", label: "List" },
+                    { value: "matrix", label: "Evidence matrix" },
+                  ]}
+                />
+              ) : null
+            }
+          >
+            {matrixOn ? (
+              <EvidenceMatrix
+                x={x}
+                all={allRows}
+                onAll={setAllRows}
+                onCycle={onCycle}
+                onAccept={onAccept}
+                onDetails={setOpen}
+              />
+            ) : b.differential.length ? (
+              <>
+                <p className="text-cap text-tk-ink-3 m-0 pb-1">
+                  Must-not-miss stay on top until you mark them unlikely, with a reason.
+                </p>
+                <ol className="m-0 flex list-none flex-col p-0">
+                  {b.differential.map((row) => {
+                    const col = imp.col(row.dx.logicalId);
+                    const c = col ? counts(col) : { for: 0, against: 0 };
+                    const moveTo = (dir: -1 | 1) => {
+                      const next = move(b, row.dx.logicalId, dir);
+                      if (next) setImp((i) => ({ ...i, order: next }));
+                    };
+                    return (
+                      <li
+                        key={row.dx.logicalId}
+                        className="border-tk-line flex flex-col gap-2 border-b py-3 last:border-b-0"
+                      >
+                        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                          <span className="flex shrink-0 flex-col">
+                            <IconButton
+                              label={`Move ${row.dx.display} up`}
+                              disabled={!canMove(b, row.dx.logicalId, -1)}
+                              onClick={() => moveTo(-1)}
+                            >
+                              <ArrowUpIcon {...ICON} className="size-3.5" />
+                            </IconButton>
+                            <IconButton
+                              label={`Move ${row.dx.display} down`}
+                              disabled={!canMove(b, row.dx.logicalId, 1)}
+                              onClick={() => moveTo(1)}
+                            >
+                              <ArrowDownIcon {...ICON} className="size-3.5" />
+                            </IconButton>
+                          </span>
+                          <span
+                            className={cx(
+                              "font-tk-mono text-cap text-tk-ink-3 w-6 shrink-0 pt-1",
+                              NUM,
+                            )}
+                          >{`#${row.position}`}</span>
+                          <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="text-body text-tk-ink font-medium">
+                                {row.dx.display}
+                              </span>
+                              {row.mustNotMiss ? (
+                                <MnmTag unlikely={row.likelihood === "unlikely"} />
+                              ) : null}
+                              {row.timeCritical ? <TimeCritical /> : null}
+                              <span
+                                className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}
+                              >{`${c.for} for · ${c.against} against`}</span>
+                            </span>
+                            <span className="text-cap text-tk-ink-3">{imp.basis(row)}</span>
+                          </div>
+                          <Chips
+                            label={`Likelihood of ${row.dx.display}`}
+                            options={LIKELY.map((l) => ({ id: l.value, label: l.label }))}
+                            selected={(l) => row.likelihood === l}
+                            onPick={(l) =>
+                              setImp((i) => withLikelihood(i, row.dx.logicalId, l as Likelihood))
+                            }
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-2 @3xl:pl-[4.5rem]">
+                          <Button size="s" tone="ghost" onClick={() => setOpen(row.dx.logicalId)}>
+                            Details
+                          </Button>
+                          <Button size="s" tone="ghost" onClick={() => makeLeading(row)}>
+                            Make leading
+                          </Button>
+                          <Button
+                            size="s"
+                            tone="ghost"
+                            title="Added by mistake: remove"
+                            onClick={() => remove(row)}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                        {row.mustNotMiss && row.likelihood === "unlikely" ? (
+                          <div className="@3xl:pl-[4.5rem]">
+                            <ReasonField row={row} onReason={onReason} />
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </>
+            ) : (
+              <p className="text-ui text-tk-ink-3 m-0">No differential yet.</p>
+            )}
+          </Block>
+        </>
+      )}
 
       {/* Also considered with these findings: decision support, never ranked by likelihood */}
       {imp.suggestions.length ? (
