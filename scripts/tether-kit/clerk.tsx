@@ -3121,6 +3121,16 @@ function ImpressionStep({ d, x, set, setH, go, setFull }: StepProps) {
           onAddLinked={addLinked}
           onLink={link}
           onUnlink={(id) => set((o) => ({ ...o, rel: o.rel.filter((l) => l.id !== id) }))}
+          onTest={(t, on) =>
+            set((o) => ({
+              ...o,
+              tests: on
+                ? o.tests.includes(t)
+                  ? o.tests
+                  : [...o.tests, t]
+                : o.tests.filter((z) => z !== t),
+            }))
+          }
           onRiskLine={(id, on) =>
             setImp((i) => {
               const next = { ...(i.meta[id] ?? {}) };

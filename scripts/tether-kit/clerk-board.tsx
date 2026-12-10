@@ -13,6 +13,7 @@
 import type { Derived, Draft, DxLink } from "./clerk-data";
 import type { MenuItem } from "@/components/tether-kit";
 import type { Association } from "@/lib/clerking/impression/associations";
+import type { BoardRow } from "@/lib/clerking/impression/board";
 import type { Card } from "@/lib/clerking/impression/relations";
 import type { DueLabel } from "@/lib/clerking/impression/relations-catalogue";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
@@ -63,6 +64,7 @@ import { counts } from "@/lib/clerking/impression/evidence";
 import { relWord } from "@/lib/clerking/impression/relations";
 import { riskWords } from "@/lib/clerking/impression/risk-line";
 import { stageNote } from "@/lib/clerking/impression/stages";
+import { TEST_NAME } from "./clerk-data";
 
 /* ─── Geometry ─────────────────────────────────────────────────────── */
 
@@ -203,8 +205,19 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* A card is as tall as its words: nothing clinical is cut short (a name wraps, it is never clipped). */
 const linesOf = (s: string, perLine: number) => Math.max(1, Math.ceil(s.length / perLine));
-const cardH = (title: string, says: string, then: string) =>
-  16 + Math.max(28, linesOf(title, 19) * 20) + (linesOf(says, 36) + linesOf(then, 36)) * 16 + 32;
+const cardH = (title: string, says: string, then: string, tests: string | null) =>
+  16 +
+  Math.max(28, linesOf(title, 19) * 20) +
+  (linesOf(says, 36) + linesOf(then, 36) + (tests ? 1 : 0)) * 16 +
+  (tests ? 36 : 32);
+
+/** A diagnosis's deciding tests, as the card's own line: how many are already in the plan. */
+const testsLine = (row: BoardRow, d: Draft) => {
+  const all = row.profile?.tests_to_decide ?? [];
+  if (!all.length) return null;
+  const planned = all.filter((t) => d.tests.includes(t)).length;
+  return `Tests to decide: ${planned} of ${all.length} in the plan`;
+};
 const ghostH = (title: string) => H_GHOST + (linesOf(title, 25) - 1) * 18;
 
 const HOW: { id: DueLabel | "with"; label: string }[] = [
@@ -235,6 +248,8 @@ export interface BoardProps {
   onUnlink: (edgeId: string) => void;
   /** Write a diagnosis's derived risk-factor line in the note, or leave it out. */
   onRiskLine: (id: string, on: boolean) => void;
+  /** Put one of a diagnosis's deciding tests in the plan, or take it back out. */
+  onTest: (test: string, on: boolean) => void;
   /** The step's own ways to add a diagnosis (search, suggestions, the full list), shown in the board. */
   addPanel: ReactNode;
   /** Back to the working list. */
@@ -350,7 +365,7 @@ export function DxBoard(props: BoardProps) {
       key: id,
       kind: "dx",
       w: W,
-      h: cardH(card.row.dx.display, says, then),
+      h: cardH(card.row.dx.display, says, then, testsLine(card.row, d)),
       rel: card.via ? relWord(card.via) : null,
       says,
       then,
@@ -425,7 +440,7 @@ export function DxBoard(props: BoardProps) {
       x: moved?.x ?? x0 + n * (W + 24),
       y: moved?.y ?? autoBottom + 48,
       w: W,
-      h: cardH(row.dx.display, LOOSE_SAYS, LOOSE_THEN),
+      h: cardH(row.dx.display, LOOSE_SAYS, LOOSE_THEN, testsLine(row, d)),
     };
   });
 
@@ -907,6 +922,7 @@ export function DxBoard(props: BoardProps) {
                       title={row.dx.display}
                       says={n.says!}
                       then={n.then!}
+                      tests={testsLine(row, d)}
                       tags={[
                         lead ? "Leading" : card.via ? "Linked" : "Co-existing",
                         ...(row.likelihood ? [cap(row.likelihood)] : []),
@@ -937,6 +953,7 @@ export function DxBoard(props: BoardProps) {
                       title={b.row.dx.display}
                       says={LOOSE_SAYS}
                       then={LOOSE_THEN}
+                      tests={testsLine(b.row, d)}
                       tags={["Differential", ...(b.row.likelihood ? [cap(b.row.likelihood)] : [])]}
                       mnm={b.row.mustNotMiss}
                       evidence={imp.col(id) ? counts(imp.col(id)!) : null}
@@ -1222,6 +1239,7 @@ function DxCard({
   title,
   says,
   then,
+  tests,
   tags,
   mnm,
   evidence,
@@ -1240,6 +1258,7 @@ function DxCard({
   title: string;
   says: string;
   then: string;
+  tests: string | null;
   tags: string[];
   mnm: boolean;
   evidence: { for: number; against: number } | null;
@@ -1286,6 +1305,12 @@ function DxCard({
       </div>
       <p className="text-cap text-tk-ink-2 m-0 pr-1.5 leading-4">{says}</p>
       <p className="text-cap text-tk-ink-3 m-0 pr-1.5 leading-4">{then}</p>
+      {tests ? (
+        <p className="text-cap text-tk-ink-2 m-0 flex items-center gap-1 pr-1.5 leading-4">
+          <IC.result {...ICON} className="text-tk-ink-3 size-3 shrink-0" />
+          {tests}
+        </p>
+      ) : null}
       <div className="mt-auto flex items-center gap-1 overflow-hidden pr-1.5">
         {tags.map((t, n) => (
           <span
@@ -1730,6 +1755,7 @@ function Inspector({
             A differential is still being weighed, so it is not linked to anything. Keep it as a
             diagnosis of this visit to place it on the board.
           </p>
+          <TestsRow d={d} x={x} row={diff} onTest={on.onTest} />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="s" onClick={() => on.onCoexist(sel.id)}>
@@ -1808,6 +1834,7 @@ function Inspector({
           </Button>
         </div>
       </div>
+      <TestsRow d={d} x={x} row={row} onTest={on.onTest} />
       {risk ? (
         <SwitchRow
           icon={<IC.flag {...ICON} className="size-3.5" />}
@@ -1816,6 +1843,62 @@ function Inspector({
           checked={!!d.imp.meta[sel.id]?.risk}
           onChange={(v) => on.onRiskLine(sel.id, v)}
         />
+      ) : null}
+    </div>
+  );
+}
+
+/* ─── The tests that would decide it, added to the plan from the board ─── */
+
+function TestsRow({
+  d,
+  x,
+  row,
+  onTest,
+}: {
+  d: Draft;
+  x: Derived;
+  row: BoardRow;
+  onTest: (test: string, on: boolean) => void;
+}) {
+  const tests = row.profile?.tests_to_decide ?? [];
+  if (!tests.length) return null;
+  const planned = tests.filter((t) => d.tests.includes(t)).length;
+  const off = tests.filter((t) => !TEST_NAME[t]);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-cap text-tk-ink-3">
+        {`Tests that would help decide it · ${planned} of ${tests.length} in the plan. Select one to add it.`}
+      </span>
+      <div
+        role="group"
+        aria-label={`Tests for ${row.dx.display}`}
+        className="flex flex-wrap gap-1.5"
+      >
+        {tests
+          .filter((t) => TEST_NAME[t])
+          .map((t) => {
+            const inPlan = d.tests.includes(t);
+            const ordered = !!d.orders[t];
+            return (
+              <Chip
+                key={t}
+                selected={inPlan}
+                disabledReason={ordered ? "Already requested: change it in the plan" : undefined}
+                onClick={() => {
+                  if (!ordered) onTest(t, !inPlan);
+                }}
+              >
+                {x.imp.testName(t)}
+                {ordered ? " · requested" : ""}
+              </Chip>
+            );
+          })}
+      </div>
+      {off.length ? (
+        <span className="text-cap text-tk-ink-3">
+          {`Not on this hospital’s test menu: ${off.map(x.imp.testName).join(", ")}.`}
+        </span>
       ) : null}
     </div>
   );
