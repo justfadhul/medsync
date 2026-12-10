@@ -12,7 +12,9 @@ import type {
   VitalsDraft as ExamVitalsDraft,
 } from "@/lib/clerking/exam/payload";
 import type { Board, BoardRow, Likelihood } from "@/lib/clerking/impression/board";
+import type { FindingRef } from "@/lib/clerking/impression/facts";
 import type { Linked } from "@/lib/clerking/linkage";
+import type { SummaryDraft } from "@/lib/clerking/summary/review";
 import type { AdultVitals } from "@/lib/triage/types";
 
 import CAGE from "@/data/clerking/cage.v1.json";
@@ -33,13 +35,23 @@ import { acvpuOf } from "@/lib/clerking/exam/scores";
 import { suggestions as examSuggestions } from "@/lib/clerking/exam/suggest";
 import { parseVitalsDraft } from "@/lib/clerking/exam/vitals";
 import { evaluateFlags, toBadges } from "@/lib/clerking/flags";
+import { asks } from "@/lib/clerking/impression/ask";
 import { dxLive, parseDxCatalogue } from "@/lib/clerking/impression/catalogue";
-import { CLINICAL_VIEWER } from "@/lib/clerking/impression/facts";
+import { columns } from "@/lib/clerking/impression/evidence";
+import { atomRef, CLINICAL_VIEWER } from "@/lib/clerking/impression/facts";
 import { suggestions } from "@/lib/clerking/impression/suggest";
 import { linkedAnswers } from "@/lib/clerking/linkage";
 import { CLERKING_CATALOGUE, CLERKING_SIGNOFF } from "@/lib/clerking/load";
 import { OBS_WORD, requiredObservation } from "@/lib/clerking/plan/observations";
 import { sectionStatuses } from "@/lib/clerking/status";
+import { composeSummary } from "@/lib/clerking/summary/compose";
+import {
+  diff,
+  hashString,
+  reviewStatus,
+  snapshotOf,
+  summaryText,
+} from "@/lib/clerking/summary/review";
 import { scoreNews2 } from "@/lib/triage/scoring/news2";
 import {
   patientThree3,
@@ -98,8 +110,8 @@ export interface Draft {
   exam: Record<string, { state: ExamState; text: string }>;
   /** The structured examination (catalogue items), General first; the rest still use `exam`. */
   ex: ExamDraft;
-  summary: string;
-  summaryReviewed: boolean;
+  /** Step 08 as the real desk keeps it: mode, your words, syndrome, ticks and the review. */
+  sum: SummaryDraft;
   leading: string | null;
   differential: DxPick[];
   tests: string[];
@@ -145,8 +157,7 @@ export function sampleDraft(): Draft {
     vitals: { ...blankVitals },
     exam: {},
     ex: emptyExam(EXAM_CATALOGUE.version),
-    summary: "",
-    summaryReviewed: false,
+    sum: { mode: "composed" },
     leading: null,
     differential: [],
     tests: [],
@@ -255,7 +266,12 @@ function planText(d: Draft): string {
 
 /** A board shaped as the suggestion engine reads it: who is already on it. */
 function boardOf(d: Draft): Board {
-  const row = (id: string) => ({ dx: { dxId: id } }) as unknown as BoardRow;
+  const row = (id: string) =>
+    ({
+      dx: { dxId: id, logicalId: id, display: DX_NAME[id] ?? id },
+      // Unsigned reasoning is inert (SI10): a profile only when the sign-off covers it.
+      profile: LIVE.profile(id) ? (DX.profile(id) ?? null) : null,
+    }) as unknown as BoardRow;
   return {
     leading: d.leading ? row(d.leading) : null,
     differential: d.differential.map((x) => row(x.id)),
@@ -336,6 +352,7 @@ export function derive(d: Draft) {
   ).length;
   const vitalsDone = anyNow && !news.provisional;
   const examTone = vitalsDone && examined ? "done" : anyNow || examined ? "partial" : "open";
+  const si = summaryOf(d, x);
   const missing = [
     ...(d.leading ? [] : ["req.impression"]),
     ...(d.planText.trim() || d.tests.length || d.obs ? [] : ["req.plan"]),
@@ -355,13 +372,13 @@ export function derive(d: Draft) {
     sex,
     allergyConfirmedThisVisit: d.allergiesConfirmed,
     exam: examTone,
-    summary: d.summaryReviewed ? "reviewed" : "not_reviewed",
+    summary: si.review,
     missing,
   });
 
   const sectionText = {
     exam: examText(d, news, examBlocks),
-    summary: d.summary,
+    summary: summaryText(si.view, d.sum),
     impression: impressionText(d),
     plan: planText(d),
   };
@@ -405,6 +422,7 @@ export function derive(d: Draft) {
     suggested,
     required,
     examined,
+    si,
     exam: {
       x,
       results: examF.results,
@@ -415,6 +433,68 @@ export function derive(d: Draft) {
   };
 }
 export type Derived = ReturnType<typeof derive>;
+
+/**
+ * Step 08 as the real desk derives it (components/clerking/si-model.ts): what the board names and
+ * marks from signed profiles, the composed summary, its review state and what changed, and the
+ * questions the differential still needs.
+ */
+const ASK_PREFIX: Record<string, string> = {
+  symptom: "sym",
+  past_condition: "pmh",
+  family_condition: "fh",
+  medicine: "med",
+  social: "soc",
+  exam_item: "ex",
+  vital: "vs",
+  classifier: "cl",
+  panel: "pn",
+  past_detail: "pmh",
+};
+function summaryOf(d: Draft, x: Parameters<typeof composeSummary>[0]["x"]) {
+  const board = boardOf(d);
+  const named = new Set<FindingRef>();
+  const marked = new Set<FindingRef>();
+  const draft = { evidence: {} } as unknown as Parameters<typeof columns>[0]["draft"];
+  for (const col of columns({ x, board, draft, live: LIVE, viewer: CLINICAL_VIEWER })) {
+    for (const r of col.suggested.keys()) marked.add(r);
+    for (const e of [
+      ...(col.row.profile?.suggest_for ?? []),
+      ...(col.row.profile?.suggest_against ?? []),
+    ]) {
+      const r = atomRef(e.atom);
+      if (r) named.add(r);
+    }
+    for (const t of col.row.profile?.ask ?? [])
+      named.add(
+        t.kind === "red_flag"
+          ? `sym:${t.symptom}#${t.red_flag}`
+          : `${ASK_PREFIX[t.kind]}:${t.kind === "past_detail" ? t.id.replace(".", "#") : t.id}`,
+      );
+  }
+  const view = composeSummary({
+    x,
+    allergies: { ...ALLERGIES, confirmedThisVisit: d.allergiesConfirmed },
+    syndrome: d.sum.syndrome ?? "",
+    include: d.sum.include ?? {},
+    named,
+    marked,
+    audience: "clinical",
+    viewer: CLINICAL_VIEWER,
+  });
+  const snapshot = snapshotOf(view, d.sum);
+  const review = reviewStatus(d.sum, snapshot);
+  return {
+    view,
+    snapshot,
+    review,
+    changes: review === "changed" && d.sum.review ? diff(d.sum.review.snapshot, snapshot) : [],
+    composedMoved:
+      d.sum.mode === "words" && !!d.sum.wordsBase && d.sum.wordsBase !== hashString(view.text),
+    asks: asks({ x, dx: DX, board, viewer: CLINICAL_VIEWER }),
+  };
+}
+export type SiDerived = ReturnType<typeof summaryOf>;
 
 /** Every diagnosis the picker offers: the catalogue's profiles with a name, must-not-miss marked. */
 export const DX_OPTIONS = DX.profiles

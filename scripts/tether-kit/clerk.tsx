@@ -8,10 +8,15 @@ import type { Derived, Draft } from "./clerk-data";
 import type { Complaint, History, PropValue, SymptomEntry, YesNo } from "@/lib/clerking/answers";
 import type { Property, Symptom } from "@/lib/clerking/catalogue";
 import type { Likelihood } from "@/lib/clerking/impression/board";
+import type { StepTag } from "@/lib/clerking/impression/facts";
 import type { SectionId } from "@/lib/clerking/status";
+import type { Column, Sentence, SummaryItem } from "@/lib/clerking/summary/compose";
+import type { SummaryDraft } from "@/lib/clerking/summary/review";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   BookOpenIcon,
   CalendarDaysIcon,
   CheckIcon,
@@ -41,6 +46,7 @@ import {
   Avatar,
   Button,
   Card,
+  Checkbox,
   CheckList,
   Chip,
   Combobox,
@@ -52,10 +58,12 @@ import {
   Field,
   FlagList,
   FOCUS,
+  HEALTH_TEXT,
   IC,
   ICON,
   IconButton,
   Input,
+  Kbd,
   KeyValueGrid,
   Label,
   MedicineList,
@@ -109,9 +117,11 @@ import {
 import { appliesTo, isRestricted, rosSystemsFor } from "@/lib/clerking/catalogue";
 import { SECTION_BLOCK, symptomSentence } from "@/lib/clerking/compose";
 import { acvpuOf } from "@/lib/clerking/exam/scores";
+import { answerAsk } from "@/lib/clerking/impression/ask";
 import { OCCUPATIONS, operationGroups, OPERATIONS } from "@/lib/clerking/pick-lists";
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { SECTIONS, systemStatuses } from "@/lib/clerking/status";
+import { hashString, markReviewed } from "@/lib/clerking/summary/review";
 import {
   ALLERGIES,
   blankDraft,
@@ -636,6 +646,7 @@ interface StepProps {
   set: (fn: (d: Draft) => Draft) => void;
   setH: (fn: (h: History) => History) => void;
   openComplaint: (key: string) => void;
+  go: (s: Step) => void;
 }
 
 const COMPLAINT_OPTIONS = CAT.symptoms
@@ -1194,7 +1205,12 @@ function todoList(d: Draft, x: Derived) {
       note: `07 · ${x.examined} of ${EXAM_SYSTEMS.length} examined`,
       filled: x.examined === EXAM_SYSTEMS.length,
     },
-    { id: "summary", title: "Review the summary", note: "08 Summary", filled: d.summaryReviewed },
+    {
+      id: "summary",
+      title: "Review the summary",
+      note: "08 Summary",
+      filled: x.si.review === "reviewed",
+    },
     {
       id: "leading",
       title: "Choose a leading diagnosis",
@@ -1950,38 +1966,519 @@ function ExamStep({ d, x, set }: StepProps) {
   );
 }
 
-function SummaryStep({ d, x, set }: StepProps) {
-  const hist = x.blocks.filter((b) => !["summary", "impression", "plan"].includes(b.key));
+/* ─── 08 Summary: as the real desk composes it ─────────────────────── */
+
+const TAG_STEP: Record<StepTag, Step> = {
+  "01": "complaint",
+  "03": "systems",
+  "04": "pmh",
+  "05": "fh",
+  "06": "social",
+  "07": "exam",
+};
+const STEP_NAME: Record<StepTag, string> = {
+  "01": "Complaint",
+  "03": "Systems",
+  "04": "Past history",
+  "05": "Family",
+  "06": "Social",
+  "07": "Examination",
+};
+const NEWS2_PARAM: Record<string, string> = {
+  "vs:vs.temp": "temperature",
+  "vs:vs.pulse": "pulse",
+  "vs:vs.bp": "systolic_bp",
+  "vs:vs.rr": "respiratory_rate",
+  "vs:vs.spo2": "spo2",
+};
+const COLUMNS: { id: Column; label: string }[] = [
+  { id: "history", label: "History and background" },
+  { id: "exam", label: "Examination" },
+  { id: "negatives", label: "Pertinent negatives" },
+];
+const hhmm = (iso: string) => iso.slice(11, 16);
+
+/** The step a sentence or finding came from: a small mono reference that opens what it holds. */
+function StepRef({
+  tag,
+  pressed,
+  onPress,
+}: {
+  tag: StepTag;
+  pressed?: boolean;
+  onPress?: () => void;
+}) {
+  if (!onPress)
+    return (
+      <span className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)} title={STEP_NAME[tag]}>
+        {tag}
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-label={`From ${tag} ${STEP_NAME[tag]}`}
+      onClick={onPress}
+      className={cx(
+        "font-tk-mono text-cap rounded-mark mx-0.5 inline-flex min-h-5 items-center border px-1 align-baseline",
+        NUM,
+        FOCUS,
+        pressed
+          ? "border-tk-accent-line bg-tk-accent-tint text-tk-accent"
+          : "border-tk-line text-tk-ink-3 hover:bg-tk-hover",
+      )}
+    >
+      {tag}
+    </button>
+  );
+}
+
+/** A finding's words; a vital outside the NEWS2 zero band is bold with its arrow and word. */
+function FindingWords({ item, x }: { item: SummaryItem; x: Derived }) {
+  if (!item.out) return <>{item.text}</>;
+  const points = x.news?.parameters.find((p) => p.parameter === NEWS2_PARAM[item.ref])?.points ?? 0;
+  const Arrow = item.out === "low" ? ArrowDownIcon : ArrowUpIcon;
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1 font-semibold",
+        HEALTH_TEXT[points === 3 ? "critical" : "caution"],
+      )}
+    >
+      {item.text}
+      <Arrow {...ICON} className="size-3 shrink-0" />
+      <span className="sr-only">{item.out}</span>
+    </span>
+  );
+}
+
+function IncludeRow({
+  item,
+  x,
+  onToggle,
+  tag = true,
+}: {
+  item: SummaryItem;
+  x: Derived;
+  onToggle: (i: SummaryItem) => void;
+  tag?: boolean;
+}) {
+  return (
+    <li className="flex items-start gap-2 py-0.5">
+      <Checkbox
+        className="min-w-0 flex-1"
+        checked={item.included}
+        disabledReason={item.locked ? "Always in" : undefined}
+        onChange={() => onToggle(item)}
+        label={
+          <span>
+            <FindingWords item={item} x={x} />
+            {item.cls ? (
+              <LockIcon
+                {...ICON}
+                aria-label="Restricted"
+                className="text-tk-ink-3 ml-1 inline size-3"
+              />
+            ) : null}
+          </span>
+        }
+      />
+      {tag ? <StepRef tag={item.step} /> : null}
+    </li>
+  );
+}
+
+function OneChip({
+  label,
+  missing,
+  onPress,
+  children,
+}: {
+  label: string;
+  missing?: boolean;
+  onPress?: () => void;
+  children: ReactNode;
+}) {
+  const cls = cx(
+    "text-ui rounded-ctl inline-flex min-h-8 items-center gap-1.5 border px-2.5",
+    missing ? "border-tk-line-strong border-dashed" : "border-tk-line bg-tk-surface",
+  );
+  const body = (
+    <>
+      <span className="text-tk-ink-3">{label}</span>
+      <span className="text-tk-ink">{children}</span>
+    </>
+  );
+  return onPress ? (
+    <button type="button" onClick={onPress} className={cx(cls, "hover:bg-tk-hover", FOCUS)}>
+      {body}
+      <span className="sr-only">: record it</span>
+    </button>
+  ) : (
+    <span className={cls}>{body}</span>
+  );
+}
+
+function SummaryStep({ d, x, set, setH, go }: StepProps) {
+  const si = x.si;
+  const v = si.view;
+  const sum = d.sum;
+  const [inspect, setInspect] = useState<{ sentence: Sentence["id"]; tag: StepTag } | null>(null);
+  const [compare, setCompare] = useState(false);
+  const put = (fn: (s: SummaryDraft) => SummaryDraft) => set((o) => ({ ...o, sum: fn(o.sum) }));
+  const toggle = (item: SummaryItem) =>
+    put((cur) => {
+      const include = { ...(cur.include ?? {}) };
+      const next = !item.included;
+      if (next === item.byDefault) delete include[item.ref];
+      else include[item.ref] = next;
+      return { ...cur, include: Object.keys(include).length ? include : undefined };
+    });
+  const review = () =>
+    put((cur) => markReviewed(cur, si.snapshot, { by: "you", at: new Date().toISOString() }));
+
+  // "r" marks it reviewed on this step, outside text fields and dialogs (as on the desk).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "r" || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable=true], dialog[open]")) return;
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      review();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const tags = [...new Set(v.sentences.flatMap((s) => s.tags))].sort();
+  const words = sum.mode === "words";
+  const inspected = inspect ? v.sentences.find((s) => s.id === inspect.sentence) : null;
+  const inspectedItems = inspected
+    ? v.items.filter((i) => inspected.refs.includes(i.ref) && i.step === inspect!.tag)
+    : [];
+
   return (
     <>
-      <Block
-        title="Your summary"
-        aside={
-          <Button
-            size="s"
-            tone={d.summaryReviewed ? "secondary" : "primary"}
-            onClick={() => set((o) => ({ ...o, summaryReviewed: !o.summaryReviewed }))}
+      {si.review === "changed" && sum.review ? (
+        <section className="border-tk-line-strong rounded-panel flex flex-col gap-1.5 border px-3 py-2.5">
+          <h3 className="text-ui text-tk-ink m-0 font-semibold">
+            Changed since your review at {hhmm(sum.review.at)}
+          </h3>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {si.changes.map((c, n) => (
+              <li key={n} className="text-ui text-tk-ink flex gap-2">
+                <span className="text-cap text-tk-ink-3 w-16 shrink-0 pt-0.5">
+                  {c.kind === "added" ? "Added" : c.kind === "left_out" ? "Left out" : "Edited"}
+                </span>
+                <span className="min-w-0">{c.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <Block title="One-liner">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <OneChip label="Who" missing={!v.oneLiner.who}>
+              {v.oneLiner.who ?? "Age and sex not recorded"}
+            </OneChip>
+            <OneChip label="Onset" missing={!v.oneLiner.onset}>
+              {v.oneLiner.onset
+                ? `${v.oneLiner.onset.band.charAt(0).toUpperCase()}${v.oneLiner.onset.band.slice(1)} · ${v.oneLiner.onset.words}`
+                : "Not recorded"}
+            </OneChip>
+            {v.oneLiner.course ? (
+              <OneChip label="Course">{v.oneLiner.course}</OneChip>
+            ) : (
+              <OneChip label="Course" missing onPress={() => go("complaint")}>
+                Not recorded
+              </OneChip>
+            )}
+          </div>
+          <Field
+            label="Syndrome"
+            hint="Always your words. MedSync never names a syndrome or a diagnosis for you."
           >
-            {d.summaryReviewed ? "Reviewed · undo" : "Mark reviewed"}
-          </Button>
+            {(f) => (
+              <Input
+                {...f}
+                value={sum.syndrome ?? ""}
+                maxLength={120}
+                placeholder="e.g. hypothermia with bradycardia"
+                onChange={(e) => put((cur) => ({ ...cur, syndrome: e.target.value || undefined }))}
+              />
+            )}
+          </Field>
+        </div>
+      </Block>
+
+      <Block
+        title="Paragraph"
+        aside={words ? "Your words go into the note" : `From steps ${tags.join(" ")}`}
+        tools={
+          <Segments
+            label="Summary mode"
+            value={sum.mode}
+            onChange={(m) =>
+              put((cur) =>
+                m === "words"
+                  ? {
+                      ...cur,
+                      mode: "words",
+                      // The first switch copies the composed text; later switches keep yours.
+                      words: cur.words ?? v.text,
+                      wordsBase: cur.words ? cur.wordsBase : hashString(v.text),
+                    }
+                  : { ...cur, mode: "composed" },
+              )
+            }
+            options={[
+              { value: "composed", label: "Composed" },
+              { value: "words", label: "In my words" },
+            ]}
+          />
         }
       >
-        <Field label="One or two lines a colleague can act on" optional>
-          {(f) => (
+        {words ? (
+          <div className="flex flex-col gap-2">
+            <div className="bg-tk-sunk rounded-ctl flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+              <p className="text-ui text-tk-ink m-0 min-w-0 flex-1">
+                Later changes in the steps will not update your words.
+                {si.composedMoved ? (
+                  <> The composed summary has changed since you wrote this.</>
+                ) : null}
+              </p>
+              {si.composedMoved ? (
+                <Button size="s" onClick={() => setCompare(true)}>
+                  Compare
+                </Button>
+              ) : null}
+              <Button size="s" onClick={() => put((cur) => ({ ...cur, mode: "composed" }))}>
+                Back to composed
+              </Button>
+            </div>
             <Textarea
-              {...f}
-              rows={3}
-              value={d.summary}
-              onChange={(e) =>
-                set((o) => ({ ...o, summary: e.target.value, summaryReviewed: false }))
-              }
+              aria-label="Summary, in your words"
+              value={sum.words ?? ""}
+              maxLength={20_000}
+              rows={Math.min(14, Math.max(4, Math.ceil((sum.words ?? "").length / 90)))}
+              onChange={(e) => put((cur) => ({ ...cur, words: e.target.value }))}
             />
-          )}
-        </Field>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <p className="text-body text-tk-ink m-0 leading-relaxed">
+              {v.sentences.map((s) => (
+                <span
+                  key={s.id}
+                  className={cx(
+                    "rounded-mark",
+                    inspect?.sentence === s.id && "bg-tk-accent-tint/60",
+                  )}
+                >
+                  {s.text}
+                  {s.tags.map((t) => (
+                    <StepRef
+                      key={t}
+                      tag={t}
+                      pressed={inspect?.sentence === s.id && inspect.tag === t}
+                      onPress={() =>
+                        setInspect((cur) =>
+                          cur?.sentence === s.id && cur.tag === t
+                            ? null
+                            : { sentence: s.id, tag: t },
+                        )
+                      }
+                    />
+                  ))}{" "}
+                </span>
+              ))}
+            </p>
+            <span className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}>
+              {v.wordCount} words · updates as the steps change
+            </span>
+            {inspect && inspected ? (
+              <div className="border-tk-line bg-tk-sunk rounded-ctl flex flex-col gap-2 border px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-ui text-tk-ink font-semibold">
+                    From {inspect.tag} {STEP_NAME[inspect.tag]}
+                  </span>
+                  <Button size="s" onClick={() => go(TAG_STEP[inspect.tag])}>
+                    Open {STEP_NAME[inspect.tag]}
+                  </Button>
+                </div>
+                {inspectedItems.length ? (
+                  <ul className="m-0 flex list-none flex-col p-0">
+                    {inspectedItems.map((i) => (
+                      <IncludeRow key={i.ref} item={i} x={x} onToggle={toggle} tag={false} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-cap text-tk-ink-3 m-0">
+                    Composed from the record by fixed rules; nothing here to tick in or out.
+                  </p>
+                )}
+              </div>
+            ) : null}
+          </div>
+        )}
       </Block>
-      <Block title="What the note says so far">
-        <NoteBlocks blocks={hist} />
+
+      <Block title="What goes in" aside="Ticks choose what the paragraph says">
+        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+          {COLUMNS.map((c) => {
+            const list = v.items.filter((i) => i.column === c.id);
+            const n = list.filter((i) => i.included).length;
+            return (
+              <div
+                key={c.id}
+                role="group"
+                aria-label={c.label}
+                className="flex min-w-0 flex-col gap-1"
+              >
+                <div className="border-tk-line flex items-baseline justify-between gap-2 border-b pb-1">
+                  <span className="text-cap text-tk-ink-2 font-semibold">{c.label}</span>
+                  <span className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}>
+                    {n} of {list.length}
+                  </span>
+                </div>
+                {list.length ? (
+                  <ul className="m-0 flex list-none flex-col p-0">
+                    {list.map((i) => (
+                      <IncludeRow key={i.ref} item={i} x={x} onToggle={toggle} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-cap text-tk-ink-3 m-0">Nothing recorded.</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </Block>
+
+      {si.asks.length ? (
+        <Block
+          title="Not asked yet, relevant to your differential"
+          aside="Answers go into the history step and the summary"
+        >
+          <div className="flex flex-col">
+            {si.asks.map((r) => {
+              const label = (
+                <span>
+                  {r.label} <span className="text-tk-ink-3">· for {r.for.join(", ")}</span>{" "}
+                  <StepRef tag={r.step} />
+                </span>
+              );
+              if (r.mode === "yesno" || r.mode === "symptom_first")
+                return (
+                  <YesNoRow
+                    key={r.key}
+                    label={label}
+                    value={undefined}
+                    onAnswer={(a) => setH((h) => answerAsk(h, r.target, a))}
+                  />
+                );
+              if (r.mode === "options")
+                return (
+                  <div
+                    key={r.key}
+                    className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
+                  >
+                    <span className="text-ui text-tk-ink min-w-0 flex-1">{label}</span>
+                    <Chips
+                      label={r.label}
+                      options={r.options ?? []}
+                      selected={() => false}
+                      onPick={(id) => setH((h) => answerAsk(h, r.target, id))}
+                    />
+                  </div>
+                );
+              return (
+                <div
+                  key={r.key}
+                  className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
+                >
+                  <span className="text-ui text-tk-ink min-w-0 flex-1">{label}</span>
+                  <Button size="s" onClick={() => go(TAG_STEP[r.step])}>
+                    {r.step === "07" ? "Examine" : `Open ${STEP_NAME[r.step]}`}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </Block>
+      ) : null}
+
+      {v.gaps.length ? (
+        <Block title="Not recorded, so not stated">
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {v.gaps.map((g) => (
+              <li key={g.id}>
+                <button
+                  type="button"
+                  onClick={() => go(TAG_STEP[g.step])}
+                  className={cx(
+                    "text-ui text-tk-ink border-tk-line-strong rounded-ctl hover:bg-tk-hover inline-flex min-h-8 items-center gap-1.5 border border-dashed px-2.5",
+                    FOCUS,
+                  )}
+                >
+                  {g.label}
+                  <span className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}>{g.step}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      ) : null}
+
+      <div className="border-tk-line flex flex-wrap items-center gap-3 border-t pt-3">
+        <Button
+          tone="ghost"
+          disabledReason={
+            sum.mode === "composed" && !sum.include ? "Already as composed" : undefined
+          }
+          onClick={() => put((cur) => ({ ...cur, mode: "composed", include: undefined }))}
+        >
+          Reset to composed
+        </Button>
+        <span className="flex-1" />
+        <span aria-live="polite" className="text-cap text-tk-ink-3">
+          {si.review === "reviewed" && sum.review
+            ? `Reviewed by you at ${hhmm(sum.review.at)}. Any change asks for review again.`
+            : null}
+        </span>
+        {si.review !== "reviewed" ? (
+          <Button tone="primary" onClick={review} aria-keyshortcuts="r">
+            {si.review === "changed" ? "Review again" : "Mark as reviewed"}
+            <Kbd>R</Kbd>
+          </Button>
+        ) : null}
+      </div>
+
+      <Dialog
+        open={compare}
+        onClose={() => setCompare(false)}
+        title="Compare"
+        description="Nothing merges on its own: copy what you want into your words."
+        size="wide"
+      >
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-3 font-semibold">Composed now</span>
+            <p className="text-ui text-tk-ink m-0 leading-relaxed">{v.text}</p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-3 font-semibold">Your words</span>
+            <p className="text-ui text-tk-ink m-0 leading-relaxed whitespace-pre-wrap">
+              {sum.words}
+            </p>
+          </div>
+        </div>
+      </Dialog>
     </>
   );
 }
@@ -2853,7 +3350,7 @@ export function ClerkSite() {
                   key={step}
                   className="flex min-h-0 min-w-0 flex-col gap-3 p-3 *:shrink-0 @5xl:overflow-y-auto @5xl:overscroll-contain"
                 >
-                  <Body d={d} x={x} set={set} setH={setH} openComplaint={setEditing} />
+                  <Body d={d} x={x} set={set} setH={setH} openComplaint={setEditing} go={go} />
                 </div>
                 <aside
                   aria-label="Flags and the note"
