@@ -7,13 +7,16 @@
 import type { Derived, Draft } from "./clerk-data";
 import type { Complaint, History, PropValue, SymptomEntry, YesNo } from "@/lib/clerking/answers";
 import type { Property, Symptom } from "@/lib/clerking/catalogue";
-import type { Likelihood } from "@/lib/clerking/impression/board";
-import type { StepTag } from "@/lib/clerking/impression/facts";
+import type { AskRow } from "@/lib/clerking/impression/ask";
+import type { BoardRow, DxMeta, Likelihood } from "@/lib/clerking/impression/board";
+import type { OnsetId } from "@/lib/clerking/impression/catalogue";
+import type { CellState, Column as EvColumn } from "@/lib/clerking/impression/evidence";
+import type { Finding, StepTag } from "@/lib/clerking/impression/facts";
 import type { SectionId } from "@/lib/clerking/status";
 import type { Column, Sentence, SummaryItem } from "@/lib/clerking/summary/compose";
 import type { SummaryDraft } from "@/lib/clerking/summary/review";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -36,6 +39,7 @@ import {
   PlusIcon,
   Rows3Icon,
   SearchIcon,
+  StarIcon,
   StethoscopeIcon,
   UsersIcon,
   XIcon,
@@ -117,6 +121,25 @@ import { appliesTo, isRestricted, rosSystemsFor } from "@/lib/clerking/catalogue
 import { SECTION_BLOCK, symptomSentence } from "@/lib/clerking/compose";
 import { acvpuOf } from "@/lib/clerking/exam/scores";
 import { answerAsk } from "@/lib/clerking/impression/ask";
+import {
+  afterSwap,
+  canMove,
+  move,
+  REASON_MIN_WORDS,
+  withLikelihood,
+  withoutDx,
+  words,
+} from "@/lib/clerking/impression/board";
+import {
+  acceptColumn,
+  cellState,
+  counts,
+  explainWithLeading,
+  nextState,
+  pendingSuggestions,
+  withMark,
+} from "@/lib/clerking/impression/evidence";
+import { SUGGESTION_CHIPS } from "@/lib/clerking/impression/suggest";
 import { OCCUPATIONS, operationGroups, OPERATIONS } from "@/lib/clerking/pick-lists";
 import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { SECTIONS, systemStatuses } from "@/lib/clerking/status";
@@ -1214,7 +1237,7 @@ function todoList(d: Draft, x: Derived) {
       id: "leading",
       title: "Choose a leading diagnosis",
       note: "09 Impression",
-      filled: !!d.leading,
+      filled: !!x.imp.board.leading,
     },
     { id: "obs", title: "Set how often observations are done", note: "10 Plan", filled: !!d.obs },
   ];
@@ -2034,7 +2057,13 @@ function StepRef({
 }
 
 /** A finding's words; a vital outside the NEWS2 zero band is bold with its arrow and word. */
-function FindingWords({ item, x }: { item: SummaryItem; x: Derived }) {
+function FindingWords({
+  item,
+  x,
+}: {
+  item: Pick<SummaryItem, "text" | "out" | "ref">;
+  x: Derived;
+}) {
   if (!item.out) return <>{item.text}</>;
   const points = x.news?.parameters.find((p) => p.parameter === NEWS2_PARAM[item.ref])?.points ?? 0;
   const Arrow = item.out === "low" ? ArrowDownIcon : ArrowUpIcon;
@@ -2414,51 +2443,7 @@ function SummaryStep({ d, x, set, setH, go }: StepProps) {
           title="Not asked yet, relevant to your differential"
           aside="Answers go into the history step and the summary"
         >
-          <div className="flex flex-col">
-            {si.asks.map((r) => {
-              const label = (
-                <span>
-                  {r.label} <span className="text-tk-ink-3">· for {r.for.join(", ")}</span>{" "}
-                  <StepRef tag={r.step} />
-                </span>
-              );
-              if (r.mode === "yesno" || r.mode === "symptom_first")
-                return (
-                  <YesNoRow
-                    key={r.key}
-                    label={label}
-                    value={undefined}
-                    onAnswer={(a) => setH((h) => answerAsk(h, r.target, a))}
-                  />
-                );
-              if (r.mode === "options")
-                return (
-                  <div
-                    key={r.key}
-                    className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
-                  >
-                    <span className="text-ui text-tk-ink min-w-0 flex-1">{label}</span>
-                    <Chips
-                      label={r.label}
-                      options={r.options ?? []}
-                      selected={() => false}
-                      onPick={(id) => setH((h) => answerAsk(h, r.target, id))}
-                    />
-                  </div>
-                );
-              return (
-                <div
-                  key={r.key}
-                  className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
-                >
-                  <span className="text-ui text-tk-ink min-w-0 flex-1">{label}</span>
-                  <Button size="s" onClick={() => go(TAG_STEP[r.step])}>
-                    {r.step === "07" ? "Examine" : `Open ${STEP_NAME[r.step]}`}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
+          <AskList rows={si.asks} setH={setH} go={go} />
         </Block>
       ) : null}
 
@@ -2538,165 +2523,1060 @@ const LIKELY: { value: Likelihood; label: string }[] = [
   { value: "unlikely", label: "Unlikely" },
 ];
 
-function ImpressionStep({ d, x, set }: StepProps) {
-  const [all, setAll] = useState(false);
-  const shown = all ? x.suggested : x.suggested.slice(0, 8);
-  const lead = (id: string) =>
-    set((o) => ({
-      ...o,
-      leading: id,
-      differential: o.differential.filter((z) => z.id !== id),
-    }));
-  const diff = (id: string) =>
-    set((o) =>
-      o.differential.some((z) => z.id === id) || o.leading === id
-        ? o
-        : { ...o, differential: [...o.differential, { id, likelihood: "possible", reason: "" }] },
-    );
-  const name = (id: string) => DX_NAME[id] ?? id;
+const ONSET_WORD: Record<OnsetId, string> = {
+  acute: "Acute",
+  subacute: "Subacute",
+  chronic: "Chronic",
+  acute_on_chronic: "Acute on chronic",
+  recurrent: "Recurrent",
+};
+
+/** Who accepted a mark and when (the real desk stamps the clinician and the time). */
+const stamp = () => ({ by: "you", at: new Date().toISOString() });
+
+/** The questions the board still needs, answered in place or opened at their step. */
+function AskList({
+  rows,
+  setH,
+  go,
+  showFor = true,
+}: {
+  rows: readonly AskRow[];
+  /** Name the diagnoses that ask it; not inside one diagnosis's own Details. */
+  showFor?: boolean;
+  setH: StepProps["setH"];
+  go: StepProps["go"];
+}) {
   return (
-    <>
-      <Block title="Leading diagnosis" aside={d.leading ? null : <Tag state="live">Required</Tag>}>
-        {d.leading ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-body text-tk-ink font-semibold">{name(d.leading)}</span>
-            {DX.profile(d.leading)?.must_not_miss ? (
-              <Tag icon={<IC.flag {...ICON} className="size-3" />}>Must not miss</Tag>
-            ) : null}
-            <Button
-              size="s"
-              tone="ghost"
-              className="ml-auto"
-              onClick={() => set((o) => ({ ...o, leading: null }))}
+    <div className="flex flex-col">
+      {rows.map((r) => {
+        const label = (
+          <span>
+            {r.label}{" "}
+            {showFor ? <span className="text-tk-ink-3">· for {r.for.join(", ")} </span> : null}
+            <StepRef tag={r.step} />
+          </span>
+        );
+        if (r.mode === "yesno" || r.mode === "symptom_first")
+          return (
+            <YesNoRow
+              key={r.key}
+              label={label}
+              value={undefined}
+              onAnswer={(a) => setH((h) => answerAsk(h, r.target, a))}
+            />
+          );
+        if (r.mode === "options")
+          return (
+            <div
+              key={r.key}
+              className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
             >
-              Clear
+              <span className="text-ui text-tk-ink min-w-0 flex-1">{label}</span>
+              <Chips
+                label={r.label}
+                options={r.options ?? []}
+                selected={() => false}
+                onPick={(id) => setH((h) => answerAsk(h, r.target, id))}
+              />
+            </div>
+          );
+        return (
+          <div
+            key={r.key}
+            className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
+          >
+            <span className="text-ui text-tk-ink min-w-0 flex-1">{label}</span>
+            <Button size="s" onClick={() => go(TAG_STEP[r.step])}>
+              {r.step === "07" ? "Examine" : `Open ${STEP_NAME[r.step]}`}
             </Button>
           </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "Must not miss", and once marked unlikely, says so. A neutral tag: it is about the diagnosis, not
+ *  the patient's state, so it never takes the patient's state colours. */
+function MnmTag({ unlikely }: { unlikely: boolean }) {
+  return (
+    <Tag icon={<IC.isolation {...ICON} className="size-3" />}>
+      {unlikely ? "Must not miss · marked unlikely" : "Must not miss"}
+    </Tag>
+  );
+}
+
+function TimeCritical() {
+  return (
+    <span className="text-cap text-tk-ink-3 inline-flex items-center gap-1">
+      <IC.time {...ICON} className="size-3" />
+      Time-critical
+    </span>
+  );
+}
+
+/** A must-not-miss marked unlikely needs a reason of three words; it goes in the note. */
+function ReasonField({
+  row,
+  onReason,
+}: {
+  row: BoardRow;
+  onReason: (id: string, text: string) => void;
+}) {
+  const short = words(row.reason) < REASON_MIN_WORDS;
+  return (
+    <Field
+      label="Why is it unlikely? A must-not-miss needs a reason. It goes in the note."
+      error={short ? "At least three words." : undefined}
+    >
+      {(f) => (
+        <Textarea
+          {...f}
+          rows={2}
+          value={row.reason}
+          onChange={(e) => onReason(row.dx.logicalId, e.target.value)}
+        />
+      )}
+    </Field>
+  );
+}
+
+const CELL_FACE: Record<CellState, string> = {
+  blank: "·",
+  suggested_for: "+ Suggested",
+  suggested_against: "− Suggested",
+  for: "+ For",
+  against: "− Against",
+};
+const CELL_WORD: Record<CellState, string> = {
+  blank: "not weighed",
+  suggested_for: "suggested for",
+  suggested_against: "suggested against",
+  for: "for",
+  against: "against",
+};
+/** Neutral marks with a sign and a word: colour never carries the state, and no patient colours. */
+const CELL_STYLE: Record<CellState, string> = {
+  blank: "text-tk-ink-4 hover:bg-tk-hover",
+  suggested_for: "border border-dashed border-tk-line-strong text-tk-ink-2 hover:bg-tk-hover",
+  suggested_against: "border border-dashed border-tk-line-strong text-tk-ink-2 hover:bg-tk-hover",
+  for: "bg-tk-accent-tint text-tk-ink font-medium",
+  against: "bg-tk-surface text-tk-ink font-medium ring-1 ring-inset ring-tk-line-strong",
+};
+
+/** A finding as a chip in Details: the sign, then the words; a tap cycles it. */
+function MarkChip({
+  f,
+  state,
+  x,
+  onClick,
+  label,
+}: {
+  f: Finding;
+  state: CellState;
+  x: Derived;
+  onClick: () => void;
+  label: string;
+}) {
+  const sign = state === "against" || state === "suggested_against" ? "−" : "+";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={cx(
+        "text-cap rounded-ctl inline-flex min-h-7 items-center gap-1 px-2 transition-colors duration-150",
+        EASE,
+        FOCUS,
+        CELL_STYLE[state],
+      )}
+    >
+      <span className="font-tk-mono">{sign}</span>
+      <FindingWords item={f} x={x} />
+    </button>
+  );
+}
+
+/** Findings as rows, the board's diagnoses as columns; a tap cycles a cell (For, Against, blank). */
+function EvidenceMatrix({
+  x,
+  all,
+  onAll,
+  onCycle,
+  onAccept,
+  onDetails,
+}: {
+  x: Derived;
+  all: boolean;
+  onAll: (all: boolean) => void;
+  onCycle: (col: EvColumn, f: Finding) => void;
+  onAccept: (col: EvColumn) => void;
+  onDetails: (id: string) => void;
+}) {
+  const m = x.imp.matrix(all);
+  if (!m.cols.length)
+    return (
+      <p className="text-ui text-tk-ink-3 m-0">
+        Add a diagnosis first: each one becomes a column to weigh the findings against.
+      </p>
+    );
+  if (!m.rows.length)
+    return (
+      <p className="text-ui text-tk-ink-3 m-0">
+        Nothing recorded to weigh yet. Record the history and examination first.
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="region"
+        aria-label="Evidence matrix, scrolls sideways"
+        tabIndex={-1}
+        className="border-tk-line rounded-card max-w-full overflow-x-auto border"
+      >
+        <table className="text-ui w-max min-w-full border-separate border-spacing-0">
+          <caption className="sr-only">
+            Findings against diagnoses. Suggested marks are decision support until you accept them.
+          </caption>
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                className="bg-tk-surface border-tk-line text-cap text-tk-ink-3 sticky left-0 z-[1] min-w-48 border-b px-3 py-2 text-left font-medium"
+              >
+                Finding
+              </th>
+              {m.cols.map((c) => {
+                const r = c.row;
+                const tag =
+                  r.slot === "leading" ? "Leading" : r.slot === "also" ? "Also" : `#${r.position}`;
+                return (
+                  <th
+                    key={r.dx.logicalId}
+                    scope="col"
+                    className="border-tk-line border-b border-l px-2 py-1.5 text-left align-bottom font-normal"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onDetails(r.dx.logicalId)}
+                      className={cx(
+                        "rounded-ctl hover:bg-tk-hover flex max-w-44 flex-col items-start gap-0.5 px-1 py-0.5 text-left",
+                        FOCUS,
+                      )}
+                    >
+                      <span
+                        className={cx(
+                          "font-tk-mono text-cap tracking-[0.04em] uppercase",
+                          r.slot === "leading" ? "text-tk-accent" : "text-tk-ink-3",
+                        )}
+                      >
+                        {tag}
+                        {r.slot === "differential" && r.mustNotMiss ? " · Must not miss" : ""}
+                      </span>
+                      <span className="text-ui text-tk-ink line-clamp-2 font-medium">
+                        {r.dx.display}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {m.rows.map((f) => (
+              <tr key={f.ref}>
+                <th
+                  scope="row"
+                  className="bg-tk-surface border-tk-line sticky left-0 z-[1] border-b px-3 py-1.5 text-left font-normal"
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className={f.positive ? "text-tk-ink" : "text-tk-ink-3"}>
+                      <FindingWords item={f} x={x} />
+                    </span>
+                    <span className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}>{f.step}</span>
+                  </span>
+                </th>
+                {m.cols.map((c) => {
+                  const s = cellState(c, f.ref);
+                  return (
+                    <td key={c.row.dx.logicalId} className="border-tk-line border-b border-l p-1">
+                      <button
+                        type="button"
+                        onClick={() => onCycle(c, f)}
+                        aria-label={`${f.text} for ${c.row.dx.display}: ${CELL_WORD[s]}. Select to change.`}
+                        className={cx(
+                          "text-cap rounded-ctl inline-flex min-h-7 w-full min-w-26 items-center justify-center px-1.5 whitespace-nowrap transition-colors duration-150",
+                          EASE,
+                          FOCUS,
+                          CELL_STYLE[s],
+                        )}
+                      >
+                        {CELL_FACE[s]}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th
+                scope="row"
+                className="bg-tk-surface sticky left-0 z-[1] px-3 py-2 text-left font-normal"
+              >
+                <span className="text-cap text-tk-ink-3">Accepted</span>
+              </th>
+              {m.cols.map((c) => {
+                const n = counts(c);
+                const k = pendingSuggestions(c);
+                return (
+                  <td
+                    key={c.row.dx.logicalId}
+                    className="border-tk-line border-l px-2 py-2 align-top"
+                  >
+                    <div className="flex flex-col items-start gap-1.5">
+                      <span className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}>
+                        {`${n.for} + · ${n.against} −`}
+                      </span>
+                      {k ? (
+                        <Button size="s" onClick={() => onAccept(c)}>
+                          {`Accept suggested (${k})`}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {all || m.more ? (
+          <Button size="s" tone="ghost" onClick={() => onAll(!all)}>
+            {all ? "Show the findings that matter" : `Show all recorded findings (${m.more} more)`}
+          </Button>
         ) : null}
-        <div className="pt-2">
+        <span className="text-cap text-tk-ink-3 inline-flex items-center gap-1">
+          <IC.isolation {...ICON} className="size-3" />
+          Suggested marks are decision support. Nothing is stored until you accept it.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+type AddAs = "leading" | "differential" | "also";
+
+/** The matrix needs room: below 834 px, as on the real desk, evidence is weighed in Details. */
+const WIDE = "(min-width: 834px)";
+function useWide() {
+  return useSyncExternalStore(
+    (on) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener("change", on);
+      return () => m.removeEventListener("change", on);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+}
+
+function ImpressionStep({ d, x, set, setH, go }: StepProps) {
+  const imp = x.imp;
+  const b = imp.board;
+  const lead = b.leading;
+  const [view, setView] = useState<"list" | "matrix">("list");
+  const wide = useWide();
+  const matrixOn = wide && view === "matrix";
+  const [allRows, setAllRows] = useState(false);
+  const [more, setMore] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [addAs, setAddAs] = useState<AddAs>("differential");
+  const slot: AddAs = !lead ? "leading" : addAs === "leading" ? "differential" : addAs;
+
+  const setImp = (fn: (i: Draft["imp"]) => Draft["imp"]) => set((o) => ({ ...o, imp: fn(o.imp) }));
+  const add = (id: string, as: AddAs, likely?: Likelihood) =>
+    set((o) => {
+      if (o.dx.some((e) => e.id === id)) return o;
+      const to = as === "leading" && o.dx.some((e) => e.slot === "leading") ? "differential" : as;
+      const likelihood = likely && to === "differential" ? { [id]: likely } : {};
+      return {
+        ...o,
+        dx: [...o.dx, { id, slot: to }],
+        imp: { ...o.imp, likelihood: { ...o.imp.likelihood, ...likelihood } },
+      };
+    });
+  const makeLeading = (row: BoardRow) =>
+    set((o) => {
+      const old = o.dx.find((e) => e.slot === "leading")?.id ?? null;
+      return {
+        ...o,
+        dx: o.dx.map((e) =>
+          e.id === row.dx.logicalId
+            ? { id: e.id, slot: "leading" as const }
+            : e.slot === "leading"
+              ? { id: e.id, slot: "differential" as const }
+              : e,
+        ),
+        imp: afterSwap(o.imp, old, row.dx.logicalId),
+      };
+    });
+  const toDifferential = (row: BoardRow) =>
+    set((o) => ({
+      ...o,
+      dx: o.dx.map((e) =>
+        e.id === row.dx.logicalId ? { id: e.id, slot: "differential" as const } : e,
+      ),
+    }));
+  const remove = (row: BoardRow) =>
+    set((o) => ({
+      ...o,
+      dx: o.dx.filter((e) => e.id !== row.dx.logicalId),
+      imp: withoutDx(o.imp, row.dx.logicalId),
+    }));
+  const setFinal = (row: BoardRow, final: boolean) =>
+    set((o) => ({
+      ...o,
+      dx: o.dx.map((e) => (e.id === row.dx.logicalId ? { ...e, final } : e)),
+    }));
+  const onReason = (id: string, text: string) =>
+    setImp((i) => ({ ...i, reasons: { ...i.reasons, [id]: text } }));
+  const onCycle = (col: EvColumn, f: Finding) =>
+    setImp((i) =>
+      withMark(i, col.row.dx.logicalId, f.ref, nextState(cellState(col, f.ref)), stamp()),
+    );
+  const onAccept = (col: EvColumn) => setImp((i) => acceptColumn(i, col, stamp()));
+
+  const byRef = new Map<string, Finding>(imp.findings);
+  for (const f of imp.matrix(true).rows) if (!byRef.has(f.ref)) byRef.set(f.ref, f);
+  const leadCol = lead ? imp.col(lead.dx.logicalId) : undefined;
+  const supports = leadCol
+    ? Object.entries(leadCol.accepted)
+        .filter(([, a]) => a.w === "for")
+        .map(([ref]) => byRef.get(ref))
+        .filter((f): f is Finding => !!f)
+    : [];
+  const testsInPlan = (row: BoardRow) =>
+    (row.profile?.tests_to_decide ?? []).filter((t) => d.tests.includes(t)).length;
+  const missingReasons = b.differential.filter((r) => r.reasonMissing).length;
+  const shown = more ? imp.suggestions : imp.suggestions.slice(0, SUGGESTION_CHIPS);
+  const onBoardIds = new Set(d.dx.map((e) => e.id));
+  const detailsRow = open
+    ? [lead, ...b.differential, ...b.also].find((r) => r?.dx.logicalId === open)
+    : null;
+  const leadMeta = lead ? (d.imp.meta[lead.dx.logicalId] ?? {}) : {};
+  const nTests = lead ? testsInPlan(lead) : 0;
+
+  return (
+    <>
+      {/* Leading: primary for this visit */}
+      <section
+        aria-labelledby="imp-leading"
+        className="border-tk-line rounded-card flex flex-col gap-3 border px-4 py-4"
+      >
+        {lead ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span
+                id="imp-leading"
+                className="text-cap text-tk-accent inline-flex items-center gap-1.5 font-semibold tracking-[0.06em] uppercase"
+              >
+                <StarIcon {...ICON} className="size-3.5 fill-current" />
+                Leading · primary for this visit
+              </span>
+              <Segments<"working" | "final">
+                label={`Status of ${lead.dx.display}`}
+                value={d.dx.find((e) => e.id === lead.dx.logicalId)?.final ? "final" : "working"}
+                onChange={(v) => setFinal(lead, v === "final")}
+                options={[
+                  { value: "working", label: "Working" },
+                  { value: "final", label: "Final" },
+                ]}
+              />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="flex flex-wrap items-center gap-2">
+                <h3 className="text-heading-s text-tk-ink m-0">{lead.dx.display}</h3>
+                {lead.mustNotMiss ? <MnmTag unlikely={false} /> : null}
+                {lead.timeCritical ? <TimeCritical /> : null}
+              </span>
+              <span className="text-cap text-tk-ink-3">Not coded</span>
+            </div>
+            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-cap text-tk-ink-3">Supports it</span>
+                {supports.length ? (
+                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                    {supports.map((f) => (
+                      <li key={f.ref}>
+                        <span className="bg-tk-accent-tint text-cap text-tk-ink rounded-ctl inline-flex min-h-7 items-center gap-1 pr-0.5 pl-2">
+                          <span className="font-tk-mono">+</span>
+                          <FindingWords item={f} x={x} />
+                          <button
+                            type="button"
+                            aria-label={`Remove ${f.text} from the support`}
+                            onClick={() =>
+                              setImp((i) => withMark(i, lead.dx.logicalId, f.ref, "blank", stamp()))
+                            }
+                            className={cx(
+                              "hover:bg-tk-surface rounded-ctl inline-flex size-6 items-center justify-center",
+                              FOCUS,
+                            )}
+                          >
+                            <XIcon {...ICON} className="size-3" />
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-ui text-tk-ink-3 m-0">
+                    {leadCol && leadCol.suggested.size
+                      ? "Nothing accepted yet. Open the matrix or Details to accept."
+                      : "Nothing accepted yet."}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5" aria-live="polite">
+                <span className="text-cap text-tk-ink-3">Not yet explained by any diagnosis</span>
+                {imp.unexplained.length ? (
+                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                    {imp.unexplained.map((f) => (
+                      <li key={f.ref}>
+                        <button
+                          type="button"
+                          onClick={() => setImp((i) => explainWithLeading(i, b, f.ref, stamp()))}
+                          aria-label={`${f.text}: link it to ${lead.dx.display}`}
+                          className={cx(
+                            "text-cap text-tk-ink border-tk-line-strong rounded-ctl hover:bg-tk-hover inline-flex min-h-7 items-center gap-1 border border-dashed px-2",
+                            FOCUS,
+                          )}
+                        >
+                          <FindingWords item={f} x={x} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-ui text-tk-ink-3 m-0">
+                    Everything recorded is explained by a diagnosis.
+                  </p>
+                )}
+              </div>
+            </div>
+            <p className={cx("text-cap text-tk-ink-3 m-0", NUM)} aria-live="polite">
+              {[
+                leadMeta.onset ? ONSET_WORD[leadMeta.onset] : null,
+                leadMeta.severity ? `${leadMeta.severity} (your grading)` : null,
+                `${nTests} ${nTests === 1 ? "test" : "tests"} in plan`,
+                missingReasons
+                  ? `${missingReasons} must-not-miss ${missingReasons === 1 ? "needs" : "need"} a reason`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="s" onClick={() => toDifferential(lead)}>
+                Move to differential
+              </Button>
+              <Button size="s" tone="ghost" onClick={() => setOpen(lead.dx.logicalId)}>
+                Details
+              </Button>
+              <Button
+                size="s"
+                tone="ghost"
+                title="Added by mistake: remove"
+                onClick={() => remove(lead)}
+              >
+                Remove
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <span id="imp-leading" className="text-ui text-tk-ink font-semibold">
+              No leading diagnosis yet
+            </span>
+            <p className="text-ui text-tk-ink-3 m-0">
+              Add the diagnosis you would treat for now below, or pick it from what the findings
+              suggest.
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* Also this visit: co-existing */}
+      {b.also.length ? (
+        <Block title="Also this visit: co-existing">
+          <ul className="m-0 flex list-none flex-col p-0">
+            {b.also.map((row) => (
+              <li
+                key={row.dx.logicalId}
+                className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-ui text-tk-ink font-medium">{row.dx.display}</span>
+                  <span className="text-cap text-tk-ink-3">Not coded</span>
+                </span>
+                <Button size="s" tone="ghost" onClick={() => setOpen(row.dx.logicalId)}>
+                  Details
+                </Button>
+                <Button
+                  size="s"
+                  tone="ghost"
+                  title="Added by mistake: remove"
+                  onClick={() => remove(row)}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      ) : null}
+
+      {/* Differential: the clinician's order and likelihood; must-not-miss pinned until reasoned */}
+      <Block
+        title={`Differential (${b.differential.length})`}
+        tools={
+          wide ? (
+            <Segments<"list" | "matrix">
+              label="Differential view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "list", label: "List" },
+                { value: "matrix", label: "Evidence matrix" },
+              ]}
+            />
+          ) : null
+        }
+      >
+        {matrixOn ? (
+          <EvidenceMatrix
+            x={x}
+            all={allRows}
+            onAll={setAllRows}
+            onCycle={onCycle}
+            onAccept={onAccept}
+            onDetails={setOpen}
+          />
+        ) : b.differential.length ? (
+          <>
+            <p className="text-cap text-tk-ink-3 m-0 pb-1">
+              Must-not-miss stay on top until you mark them unlikely, with a reason.
+            </p>
+            <ol className="m-0 flex list-none flex-col p-0">
+              {b.differential.map((row) => {
+                const col = imp.col(row.dx.logicalId);
+                const c = col ? counts(col) : { for: 0, against: 0 };
+                const moveTo = (dir: -1 | 1) => {
+                  const next = move(b, row.dx.logicalId, dir);
+                  if (next) setImp((i) => ({ ...i, order: next }));
+                };
+                return (
+                  <li
+                    key={row.dx.logicalId}
+                    className="border-tk-line flex flex-col gap-2 border-b py-3 last:border-b-0"
+                  >
+                    <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                      <span className="flex shrink-0 flex-col">
+                        <IconButton
+                          label={`Move ${row.dx.display} up`}
+                          disabled={!canMove(b, row.dx.logicalId, -1)}
+                          onClick={() => moveTo(-1)}
+                        >
+                          <ArrowUpIcon {...ICON} className="size-3.5" />
+                        </IconButton>
+                        <IconButton
+                          label={`Move ${row.dx.display} down`}
+                          disabled={!canMove(b, row.dx.logicalId, 1)}
+                          onClick={() => moveTo(1)}
+                        >
+                          <ArrowDownIcon {...ICON} className="size-3.5" />
+                        </IconButton>
+                      </span>
+                      <span
+                        className={cx("font-tk-mono text-cap text-tk-ink-3 w-6 shrink-0 pt-1", NUM)}
+                      >{`#${row.position}`}</span>
+                      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-body text-tk-ink font-medium">
+                            {row.dx.display}
+                          </span>
+                          {row.mustNotMiss ? (
+                            <MnmTag unlikely={row.likelihood === "unlikely"} />
+                          ) : null}
+                          {row.timeCritical ? <TimeCritical /> : null}
+                          <span
+                            className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}
+                          >{`${c.for} for · ${c.against} against`}</span>
+                        </span>
+                        <span className="text-cap text-tk-ink-3">{imp.basis(row)}</span>
+                      </div>
+                      <Chips
+                        label={`Likelihood of ${row.dx.display}`}
+                        options={LIKELY.map((l) => ({ id: l.value, label: l.label }))}
+                        selected={(l) => row.likelihood === l}
+                        onPick={(l) =>
+                          setImp((i) => withLikelihood(i, row.dx.logicalId, l as Likelihood))
+                        }
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-2 @3xl:pl-[4.5rem]">
+                      <Button size="s" tone="ghost" onClick={() => setOpen(row.dx.logicalId)}>
+                        Details
+                      </Button>
+                      <Button size="s" tone="ghost" onClick={() => makeLeading(row)}>
+                        Make leading
+                      </Button>
+                      <Button
+                        size="s"
+                        tone="ghost"
+                        title="Added by mistake: remove"
+                        onClick={() => remove(row)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                    {row.mustNotMiss && row.likelihood === "unlikely" ? (
+                      <div className="@3xl:pl-[4.5rem]">
+                        <ReasonField row={row} onReason={onReason} />
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        ) : (
+          <p className="text-ui text-tk-ink-3 m-0">No differential yet.</p>
+        )}
+      </Block>
+
+      {/* Also considered with these findings: decision support, never ranked by likelihood */}
+      {imp.suggestions.length ? (
+        <section
+          aria-labelledby="imp-suggestions"
+          className="border-tk-line-strong rounded-card flex flex-col gap-2 border border-dashed px-4 py-3"
+        >
+          <h3 id="imp-suggestions" className="text-ui text-tk-ink m-0 font-normal">
+            Also considered with these findings.{" "}
+            <span className="text-tk-ink-3">
+              Decision support: add only what you would consider.
+            </span>
+          </h3>
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            {shown.map((g) => (
+              <li key={g.dxId}>
+                <button
+                  type="button"
+                  title={g.why.join("; ")}
+                  aria-describedby={`sugg-why-${g.dxId}`}
+                  onClick={() =>
+                    add(g.dxId, g.forLeading && !lead ? "leading" : "differential", "possible")
+                  }
+                  className={cx(
+                    "text-ui text-tk-ink border-tk-line bg-tk-surface rounded-ctl hover:bg-tk-hover inline-flex min-h-8 items-center gap-1 border px-2.5",
+                    FOCUS,
+                  )}
+                >
+                  <PlusIcon {...ICON} className="size-3.5" />
+                  {DX_NAME[g.dxId]}
+                  {g.mustNotMiss ? (
+                    <IC.isolation {...ICON} aria-label="Must not miss" className="size-3" />
+                  ) : null}
+                </button>
+                <span id={`sugg-why-${g.dxId}`} className="sr-only">
+                  {`${g.forLeading && !lead ? "Adds as the leading diagnosis. " : ""}Suggested by: ${g.why.join("; ")}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {imp.suggestions.length > SUGGESTION_CHIPS ? (
+            <Button size="s" tone="ghost" className="self-start" onClick={() => setMore(!more)}>
+              {more ? "Show fewer" : `Show ${imp.suggestions.length - SUGGESTION_CHIPS} more`}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* Add a diagnosis */}
+      <Block title="Add a diagnosis">
+        <div className="flex flex-col gap-2">
+          <Segments<AddAs>
+            label="Add as"
+            value={slot}
+            onChange={setAddAs}
+            options={[
+              ...(lead ? [] : [{ value: "leading" as const, label: "Leading" }]),
+              { value: "differential", label: "Differential" },
+              { value: "also", label: "Also this visit" },
+            ]}
+          />
           <Combobox
-            aria-label="Choose a diagnosis"
-            options={DX_OPTIONS}
+            aria-label="Diagnosis"
+            options={DX_OPTIONS.filter((o) => !onBoardIds.has(o.value))}
             value={null}
-            onChange={(v) => v && (d.leading ? diff(v) : lead(v))}
-            placeholder={d.leading ? "Add to the differential" : "Search the diagnosis list"}
-            empty="No diagnosis in the catalogue matches"
+            onChange={(v) => v && add(v, slot)}
+            placeholder="Search the diagnosis list"
+            empty="No diagnosis in the catalogue matches, or it is already on this visit"
+            lead={<SearchIcon {...ICON} className="size-3.5" />}
           />
         </div>
       </Block>
-      <Block title="Differential" aside={<Tag>{d.differential.length}</Tag>}>
-        {d.differential.length ? (
-          d.differential.map((z) => {
-            const mnm = !!DX.profile(z.id)?.must_not_miss;
-            const short =
-              z.likelihood === "unlikely" &&
-              mnm &&
-              z.reason.trim().split(/\s+/).filter(Boolean).length < 3;
-            const upd = (p: Partial<typeof z>) =>
-              set((o) => ({
-                ...o,
-                differential: o.differential.map((y) => (y.id === z.id ? { ...y, ...p } : y)),
-              }));
-            return (
-              <div
-                key={z.id}
-                className="border-tk-line flex flex-col gap-2 border-b py-2 last:border-b-0"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-ui text-tk-ink min-w-0 flex-1 font-medium">
-                    {name(z.id)}
-                  </span>
-                  {mnm ? (
-                    <Tag icon={<IC.flag {...ICON} className="size-3" />}>Must not miss</Tag>
-                  ) : null}
-                  <Segments<Likelihood>
-                    label={`How likely is ${name(z.id)}`}
-                    value={z.likelihood}
-                    onChange={(l) => upd({ likelihood: l })}
-                    options={LIKELY}
-                  />
-                  <IconButton
-                    label={`Remove ${name(z.id)}`}
-                    onClick={() =>
-                      set((o) => ({
-                        ...o,
-                        differential: o.differential.filter((y) => y.id !== z.id),
-                      }))
-                    }
-                  >
-                    <XIcon {...ICON} className="size-3.5" />
-                  </IconButton>
-                </div>
-                {z.likelihood === "unlikely" && mnm ? (
-                  <Field
-                    label="Why it is unlikely"
-                    error={
-                      short
-                        ? "A must-not-miss marked unlikely needs a reason of three words or more."
-                        : undefined
-                    }
-                  >
-                    {(f) => (
-                      <Input
-                        {...f}
-                        value={z.reason}
-                        onChange={(e) => upd({ reason: e.target.value })}
-                      />
-                    )}
-                  </Field>
-                ) : null}
-              </div>
-            );
-          })
-        ) : (
-          <p className="text-ui text-tk-ink-3 m-0">
-            Nothing yet. Add from the list below or search.
-          </p>
-        )}
-      </Block>
-      <Block title="Also considered with these findings" aside={<Tag>{x.suggested.length}</Tag>}>
-        <p className="text-cap text-tk-ink-3 m-0 pb-2">
-          From the signed differential rules, in rule order with must-not-miss first. Never ranked
-          by likelihood; nothing is added until you add it.
-        </p>
-        <ul className="m-0 flex list-none flex-col p-0">
-          {shown.map((s) => (
-            <li
-              key={s.dxId}
-              className="border-tk-line flex flex-wrap items-center gap-2 border-b py-2 last:border-b-0"
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-ui text-tk-ink font-medium">{name(s.dxId)}</span>
-                <span className="text-cap text-tk-ink-3">{s.why.join(" · ")}</span>
-              </span>
-              {s.mustNotMiss ? (
-                <Tag icon={<IC.flag {...ICON} className="size-3" />}>Must not miss</Tag>
-              ) : null}
-              {!d.leading ? (
-                <Button size="s" onClick={() => lead(s.dxId)}>
-                  Leading
-                </Button>
-              ) : null}
-              {s.forLeading ? null : (
-                <Button size="s" tone="ghost" onClick={() => diff(s.dxId)}>
-                  Differential
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {x.suggested.length > 8 ? (
-          <Button size="s" tone="ghost" onClick={() => setAll(!all)}>
-            {all ? "Show fewer" : `Show all ${x.suggested.length}`}
-          </Button>
-        ) : null}
-      </Block>
+
+      {detailsRow ? (
+        <DxDetails
+          row={detailsRow}
+          d={d}
+          x={x}
+          set={set}
+          setH={setH}
+          go={(s) => {
+            setOpen(null);
+            go(s);
+          }}
+          onCycle={onCycle}
+          onAccept={onAccept}
+          onReason={onReason}
+          onMakeLeading={(r) => {
+            makeLeading(r);
+            setOpen(null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </>
   );
 }
 
+/** One diagnosis in full: its evidence, the questions it still needs, onset, severity, the tests that
+ *  would decide it and your reasoning. A centred dialog. */
+function DxDetails({
+  row,
+  d,
+  x,
+  set,
+  setH,
+  go,
+  onCycle,
+  onAccept,
+  onReason,
+  onMakeLeading,
+  onClose,
+}: {
+  row: BoardRow;
+  d: Draft;
+  x: Derived;
+  set: StepProps["set"];
+  setH: StepProps["setH"];
+  go: StepProps["go"];
+  onCycle: (col: EvColumn, f: Finding) => void;
+  onAccept: (col: EvColumn) => void;
+  onReason: (id: string, text: string) => void;
+  onMakeLeading: (row: BoardRow) => void;
+  onClose: () => void;
+}) {
+  const imp = x.imp;
+  const id = row.dx.logicalId;
+  const p = row.profile;
+  const meta: DxMeta = d.imp.meta[id] ?? {};
+  const setMeta = (patch: Partial<DxMeta>) =>
+    set((o) => {
+      const next: DxMeta = { ...(o.imp.meta[id] ?? {}), ...patch };
+      for (const k of Object.keys(next) as (keyof DxMeta)[])
+        if (next[k] === undefined) delete next[k];
+      return { ...o, imp: { ...o.imp, meta: { ...o.imp.meta, [id]: next } } };
+    });
+  const col = imp.col(id);
+  const rows = imp.matrix(true).rows;
+  const marks = (want: CellState[]) =>
+    col ? rows.filter((f) => want.includes(cellState(col, f.ref))) : [];
+  const onsets = p?.onset.allowed ?? (["acute", "chronic", "acute_on_chronic"] as OnsetId[]);
+  const asks = imp.asksFor(id);
+  const role =
+    row.slot === "leading"
+      ? "Leading · primary"
+      : row.slot === "also"
+        ? "Also this visit"
+        : row.mustNotMiss
+          ? "Differential · must not miss"
+          : "Differential";
+  const chipList = (list: Finding[], what: string) =>
+    list.length && col ? (
+      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        {list.map((f) => (
+          <li key={f.ref}>
+            <MarkChip
+              f={f}
+              x={x}
+              state={cellState(col, f.ref)}
+              label={`${f.text}: ${what}. Select to change.`}
+              onClick={() => onCycle(col, f)}
+            />
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className="text-ui text-tk-ink-3 m-0">None.</p>
+    );
+  const pending = col ? pendingSuggestions(col) : 0;
+  const group = (title: string, children: ReactNode) => (
+    <section className="flex flex-col gap-2">
+      <h4 className="text-cap text-tk-ink-3 m-0 font-semibold tracking-[0.06em] uppercase">
+        {title}
+      </h4>
+      {children}
+    </section>
+  );
+  const pickOne = (
+    label: string,
+    options: { id: string; label: string }[],
+    value: string | undefined,
+    onPick: (v: string | undefined) => void,
+  ) => (
+    <Chips
+      label={label}
+      options={options}
+      selected={(v) => v === value}
+      onPick={(v) => onPick(v === value ? undefined : v)}
+    />
+  );
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="wide"
+      title={row.dx.display}
+      description={`${role} · Not coded`}
+      actions={
+        <>
+          {row.slot === "differential" ? (
+            <Button onClick={() => onMakeLeading(row)}>Make leading</Button>
+          ) : null}
+          <Button tone="primary" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {row.mustNotMiss || row.timeCritical ? (
+          <span className="flex flex-wrap items-center gap-2">
+            {row.mustNotMiss ? <MnmTag unlikely={row.likelihood === "unlikely"} /> : null}
+            {row.timeCritical ? <TimeCritical /> : null}
+          </span>
+        ) : null}
+        <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-2">
+          <div className="flex flex-col gap-5">
+            {group(
+              "Evidence",
+              <>
+                <span className="text-cap text-tk-ink-3">Suggested</span>
+                {chipList(marks(["suggested_for", "suggested_against"]), "suggested")}
+                {pending && col ? (
+                  <Button size="s" className="self-start" onClick={() => onAccept(col)}>
+                    {`Accept suggested (${pending})`}
+                  </Button>
+                ) : null}
+                <span className="text-cap text-tk-ink-3">For</span>
+                {chipList(marks(["for"]), "for")}
+                <span className="text-cap text-tk-ink-3">Against</span>
+                {chipList(marks(["against"]), "against")}
+              </>,
+            )}
+            {asks.length
+              ? group("Not asked yet", <AskList rows={asks} setH={setH} go={go} showFor={false} />)
+              : null}
+          </div>
+          <div className="flex flex-col gap-5">
+            {group(
+              "Onset",
+              pickOne(
+                "Onset",
+                onsets.map((o) => ({ id: o, label: ONSET_WORD[o] })),
+                meta.onset,
+                (o) => setMeta({ onset: o as OnsetId | undefined }),
+              ),
+            )}
+            {p?.severity.kind === "clinician"
+              ? group(
+                  "Severity",
+                  <>
+                    {pickOne(
+                      "Severity",
+                      p.severity.options.map((o) => ({ id: o, label: o })),
+                      meta.severity,
+                      (s) => setMeta({ severity: s }),
+                    )}
+                    <p className="text-cap text-tk-ink-3 m-0">
+                      Your grading. MedSync does not grade automatically without a signed rule.
+                    </p>
+                  </>,
+                )
+              : null}
+            {p?.tests_to_decide.length
+              ? group(
+                  "Tests that would help decide",
+                  <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                    {p.tests_to_decide.map((t) => {
+                      const planned = d.tests.includes(t);
+                      return (
+                        <li key={t} className="flex min-h-8 items-center justify-between gap-3">
+                          <span className="text-ui text-tk-ink">{imp.testName(t)}</span>
+                          {planned ? (
+                            <span className="text-cap text-tk-accent inline-flex items-center gap-1 font-semibold">
+                              <CheckIcon {...ICON} className="size-3" />
+                              In plan
+                            </span>
+                          ) : TEST_NAME[t] ? (
+                            <Button
+                              size="s"
+                              onClick={() => set((o) => ({ ...o, tests: [...o.tests, t] }))}
+                            >
+                              Add to plan
+                            </Button>
+                          ) : (
+                            <span className="text-cap text-tk-ink-3">
+                              Not on this hospital’s test menu
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>,
+                )
+              : null}
+            {row.mustNotMiss && row.likelihood === "unlikely" ? (
+              <ReasonField row={row} onReason={onReason} />
+            ) : null}
+            <Field label="Your reasoning">
+              {(f) => (
+                <Textarea
+                  {...f}
+                  rows={3}
+                  value={meta.reasoning ?? ""}
+                  onChange={(e) => setMeta({ reasoning: e.target.value || undefined })}
+                />
+              )}
+            </Field>
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function PlanStep({ d, x, set }: StepProps) {
-  const problems = [d.leading, ...d.differential.map((z) => z.id)].filter(Boolean) as string[];
+  const problems = [x.imp.board.leading, ...x.imp.board.differential]
+    .filter((r) => !!r)
+    .map((r) => r.dx.logicalId);
   const tests = [
     ...new Set(problems.flatMap((id) => DX.profile(id)?.tests_to_decide ?? [])),
   ].filter((t) => TEST_NAME[t]);

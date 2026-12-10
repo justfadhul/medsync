@@ -11,8 +11,8 @@ import type {
   ExamDraft,
   VitalsDraft as ExamVitalsDraft,
 } from "@/lib/clerking/exam/payload";
-import type { Board, BoardRow, Likelihood } from "@/lib/clerking/impression/board";
-import type { FindingRef } from "@/lib/clerking/impression/facts";
+import type { ImpressionDraft, RecordedDx } from "@/lib/clerking/impression/board";
+import type { Finding, FindingRef } from "@/lib/clerking/impression/facts";
 import type { Linked } from "@/lib/clerking/linkage";
 import type { SummaryDraft } from "@/lib/clerking/summary/review";
 import type { AdultVitals } from "@/lib/triage/types";
@@ -36,9 +36,12 @@ import { suggestions as examSuggestions } from "@/lib/clerking/exam/suggest";
 import { parseVitalsDraft } from "@/lib/clerking/exam/vitals";
 import { evaluateFlags, toBadges } from "@/lib/clerking/flags";
 import { asks } from "@/lib/clerking/impression/ask";
+import { basisLine } from "@/lib/clerking/impression/basis";
+import { buildBoard, EMPTY_IMPRESSION, signBlocks } from "@/lib/clerking/impression/board";
 import { dxLive, parseDxCatalogue } from "@/lib/clerking/impression/catalogue";
-import { columns } from "@/lib/clerking/impression/evidence";
-import { atomRef, CLINICAL_VIEWER } from "@/lib/clerking/impression/facts";
+import { composeImpression } from "@/lib/clerking/impression/compose";
+import { columns, matrix, unexplained } from "@/lib/clerking/impression/evidence";
+import { atomRef, CLINICAL_VIEWER, recordedFindings } from "@/lib/clerking/impression/facts";
 import { suggestions } from "@/lib/clerking/impression/suggest";
 import { linkedAnswers } from "@/lib/clerking/linkage";
 import { CLERKING_CATALOGUE, CLERKING_SIGNOFF } from "@/lib/clerking/load";
@@ -97,10 +100,13 @@ export interface VitalsDraft extends ExamVitalsDraft {
   consc: Consciousness;
 }
 export type ExamState = "not" | "normal" | "found";
-export interface DxPick {
+/** A diagnosis on this visit: its catalogue id and where it sits (the record's rank and
+ *  verification, as the real desk writes them). */
+export interface DxEntry {
   id: string;
-  likelihood: Likelihood;
-  reason: string;
+  slot: "leading" | "differential" | "also";
+  /** Final rather than working (confirmed rather than provisional); never for a differential. */
+  final?: boolean;
 }
 export interface Draft {
   header: { historian?: string };
@@ -112,8 +118,10 @@ export interface Draft {
   ex: ExamDraft;
   /** Step 08 as the real desk keeps it: mode, your words, syndrome, ticks and the review. */
   sum: SummaryDraft;
-  leading: string | null;
-  differential: DxPick[];
+  /** The visit's diagnoses, as the real desk records them (conditions): catalogue ids by slot. */
+  dx: DxEntry[];
+  /** Step 09's draft as the real desk keeps it: order, likelihood, reasons, evidence, meta. */
+  imp: ImpressionDraft;
   tests: string[];
   /** Tests ordered from the plan: a sample, sent nowhere. */
   orders: Record<string, { why: string; urgent: boolean; at: string }>;
@@ -158,8 +166,8 @@ export function sampleDraft(): Draft {
     exam: {},
     ex: emptyExam(EXAM_CATALOGUE.version),
     sum: { mode: "composed" },
-    leading: null,
-    differential: [],
+    dx: [],
+    imp: { ...EMPTY_IMPRESSION, catalogueVersion: DX.version },
     tests: [],
     orders: {},
     planText: "",
@@ -241,21 +249,6 @@ function examText(
   return lines.join("\n");
 }
 
-function impressionText(d: Draft): string {
-  const lines: string[] = [];
-  if (d.leading) lines.push(`Leading: ${DX_NAME[d.leading] ?? d.leading}.`);
-  if (d.differential.length)
-    lines.push(
-      `Differential: ${d.differential
-        .map(
-          (x) =>
-            `${DX_NAME[x.id] ?? x.id} (${x.likelihood}${x.reason.trim() ? `: ${x.reason.trim()}` : ""})`,
-        )
-        .join("; ")}.`,
-    );
-  return lines.join("\n");
-}
-
 function planText(d: Draft): string {
   const lines: string[] = [];
   if (d.tests.length) lines.push(`Tests: ${d.tests.map((t) => TEST_NAME[t] ?? t).join(", ")}.`);
@@ -264,22 +257,81 @@ function planText(d: Draft): string {
   return lines.join("\n");
 }
 
-/** A board shaped as the suggestion engine reads it: who is already on it. */
-function boardOf(d: Draft): Board {
-  const row = (id: string) =>
-    ({
-      dx: { dxId: id, logicalId: id, display: DX_NAME[id] ?? id },
-      // Unsigned reasoning is inert (SI10): a profile only when the sign-off covers it.
-      profile: LIVE.profile(id) ? (DX.profile(id) ?? null) : null,
-    }) as unknown as BoardRow;
-  return {
-    leading: d.leading ? row(d.leading) : null,
-    differential: d.differential.map((x) => row(x.id)),
-    also: [],
+/** The visit's diagnoses as condition rows (the real desk reads them from the record). */
+function recordedOf(d: Draft): RecordedDx[] {
+  return d.dx.map((e) => ({
+    logicalId: e.id,
+    versionId: e.id,
+    termId: e.id,
+    dxId: e.id,
+    display: DX_NAME[e.id] ?? e.id,
+    code: null,
+    typed: false,
+    rank: e.slot === "leading" ? "primary" : "secondary",
+    verification:
+      e.slot === "differential" ? "differential" : e.final ? "confirmed" : "provisional",
+    restrictedClass: null,
+    restricted: false,
+    onProblemList: false,
+    cosignPending: false,
+    addedHere: true,
+  }));
+}
+
+/**
+ * Step 09 as the real desk derives it (components/clerking/impression/model.ts): the board, the
+ * evidence columns, what is not yet explained, the suggestions, the questions, the basis lines,
+ * what blocks signing and the composed impression for the note.
+ */
+function impressionOf(d: Draft, x: Parameters<typeof columns>[0]["x"]) {
+  const board = buildBoard({
+    diagnoses: recordedOf(d),
+    draft: d.imp,
+    dx: DX,
+    live: LIVE,
+    viewer: CLINICAL_VIEWER,
     deferred: null,
-    hidden: 0,
+  });
+  const ev = { x, board, draft: d.imp, live: LIVE, viewer: CLINICAL_VIEWER };
+  const cols = columns(ev);
+  const findings = new Map<string, Finding>(recordedFindings(x).map((f) => [f.ref, f]));
+  const notExplained = unexplained(ev);
+  const allAsks = asks({ x, dx: DX, board, viewer: CLINICAL_VIEWER });
+  const testName = (id: string) => TEST_NAME[id] ?? id.replace(/^test\./, "").replace(/_/g, " ");
+  const onIds = new Set(d.dx.map((e) => e.id));
+  return {
+    board,
+    cols,
+    col: (id: string) => cols.find((c) => c.row.dx.logicalId === id),
+    findings,
+    unexplained: notExplained,
+    matrix: (all: boolean) => matrix(ev, all, cols),
+    suggestions: suggestions({ x, dx: DX, live: LIVE, viewer: CLINICAL_VIEWER, board }).filter(
+      (sg) => DX_NAME[sg.dxId] && !onIds.has(sg.dxId),
+    ),
+    asks: allAsks,
+    asksFor: (id: string) => asks({ x, dx: DX, board, viewer: CLINICAL_VIEWER, only: id }),
+    basis: (row: (typeof board.differential)[number]) =>
+      basisLine({
+        row,
+        column: cols.find((c) => c.row.dx.logicalId === row.dx.logicalId),
+        draft: d.imp,
+        findings,
+        asks: allAsks,
+        tests: { name: testName, inPlan: new Set(d.tests) },
+      }),
+    testName,
+    blocks: signBlocks(board),
+    text: composeImpression({
+      board,
+      draft: d.imp,
+      findings,
+      unexplained: notExplained,
+      audience: "clinical",
+    }),
   };
 }
+export type ImpDerived = ReturnType<typeof impressionOf>;
 
 export function derive(d: Draft) {
   const h = d.history;
@@ -352,18 +404,12 @@ export function derive(d: Draft) {
   ).length;
   const vitalsDone = anyNow && !news.provisional;
   const examTone = vitalsDone && examined ? "done" : anyNow || examined ? "partial" : "open";
-  const si = summaryOf(d, x);
+  const imp = impressionOf(d, x);
+  const si = summaryOf(d, x, imp);
   const missing = [
-    ...(d.leading ? [] : ["req.impression"]),
+    ...(imp.board.leading ? [] : ["req.impression"]),
     ...(d.planText.trim() || d.tests.length || d.obs ? [] : ["req.plan"]),
-    ...(d.differential.some(
-      (x) =>
-        x.likelihood === "unlikely" &&
-        DX.profile(x.id)?.must_not_miss &&
-        x.reason.trim().split(/\s+/).filter(Boolean).length < 3,
-    )
-      ? ["si.mnm_reason"]
-      : []),
+    ...(imp.blocks.length ? ["si.mnm_reason"] : []),
   ];
   const status = sectionStatuses({
     cat: CAT,
@@ -379,7 +425,7 @@ export function derive(d: Draft) {
   const sectionText = {
     exam: examText(d, news, examBlocks),
     summary: summaryText(si.view, d.sum),
-    impression: impressionText(d),
+    impression: imp.text,
     plan: planText(d),
   };
   const blocks = compose({
@@ -395,13 +441,7 @@ export function derive(d: Draft) {
     audience: "clinical",
   }).map((b) => ({ key: b.key, head: b.head, text: b.text }));
 
-  const suggested = suggestions({
-    x,
-    dx: DX,
-    live: LIVE,
-    viewer: CLINICAL_VIEWER,
-    board: boardOf(d),
-  }).filter((s) => DX_NAME[s.dxId]);
+  const suggested = imp.suggestions;
 
   const required = news
     ? requiredObservation({
@@ -423,6 +463,7 @@ export function derive(d: Draft) {
     required,
     examined,
     si,
+    imp,
     exam: {
       x,
       results: examF.results,
@@ -451,12 +492,10 @@ const ASK_PREFIX: Record<string, string> = {
   panel: "pn",
   past_detail: "pmh",
 };
-function summaryOf(d: Draft, x: Parameters<typeof composeSummary>[0]["x"]) {
-  const board = boardOf(d);
+function summaryOf(d: Draft, x: Parameters<typeof composeSummary>[0]["x"], imp: ImpDerived) {
   const named = new Set<FindingRef>();
   const marked = new Set<FindingRef>();
-  const draft = { evidence: {} } as unknown as Parameters<typeof columns>[0]["draft"];
-  for (const col of columns({ x, board, draft, live: LIVE, viewer: CLINICAL_VIEWER })) {
+  for (const col of imp.cols) {
     for (const r of col.suggested.keys()) marked.add(r);
     for (const e of [
       ...(col.row.profile?.suggest_for ?? []),
@@ -491,7 +530,7 @@ function summaryOf(d: Draft, x: Parameters<typeof composeSummary>[0]["x"]) {
     changes: review === "changed" && d.sum.review ? diff(d.sum.review.snapshot, snapshot) : [],
     composedMoved:
       d.sum.mode === "words" && !!d.sum.wordsBase && d.sum.wordsBase !== hashString(view.text),
-    asks: asks({ x, dx: DX, board, viewer: CLINICAL_VIEWER }),
+    asks: imp.asks,
   };
 }
 export type SiDerived = ReturnType<typeof summaryOf>;
