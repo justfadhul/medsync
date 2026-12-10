@@ -675,6 +675,8 @@ interface StepProps {
   setH: (fn: (h: History) => History) => void;
   openComplaint: (key: string) => void;
   go: (s: Step) => void;
+  /** A step that needs the whole desk (the diagnosis board) hides the flags and note column. */
+  setFull?: (on: boolean) => void;
 }
 
 const COMPLAINT_OPTIONS = CAT.symptoms
@@ -2890,11 +2892,16 @@ function useWide() {
   );
 }
 
-function ImpressionStep({ d, x, set, setH, go }: StepProps) {
+function ImpressionStep({ d, x, set, setH, go, setFull }: StepProps) {
   const imp = x.imp;
   const b = imp.board;
   const lead = b.leading;
   const [mode, setMode] = useState<"list" | "board">("list");
+  // The board takes the whole desk: the flags and note column steps aside while it is open.
+  useEffect(() => {
+    setFull?.(mode === "board");
+    return () => setFull?.(false);
+  }, [mode, setFull]);
   const [view, setView] = useState<"list" | "matrix">("list");
   const wide = useWide();
   const matrixOn = wide && view === "matrix";
@@ -3014,6 +3021,65 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
   );
   const leadMeta = lead ? (d.imp.meta[lead.dx.logicalId] ?? {}) : {};
   const nTests = lead ? testsInPlan(lead) : 0;
+  /* The ways to add a diagnosis: under the working list, or in the board's own add panel. */
+  const searchRow = (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <Combobox
+          aria-label="Diagnosis"
+          options={DX_OPTIONS.filter((o) => !onBoardIds.has(o.value))}
+          value={null}
+          onChange={(v) => v && add(v, slot)}
+          placeholder="Search the diagnosis list"
+          empty="No diagnosis in the catalogue matches, or it is already on this visit"
+          lead={<SearchIcon {...ICON} className="size-3.5" />}
+        />
+      </div>
+      <Button
+        aria-haspopup="dialog"
+        icon={<LayoutGridIcon {...ICON} className="size-3.5" />}
+        onClick={() => setBrowse(true)}
+      >
+        Show all<span className="sr-only"> diagnoses</span>
+      </Button>
+    </div>
+  );
+  const suggestList = (
+    <>
+      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        {shown.map((g) => (
+          <li key={g.dxId}>
+            <button
+              type="button"
+              title={g.why.join("; ")}
+              aria-describedby={`sugg-why-${g.dxId}`}
+              onClick={() =>
+                add(g.dxId, g.forLeading && !lead ? "leading" : "differential", "possible")
+              }
+              className={cx(
+                "text-ui text-tk-ink border-tk-line bg-tk-surface rounded-ctl hover:bg-tk-hover inline-flex min-h-8 items-center gap-1 border px-2.5",
+                FOCUS,
+              )}
+            >
+              <PlusIcon {...ICON} className="size-3.5" />
+              {DX_NAME[g.dxId]}
+              {g.mustNotMiss ? (
+                <IC.isolation {...ICON} aria-label="Must not miss" className="size-3" />
+              ) : null}
+            </button>
+            <span id={`sugg-why-${g.dxId}`} className="sr-only">
+              {`${g.forLeading && !lead ? "Adds as the leading diagnosis. " : ""}Suggested by: ${g.why.join("; ")}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {imp.suggestions.length > SUGGESTION_CHIPS ? (
+        <Button size="s" tone="ghost" className="self-start" onClick={() => setMore(!more)}>
+          {more ? "Show fewer" : `Show ${imp.suggestions.length - SUGGESTION_CHIPS} more`}
+        </Button>
+      ) : null}
+    </>
+  );
 
   return (
     <>
@@ -3063,7 +3129,21 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
               return { ...i, meta: { ...i.meta, [id]: next } };
             })
           }
-          onAdd={() => setBrowse(true)}
+          addPanel={
+            <div className="flex flex-col gap-3">
+              {addAsControl}
+              {searchRow}
+              {imp.suggestions.length ? (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-cap text-tk-ink-3">
+                    Also considered with these findings. Decision support: add only what you would
+                    consider.
+                  </span>
+                  {suggestList}
+                </div>
+              ) : null}
+            </div>
+          }
           onList={() => setMode("list")}
         />
       ) : (
@@ -3368,7 +3448,7 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
       )}
 
       {/* Also considered with these findings: decision support, never ranked by likelihood */}
-      {imp.suggestions.length ? (
+      {mode === "list" && imp.suggestions.length ? (
         <section
           aria-labelledby="imp-suggestions"
           className="border-tk-line-strong rounded-card flex flex-col gap-2 border border-dashed px-4 py-3"
@@ -3379,74 +3459,26 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
               Decision support: add only what you would consider.
             </span>
           </h3>
-          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-            {shown.map((g) => (
-              <li key={g.dxId}>
-                <button
-                  type="button"
-                  title={g.why.join("; ")}
-                  aria-describedby={`sugg-why-${g.dxId}`}
-                  onClick={() =>
-                    add(g.dxId, g.forLeading && !lead ? "leading" : "differential", "possible")
-                  }
-                  className={cx(
-                    "text-ui text-tk-ink border-tk-line bg-tk-surface rounded-ctl hover:bg-tk-hover inline-flex min-h-8 items-center gap-1 border px-2.5",
-                    FOCUS,
-                  )}
-                >
-                  <PlusIcon {...ICON} className="size-3.5" />
-                  {DX_NAME[g.dxId]}
-                  {g.mustNotMiss ? (
-                    <IC.isolation {...ICON} aria-label="Must not miss" className="size-3" />
-                  ) : null}
-                </button>
-                <span id={`sugg-why-${g.dxId}`} className="sr-only">
-                  {`${g.forLeading && !lead ? "Adds as the leading diagnosis. " : ""}Suggested by: ${g.why.join("; ")}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {imp.suggestions.length > SUGGESTION_CHIPS ? (
-            <Button size="s" tone="ghost" className="self-start" onClick={() => setMore(!more)}>
-              {more ? "Show fewer" : `Show ${imp.suggestions.length - SUGGESTION_CHIPS} more`}
-            </Button>
-          ) : null}
+          {suggestList}
         </section>
       ) : null}
 
       {/* Add a diagnosis */}
-      <Block title="Add a diagnosis">
-        <div className="flex flex-col gap-2">
-          {addAsControl}
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <Combobox
-                aria-label="Diagnosis"
-                options={DX_OPTIONS.filter((o) => !onBoardIds.has(o.value))}
-                value={null}
-                onChange={(v) => v && add(v, slot)}
-                placeholder="Search the diagnosis list"
-                empty="No diagnosis in the catalogue matches, or it is already on this visit"
-                lead={<SearchIcon {...ICON} className="size-3.5" />}
-              />
-            </div>
-            <Button
-              aria-haspopup="dialog"
-              icon={<LayoutGridIcon {...ICON} className="size-3.5" />}
-              onClick={() => setBrowse(true)}
-            >
-              Show all<span className="sr-only"> diagnoses</span>
-            </Button>
+      {mode === "list" ? (
+        <Block title="Add a diagnosis">
+          <div className="flex flex-col gap-2">
+            {addAsControl}
+            {searchRow}
           </div>
-        </div>
-        <AllDiagnosesDialog
-          open={browse}
-          onClose={() => setBrowse(false)}
-          addAs={addAsControl}
-          has={(id) => onBoardIds.has(id)}
-          onAdd={(id) => add(id, slot)}
-        />
-      </Block>
+        </Block>
+      ) : null}
+      <AllDiagnosesDialog
+        open={browse}
+        onClose={() => setBrowse(false)}
+        addAs={addAsControl}
+        has={(id) => onBoardIds.has(id)}
+        onAdd={(id) => add(id, slot)}
+      />
 
       {detailsRow ? (
         <DxDetails
@@ -4475,6 +4507,7 @@ export function ClerkSite() {
   const [editing, setEditing] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const [theme, setTheme] = useState<Theme>("auto");
+  const [full, setFull] = useState(false);
   const [dock, setDock] = useState<DockTab>("note");
   const [view, setView] = useState<"clerking" | "schedule">("clerking");
   const [access, setAccess] = useState(false);
@@ -4620,15 +4653,29 @@ export function ClerkSite() {
                 </h1>
                 <StepTrack current={step} onPick={go} state={(id) => x.status[id].tone} />
               </div>
-              <div className="grid min-h-0 flex-1 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
+              <div
+                className={cx(
+                  "grid min-h-0 flex-1",
+                  full ? null : "@5xl:grid-cols-[minmax(0,1fr)_20rem]",
+                )}
+              >
                 <div
                   key={step}
                   className="flex min-h-0 min-w-0 flex-col gap-3 p-3 *:shrink-0 @5xl:overflow-y-auto @5xl:overscroll-contain"
                 >
-                  <Body d={d} x={x} set={set} setH={setH} openComplaint={setEditing} go={go} />
+                  <Body
+                    d={d}
+                    x={x}
+                    set={set}
+                    setH={setH}
+                    openComplaint={setEditing}
+                    go={go}
+                    setFull={setFull}
+                  />
                 </div>
                 <aside
                   aria-label="Flags and the note"
+                  hidden={full}
                   className="border-tk-line min-w-0 border-t @5xl:min-h-0 @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border-t-0 @5xl:border-l"
                 >
                   {urgent.length ? (

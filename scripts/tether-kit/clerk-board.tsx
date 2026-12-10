@@ -235,8 +235,8 @@ export interface BoardProps {
   onUnlink: (edgeId: string) => void;
   /** Write a diagnosis's derived risk-factor line in the note, or leave it out. */
   onRiskLine: (id: string, on: boolean) => void;
-  /** Open the full list of diagnoses to add one. */
-  onAdd: () => void;
+  /** The step's own ways to add a diagnosis (search, suggestions, the full list), shown in the board. */
+  addPanel: ReactNode;
   /** Back to the working list. */
   onList: () => void;
 }
@@ -267,6 +267,7 @@ export function DxBoard(props: BoardProps) {
   const [zoom, setZoom] = useState(1);
   const [offersOn, setOffersOn] = useState(true);
   const [outline, setOutline] = useState(wide);
+  const [adding, setAdding] = useState(false);
   const dots = useId();
 
   const isDiff = (id: string) => diffs.some((r) => r.dx.logicalId === id);
@@ -647,7 +648,7 @@ export function DxBoard(props: BoardProps) {
       aria-label="Diagnosis board"
       className="border-tk-line rounded-card flex flex-col overflow-hidden border"
     >
-      <div className="flex h-[clamp(27rem,64vh,40rem)] flex-col md:flex-row">
+      <div className="flex h-[clamp(28rem,calc(100vh-15rem),56rem)] flex-col md:flex-row">
         {outline ? (
           <Outliner
             x={x}
@@ -952,8 +953,8 @@ export function DxBoard(props: BoardProps) {
                       Nothing on the map yet
                     </span>
                     <p className="text-ui text-tk-ink-3 m-0">
-                      Add the diagnosis you would treat for now with the plus button. Its
-                      complications, what it can cause and what goes with it then appear here to
+                      Add the diagnosis you would treat for now with the plus button, bottom right.
+                      Its complications, what it can cause and what goes with it then appear here to
                       link.
                     </p>
                   </div>
@@ -1101,16 +1102,39 @@ export function DxBoard(props: BoardProps) {
           </div>
           <button
             type="button"
-            aria-label="Add a diagnosis"
-            title="Add a diagnosis"
-            onClick={props.onAdd}
+            aria-label={adding ? "Close add a diagnosis" : "Add a diagnosis"}
+            title={adding ? "Close" : "Add a diagnosis"}
+            aria-expanded={adding}
+            onClick={() => setAdding((o) => !o)}
             className={cx(
               "bg-tk-act text-tk-on-act rounded-ctl absolute right-3 bottom-3 z-30 flex size-9 items-center justify-center",
               FOCUS,
             )}
           >
-            <PlusIcon {...ICON} className="size-4" />
+            {adding ? (
+              <XIcon {...ICON} className="size-4" />
+            ) : (
+              <PlusIcon {...ICON} className="size-4" />
+            )}
           </button>
+          {adding ? (
+            <div
+              role="dialog"
+              aria-label="Add a diagnosis"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setAdding(false);
+              }}
+              className="border-tk-line bg-tk-surface rounded-card shadow-tk-float absolute top-14 right-3 z-40 flex w-96 max-w-[calc(100%-1.5rem)] flex-col gap-2 border p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ui text-tk-ink font-semibold">Add a diagnosis</span>
+                <IconButton size="s" label="Close" onClick={() => setAdding(false)}>
+                  <XIcon {...ICON} className="size-3.5" />
+                </IconButton>
+              </div>
+              {props.addPanel}
+            </div>
+          ) : null}
         </div>
       </div>
 
