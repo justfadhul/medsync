@@ -24,6 +24,7 @@ const PAGES = {
   },
   ward: { file: "ward", root: "WardSite", html: "tether-ward.html", title: "Ward Doctor Desk" },
   clerk: { file: "clerk", root: "ClerkSite", html: "tether-clerk.html", title: "Clerking Desk" },
+  rx: { file: "rx", root: "RxSite", html: "tether-rx.html", title: "Prescribing" },
   library: {
     file: "library",
     root: "LibrarySite",
