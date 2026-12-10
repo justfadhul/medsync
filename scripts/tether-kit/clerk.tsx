@@ -46,7 +46,6 @@ import {
   Avatar,
   Button,
   Card,
-  Checkbox,
   CheckList,
   Chip,
   Combobox,
@@ -2053,39 +2052,49 @@ function FindingWords({ item, x }: { item: SummaryItem; x: Derived }) {
   );
 }
 
-function IncludeRow({
+/** One finding as an on/off chip: in is tinted with a tick, left out is plain. Allergies stay in. */
+function IncludeChip({
   item,
   x,
   onToggle,
-  tag = true,
 }: {
   item: SummaryItem;
   x: Derived;
   onToggle: (i: SummaryItem) => void;
-  tag?: boolean;
 }) {
   return (
-    <li className="flex items-start gap-2 py-0.5">
-      <Checkbox
-        className="min-w-0 flex-1"
-        checked={item.included}
-        disabledReason={item.locked ? "Always in" : undefined}
-        onChange={() => onToggle(item)}
-        label={
-          <span>
-            <FindingWords item={item} x={x} />
-            {item.cls ? (
-              <LockIcon
-                {...ICON}
-                aria-label="Restricted"
-                className="text-tk-ink-3 ml-1 inline size-3"
-              />
-            ) : null}
-          </span>
-        }
-      />
-      {tag ? <StepRef tag={item.step} /> : null}
-    </li>
+    <button
+      type="button"
+      aria-pressed={item.included}
+      aria-disabled={item.locked || undefined}
+      title={item.locked ? "Always in" : item.included ? "In the summary" : "Left out"}
+      onClick={item.locked ? undefined : () => onToggle(item)}
+      className={cx(
+        "text-ui rounded-ctl inline-flex min-h-7 max-w-full items-center gap-1.5 border px-2 py-0.5 text-left",
+        FOCUS,
+        item.locked
+          ? "border-tk-line bg-tk-sunk text-tk-ink-2 cursor-default"
+          : item.included
+            ? "border-tk-accent-line bg-tk-accent-tint text-tk-ink"
+            : "border-tk-line bg-tk-surface text-tk-ink-3 hover:bg-tk-hover hover:text-tk-ink",
+      )}
+    >
+      {item.locked ? (
+        <LockIcon {...ICON} className="text-tk-ink-3 size-3 shrink-0" />
+      ) : item.included ? (
+        <CheckIcon {...ICON} className="text-tk-accent size-3.5 shrink-0" />
+      ) : (
+        <PlusIcon {...ICON} className="text-tk-ink-4 size-3.5 shrink-0" />
+      )}
+      <span className="min-w-0">
+        <FindingWords item={item} x={x} />
+      </span>
+      {item.cls ? (
+        <LockIcon {...ICON} aria-label="Restricted" className="text-tk-ink-3 size-3 shrink-0" />
+      ) : null}
+      {item.locked ? <span className="text-cap text-tk-ink-3">always in</span> : null}
+      <span className="sr-only">{item.included ? ", in the summary" : ", left out"}</span>
+    </button>
   );
 }
 
@@ -2126,6 +2135,7 @@ function SummaryStep({ d, x, set, setH, go }: StepProps) {
   const sum = d.sum;
   const [inspect, setInspect] = useState<{ sentence: Sentence["id"]; tag: StepTag } | null>(null);
   const [compare, setCompare] = useState(false);
+  const [show, setShow] = useState<"all" | "in" | "out">("all");
   const put = (fn: (s: SummaryDraft) => SummaryDraft) => set((o) => ({ ...o, sum: fn(o.sum) }));
   const toggle = (item: SummaryItem) =>
     put((cur) => {
@@ -2311,11 +2321,11 @@ function SummaryStep({ d, x, set, setH, go }: StepProps) {
                   </Button>
                 </div>
                 {inspectedItems.length ? (
-                  <ul className="m-0 flex list-none flex-col p-0">
+                  <div className="flex flex-wrap gap-1.5">
                     {inspectedItems.map((i) => (
-                      <IncludeRow key={i.ref} item={i} x={x} onToggle={toggle} tag={false} />
+                      <IncludeChip key={i.ref} item={i} x={x} onToggle={toggle} />
                     ))}
-                  </ul>
+                  </div>
                 ) : (
                   <p className="text-cap text-tk-ink-3 m-0">
                     Composed from the record by fixed rules; nothing here to tick in or out.
@@ -2327,34 +2337,73 @@ function SummaryStep({ d, x, set, setH, go }: StepProps) {
         )}
       </Block>
 
-      <Block title="What goes in" aside="Ticks choose what the paragraph says">
-        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+      <Block
+        title="What goes in"
+        aside={`${v.items.filter((i) => i.included).length} of ${v.items.length} findings in`}
+        tools={
+          <Segments
+            label="Show"
+            value={show}
+            onChange={setShow}
+            options={[
+              { value: "all", label: "All" },
+              { value: "in", label: "In" },
+              { value: "out", label: "Left out" },
+            ]}
+          />
+        }
+      >
+        <div className="flex flex-col gap-3">
           {COLUMNS.map((c) => {
             const list = v.items.filter((i) => i.column === c.id);
             const n = list.filter((i) => i.included).length;
+            const seen = list.filter((i) =>
+              show === "all" ? true : show === "in" ? i.included : !i.included,
+            );
+            const steps = [...new Set(seen.map((i) => i.step))].sort();
+            const neg = c.id === "negatives";
             return (
-              <div
+              <section
                 key={c.id}
-                role="group"
                 aria-label={c.label}
-                className="flex min-w-0 flex-col gap-1"
+                className="border-tk-line rounded-panel flex min-w-0 flex-col border"
               >
-                <div className="border-tk-line flex items-baseline justify-between gap-2 border-b pb-1">
-                  <span className="text-cap text-tk-ink-2 font-semibold">{c.label}</span>
-                  <span className={cx("font-tk-mono text-cap text-tk-ink-3", NUM)}>
-                    {n} of {list.length}
+                <header className="border-tk-line flex flex-wrap items-baseline gap-x-2 border-b px-3 py-1.5">
+                  <h4 className="text-ui text-tk-ink m-0 font-semibold">{c.label}</h4>
+                  {neg ? (
+                    <span className="text-cap text-tk-ink-3">reported or found absent</span>
+                  ) : null}
+                  <span className={cx("text-cap text-tk-ink-3 ml-auto", NUM)}>
+                    {n} of {list.length} in
                   </span>
-                </div>
-                {list.length ? (
-                  <ul className="m-0 flex list-none flex-col p-0">
-                    {list.map((i) => (
-                      <IncludeRow key={i.ref} item={i} x={x} onToggle={toggle} />
+                </header>
+                {steps.length ? (
+                  <div className="divide-tk-line flex flex-col divide-y">
+                    {steps.map((st) => (
+                      <div
+                        key={st}
+                        className="grid gap-x-3 gap-y-1.5 px-3 py-2 @3xl:grid-cols-[8.5rem_minmax(0,1fr)]"
+                      >
+                        <span className="text-cap text-tk-ink-2 flex items-baseline gap-1.5 pt-1">
+                          <span className={cx("font-tk-mono text-tk-ink-3", NUM)}>{st}</span>
+                          {STEP_NAME[st]}
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {seen
+                            .filter((i) => i.step === st)
+                            .map((i) => (
+                              <IncludeChip key={i.ref} item={i} x={x} onToggle={toggle} />
+                            ))}
+                        </div>
+                      </div>
                     ))}
-                  </ul>
+                  </div>
                 ) : (
-                  <p className="text-cap text-tk-ink-3 m-0">Nothing recorded.</p>
+                  <p className="text-cap text-tk-ink-3 m-0 px-3 py-2">
+                    {list.length ? "Nothing here with this filter." : "Nothing recorded."}
+                  </p>
                 )}
-              </div>
+              </section>
             );
           })}
         </div>
