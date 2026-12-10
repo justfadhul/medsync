@@ -535,6 +535,18 @@ function summaryOf(d: Draft, x: Parameters<typeof composeSummary>[0]["x"], imp: 
 }
 export type SiDerived = ReturnType<typeof summaryOf>;
 
+/** "Show all": the same diagnoses by the signed catalogue's groups, in its order. */
+export const DX_GROUPS = Object.entries(DX.data.categories)
+  .map(([id, label]) => ({
+    id,
+    label: label.split(" (")[0]!,
+    list: DX.profiles
+      .filter((p) => p.category === id && DX_NAME[p.id] && !p.restricted_class)
+      .map((p) => ({ id: p.id, label: DX_NAME[p.id]!, hint: label, mnm: p.must_not_miss }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  }))
+  .filter((g) => g.list.length);
+
 /** Every diagnosis the picker offers: the catalogue's profiles with a name, must-not-miss marked. */
 export const DX_OPTIONS = DX.profiles
   .filter((p) => DX_NAME[p.id] && !p.restricted_class)

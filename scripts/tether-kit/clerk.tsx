@@ -152,6 +152,7 @@ import {
   CAT,
   derive,
   DX,
+  DX_GROUPS,
   DX_NAME,
   DX_OPTIONS,
   EXAM_SYSTEMS,
@@ -2895,6 +2896,7 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [addAs, setAddAs] = useState<AddAs>("differential");
+  const [browse, setBrowse] = useState(false);
   const slot: AddAs = !lead ? "leading" : addAs === "leading" ? "differential" : addAs;
 
   const setImp = (fn: (i: Draft["imp"]) => Draft["imp"]) => set((o) => ({ ...o, imp: fn(o.imp) }));
@@ -2967,6 +2969,18 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
   const detailsRow = open
     ? [lead, ...b.differential, ...b.also].find((r) => r?.dx.logicalId === open)
     : null;
+  const addAsControl = (
+    <Segments<AddAs>
+      label="Add as"
+      value={slot}
+      onChange={setAddAs}
+      options={[
+        ...(lead ? [] : [{ value: "leading" as const, label: "Leading" }]),
+        { value: "differential", label: "Differential" },
+        { value: "also", label: "Also this visit" },
+      ]}
+    />
+  );
   const leadMeta = lead ? (d.imp.meta[lead.dx.logicalId] ?? {}) : {};
   const nTests = lead ? testsInPlan(lead) : 0;
 
@@ -3308,26 +3322,35 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
       {/* Add a diagnosis */}
       <Block title="Add a diagnosis">
         <div className="flex flex-col gap-2">
-          <Segments<AddAs>
-            label="Add as"
-            value={slot}
-            onChange={setAddAs}
-            options={[
-              ...(lead ? [] : [{ value: "leading" as const, label: "Leading" }]),
-              { value: "differential", label: "Differential" },
-              { value: "also", label: "Also this visit" },
-            ]}
-          />
-          <Combobox
-            aria-label="Diagnosis"
-            options={DX_OPTIONS.filter((o) => !onBoardIds.has(o.value))}
-            value={null}
-            onChange={(v) => v && add(v, slot)}
-            placeholder="Search the diagnosis list"
-            empty="No diagnosis in the catalogue matches, or it is already on this visit"
-            lead={<SearchIcon {...ICON} className="size-3.5" />}
-          />
+          {addAsControl}
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <Combobox
+                aria-label="Diagnosis"
+                options={DX_OPTIONS.filter((o) => !onBoardIds.has(o.value))}
+                value={null}
+                onChange={(v) => v && add(v, slot)}
+                placeholder="Search the diagnosis list"
+                empty="No diagnosis in the catalogue matches, or it is already on this visit"
+                lead={<SearchIcon {...ICON} className="size-3.5" />}
+              />
+            </div>
+            <Button
+              aria-haspopup="dialog"
+              icon={<LayoutGridIcon {...ICON} className="size-3.5" />}
+              onClick={() => setBrowse(true)}
+            >
+              Show all<span className="sr-only"> diagnoses</span>
+            </Button>
+          </div>
         </div>
+        <AllDiagnosesDialog
+          open={browse}
+          onClose={() => setBrowse(false)}
+          addAs={addAsControl}
+          has={(id) => onBoardIds.has(id)}
+          onAdd={(id) => add(id, slot)}
+        />
       </Block>
 
       {detailsRow ? (
@@ -3352,6 +3375,120 @@ function ImpressionStep({ d, x, set, setH, go }: StepProps) {
         />
       ) : null}
     </>
+  );
+}
+
+/** "Show all" diagnoses: every catalogue diagnosis in a centred dialog, grouped by the signed
+ *  catalogue's categories. A tap adds it as "Add as" says; the list stays open. */
+function AllDiagnosesDialog({
+  open,
+  onClose,
+  addAs,
+  has,
+  onAdd,
+}: {
+  open: boolean;
+  onClose: () => void;
+  addAs: ReactNode;
+  has: (id: string) => boolean;
+  onAdd: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const words = q.trim().toLowerCase();
+  const shown = DX_GROUPS.map((g) => ({
+    ...g,
+    list: g.list.filter((t) => `${t.label} ${t.hint}`.toLowerCase().includes(words)),
+  })).filter((g) => g.list.length);
+  const total = DX_GROUPS.reduce((n, g) => n + g.list.length, 0);
+  return (
+    <Dialog
+      open={open}
+      onClose={() => {
+        setQ("");
+        onClose();
+      }}
+      size="wide"
+      title="All diagnoses"
+      description={`${total} diagnoses in ${DX_GROUPS.length} groups. Tap to add; the list stays open.`}
+      actions={
+        <Button tone="primary" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4 sm:min-h-[min(60svh,36rem)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-56 flex-1">
+            <Input
+              aria-label="Filter diagnoses"
+              placeholder="Filter by name or group"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              lead={<SearchIcon {...ICON} className="size-3.5" />}
+            />
+          </div>
+          {addAs}
+        </div>
+        {shown.length ? (
+          <div className="flex flex-col gap-4">
+            {shown.map((g) => (
+              <section key={g.id} aria-labelledby={`dx-all-${g.id}`}>
+                <h3
+                  id={`dx-all-${g.id}`}
+                  className="text-ui text-tk-ink m-0 mb-1 flex items-baseline gap-2 px-2 font-semibold"
+                >
+                  {g.label}
+                  <span className={cx("font-tk-mono text-cap text-tk-ink-3 font-normal", NUM)}>
+                    {g.list.length}
+                    <span className="sr-only"> diagnoses</span>
+                  </span>
+                </h3>
+                <ul className="m-0 list-none gap-x-8 p-0 md:columns-2">
+                  {g.list.map((t) => {
+                    const on = has(t.id);
+                    return (
+                      <li key={t.id} className="break-inside-avoid">
+                        <button
+                          type="button"
+                          disabled={on}
+                          onClick={() => onAdd(t.id)}
+                          className={cx(
+                            "text-ui rounded-ctl hover:bg-tk-hover flex min-h-8 w-full items-center gap-2 px-2 text-left disabled:hover:bg-transparent",
+                            on ? "text-tk-ink-3" : "text-tk-ink",
+                            FOCUS,
+                          )}
+                        >
+                          {on ? (
+                            <CheckIcon {...ICON} className="size-3.5 shrink-0" />
+                          ) : (
+                            <PlusIcon {...ICON} className="text-tk-ink-3 size-3.5 shrink-0" />
+                          )}
+                          <span className="min-w-0 flex-1">
+                            {t.label}
+                            {t.mnm ? (
+                              <IC.isolation
+                                {...ICON}
+                                aria-label="Must not miss"
+                                className="text-tk-ink-3 ml-1.5 inline size-3 align-[-1px]"
+                              />
+                            ) : null}
+                          </span>
+                          <span className="text-cap text-tk-ink-3 shrink-0">
+                            {on ? "Already on this visit" : "Not coded"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <p className="text-ui text-tk-ink-3 m-0">No diagnosis in the catalogue matches.</p>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
