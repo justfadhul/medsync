@@ -1,8 +1,8 @@
 /**
- * The prescribing tool, redrawn with the tether-clinical-ui skill (.agents/skills/tether-clinical-ui).
- * It runs on the product's own engines: the general formulary (MS-RX-CAT-001), the signed regimens, the plan
- * checks and the will-read sentence. Nothing here invents a dose: the prescriber types it, or picks a signed
- * regimen. The patient and their facts are sample content.
+ * The prescribing tool, designed afresh with the tether-clinical-ui skill (.agents/skills/tether-clinical-ui):
+ * choose the medicine, then fill the line part by part, with the patient and the checks beside it. It runs on the
+ * product's own engines: the general formulary (MS-RX-CAT-001), the signed regimens, the plan checks and the
+ * will-read sentence. No dose is suggested: the prescriber types it, or picks a signed regimen. Sample patient.
  */
 import type { PlanCheck, PlanCheckContext } from "@/lib/prescribing/plan-checks";
 import type { AnswerId, FluidPurpose, PlanRx } from "@/lib/prescribing/plan-rx";
@@ -15,26 +15,19 @@ import type {
 } from "@/lib/prescribing/reference/formulary-types";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  CircleSlashIcon,
-  InfoIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchIcon,
-  Trash2Icon,
-  XIcon,
-} from "lucide-react";
+import { CheckIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 
-import { cx, EASE, FOCUS, ICON, NUM, StatusTag, Tag } from "@/components/tether-kit";
+import { cx, EASE, FOCUS, ICON, IconButton, NUM, StatusTag, Tag } from "@/components/tether-kit";
 import {
   BAND_WORD,
   classById,
   diagnosisLink,
   drugById,
+  DRUGS,
   drugsInClass,
+  formularyBrowse,
   isFluid,
+  offersRegimens,
   patientBand,
   REFERENCE_TAG_WORD,
   referenceTag,
@@ -64,6 +57,7 @@ import {
   willRead,
 } from "@/lib/prescribing/plan-rx";
 import {
+  DOSE_BANDS,
   DOSE_UNITS,
   RX_COURSES,
   RX_FREQUENCIES,
@@ -79,10 +73,10 @@ const PATIENT = {
   sex: "female" as const,
   sexWord: "Female",
   id: "SAMPLE-0003",
-  weight: { kg: 58, at: "2026-12-09T23:10:00", source: "triage" },
+  weight: { kg: 58, at: "2026-12-09T23:10:00+03:00", source: "triage" },
   weightWhen: "23:10, triage",
   allergies: [{ substance: "Cephalosporins", reaction: "rash" }],
-  glucose: { value: 6.2, at: "2026-12-09T23:10:00" },
+  glucose: { value: 6.2, at: "2026-12-09T23:10:00+03:00" },
   glucoseWhen: "23:10",
 };
 const PROBLEMS = [
@@ -148,7 +142,7 @@ const EMPTY_FLUID: FluidState = {
 };
 /** A fluid picked from the fluids group is a fluid; a fluid with a signed drug regimen is a drug from the list. */
 function modeFor(d: Drug | undefined, via: "fluids" | "list"): "drug" | "fluid" {
-  if (!d) return "drug";
+  if (!d) return via === "fluids" ? "fluid" : "drug";
   if (via === "fluids") return "fluid";
   return isFluid(d) && !d.dose.regimens.some((r) => !r.fluidPurpose) ? "fluid" : "drug";
 }
@@ -270,16 +264,16 @@ interface Line {
 
 /* ─── Small parts at the skill's sizes: 32 px controls, 14 px text, 16 px icons ─────────────────────── */
 
-const ic = "size-4 shrink-0";
-
 function Btn({
   tone = "plain",
   size = "m",
   icon,
   off,
+  expanded,
   onClick,
   children,
 }: {
+  expanded?: boolean;
   tone?: "primary" | "plain" | "quiet";
   size?: "m" | "l";
   icon?: ReactNode;
@@ -292,6 +286,7 @@ function Btn({
     <button
       type="button"
       aria-disabled={off ? true : undefined}
+      aria-expanded={expanded}
       title={off ?? undefined}
       onClick={() => !off && onClick?.()}
       className={cx(
@@ -369,36 +364,17 @@ function Picks<V extends string | number>({
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline gap-2">
-        <span className="text-ui text-tk-ink-2 font-medium">{label}</span>
-        {hint ? <span className="text-cap text-tk-ink-3">{hint}</span> : null}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="flex flex-col gap-4">
-    <h4 className="text-body text-tk-ink m-0 font-semibold">{title}</h4>
-    {children}
-  </section>
-);
-
 const FIELD = cx(
   "rounded-ctl border-tk-line-strong bg-tk-surface text-body text-tk-ink placeholder:text-tk-ink-4 border px-3",
   "focus-visible:border-tk-accent focus-visible:outline-tk-accent outline-none focus-visible:outline-2 focus-visible:-outline-offset-1",
 );
 
-/* ─── The patient: the same line on the page and on the dialog ──────────────────────────────────────── */
+/* ─── The patient ───────────────────────────────────────────────────────────────────────────────────── */
 
-function Identity({ compact }: { compact?: boolean }) {
+function Identity() {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span className={cx("text-tk-ink font-semibold", compact ? "text-body" : "text-title")}>
+      <span className="text-title text-tk-ink font-semibold">
         {PATIENT.family}, {PATIENT.given}
       </span>
       <span className={cx("text-ui text-tk-ink-2", NUM)}>
@@ -408,65 +384,69 @@ function Identity({ compact }: { compact?: boolean }) {
       <span className="text-ui text-tk-ink-2">
         Hospital no. <span className="font-tk-mono text-tk-ink">{PATIENT.id}</span>
       </span>
+      <Tag>Sample</Tag>
     </div>
   );
 }
 
-function Facts() {
+/** What the checks read, as a list beside the prescription. A missing fact carries the caution mark and its word. */
+function PatientFacts() {
   const band = patientBand(PATIENT.ageYears);
+  const row = "flex items-baseline justify-between gap-4 py-2";
+  const dt = "text-ui text-tk-ink-2 shrink-0";
+  const dd = "text-ui text-tk-ink m-0 text-right font-medium";
+  const warn = (words: ReactNode) => (
+    <span className="text-tk-caution-text inline-flex items-start gap-1.5">
+      <TriangleAlertIcon {...ICON} className="mt-0.5 size-3.5 shrink-0" />
+      <span>{words}</span>
+    </span>
+  );
   return (
-    <dl className="m-0 flex flex-wrap items-center gap-x-6 gap-y-2">
-      <Fact label="Dose band" value={band ? BAND_WORD[band] : "Age not recorded"} />
-      <Fact
-        label="Weight"
-        value={
-          <>
-            <span className={NUM}>{PATIENT.weight.kg}</span> kg
-          </>
-        }
-        when={PATIENT.weightWhen}
-      />
-      <Fact
-        label="Glucose"
-        value={
-          <>
-            <span className={NUM}>{PATIENT.glucose.value}</span> mmol/L
-          </>
-        }
-        when={PATIENT.glucoseWhen}
-      />
-      <div className="flex items-center gap-2">
-        <dt className="text-cap text-tk-ink-3">Kidney function</dt>
-        <dd className="m-0">
-          <StatusTag tone="caution">No U&amp;E in the plan</StatusTag>
+    <dl className="divide-tk-line m-0 flex flex-col divide-y">
+      <div className={row}>
+        <dt className={dt}>Age</dt>
+        <dd className={dd}>
+          <span className={NUM}>{PATIENT.ageYears}</span> y{band ? ` · ${BAND_WORD[band]}` : ""}
         </dd>
       </div>
-      <div className="flex items-center gap-2">
-        <dt className="text-cap text-tk-ink-3">Allergies</dt>
-        <dd className="m-0 flex flex-wrap gap-1.5">
-          {PATIENT.allergies.map((a) => (
-            <StatusTag key={a.substance} tone="caution">
-              {a.substance} ({a.reaction})
-            </StatusTag>
-          ))}
+      <div className={row}>
+        <dt className={dt}>Weight</dt>
+        <dd className={dd}>
+          <span className={NUM}>{PATIENT.weight.kg}</span> kg
+          <span className="text-tk-ink-3 font-normal"> · {PATIENT.weightWhen}</span>
+        </dd>
+      </div>
+      <div className={row}>
+        <dt className={dt}>Kidney function</dt>
+        <dd className={dd}>{warn("No U&E in the plan")}</dd>
+      </div>
+      <div className={row}>
+        <dt className={dt}>Allergies</dt>
+        <dd className={dd}>
+          {warn(PATIENT.allergies.map((a) => `${a.substance} (${a.reaction})`).join("; "))}
         </dd>
       </div>
     </dl>
   );
 }
-function Fact({ label, value, when }: { label: string; value: ReactNode; when?: string }) {
-  return (
-    <div className="flex items-baseline gap-2">
-      <dt className="text-cap text-tk-ink-3">{label}</dt>
-      <dd className="text-ui text-tk-ink m-0 font-medium">
-        {value}
-        {when ? <span className="text-tk-ink-3 font-normal"> · {when}</span> : null}
-      </dd>
-    </div>
-  );
-}
 
 /* ─── The dialog ────────────────────────────────────────────────────────────────────────────────────── */
+
+type SlotId =
+  | "dose"
+  | "route"
+  | "given"
+  | "often"
+  | "course"
+  | "start"
+  | "purpose"
+  | "volume"
+  | "over";
+type Scope = "mapped" | "fluids" | "all";
+
+/** The line a medicine would start as, to ask the checks about it before anything is filled in. */
+const provisional = (d: Drug) =>
+  toRx({ ...initial("", d.id, "list"), route: d.routes[0] ?? null }, d, null);
 
 function PrescribeDialog({
   from,
@@ -481,29 +461,29 @@ function PrescribeDialog({
 }) {
   const [s, setS] = useState<State>(from);
   const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<Scope>(from.mode === "fluid" ? "fluids" : "mapped");
+  const [picking, setPicking] = useState(!from.drugId);
+  const [active, setActive] = useState<SlotId | "auto" | null>("auto");
   const [more, setMore] = useState(false);
+  const [byAge, setByAge] = useState(false);
   const [source, setSource] = useState<string | null>(null);
-  const searchId = useId();
-  const doseId = useId();
-  const noteId = useId();
+  const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const panel = useRef<HTMLDivElement>(null);
+  const noteId = useId();
+  const forId = useId();
+  const panelId = useId();
   const set = (patch: Partial<State>) => setS((x) => ({ ...x, ...patch }));
   const setFluid = (patch: Partial<FluidState>) =>
     setS((x) => ({ ...x, fluid: { ...x.fluid, ...patch } }));
 
-  const close = useRef(onClose);
   useEffect(() => {
-    close.current = onClose;
-  });
-  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
     const opener = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
-    window.addEventListener("keydown", key);
+    if (!d.open) d.showModal();
     return () => {
-      window.removeEventListener("keydown", key);
-      opener?.focus?.();
+      d.close();
+      if (opener?.isConnected) opener.focus();
     };
   }, []);
 
@@ -527,11 +507,15 @@ function PrescribeDialog({
     setS((x) => ({ ...initial(x.problemId, d.id, via), start: x.start, note: x.note }));
     setQuery("");
     setMore(false);
+    setByAge(false);
+    setPicking(false);
+    setActive("auto");
   };
   const applyRegimen = (id: string) => {
     const r = resolution?.regimens.find((x) => x.regimen.id === id);
     if (!r) return;
     const g = r.regimen;
+    setActive("auto");
     if (fluidMode) {
       setS((x) => ({
         ...x,
@@ -557,57 +541,134 @@ function PrescribeDialog({
     });
   };
 
+  const ctx: PlanCheckContext = useMemo(
+    () => ({
+      ageYears: PATIENT.ageYears,
+      weight,
+      allergies: PATIENT.allergies.map((a) => ({ substance: a.substance })),
+      allergyStatus: "has_allergies",
+      conditions: [],
+      creatinine: null,
+      kidneyTestPlanned: false,
+      glucose: PATIENT.glucose,
+      sepsisTypeProblem: problem.cultures,
+      bloodCulture: "none",
+      others: basket.map((l) => ({
+        drugId: l.state.drugId ?? undefined,
+        classId: l.state.drugId ? drugById(l.state.drugId)?.class : undefined,
+        display: l.drugName,
+        source: "basket" as const,
+      })),
+      cosign: "allowed",
+      sex: PATIENT.sex,
+      pregnancy: null,
+    }),
+    [weight, problem.cultures, basket],
+  );
+  /* The allergy check, asked of every medicine once, so a match shows in the list before it is chosen. */
+  const allergic = useMemo(
+    () =>
+      new Set(
+        DRUGS.filter((d) => {
+          const rx = provisional(d);
+          return (
+            !!rx && planChecks(d, rx, ctx).some((c) => c.code === "allergy" && c.outcome === "stop")
+          );
+        }).map((d) => d.id),
+      ),
+    [ctx],
+  );
+
   const weightAt = chosen?.regimen.perKg ? weight.at : null;
   const rx = toRx(s, drug, weightAt);
-  // The checks run as soon as a medicine is chosen (an allergy should not wait for the route): until the route
-  // is picked they run against the medicine's first route, and the line still cannot be added.
+  // The checks run as soon as a medicine is chosen: until the route is picked they read its first route.
   const rxForChecks =
     rx ?? (drug ? toRx({ ...s, route: drug.routes[0] ?? null }, drug, null) : null);
-  const ctx: PlanCheckContext = {
-    ageYears: PATIENT.ageYears,
-    weight,
-    allergies: PATIENT.allergies.map((a) => ({ substance: a.substance })),
-    allergyStatus: "has_allergies",
-    conditions: [],
-    creatinine: null,
-    kidneyTestPlanned: false,
-    glucose: PATIENT.glucose,
-    sepsisTypeProblem: problem.cultures,
-    bloodCulture: "none",
-    others: basket.map((l) => ({
-      drugId: l.state.drugId ?? undefined,
-      classId: l.state.drugId ? drugById(l.state.drugId)?.class : undefined,
-      display: l.drugName,
-      source: "basket" as const,
-    })),
-    cosign: "allowed",
-    sex: PATIENT.sex,
-    pregnancy: null,
-  };
   const checks: PlanCheck[] = drug && rxForChecks ? planChecks(drug, rxForChecks, ctx) : [];
   const verdict = rx ? verifyAnswers(checks, rx) : null;
-  const asking = needingAnswer(checks);
   const firing = checks.filter(
     (c) => c.outcome === "stop" || c.outcome === "check" || c.outcome === "note",
   );
   const rest = checks.filter((c) => !firing.includes(c));
   const edits = rx ? regimenEdits(rx, chosen) : [];
   const stop = checks.some((c) => c.outcome === "stop" && c.overrideable);
-  const reason = blocked(s, drug, rx, verdict && !verdict.ok ? verdict.reason : null);
+  const reason = picking
+    ? "Choose a medicine."
+    : blocked(s, drug, rx, verdict && !verdict.ok ? verdict.reason : null);
   const rate = rx?.fluid ? fluidRate(rx.fluid) : null;
   const methods = drug && s.route ? (drug.methods[s.route] ?? []) : [];
   const overOptions = s.fluid.purpose === "bolus" ? OVER_BOLUS : OVER_INFUSION;
-  // Until "how often" is chosen the line must not claim a frequency the prescriber never picked.
-  const read = rx && drug ? willRead(rx, drug) : null;
-  const sentence =
-    read && !fluidMode && !s.frequency ? read.replace(FREQUENCY_WORD.stat, "[how often]") : read;
+  const band = patientBand(PATIENT.ageYears);
+
+  /* The line's parts, in the order they are read. A part with no value is still to be chosen. */
+  const f = s.fluid;
+  const slots: { id: SlotId; label: string; value: string | null }[] = !drug
+    ? []
+    : fluidMode
+      ? [
+          { id: "purpose", label: "Purpose", value: f.purpose ? PURPOSE_WORD[f.purpose] : null },
+          { id: "volume", label: "Volume", value: f.volumeMl ? `${f.volumeMl} mL` : null },
+          { id: "over", label: "Over", value: f.overMinutes ? durationWords(f.overMinutes) : null },
+          {
+            id: "given",
+            label: "How given",
+            value:
+              f.delivery === "pump"
+                ? "Infusion pump"
+                : f.delivery === "gravity" && f.dropsPerMl
+                  ? `Gravity drip · ${f.dropsPerMl} drops/mL`
+                  : null,
+          },
+          {
+            id: "start",
+            label: "Start",
+            value: s.start === "now" ? "Give now" : "Next drug round",
+          },
+        ]
+      : [
+          {
+            id: "dose",
+            label: "Dose",
+            value: doseOf(s.dose) != null ? `${s.dose.trim()} ${s.unit}` : null,
+          },
+          { id: "route", label: "Route", value: s.route ? (ROUTE_WORD[s.route] ?? s.route) : null },
+          ...(methods.length
+            ? [
+                {
+                  id: "given" as const,
+                  label: "How given",
+                  value:
+                    s.method && (!intermittent(s.method) || (s.infusionOver && s.diluent))
+                      ? intermittent(s.method)
+                        ? `${s.method} · ${s.infusionOver}`
+                        : s.method
+                      : null,
+                },
+              ]
+            : []),
+          {
+            id: "often",
+            label: "How often",
+            value: s.frequency ? `${FREQUENCY_WORD[s.frequency]}${s.prn ? " · PRN" : ""}` : null,
+          },
+          { id: "course", label: "Course", value: s.course ? COURSE_WORD[s.course] : null },
+          {
+            id: "start",
+            label: "Start",
+            value: s.start === "now" ? "Give now" : "Next drug round",
+          },
+        ];
+  const open: SlotId | null =
+    active === "auto" ? (slots.find((x) => x.value == null)?.id ?? null) : active;
+  const next = () => setActive("auto");
 
   const link = diagnosisLink(problem.profile);
   const mapped = (link?.classes ?? [])
-    .map((id) => ({ cls: classById(id), drugs: drugsInClass(id) }))
-    .filter((g) => g.cls && g.drugs.length);
-  const hits = query.trim() ? searchDrugs(query, 24) : null;
+    .map((id) => ({ id, name: classById(id)?.name ?? id, drugs: drugsInClass(id) }))
+    .filter((g) => g.drugs.length);
   const fluids = FLUID_DRUGS.map((id) => drugById(id)).filter((d): d is Drug => !!d);
+  const hits = query.trim() ? searchDrugs(query, 30) : null;
+  const systems = useMemo(() => (scope === "all" ? formularyBrowse() : []), [scope]);
 
   const add = () => {
     if (!rx || !drug || reason || !verdict) return;
@@ -620,7 +681,15 @@ function PrescribeDialog({
     });
   };
 
-  const DrugRow = ({ d, via }: { d: Drug; via: "fluids" | "list" }) => {
+  const DrugRow = ({
+    d,
+    via,
+    showClass,
+  }: {
+    d: Drug;
+    via: "fluids" | "list";
+    showClass?: boolean;
+  }) => {
     const on = s.drugId === d.id && s.mode === modeFor(d, via);
     return (
       <li>
@@ -629,672 +698,725 @@ function PrescribeDialog({
           aria-pressed={on}
           onClick={() => pickDrug(d, via)}
           className={cx(
-            "rounded-ctl text-body flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-left",
+            "rounded-ctl text-body flex min-h-9 w-full items-center gap-2 px-2 py-1.5 text-left",
             "pointer-coarse:min-h-11",
             on ? "bg-tk-accent-tint text-tk-ink font-medium" : "text-tk-ink hover:bg-tk-hover",
             EASE,
             FOCUS,
           )}
         >
-          <span className="min-w-0 flex-1 break-words">{d.generic}</span>
+          {on ? <CheckIcon {...ICON} className="text-tk-accent size-3.5 shrink-0" /> : null}
+          <span className="min-w-0 flex-1 break-words">
+            {via === "fluids" ? d.generic.split(" (")[0] : d.generic}
+            {showClass ? (
+              <span className="text-tk-ink-3 font-normal">{` · ${classById(d.class)?.name ?? d.class}`}</span>
+            ) : null}
+          </span>
+          {allergic.has(d.id) ? <StatusTag tone="caution">Allergy</StatusTag> : null}
           {d.flags.controlled ? <Tag>Controlled</Tag> : null}
-          {d.flags.highAlert ? <Tag>High alert</Tag> : null}
-          {on ? <CheckIcon {...ICON} className="text-tk-accent size-4 shrink-0" /> : null}
         </button>
       </li>
     );
   };
+  const list = "m-0 flex list-none flex-col p-0";
+  const groupName = "text-ui text-tk-ink-2 m-0 px-2 pb-1 font-medium";
 
-  return (
-    <div className="bg-tk-scrim fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6">
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="bg-tk-surface rounded-panel shadow-tk-float flex max-h-full w-full max-w-[76rem] flex-col overflow-hidden outline-none"
-      >
-        {/* Who and what: the patient is on the action itself, not only on the page behind it. */}
-        <header className="border-tk-line flex flex-col gap-3 border-b px-6 pt-5 pb-4">
-          <div className="flex items-start gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-ui text-tk-ink-3 m-0">Prescribe for {problem.display}</p>
-              <h2 id={titleId} className="text-head text-tk-ink m-0 mt-0.5 font-semibold">
-                {drug ? drug.generic : "Choose a medicine"}
-              </h2>
-              {drug ? (
-                <p className="text-ui text-tk-ink-2 m-0 mt-1 flex flex-wrap items-center gap-2">
-                  {cls?.name ?? drug.class}
-                  <Tag>{REFERENCE_TAG_WORD[referenceTag(drug.dose)]}</Tag>
-                </p>
-              ) : null}
+  const picker = (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <label className={cx(FIELD, "focus-within:border-tk-accent flex h-10 items-center gap-2")}>
+        <SearchIcon {...ICON} className="text-tk-ink-3 size-4 shrink-0" />
+        <span className="sr-only">Search medicines</span>
+        <input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Generic name or class"
+          autoComplete="off"
+          className="text-body text-tk-ink placeholder:text-tk-ink-4 h-full min-w-0 flex-1 bg-transparent outline-none"
+        />
+      </label>
+      {hits ? (
+        hits.length ? (
+          <ul className={list} aria-label="Search results">
+            {hits.map((d) => (
+              <DrugRow key={d.id} d={d} via="list" showClass />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-body text-tk-ink-2 m-0 px-2">No medicine matches “{query.trim()}”.</p>
+        )
+      ) : (
+        <>
+          <div role="group" aria-label="List" className="flex flex-wrap gap-2">
+            <Pick on={scope === "mapped"} onPress={() => setScope("mapped")}>
+              {problem.display}
+            </Pick>
+            <Pick on={scope === "fluids"} onPress={() => setScope("fluids")}>
+              IV fluids
+            </Pick>
+            <Pick on={scope === "all"} onPress={() => setScope("all")}>
+              All medicines
+            </Pick>
+          </div>
+          {scope === "mapped" ? (
+            mapped.length ? (
+              <div className="flex flex-col gap-4">
+                <div className="gap-x-6 sm:columns-2">
+                  {mapped.map((g) => (
+                    <section key={g.id} className="mb-4 break-inside-avoid">
+                      <h4 className={groupName}>{g.name}</h4>
+                      <ul className={list}>
+                        {g.drugs.map((d) => (
+                          <DrugRow key={d.id} d={d} via="list" />
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+                <p className="text-cap text-tk-ink-3 m-0 px-2">Draft map, not CSO-signed</p>
+              </div>
+            ) : (
+              <p className="text-body text-tk-ink-2 m-0 px-2">No classes mapped: search above.</p>
+            )
+          ) : scope === "fluids" ? (
+            <ul className={list}>
+              {fluids.map((d) => (
+                <DrugRow key={d.id} d={d} via="fluids" />
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {systems.map((sys) => (
+                <section key={sys.id}>
+                  <h4 className="text-cap text-tk-ink-3 m-0 px-2 pb-2 font-semibold tracking-wide uppercase">
+                    {sys.name}
+                  </h4>
+                  <div className="gap-x-6 sm:columns-2">
+                    {sys.classes.map((c) => (
+                      <div key={c.id} className="mb-3 break-inside-avoid">
+                        <h5 className={groupName}>{c.name}</h5>
+                        <ul className={list}>
+                          {c.drugs.map((d) => (
+                            <DrugRow key={d.id} d={d} via="list" />
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
             </div>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={onClose}
-              className={cx(
-                "rounded-ctl text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink inline-flex size-8 shrink-0 items-center justify-center",
-                EASE,
-                FOCUS,
-              )}
-            >
-              <XIcon {...ICON} className={ic} />
-            </button>
-          </div>
-          <div className="bg-tk-sunk rounded-card flex flex-col gap-2 px-4 py-3">
-            <Identity compact />
-            <Facts />
-          </div>
-        </header>
+          )}
+        </>
+      )}
+    </div>
+  );
 
-        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 overflow-y-auto lg:auto-rows-fr lg:grid-cols-[18rem_minmax(0,1fr)_22rem] lg:overflow-hidden">
-          {/* 1 · Medicine */}
-          <section
-            aria-label="Medicine"
-            className="border-tk-line bg-tk-sunk flex flex-col gap-4 border-b px-4 py-5 lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-b-0"
-          >
-            <Row label="For which problem">
-              <div role="group" aria-label="For which problem" className="flex flex-col gap-1">
-                {PROBLEMS.map((p) => (
+  const panel =
+    open === "dose" && drug ? (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            autoFocus
+            type="text"
+            inputMode="decimal"
+            aria-label="Dose"
+            autoComplete="off"
+            value={s.dose}
+            onFocus={() => setActive("dose")}
+            onChange={(e) => set({ dose: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && doseOf(s.dose) != null && next()}
+            className={cx(FIELD, NUM, "text-title h-10 w-32 font-medium")}
+          />
+          <Picks
+            label="Unit"
+            options={DOSE_UNITS}
+            value={s.unit}
+            onPick={(unit) => set({ unit })}
+          />
+          <Btn off={doseOf(s.dose) == null ? "Type the dose." : null} onClick={next}>
+            Next
+          </Btn>
+        </div>
+        {offersRegimens(drug.dose) ? (
+          <div className="flex flex-col gap-2">
+            <div>
+              <Pick on={byAge} onPress={() => setByAge((x) => !x)}>
+                Dose by age
+              </Pick>
+            </div>
+            {byAge ? (
+              <>
+                <table className="text-ui w-full border-collapse">
+                  <caption className="sr-only">Dose by age, from the signed reference</caption>
+                  <tbody>
+                    {DOSE_BANDS.map((b) => (
+                      <tr
+                        key={b}
+                        className={cx(
+                          "border-tk-line border-t align-top",
+                          b === band && "bg-tk-accent-tint",
+                        )}
+                      >
+                        <th
+                          scope="row"
+                          className="text-tk-ink w-40 px-2 py-2 text-left font-medium"
+                        >
+                          {BAND_WORD[b]}
+                          {b === band ? (
+                            <span className="text-cap text-tk-ink-2 block font-normal">
+                              This patient
+                            </span>
+                          ) : null}
+                        </th>
+                        <td className="text-tk-ink px-2 py-2">
+                          {drug.dose.bands[b] ?? "No verified regimen"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="text-cap text-tk-ink-3 m-0">
+                  {[
+                    ...new Set(
+                      drug.dose.regimens.flatMap((r) =>
+                        r.sources.map((x) => `${x.citation} Checked ${x.checkedAt}.`),
+                      ),
+                    ),
+                  ].join(" ")}
+                </p>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    ) : open === "route" && drug ? (
+      <Picks
+        label="Route"
+        options={drug.routes}
+        value={s.route}
+        onPick={(route) => {
+          set({ route, method: null, infusionOver: null, diluent: null });
+          next();
+        }}
+        word={(r) => ROUTE_WORD[r] ?? r}
+      />
+    ) : open === "given" && !fluidMode ? (
+      <div className="flex flex-col gap-3">
+        <Picks
+          label="How given"
+          options={methods}
+          value={s.method}
+          onPick={(method) => {
+            set({ method, ...(intermittent(method) ? {} : { infusionOver: null, diluent: null }) });
+            next();
+          }}
+        />
+        {intermittent(s.method) ? (
+          <>
+            <Sub label="Over">
+              <Picks
+                label="Infusion over"
+                options={INFUSION_OVER}
+                value={s.infusionOver}
+                onPick={(infusionOver) => {
+                  set({ infusionOver });
+                  next();
+                }}
+              />
+            </Sub>
+            <Sub label="Diluted in">
+              <Picks
+                label="Diluted in"
+                options={DILUENTS}
+                value={s.diluent}
+                onPick={(diluent) => {
+                  set({ diluent });
+                  next();
+                }}
+              />
+            </Sub>
+          </>
+        ) : null}
+      </div>
+    ) : open === "often" ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <Picks
+          label="How often"
+          options={RX_FREQUENCIES}
+          value={s.frequency}
+          onPick={(frequency) => {
+            set({ frequency });
+            next();
+          }}
+          word={(x) => FREQUENCY_WORD[x]}
+        />
+        <span className="bg-tk-line mx-1 h-5 w-px" aria-hidden />
+        <Pick on={s.prn} onPress={() => set({ prn: !s.prn })}>
+          PRN
+        </Pick>
+      </div>
+    ) : open === "course" ? (
+      <Picks
+        label="Course"
+        options={RX_COURSES}
+        value={s.course}
+        onPick={(course) => {
+          set({ course });
+          next();
+        }}
+        word={(x) => COURSE_WORD[x]}
+      />
+    ) : open === "start" ? (
+      <Picks
+        label="Start"
+        options={["now", "next_round"] as const}
+        value={s.start}
+        onPick={(start) => {
+          set({ start });
+          next();
+        }}
+        word={(x) => (x === "now" ? "Give now" : "Next drug round")}
+      />
+    ) : open === "purpose" ? (
+      <Picks
+        label="Purpose"
+        options={PURPOSES}
+        value={f.purpose}
+        onPick={(purpose) => {
+          setFluid({ purpose, overMinutes: null });
+          next();
+        }}
+        word={(p) => PURPOSE_WORD[p]}
+      />
+    ) : open === "volume" ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <Picks
+          label="Volume"
+          options={VOLUMES}
+          value={
+            (VOLUMES as readonly number[]).includes(f.volumeMl ?? -1) ? (f.volumeMl as 250) : null
+          }
+          onPick={(volumeMl) => {
+            setFluid({ volumeMl });
+            next();
+          }}
+          word={(n) => `${n} mL`}
+        />
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label="Other volume in mL"
+          placeholder="Other mL"
+          autoComplete="off"
+          value={
+            f.volumeMl != null && !(VOLUMES as readonly number[]).includes(f.volumeMl)
+              ? String(f.volumeMl)
+              : ""
+          }
+          onFocus={() => setActive("volume")}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            setFluid({ volumeMl: e.target.value && n > 0 ? n : null });
+          }}
+          onKeyDown={(e) => e.key === "Enter" && next()}
+          className={cx(FIELD, NUM, "h-8 w-28")}
+        />
+      </div>
+    ) : open === "over" ? (
+      <Picks
+        label="Over"
+        options={overOptions}
+        value={
+          (overOptions as readonly number[]).includes(f.overMinutes ?? -1) ? f.overMinutes : null
+        }
+        onPick={(overMinutes) => {
+          setFluid({ overMinutes });
+          next();
+        }}
+        word={durationWords}
+      />
+    ) : open === "given" ? (
+      <div className="flex flex-col gap-3">
+        <Picks
+          label="How given"
+          options={["pump", "gravity"] as const}
+          value={f.delivery}
+          onPick={(delivery) => {
+            setFluid({ delivery, dropsPerMl: delivery === "pump" ? null : f.dropsPerMl });
+            next();
+          }}
+          word={(x) => (x === "pump" ? "Infusion pump" : "Gravity drip")}
+        />
+        {f.delivery === "gravity" ? (
+          <Sub label="Giving set">
+            <Picks
+              label="Giving set"
+              options={[20, 60] as const}
+              value={f.dropsPerMl}
+              onPick={(dropsPerMl) => {
+                setFluid({ dropsPerMl });
+                next();
+              }}
+              word={(n) => `${n} drops/mL`}
+            />
+          </Sub>
+        ) : null}
+        <Sub label="Warmed">
+          <Picks
+            label="Warmed"
+            options={["yes", "no"] as const}
+            value={f.warmed ? "yes" : "no"}
+            onPick={(w) => setFluid({ warmed: w === "yes" })}
+            word={(w) => (w === "yes" ? "Yes" : "No")}
+          />
+        </Sub>
+      </div>
+    ) : null;
+
+  const builder = drug ? (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="text-head text-tk-ink m-0 font-semibold break-words">
+            {fluidMode ? drug.generic.split(" (")[0] : drug.generic}
+          </h3>
+          <p className="text-ui text-tk-ink-2 m-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{cls?.name ?? drug.class}</span>
+            <Tag>{REFERENCE_TAG_WORD[referenceTag(drug.dose)]}</Tag>
+            <span className="text-tk-ink-3">{drug.presentationsDraft.join(", ")}</span>
+            {allergic.has(drug.id) ? <StatusTag tone="caution">Allergy</StatusTag> : null}
+          </p>
+        </div>
+        <Btn onClick={() => setPicking(true)}>Change</Btn>
+      </div>
+
+      {resolution?.regimens.length ? (
+        <div role="radiogroup" aria-label="Regimen" className="flex flex-col gap-2">
+          {resolution.regimens.map((r) => {
+            const on = s.regimenId === r.regimen.id;
+            const shown = source === r.regimen.id;
+            return (
+              <div
+                key={r.regimen.id}
+                className={cx(
+                  "rounded-card border",
+                  on ? "border-tk-accent bg-tk-accent-tint" : "border-tk-line-strong bg-tk-surface",
+                )}
+              >
+                <div className="flex items-start gap-2 px-3 py-2">
                   <button
-                    key={p.id}
                     type="button"
-                    aria-pressed={s.problemId === p.id}
-                    onClick={() => set({ problemId: p.id })}
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => applyRegimen(r.regimen.id)}
                     className={cx(
-                      "rounded-ctl text-body flex min-h-8 items-center gap-2 px-2 py-1.5 text-left",
-                      "pointer-coarse:min-h-11",
-                      s.problemId === p.id
-                        ? "bg-tk-surface text-tk-ink ring-tk-line-strong font-medium ring-1"
-                        : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
-                      EASE,
+                      "rounded-ctl flex min-w-0 flex-1 items-start gap-2 text-left",
                       FOCUS,
                     )}
                   >
                     <span
                       aria-hidden
                       className={cx(
-                        "size-2 shrink-0 rounded-full border",
-                        s.problemId === p.id
-                          ? "border-tk-accent bg-tk-accent"
+                        "mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border",
+                        on
+                          ? "border-tk-accent bg-tk-accent text-tk-surface"
                           : "border-tk-line-strong",
                       )}
-                    />
-                    {p.display}
+                    >
+                      {on ? <CheckIcon {...ICON} className="size-3" /> : null}
+                    </span>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-body text-tk-ink font-medium">
+                        {r.regimen.label}
+                        {r.applies ? (
+                          <span className="text-tk-ink-2 font-normal">
+                            {" "}
+                            · applies to this patient
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-ui text-tk-ink-2">
+                        {r.working ??
+                          r.unresolved ??
+                          (r.dose.num != null
+                            ? `${r.dose.num} ${r.dose.unit}${r.regimen.strength ? ` of ${r.regimen.strength}` : ""}`
+                            : `${r.dose.low}–${r.dose.high} ${r.dose.unit}`)}
+                        {` · ${ROUTE_WORD[r.regimen.route]}${r.regimen.admin ? ` ${r.regimen.admin}` : ""} · ${FREQUENCY_WORD[r.regimen.freq]}`}
+                      </span>
+                      {r.regimen.then ? (
+                        <span className="text-ui text-tk-ink-2">{r.regimen.then}</span>
+                      ) : null}
+                    </span>
                   </button>
-                ))}
-              </div>
-            </Row>
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor={searchId} className="text-ui text-tk-ink-2 font-medium">
-                Find a medicine
-              </label>
-              <div className="relative">
-                <SearchIcon
-                  {...ICON}
-                  className="text-tk-ink-3 pointer-events-none absolute top-2.5 left-3 size-4"
-                />
-                <input
-                  id={searchId}
-                  type="text"
-                  role="searchbox"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Generic name or class…"
-                  autoComplete="off"
-                  className={cx(FIELD, "h-9 w-full pl-9")}
-                />
-              </div>
-            </div>
-
-            {hits ? (
-              <div className="flex flex-col gap-1">
-                <p className="text-cap text-tk-ink-3 m-0" role="status">
-                  {hits.length
-                    ? `${hits.length} ${hits.length === 1 ? "medicine" : "medicines"}, generic names in full`
-                    : "No medicine matches. Check the spelling of the generic name."}
-                </p>
-                <ul className="m-0 flex list-none flex-col p-0">
-                  {hits.map((d) => (
-                    <DrugRow key={d.id} d={d} via="list" />
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="text-ui text-tk-ink m-0 font-semibold">
-                      Classes for {problem.display}
-                    </h4>
-                    <Tag>Draft map</Tag>
-                  </div>
-                  {mapped.length ? (
-                    mapped.map((g) => (
-                      <div key={g.cls!.id} className="flex flex-col gap-0.5">
-                        <p className="text-cap text-tk-ink-3 m-0 px-2">{g.cls!.name}</p>
-                        <ul className="m-0 flex list-none flex-col p-0">
-                          {g.drugs.map((d) => (
-                            <DrugRow key={d.id} d={d} via="list" />
-                          ))}
-                        </ul>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-ui text-tk-ink-2 m-0 px-2">
-                      No class is mapped to this problem yet. Search by generic name.
-                    </p>
-                  )}
+                  <Btn tone="quiet" onClick={() => setSource(shown ? null : r.regimen.id)}>
+                    Source
+                  </Btn>
                 </div>
-                <div className="flex flex-col gap-0.5">
-                  <h4 className="text-ui text-tk-ink m-0 px-2 pb-1 font-semibold">IV fluids</h4>
-                  <ul className="m-0 flex list-none flex-col p-0">
-                    {fluids.map((d) => (
-                      <DrugRow key={d.id} d={d} via="fluids" />
+                {shown ? (
+                  <ul className="border-tk-line m-0 flex list-none flex-col gap-2 border-t px-3 py-2">
+                    {r.regimen.sources.map((x) => (
+                      <li key={x.citation} className="text-ui text-tk-ink-2">
+                        <span className="text-tk-ink">{x.citation}</span>
+                        {x.quote ? <span className="block">“{x.quote}”</span> : null}
+                      </li>
                     ))}
                   </ul>
-                </div>
-              </>
-            )}
-            <p className="text-cap text-tk-ink-3 m-0 mt-auto px-2 pt-2">
-              Pharmacy is not linked: stock is not checked for any medicine.
-            </p>
-          </section>
-
-          {/* 2 · Prescription */}
-          <section
-            aria-label="Prescription"
-            className="flex flex-col gap-8 px-6 py-5 lg:min-h-0 lg:overflow-y-auto"
-          >
-            {!drug ? (
-              <div className="flex flex-col gap-1 pt-2">
-                <p className="text-title text-tk-ink m-0 font-semibold">No medicine chosen yet</p>
-                <p className="text-body text-tk-ink-2 m-0 max-w-[60ch]">
-                  Pick one from the classes for this problem, or search by generic name. The dose is
-                  yours to type unless a signed regimen exists for this patient.
-                </p>
-              </div>
-            ) : (
-              <>
-                <Group title={fluidMode ? "Fluid" : "Dose"}>
-                  {resolution?.regimens.length ? (
-                    <Row label="Signed regimens for this patient">
-                      <div className="flex flex-col gap-2">
-                        {resolution.note ? (
-                          <p className="text-ui text-tk-ink-2 m-0">{resolution.note}</p>
-                        ) : null}
-                        {resolution.regimens.map((r) => {
-                          const g = r.regimen;
-                          const on = s.regimenId === g.id;
-                          const d = r.dose;
-                          const amount =
-                            d.num != null
-                              ? `${d.num} ${d.unit}`
-                              : d.low != null && d.high != null
-                                ? `${d.low}–${d.high} ${d.unit}`
-                                : null;
-                          return (
-                            <div
-                              key={g.id}
-                              className={cx(
-                                "rounded-card border",
-                                on ? "border-tk-accent bg-tk-accent-tint" : "border-tk-line-strong",
-                              )}
-                            >
-                              <button
-                                type="button"
-                                aria-pressed={on}
-                                onClick={() => applyRegimen(g.id)}
-                                className={cx(
-                                  "rounded-card flex w-full items-start gap-3 px-4 py-3 text-left",
-                                  !on && "hover:bg-tk-hover",
-                                  EASE,
-                                  FOCUS,
-                                )}
-                              >
-                                <span
-                                  aria-hidden
-                                  className={cx(
-                                    "mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border",
-                                    on
-                                      ? "border-tk-accent bg-tk-accent text-tk-on-brand"
-                                      : "border-tk-line-strong",
-                                  )}
-                                >
-                                  {on ? <CheckIcon {...ICON} className="size-3" /> : null}
-                                </span>
-                                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                  <span className="text-body text-tk-ink font-medium">
-                                    {g.label}
-                                    {r.applies ? null : (
-                                      <span className="text-tk-ink-3 font-normal">
-                                        {" "}
-                                        · another age or weight row
-                                      </span>
-                                    )}
-                                  </span>
-                                  <span className={cx("text-body text-tk-ink", NUM)}>
-                                    {amount ? (
-                                      <strong className="font-semibold">{amount}</strong>
-                                    ) : null}
-                                    {g.strength ? ` of ${g.strength}` : ""} ·{" "}
-                                    {ROUTE_WORD[g.route] ?? g.route}
-                                    {g.admin ? ` ${g.admin}` : ""} · {FREQUENCY_WORD[g.freq]}
-                                  </span>
-                                  {r.working ? (
-                                    <span className={cx("text-ui text-tk-ink-2", NUM)}>
-                                      {r.working}
-                                    </span>
-                                  ) : null}
-                                  {r.unresolved ? (
-                                    <span className="text-ui text-tk-ink-2">{r.unresolved}</span>
-                                  ) : null}
-                                  {g.then ? (
-                                    <span className="text-ui text-tk-ink-2">Then: {g.then}</span>
-                                  ) : null}
-                                </span>
-                              </button>
-                              <div className="px-4 pb-3 pl-11">
-                                <button
-                                  type="button"
-                                  aria-expanded={source === g.id}
-                                  onClick={() => setSource(source === g.id ? null : g.id)}
-                                  className={cx(
-                                    "text-ui text-tk-accent rounded-mark inline-flex items-center gap-1 underline underline-offset-2",
-                                    FOCUS,
-                                  )}
-                                >
-                                  Where this comes from
-                                  <ChevronDownIcon
-                                    {...ICON}
-                                    className={cx("size-3.5", source === g.id && "rotate-180")}
-                                  />
-                                </button>
-                                {source === g.id ? (
-                                  <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
-                                    {g.sources.map((src) => (
-                                      <li key={src.citation} className="text-ui text-tk-ink-2">
-                                        <span className="text-tk-ink font-medium">
-                                          {src.citation}
-                                        </span>
-                                        <q className="mt-0.5 block max-w-[60ch]">{src.quote}</q>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                ) : null}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </Row>
-                  ) : (
-                    <p className="text-ui text-tk-ink-2 m-0 flex items-start gap-2">
-                      <InfoIcon {...ICON} className="mt-0.5 size-4 shrink-0" />
-                      {resolution?.note ?? "No verified regimen yet: type the dose."}
-                    </p>
-                  )}
-
-                  {fluidMode ? (
-                    <>
-                      <Row label="What it is for">
-                        <Picks
-                          label="What the fluid is for"
-                          options={PURPOSES}
-                          value={s.fluid.purpose}
-                          onPick={(v) => setFluid({ purpose: v, overMinutes: null })}
-                          word={(v) => PURPOSE_WORD[v]}
-                        />
-                      </Row>
-                      <Row label="Volume">
-                        <Picks
-                          label="Volume"
-                          options={VOLUMES}
-                          value={s.fluid.volumeMl}
-                          onPick={(v) => setFluid({ volumeMl: v })}
-                          word={(v) => `${v.toLocaleString("en-GB")} mL`}
-                        />
-                      </Row>
-                      <Row label="Runs over">
-                        <Picks
-                          label="Runs over"
-                          options={overOptions}
-                          value={s.fluid.overMinutes}
-                          onPick={(v) => setFluid({ overMinutes: v })}
-                          word={durationWords}
-                        />
-                      </Row>
-                      <Row label="Given by">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Picks
-                            label="Given by"
-                            options={["pump", "gravity"] as const}
-                            value={s.fluid.delivery}
-                            onPick={(v) => setFluid({ delivery: v, dropsPerMl: null })}
-                            word={(v) => (v === "pump" ? "Infusion pump" : "Gravity drip")}
-                          />
-                          <Pick
-                            on={s.fluid.warmed}
-                            onPress={() => setFluid({ warmed: !s.fluid.warmed })}
-                          >
-                            Warmed
-                          </Pick>
-                        </div>
-                      </Row>
-                      {s.fluid.delivery === "gravity" ? (
-                        <Row label="Giving set">
-                          <Picks
-                            label="Giving set"
-                            options={[20, 60] as const}
-                            value={s.fluid.dropsPerMl}
-                            onPick={(v) => setFluid({ dropsPerMl: v })}
-                            word={(v) => `${v} drops per mL`}
-                          />
-                        </Row>
-                      ) : null}
-                      {rate?.mlPerHour != null ? (
-                        <div className="bg-tk-sunk rounded-card flex flex-wrap items-baseline gap-x-8 gap-y-2 px-4 py-3">
-                          <p className="m-0">
-                            <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>
-                              {rate.mlPerHour}
-                            </span>{" "}
-                            <span className="text-body text-tk-ink-2">mL/h</span>
-                          </p>
-                          {rate.dropsPerMinute != null ? (
-                            <p className="m-0">
-                              <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>
-                                {rate.dropsPerMinute}
-                              </span>{" "}
-                              <span className="text-body text-tk-ink-2">drops/min</span>
-                            </p>
-                          ) : null}
-                          <p className="text-cap text-tk-ink-3 m-0 basis-full">
-                            Worked out from the volume, the time and the giving set you chose.
-                          </p>
-                        </div>
-                      ) : null}
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex flex-col gap-2">
-                        <label htmlFor={doseId} className="text-ui text-tk-ink-2 font-medium">
-                          Dose
-                        </label>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <input
-                            id={doseId}
-                            type="text"
-                            inputMode="decimal"
-                            value={s.dose}
-                            onChange={(e) => set({ dose: e.target.value })}
-                            placeholder="Type the number"
-                            autoComplete="off"
-                            aria-describedby={`${doseId}-hint`}
-                            className={cx(
-                              FIELD,
-                              NUM,
-                              "text-title placeholder:text-body h-11 w-40 font-semibold placeholder:font-normal",
-                            )}
-                          />
-                          <Picks
-                            label="Dose unit"
-                            options={DOSE_UNITS}
-                            value={s.unit}
-                            onPick={(v) => set({ unit: v })}
-                          />
-                        </div>
-                        <p id={`${doseId}-hint`} className="text-cap text-tk-ink-3 m-0">
-                          No dose is suggested. Write 0.5, never .5; write 5, never 5.0.
-                        </p>
-                      </div>
-                      <Row label="Route">
-                        <Picks
-                          label="Route"
-                          options={drug.routes}
-                          value={s.route}
-                          onPick={(v) => set({ route: v, method: null })}
-                          word={(v) => ROUTE_WORD[v] ?? v}
-                        />
-                      </Row>
-                      {methods.length ? (
-                        <Row label="How it is given">
-                          <Picks
-                            label="How it is given"
-                            options={methods}
-                            value={s.method}
-                            onPick={(v) =>
-                              set({
-                                method: s.method === v ? null : v,
-                                infusionOver: null,
-                                diluent: null,
-                              })
-                            }
-                          />
-                        </Row>
-                      ) : null}
-                      {intermittent(s.method) ? (
-                        <>
-                          <Row label="Infusion runs over">
-                            <Picks
-                              label="Infusion runs over"
-                              options={INFUSION_OVER}
-                              value={s.infusionOver}
-                              onPick={(v) => set({ infusionOver: v })}
-                            />
-                          </Row>
-                          <Row label="Diluted in">
-                            <Picks
-                              label="Diluted in"
-                              options={DILUENTS}
-                              value={s.diluent}
-                              onPick={(v) => set({ diluent: v })}
-                            />
-                          </Row>
-                        </>
-                      ) : null}
-                    </>
-                  )}
-                </Group>
-
-                <Group title="Schedule">
-                  {fluidMode ? null : (
-                    <>
-                      <Row label="How often">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Picks
-                            label="How often"
-                            options={RX_FREQUENCIES}
-                            value={s.frequency}
-                            onPick={(v) => set({ frequency: v })}
-                            word={(v) => FREQUENCY_WORD[v]}
-                          />
-                          <Pick on={s.prn} onPress={() => set({ prn: !s.prn })}>
-                            As needed
-                          </Pick>
-                        </div>
-                      </Row>
-                      <Row label="Course" hint="Optional">
-                        <Picks
-                          label="Course"
-                          options={RX_COURSES}
-                          value={s.course}
-                          onPick={(v) => set({ course: s.course === v ? null : v })}
-                          word={(v) => COURSE_WORD[v]}
-                        />
-                      </Row>
-                    </>
-                  )}
-                  <Row label="Start">
-                    <Picks
-                      label="Start"
-                      options={["now", "next_round"] as const}
-                      value={s.start}
-                      onPick={(v) => set({ start: v })}
-                      word={(v) => (v === "now" ? "Give now" : "From the next drug round")}
-                    />
-                  </Row>
-                  <div className="flex flex-col gap-2">
-                    <label htmlFor={noteId} className="text-ui text-tk-ink-2 font-medium">
-                      Note to the nurse{" "}
-                      <span className="text-tk-ink-3 font-normal">· Optional</span>
-                    </label>
-                    <textarea
-                      id={noteId}
-                      rows={2}
-                      value={s.note}
-                      onChange={(e) => set({ note: e.target.value })}
-                      className={cx(FIELD, "w-full max-w-[60ch] py-2")}
-                    />
-                  </div>
-                </Group>
-              </>
-            )}
-          </section>
-
-          {/* 3 · Check */}
-          <section
-            aria-label="Check"
-            className="border-tk-line flex flex-col gap-6 border-t px-6 py-5 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
-          >
-            <div className="flex flex-col gap-2">
-              <h4 className="text-body text-tk-ink m-0 font-semibold">It will read</h4>
-              {sentence ? (
-                <p
-                  className="text-title text-tk-ink m-0 font-medium break-words"
-                  aria-live="polite"
-                >
-                  {sentence}
-                </p>
-              ) : (
-                <p className="text-body text-tk-ink-3 m-0">
-                  {drug
-                    ? "The line appears here once the route is chosen."
-                    : "Nothing to read yet."}
-                </p>
-              )}
-              {sentence ? (
-                <p className="text-ui text-tk-ink-2 m-0">
-                  For {PATIENT.family}, {PATIENT.given} · {PATIENT.id}
-                </p>
-              ) : null}
-              {edits.length ? (
-                <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
-                  {edits.map((e) => (
-                    <li key={e.field} className="text-ui text-tk-ink-2">
-                      {EDIT_FIELD_WORD[e.field]} changed from the regimen:{" "}
-                      <s className={NUM}>{e.from}</s>{" "}
-                      <span className={cx("text-tk-ink font-medium", NUM)}>{e.to}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <h4 className="text-body text-tk-ink m-0 font-semibold">Checks</h4>
-                {drug ? (
-                  <span className="text-cap text-tk-ink-3">
-                    {asking.length
-                      ? `${asking.length} to answer`
-                      : firing.length
-                        ? "Nothing to answer"
-                        : "None fired"}
-                  </span>
                 ) : null}
               </div>
-              {!drug ? (
-                <p className="text-body text-tk-ink-3 m-0">
-                  The checks run as soon as a medicine is chosen.
-                </p>
-              ) : null}
-              <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
-                {firing.map((c) => (
-                  <CheckBlock
-                    key={c.code}
-                    c={c}
-                    answer={s.answers[c.code]}
-                    onAnswer={(a) =>
-                      setS((x) => {
-                        const answers = { ...x.answers };
-                        if (a) answers[c.code] = a;
-                        else delete answers[c.code];
-                        return { ...x, answers };
-                      })
-                    }
-                    witness={s.witness}
-                    onWitness={(v) => set({ witness: v })}
-                    typedDose={s.typedDose}
-                    onTypedDose={(v) => set({ typedDose: v })}
-                  />
-                ))}
-              </ul>
-              {asking.length ? (
-                <p className="text-cap text-tk-ink-3 m-0 pb-3">
-                  Each answer is recorded with the prescription. The answer wording is a draft for
-                  the Clinical Safety Officer.
-                </p>
-              ) : null}
-              {rest.length ? (
-                <div className="border-tk-line border-t pt-3">
-                  <button
-                    type="button"
-                    aria-expanded={more}
-                    onClick={() => setMore(!more)}
-                    className={cx(
-                      "text-ui text-tk-ink-2 hover:text-tk-ink rounded-mark inline-flex items-center gap-1.5",
-                      FOCUS,
-                    )}
-                  >
-                    <ChevronDownIcon {...ICON} className={cx("size-4", more && "rotate-180")} />
-                    {more ? "Hide" : "Show"} {rest.length} other{" "}
-                    {rest.length === 1 ? "check" : "checks"}
-                  </button>
-                  {more ? (
-                    <ul className="m-0 mt-2 flex list-none flex-col gap-3 p-0">
-                      {rest.map((c) => (
-                        <li key={c.code} className="flex flex-col">
-                          <span className="text-ui text-tk-ink flex flex-wrap items-center gap-2 font-medium">
-                            {c.title}
-                            <span className="text-tk-ink-3 inline-flex items-center gap-1 font-normal">
-                              {c.outcome === "passed" ? (
-                                <CheckIcon {...ICON} className="size-3.5" />
-                              ) : (
-                                <CircleSlashIcon {...ICON} className="size-3.5" />
-                              )}
-                              {OUTCOME_WORD[c.outcome]}
-                            </span>
-                          </span>
-                          <span className="text-ui text-tk-ink-2">{c.message}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </section>
+            );
+          })}
+          {resolution.note ? <p className="text-ui text-tk-ink-2 m-0">{resolution.note}</p> : null}
         </div>
+      ) : (
+        <p className="text-ui text-tk-ink-2 m-0">
+          {resolution?.note ?? "No verified regimen yet: type the dose."}
+        </p>
+      )}
 
-        <footer className="border-tk-line flex flex-wrap items-center justify-end gap-3 border-t px-6 py-4">
-          <p
-            className="text-body text-tk-ink m-0 mr-auto flex min-w-0 items-start gap-2"
-            aria-live="polite"
+      <div className="flex flex-col">
+        <div
+          className={cx(
+            "bg-tk-line border-tk-line-strong rounded-card grid grid-cols-2 gap-px overflow-hidden border",
+            slots.length === 5 ? "sm:grid-cols-5" : "sm:grid-cols-3 lg:grid-cols-6",
+          )}
+        >
+          {slots.map((x) => {
+            const on = open === x.id;
+            return (
+              <button
+                key={x.id}
+                type="button"
+                aria-expanded={on}
+                aria-controls={panelId}
+                onClick={() => setActive(on ? null : x.id)}
+                className={cx(
+                  "flex min-h-14 min-w-0 flex-col justify-center gap-0.5 px-3 py-2 text-left",
+                  "max-sm:last:odd:col-span-2",
+                  on ? "bg-tk-accent-tint" : "bg-tk-surface hover:bg-tk-hover",
+                  EASE,
+                  "focus-visible:outline-tk-accent outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+                )}
+              >
+                <span
+                  className={cx("text-cap", on ? "text-tk-accent font-medium" : "text-tk-ink-3")}
+                >
+                  {x.label}
+                </span>
+                <span
+                  className={cx(
+                    "text-body break-words",
+                    x.value ? "text-tk-ink font-medium" : "text-tk-ink-4",
+                  )}
+                >
+                  {x.value ?? "Not set"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div id={panelId} className={cx(panel ? "pt-4" : "hidden")}>
+          {panel}
+        </div>
+      </div>
+
+      {edits.length ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {edits.map((e) => (
+            <li key={e.field} className="text-ui text-tk-ink-2">
+              {`${EDIT_FIELD_WORD[e.field]}: `}
+              <s>{e.from}</s>
+              {` → ${e.to}`}
+              <span className="sr-only">{`, changed from ${e.from}`}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {rate && rate.mlPerHour != null ? (
+        <p className="text-body text-tk-ink m-0">
+          <span className={cx(NUM, "font-medium")}>
+            {`${rate.mlPerHour} mL/h`}
+            {rate.dropsPerMinute != null ? ` · ${rate.dropsPerMinute} drops/min` : ""}
+          </span>
+          <span className="text-ui text-tk-ink-3"> · arithmetic only</span>
+        </p>
+      ) : null}
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={noteId} className="text-ui text-tk-ink-2">
+          Note (optional)
+        </label>
+        <input
+          id={noteId}
+          value={s.note}
+          maxLength={500}
+          autoComplete="off"
+          onChange={(e) => set({ note: e.target.value })}
+          className={cx(FIELD, "h-8 w-full")}
+        />
+      </div>
+    </div>
+  ) : null;
+
+  const sideHead = "text-ui text-tk-ink m-0 font-semibold";
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      className="rounded-panel border-tk-line bg-tk-surface text-tk-ink shadow-tk-float backdrop:bg-tk-scrim m-auto w-[min(72rem,calc(100vw-1.5rem))] max-w-none border p-0"
+    >
+      <div className="flex h-[min(46rem,calc(100dvh-1.5rem))] flex-col">
+        <header className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-3">
+          <h2 id={titleId} className="text-title text-tk-ink m-0 font-semibold">
+            Prescribe
+          </h2>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <label htmlFor={forId} className="text-ui text-tk-ink-2">
+              For
+            </label>
+            <select
+              id={forId}
+              value={s.problemId}
+              onChange={(e) => set({ problemId: e.target.value })}
+              className={cx(FIELD, "h-8 max-w-full min-w-0 pr-2")}
+            >
+              {PROBLEMS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.display}
+                </option>
+              ))}
+            </select>
+          </div>
+          <IconButton label="Close" size="l" onClick={onClose}>
+            <XIcon {...ICON} className="size-4" />
+          </IconButton>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+          <section
+            aria-label="Prescription"
+            className="flex flex-col px-5 py-5 lg:min-h-0 lg:overflow-y-auto"
           >
-            {reason ? (
+            {picking || !drug ? (
               <>
-                <InfoIcon {...ICON} className="text-tk-ink-3 mt-0.5 size-4 shrink-0" />
-                {reason}
+                {picker}
+                {drug ? (
+                  <div className="pt-4">
+                    <Btn onClick={() => setPicking(false)}>Keep {drug.generic}</Btn>
+                  </div>
+                ) : null}
               </>
             ) : (
-              <>
-                <CheckIcon {...ICON} className="text-tk-ink-3 mt-0.5 size-4 shrink-0" />
-                Ready to add. Nothing is given until the basket is placed.
-              </>
+              builder
             )}
+          </section>
+
+          <aside className="border-tk-line bg-tk-sunk flex flex-col gap-6 border-t px-5 py-5 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l">
+            <section className="flex flex-col gap-1">
+              <h3 className={sideHead}>Patient</h3>
+              <PatientFacts />
+            </section>
+            <section className="flex flex-col gap-1">
+              <h3 className={sideHead}>Checks</h3>
+              {!drug || picking ? (
+                <p className="text-ui text-tk-ink-2 m-0 py-2">Run when a medicine is chosen.</p>
+              ) : (
+                <>
+                  {firing.length ? (
+                    <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                      {firing.map((c) => (
+                        <CheckBlock
+                          key={c.code}
+                          c={c}
+                          needs={needingAnswer([c]).length > 0}
+                          answer={s.answers[c.code]}
+                          onAnswer={(a) =>
+                            setS((x) => {
+                              const answers = { ...x.answers };
+                              if (a) answers[c.code] = a;
+                              else delete answers[c.code];
+                              return { ...x, answers };
+                            })
+                          }
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-ui text-tk-ink-2 m-0 py-2">No check needs an answer.</p>
+                  )}
+                  {drug.flags.controlled ? (
+                    <label className="text-ui text-tk-ink-2 flex flex-col gap-1.5 py-2">
+                      Controlled drug: witness name or staff ID
+                      <input
+                        type="text"
+                        value={s.witness}
+                        maxLength={120}
+                        autoComplete="off"
+                        onChange={(e) => set({ witness: e.target.value })}
+                        className={cx(FIELD, "h-8 w-full")}
+                      />
+                    </label>
+                  ) : null}
+                  {checks.some((c) => c.egregious) ? (
+                    <label className="text-ui text-tk-ink-2 flex flex-col gap-1.5 py-2">
+                      Type the dose to confirm it
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={s.typedDose}
+                        autoComplete="off"
+                        onChange={(e) => set({ typedDose: e.target.value })}
+                        className={cx(FIELD, NUM, "h-8 w-32")}
+                      />
+                    </label>
+                  ) : null}
+                  {rest.length ? (
+                    <div className="flex flex-col gap-2 pt-1">
+                      <div className="-ml-3">
+                        <Btn tone="quiet" expanded={more} onClick={() => setMore((x) => !x)}>
+                          {more ? "Hide the other checks" : `Show ${rest.length} more checks`}
+                        </Btn>
+                      </div>
+                      {more ? (
+                        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                          {rest.map((c) => (
+                            <li key={c.code} className="text-ui flex flex-col">
+                              <span className="text-tk-ink">
+                                {`${c.title} · ${OUTCOME_WORD[c.outcome]}`}
+                                {c.proposed ? (
+                                  <span className="text-tk-ink-3"> · proposed</span>
+                                ) : null}
+                              </span>
+                              <span className="text-tk-ink-2">{c.message}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </section>
+            <section className="flex flex-col gap-1">
+              <h3 className={sideHead}>Pharmacy</h3>
+              <p className="text-ui text-tk-ink-2 m-0 py-2">Pharmacy not linked yet</p>
+            </section>
+          </aside>
+        </div>
+
+        <footer className="border-tk-line flex flex-wrap items-center justify-end gap-3 border-t px-5 py-3">
+          <p className="m-0 mr-auto min-w-0 flex-1 basis-64" aria-live="polite">
+            {reason ? (
+              <span className="text-ui text-tk-ink-2">{reason}</span>
+            ) : rx && drug ? (
+              <span className="text-body text-tk-ink font-medium break-words">
+                {willRead(rx, drug)}
+              </span>
+            ) : null}
           </p>
           <Btn size="l" onClick={onClose}>
             Cancel
@@ -1304,56 +1426,49 @@ function PrescribeDialog({
           </Btn>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }
 
-/** One fired check: its grade as a word, what the record says, and the answer it needs. */
+const Sub = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="flex flex-col gap-1.5">
+    <span className="text-ui text-tk-ink-2">{label}</span>
+    {children}
+  </div>
+);
+
 function CheckBlock({
   c,
+  needs,
   answer,
   onAnswer,
-  witness,
-  onWitness,
-  typedDose,
-  onTypedDose,
 }: {
   c: PlanCheck;
+  needs: boolean;
   answer: { answer: AnswerId; text?: string } | undefined;
   onAnswer: (a: { answer: AnswerId; text?: string } | null) => void;
-  witness: string;
-  onWitness: (v: string) => void;
-  typedDose: string;
-  onTypedDose: (v: string) => void;
 }) {
-  const id = useId();
-  const needs =
-    (c.outcome === "stop" && c.overrideable) || (c.outcome === "check" && c.code !== "controlled");
   const reasons: Record<string, string> =
     c.code === "stock" ? STOCK_REASONS : c.outcome === "stop" ? OVERRIDE_REASONS : CHECK_REASONS;
   return (
-    <li className="flex flex-col gap-2 py-4 first:pt-2">
+    <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
         {c.outcome === "note" ? (
-          <StatusTag tone="info">{OUTCOME_WORD[c.outcome]}</StatusTag>
+          <Tag>{OUTCOME_WORD[c.outcome]}</Tag>
         ) : (
           <StatusTag tone="caution">{OUTCOME_WORD[c.outcome]}</StatusTag>
         )}
         <span className="text-body text-tk-ink font-semibold">{c.title}</span>
-        {c.proposed ? <Tag>Draft rule</Tag> : null}
+        {c.proposed ? <span className="text-cap text-tk-ink-3">proposed</span> : null}
       </div>
-      <p className="text-body text-tk-ink m-0">{c.message}</p>
-      {c.outcome === "stop" && !c.overrideable ? (
-        <p className="text-ui text-tk-ink-2 m-0">
-          This cannot be overridden. Choose another medicine.
-        </p>
-      ) : null}
+      <p className="text-ui text-tk-ink m-0">{c.message}</p>
       {needs ? (
-        <div className="flex flex-col gap-2 pt-1">
-          <span id={id} className="text-ui text-tk-ink-2 font-medium">
-            {c.outcome === "stop" ? "Reason to override" : "Your answer"}
-          </span>
-          <div role="group" aria-labelledby={id} className="flex flex-wrap gap-2">
+        <>
+          <div
+            role="group"
+            aria-label={`${c.outcome === "stop" ? "Override reason" : "Answer"}: ${c.title}`}
+            className="flex flex-wrap gap-2 pt-1"
+          >
             {Object.entries(reasons).map(([k, words]) => (
               <Pick
                 key={k}
@@ -1367,72 +1482,35 @@ function CheckBlock({
           {answer?.answer === "other" ? (
             <textarea
               rows={2}
-              aria-label={`Your reason for ${c.title}`}
-              placeholder="Write the reason…"
+              aria-label={`Your reason: ${c.title}`}
               value={answer.text ?? ""}
+              maxLength={500}
               onChange={(e) => onAnswer({ answer: "other", text: e.target.value })}
               className={cx(FIELD, "w-full py-2")}
             />
           ) : null}
-        </div>
-      ) : null}
-      {c.code === "controlled" && c.outcome === "check" ? (
-        <label className="text-ui text-tk-ink-2 flex flex-col gap-2 font-medium">
-          Witness: name or staff number
-          <input
-            type="text"
-            value={witness}
-            onChange={(e) => onWitness(e.target.value)}
-            autoComplete="off"
-            className={cx(FIELD, "h-9 w-full font-normal")}
-          />
-        </label>
-      ) : null}
-      {c.egregious ? (
-        <label className="text-ui text-tk-ink-2 flex flex-col gap-2 font-medium">
-          Type the dose again to confirm it
-          <input
-            type="text"
-            inputMode="decimal"
-            value={typedDose}
-            onChange={(e) => onTypedDose(e.target.value)}
-            autoComplete="off"
-            className={cx(FIELD, NUM, "h-9 w-40 font-normal")}
-          />
-        </label>
+        </>
       ) : null}
     </li>
   );
 }
 
-/* ─── The page: the patient, this visit's basket, and the way in ────────────────────────────────────── */
+/* ─── The page ──────────────────────────────────────────────────────────────────────────────────────── */
 
 type Theme = "auto" | "light" | "dark";
-const CASES: { label: string; hint: string; state: () => State }[] = [
-  {
-    label: "Ceftriaxone",
-    hint: "A cephalosporin allergy is on record",
-    state: () => ({ ...initial("p-sepsis", "ceftriaxone", "list"), route: "iv" }),
-  },
-  {
-    label: "Glucose 10%",
-    hint: "Has a signed regimen",
-    state: () => initial("p-sepsis", "glucose_10", "list"),
-  },
-  {
-    label: "Sodium chloride 0.9%",
-    hint: "A fluid, by pump or gravity drip",
-    state: () => initial("p-sepsis", "sodium_chloride_0_9", "fluids"),
-  },
-];
 
 export function RxSite() {
   const [theme, setTheme] = useState<Theme>("auto");
   const [basket, setBasket] = useState<Line[]>([]);
-  const [open, setOpen] = useState<{ state: State; editing: string | null } | null>(() => ({
-    state: CASES[0]!.state(),
-    editing: null,
-  }));
+  const [open, setOpen] = useState<{ state: State; editing: string | null; n: number } | null>(
+    () => ({
+      state: initial("p-sepsis", null, "list"),
+      editing: null,
+      n: 0,
+    }),
+  );
+  const start = (via: "fluids" | "list") =>
+    setOpen((o) => ({ state: initial("p-sepsis", null, via), editing: null, n: (o?.n ?? 0) + 1 }));
   useEffect(() => {
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
@@ -1440,93 +1518,76 @@ export function RxSite() {
 
   return (
     <div className="bg-tk-sunk font-tk text-tk-ink min-h-screen">
-      <div className="bg-tk-surface border-tk-line sticky top-0 z-10 border-b">
-        <div className="mx-auto flex max-w-[64rem] flex-col gap-2 px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <Identity />
-            </div>
-            <div
-              role="group"
-              aria-label="Theme"
-              className="bg-tk-sunk rounded-ctl flex shrink-0 gap-0.5 p-0.5"
-            >
-              {(["auto", "light", "dark"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={theme === t}
-                  onClick={() => setTheme(t)}
-                  className={cx(
-                    "rounded-mark text-ui h-7 px-2.5 capitalize",
-                    theme === t
-                      ? "bg-tk-surface text-tk-ink ring-tk-line font-medium ring-1"
-                      : "text-tk-ink-2 hover:text-tk-ink",
-                    EASE,
-                    FOCUS,
-                  )}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+      <div className="bg-tk-surface border-tk-line border-b">
+        <div className="mx-auto flex max-w-[56rem] flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+          <div className="min-w-0 flex-1">
+            <Identity />
           </div>
-          <Facts />
+          <div
+            role="group"
+            aria-label="Theme"
+            className="bg-tk-sunk rounded-ctl flex shrink-0 gap-0.5 p-0.5"
+          >
+            {(["auto", "light", "dark"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={theme === t}
+                onClick={() => setTheme(t)}
+                className={cx(
+                  "rounded-mark text-ui h-7 px-2.5 capitalize",
+                  theme === t
+                    ? "bg-tk-surface text-tk-ink ring-tk-line font-medium ring-1"
+                    : "text-tk-ink-2 hover:text-tk-ink",
+                  EASE,
+                  FOCUS,
+                )}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <main className="mx-auto flex max-w-[64rem] flex-col gap-6 px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-head text-tk-ink m-0 font-semibold">Medicines this visit</h1>
-            <p className="text-body text-tk-ink-2 m-0 mt-1">
-              Sample patient and sample facts. The formulary, regimens and checks are the
-              product&rsquo;s own.
-            </p>
-          </div>
-          <Btn
-            size="l"
-            tone="primary"
-            icon={<PlusIcon {...ICON} className={ic} />}
-            onClick={() => setOpen({ state: initial("p-sepsis", null, "list"), editing: null })}
-          >
-            Prescribe
-          </Btn>
-        </div>
-
-        <section className="bg-tk-surface border-tk-line rounded-card border" aria-label="Basket">
-          <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-3">
-            <h2 className="text-title text-tk-ink m-0 font-semibold">Basket</h2>
-            <span className="text-ui text-tk-ink-3">
-              {basket.length
-                ? `${basket.length} ${basket.length === 1 ? "line" : "lines"} · draft, not yet placed`
-                : "Draft"}
-            </span>
+      <main className="mx-auto max-w-[56rem] px-4 py-8 sm:px-6">
+        <section
+          className="bg-tk-surface border-tk-line rounded-card border"
+          aria-labelledby="rx-basket"
+        >
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+            <h1 id="rx-basket" className="text-title text-tk-ink m-0 min-w-0 flex-1 font-semibold">
+              Basket
+            </h1>
+            <Btn onClick={() => start("fluids")}>IV fluids</Btn>
+            <Btn tone="primary" onClick={() => start("list")}>
+              Prescribe
+            </Btn>
           </div>
           {basket.length ? (
             <ul className="divide-tk-line border-tk-line m-0 list-none divide-y border-t p-0">
               {basket.map((l) => (
-                <li key={l.key} className="flex flex-wrap items-start gap-3 px-4 py-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <li key={l.key} className="flex flex-wrap items-start gap-2 px-4 py-3">
+                  <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
                     <p className="text-body text-tk-ink m-0 break-words">
                       <strong className="font-semibold">{l.drugName}</strong>
                       {l.sentence.slice(l.drugName.length)}
                     </p>
-                    <p className="text-ui text-tk-ink-2 m-0">For {l.problem}</p>
-                    {l.reasons ? (
-                      <p className="text-ui text-tk-ink-2 m-0">Recorded: {l.reasons}</p>
-                    ) : null}
+                    <p className="text-ui text-tk-ink-2 m-0">
+                      {l.problem}
+                      {l.reasons ? ` · ${l.reasons}` : ""}
+                    </p>
                   </div>
                   <Btn
                     tone="quiet"
-                    icon={<PencilIcon {...ICON} className={ic} />}
-                    onClick={() => setOpen({ state: l.state, editing: l.key })}
+                    onClick={() =>
+                      setOpen((o) => ({ state: l.state, editing: l.key, n: (o?.n ?? 0) + 1 }))
+                    }
                   >
                     Edit
                   </Btn>
                   <Btn
                     tone="quiet"
-                    icon={<Trash2Icon {...ICON} className={ic} />}
                     onClick={() => setBasket((b) => b.filter((x) => x.key !== l.key))}
                   >
                     Remove
@@ -1535,44 +1596,17 @@ export function RxSite() {
               ))}
             </ul>
           ) : (
-            <p className="text-body text-tk-ink-2 border-tk-line m-0 border-t px-4 py-6">
-              Nothing in the basket yet. Lines you add wait here until the basket is placed.
-            </p>
+            <p className="text-body text-tk-ink-2 border-tk-line m-0 border-t px-4 py-6">Empty</p>
           )}
-          <div className="border-tk-line flex flex-wrap items-center justify-end gap-3 border-t px-4 py-3">
-            <p className="text-ui text-tk-ink-2 m-0 mr-auto">
-              This is a sample page: placing sends nothing to a chart or a pharmacy.
-            </p>
-            <Btn off="Placing is switched off on this sample page.">Place basket</Btn>
+          <div className="border-tk-line flex justify-end border-t px-4 py-3">
+            <Btn off="Nothing is placed from a sample page.">Place basket</Btn>
           </div>
-        </section>
-
-        <section className="flex flex-col gap-3" aria-label="Sample cases">
-          <h2 className="text-body text-tk-ink m-0 font-semibold">Open a sample case</h2>
-          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
-            {CASES.map((c) => (
-              <li key={c.label}>
-                <button
-                  type="button"
-                  onClick={() => setOpen({ state: c.state(), editing: null })}
-                  className={cx(
-                    "bg-tk-surface border-tk-line hover:border-tk-line-strong rounded-card flex w-full flex-col gap-0.5 border px-4 py-3 text-left",
-                    EASE,
-                    FOCUS,
-                  )}
-                >
-                  <span className="text-body text-tk-ink font-medium">{c.label}</span>
-                  <span className="text-ui text-tk-ink-2">{c.hint}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
         </section>
       </main>
 
       {open ? (
         <PrescribeDialog
-          key={open.editing ?? JSON.stringify([open.state.drugId, open.state.mode])}
+          key={open.n}
           from={open.state}
           basket={basket.filter((l) => l.key !== open.editing)}
           onClose={() => setOpen(null)}
@@ -1580,7 +1614,7 @@ export function RxSite() {
             setBasket((b) =>
               open.editing
                 ? b.map((x) => (x.key === open.editing ? { ...line, key: x.key } : x))
-                : [...b, { ...line, key: `line-${b.length + 1}-${line.drugName}` }],
+                : [...b, { ...line, key: `line-${open.n}-${line.drugName}` }],
             );
             setOpen(null);
           }}
