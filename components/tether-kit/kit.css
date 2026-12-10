@@ -5,16 +5,16 @@
  * Prototype only: the product's own tokens (MedSync Chroma) are untouched.
  */
 :root {
-  --tk-bg: #fbfbfc;
+  --tk-bg: #ffffff;
   --tk-surface: #ffffff;
-  --tk-sunk: #f5f6f9;
-  --tk-hover: #eff1f5;
-  --tk-line: #e4e7ee;
-  --tk-line-strong: #cdd2de;
-  --tk-ink: #1b2540;
-  --tk-ink-2: #4a5574;
-  --tk-ink-3: #66708c;
-  --tk-ink-4: #9aa3b8;
+  --tk-sunk: #f6f7fe;
+  --tk-hover: #f0f2fd;
+  --tk-line: #e7e9f4;
+  --tk-line-strong: #d2d7ea;
+  --tk-ink: #141c3a;
+  --tk-ink-2: #39446e;
+  --tk-ink-3: #58638e;
+  --tk-ink-4: #959ec4;
   --tk-act: #1b2540;
   --tk-on-act: #ffffff;
   --tk-brand: #3a46c0;
@@ -39,8 +39,8 @@
   --tk-sky-text: #075985;
   --tk-plum-tint: #fae8ff;
   --tk-plum-text: #86198f;
-  --tk-slate-tint: #eef0f4;
-  --tk-slate-text: #4a5574;
+  --tk-slate-tint: #eef0fb;
+  --tk-slate-text: #39446e;
   --tk-cyan-tint: #cffafe;
   --tk-cyan-text: #155e75;
   --tk-triage-1-tint: #fee2e2;

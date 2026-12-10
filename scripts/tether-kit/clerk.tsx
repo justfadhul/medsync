@@ -2376,10 +2376,11 @@ function StepTrack({
                   NUM,
                   FOCUS,
                   EASE,
-                  t === "done"
-                    ? "border-tk-brand bg-tk-brand text-tk-on-brand"
-                    : "border-tk-line bg-tk-surface text-tk-ink-2 hover:bg-tk-hover",
-                  here && "ring-tk-accent ring-2 ring-offset-1",
+                  here
+                    ? "border-tk-accent bg-tk-surface text-tk-ink font-semibold"
+                    : t === "done"
+                      ? "bg-tk-accent-tint text-tk-accent border-transparent"
+                      : "text-tk-ink-3 hover:bg-tk-hover border-transparent",
                 )}
               >
                 {s.num}

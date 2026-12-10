@@ -347,7 +347,7 @@ export function SideLayout({
       <div className="flex min-w-0 flex-col gap-3">{main}</div>
       <aside
         aria-label={sideLabel}
-        className="@5xl:rounded-panel @5xl:border-tk-line @5xl:bg-tk-sunk flex min-w-0 [scrollbar-gutter:stable] flex-col gap-3 @5xl:sticky @5xl:top-3 @5xl:max-h-[calc(100dvh-1.5rem)] @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border @5xl:p-2"
+        className="flex min-w-0 [scrollbar-gutter:stable] flex-col gap-3 @5xl:sticky @5xl:top-3 @5xl:max-h-[calc(100dvh-1.5rem)] @5xl:overflow-y-auto @5xl:overscroll-contain"
       >
         {side}
       </aside>

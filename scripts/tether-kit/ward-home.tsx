@@ -432,7 +432,7 @@ export function HomePage() {
       <PageHeader
         icon={pageIcon("home", "m")}
         title={WARD.name}
-        context={`${NOW.label} · ${GRADE_LABEL[me.grade]} · patients sickest first`}
+        context={`${NOW.label} · ${GRADE_LABEL[me.grade]}`}
       >
         <StaffStack />
       </PageHeader>
@@ -443,7 +443,6 @@ export function HomePage() {
             icon={<IC.resus {...ICON} className={ic} />}
             title="Needs emergency review"
             count={emergencies.length}
-            aside="Every patient scoring 7 or more"
           />
           <ul className="divide-tk-line m-0 list-none divide-y p-0">
             {emergencies.map((p) => (
@@ -594,13 +593,6 @@ export function HomePage() {
                 icon={<ListIcon {...ICON} className={ic} />}
                 title="Patients"
                 count={shown.length}
-                aside={
-                  view === "rows"
-                    ? "Open a row with the arrow to see its orders and progress"
-                    : view === "sheet"
-                      ? "Press a cell to select it; press it again to open the chart"
-                      : "Rest on a card, or press it, to unfold today’s steps"
-                }
               />
               {!shown.length ? (
                 <div className="p-3">
@@ -653,19 +645,23 @@ export function HomePage() {
                         <Score pid={p.id} />
                         <span className="text-cap text-tk-ink-2 max-w-56">{p.dx}</span>
                         <span className="flex items-center gap-3">
-                          <Meta
-                            icon={<IC.result {...ICON} className={ic} />}
-                            label={un ? `${un} results to see` : "No results to see"}
-                            strong={un > 0}
-                          >
-                            {un}
-                          </Meta>
-                          <Meta
-                            icon={<IC.order {...ICON} className={ic} />}
-                            label={`${jobs} jobs open`}
-                          >
-                            {jobs}
-                          </Meta>
+                          {un ? (
+                            <Meta
+                              icon={<IC.result {...ICON} className={ic} />}
+                              label={`${un} results to see`}
+                              strong
+                            >
+                              {un}
+                            </Meta>
+                          ) : null}
+                          {jobs ? (
+                            <Meta
+                              icon={<IC.order {...ICON} className={ic} />}
+                              label={`${jobs} jobs open`}
+                            >
+                              {jobs}
+                            </Meta>
+                          ) : null}
                           <DueClock
                             label="Vitals"
                             nowMin={NOW.clockMin}
@@ -873,7 +869,6 @@ export function HomePage() {
                 icon={<IC.flag {...ICON} className={ic} />}
                 title="Needs you"
                 count={needs.length}
-                aside="Calls, then results, then signatures"
               />
               {needs.length ? (
                 <ActionQueue

@@ -40,7 +40,7 @@ export function AppShell({
       <div className="flex min-h-0 flex-1 flex-col @3xl:flex-row">
         <aside
           className={cx(
-            "border-tk-line bg-tk-sunk ease-tk shrink-0 border-b transition-[width] duration-250 motion-reduce:transition-none @3xl:border-r @3xl:border-b-0",
+            "border-tk-line bg-tk-surface ease-tk shrink-0 border-b transition-[width] duration-250 motion-reduce:transition-none @3xl:border-r @3xl:border-b-0",
             collapsed ? "@3xl:w-14" : "@3xl:w-56",
             fill && "@3xl:sticky @3xl:top-0 @3xl:h-dvh @3xl:overflow-x-hidden @3xl:overflow-y-auto",
           )}

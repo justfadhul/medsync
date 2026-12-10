@@ -66,13 +66,13 @@ export function CardHead({
   children?: ReactNode;
 }) {
   return (
-    <header className="border-tk-line flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1">
+    <header className="border-tk-line flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5">
       {icon ? (
-        <span className="rounded-ctl bg-tk-place-tint text-tk-place-text inline-flex size-6 shrink-0 items-center justify-center">
+        <span className="text-tk-ink-3 inline-flex shrink-0 items-center justify-center">
           {icon}
         </span>
       ) : null}
-      <h3 className="text-ui text-tk-ink m-0 font-semibold">{title}</h3>
+      <h3 className="text-body text-tk-ink m-0 font-semibold">{title}</h3>
       {count != null ? <Count>{count}</Count> : null}
       {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
       {children ? (
