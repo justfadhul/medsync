@@ -205,18 +205,15 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* A card is as tall as its words: nothing clinical is cut short (a name wraps, it is never clipped). */
 const linesOf = (s: string, perLine: number) => Math.max(1, Math.ceil(s.length / perLine));
-const cardH = (title: string, says: string, then: string, tests: string | null) =>
-  16 +
-  Math.max(28, linesOf(title, 19) * 20) +
-  (linesOf(says, 36) + linesOf(then, 36) + (tests ? 1 : 0)) * 16 +
-  (tests ? 36 : 32);
+const cardH = (title: string, says: string, then: string) =>
+  98 + linesOf(title, 24) * 20 + ((says ? linesOf(says, 36) : 0) + linesOf(then, 36)) * 16;
 
-/** A diagnosis's deciding tests, as the card's own line: how many are already in the plan. */
-const testsLine = (row: BoardRow, d: Draft) => {
+/** A diagnosis's deciding tests: how many are already in the plan, of how many the catalogue lists. */
+const testsOf = (row: BoardRow, d: Draft) => {
   const all = row.profile?.tests_to_decide ?? [];
-  if (!all.length) return null;
-  const planned = all.filter((t) => d.tests.includes(t)).length;
-  return `Tests to decide: ${planned} of ${all.length} in the plan`;
+  return all.length
+    ? { planned: all.filter((t) => d.tests.includes(t)).length, all: all.length }
+    : null;
 };
 const ghostH = (title: string) => H_GHOST + (linesOf(title, 25) - 1) * 18;
 
@@ -349,9 +346,7 @@ export function DxBoard(props: BoardProps) {
     const says =
       card.via && card.parentId
         ? `${cap(relWord(card.via))} ${imp.nameOf(card.parentId).toLowerCase()}`
-        : card.row.slot === "leading"
-          ? "Primary for this visit"
-          : "Co-existing at this visit";
+        : "";
     const then = grade
       ? `${cap(grade)} (your grading)`
       : stage
@@ -365,7 +360,7 @@ export function DxBoard(props: BoardProps) {
       key: id,
       kind: "dx",
       w: W,
-      h: cardH(card.row.dx.display, says, then, testsLine(card.row, d)),
+      h: cardH(card.row.dx.display, says, then),
       rel: card.via ? relWord(card.via) : null,
       says,
       then,
@@ -440,7 +435,7 @@ export function DxBoard(props: BoardProps) {
       x: moved?.x ?? x0 + n * (W + 24),
       y: moved?.y ?? autoBottom + 48,
       w: W,
-      h: cardH(row.dx.display, LOOSE_SAYS, LOOSE_THEN, testsLine(row, d)),
+      h: cardH(row.dx.display, LOOSE_SAYS, LOOSE_THEN),
     };
   });
 
@@ -922,7 +917,7 @@ export function DxBoard(props: BoardProps) {
                       title={row.dx.display}
                       says={n.says!}
                       then={n.then!}
-                      tests={testsLine(row, d)}
+                      tests={testsOf(row, d)}
                       tags={[
                         lead ? "Leading" : card.via ? "Linked" : "Co-existing",
                         ...(row.likelihood ? [cap(row.likelihood)] : []),
@@ -953,7 +948,7 @@ export function DxBoard(props: BoardProps) {
                       title={b.row.dx.display}
                       says={LOOSE_SAYS}
                       then={LOOSE_THEN}
-                      tests={testsLine(b.row, d)}
+                      tests={testsOf(b.row, d)}
                       tags={["Differential", ...(b.row.likelihood ? [cap(b.row.likelihood)] : [])]}
                       mnm={b.row.mustNotMiss}
                       evidence={imp.col(id) ? counts(imp.col(id)!) : null}
@@ -1258,7 +1253,7 @@ function DxCard({
   title: string;
   says: string;
   then: string;
-  tests: string | null;
+  tests: { planned: number; all: number } | null;
   tags: string[];
   mnm: boolean;
   evidence: { for: number; against: number } | null;
@@ -1280,7 +1275,7 @@ function DxCard({
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
       className={cx(
         className,
-        "rounded-card gap-1 py-2 pr-1.5 pl-3",
+        "rounded-card",
         accent ? "bg-tk-accent-tint" : null,
         selected
           ? "border-tk-ink z-20 border-dashed"
@@ -1289,55 +1284,70 @@ function DxCard({
             : "border-tk-line hover:border-tk-line-strong",
       )}
     >
-      <div className="flex min-h-7 items-start gap-2">
-        <span className="text-tk-ink-3 mt-[7px] shrink-0">{icon}</span>
+      {/* What it is on this visit, before its name */}
+      <div className="mt-1.5 flex h-7 items-center gap-1.5 pr-1 pl-3">
+        <span
+          className={cx(
+            "text-cap inline-flex items-center gap-1 font-semibold tracking-wide uppercase",
+            accent ? "text-tk-accent" : "text-tk-ink-3",
+          )}
+        >
+          {icon}
+          {tags[0]}
+        </span>
+        {tags[1] ? <span className="text-cap text-tk-ink-3">{`· ${tags[1]}`}</span> : null}
+        {mnm ? (
+          <span title="Must not miss" className="text-tk-ink-2 inline-flex">
+            <IC.isolation {...ICON} className="size-3.5" />
+            <span className="sr-only">Must not miss</span>
+          </span>
+        ) : null}
+        <span className="ml-auto inline-flex">
+          <Menu label={`Actions for ${title}`} items={menu} onSelect={onMenu} />
+        </span>
+      </div>
+      <div className="flex flex-col px-3">
         <button
           type="button"
           aria-pressed={selected}
           className={cx(
-            "text-ui text-tk-ink rounded-ctl min-w-0 flex-1 cursor-grab py-1 text-left leading-5 font-semibold",
+            "text-ui text-tk-ink rounded-ctl cursor-grab text-left leading-5 font-semibold",
             FOCUS,
           )}
         >
           {title}
         </button>
-        <Menu label={`Actions for ${title}`} items={menu} onSelect={onMenu} />
+        {says ? <p className="text-cap text-tk-ink-2 m-0 leading-4">{says}</p> : null}
+        <p className="text-cap text-tk-ink-3 m-0 leading-4">{then}</p>
       </div>
-      <p className="text-cap text-tk-ink-2 m-0 pr-1.5 leading-4">{says}</p>
-      <p className="text-cap text-tk-ink-3 m-0 pr-1.5 leading-4">{then}</p>
-      {tests ? (
-        <p className="text-cap text-tk-ink-2 m-0 flex items-center gap-1 pr-1.5 leading-4">
-          <IC.result {...ICON} className="text-tk-ink-3 size-3 shrink-0" />
-          {tests}
-        </p>
-      ) : null}
-      <div className="mt-auto flex items-center gap-1 overflow-hidden pr-1.5">
-        {tags.map((t, n) => (
-          <span
-            key={t}
+      {/* The case for it at a glance: findings marked, and its deciding tests */}
+      <dl
+        className={cx(
+          "m-0 mt-auto grid grid-cols-[1fr_1fr_1.5fr] border-t",
+          accent ? "border-tk-accent-line" : "border-tk-line",
+        )}
+      >
+        {[
+          { v: String(evidence?.for ?? 0), l: "for" },
+          { v: String(evidence?.against ?? 0), l: "against" },
+          tests
+            ? { v: `${tests.planned} of ${tests.all}`, l: "tests in plan" }
+            : { v: "None", l: "tests listed" },
+        ].map((c) => (
+          <div
+            key={c.l}
             className={cx(
-              "text-cap rounded-ctl shrink-0 px-1.5 font-medium",
-              n === 0 && accent ? "bg-tk-accent text-tk-surface" : "bg-tk-sunk text-tk-ink-2",
+              "flex flex-col border-l px-3 py-1.5 first:border-l-0",
+              accent ? "border-tk-accent-line" : "border-tk-line",
             )}
           >
-            {t}
-          </span>
+            <dd className={cx("text-ui text-tk-ink m-0 leading-[18px] font-semibold", NUM)}>
+              {c.v}
+            </dd>
+            <dt className="text-cap text-tk-ink-3 leading-4">{c.l}</dt>
+          </div>
         ))}
-        {mnm ? (
-          <span
-            title="Must not miss"
-            className="text-cap bg-tk-sunk text-tk-ink-2 rounded-ctl inline-flex shrink-0 items-center gap-1 px-1.5 font-medium"
-          >
-            <IC.isolation {...ICON} className="size-3" />
-            <span className="sr-only">Must not miss</span>
-          </span>
-        ) : null}
-        {evidence ? (
-          <span className={cx("text-cap text-tk-ink-3 ml-auto shrink-0", NUM)}>
-            {`${evidence.for} for · ${evidence.against} against`}
-          </span>
-        ) : null}
-      </div>
+      </dl>
       {plus ? (
         <button
           type="button"
