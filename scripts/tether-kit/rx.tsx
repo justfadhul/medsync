@@ -435,10 +435,10 @@ const FIELD = cx(
 
 /* ─── The patient: the same line on the page and on the dialog ──────────────────────────────────────── */
 
-function Identity({ compact }: { compact?: boolean }) {
+function Identity() {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span className={cx("text-tk-ink font-semibold", compact ? "text-body" : "text-title")}>
+      <span className="text-title text-tk-ink font-semibold">
         {PATIENT.family}, {PATIENT.given}
       </span>
       <span className={cx("text-ui text-tk-ink-2", NUM)}>
@@ -502,6 +502,64 @@ function Fact({ label, value, when }: { label: string; value: ReactNode; when?: 
         {value}
         {when ? <span className="text-tk-ink-3 font-normal"> · {when}</span> : null}
       </dd>
+    </div>
+  );
+}
+
+/** The patient on the dialog itself: who, then each fact the checks read in its own cell, label over value. */
+function PatientBand() {
+  const band = patientBand(PATIENT.ageYears);
+  const cell = "border-tk-line flex flex-col gap-0.5 sm:border-l sm:pl-5";
+  const dt = "text-cap text-tk-ink-3";
+  const dd = "text-ui text-tk-ink m-0 font-medium";
+  const when = "text-tk-ink-3 font-normal";
+  return (
+    <div className="bg-tk-sunk border-tk-line flex flex-wrap items-start gap-x-5 gap-y-3 border-t px-6 py-3">
+      <div className="flex min-w-0 flex-col gap-0.5 pr-3">
+        <span className="text-body text-tk-ink font-semibold">
+          {PATIENT.family}, {PATIENT.given}
+        </span>
+        <span className={cx("text-cap text-tk-ink-2", NUM)}>
+          Born {PATIENT.born} ({PATIENT.ageYears}y) · {PATIENT.sexWord} ·{" "}
+          <span className="font-tk-mono">{PATIENT.id}</span>
+        </span>
+      </div>
+      <dl className="m-0 flex flex-wrap items-start gap-x-5 gap-y-3">
+        <div className={cell}>
+          <dt className={dt}>Dose band</dt>
+          <dd className={dd}>{band ? BAND_WORD[band] : "Age not recorded"}</dd>
+        </div>
+        <div className={cell}>
+          <dt className={dt}>Weight</dt>
+          <dd className={dd}>
+            <span className={NUM}>{PATIENT.weight.kg}</span> kg
+            <span className={when}> · {PATIENT.weightWhen}</span>
+          </dd>
+        </div>
+        <div className={cell}>
+          <dt className={dt}>Glucose</dt>
+          <dd className={dd}>
+            <span className={NUM}>{PATIENT.glucose.value}</span> mmol/L
+            <span className={when}> · {PATIENT.glucoseWhen}</span>
+          </dd>
+        </div>
+        <div className={cell}>
+          <dt className={dt}>Kidney function</dt>
+          <dd className="m-0">
+            <StatusTag tone="caution">No U&amp;E in the plan</StatusTag>
+          </dd>
+        </div>
+        <div className={cell}>
+          <dt className={dt}>Allergies</dt>
+          <dd className="m-0 flex flex-wrap gap-1.5">
+            {PATIENT.allergies.map((a) => (
+              <StatusTag key={a.substance} tone="caution">
+                {a.substance} ({a.reaction})
+              </StatusTag>
+            ))}
+          </dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -697,19 +755,22 @@ function PrescribeDialog({
         className="bg-tk-surface rounded-panel shadow-tk-float flex max-h-full w-full max-w-[76rem] flex-col overflow-hidden outline-none"
       >
         {/* Who and what: the patient is on the action itself, not only on the page behind it. */}
-        <header className="border-tk-line flex flex-col gap-3 border-b px-6 py-4">
-          <div className="flex items-start gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-ui text-tk-ink-3 m-0">Prescribe for {problem.display}</p>
-              <h2 id={titleId} className="text-head text-tk-ink m-0 mt-0.5 font-semibold">
+        <header className="border-tk-line border-b">
+          <div className="flex items-start gap-4 px-6 pt-4 pb-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 id={titleId} className="text-head text-tk-ink m-0 font-semibold">
                 {drug ? drug.generic : "Prescribe"}
               </h2>
               {drug ? (
-                <p className="text-ui text-tk-ink-2 m-0 mt-1 flex flex-wrap items-center gap-2">
-                  {cls?.name ?? drug.class}
-                  <Tag>{REFERENCE_TAG_WORD[referenceTag(drug.dose)]}</Tag>
-                </p>
+                <span className="text-body text-tk-ink-2">{cls?.name ?? drug.class}</span>
               ) : null}
+              {drug ? (
+                <span className="flex flex-wrap items-center gap-2 self-center">
+                  <Tag>{REFERENCE_TAG_WORD[referenceTag(drug.dose)]}</Tag>
+                  {ALLERGIC.has(drug.id) ? <StatusTag tone="caution">Allergy</StatusTag> : null}
+                </span>
+              ) : null}
+              <span className="text-ui text-tk-ink-3 basis-full">For {problem.display}</span>
             </div>
             <button
               type="button"
@@ -724,10 +785,7 @@ function PrescribeDialog({
               <XIcon {...ICON} className={ic} />
             </button>
           </div>
-          <div className="flex flex-col gap-2">
-            <Identity compact />
-            <Facts />
-          </div>
+          <PatientBand />
         </header>
 
         <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 overflow-y-auto lg:auto-rows-fr lg:grid-cols-[18rem_minmax(0,1fr)_22rem] lg:overflow-hidden">
