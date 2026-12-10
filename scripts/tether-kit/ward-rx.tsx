@@ -4,6 +4,7 @@
  * types it, and a line without a typed dose reads "dose as prescribed".
  */
 import type { DrugInfo, PatientId } from "./ward-data";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { PlusIcon } from "lucide-react";
 
@@ -57,11 +58,9 @@ const ic = "size-3.5";
 
 /** The regular and as-needed medicines on a patient's chart, each with Stop. Stopped lines stay, greyed. */
 export function MedicineLines({ pid }: { pid: PatientId }) {
-  const { s, mut, me, say, hod } = useDesk();
-  const p = patientOf(s, pid);
+  const { s, hod } = useDesk();
   const c = s.charts[pid];
-  const [stop, setStop] = useState<string | null>(null);
-  const [why, setWhy] = useState(RX_STOP_REASONS[0]!);
+  const stopper = useStopMed(pid);
   const waiting = (name: string) =>
     s.rxWaiting.some((r) => r.patient === pid && r.name === name && !r.countersigned);
   const lines = [
@@ -122,10 +121,7 @@ export function MedicineLines({ pid }: { pid: PatientId }) {
               <Button
                 size="s"
                 disabledReason={hod ? "The ward team stops medicines" : undefined}
-                onClick={() => {
-                  setWhy(RX_STOP_REASONS[0]!);
-                  setStop(m.name);
-                }}
+                onClick={() => stopper.ask(m.name)}
               >
                 Stop
               </Button>
@@ -133,6 +129,23 @@ export function MedicineLines({ pid }: { pid: PatientId }) {
           </li>
         ))}
       </ul>
+      {stopper.dialog}
+    </>
+  );
+}
+
+/** Stop a medicine: the reason dialog and the write. Returns the opener and the dialog to render. */
+export function useStopMed(pid: PatientId): { ask: (name: string) => void; dialog: ReactNode } {
+  const { s, mut, me, say } = useDesk();
+  const p = patientOf(s, pid);
+  const [stop, setStop] = useState<string | null>(null);
+  const [why, setWhy] = useState(RX_STOP_REASONS[0]!);
+  const ask = (name: string) => {
+    setWhy(RX_STOP_REASONS[0]!);
+    setStop(name);
+  };
+  const dialog = (
+    <>
       <Dialog
         open={!!stop}
         onClose={() => setStop(null)}
@@ -170,6 +183,7 @@ export function MedicineLines({ pid }: { pid: PatientId }) {
       </Dialog>
     </>
   );
+  return { ask, dialog };
 }
 
 /* ─── The page ──────────────────────────────────────────────────────────────────────────────────────── */

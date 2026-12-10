@@ -3,12 +3,11 @@
  * and the six-step daily review). Everything shown comes from the invented ward in `ward-data.ts`; the
  * observations, treatment record and results are read-only here because the nurse and the lab write them.
  */
-import type { DayKey, History, PatientId, VitalSet } from "./ward-data";
+import type { DayKey, DoctorId, History, PatientId, VitalSet } from "./ward-data";
 import type { ChartTab, OrderX } from "./ward-store";
-import type { DoseState } from "@/components/tether-kit";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
-import { ArrowLeftIcon, PlusIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeftIcon, CheckIcon, PlusIcon } from "lucide-react";
 
 import {
   AccessList,
@@ -22,7 +21,6 @@ import {
   cx,
   DataTable,
   Dialog,
-  DoseCell,
   DueClock,
   EmptyState,
   Field,
@@ -79,7 +77,6 @@ import {
   SAMPLE_TUBES,
   toHm,
   toMin,
-  TX_DAYS,
   TX_EXCEPTIONS,
   VITAL_SIGNS,
   vitalsDue,
@@ -90,7 +87,7 @@ import {
 } from "./ward-data";
 import { ResultList } from "./ward-inbox";
 import { Block, PatientSummary, PlanByProblem, Score, VitalChips, VitalTrends } from "./ward-parts";
-import { MedicineLines } from "./ward-rx";
+import { useStopMed } from "./ward-rx";
 import {
   callFrom,
   draftLab,
@@ -608,202 +605,440 @@ function Observations({ pid }: { pid: PatientId }) {
 
 /* ─── Treatment ─────────────────────────────────────────────────────────────────────────────────────── */
 
+/** A small ruled table for the once-only and fluid records. */
+function SmallTable({
+  head,
+  rows,
+}: {
+  head: string[];
+  rows: { key: string; cells: ReactNode[] }[];
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-cap w-full border-collapse">
+        <thead>
+          <tr className="border-tk-line border-b">
+            {head.map((h) => (
+              <th key={h} scope="col" className="text-tk-ink-3 px-3 py-1.5 text-left font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="border-tk-line border-b last:border-b-0">
+              {r.cells.map((c, i) => (
+                <td key={i} className={cx("text-tk-ink px-3 py-1.5 align-middle", NUM)}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** One box on the chart. "out" is a day the medicine was not on the chart; "next" a dose still to come. */
+type Mark =
+  | { k: "out" }
+  | { k: "next" }
+  | { k: "due"; word: string }
+  | { k: "late" }
+  | { k: "given" }
+  | { k: "cosign" }
+  | { k: "code"; code: string; word: string };
+
+const BOX = "rounded-ctl flex min-h-8 items-center justify-center gap-1 px-1 text-cap";
+
+function DoseMark({ m, label }: { m: Mark; label: string }) {
+  switch (m.k) {
+    case "out":
+      return (
+        <span className={cx(BOX, "text-tk-ink-4")} aria-label={`${label}: not on the chart`}>
+          –
+        </span>
+      );
+    case "next":
+      return (
+        <span
+          className={cx(BOX, "border-tk-line border border-dashed")}
+          aria-label={`${label}: to come`}
+        />
+      );
+    case "due":
+      return (
+        <span
+          className={cx(BOX, "border-tk-line-strong bg-tk-surface text-tk-ink border font-medium")}
+        >
+          {m.word}
+        </span>
+      );
+    case "late":
+      return (
+        <span className={cx(BOX, "border-tk-ink bg-tk-surface text-tk-ink border-2 font-semibold")}>
+          Late
+        </span>
+      );
+    case "given":
+      return (
+        <span className={cx(BOX, "text-tk-ink-2")}>
+          <CheckIcon {...ICON} className="size-3.5" />
+          Given
+        </span>
+      );
+    case "cosign":
+      return (
+        <span className={cx(BOX, "border-tk-accent-line bg-tk-accent-tint text-tk-accent border")}>
+          2nd check
+        </span>
+      );
+    case "code":
+      return (
+        <span
+          className={cx(BOX, "border-tk-ink-3 text-tk-ink-2 border border-dashed")}
+          title={m.word}
+        >
+          <span className="font-tk-mono text-tk-ink font-semibold">{m.code}</span>
+          <span className="sr-only">{m.word}</span>
+        </span>
+      );
+  }
+}
+
+function DayHead({ d }: { d: DayKey }) {
+  const [wd, n] = d.split(" ");
+  const today = d === NOW.dayKey;
+  return (
+    <th
+      scope="col"
+      className={cx(
+        "border-tk-line border-l px-1 py-1.5 text-center font-normal",
+        today && "bg-tk-accent-tint",
+      )}
+    >
+      <span className={cx("text-cap block", today ? "text-tk-accent" : "text-tk-ink-3")}>
+        {today ? "Today" : wd}
+      </span>
+      <span className={cx("text-ui text-tk-ink block font-semibold", NUM)}>{n}</span>
+    </th>
+  );
+}
+
 function Treatment({ pid }: { pid: PatientId }) {
-  const { s } = useDesk();
+  const { s, hod } = useDesk();
   const p = patientOf(s, pid);
   const c = s.charts[pid];
-  /** One cell of the nurse's record. Past doses with no exception recorded read as given. */
-  const cell = (
+  const stopper = useStopMed(pid);
+  const waiting = (name: string) =>
+    s.rxWaiting.some((r) => r.patient === pid && r.name === name && !r.countersigned);
+  /** A fixed window, as on the paper chart: days before a medicine started read as a dash. */
+  const days = DAY_ORDER;
+  /** On a narrow screen the chart opens scrolled to today, the last columns. */
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, []);
+  /** One box of the nurse's record. Past doses with no exception recorded read as given. */
+  const mark = (
     name: string,
     start: DayKey,
     stoppedAt: string | undefined,
     d: DayKey,
     t: string,
-  ) => {
+  ): Mark => {
     const at = absMin(d, t);
-    if (DAY_ORDER.indexOf(d) < DAY_ORDER.indexOf(start)) return null;
-    if (stoppedAt && at > toMin(stoppedAt)) return null;
+    if (DAY_ORDER.indexOf(d) < DAY_ORDER.indexOf(start)) return { k: "out" };
+    if (stoppedAt && at > toMin(stoppedAt)) return { k: "out" };
     const ex = TX_EXCEPTIONS.find(
       (x) => x.patient === pid && x.name === name && x.d === d && x.t === t,
     );
-    let state: DoseState = "due";
-    let word = "Due";
-    let reason: string | undefined;
-    if (ex) {
-      state = "omitted";
-      word = `Not given · ${ex.code}`;
-      reason = NOT_GIVEN_CODES[ex.code];
-    } else {
-      const due =
-        d === NOW.dayKey ? p.dueMeds.find((m) => m.name === name && m.time === t) : undefined;
-      if (due?.status === "given" || due?.status === "cosigned") {
-        state = "given";
-        word = "Given";
-      } else if (due?.status === "withheld" || due?.status === "refused") {
-        state = "omitted";
-        word = due.status === "refused" ? "Refused" : "Withheld";
-      } else if (due?.status === "asked") {
-        state = "cosign";
-        word = "Second check asked";
-      } else if (at < NOW.clockMin) {
-        state = due ? "late" : "given";
-        word = due ? "Late" : "Given";
-      }
-    }
-    return <DoseCell time={t} state={state} word={word} reason={reason} />;
+    if (ex) return { k: "code", code: ex.code, word: NOT_GIVEN_CODES[ex.code] ?? "Not given" };
+    const due =
+      d === NOW.dayKey ? p.dueMeds.find((m) => m.name === name && m.time === t) : undefined;
+    if (due?.status === "given" || due?.status === "cosigned") return { k: "given" };
+    if (due?.status === "refused") return { k: "code", code: "R", word: NOT_GIVEN_CODES.R! };
+    if (due?.status === "withheld") return { k: "code", code: "W", word: NOT_GIVEN_CODES.W! };
+    if (due?.status === "asked") return { k: "cosign" };
+    if (at < NOW.clockMin) return due ? { k: "late" } : { k: "given" };
+    return at - NOW.clockMin <= 60 ? { k: "due", word: "Due" } : { k: "next" };
   };
-  const rows = c.regular.flatMap((m) => m.times.map((t) => ({ m, t })));
+  const stopCell = (
+    name: string,
+    stopped: { at: string; by: DoctorId; why?: string } | undefined,
+  ) =>
+    stopped ? (
+      <span className={cx("text-cap text-tk-ink-3", NUM)}>
+        Stopped {stopped.at} · {shortDr(stopped.by)}
+        {stopped.why ? ` · ${stopped.why}` : ""}
+      </span>
+    ) : (
+      <span className="mt-1">
+        <Button
+          size="s"
+          disabledReason={hod ? "The ward team stops medicines" : undefined}
+          onClick={() => stopper.ask(name)}
+        >
+          Stop
+        </Button>
+      </span>
+    );
+  const nameLine = (
+    name: string,
+    stopped: boolean,
+    tags: { highAlert?: boolean; controlled?: boolean },
+  ) => (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span
+        className={cx(
+          "text-ui font-semibold",
+          stopped ? "text-tk-ink-3 line-through" : "text-tk-ink",
+        )}
+      >
+        {name}
+      </span>
+      {tags.highAlert ? <Tag state="doing">high-alert</Tag> : null}
+      {tags.controlled ? <Tag state="doing">controlled drug</Tag> : null}
+      {!stopped && waiting(name) ? <Tag state="todo">With a senior</Tag> : null}
+    </span>
+  );
+  const DRUG =
+    "bg-tk-surface border-tk-line sticky left-0 z-[1] border-r px-3 py-2 text-left align-top font-normal";
+  const CELL = "border-tk-line border-l p-1 align-middle";
+  /** The time stays beside the medicine when the days scroll on a narrow screen. */
+  const TIME = "bg-tk-surface border-tk-line sticky left-40 z-[1] border-r @3xl:left-60";
+  const today = (d: DayKey) => (d === NOW.dayKey ? "bg-tk-accent-tint/50" : "");
+  const section = (title: string) => (
+    <tbody>
+      <tr className="border-tk-line-strong border-t">
+        <th
+          colSpan={days.length + 2}
+          scope="colgroup"
+          className="bg-tk-sunk text-cap text-tk-ink-2 px-3 py-1 text-left font-semibold"
+        >
+          <span className="sticky left-3">{title}</span>
+        </th>
+      </tr>
+    </tbody>
+  );
   const codes = Object.entries(NOT_GIVEN_CODES);
+  const empty = !c.regular.length && !c.asNeeded.length;
   return (
     <div className="flex flex-col gap-3">
-      <MedicineLines pid={pid} />
       <Card flush>
         <CardHead
-          title="The nurse’s record"
-          aside="Read-only · regular medicines by day"
-          count={rows.length || undefined}
+          title="Treatment chart"
+          count={c.regular.length + c.asNeeded.length || undefined}
         />
-        {rows.length ? (
-          <div className="overflow-x-auto">
-            <table className="text-ui w-full min-w-[36rem] border-collapse">
+        {empty ? (
+          <div className="p-3">
+            <EmptyState
+              title="No medicines on the chart"
+              body="Nothing is prescribed to a timetable or as needed."
+            />
+          </div>
+        ) : (
+          <div ref={scroller} className="overflow-x-auto">
+            <table className="w-full min-w-[40rem] table-fixed border-collapse">
+              <colgroup>
+                <col className="w-40 @3xl:w-60" />
+                <col className="w-14 @3xl:w-16" />
+                {days.map((d) => (
+                  <col key={d} />
+                ))}
+              </colgroup>
               <thead>
-                <tr className="border-tk-line border-b">
-                  <th className="text-cap text-tk-ink-3 px-3 py-1.5 text-left font-medium">
+                <tr>
+                  <th
+                    scope="col"
+                    className="bg-tk-surface text-cap text-tk-ink-3 sticky left-0 z-[1] px-3 py-1.5 text-left align-bottom font-medium"
+                  >
                     Medicine
                   </th>
-                  {TX_DAYS.map((d) => (
-                    <th
-                      key={d}
-                      className="text-cap text-tk-ink-3 px-2 py-1.5 text-left font-medium"
-                    >
-                      {d}
-                      {d === NOW.dayKey ? " · today" : ""}
-                    </th>
+                  <th
+                    scope="col"
+                    className={cx(
+                      "text-cap text-tk-ink-3 px-2 py-1.5 text-left align-bottom font-medium",
+                      TIME,
+                    )}
+                  >
+                    Time
+                  </th>
+                  {days.map((d) => (
+                    <DayHead key={d} d={d} />
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                {rows.map(({ m, t }) => (
-                  <tr key={`${m.name}-${t}`} className="border-tk-line border-b last:border-b-0">
-                    <th className="px-3 py-1.5 text-left align-top font-normal">
-                      <span className="flex flex-col">
-                        <span
-                          className={cx(
-                            "text-ui font-medium",
-                            m.stopped ? "text-tk-ink-3 line-through" : "text-tk-ink",
-                          )}
-                        >
-                          {m.name}
+              {c.regular.length ? section("Regular") : null}
+              {c.regular.map((m) => (
+                <tbody key={`${m.name}-${m.start}`} className="border-tk-line border-t">
+                  {m.times.map((t, i) => (
+                    <tr key={t} className={i ? "border-tk-line border-t border-dashed" : undefined}>
+                      {i === 0 ? (
+                        <th scope="rowgroup" rowSpan={m.times.length} className={DRUG}>
+                          <span className="flex flex-col gap-0.5">
+                            {nameLine(m.name, !!m.stopped, m)}
+                            <span className="text-cap text-tk-ink-2">
+                              {m.route} · {m.dose ?? "dose as prescribed"}
+                            </span>
+                            <span className="text-cap text-tk-ink-2">
+                              {m.frequency}
+                              {m.course ? ` · ${m.course}` : ""}
+                            </span>
+                            <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                              Started {m.start} · {shortDr(m.by)}
+                            </span>
+                            {stopCell(m.name, m.stopped)}
+                          </span>
+                        </th>
+                      ) : null}
+                      <td
+                        className={cx(
+                          "font-tk-mono text-cap text-tk-ink px-2 align-middle",
+                          TIME,
+                          NUM,
+                        )}
+                      >
+                        {t}
+                      </td>
+                      {days.map((d) => (
+                        <td key={d} className={cx(CELL, today(d))}>
+                          <DoseMark
+                            m={mark(m.name, m.start, m.stopped?.at, d, t)}
+                            label={`${m.name} ${d} ${t}`}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+              {c.asNeeded.length ? section("As needed") : null}
+              {c.asNeeded.map((m) => (
+                <tbody key={m.name} className="border-tk-line border-t">
+                  <tr>
+                    <th scope="row" className={DRUG}>
+                      <span className="flex flex-col gap-0.5">
+                        {nameLine(m.name, !!m.stopped, {})}
+                        <span className="text-cap text-tk-ink-2">
+                          {m.route} · {m.dose ?? "dose as prescribed"}
                         </span>
-                        <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                          {m.route} · {t}
-                          {m.stopped ? ` · stopped ${m.stopped.at}` : ""}
-                        </span>
+                        <span className="text-cap text-tk-ink-2">{m.why}</span>
+                        <span className="text-cap text-tk-ink-3">{shortDr(m.by)}</span>
+                        {stopCell(m.name, m.stopped)}
                       </span>
                     </th>
-                    {TX_DAYS.map((d) => (
-                      <td key={d} className="px-2 py-1.5 align-top">
-                        {cell(m.name, m.start, m.stopped?.at, d, t) ?? (
-                          <span className="text-cap text-tk-ink-4">Not on the chart</span>
-                        )}
-                      </td>
-                    ))}
+                    <td className={cx("text-cap text-tk-ink-3 px-2 align-middle", TIME)}>
+                      When needed
+                    </td>
+                    {days.map((d) => {
+                      const given = m.given.filter((g) => g.d === d);
+                      return (
+                        <td key={d} className={cx(CELL, "align-top", today(d))}>
+                          {given.length ? (
+                            <span className="flex flex-col gap-1">
+                              {given.map((g) => (
+                                <span
+                                  key={g.t}
+                                  className={cx(
+                                    "bg-tk-sunk text-cap text-tk-ink-2 rounded-ctl flex flex-col px-1.5 py-1",
+                                    NUM,
+                                  )}
+                                >
+                                  <span className="text-tk-ink flex items-center gap-1 font-medium">
+                                    <CheckIcon {...ICON} className="size-3.5" />
+                                    <span className="font-tk-mono">{g.t}</span>
+                                  </span>
+                                  {nurseFirst(g.by)}
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="sr-only">None given</span>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
-                ))}
-              </tbody>
+                </tbody>
+              ))}
             </table>
           </div>
-        ) : (
-          <div className="p-3">
-            <EmptyState title="No regular medicines" body="Nothing is prescribed to a timetable." />
-          </div>
         )}
-        <div className="border-tk-line flex flex-wrap gap-x-4 gap-y-1 border-t px-3 py-2">
+        <div className="border-tk-line text-cap text-tk-ink-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2">
+          <span className="flex items-center gap-1">
+            <CheckIcon {...ICON} className="size-3.5" /> Given
+          </span>
+          <span>
+            <span className="text-tk-ink font-semibold">Late</span> past its time
+          </span>
+          <span>
+            <span className="text-tk-accent font-semibold">2nd check</span> waiting for a second
+            nurse
+          </span>
           {codes.map(([k, v]) => (
-            <span key={k} className="text-cap text-tk-ink-3">
-              <span className="text-tk-ink-2 font-semibold">{k}</span> {v}
+            <span key={k}>
+              <span className="font-tk-mono text-tk-ink font-semibold">{k}</span> {v}
             </span>
           ))}
         </div>
       </Card>
+      {stopper.dialog}
       <div className="grid gap-3 @5xl:grid-cols-2">
         <Card flush>
-          <CardHead title="As needed" count={c.asNeeded.length || undefined} />
-          <div className="p-3">
-            {c.asNeeded.length ? (
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {c.asNeeded.map((m) => (
-                  <li key={m.name} className="flex flex-col gap-0.5">
-                    <span className="text-ui text-tk-ink font-medium">
-                      {m.name} · {m.route}
-                    </span>
-                    <span className="text-cap text-tk-ink-2">{m.why}</span>
-                    <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                      {m.given.length
-                        ? m.given
-                            .map((g) => `Given ${g.d} ${g.t} by ${nurseFirst(g.by)}`)
-                            .join(" · ")
-                        : "Not given yet"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <span className="text-cap text-tk-ink-3">Nothing prescribed as needed.</span>
-            )}
-          </div>
-        </Card>
-        <Card flush>
           <CardHead title="Once only" count={c.onceOnly.length || undefined} />
-          <div className="p-3">
-            {c.onceOnly.length ? (
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {c.onceOnly.map((m) => (
-                  <li key={`${m.name}-${m.t}`} className="flex flex-col gap-0.5">
-                    <span className="text-ui text-tk-ink font-medium">
-                      {m.name} · {m.route}
-                    </span>
-                    <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                      {m.d} {m.t} · {m.status} by {nurseFirst(m.givenBy)} · prescribed by{" "}
-                      {shortDr(m.by)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <span className="text-cap text-tk-ink-3">No once-only doses.</span>
-            )}
-          </div>
+          {c.onceOnly.length ? (
+            <SmallTable
+              head={["Given at", "Medicine", "Prescribed by", "Given by"]}
+              rows={c.onceOnly.map((m) => ({
+                key: `${m.name}-${m.d}-${m.t}`,
+                cells: [
+                  `${m.d} ${m.t}`,
+                  `${m.name} · ${m.route}`,
+                  shortDr(m.by),
+                  m.status === "given"
+                    ? nurseFirst(m.givenBy)
+                    : `${m.status} · ${nurseFirst(m.givenBy)}`,
+                ],
+              }))}
+            />
+          ) : (
+            <p className="text-cap text-tk-ink-3 m-0 px-3 py-3">No once-only doses.</p>
+          )}
         </Card>
         <Card flush>
           <CardHead title="IV fluids" count={p.ivFluids.length || undefined} />
-          <div className="p-3">
-            {p.ivFluids.length ? (
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {p.ivFluids.map((f) => (
-                  <li key={f.fluid} className="flex flex-col gap-1">
-                    <span className="text-ui text-tk-ink font-medium">{f.fluid}</span>
+          {p.ivFluids.length ? (
+            <div className="flex flex-col">
+              {p.ivFluids.map((f) => (
+                <div key={f.fluid} className="border-tk-line border-b last:border-b-0">
+                  <p className="m-0 flex flex-wrap items-baseline gap-x-2 px-3 pt-2">
+                    <span className="text-ui text-tk-ink font-semibold">{f.fluid}</span>
                     <span className="text-cap text-tk-ink-2">
                       {f.how} · {f.over} · {f.bagMl} mL bags
                     </span>
-                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                      {f.bags.map((b, i) => (
-                        <li key={b.up} className="flex flex-wrap items-center gap-1.5">
-                          <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                            Bag {i + 1} · up {b.up} by {nurseFirst(b.by)}
-                            {b.done ? ` · finished ${b.done}` : ""}
-                          </span>
-                          {b.done ? null : <Tag state="live">Running</Tag>}
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <span className="text-cap text-tk-ink-3">No IV fluids running.</span>
-            )}
-          </div>
+                  </p>
+                  <SmallTable
+                    head={["Bag", "Up", "By", "Finished"]}
+                    rows={f.bags.map((b, i) => ({
+                      key: b.up,
+                      cells: [
+                        String(i + 1),
+                        b.up,
+                        nurseFirst(b.by),
+                        b.done ?? <Tag state="live">Running</Tag>,
+                      ],
+                    }))}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-cap text-tk-ink-3 m-0 px-3 py-3">No IV fluids running.</p>
+          )}
         </Card>
         {p.glucose.length ? (
           <Card flush>
