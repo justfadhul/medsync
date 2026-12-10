@@ -268,6 +268,7 @@ export function DxBoard(props: BoardProps) {
   const [offersOn, setOffersOn] = useState(true);
   const [outline, setOutline] = useState(wide);
   const [adding, setAdding] = useState(false);
+  const [infoShut, setInfoShut] = useState<string | null>(null);
   const dots = useId();
 
   const isDiff = (id: string) => diffs.some((r) => r.dx.logicalId === id);
@@ -591,6 +592,9 @@ export function DxBoard(props: BoardProps) {
   const step = (by: number) =>
     setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + by) * 10) / 10)));
 
+  const infoKey = focus
+    ? `${focus.kind}:${selKey(focus) ?? (focus.kind === "link" ? focus.id : "")}`
+    : null;
   const isSel = (s: Sel) => !!focus && focus.kind === s.kind && selKey(focus) === selKey(s);
   const linkSel = focus?.kind === "link" ? focus.id : null;
 
@@ -648,7 +652,7 @@ export function DxBoard(props: BoardProps) {
       aria-label="Diagnosis board"
       className="border-tk-line rounded-card flex flex-col overflow-hidden border"
     >
-      <div className="flex h-[clamp(28rem,calc(100vh-15rem),56rem)] flex-col md:flex-row">
+      <div className="flex h-[clamp(28rem,calc(100vh-23.5rem),56rem)] flex-col md:flex-row">
         {outline ? (
           <Outliner
             x={x}
@@ -1047,7 +1051,7 @@ export function DxBoard(props: BoardProps) {
             </div>
           </div>
 
-          <div className="absolute top-1/2 right-3 z-30 flex -translate-y-1/2 flex-col gap-2">
+          <div className="absolute top-14 right-3 z-30 flex flex-col gap-2 md:top-1/2 md:-translate-y-1/2">
             <IconButton
               tone="secondary"
               label="Zoom in"
@@ -1117,6 +1121,26 @@ export function DxBoard(props: BoardProps) {
               <PlusIcon {...ICON} className="size-4" />
             )}
           </button>
+          {/* What is selected, and what can be done with it: a card on the map, not a strip under it */}
+          {focus && infoKey !== infoShut && !adding ? (
+            <div
+              role="region"
+              aria-label="The selected card"
+              aria-live="polite"
+              className="border-tk-line bg-tk-surface rounded-card shadow-tk-float absolute inset-x-3 bottom-14 z-30 flex max-h-[45%] items-start gap-2 overflow-y-auto border py-3 pr-2 pl-4 md:inset-x-16 md:bottom-3"
+            >
+              <div className="min-w-0 flex-1">
+                <Inspector {...props} sel={focus} onRelate={setRelate} />
+              </div>
+              <IconButton
+                size="s"
+                label="Hide this until another card is selected"
+                onClick={() => setInfoShut(infoKey)}
+              >
+                <XIcon {...ICON} className="size-3.5" />
+              </IconButton>
+            </div>
+          ) : null}
           {adding ? (
             <div
               role="dialog"
@@ -1136,14 +1160,6 @@ export function DxBoard(props: BoardProps) {
             </div>
           ) : null}
         </div>
-      </div>
-
-      <div className="border-tk-line border-t px-4 py-3" aria-live="polite">
-        {focus ? (
-          <Inspector {...props} sel={focus} onRelate={setRelate} />
-        ) : (
-          <p className="text-ui text-tk-ink-3 m-0">Select a card to see what it links to.</p>
-        )}
       </div>
 
       <p className="border-tk-line text-cap text-tk-ink-3 m-0 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-2">
