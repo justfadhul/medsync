@@ -28,12 +28,9 @@ interface Visit {
   patient: string;
   patientNo: string;
   ageSex: string;
-  phone: string;
   seenBy: string | null;
   kind: string;
-  booked: string;
   ticketNo: string;
-  bring: string;
   weekday: string;
   day: string;
   dayLine: string;
@@ -55,20 +52,17 @@ const VISITS: Visit[] = [
     patient: "Patient One-1",
     patientNo: "SAMPLE-0001",
     ageSex: "34 years · Female",
-    phone: "Ends in 001",
-    seenBy: "Sample Doctor A",
-    kind: "Follow-up visit",
-    booked: "28 November, by phone",
+    seenBy: "Doctor A",
+    kind: "Follow-up",
     ticketNo: "T-0001",
-    bring: "Clinic book and current medicines",
     weekday: "Tue",
     day: "2",
     dayLine: "Tuesday 2 December",
     window: "08:00 to 10:00",
     note: "Seen in turn",
-    clinic: "Sample medical clinic",
+    clinic: "Medical clinic",
     room: "Room 4",
-    block: "Sample block A",
+    block: "Block A",
     code: "K7M 42Q",
     pay: "UGX 20,000 to pay at the desk",
     owes: true,
@@ -78,20 +72,17 @@ const VISITS: Visit[] = [
     patient: "Patient Two-2",
     patientNo: "SAMPLE-0002",
     ageSex: "58 years · Male",
-    phone: "Ends in 002",
-    seenBy: "Sample Doctor B",
-    kind: "Review with results",
-    booked: "25 November, at the desk",
+    seenBy: "Doctor B",
+    kind: "Review",
     ticketNo: "T-0002",
-    bring: "Clinic book, current medicines and test results",
     weekday: "Tue",
     day: "2",
     dayLine: "Tuesday 2 December",
     window: "10:40",
     note: "Come 15 minutes early",
-    clinic: "Sample diabetes clinic",
+    clinic: "Diabetes clinic",
     room: "Room 2",
-    block: "Sample block A",
+    block: "Block A",
     code: "R3T 9WX",
     pay: "Paid, receipt 0042",
     owes: false,
@@ -101,18 +92,15 @@ const VISITS: Visit[] = [
     patient: "Patient Three-3",
     patientNo: "SAMPLE-0003",
     ageSex: "41 years · Female",
-    phone: "Not recorded",
     seenBy: null,
-    kind: "New visit",
-    booked: "1 December, in the patient app",
+    kind: "New",
     ticketNo: "T-0003",
-    bring: "Any referral letter",
     weekday: "Tue",
     day: "2",
     dayLine: "Tuesday 2 December",
     window: "10:00 to 12:00",
     note: "Seen in turn",
-    clinic: "Sample medical clinic",
+    clinic: "Medical clinic",
     room: null,
     block: null,
     code: null,
@@ -183,22 +171,11 @@ export function TicketSite() {
           { label: "Clinic", value: v.clinic },
           { label: "Room", value: v.room ?? "Not set yet" },
           { label: "Block", value: v.block ?? "Not set yet" },
-        ]}
-        holder={{ label: "Patient", value: v.patient }}
-        facts={[
-          { label: "Patient number", value: v.patientNo },
-          { label: "Age and sex", value: v.ageSex },
-          { label: "Phone", value: v.phone },
           { label: "Seen by", value: v.seenBy ?? "Not assigned yet" },
           { label: "Visit", value: v.kind },
-          { label: "Booked", value: v.booked },
-        ]}
-        remind={{ label: "Bring", value: v.bring }}
-        stubFacts={[
-          { label: "Patient", value: v.patient },
-          { label: "Day", value: v.dayLine },
           { label: "Ticket", value: v.ticketNo },
         ]}
+        holder={{ label: "Patient", value: v.patient, sub: `${v.patientNo} · ${v.ageSex}` }}
         code={v.code}
         codeLabel="Desk code"
         codeHint={

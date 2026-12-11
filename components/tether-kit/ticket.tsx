@@ -42,22 +42,10 @@ export interface TicketProps {
   note?: string;
   /** Where the visit stands at the desk, as a workflow Tag ("Booked", "Checked in"). */
   status?: ReactNode;
-  /** Clinic, room, block. */
+  /** The boxed facts, three to a row: clinic, room, block, who is seen, the kind of visit, the ticket number. */
   details: readonly { label: string; value: string }[];
-  /** Who the ticket is for: { label: "Patient", value: "…" }. */
-  holder?: { label: string; value: string };
-  /**
-   * More about the holder and the visit, in a grid under the holder: patient number, age and sex, who is seen,
-   * the kind of visit, when it was booked. A value that is not known is a stated word, never a dash.
-   */
-  facts?: readonly { label: string; value: string }[];
-  /** One plain line for the patient under the facts: what to bring. */
-  remind?: { label: string; value: string };
-  /**
-   * What the stub repeats beside its code, so a stub the desk keeps still says whose it was: the patient, the
-   * day, the clinic.
-   */
-  stubFacts?: readonly { label: string; value: string }[];
+  /** Who the ticket is for: { label: "Patient", value: "…" }, with one small line under the name (number, age). */
+  holder?: { label: string; value: string; sub?: string };
   /** Over the first time: "Arrive from", or "Your time" for a doctor's time. */
   fromLabel: string;
   /** Over the second time of a window: "Until". */
@@ -292,9 +280,9 @@ export function Ticket(p: TicketProps) {
   if (p.compact) return <TicketCompact {...p} />;
   const [from, to] = p.window.split(" to ");
   return (
-    <div className={cx("w-full max-w-96 min-w-0", p.className)}>
+    <div className={cx("w-full max-w-88 min-w-0", p.className)}>
       <article aria-label={p.label} className={cx("text-tk-ink flex min-w-0 flex-col", PAPER)}>
-        <div className="bg-tk-surface rounded-panel flex min-w-0 flex-col gap-4 px-5 pt-5 pb-5">
+        <div className="bg-tk-surface rounded-panel flex min-w-0 flex-col gap-3 px-5 pt-5 pb-4">
           <div className="flex items-center gap-2.5">
             {p.hospitalInitials ? (
               <span
@@ -338,11 +326,11 @@ export function Ticket(p: TicketProps) {
           </div>
 
           {p.details.length ? (
-            <dl className="bg-tk-accent-tint rounded-card m-0 grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-4 gap-y-2 px-3 py-2.5">
+            <dl className="bg-tk-accent-tint rounded-card m-0 grid grid-cols-3 gap-x-3 gap-y-2 px-3 py-2.5">
               {p.details.map((d) => (
                 <div key={d.label} className="flex min-w-0 flex-col">
                   <dt className="text-cap text-tk-ink-2">{d.label}</dt>
-                  <dd className="text-body m-0 font-semibold">{d.value}</dd>
+                  <dd className={cx("text-ui m-0 font-semibold", NUM)}>{d.value}</dd>
                 </div>
               ))}
             </dl>
@@ -353,26 +341,13 @@ export function Ticket(p: TicketProps) {
               <div className="flex min-w-0 flex-col">
                 <span className={LABEL}>{p.holder.label}</span>
                 <span className="text-body font-semibold">{p.holder.value}</span>
+                {p.holder.sub ? (
+                  <span className={cx("text-cap text-tk-ink-2", NUM)}>{p.holder.sub}</span>
+                ) : null}
               </div>
             ) : null}
             {p.status}
           </div>
-          {p.facts?.length ? (
-            <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-4 gap-y-2.5">
-              {p.facts.map((d) => (
-                <div key={d.label} className="flex min-w-0 flex-col">
-                  <dt className={LABEL}>{d.label}</dt>
-                  <dd className={cx("text-ui m-0 font-medium", NUM)}>{d.value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-          {p.remind ? (
-            <p className="text-ui m-0 flex flex-col">
-              <span className={LABEL}>{p.remind.label}</span>
-              <span className="font-medium">{p.remind.value}</span>
-            </p>
-          ) : null}
           {p.children}
         </div>
 
@@ -385,16 +360,6 @@ export function Ticket(p: TicketProps) {
             <span className={LABEL}>{p.codeLabel}</span>
             <Code p={p} size="fig" />
             {p.codeHint ? <span className="text-cap text-tk-ink-3">{p.codeHint}</span> : null}
-            {p.stubFacts?.length ? (
-              <dl className="border-tk-line-strong m-0 mt-3 grid w-full grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-x-3 gap-y-2 border-t border-dashed pt-3 text-left">
-                {p.stubFacts.map((d) => (
-                  <div key={d.label} className="flex min-w-0 flex-col">
-                    <dt className={LABEL}>{d.label}</dt>
-                    <dd className={cx("text-ui m-0 font-medium", NUM)}>{d.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
           </div>
         </Stub>
       </article>
