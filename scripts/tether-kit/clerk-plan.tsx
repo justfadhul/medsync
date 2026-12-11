@@ -86,7 +86,7 @@ interface Props {
   go: (s: "impression") => void;
 }
 
-type Part = "where" | "labs" | "meds" | "more" | "basket" | `p:${string}`;
+type Part = "where" | "labs" | "meds" | "more" | "basket";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -269,13 +269,7 @@ interface RxTarget {
   editing?: string;
 }
 
-function ProblemPanel({
-  card,
-  d,
-  x,
-  set,
-  onPrescribe,
-}: Props & { card: ProblemCard; onPrescribe: (t: RxTarget) => void }) {
+function ProblemPanel({ card, d, x, set }: Props & { card: ProblemCard }) {
   const plan = x.plan;
   const mine = d.plan.problems?.[card.logicalId] ?? {};
   const setMine = (patch: Partial<typeof mine>) =>
@@ -331,9 +325,6 @@ function ProblemPanel({
       return { ...o, tests: o.tests.filter((z) => z !== t), testFor };
     });
 
-  const inBasket = d.rx.filter((r) => r.conditionId === card.versionId);
-  const placed = d.rxPlaced.filter((r) => r.conditionId === card.versionId);
-
   return (
     <div className="flex flex-col gap-3">
       <header className="flex flex-wrap items-start gap-x-3 gap-y-1">
@@ -341,7 +332,7 @@ function ProblemPanel({
           <span className="text-cap text-tk-ink-3 font-medium tracking-wide uppercase">
             {slotWord(card)}
           </span>
-          <h3 className="text-title text-tk-ink m-0 font-semibold">{card.display}</h3>
+          <h4 className="text-body text-tk-ink m-0 font-semibold">{card.display}</h4>
         </div>
         <span className="flex flex-wrap items-center gap-2 pt-0.5">
           {card.mustNotMiss ? (
@@ -501,95 +492,6 @@ function ProblemPanel({
         </div>
       </Group>
 
-      <Group
-        title="Treatment"
-        aside={
-          inBasket.length + placed.filter((r) => !r.cancelled).length
-            ? plural(inBasket.length + placed.filter((r) => !r.cancelled).length, "prescription")
-            : "Nothing prescribed"
-        }
-        tools={
-          <>
-            <Button size="s" onClick={() => onPrescribe({ cardId: card.logicalId, fluids: true })}>
-              IV fluids
-            </Button>
-            <Button
-              size="s"
-              icon={<PillIcon {...ICON} className="size-3.5" />}
-              onClick={() => onPrescribe({ cardId: card.logicalId })}
-            >
-              Prescribe
-            </Button>
-          </>
-        }
-      >
-        {inBasket.length + placed.length ? (
-          <ul className="m-0 flex list-none flex-col p-0">
-            {placed.map((r) => (
-              <li key={r.clientKey} className={ROW}>
-                <span
-                  className={cx(
-                    "text-ui min-w-48 flex-1",
-                    r.cancelled ? "text-tk-ink-3 line-through" : "text-tk-ink",
-                  )}
-                >
-                  {r.display}
-                </span>
-                {r.cancelled ? (
-                  <Tag>Cancelled</Tag>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <Tag state="done" icon={<CheckIcon {...ICON} className="size-3" />}>
-                      {`Prescribed ${r.at}`}
-                    </Tag>
-                    <Button
-                      size="s"
-                      tone="ghost"
-                      onClick={() =>
-                        set((o) => ({
-                          ...o,
-                          rxPlaced: o.rxPlaced.map((z) =>
-                            z.clientKey === r.clientKey ? { ...z, cancelled: true } : z,
-                          ),
-                        }))
-                      }
-                    >
-                      Cancel
-                    </Button>
-                  </span>
-                )}
-              </li>
-            ))}
-            {inBasket.map((r) => (
-              <li key={r.clientKey} className={ROW}>
-                <span className="text-ui text-tk-ink min-w-48 flex-1">{r.display}</span>
-                <span className="flex items-center gap-2">
-                  <Tag state="doing">In the basket</Tag>
-                  {r.tool ? (
-                    <Button
-                      size="s"
-                      tone="ghost"
-                      onClick={() => onPrescribe({ editing: r.clientKey })}
-                    >
-                      Edit
-                    </Button>
-                  ) : null}
-                  <Button
-                    size="s"
-                    tone="ghost"
-                    onClick={() =>
-                      set((o) => ({ ...o, rx: o.rx.filter((z) => z.clientKey !== r.clientKey) }))
-                    }
-                  >
-                    Remove
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </Group>
-
       {needsReason ? (
         <Field
           label="No test and no treatment for a must-not-miss: why?"
@@ -625,115 +527,28 @@ function ProblemPanel({
   );
 }
 
-/* ─── Lab tests: every test in the plan, across the problems ──────── */
+/* ─── Lab tests: each problem with its tests, one after another ───── */
 
-function LabPanel({ d, x, set }: Props) {
-  const plan = x.plan;
-  const [forId, setForId] = useState<string | null>(null);
-  const target = plan.cards.find((c) => c.logicalId === forId) ?? plan.cards[0];
-  const names = (t: string) =>
-    plan.cards
-      .filter((c) => plan.reasons(t).includes(c.versionId))
-      .map((c) => c.display)
-      .join(", ");
-  const waiting = d.tests.filter((t) => !d.orders[t]).length;
+function LabPanel(props: Props) {
+  const cards = props.x.plan.cards;
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-title text-tk-ink m-0 font-semibold">Lab tests</h3>
-      <Group
-        title="In the plan"
-        aside={
-          d.tests.length
-            ? `${Object.keys(d.orders).length} ordered · ${waiting} in the basket`
-            : "None chosen"
-        }
-      >
-        {d.tests.length ? (
-          <ul className="m-0 flex list-none flex-col p-0">
-            {d.tests.map((t) => {
-              const order = d.orders[t];
-              const priority = order?.priority ?? d.priority[t] ?? "routine";
-              const freq = order ? order.frequency : (d.freq[t] ?? null);
-              return (
-                <li key={t} className={cx(ROW, "min-h-11")}>
-                  <span className="flex min-w-48 flex-1 flex-col">
-                    <span className="text-ui text-tk-ink">{TEST_NAME[t] ?? t}</span>
-                    <span className="text-cap text-tk-ink-3">
-                      {`For ${names(t) || "no problem"} · ${ORDER_PRIORITY_WORD[priority]}${
-                        freq ? `, ${ORDER_FREQUENCY_WORD[freq].toLowerCase()}` : ""
-                      }`}
-                    </span>
-                  </span>
-                  {order ? (
-                    <span className="flex flex-col items-start gap-1 @xl:items-end">
-                      <Tag state="done" icon={<CheckIcon {...ICON} className="size-3" />}>
-                        {`Ordered ${order.at}`}
-                      </Tag>
-                      <span className="text-cap text-tk-ink-3">
-                        Sample not taken yet · no result yet
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <Tag state="doing">In the basket</Tag>
-                      <Button
-                        size="s"
-                        tone="ghost"
-                        onClick={() =>
-                          set((o) => {
-                            const testFor = { ...o.testFor };
-                            delete testFor[t];
-                            return { ...o, tests: o.tests.filter((z) => z !== t), testFor };
-                          })
-                        }
-                      >
-                        Remove
-                      </Button>
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="text-ui text-tk-ink-2 m-0">No test in the plan yet.</p>
-        )}
-      </Group>
-      <Group title="Add a test">
-        {target ? (
-          <div className="flex flex-col gap-2">
-            <Line label="For">
-              <Pick
-                label="The problem the test is for"
-                options={plan.cards.map((c) => ({ id: c.logicalId, label: c.display }))}
-                value={target.logicalId}
-                onPick={setForId}
-              />
-            </Line>
-            <div className="@xl:max-w-sm">
-              <Combobox
-                aria-label={`Add a test for ${target.display}`}
-                options={TEST_OPTIONS.filter((o) => !d.tests.includes(o.value))}
-                value={null}
-                onChange={(v) => {
-                  if (!v) return;
-                  set((o) => ({
-                    ...o,
-                    tests: [...o.tests, v],
-                    testFor: { ...o.testFor, [v]: [target.logicalId] },
-                  }));
-                }}
-                placeholder="Search the test menu"
-                empty="No test by that name on the menu"
-              />
-            </div>
-          </div>
-        ) : (
-          <p className="text-ui text-tk-ink-2 m-0">
-            Add a diagnosis in Impression first: a test is ordered for a problem.
-          </p>
-        )}
-      </Group>
+      {cards.length ? (
+        cards.map((c) => (
+          <section
+            key={c.logicalId}
+            aria-label={c.display}
+            className="border-tk-line border-t pt-3 first:border-t-0 first:pt-0"
+          >
+            <ProblemPanel {...props} card={c} />
+          </section>
+        ))
+      ) : (
+        <p className="text-ui text-tk-ink-2 m-0">
+          Add a diagnosis in Impression first: a test is ordered for a problem.
+        </p>
+      )}
     </div>
   );
 }
@@ -894,12 +709,7 @@ export function PlanStep(props: Props) {
   const [hasBoard, setHasBoard] = useState(true);
   const setPlan = (fn: (p: PlanDraft) => PlanDraft) => set((o) => ({ ...o, plan: fn(o.plan) }));
 
-  /* A problem taken off the board cannot stay open. */
-  const part: Part =
-    picked.startsWith("p:") && !plan.cards.some((c) => `p:${c.logicalId}` === picked)
-      ? "where"
-      : picked;
-  const card = plan.cards.find((c) => `p:${c.logicalId}` === part);
+  const part = picked;
 
   const n = x.news
     ? {
@@ -1019,13 +829,21 @@ export function PlanStep(props: Props) {
   const talkedCount = talked.filter((t) => p.talkedThrough?.[t.id]).length;
 
   /** Where a checklist line is answered. */
+  const addressed = (c: ProblemCard) => {
+    const a = problemAddressed(c, plan.draft, plan.record);
+    return (
+      a.test ||
+      a.treatment ||
+      (c.mustNotMiss && words(p.problems?.[c.logicalId]?.mnmReason ?? "") >= REASON_WORDS)
+    );
+  };
   const partOf = (id: ChecklistId): Part => {
     if (id === "medicines") return "meds";
     if (id === "basket") return "basket";
     if (id === "follow_up") return "more";
     if (id === "leading") {
       const lead = plan.cards.find((c) => c.slot === "leading");
-      return lead ? `p:${lead.logicalId}` : "where";
+      return lead ? "labs" : "where";
     }
     if (id === "must_not_miss") {
       const open = plan.cards.find((c) => {
@@ -1037,7 +855,7 @@ export function PlanStep(props: Props) {
           words(p.problems?.[c.logicalId]?.mnmReason ?? "") >= REASON_WORDS
         );
       });
-      return open ? `p:${open.logicalId}` : "where";
+      return open ? "labs" : "where";
     }
     return "where";
   };
@@ -1060,46 +878,15 @@ export function PlanStep(props: Props) {
                 }
                 onClick={() => setPicked("where")}
               />
-              {plan.cards.length ? <Head>Problems</Head> : null}
-              {plan.cards.map((c) => {
-                const a = problemAddressed(c, plan.draft, plan.record);
-                const tests = d.tests.filter((t) => plan.reasons(t).includes(c.versionId)).length;
-                const rx =
-                  d.rx.filter((r) => r.conditionId === c.versionId).length +
-                  d.rxPlaced.filter((r) => !r.cancelled && r.conditionId === c.versionId).length;
-                const reasoned = words(p.problems?.[c.logicalId]?.mnmReason ?? "") >= REASON_WORDS;
-                return (
-                  <Entry
-                    key={c.logicalId}
-                    active={part === `p:${c.logicalId}`}
-                    done={a.test || a.treatment || (c.mustNotMiss && reasoned)}
-                    eyebrow={`${slotWord(c)}${c.mustNotMiss ? " · must not miss" : ""}`}
-                    title={c.display}
-                    note={
-                      tests + rx
-                        ? [
-                            tests ? plural(tests, "test") : null,
-                            rx ? plural(rx, "prescription") : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")
-                        : reasoned
-                          ? "No test or treatment, with a reason"
-                          : "Nothing planned yet"
-                    }
-                    onClick={() => setPicked(`p:${c.logicalId}`)}
-                  />
-                );
-              })}
               <Head>Orders</Head>
               <Entry
                 active={part === "labs"}
-                done={d.tests.length > 0}
+                done={plan.cards.length > 0 && plan.cards.every(addressed)}
                 title="Lab tests"
                 note={
                   d.tests.length
                     ? `${Object.keys(d.orders).length} ordered · ${orders.length} in the basket`
-                    : "None chosen"
+                    : plural(plan.cards.length, "problem")
                 }
                 onClick={() => setPicked("labs")}
               />
@@ -1253,8 +1040,6 @@ export function PlanStep(props: Props) {
                   />
                 )}
               </div>
-            ) : card ? (
-              <ProblemPanel key={card.logicalId} {...props} card={card} onPrescribe={setRxFor} />
             ) : part === "meds" ? (
               <div className="flex flex-col gap-3">
                 <h3 className="text-title text-tk-ink m-0 font-semibold">Medicines</h3>
@@ -1419,12 +1204,30 @@ export function PlanStep(props: Props) {
                                   {r.cancelled ? (
                                     <Tag>Cancelled</Tag>
                                   ) : r.at ? (
-                                    <Tag
-                                      state="done"
-                                      icon={<CheckIcon {...ICON} className="size-3" />}
-                                    >
-                                      {`Prescribed ${r.at}`}
-                                    </Tag>
+                                    <>
+                                      <Tag
+                                        state="done"
+                                        icon={<CheckIcon {...ICON} className="size-3" />}
+                                      >
+                                        {`Prescribed ${r.at}`}
+                                      </Tag>
+                                      <Button
+                                        size="s"
+                                        tone="ghost"
+                                        onClick={() =>
+                                          set((o) => ({
+                                            ...o,
+                                            rxPlaced: o.rxPlaced.map((z) =>
+                                              z.clientKey === r.clientKey
+                                                ? { ...z, cancelled: true }
+                                                : z,
+                                            ),
+                                          }))
+                                        }
+                                      >
+                                        Cancel
+                                      </Button>
+                                    </>
                                   ) : (
                                     <>
                                       <Tag state="doing">In the basket</Tag>
@@ -1437,6 +1240,18 @@ export function PlanStep(props: Props) {
                                           Edit
                                         </Button>
                                       ) : null}
+                                      <Button
+                                        size="s"
+                                        tone="ghost"
+                                        onClick={() =>
+                                          set((o) => ({
+                                            ...o,
+                                            rx: o.rx.filter((z) => z.clientKey !== r.clientKey),
+                                          }))
+                                        }
+                                      >
+                                        Remove
+                                      </Button>
                                     </>
                                   )}
                                 </span>
