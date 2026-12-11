@@ -14,8 +14,6 @@ import {
   Label,
   NumberInput,
   RadioGroup,
-  Stat,
-  StatRow,
   StatusTabs,
   Stepper,
   Tag,
@@ -28,6 +26,8 @@ import {
   Panel,
   PickField,
   Quiet,
+  Stat,
+  StatRow,
   Sub,
   TextField,
   Views,
@@ -119,7 +119,7 @@ export function CdPage() {
                 onChange={setReg}
                 tabs={s.registers.map((x) => ({
                   value: x.id,
-                  label: `${medName(x.med).replace("Sample controlled medicine ", "")} · ${placeName(x.place)}`,
+                  label: `${medName(x.med)} · ${placeName(x.place)}`,
                 }))}
               />
               <Button size="s" onClick={() => setAsk({ kind: "check", place: r.place })}>
@@ -319,8 +319,7 @@ function BalanceCheckDialog({
   const [witness, setWitness] = useState<string | null>(null);
   const all = regs.every((r) => (n[r.id] ?? "").trim());
   const diffs = regs.filter((r) => Number(n[r.id]) !== r.balance);
-  const short = (r: (typeof regs)[number]) =>
-    medName(r.med).replace("Sample controlled medicine ", "");
+  const short = (r: (typeof regs)[number]) => medName(r.med);
   return (
     <FormDialog
       open
@@ -836,12 +835,7 @@ function HandoverDialog({ onClose }: { onClose: () => void }) {
             place: d.station,
             from: me,
             to,
-            counted:
-              regs
-                .map(
-                  (r) => `${medName(r.med).replace("Sample controlled medicine ", "")} ${n[r.id]}`,
-                )
-                .join(" · ") || "Keys only",
+            counted: regs.map((r) => `${medName(r.med)} ${n[r.id]}`).join(" · ") || "Keys only",
             keys: "Keys handed over · Seal intact",
             items: items.length,
             result: "pending",

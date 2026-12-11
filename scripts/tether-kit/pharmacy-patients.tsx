@@ -1,7 +1,7 @@
 /**
  * Patients (real workspace: /pharmacy/patients/*): Inpatients, Outpatients, Immunisation and Reminders. The real
  * pages carry signed clinical rules (dose times, adherence bands, cold-chain limits, the vaccine schedule); none of
- * them is shown or applied here. Counts are in units and vaccines are "Sample vaccine A".
+ * them is shown or applied here. Counts are in units and vaccines are "BCG vaccine".
  */
 import type { Client, Course, PlaceId, Refill, SmsRule, Vaccine, WardNeed } from "./pharmacy-data";
 import { useState } from "react";
@@ -21,8 +21,6 @@ import {
   NumberInput,
   RadioGroup,
   Segments,
-  Stat,
-  StatRow,
   SwitchRow,
   Tag,
 } from "@/components/tether-kit";
@@ -34,6 +32,8 @@ import {
   Panel,
   PickField,
   Quiet,
+  Stat,
+  StatRow,
   Sub,
   TextField,
   Views,
@@ -47,8 +47,8 @@ import { MedName, Patient, ptLine } from "./pharmacy-parts";
 
 const WARDS: { value: PlaceId | "all"; label: string }[] = [
   { value: "all", label: "All wards" },
-  { value: "wardA", label: "Sample Ward A" },
-  { value: "wardB", label: "Sample Ward B" },
+  { value: "wardA", label: "Ward 4B Medical" },
+  { value: "wardB", label: "Ward 6 Surgical" },
 ];
 
 export function InpatientsPage() {
@@ -425,7 +425,7 @@ export function OutpatientsPage() {
           </Lines>
           <Quiet>
             Courses show here when an antibiotic in the signed list is handed over. The list is not
-            signed in sample data; these two rows are placeholders.
+            signed yet; these two rows are placeholders.
           </Quiet>
         </Panel>
       )}
@@ -645,7 +645,7 @@ export function ImmunisationPage() {
               <Line
                 key={f.id}
                 title={f.name}
-                note={`${f.place} · last reading ${f.last} · the reading and its limits are not shown in sample data`}
+                note={`${f.place} · last reading ${f.last} · the reading and its limits are not shown here`}
                 tags={
                   f.excursion ? (
                     <Tag state={f.excursion.acted ? "done" : "doing"}>
@@ -828,7 +828,7 @@ function VaccinateDialog({ c, onClose }: { c: Client; onClose: () => void }) {
       open
       onClose={onClose}
       title={`Vaccinate ${c.name}`}
-      description="A dose takes one dose off the clinic's stock. Which vaccine is due comes from the signed schedule; here it is a sample."
+      description="A dose takes one dose off the clinic's stock. Which vaccine is due comes from the signed schedule; here it is an example."
       submit="Record the dose"
       missing={
         x.atEpi < 1
@@ -902,7 +902,7 @@ function RegisterDialog({ onClose }: { onClose: () => void }) {
     >
       <TextField
         label="Name"
-        hint="Use a sample name here, never a real person's."
+        hint="Any name works in this demo."
         value={name}
         onChange={setName}
         placeholder="Client Five-5"

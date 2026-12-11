@@ -1,6 +1,7 @@
 /**
- * Sample data for the pharmacy desk preview. Everything here is invented and says so: patients are "Patient One-1",
- * staff "Pharmacist A", medicines "Sample medicine A", quantities in "units". No dose, strength, range or threshold
+ * Demo data for the pharmacy desk preview. People, patients, wards, the hospital, suppliers, batches and money are
+ * invented but read as real; medicines are real generic names with no strength; quantities are in "units". No dose,
+ * strength, range or threshold
  * appears anywhere: where the real workspace shows one, the preview leaves it out. The shape follows the real
  * workspace (`lib/pharmacy/ia.ts`): six sections and Set-up.
  */
@@ -28,22 +29,22 @@ export const ROLE_WORD: Record<Role, string> = {
   incharge: "In-charge",
 };
 export const ROLE_NAME: Record<Role, string> = {
-  pharmacist: "Pharmacist A",
-  storekeeper: "Store keeper A",
-  incharge: "In-charge A",
+  pharmacist: "Joan Atim",
+  storekeeper: "Agnes Namuli",
+  incharge: "Edward Byaruhanga",
 };
 
-export const HOSPITAL = "Sample Hospital";
+export const HOSPITAL = "Lubiri Regional Referral Hospital";
 export const NOW = { day: "Friday 11 December", time: "10:40" };
 
 /** Staff on the duty roster now, with the witness role each holds. */
 export const STAFF = [
-  { name: "Pharmacist A", role: "Pharmacist", shift: "until 17:00" },
-  { name: "Pharmacist B", role: "Pharmacist", shift: "until 17:00" },
-  { name: "Technician A", role: "Technician", shift: "until 17:00" },
-  { name: "Store keeper A", role: "Store keeper", shift: "until 17:00" },
-  { name: "In-charge A", role: "In-charge", shift: "on call, 24 h" },
-  { name: "Nurse A", role: "Nurse in-charge", shift: "until 17:00" },
+  { name: "Joan Atim", role: "Pharmacist", shift: "until 17:00" },
+  { name: "Ivan Kizza", role: "Pharmacist", shift: "until 17:00" },
+  { name: "Ronald Ouma", role: "Technician", shift: "until 17:00" },
+  { name: "Agnes Namuli", role: "Store keeper", shift: "until 17:00" },
+  { name: "Edward Byaruhanga", role: "In-charge", shift: "on call, 24 h" },
+  { name: "Harriet Achieng", role: "Nurse in-charge", shift: "until 17:00" },
 ] as const;
 
 export interface Pt {
@@ -52,21 +53,21 @@ export interface Pt {
   who: string;
 }
 export const PTS: Record<string, Pt> = {
-  p1: { name: "Patient One-1", no: "SH-0101", who: "Adult" },
-  p2: { name: "Patient Two-2", no: "SH-0102", who: "Adult" },
-  p3: { name: "Patient Three-3", no: "SH-0103", who: "Child" },
-  p4: { name: "Patient Four-4", no: "SH-0104", who: "Adult" },
-  p5: { name: "Patient Five-5", no: "SH-0105", who: "Adult" },
-  p6: { name: "Patient Six-6", no: "SH-0106", who: "Child" },
-  p7: { name: "Patient Seven-7", no: "SH-0107", who: "Adult" },
-  p8: { name: "Patient Eight-8", no: "SH-0108", who: "Adult" },
+  p1: { name: "Grace Namutebi", no: "SH-0101", who: "Adult" },
+  p2: { name: "Robert Ssekandi", no: "SH-0102", who: "Adult" },
+  p3: { name: "Aisha Nansubuga", no: "SH-0103", who: "Child" },
+  p4: { name: "Peter Okello", no: "SH-0104", who: "Adult" },
+  p5: { name: "Florence Akello", no: "SH-0105", who: "Adult" },
+  p6: { name: "Brian Mugisha", no: "SH-0106", who: "Child" },
+  p7: { name: "Esther Nambi", no: "SH-0107", who: "Adult" },
+  p8: { name: "Moses Tumusiime", no: "SH-0108", who: "Adult" },
 };
 
 export const PLACES = [
   { id: "store", name: "Main store", kind: "Store", live: true },
   { id: "disp", name: "Dispensary", kind: "Dispensing point", live: true },
-  { id: "wardA", name: "Sample Ward A", kind: "Ward", live: true },
-  { id: "wardB", name: "Sample Ward B", kind: "Ward", live: true },
+  { id: "wardA", name: "Ward 4B Medical", kind: "Ward", live: true },
+  { id: "wardB", name: "Ward 6 Surgical", kind: "Ward", live: true },
   { id: "epi", name: "Immunisation clinic", kind: "Clinic", live: true },
   { id: "quar", name: "Quarantine", kind: "Quarantine", live: false },
 ] as const;
@@ -82,27 +83,27 @@ export interface Med {
   controlled?: boolean;
 }
 export const MEDS: Med[] = [
-  { id: "a", name: "Sample medicine A", form: "tablet", ven: "Vital" },
-  { id: "b", name: "Sample medicine B", form: "capsule", ven: "Essential" },
-  { id: "c", name: "Sample medicine C", form: "syrup", ven: "Essential" },
-  { id: "d", name: "Sample medicine D", form: "injection", ven: "Vital" },
-  { id: "e", name: "Sample medicine E", form: "tablet", ven: "Necessary" },
-  { id: "f", name: "Sample medicine F", form: "infusion", ven: "Vital" },
+  { id: "a", name: "Artemether-lumefantrine", form: "tablet", ven: "Vital" },
+  { id: "b", name: "Omeprazole", form: "capsule", ven: "Essential" },
+  { id: "c", name: "Paracetamol", form: "syrup", ven: "Essential" },
+  { id: "d", name: "Gentamicin", form: "injection", ven: "Vital" },
+  { id: "e", name: "Vitamin B complex", form: "tablet", ven: "Necessary" },
+  { id: "f", name: "Sodium chloride", form: "infusion", ven: "Vital" },
   {
     id: "x",
-    name: "Sample controlled medicine X",
+    name: "Morphine",
     form: "ampoule",
     ven: "Vital",
     controlled: true,
   },
   {
     id: "y",
-    name: "Sample controlled medicine Y",
+    name: "Pethidine",
     form: "ampoule",
     ven: "Vital",
     controlled: true,
   },
-  { id: "g", name: "Sample supply G (gloves)", form: "box", ven: "Necessary" },
+  { id: "g", name: "Examination gloves", form: "box", ven: "Necessary" },
 ];
 export const med = (id: string) => MEDS.find((m) => m.id === id)!;
 export const medName = (id: string) => med(id).name;

@@ -7,7 +7,7 @@
 import type { Command, Hue, Toast } from "@/components/tether-kit";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import {
   AppShell,
@@ -21,8 +21,11 @@ import {
   cx,
   Dialog,
   Field,
+  FOCUS,
   ICON,
   Input,
+  Stat as KitStat,
+  StatRow as KitStatRow,
   Label,
   Notice,
   NUM,
@@ -39,6 +42,16 @@ import {
 } from "@/components/tether-kit";
 
 type Theme = "auto" | "light" | "dark";
+
+/**
+ * How the desk is drawn. "tile" is the ward desk's look: a grey ground, cards, a big icon tile in the header.
+ * "attio" is a record-app look: one white sheet, a slim header, underline view tabs, flat sections split by
+ * hairlines, figures in a strip, rows that light on hover. The helpers below read it, so a page needs no change.
+ */
+export type Look = "tile" | "attio";
+
+const LookContext = createContext<Look>("tile");
+export const useLook = () => useContext(LookContext);
 
 export interface DeskPageDef {
   title: string;
@@ -75,6 +88,8 @@ export interface DeskFrameProps<P extends string> {
   toasts: { items: Toast[]; dismiss: (id: number) => void };
   /** Dialogs, drawn outside the shell. */
   dialogs?: ReactNode;
+  /** Draw the desk as a record app (see Look). Left out, the ward desk's look. */
+  look?: Look;
   children: ReactNode;
 }
 
@@ -100,6 +115,7 @@ export function DeskFrame<P extends string>({
   notice,
   toasts,
   dialogs,
+  look = "tile",
   children,
 }: DeskFrameProps<P>) {
   const [theme, setTheme] = useState<Theme>("auto");
@@ -109,6 +125,12 @@ export function DeskFrame<P extends string>({
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+  /* The attio look is monochrome: scripts/tether-kit/mono.css, keyed on the root so dialogs follow. */
+  useEffect(() => {
+    const root = document.documentElement;
+    if (look === "attio") root.setAttribute("data-tk-look", "mono");
+    else root.removeAttribute("data-tk-look");
+  }, [look]);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -206,17 +228,44 @@ export function DeskFrame<P extends string>({
           </>
         }
       >
-        <div className={cx("@container flex flex-col gap-3", PLACE[here.hue])}>
-          <PageHeader
-            icon={<HereIcon {...ICON} className="size-5" />}
-            title={here.title}
-            context={here.context}
-          >
-            {action}
-          </PageHeader>
-          {children}
-          <Notice>{notice}</Notice>
-        </div>
+        <LookContext.Provider value={look}>
+          {look === "attio" ? (
+            /* One white sheet over the whole page area: the shell's padding is taken back and given again inside. */
+            <div
+              className={cx(
+                "bg-tk-surface @container -m-3 flex min-h-[calc(100dvh-2.5rem)] flex-col gap-5 px-3 pt-4 pb-6 @3xl:-mx-5 @3xl:-my-4 @3xl:px-6",
+                PLACE[here.hue],
+              )}
+            >
+              <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="rounded-ctl border-tk-line text-tk-ink-2 inline-flex size-7 shrink-0 items-center justify-center border">
+                  <HereIcon {...ICON} className="size-4" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <h1 className="text-title text-tk-ink m-0 font-semibold">{here.title}</h1>
+                  <span className="text-cap text-tk-ink-3">{here.context}</span>
+                </span>
+                {action ? (
+                  <span className="flex flex-wrap items-center gap-1.5">{action}</span>
+                ) : null}
+              </header>
+              {children}
+              <Notice>{notice}</Notice>
+            </div>
+          ) : (
+            <div className={cx("@container flex flex-col gap-3", PLACE[here.hue])}>
+              <PageHeader
+                icon={<HereIcon {...ICON} className="size-5" />}
+                title={here.title}
+                context={here.context}
+              >
+                {action}
+              </PageHeader>
+              {children}
+              <Notice>{notice}</Notice>
+            </div>
+          )}
+        </LookContext.Provider>
       </AppShell>
       {dialogs}
       <CommandPalette
@@ -256,6 +305,33 @@ export function Panel({
   pad?: boolean;
   children: ReactNode;
 }) {
+  const look = useLook();
+  if (look === "attio")
+    return (
+      <section className="flex min-w-0 flex-col">
+        <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1.5">
+          {icon ? <span className="text-tk-ink-3 flex shrink-0">{icon}</span> : null}
+          <h2 className="text-ui text-tk-ink m-0 font-semibold">{title}</h2>
+          {count !== undefined ? (
+            <span
+              className={cx(
+                "text-cap text-tk-ink-2 bg-tk-sunk rounded-mark px-1.5 font-medium",
+                NUM,
+              )}
+            >
+              {count}
+            </span>
+          ) : null}
+          {aside ? <span className="text-cap text-tk-ink-3 min-w-0 basis-60">{aside}</span> : null}
+          {actions ? (
+            <span className="ml-auto flex flex-wrap items-center gap-1.5">{actions}</span>
+          ) : null}
+        </div>
+        <div className={cx("border-tk-line border-y", pad && "flex flex-col gap-3 p-3")}>
+          {children}
+        </div>
+      </section>
+    );
   return (
     <Card flush>
       <CardHead title={title} count={count} aside={aside} icon={icon}>
@@ -280,6 +356,48 @@ export function Views<V extends string>({
   onChange: (v: V) => void;
   end?: ReactNode;
 }) {
+  const look = useLook();
+  if (look === "attio")
+    return (
+      <div className="border-tk-line -mt-2 flex flex-wrap items-end gap-x-4 border-b px-1">
+        <div role="group" aria-label={label} className="flex min-w-0 flex-wrap items-end gap-x-1">
+          {tabs.map((t) => {
+            const on = t.value === value;
+            return (
+              <button
+                key={t.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange(t.value)}
+                className={cx(
+                  "text-ui ease-tk -mb-px inline-flex min-h-9 items-center gap-1.5 border-b-2 px-2 transition-colors duration-150 motion-reduce:transition-none",
+                  on
+                    ? "border-tk-ink text-tk-ink font-medium"
+                    : "text-tk-ink-2 hover:text-tk-ink border-transparent",
+                  FOCUS,
+                )}
+              >
+                {t.label}
+                {t.count !== undefined ? (
+                  <span
+                    className={cx(
+                      "text-cap rounded-mark px-1",
+                      on ? "bg-tk-sunk text-tk-ink" : "text-tk-ink-3",
+                      NUM,
+                    )}
+                  >
+                    {t.count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        {end ? (
+          <span className="ml-auto flex min-h-9 flex-wrap items-center gap-2">{end}</span>
+        ) : null}
+      </div>
+    );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <StatusTabs label={label} tabs={tabs} value={value} onChange={onChange} />
@@ -313,13 +431,30 @@ export function Line({
   tags,
   meta,
   action,
+  lead,
 }: {
   title: ReactNode;
   note?: ReactNode;
   tags?: ReactNode;
   meta?: ReactNode;
   action?: ReactNode;
+  /** A small picture before the words: an avatar or an icon tile. Drawn in the record-app look only. */
+  lead?: ReactNode;
 }) {
+  const look = useLook();
+  if (look === "attio")
+    return (
+      <li className="hover:bg-tk-hover ease-tk flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 transition-colors duration-100 motion-reduce:transition-none">
+        {lead ? <span className="flex shrink-0 self-start pt-0.5">{lead}</span> : null}
+        <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+          <span className="text-ui text-tk-ink font-medium">{title}</span>
+          {note ? <span className="text-cap text-tk-ink-3">{note}</span> : null}
+          {tags ? <span className="flex flex-wrap items-center gap-1 pt-1">{tags}</span> : null}
+        </span>
+        {meta ? <span className={cx("text-cap text-tk-ink-3", NUM)}>{meta}</span> : null}
+        {action ? <span className="flex flex-wrap items-center gap-1.5">{action}</span> : null}
+      </li>
+    );
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
       <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
@@ -481,5 +616,78 @@ export function Sub({ children, aside }: { children: ReactNode; aside?: ReactNod
       <h4 className="text-ui text-tk-ink m-0 font-semibold">{children}</h4>
       {aside ? <span className="text-cap text-tk-ink-3">{aside}</span> : null}
     </div>
+  );
+}
+
+/* ─── Figures, and a record's details ───────────────────────────────────────────────────────────────── */
+
+/** An operational figure; in the record-app look, a cell of a flat strip. Same props as the kit's Stat. */
+export function Stat(props: Parameters<typeof KitStat>[0]) {
+  const look = useLook();
+  if (look !== "attio") return <KitStat {...props} />;
+  return (
+    <div className="flex min-w-0 flex-col gap-1 px-3 py-1">
+      <span className="text-cap text-tk-ink-3">{props.label}</span>
+      <span className="flex flex-wrap items-baseline gap-x-1.5">
+        <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{props.value}</span>
+        {props.unit ? <span className="text-cap text-tk-ink-3">{props.unit}</span> : null}
+      </span>
+      {props.note ? <span className="text-cap text-tk-ink-3">{props.note}</span> : null}
+    </div>
+  );
+}
+export function StatRow({ children }: { children: ReactNode }) {
+  const look = useLook();
+  if (look !== "attio") return <KitStatRow>{children}</KitStatRow>;
+  return (
+    <div className="divide-tk-line grid grid-cols-2 gap-y-3 @2xl:auto-cols-fr @2xl:grid-flow-col @2xl:grid-cols-none @2xl:divide-x">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A record's properties, one to a row: a small icon and the label in quiet ink on the left, the value on the
+ * right. A value that was never recorded is said in words, in quiet ink, never left blank.
+ */
+export function Details({
+  label,
+  items,
+}: {
+  label: string;
+  items: readonly { icon: ReactNode; label: string; value: ReactNode; none?: boolean }[];
+}) {
+  return (
+    <dl aria-label={label} className="@container m-0 flex flex-col">
+      {items.map((it) => (
+        <div
+          key={it.label}
+          className="grid min-h-8 grid-cols-1 items-start gap-x-3 py-1 @min-[16rem]:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)]"
+        >
+          <dt className="text-ui text-tk-ink-3 flex items-center gap-2 py-0.5">
+            <span className="flex shrink-0">{it.icon}</span>
+            {it.label}
+          </dt>
+          <dd
+            className={cx(
+              "text-ui m-0 flex min-w-0 flex-wrap items-center gap-1.5 py-0.5",
+              it.none ? "text-tk-ink-3" : "text-tk-ink",
+            )}
+          >
+            {it.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A quiet chip for a value in a record: grey ground, ink words. Never a colour: colour is for state. */
+export function Chip({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return (
+    <span className="bg-tk-sunk text-tk-ink text-ui rounded-ctl inline-flex items-center gap-1 px-1.5 py-0.5 font-medium">
+      {icon ? <span className="text-tk-ink-3 flex shrink-0">{icon}</span> : null}
+      {children}
+    </span>
   );
 }

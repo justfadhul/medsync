@@ -26,21 +26,19 @@ import {
 } from "lucide-react";
 
 import {
+  Avatar,
   Banner,
   Button,
   ICON,
-  Label,
   RadioGroup,
-  Stat,
-  StatRow,
   SwitchRow,
   Tag,
   useToasts,
 } from "@/components/tether-kit";
-import { DeskFrame, FormDialog, Line, Lines, Panel, Quiet } from "./desk-frame";
+import { DeskFrame, FormDialog, Line, Lines, Panel, Quiet, Stat, StatRow } from "./desk-frame";
 import { CasesPage } from "./pharmacy-cases";
 import { CdPage, HandoverPage } from "./pharmacy-controls";
-import { HOSPITAL, NOW, placeName, ROLE_NAME, ROLE_WORD } from "./pharmacy-data";
+import { HOSPITAL, NOW, placeName, ROLE_NAME, ROLE_WORD, STAFF } from "./pharmacy-data";
 import { PharmContext, usePharm } from "./pharmacy-desk";
 import { DispensePage, waitingRx } from "./pharmacy-dispense";
 import {
@@ -393,23 +391,35 @@ function TodayPage() {
     });
     say(a === "approved" ? "Approved with your sign-in." : "Declined. They are told at once.");
   };
+  /** The page a piece of work opens on gives it its icon, so a row says where it leads before it is read. */
+  const tile = (w: Work) => {
+    const Icon = PAGES[w.to[0]].icon;
+    return (
+      <span className="rounded-ctl bg-tk-sunk text-tk-ink-2 inline-flex size-7 items-center justify-center">
+        <Icon {...ICON} className="size-3.5" />
+      </span>
+    );
+  };
   const row = (w: Work, i: number, own: boolean) => (
     <Line
       key={w.key}
+      lead={tile(w)}
       title={w.title}
       note={w.sub}
       tags={
-        <>
-          <Label>{w.group}</Label>
-          {own && i === 0 ? <Tag state="live">Next up</Tag> : null}
-          {w.late ? <Tag state="doing">Late</Tag> : null}
-          {own ? null : <Tag>{w.roles.map((r) => ROLE_WORD[r]).join(", ")}</Tag>}
-        </>
+        (own && i === 0) || w.late || !own ? (
+          <>
+            {own && i === 0 ? <Tag state="live">Next up</Tag> : null}
+            {w.late ? <Tag state="doing">Late</Tag> : null}
+            {own ? null : <Tag>{w.roles.map((r) => ROLE_WORD[r]).join(", ")}</Tag>}
+          </>
+        ) : undefined
       }
+      meta={w.group}
       action={
         <Button
           size="s"
-          tone={own && i === 0 ? "primary" : "secondary"}
+          tone={own && i === 0 ? "primary" : "ghost"}
           aria-label={`Open: ${w.title}`}
           onClick={() => go(...w.to)}
         >
@@ -426,61 +436,93 @@ function TodayPage() {
         <Stat label="Handed over today" value={s.rx.filter((r) => r.stage === "done").length} />
         <Stat label="Late, across the pharmacy" value={all.filter((w) => w.late).length} />
       </StatRow>
-      {asks.length ? (
-        <Panel
-          title="Asked to witness"
-          count={asks.length}
-          aside="A colleague is waiting. You approve with your own sign-in."
-        >
-          <Lines label="Asked to witness">
-            {asks.map((w) => (
-              <Line
-                key={w.id}
-                title={w.summary}
-                note={`Asked by ${w.from} · read it against what is in front of you`}
-                action={
-                  <>
-                    <Button size="s" onClick={() => answer(w.id, "declined")}>
-                      Decline
-                    </Button>
-                    <Button size="s" tone="primary" onClick={() => answer(w.id, "approved")}>
-                      Approve as {me}
-                    </Button>
-                  </>
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
-      <Panel
-        title="Your work"
-        count={mine.length}
-        aside={`${ROLE_WORD[role]} · ${me}. Late first, then in the order it arrived.`}
-      >
-        {mine.length ? (
-          <Lines label="Your work">{mine.map((w, i) => row(w, i, true))}</Lines>
-        ) : (
-          <Quiet>Nothing is waiting for you. New work appears here as it arrives.</Quiet>
-        )}
-      </Panel>
-      <Panel
-        title={`${rest.length} for other roles on shift`}
-        aside="Shown so nothing is invisible; each belongs to someone else."
-        actions={
-          <Button size="s" tone="ghost" aria-expanded={others} onClick={() => setOthers((x) => !x)}>
-            {others ? "Hide" : "Show"}
-          </Button>
-        }
-      >
-        {others ? (
-          rest.length ? (
-            <Lines label="For other roles">{rest.map((w, i) => row(w, i, false))}</Lines>
-          ) : (
-            <Quiet>Nothing is waiting for the other roles.</Quiet>
-          )
-        ) : null}
-      </Panel>
+      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Panel
+            title="Your work"
+            count={mine.length}
+            aside={`${ROLE_WORD[role]} · late first, then in the order it arrived`}
+          >
+            {mine.length ? (
+              <Lines label="Your work">{mine.map((w, i) => row(w, i, true))}</Lines>
+            ) : (
+              <Quiet>Nothing is waiting for you. New work appears here as it arrives.</Quiet>
+            )}
+          </Panel>
+          <Panel
+            title="For other roles on shift"
+            count={rest.length}
+            aside="Shown so nothing is invisible; each belongs to someone else."
+            actions={
+              <Button
+                size="s"
+                tone="ghost"
+                aria-expanded={others}
+                onClick={() => setOthers((x) => !x)}
+              >
+                {others ? "Hide" : "Show"}
+              </Button>
+            }
+          >
+            {others ? (
+              rest.length ? (
+                <Lines label="For other roles">{rest.map((w, i) => row(w, i, false))}</Lines>
+              ) : (
+                <Quiet>Nothing is waiting for the other roles.</Quiet>
+              )
+            ) : (
+              <Quiet>
+                {rest.length} {rest.length === 1 ? "item" : "items"} for the store keeper and the
+                in-charge.
+              </Quiet>
+            )}
+          </Panel>
+        </div>
+        <aside className="flex min-w-0 flex-col gap-6" aria-label="Asks and who is on shift">
+          <Panel
+            title="Asked to witness"
+            count={asks.length}
+            aside={asks.length ? "Approve with your own sign-in." : undefined}
+          >
+            {asks.length ? (
+              <Lines label="Asked to witness">
+                {asks.map((w) => (
+                  <Line
+                    key={w.id}
+                    lead={<Avatar name={w.from} size="s" />}
+                    title={w.summary}
+                    note={`Asked by ${w.from} · read it against what is in front of you`}
+                    action={
+                      <span className="flex w-full flex-wrap gap-1.5 pt-1">
+                        <Button size="s" tone="primary" onClick={() => answer(w.id, "approved")}>
+                          Approve as {me}
+                        </Button>
+                        <Button size="s" tone="ghost" onClick={() => answer(w.id, "declined")}>
+                          Decline
+                        </Button>
+                      </span>
+                    }
+                  />
+                ))}
+              </Lines>
+            ) : (
+              <Quiet>No one is waiting for you to witness.</Quiet>
+            )}
+          </Panel>
+          <Panel title="On shift" count={STAFF.length}>
+            <Lines label="On shift">
+              {STAFF.map((p) => (
+                <Line
+                  key={p.name}
+                  lead={<Avatar name={p.name} size="s" />}
+                  title={p.name === me ? `${p.name} (you)` : p.name}
+                  note={`${p.role} · ${p.shift}`}
+                />
+              ))}
+            </Lines>
+          </Panel>
+        </aside>
+      </div>
     </>
   );
 }
@@ -643,7 +685,7 @@ export function PharmacySite() {
         onReset={() => {
           setS(seed(role));
           setViews({});
-          toasts.push("The desk is back to its sample start.");
+          toasts.push("The desk is back to its start.");
         }}
         action={
           page === "today" ? (
@@ -656,7 +698,8 @@ export function PharmacySite() {
             </Button>
           ) : undefined
         }
-        notice="Sample data throughout: invented patients, staff, medicines, batches, money and counts. No dose, strength, range or limit is shown, and nothing here is clinical advice."
+        look="attio"
+        notice="Demo desk: the people, patients, wards, batches, money and counts are invented; the medicines are real names with no strength. No dose, strength, range or limit is shown, and nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <FormDialog

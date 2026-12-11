@@ -121,7 +121,8 @@ mkdirSync(join(OUT, "components"), { recursive: true });
 writeFileSync(join(OUT, "components/bundle.js"), bundle);
 
 const kitCss = readFileSync(join(ROOT, "components/tether-kit/kit.css"), "utf8");
-const input = `@import "tailwindcss" source(none);\n${kitCss}\nbody { margin: 0; background: var(--tk-bg); }\n`;
+const monoCss = readFileSync(join(ROOT, "scripts/tether-kit/mono.css"), "utf8");
+const input = `@import "tailwindcss" source(none);\n${kitCss}\n${monoCss}\nbody { margin: 0; background: var(--tk-bg); }\n`;
 const compiler = await compile(input, { base: ROOT, onDependency() {} });
 const scanner = new Scanner({
   sources: [

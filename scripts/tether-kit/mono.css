@@ -1,0 +1,85 @@
+/*
+ * The monochrome look for the desk previews (the "attio" look in desk-frame.tsx): true neutral greys, near-black
+ * ink for primary actions and selection, and every place hue and the info tint folded into grey. The patient's
+ * state colours (ok, caution, critical, emergency, triage) are left alone. Switched on by data-tk-look="mono" on
+ * the root element, so dialogs and popovers outside the desk follow too.
+ */
+:root[data-tk-look="mono"] {
+  --tk-bg: #ffffff;
+  --tk-surface: #ffffff;
+  --tk-sunk: #f7f7f8;
+  --tk-hover: #f2f2f3;
+  --tk-line: #ebebed;
+  --tk-line-strong: #dadadd;
+  --tk-ink: #19191b;
+  --tk-ink-2: #48484f;
+  --tk-ink-3: #6f6f78;
+  --tk-ink-4: #a3a3ab;
+  --tk-act: #19191b;
+  --tk-on-act: #ffffff;
+  --tk-brand: #19191b;
+  --tk-on-brand: #ffffff;
+  --tk-accent: #19191b;
+  --tk-accent-fill: #a3a3ab;
+  --tk-accent-tint: #f2f2f3;
+  --tk-accent-line: #dadadd;
+  --tk-scrim: rgba(25, 25, 27, 0.32);
+  --tk-shadow: 0 1px 2px rgba(25, 25, 27, 0.06), 0 12px 32px -12px rgba(25, 25, 27, 0.24);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tk-look="mono"]:not([data-theme="light"]) {
+    --tk-bg: #101011;
+    --tk-surface: #161618;
+    --tk-sunk: #131315;
+    --tk-hover: #1f1f22;
+    --tk-line: #27272b;
+    --tk-line-strong: #3a3a40;
+    --tk-ink: #ededef;
+    --tk-ink-2: #b3b3ba;
+    --tk-ink-3: #8d8d96;
+    --tk-ink-4: #5d5d66;
+    --tk-act: #ededef;
+    --tk-on-act: #161618;
+    --tk-brand: #ededef;
+    --tk-on-brand: #161618;
+    --tk-accent: #ededef;
+    --tk-accent-fill: #5d5d66;
+    --tk-accent-tint: #1f1f22;
+    --tk-accent-line: #3a3a40;
+  }
+}
+:root[data-tk-look="mono"][data-theme="dark"] {
+  --tk-bg: #101011;
+  --tk-surface: #161618;
+  --tk-sunk: #131315;
+  --tk-hover: #1f1f22;
+  --tk-line: #27272b;
+  --tk-line-strong: #3a3a40;
+  --tk-ink: #ededef;
+  --tk-ink-2: #b3b3ba;
+  --tk-ink-3: #8d8d96;
+  --tk-ink-4: #5d5d66;
+  --tk-act: #ededef;
+  --tk-on-act: #161618;
+  --tk-brand: #ededef;
+  --tk-on-brand: #161618;
+  --tk-accent: #ededef;
+  --tk-accent-fill: #5d5d66;
+  --tk-accent-tint: #1f1f22;
+  --tk-accent-line: #3a3a40;
+}
+/* Place hues and the info tint: grey ground, second ink. */
+:root[data-tk-look="mono"] {
+  --tk-violet-tint: var(--tk-sunk);
+  --tk-violet-text: var(--tk-ink-2);
+  --tk-sky-tint: var(--tk-sunk);
+  --tk-sky-text: var(--tk-ink-2);
+  --tk-plum-tint: var(--tk-sunk);
+  --tk-plum-text: var(--tk-ink-2);
+  --tk-cyan-tint: var(--tk-sunk);
+  --tk-cyan-text: var(--tk-ink-2);
+  --tk-slate-tint: var(--tk-sunk);
+  --tk-slate-text: var(--tk-ink-2);
+  --tk-info-tint: var(--tk-sunk);
+  --tk-info-text: var(--tk-ink-2);
+}

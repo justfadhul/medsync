@@ -4,15 +4,33 @@
  * with a witness when a line is controlled. No dose, strength or directions are shown: sample data has none.
  */
 import type { Decision, Owed, Rx, RxLine } from "./pharmacy-data";
+import type { ReactNode } from "react";
 import { useState } from "react";
+import {
+  ArrowLeftIcon,
+  BuildingIcon,
+  ClockIcon,
+  FileTextIcon,
+  FlagIcon,
+  HashIcon,
+  ListOrderedIcon,
+  PackageIcon,
+  ShieldAlertIcon,
+  UserIcon,
+  WalletIcon,
+} from "lucide-react";
 
 import {
+  Avatar,
   Banner,
   Button,
   Checkbox,
   Code,
+  cx,
   DataTable,
   EmptyState,
+  FOCUS,
+  ICON,
   Label,
   NUM,
   Props,
@@ -21,7 +39,19 @@ import {
   StatusTag,
   Tag,
 } from "@/components/tether-kit";
-import { FormDialog, Inset, Line, Lines, Panel, Quiet, Sub, TextField, Views } from "./desk-frame";
+import {
+  Chip,
+  Details,
+  FormDialog,
+  Inset,
+  Line,
+  Lines,
+  Panel,
+  Quiet,
+  Sub,
+  TextField,
+  Views,
+} from "./desk-frame";
 import { med, medName, NOW, PTS, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { MedName, Patient, ptLine, WitnessStep } from "./pharmacy-parts";
@@ -60,6 +90,13 @@ const shelfWords = (rx: Rx) => {
   return out ? `${out} not on the shelf` : "all on the shelf";
 };
 
+const VIEW_WORD: Record<View, string> = {
+  waiting: "Waiting",
+  ready: "Ready to collect",
+  owed: "Owed",
+  done: "Handed over",
+};
+
 export const waitingRx = (rx: Rx[]) => rx.filter((r) => r.stage !== "ready" && r.stage !== "done");
 
 export function DispensePage() {
@@ -76,6 +113,22 @@ export function DispensePage() {
     .sort((a, b) => Number(b.lane === "first") - Number(a.lane === "first") || b.waited - a.waited);
   const close = () => setAsk(null);
   const rxOf = (id: string) => s.rx.find((r) => r.id === id);
+  const openRx = (id: string) => {
+    setAsk({ kind: "rx", id });
+    window.scrollTo(0, 0);
+  };
+
+  /* A prescription opens as its own record page, the list's place taken until you go back. */
+  if (ask?.kind === "rx" && rxOf(ask.id))
+    return (
+      <RxRecord
+        key={ask.id}
+        rx={rxOf(ask.id)!}
+        back={VIEW_WORD[v]}
+        onClose={close}
+        onHand={() => setAsk({ kind: "hand", id: ask.id })}
+      />
+    );
 
   return (
     <>
@@ -99,7 +152,7 @@ export function DispensePage() {
       {v === "waiting" ? (
         <>
           <Banner title="What MedSync checks here">
-            Sample data has no signed interaction pairs and no signed dose references. No alert does
+            This demo has no signed interaction pairs and no signed dose references. No alert does
             not mean no interaction: check each prescription yourself.
           </Banner>
           <Panel
@@ -122,6 +175,7 @@ export function DispensePage() {
               label="Prescriptions waiting"
               rows={queue}
               rowKey={(r) => r.id}
+              onRow={(r) => openRx(r.id)}
               empty={
                 <EmptyState
                   title="Nothing waits here"
@@ -183,7 +237,10 @@ export function DispensePage() {
                       size="s"
                       tone={r === queue[0] ? "primary" : "secondary"}
                       aria-label={`Review ${r.id}, ${PTS[r.pt]!.name}`}
-                      onClick={() => setAsk({ kind: "rx", id: r.id })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openRx(r.id);
+                      }}
                     >
                       {r.stage === "to_review" ? "Review" : "Open"}
                     </Button>
@@ -211,6 +268,7 @@ export function DispensePage() {
               {ready.map((r) => (
                 <Line
                   key={r.id}
+                  lead={<Avatar name={PTS[r.pt]!.name} size="s" />}
                   title={<Patient id={r.pt} more={r.from} />}
                   note={r.lines
                     .filter((l) => l.decision === "give")
@@ -224,7 +282,7 @@ export function DispensePage() {
                   meta={<Code>{r.id}</Code>}
                   action={
                     <>
-                      <Button size="s" onClick={() => setAsk({ kind: "rx", id: r.id })}>
+                      <Button size="s" tone="ghost" onClick={() => openRx(r.id)}>
                         Open the prescription
                       </Button>
                       <Button
@@ -328,14 +386,6 @@ export function DispensePage() {
         </Panel>
       ) : null}
 
-      {ask?.kind === "rx" && rxOf(ask.id) ? (
-        <RxDialog
-          key={ask.id}
-          rx={rxOf(ask.id)!}
-          onClose={close}
-          onHand={() => setAsk({ kind: "hand", id: ask.id })}
-        />
-      ) : null}
       {ask?.kind === "hand" && rxOf(ask.id) ? (
         <HandOverDialog key={ask.id} rx={rxOf(ask.id)!} onClose={close} />
       ) : null}
@@ -463,8 +513,22 @@ function CloseLineDialog({
   );
 }
 
-/** The prescription: give, owe or hold each line, and answer the checks on lines being given. */
-function RxDialog({ rx, onClose, onHand }: { rx: Rx; onClose: () => void; onHand: () => void }) {
+/**
+ * The prescription as a record page: who it is for and the lines to decide on the left, its details and what has
+ * happened to it on the right. Give, owe or hold each line, and answer the checks on lines being given.
+ */
+function RxRecord({
+  rx,
+  back,
+  onClose,
+  onHand,
+}: {
+  rx: Rx;
+  /** The view it was opened from, named on the way back. */
+  back: string;
+  onClose: () => void;
+  onHand: () => void;
+}) {
   const { mut, say } = usePharm();
   const p = PTS[rx.pt]!;
   const [dec, setDec] = useState<Record<string, Decision | undefined>>(() =>
@@ -478,14 +542,14 @@ function RxDialog({ rx, onClose, onHand }: { rx: Rx; onClose: () => void; onHand
   const undecided = rx.lines.filter((l) => !dec[l.id]).length;
   const outGiven = giving.find((l) => l.shelf === "out");
   const open = giving.filter((l) => l.check && !ans[l.id]).length;
+  const checks = rx.lines.filter((l) => l.check);
   const missing = undecided
-    ? "Give, owe or hold each line"
+    ? `Give, owe or hold each line: ${undecided} still to decide`
     : outGiven
       ? `${medName(outGiven.med)} is not on the shelf here: owe it or hold it`
       : open
-        ? `${open} ${open === 1 ? "check" : "checks"} on lines you are giving ${open === 1 ? "is" : "are"} not answered yet.`
+        ? `${open} ${open === 1 ? "check" : "checks"} on lines you are giving ${open === 1 ? "is" : "are"} not answered yet`
         : undefined;
-
   const save = () => {
     const held = rx.lines.some(
       (l) => dec[l.id] === "hold" || ans[l.id] === "Talk to the prescriber",
@@ -531,122 +595,285 @@ function RxDialog({ rx, onClose, onHand }: { rx: Rx; onClose: () => void; onHand
     onClose();
   };
 
+  const I = (C: typeof ClockIcon) => <C {...ICON} className="size-3.5" />;
+  const none = (words: string) => ({ value: words, none: true });
+  const details: { icon: ReactNode; label: string; value: ReactNode; none?: boolean }[] = [
+    { icon: I(FileTextIcon), label: "Prescription", value: <Code>{rx.id}</Code> },
+    { icon: I(HashIcon), label: "Hospital no.", value: <Code>{p.no}</Code> },
+    { icon: I(UserIcon), label: "Patient", value: p.who },
+    { icon: I(BuildingIcon), label: "From", value: <Chip>{rx.from}</Chip> },
+    {
+      icon: I(ListOrderedIcon),
+      label: "Lane",
+      value: <Chip>{rx.lane === "first" ? "Review first" : "Standard"}</Chip>,
+    },
+    {
+      icon: I(FlagIcon),
+      label: "Why first",
+      ...(rx.why.length
+        ? { value: rx.why.map((w) => <Chip key={w}>{w}</Chip>) }
+        : none("No reason: standard lane")),
+    },
+    { icon: I(ClockIcon), label: "Waiting", value: `${rx.waited} min` },
+    { icon: I(WalletIcon), label: "Payment", value: rx.payment },
+    { icon: I(ShieldAlertIcon), label: "Allergies", ...none("Not recorded") },
+    { icon: I(PackageIcon), label: "Shelf", value: shelfWords(rx) },
+  ];
+  const activity: { at: string; what: string; who?: string }[] = [
+    {
+      at: rx.waited ? `${rx.waited} min ago` : "Just now",
+      what: `Written in ${rx.from}`,
+      who: "Prescriber",
+    },
+    ...(rx.stage === "queried"
+      ? [{ at: "Today", what: "Queried: held for the prescriber" }]
+      : rx.stage === "awaiting_cosign"
+        ? [{ at: "Today", what: "Waiting for a senior to co-sign" }]
+        : []),
+    ...(rx.stage === "ready"
+      ? [{ at: "Today", what: "Every line decided: ready to collect" }]
+      : []),
+    ...(rx.doneAt
+      ? [
+          {
+            at: rx.doneAt,
+            what: rx.witness ? `Handed over, witnessed by ${rx.witness}` : "Handed over",
+            who: rx.by,
+          },
+        ]
+      : []),
+  ];
+  const [tab, setTab] = useState<"lines" | "activity">("lines");
+  const submit = editable
+    ? "Save the decisions"
+    : rx.stage === "ready"
+      ? "Go to the hand-over"
+      : null;
+
   return (
-    <FormDialog
-      open
-      wide
-      onClose={onClose}
-      title={`Prescription ${rx.id}`}
-      description="Give, owe or hold each line. A prescription leaves the queue only with an outcome for every line."
-      submit={
-        editable ? "Save the decisions" : rx.stage === "ready" ? "Go to the hand-over" : undefined
-      }
-      missing={editable ? missing : undefined}
-      onSubmit={editable ? save : onHand}
-      extra={
-        rx.stage === "queried" ? (
-          <Button onClick={() => advance(`${rx.id}: the prescriber answered; back in To review`)}>
-            Demo: the prescriber answers
-          </Button>
-        ) : rx.stage === "awaiting_cosign" ? (
-          <Button onClick={() => advance(`${rx.id}: co-signed; back in To review`)}>
-            Demo: the senior co-signs
-          </Button>
-        ) : undefined
-      }
-    >
-      <Inset>
-        <span className="text-body font-semibold">
-          {p.name}{" "}
-          <span className="text-tk-ink-2 font-normal">
-            · <Code>{p.no}</Code> · {p.who}
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="-mt-2 flex flex-wrap items-center gap-2">
+        <Button
+          size="s"
+          tone="ghost"
+          icon={<ArrowLeftIcon {...ICON} className="size-3.5" />}
+          onClick={onClose}
+        >
+          {back}
+        </Button>
+        <span className="text-cap text-tk-ink-3">/</span>
+        <span className="text-cap text-tk-ink-2">
+          <Code>{rx.id}</Code>
+        </span>
+      </div>
+
+      <header className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-3 border-b pb-5">
+        <Avatar name={p.name} size="l" />
+        <span className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+          <h2 className="text-head text-tk-ink m-0 font-semibold">{p.name}</h2>
+          <span className="text-ui text-tk-ink-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              Prescription <Code>{rx.id}</Code>
+            </span>
+            <span className="text-tk-ink-3">·</span>
+            <span>
+              {rx.lines.length} {rx.lines.length === 1 ? "line" : "lines"}
+            </span>
+            <span className="text-tk-ink-3">·</span>
+            <span>from {rx.from}</span>
           </span>
         </span>
-        <span className="text-cap text-tk-ink-2">
-          From {rx.from} · Payment: {rx.payment} · Allergies: not recorded in sample data
+        <span className="flex flex-wrap items-center gap-2">
+          <Tag state={STAGE_TAG[rx.stage]}>{STAGE_WORD[rx.stage]}</Tag>
+          {rx.lane === "first" ? <Label>Review first</Label> : null}
         </span>
-      </Inset>
+      </header>
+
       {rx.stage === "queried" ? (
-        <Banner title="Queried: held for the prescriber">
+        <Banner
+          title="Queried: held for the prescriber"
+          action={
+            <Button
+              size="s"
+              onClick={() => advance(`${rx.id}: the prescriber answered; back in To review`)}
+            >
+              Demo: the prescriber answers
+            </Button>
+          }
+        >
           The query was sent from the line. The lines open again when the prescriber answers.
         </Banner>
       ) : rx.stage === "awaiting_cosign" ? (
-        <Banner title="Awaiting co-sign">
+        <Banner
+          title="Awaiting co-sign"
+          action={
+            <Button size="s" onClick={() => advance(`${rx.id}: co-signed; back in To review`)}>
+              Demo: the senior co-signs
+            </Button>
+          }
+        >
           The prescriber overrode a stop, so a senior co-signs before this can be supplied.
         </Banner>
       ) : null}
-      <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-2">
-          <Sub aside="Directions and dose are not shown: sample data has none.">Lines</Sub>
-          <ul className="divide-tk-line border-tk-line rounded-card m-0 flex list-none flex-col divide-y border p-0">
-            {rx.lines.map((l) => (
-              <LineRow
-                key={l.id}
-                l={l}
-                value={dec[l.id]}
-                editable={editable}
-                onChange={(v) => setDec((x) => ({ ...x, [l.id]: v }))}
-              />
+
+      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+        <aside
+          aria-label="About this prescription"
+          className="border-tk-line flex min-w-0 flex-col gap-6 @5xl:border-r @5xl:pr-6"
+        >
+          <section className="flex flex-col gap-2">
+            <h3 className="text-ui text-tk-ink m-0 font-semibold">Record details</h3>
+            <Details label="Prescription details" items={details} />
+          </section>
+        </aside>
+        <div className="flex min-w-0 flex-col gap-5">
+          <div
+            role="group"
+            aria-label="Record views"
+            className="border-tk-line -mt-1 flex flex-wrap items-end gap-x-1 border-b"
+          >
+            {(
+              [
+                ["lines", "Lines and checks", rx.lines.length],
+                ["activity", "Activity", activity.length],
+              ] as const
+            ).map(([k, label, n]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={tab === k}
+                onClick={() => setTab(k)}
+                className={cx(
+                  "text-ui ease-tk -mb-px inline-flex min-h-9 items-center gap-1.5 border-b-2 px-2 transition-colors duration-150 motion-reduce:transition-none",
+                  tab === k
+                    ? "border-tk-ink text-tk-ink font-medium"
+                    : "text-tk-ink-2 hover:text-tk-ink border-transparent",
+                  FOCUS,
+                )}
+              >
+                {label}
+                <span className={cx("text-cap text-tk-ink-3 px-1", NUM)}>{n}</span>
+              </button>
             ))}
-          </ul>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Sub>Checks before hand-over</Sub>
-          <p className="text-cap text-tk-ink-3 m-0">
-            What the prescriber was warned about. Answer each one on a line you are giving.
-          </p>
-          {rx.lines.some((l) => l.check) ? (
-            rx.lines
-              .filter((l) => l.check)
-              .map((l) => (
-                <div key={l.id} className="bg-tk-sunk rounded-ctl flex flex-col gap-2 p-2">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <StatusTag tone="caution">
-                      {l.check!.level === "stop" ? "Stop" : "Check"}
-                    </StatusTag>
-                    <span className="text-ui text-tk-ink font-medium">{medName(l.med)}</span>
-                  </span>
-                  <span className="text-cap text-tk-ink-2">{l.check!.title}</span>
-                  <span className="text-cap text-tk-ink-3">
-                    Prescriber saw it and answered: {l.check!.prescriber}
-                  </span>
-                  {editable ? (
-                    <RadioGroup
-                      label={`Answer the check on ${medName(l.med)}`}
-                      value={ans[l.id] ?? null}
-                      onChange={(v) => setAns((x) => ({ ...x, [l.id]: v }))}
-                      options={[
-                        ...CHECK_REASONS.map((r) => ({
-                          value: `Checked: ${r}`,
-                          label: `Checked, give it: ${r}`,
-                          disabledReason:
-                            l.check!.level === "stop"
-                              ? "A stop is given only when the prescriber confirms."
-                              : undefined,
-                        })),
-                        { value: "Prescriber confirmed", label: "Prescriber confirmed" },
-                        {
-                          value: "Talk to the prescriber",
-                          label: "Talk to the prescriber",
-                          note: "The line is held until they answer.",
-                        },
-                      ]}
+          </div>
+          {tab === "lines" ? (
+            <>
+              <Panel
+                title="Lines"
+                count={rx.lines.length}
+                aside="Give, owe or hold each one. Directions and dose are not shown in this demo."
+              >
+                <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                  {rx.lines.map((l) => (
+                    <LineRow
+                      key={l.id}
+                      l={l}
+                      value={dec[l.id]}
+                      editable={editable}
+                      onChange={(v) => setDec((x) => ({ ...x, [l.id]: v }))}
                     />
-                  ) : (
-                    <span className="text-cap text-tk-ink-2">
-                      {ans[l.id] ?? "Not answered yet"}
-                    </span>
-                  )}
-                </div>
-              ))
+                  ))}
+                </ul>
+              </Panel>
+
+              <Panel
+                title="Checks before hand-over"
+                count={checks.length}
+                aside="What the prescriber was warned about. Answer each one on a line you are giving."
+              >
+                {checks.length ? (
+                  <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                    {checks.map((l) => (
+                      <li key={l.id} className="flex flex-col gap-2 px-3 py-3">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <StatusTag tone="caution">
+                            {l.check!.level === "stop" ? "Stop" : "Check"}
+                          </StatusTag>
+                          <span className="text-ui text-tk-ink font-medium">{medName(l.med)}</span>
+                          <span className="text-cap text-tk-ink-2">{l.check!.title}</span>
+                        </span>
+                        <span className="text-cap text-tk-ink-3">
+                          Prescriber saw it and answered: {l.check!.prescriber}
+                        </span>
+                        {editable ? (
+                          <RadioGroup
+                            label={`Answer the check on ${medName(l.med)}`}
+                            value={ans[l.id] ?? null}
+                            onChange={(v) => setAns((x) => ({ ...x, [l.id]: v }))}
+                            options={[
+                              ...CHECK_REASONS.map((r) => ({
+                                value: `Checked: ${r}`,
+                                label: `Checked, give it: ${r}`,
+                                disabledReason:
+                                  l.check!.level === "stop"
+                                    ? "A stop is given only when the prescriber confirms."
+                                    : undefined,
+                              })),
+                              { value: "Prescriber confirmed", label: "Prescriber confirmed" },
+                              {
+                                value: "Talk to the prescriber",
+                                label: "Talk to the prescriber",
+                                note: "The line is held until they answer.",
+                              },
+                            ]}
+                          />
+                        ) : (
+                          <span className="text-ui text-tk-ink-2">
+                            {ans[l.id] ?? "Not answered yet"}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Quiet>No checks were raised when this was prescribed.</Quiet>
+                )}
+              </Panel>
+            </>
           ) : (
-            <p className="text-cap text-tk-ink-3 m-0">
-              No checks were raised when this was prescribed.
-            </p>
+            <section className="flex flex-col gap-2 px-1">
+              <h3 className="sr-only">Activity</h3>
+              <ol className="m-0 flex list-none flex-col p-0">
+                {activity.map((a, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span className="flex flex-col items-center">
+                      <span className="bg-tk-ink-3 mt-1.5 size-1.5 shrink-0 rounded-full" />
+                      {i < activity.length - 1 ? (
+                        <span className="bg-tk-line my-1 w-px flex-1" />
+                      ) : null}
+                    </span>
+                    <span className="flex min-w-0 flex-col pb-3">
+                      <span className="text-ui text-tk-ink">{a.what}</span>
+                      <span className="text-cap text-tk-ink-3">
+                        {a.who ? `${a.who} · ` : ""}
+                        {a.at}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
+          {submit ? (
+            <div className="border-tk-line bg-tk-surface sticky bottom-0 z-10 -mx-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t px-3 py-3">
+              <span className="text-cap text-tk-ink-2 mr-auto min-w-0 basis-60">
+                {editable
+                  ? (missing ?? "Every line has an outcome. Saving sends it on.")
+                  : "Every line is decided. The patient collects at the window."}
+              </span>
+              <Button onClick={onClose}>Back to {back}</Button>
+              <Button
+                tone="primary"
+                disabledReason={editable ? missing : undefined}
+                onClick={editable ? save : onHand}
+              >
+                {submit}
+              </Button>
+            </div>
+          ) : null}
         </div>
       </div>
-    </FormDialog>
+    </div>
   );
 }
 
@@ -662,7 +889,7 @@ function LineRow({
   onChange: (v: Decision) => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
+    <li className="hover:bg-tk-hover ease-tk flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 transition-colors duration-100 motion-reduce:transition-none">
       <span className="flex min-w-0 flex-1 basis-48 flex-col">
         <MedName id={l.med} />
         <span className="text-cap text-tk-ink-3">

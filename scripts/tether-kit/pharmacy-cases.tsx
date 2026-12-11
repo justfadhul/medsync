@@ -11,8 +11,6 @@ import {
   EmptyState,
   Label,
   RadioGroup,
-  Stat,
-  StatRow,
   StatusTabs,
   Stepper,
   Tag,
@@ -26,6 +24,8 @@ import {
   Panel,
   PickField,
   Quiet,
+  Stat,
+  StatRow,
   Sub,
   TextField,
 } from "./desk-frame";
@@ -72,11 +72,7 @@ export function CasesPage({ report, onReported }: { report: boolean; onReported:
         <Stat label="Open cases" value={n("open")} />
         <Stat label="Not assigned to anyone" value={n("new")} />
         <Stat label="Past their deadline" value={n("overdue")} />
-        <Stat
-          label="Closed"
-          value={n("closed")}
-          note="Average time to close: no data in the sample"
-        />
+        <Stat label="Closed" value={n("closed")} note="Average time to close: no data yet" />
       </StatRow>
       <Panel
         title="Cases"
@@ -187,7 +183,7 @@ export function CasesPage({ report, onReported }: { report: boolean; onReported:
           value={what}
           onChange={setWhat}
           rows={2}
-          placeholder="Sample medicine B: 3 short"
+          placeholder="Omeprazole: 3 short"
         />
       </FormDialog>
     </>

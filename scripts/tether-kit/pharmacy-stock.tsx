@@ -16,8 +16,6 @@ import {
   NumberInput,
   ProgressBar,
   Select,
-  Stat,
-  StatRow,
   StatusTabs,
   Tag,
 } from "@/components/tether-kit";
@@ -29,6 +27,8 @@ import {
   Panel,
   PickField,
   Quiet,
+  Stat,
+  StatRow,
   Sub,
   TextField,
   Views,
@@ -584,7 +584,7 @@ export function StorePage() {
           />
           <Quiet>
             Fit to budget never cuts Vital lines. The cycle, the buffer and the budget are signed
-            settings; quantities here are samples.
+            settings; quantities here are examples.
           </Quiet>
         </Panel>
       ) : null}

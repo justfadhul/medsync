@@ -19,8 +19,6 @@ import {
   ProgressBar,
   RadioGroup,
   Segments,
-  Stat,
-  StatRow,
   Tag,
 } from "@/components/tether-kit";
 import {
@@ -31,6 +29,8 @@ import {
   Panel,
   PickField,
   Quiet,
+  Stat,
+  StatRow,
   Sub,
   TextField,
   Views,
@@ -155,7 +155,7 @@ export function RecordsPage() {
       {v === "losses" ? (
         <>
           <StatRow>
-            <Stat label="Lost this month" value={ugx(total)} note="Sample money" />
+            <Stat label="Lost this month" value={ugx(total)} note="This month" />
             <Stat label="Lines" value={s.losses.length} />
             <Stat
               label="At risk of expiring unused"
@@ -163,7 +163,7 @@ export function RecordsPage() {
             />
             <Stat label="Batches to act on" value={s.risks.filter((r) => !r.act).length} />
           </StatRow>
-          <Panel title="By cause" aside="December, sample money" pad>
+          <Panel title="By cause" aside="December" pad>
             <BarChart
               label="Losses by cause"
               unit="UGX"
@@ -488,7 +488,7 @@ function ReportDialog({ r, onClose }: { r: Report; onClose: () => void }) {
         <p className="text-cap text-tk-ink-2 m-0">Nothing is holding this report back.</p>
       )}
       <p className="text-cap text-tk-ink-3 m-0">
-        The figures come from the ledger and are not typed here. The sample has no figures to show.
+        The figures come from the ledger and are not typed here. There are no figures to show yet.
       </p>
       <span>
         <Button
@@ -885,7 +885,7 @@ export function SetupPage() {
           close();
         }}
       >
-        <TextField label="Name" value={name} onChange={setName} placeholder="Sample Ward C" />
+        <TextField label="Name" value={name} onChange={setName} placeholder="Ward 2A Paediatrics" />
         <RadioGroup
           label="Kind"
           value={kind}
@@ -919,7 +919,7 @@ export function SetupPage() {
           close();
         }}
       >
-        <TextField label="Name" value={name} onChange={setName} placeholder="Sample medicine H" />
+        <TextField label="Name" value={name} onChange={setName} placeholder="Ceftriaxone" />
         <RadioGroup
           label="Form"
           value={kind}
