@@ -12,9 +12,21 @@ import type { Line, RxEnv } from "./rx";
 import type { OrderPriority } from "@/lib/emr/orders";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIcon,
+  CalendarClockIcon,
+  FileTextIcon,
+  FlaskConicalIcon,
+  HistoryIcon,
+  MessageSquareTextIcon,
+  PillIcon,
+  ShieldAlertIcon,
+  StethoscopeIcon,
+} from "lucide-react";
 
 import {
   AllergyList,
+  Avatar,
   Banner,
   Button,
   Card,
@@ -22,9 +34,8 @@ import {
   ChipGroup,
   cx,
   Dialog,
+  ICON,
   Input,
-  Label,
-  MedicineList,
   NUM,
   ProblemList,
   ResultPanel,
@@ -418,8 +429,8 @@ const Quiet = ({ children }: { children: ReactNode }) => (
 );
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <Label>{label}</Label>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-cap text-tk-ink-3 font-medium">{label}</span>
       {children}
     </div>
   );
@@ -433,81 +444,109 @@ function Level({ p }: { p: Pt }) {
 }
 function Who({ p }: { p: Pt }) {
   return (
-    <span className="flex min-w-0 flex-col">
-      <span className="text-body text-tk-ink font-semibold">{p.name}</span>
-      <span className="text-cap text-tk-ink-2">
-        {p.who}
-        {" · "}
-        {p.code ? <span className="font-tk-mono">{p.code}</span> : "No code on this visit"}
+    <span className="flex min-w-0 items-center gap-3">
+      <Avatar name={p.name} size="l" hue="violet" />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-title text-tk-ink font-semibold">{p.name}</span>
+        <span className="text-ui text-tk-ink-2">
+          {p.who}
+          {" · "}
+          {p.code ? <span className="font-tk-mono">{p.code}</span> : "No code on this visit"}
+        </span>
       </span>
     </span>
   );
 }
-function AllergyLine({ p }: { p: Pt }) {
-  if (p.allergies.state === "not_recorded")
-    return <StatusTag tone="caution">Allergies not recorded. Ask them.</StatusTag>;
-  return <AllergyList allergies={p.allergies} />;
-}
 
 /* ─── The person with you, the person being called, and nobody ──────────────────────────────────────── */
 
+/** A quiet chip for a recorded value: the record's facts read as a property list, label left, value right. */
+const CHIP = "bg-tk-sunk text-tk-ink text-ui rounded-ctl px-1.5 py-0.5 font-medium";
+const Chip = ({ children }: { children: ReactNode }) => <span className={CHIP}>{children}</span>;
+/** A fact with nothing recorded says so in words, in quiet ink. */
+const None = ({ children }: { children: ReactNode }) => (
+  <span className="text-ui text-tk-ink-3 py-0.5">{children}</span>
+);
+function Prop({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-7 grid-cols-1 items-start gap-x-3 gap-y-0.5 @md:grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)]">
+      <dt className="text-ui text-tk-ink-2 flex items-center gap-2 py-0.5">
+        <span className="text-tk-ink-3 flex shrink-0">{icon}</span>
+        {label}
+      </dt>
+      <dd className="m-0 flex min-w-0 flex-wrap items-center gap-1.5">{children}</dd>
+    </div>
+  );
+}
+const PI = { ...ICON, className: "size-3.5" };
+
 function Brief({ p }: { p: Pt }) {
   return (
-    <div className="grid gap-4 px-4 py-3 @2xl:grid-cols-2">
-      <Fact label="Why they came">
-        <span className="text-body text-tk-ink">{p.reason}</span>
-      </Fact>
-      <Fact label="Allergies">
-        <AllergyLine p={p} />
-      </Fact>
-      <Fact label="At triage">
+    <dl className="@container m-0 flex flex-col gap-1 px-4 py-3">
+      <Prop icon={<MessageSquareTextIcon {...PI} />} label="Why they came">
+        <Chip>{p.reason}</Chip>
+      </Prop>
+      <Prop icon={<ShieldAlertIcon {...PI} />} label="Allergies">
+        {p.allergies.state === "not_recorded" ? (
+          <StatusTag tone="caution">Not recorded. Ask them.</StatusTag>
+        ) : p.allergies.state === "listed" ? (
+          <AllergyList allergies={p.allergies} />
+        ) : (
+          <Chip>No known allergies</Chip>
+        )}
+      </Prop>
+      <Prop icon={<ActivityIcon {...PI} />} label="At triage">
         {p.vitals ? (
-          <VitalRows
-            vitals={p.vitals}
-            pointsLabel={(n) => `${n} NEWS2 ${n === 1 ? "point" : "points"}`}
+          <div className="min-w-0 flex-1">
+            <VitalRows
+              vitals={p.vitals}
+              pointsLabel={(n) => `${n} NEWS2 ${n === 1 ? "point" : "points"}`}
+            />
+          </div>
+        ) : (
+          <None>No vital signs: came straight from the desk. Take them in the room.</None>
+        )}
+      </Prop>
+      <Prop icon={<HistoryIcon {...PI} />} label="History">
+        {p.problems.length ? (
+          <ProblemList
+            problems={p.problems}
+            words={{ active: "Active", resolved: "Resolved" }}
+            empty="Nothing recorded"
           />
         ) : (
-          <span className="text-ui text-tk-ink-2">
-            Came straight to the clinic from the desk, so no vital signs yet. Take them in the room
-            if you need them.
-          </span>
+          <None>Nothing recorded</None>
         )}
-      </Fact>
-      <Fact label="History">
-        <ProblemList
-          problems={p.problems}
-          words={{ active: "Active", resolved: "Resolved" }}
-          empty="Nothing recorded"
-        />
-      </Fact>
-      <Fact label="Medicines">
-        <MedicineList
-          groups={[{ key: "current", title: "Current", items: p.meds }]}
-          empty="None recorded"
-        />
-      </Fact>
-      <Fact label="Before today">
-        <span className="text-ui text-tk-ink-2">No earlier visits at this hospital on Tether.</span>
-      </Fact>
-    </div>
+      </Prop>
+      <Prop icon={<PillIcon {...PI} />} label="Medicines">
+        {p.meds.length ? (
+          p.meds.map((m) => <Chip key={m.key}>{m.name}</Chip>)
+        ) : (
+          <None>None recorded</None>
+        )}
+      </Prop>
+      <Prop icon={<CalendarClockIcon {...PI} />} label="Before today">
+        <None>No earlier visits at this hospital on Tether</None>
+      </Prop>
+    </dl>
   );
 }
 
 function WithYou({ c, p, onClerk }: { c: Clinic; p: Pt; onClerk: () => void }) {
   const back = c.s.back.includes(p.id);
   return (
-    <Block
-      title="With you"
-      aside={
+    <Card flush>
+      <h2 className="sr-only">With you</h2>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <span className="min-w-0 flex-1">
+          <Who p={p} />
+        </span>
         <span className="flex flex-wrap items-center gap-2">
           <Level p={p} />
           <Tag state="live">With you</Tag>
         </span>
-      }
-    >
-      <div className="flex flex-wrap items-center gap-3 px-4 pt-3">
-        <Who p={p} />
       </div>
+      <div className="border-tk-line border-t" />
       {back && p.results ? (
         <div className="px-4 pt-3">
           <Banner
@@ -525,9 +564,16 @@ function WithYou({ c, p, onClerk }: { c: Clinic; p: Pt; onClerk: () => void }) {
       ) : null}
       <Brief p={p} />
       <ThisVisit c={c} p={p} />
-      <div className="border-tk-line flex flex-wrap justify-end gap-2 border-t px-4 py-2.5">
-        <Button onClick={() => c.ask({ kind: "order", id: p.id })}>Order tests</Button>
-        <Button onClick={() => c.ask({ kind: "rx", id: p.id })}>Prescribe</Button>
+      <div className="border-tk-line bg-tk-sunk flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
+        <Button
+          icon={<FlaskConicalIcon {...PI} />}
+          onClick={() => c.ask({ kind: "order", id: p.id })}
+        >
+          Order tests
+        </Button>
+        <Button icon={<PillIcon {...PI} />} onClick={() => c.ask({ kind: "rx", id: p.id })}>
+          Prescribe
+        </Button>
         <Button
           disabledReason={p.orders.some((o) => o.stage < 3) ? undefined : "Order a test first."}
           onClick={() => {
@@ -540,8 +586,14 @@ function WithYou({ c, p, onClerk }: { c: Clinic; p: Pt; onClerk: () => void }) {
         >
           Send for tests
         </Button>
-        <Button onClick={() => c.ask({ kind: "record", id: p.id })}>Open their record</Button>
-        <Button tone={c.s.clerkSigned[p.id] ? "secondary" : "primary"} onClick={onClerk}>
+        <Button icon={<FileTextIcon {...PI} />} onClick={() => c.ask({ kind: "record", id: p.id })}>
+          Record
+        </Button>
+        <Button
+          icon={<StethoscopeIcon {...PI} />}
+          tone={c.s.clerkSigned[p.id] ? "secondary" : "primary"}
+          onClick={onClerk}
+        >
           {c.s.clerkSigned[p.id] ? "Open the clerking" : "Clerk"}
         </Button>
         <Button
@@ -551,7 +603,7 @@ function WithYou({ c, p, onClerk }: { c: Clinic; p: Pt; onClerk: () => void }) {
           Finish visit
         </Button>
       </div>
-    </Block>
+    </Card>
   );
 }
 
@@ -694,6 +746,7 @@ function TheLine({ c }: { c: Clinic }) {
             <ul className="divide-tk-line m-0 list-none divide-y p-0">
               {g.rows.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
+                  <Avatar name={p.name} size="s" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-ui text-tk-ink font-medium">{p.name}</span>
                     <span className={cx("text-cap text-tk-ink-2", NUM)}>
