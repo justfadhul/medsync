@@ -5,41 +5,45 @@
  * patients the clerking and monitoring fixtures, NEWS2 the product's engine; results, tasks and orders are samples.
  */
 import type { Pt } from "./doctor";
-import type { WorkState } from "@/components/tether-kit";
+import type { Hue, WorkState } from "@/components/tether-kit";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeftIcon,
-  ClockIcon,
-  FlaskConicalIcon,
-  HouseIcon,
-  ListChecksIcon,
-  SearchIcon,
-  UsersIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ClockIcon, HouseIcon, ListChecksIcon, UsersIcon } from "lucide-react";
 
 import {
   AllergyList,
+  AppShell,
+  Avatar,
+  Breadcrumb,
   Button,
   Checkbox,
+  CommandPalette,
   cx,
   Dialog,
   EASE,
   FlagList,
   FOCUS,
   ICON,
+  Label,
   MedicineList,
+  Notice,
   NUM,
+  PageHeader,
+  PLACE,
+  Popover,
   ProblemList,
   ResultPanel,
   ScoreChip,
   Segments,
+  SideNav,
   Sparkline,
   StatusTag,
   Tabs,
   Tag,
   Textarea,
+  ToastRegion,
   TriageTag,
+  useToasts,
   VitalRows,
 } from "@/components/tether-kit";
 import { seed } from "./doctor";
@@ -488,12 +492,12 @@ function WardPanel({
 
 /* ─── One patient ───────────────────────────────────────────────────────────────────────────────────── */
 
-function IdentityBand({ p, back }: { p: Pt; back: () => void }) {
+function IdentityBand({ p, back, backLabel }: { p: Pt; back: () => void; backLabel: string }) {
   return (
-    <div className="bg-tk-surface border-tk-line sticky top-0 z-10 border-b">
-      <div className="mx-auto flex max-w-[80rem] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
+    <div className="bg-tk-surface border-tk-line rounded-card border">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
         <Button tone="ghost" icon={<ArrowLeftIcon {...ICON} className="size-4" />} onClick={back}>
-          Today
+          {backLabel}
         </Button>
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-head text-tk-ink leading-tight font-semibold">{shown(p.name)}</span>
@@ -565,6 +569,7 @@ function PatientView({
   setReviewed,
   update,
   back,
+  backLabel,
 }: {
   p: Pt;
   tab: PtTab;
@@ -575,13 +580,14 @@ function PatientView({
   setReviewed: () => void;
   update: (patch: Partial<Pt>) => void;
   back: () => void;
+  backLabel: string;
 }) {
   const [signing, setSigning] = useState(false);
   const flagged = p.results?.rows.filter((r) => r.flag).length ?? 0;
   return (
     <>
-      <IdentityBand p={p} back={back} />
-      <div className="mx-auto flex max-w-[80rem] flex-col gap-5 px-4 py-5 sm:px-6">
+      <IdentityBand p={p} back={back} backLabel={backLabel} />
+      <div className="flex flex-col gap-4">
         {p.critical && !ackd ? <CriticalBar p={p} onAck={onAck} /> : null}
         <div className="flex flex-wrap items-end gap-3">
           <p className="text-ui text-tk-ink-2 m-0 min-w-0 flex-1">{p.reason}</p>
@@ -783,6 +789,26 @@ function PatientView({
 
 /* ─── The page ──────────────────────────────────────────────────────────────────────────────────────── */
 
+type DeskPage = "today" | "ward" | "needs";
+const DESK_TITLE: Record<DeskPage, string> = {
+  today: "Clinic today",
+  ward: "Ward patients",
+  needs: "Results and tasks",
+};
+const DESK_CONTEXT: Record<DeskPage, string> = {
+  today: "Medical outpatients, Room 2 · who is waiting and who is with you",
+  ward: "Your patients on the ward · seen between clinic patients",
+  needs: "Results to review, tests on their way and your tasks",
+};
+/** The clinic and the ward violet; the inbox sky, as on the ward desk. */
+const DESK_HUE: Record<DeskPage, Hue> = { today: "violet", ward: "violet", needs: "sky" };
+function deskIcon(page: DeskPage, size: "s" | "m" = "s") {
+  const c = size === "s" ? "size-3.5" : "size-5";
+  if (page === "today") return <UsersIcon {...ICON} className={c} />;
+  if (page === "ward") return <HouseIcon {...ICON} className={c} />;
+  return <ListChecksIcon {...ICON} className={c} />;
+}
+
 export function Doctor2Site() {
   const [pts, setPts] = useState<Pt[]>(() => seed());
   const [view, setView] = useState<View>({ page: "today" });
@@ -791,7 +817,20 @@ export function Doctor2Site() {
   const [ackd, setAckd] = useState<Set<string>>(new Set());
   const [acking, setAcking] = useState<string | null>(null);
   const [reviewed, setReviewed] = useState<Record<string, string>>({});
-  const [said, setSaid] = useState("");
+  const [page, setPage] = useState<DeskPage>("today");
+  const [palette, setPalette] = useState(false);
+  const [rail, setRail] = useState(false);
+  const toasts = useToasts();
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette(true);
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
   const [tasks, setTasks] = useState<Task[]>(() => [
     {
       id: "1",
@@ -826,17 +865,17 @@ export function Doctor2Site() {
     if (!p) return;
     if (p.step === "line") {
       update(id, { step: "called" });
-      setSaid(`${shown(p.name)} called.`);
+      toasts.push(`${shown(p.name)} called.`);
     } else if (p.step === "called") {
       setPts((x) =>
         x.map((q) =>
           q.id === id ? { ...q, step: "with" } : q.step === "with" ? { ...q, step: "done" } : q,
         ),
       );
-      setSaid(`${shown(p.name)} is with you.`);
+      toasts.push(`${shown(p.name)} is with you.`);
     } else if (p.step === "tests") {
       update(id, { step: "with" });
-      setSaid(`${shown(p.name)} is back with you.`);
+      toasts.push(`${shown(p.name)} is back with you.`);
     }
   };
   const callNext = pts
@@ -856,199 +895,241 @@ export function Doctor2Site() {
     [],
   );
 
-  const nav: { key: string; label: string; icon: ReactNode; count?: number; go: () => void }[] = [
-    {
-      key: "today",
-      label: "Today",
-      icon: <HouseIcon {...ICON} className="size-4" />,
-      go: () => setView({ page: "today" }),
-    },
-    {
-      key: "patients",
-      label: "Patients",
-      icon: <UsersIcon {...ICON} className="size-4" />,
-      count: pts.length,
-      go: () => {
-        setFilter("all");
-        setView({ page: "today" });
-      },
-    },
-    {
-      key: "results",
-      label: "Results",
-      icon: <FlaskConicalIcon {...ICON} className="size-4" />,
-      count: toReview,
-      go: () => setView({ page: "today" }),
-    },
-    {
-      key: "tasks",
-      label: "Tasks",
-      icon: <ListChecksIcon {...ICON} className="size-4" />,
-      count: openTasks.length,
-      go: () => setView({ page: "today" }),
-    },
-  ];
+  const go = (p: DeskPage) => {
+    setPage(p);
+    setView({ page: "today" });
+    window.scrollTo({ top: 0 });
+  };
+  const wardPts = pts.filter((p) => p.step === "ward");
+  const count = (n: number) => (n > 0 ? n : undefined);
+  const item = (id: DeskPage, n?: number) => ({
+    id,
+    label: DESK_TITLE[id],
+    icon: deskIcon(id),
+    count: n,
+  });
+  const here: Hue = DESK_HUE[page];
 
   return (
-    <div className="bg-tk-sunk font-tk text-tk-ink min-h-screen lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-      {/* The rail: where you are, and who you are. */}
-      <aside className="bg-tk-surface border-tk-line flex flex-col gap-4 border-b px-3 py-3 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0 lg:py-4">
-        <div className="flex items-center gap-2 px-2">
-          <span className="text-body text-tk-ink font-semibold">Sample hospital</span>
-          <Tag>Sample</Tag>
-        </div>
-        <label className="rounded-ctl border-tk-line-strong bg-tk-surface text-ui text-tk-ink-3 hidden h-8 items-center gap-2 border px-2.5 lg:flex">
-          <SearchIcon {...ICON} className="size-4 shrink-0" />
-          <span className="sr-only">Find a patient</span>
-          <input
-            placeholder="Find a patient"
-            className="text-ui text-tk-ink placeholder:text-tk-ink-3 min-w-0 flex-1 bg-transparent outline-none"
-          />
-        </label>
-        <nav aria-label="Main" className="flex gap-1 overflow-x-auto lg:flex-col">
-          {nav.map((n) => {
-            const on = n.key === "today" && view.page === "today";
-            return (
-              <button
-                key={n.key}
-                type="button"
-                aria-current={on ? "page" : undefined}
-                onClick={n.go}
-                className={cx(
-                  "rounded-ctl text-ui flex h-9 shrink-0 items-center gap-2.5 px-2.5 text-left",
-                  on
-                    ? "bg-tk-accent-tint text-tk-ink font-semibold"
-                    : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
-                  EASE,
-                  FOCUS,
-                )}
-              >
-                {n.icon}
-                <span className="flex-1">{n.label}</span>
-                {n.count ? (
-                  <span className={cx("text-cap text-tk-ink-3", NUM)}>{n.count}</span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="mt-auto hidden flex-col gap-3 px-2 lg:flex">
-          <div className="flex flex-col">
-            <span className="text-ui text-tk-ink font-semibold">{ME}</span>
-            <span className="text-cap text-tk-ink-2">Medical officer · Room 2 · On shift</span>
-          </div>
-          <Segments
-            label="Theme"
-            value={theme}
-            onChange={setTheme}
-            options={[
-              { value: "auto", label: "Auto" },
-              { value: "light", label: "Light" },
-              { value: "dark", label: "Dark" },
+    <div className="bg-tk-bg font-tk text-ui text-tk-ink flex min-h-dvh flex-col antialiased [&>div:first-child]:flex-1">
+      <AppShell
+        fill
+        collapsed={rail}
+        nav={
+          <SideNav
+            label="Doctor desk"
+            mark="R2"
+            title="Medical outpatients"
+            sub="Room 2 · sample hospital"
+            collapsed={rail}
+            onCollapse={setRail}
+            search={{ label: "Find a patient", kbd: "Ctrl K", onOpen: () => setPalette(true) }}
+            footer={{
+              name: ME,
+              role: "Medical officer · Room 2",
+              avatar: <Avatar name={ME} size="s" hue="violet" />,
+              status: <Tag state="live">On shift</Tag>,
+            }}
+            current={page}
+            onGo={(id) => go(id as DeskPage)}
+            groups={[
+              {
+                hue: DESK_HUE.today,
+                items: [item("today", count(waiting.length)), item("ward", count(wardPts.length))],
+              },
+              {
+                title: "Inbox",
+                hue: DESK_HUE.needs,
+                items: [item("needs", count(toReview + openTasks.length))],
+              },
             ]}
           />
-        </div>
-      </aside>
-
-      <main className="min-w-0">
-        {current && view.page === "patient" ? (
-          <PatientView
-            key={current.id}
-            p={current}
-            tab={view.tab}
-            setTab={(tab) => setView({ ...view, tab })}
-            ackd={ackd.has(current.id)}
-            onAck={() => setAcking(current.id)}
-            reviewed={reviewed[current.id] ?? null}
-            setReviewed={() => setReviewed((r) => ({ ...r, [current.id]: hhmm() }))}
-            update={(patch) => update(current.id, patch)}
-            back={() => setView({ page: "today" })}
-          />
-        ) : (
-          <div className="mx-auto flex max-w-[80rem] flex-col gap-5 px-4 py-6 sm:px-6">
-            <header className="flex flex-wrap items-end gap-x-4 gap-y-3">
-              <div className="min-w-0 flex-1">
-                <h1 className="text-head text-tk-ink m-0 font-semibold">Today</h1>
-                <p className="text-ui text-tk-ink-2 m-0">{today} · Medical outpatients, Room 2</p>
-              </div>
-              <Button
-                tone="primary"
-                size="l"
-                disabledReason={callNext ? undefined : "Nobody is waiting."}
-                onClick={() => callNext && advance(callNext.id)}
+        }
+        top={
+          <>
+            <Breadcrumb
+              items={[
+                "Medical outpatients",
+                current && view.page === "patient" ? shown(current.name) : DESK_TITLE[page],
+              ]}
+            />
+            <span className={cx("text-cap text-tk-ink-3", NUM)}>{today}</span>
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              <Popover
+                label="Demo controls"
+                align="end"
+                trigger={(t) => (
+                  <Button {...t} size="s">
+                    Demo
+                  </Button>
+                )}
               >
-                {callNext ? `Call next: ${shown(callNext.name)}` : "Call next"}
-              </Button>
-            </header>
+                {(shut) => (
+                  <div className="flex w-64 flex-col gap-3 p-2">
+                    <div className="flex flex-col gap-1">
+                      <Label>Theme</Label>
+                      <Segments
+                        label="Theme"
+                        value={theme}
+                        onChange={setTheme}
+                        options={[
+                          { value: "auto", label: "Auto" },
+                          { value: "light", label: "Light" },
+                          { value: "dark", label: "Dark" },
+                        ]}
+                      />
+                    </div>
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      onClick={() => {
+                        setPts(seed());
+                        setAckd(new Set());
+                        setReviewed({});
+                        go("today");
+                        toasts.push("Desk reset");
+                        shut();
+                      }}
+                    >
+                      Reset the desk
+                    </Button>
+                  </div>
+                )}
+              </Popover>
+            </span>
+          </>
+        }
+      >
+        <div className={cx("@container flex flex-col gap-3", PLACE[here])}>
+          {current && view.page === "patient" ? (
+            <PatientView
+              key={current.id}
+              p={current}
+              tab={view.tab}
+              setTab={(tab) => setView({ ...view, tab })}
+              ackd={ackd.has(current.id)}
+              onAck={() => setAcking(current.id)}
+              reviewed={reviewed[current.id] ?? null}
+              setReviewed={() => setReviewed((r) => ({ ...r, [current.id]: hhmm() }))}
+              update={(patch) => update(current.id, patch)}
+              back={() => setView({ page: "today" })}
+              backLabel={DESK_TITLE[page]}
+            />
+          ) : (
+            <>
+              <PageHeader
+                icon={deskIcon(page, "m")}
+                title={DESK_TITLE[page]}
+                context={DESK_CONTEXT[page]}
+              >
+                {page === "today" ? (
+                  <Button
+                    tone="primary"
+                    disabledReason={callNext ? undefined : "Nobody is waiting."}
+                    onClick={() => callNext && advance(callNext.id)}
+                  >
+                    {callNext ? `Call next: ${shown(callNext.name)}` : "Call next"}
+                  </Button>
+                ) : null}
+              </PageHeader>
 
-            {crit ? (
-              <CriticalBar
-                p={crit}
-                onOpen={() => open(crit.id, "results")}
-                onAck={() => setAcking(crit.id)}
-              />
-            ) : null}
-
-            <div className="bg-tk-surface border-tk-line rounded-card grid grid-cols-2 gap-1 border p-1 sm:grid-cols-4">
-              <Figure
-                label="Waiting"
-                value={waiting.length}
-                note={waiting.length ? `Longest ${longest} min` : undefined}
-                onClick={() => setFilter("waiting")}
-              />
-              <Figure
-                label="With you"
-                value={pts.filter((p) => p.step === "with").length}
-                note={(() => {
-                  const n = pts.filter((p) => p.step === "tests").length;
-                  return n ? `${n} at tests` : undefined;
-                })()}
-                onClick={() => setFilter("with")}
-              />
-              <Figure label="Results to review" value={toReview} />
-              <Figure
-                label="Tasks"
-                value={openTasks.length}
-                note={
-                  openTasks.some((t) => t.overdue)
-                    ? `${openTasks.filter((t) => t.overdue).length} overdue`
-                    : undefined
-                }
-              />
-            </div>
-
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-              <div className="flex min-w-0 flex-col gap-5">
-                <PatientList
-                  pts={pts}
-                  filter={filter}
-                  setFilter={setFilter}
-                  ackd={ackd}
-                  open={open}
-                  advance={advance}
+              {crit ? (
+                <CriticalBar
+                  p={crit}
+                  onOpen={() => open(crit.id, "results")}
+                  onAck={() => setAcking(crit.id)}
                 />
-                <WardPanel pts={pts} ackd={ackd} open={open} />
-              </div>
-              <NeedsYou
-                pts={pts}
-                tasks={tasks}
-                setTasks={setTasks}
-                reviewed={new Set(Object.keys(reviewed))}
-                open={open}
-              />
-            </div>
-            <p className="text-cap text-tk-ink-3 m-0">
-              Sample data. Clinic patients are the clinic-floor fixture; ward patients are the
-              clerking and monitoring fixtures; NEWS2 is the product&rsquo;s engine. Results, tasks
-              and orders are samples.
-            </p>
-          </div>
-        )}
-      </main>
+              ) : null}
 
-      <p aria-live="polite" className="sr-only">
-        {said}
-      </p>
+              {page === "today" ? (
+                <>
+                  <div className="bg-tk-surface border-tk-line rounded-card grid grid-cols-2 gap-1 border p-1 sm:grid-cols-4">
+                    <Figure
+                      label="Waiting"
+                      value={waiting.length}
+                      note={waiting.length ? `Longest ${longest} min` : undefined}
+                      onClick={() => setFilter("waiting")}
+                    />
+                    <Figure
+                      label="With you"
+                      value={pts.filter((p) => p.step === "with").length}
+                      note={(() => {
+                        const n = pts.filter((p) => p.step === "tests").length;
+                        return n ? `${n} at tests` : undefined;
+                      })()}
+                      onClick={() => setFilter("with")}
+                    />
+                    <Figure
+                      label="Results to review"
+                      value={toReview}
+                      onClick={() => go("needs")}
+                    />
+                    <Figure
+                      label="Tasks"
+                      value={openTasks.length}
+                      note={
+                        openTasks.some((t) => t.overdue)
+                          ? `${openTasks.filter((t) => t.overdue).length} overdue`
+                          : undefined
+                      }
+                      onClick={() => go("needs")}
+                    />
+                  </div>
+                  <PatientList
+                    pts={pts}
+                    filter={filter}
+                    setFilter={setFilter}
+                    ackd={ackd}
+                    open={open}
+                    advance={advance}
+                  />
+                </>
+              ) : page === "ward" ? (
+                <WardPanel pts={pts} ackd={ackd} open={open} />
+              ) : (
+                <NeedsYou
+                  pts={pts}
+                  tasks={tasks}
+                  setTasks={setTasks}
+                  reviewed={new Set(Object.keys(reviewed))}
+                  open={open}
+                />
+              )}
+            </>
+          )}
+          <Notice>
+            Sample data. Clinic patients are the clinic-floor fixture; ward patients are the
+            clerking and monitoring fixtures; NEWS2 is the product&rsquo;s engine. Results, tasks
+            and orders are samples.
+          </Notice>
+        </div>
+      </AppShell>
+
+      <CommandPalette
+        open={palette}
+        onClose={() => setPalette(false)}
+        placeholder="Search patients and screens"
+        empty="No patient or screen matches"
+        onRun={(id) => {
+          setPalette(false);
+          if (id.startsWith("go:")) go(id.slice(3) as DeskPage);
+          else open(id);
+        }}
+        commands={[
+          ...pts.map((p) => ({
+            id: p.id,
+            label: shown(p.name),
+            group: "Patients",
+            hint: `${p.who} · ${p.place}`,
+          })),
+          ...(Object.keys(DESK_TITLE) as DeskPage[]).map((k) => ({
+            id: `go:${k}`,
+            label: DESK_TITLE[k],
+            group: "Screens",
+          })),
+        ]}
+      />
+      <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />
 
       <Dialog
         open={!!ackPt}
@@ -1066,7 +1147,7 @@ export function Doctor2Site() {
                 setTasks((t) =>
                   t.map((x) => (x.pt === ackPt.id && x.overdue ? { ...x, done: true } : x)),
                 );
-                setSaid(`Critical result acknowledged at ${hhmm()}.`);
+                toasts.push(`Critical result acknowledged at ${hhmm()}.`);
                 setAcking(null);
               }}
             >
