@@ -1,8 +1,8 @@
 /*
- * The monochrome look for the desk previews (the "attio" look in desk-frame.tsx): true neutral greys, near-black
- * ink for primary actions and selection, place tiles and the info tint folded into grey. Labels, avatars and
- * work-state tags keep their colour; the patient's state colours (ok, caution, critical, emergency, triage) too. Switched on by data-tk-look="mono" on
- * the root element, so dialogs and popovers outside the desk follow too.
+ * The record-app look for the desk previews (the "attio" look in desk-frame.tsx), after Attio's own shots: the
+ * chrome is true neutral grey, and colour is kept for meaning. The primary action keeps the kit's brand; object
+ * icons keep their place hue; labels, avatars, tags, charts and the patient's state keep their colours. Only the
+ * info tint folds into grey. Switched on by data-tk-look="mono" on the root, so dialogs follow too.
  */
 :root[data-tk-look="mono"] {
   --tk-bg: #ffffff;
@@ -15,14 +15,6 @@
   --tk-ink-2: #48484f;
   --tk-ink-3: #6f6f78;
   --tk-ink-4: #a3a3ab;
-  --tk-act: #19191b;
-  --tk-on-act: #ffffff;
-  --tk-brand: #19191b;
-  --tk-on-brand: #ffffff;
-  --tk-accent: #19191b;
-  --tk-accent-fill: #a3a3ab;
-  --tk-accent-tint: #f2f2f3;
-  --tk-accent-line: #dadadd;
   --tk-scrim: rgba(25, 25, 27, 0.32);
   --tk-shadow: 0 1px 2px rgba(25, 25, 27, 0.06), 0 12px 32px -12px rgba(25, 25, 27, 0.24);
 }
@@ -38,14 +30,6 @@
     --tk-ink-2: #b3b3ba;
     --tk-ink-3: #8d8d96;
     --tk-ink-4: #5d5d66;
-    --tk-act: #ededef;
-    --tk-on-act: #161618;
-    --tk-brand: #ededef;
-    --tk-on-brand: #161618;
-    --tk-accent: #ededef;
-    --tk-accent-fill: #5d5d66;
-    --tk-accent-tint: #1f1f22;
-    --tk-accent-line: #3a3a40;
   }
 }
 :root[data-tk-look="mono"][data-theme="dark"] {
@@ -59,40 +43,8 @@
   --tk-ink-2: #b3b3ba;
   --tk-ink-3: #8d8d96;
   --tk-ink-4: #5d5d66;
-  --tk-act: #ededef;
-  --tk-on-act: #161618;
-  --tk-brand: #ededef;
-  --tk-on-brand: #161618;
-  --tk-accent: #ededef;
-  --tk-accent-fill: #5d5d66;
-  --tk-accent-tint: #1f1f22;
-  --tk-accent-line: #3a3a40;
-}
-/* Place tiles go grey; labels, avatars and tags keep their colour, so a category or a work state still reads. */
-:root[data-tk-look="mono"]
-  :is(.tk-place-violet, .tk-place-sky, .tk-place-plum, .tk-place-cyan, .tk-place-slate) {
-  --place-tint: var(--tk-sunk);
-  --place-text: var(--tk-ink-2);
 }
 :root[data-tk-look="mono"] {
   --tk-info-tint: var(--tk-sunk);
   --tk-info-text: var(--tk-ink-2);
-}
-/* A work-state tag ("Next up", "Late") keeps the accent the rest of the desk gives up. */
-:root[data-tk-look="mono"] [data-tk-tag] {
-  --tk-accent: #3f4fd0;
-  --tk-accent-tint: #eceffe;
-  --tk-accent-line: #c7d2fe;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-tk-look="mono"]:not([data-theme="light"]) [data-tk-tag] {
-    --tk-accent: #b4bffd;
-    --tk-accent-tint: rgba(165, 180, 252, 0.16);
-    --tk-accent-line: rgba(165, 180, 252, 0.4);
-  }
-}
-:root[data-tk-look="mono"][data-theme="dark"] [data-tk-tag] {
-  --tk-accent: #b4bffd;
-  --tk-accent-tint: rgba(165, 180, 252, 0.16);
-  --tk-accent-line: rgba(165, 180, 252, 0.4);
 }

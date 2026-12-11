@@ -5,7 +5,8 @@
  * Set-up. Everything is sample data held in page state: no dose, strength, range or limit is shown anywhere.
  */
 import type { DeskPageDef } from "./desk-frame";
-import type { Page, PharmState, Role } from "./pharmacy-data";
+import type { Page, PharmState, Role, Stage } from "./pharmacy-data";
+import type { Hue } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
 import {
   ArrowLeftRightIcon,
@@ -33,8 +34,10 @@ import {
   Button,
   cx,
   FOCUS,
+  HUE_DOT,
   ICON,
   NUM,
+  PLACE,
   RadioGroup,
   SwitchRow,
   Tag,
@@ -43,7 +46,7 @@ import {
 import { DeskFrame, FormDialog, Line, Lines } from "./desk-frame";
 import { CasesPage } from "./pharmacy-cases";
 import { CdPage, HandoverPage } from "./pharmacy-controls";
-import { HOSPITAL, NOW, placeName, ROLE_NAME, ROLE_WORD, STAFF } from "./pharmacy-data";
+import { HOSPITAL, NOW, placeName, ROLE_NAME, ROLE_WORD, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { PharmContext, usePharm } from "./pharmacy-desk";
 import { DispensePage, waitingRx } from "./pharmacy-dispense";
 import {
@@ -383,6 +386,16 @@ function work(s: PharmState): Work[] {
   return out.sort((a, b) => Number(!!b.late) - Number(!!a.late));
 }
 
+/* Stages in order, each with a chart hue: identity only, never a judgement (red, amber and green stay out). */
+const STAGES: readonly Stage[] = ["to_review", "queried", "awaiting_cosign", "ready", "done"];
+const STAGE_HUE: Record<Stage, Hue> = {
+  to_review: "violet",
+  queried: "sky",
+  awaiting_cosign: "plum",
+  ready: "cyan",
+  done: "slate",
+};
+
 /** The first name, for the greeting: "Joan Atim" → "Joan". */
 const firstName = (name: string) => name.split(" ")[0];
 export const greeting = (time: string) => {
@@ -403,6 +416,10 @@ function TodayPage() {
   const longest = waiting.reduce((m, r) => Math.max(m, r.waited), 0);
   const ready = s.rx.filter((r) => r.stage === "ready");
   const done = s.rx.filter((r) => r.stage === "done");
+  const byStage = Object.fromEntries(
+    STAGES.map((st) => [st, s.rx.filter((r) => r.stage === st).length]),
+  ) as Record<Stage, number>;
+  const recent = s.audit.filter((a) => a.today).slice(0, 4);
   const answer = (id: string, a: "approved" | "declined") => {
     mut((d) => {
       d.witnessAsks.find((w) => w.id === id)!.answer = a;
@@ -417,6 +434,7 @@ function TodayPage() {
       value: waiting.length,
       note: waiting.length ? `Longest ${longest} min` : "None waiting",
       icon: PillIcon,
+      hue: PAGES.dispense.hue,
       to: ["dispense", "waiting"] as const,
     },
     {
@@ -424,6 +442,7 @@ function TodayPage() {
       value: ready.length,
       note: "At the window",
       icon: PackageIcon,
+      hue: PAGES.dispense.hue,
       to: ["dispense", "ready"] as const,
     },
     {
@@ -431,6 +450,7 @@ function TodayPage() {
       value: done.length,
       note: "Since 08:00",
       icon: FileTextIcon,
+      hue: PAGES.dispense.hue,
       to: ["dispense", "done"] as const,
     },
     {
@@ -438,6 +458,7 @@ function TodayPage() {
       value: all.filter((w) => w.late).length,
       note: `${late.length} of them yours`,
       icon: ClockIcon,
+      hue: "slate" as Hue,
       to: null,
     },
   ];
@@ -456,7 +477,12 @@ function TodayPage() {
             FOCUS,
           )}
         >
-          <span className="rounded-ctl border-tk-line text-tk-ink-2 inline-flex size-8 shrink-0 items-center justify-center border">
+          <span
+            className={cx(
+              "rounded-ctl bg-tk-place-tint text-tk-place-text inline-flex size-8 shrink-0 items-center justify-center",
+              PLACE[PAGES[w.to[0]].hue],
+            )}
+          >
             <Icon {...ICON} className="size-4" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -468,7 +494,12 @@ function TodayPage() {
             </span>
             <span className="text-cap text-tk-ink-3 truncate">{w.sub}</span>
           </span>
-          <span className="text-cap text-tk-ink-3 hidden shrink-0 @2xl:inline">{w.group}</span>
+          <span className="border-tk-line text-cap text-tk-ink-2 rounded-mark hidden shrink-0 items-center gap-1 border px-1.5 py-0.5 @2xl:inline-flex">
+            <span className={cx("inline-flex", PLACE[PAGES[w.to[0]].hue], "text-tk-place-text")}>
+              <Icon {...ICON} className="size-3" />
+            </span>
+            {w.group}
+          </span>
           <ChevronRightIcon
             {...ICON}
             className="text-tk-ink-4 group-hover:text-tk-ink-2 size-4 shrink-0"
@@ -496,9 +527,16 @@ function TodayPage() {
         {figures.map((f) => {
           const body = (
             <>
-              <span className="text-cap text-tk-ink-3 flex items-center gap-1.5">
-                <f.icon {...ICON} className="size-3.5" />
+              <span className="text-ui text-tk-ink-2 flex items-center justify-between gap-2">
                 {f.label}
+                <span
+                  className={cx(
+                    "rounded-ctl bg-tk-place-tint text-tk-place-text inline-flex size-6 items-center justify-center",
+                    PLACE[f.hue],
+                  )}
+                >
+                  <f.icon {...ICON} className="size-3.5" />
+                </span>
               </span>
               <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>{f.value}</span>
               <span className="text-cap text-tk-ink-3">{f.note}</span>
@@ -525,6 +563,38 @@ function TodayPage() {
           );
         })}
       </div>
+
+      <section aria-labelledby="by-stage" className={cx(card, "flex flex-col gap-3 p-4")}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="by-stage" className="text-ui text-tk-ink m-0 font-semibold">
+            Prescriptions today, by stage
+          </h2>
+          <span className={cx("text-cap text-tk-ink-3", NUM)}>{s.rx.length} in all</span>
+        </div>
+        {/* A stage bar: one segment per stage, its width the share of today's prescriptions. */}
+        <div
+          role="img"
+          aria-label={STAGES.map((st) => `${STAGE_WORD[st]} ${byStage[st]}`).join(", ")}
+          className="flex h-2 gap-0.5"
+        >
+          {STAGES.filter((st) => byStage[st] > 0).map((st) => (
+            <span
+              key={st}
+              className={cx("rounded-mark h-full", HUE_DOT[STAGE_HUE[st]])}
+              style={{ flexGrow: byStage[st] }}
+            />
+          ))}
+        </div>
+        <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1.5 p-0">
+          {STAGES.map((st) => (
+            <li key={st} className="text-cap text-tk-ink-2 flex items-center gap-1.5">
+              <span aria-hidden className={cx("size-2 rounded-full", HUE_DOT[STAGE_HUE[st]])} />
+              {STAGE_WORD[st]}
+              <span className={cx("text-tk-ink", NUM)}>{byStage[st]}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <section aria-labelledby="your-work" className="flex min-w-0 flex-col gap-3">
@@ -597,6 +667,28 @@ function TodayPage() {
               <p className="text-ui text-tk-ink-3 m-0">No one is waiting for you to witness.</p>
             )}
           </section>
+          <section aria-labelledby="activity" className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="activity" className="text-title text-tk-ink m-0 font-semibold">
+                Recent activity
+              </h2>
+              <Button size="s" tone="ghost" onClick={() => go("records", "audit")}>
+                View all
+              </Button>
+            </div>
+            <ol className={cx(card, "m-0 flex list-none flex-col gap-3 p-4")}>
+              {recent.map((a) => (
+                <li key={a.id} className="flex items-start gap-2.5">
+                  <Avatar name={a.who} size="s" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-ui text-tk-ink">{a.action}</span>
+                    <span className="text-cap text-tk-ink-3 truncate">{a.details}</span>
+                  </span>
+                  <span className={cx("text-cap text-tk-ink-3 shrink-0", NUM)}>{a.at}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
           <section aria-labelledby="on-shift" className="flex flex-col gap-3">
             <h2 id="on-shift" className="text-title text-tk-ink m-0 font-semibold">
               On shift <span className={cx("text-tk-ink-3 font-normal", NUM)}>{STAFF.length}</span>
@@ -614,7 +706,18 @@ function TodayPage() {
                     </span>
                     <span className="text-cap text-tk-ink-3">{p.role}</span>
                   </span>
-                  <span className={cx("text-cap text-tk-ink-3 shrink-0", NUM)}>{p.shift}</span>
+                  <span
+                    className={cx("text-cap text-tk-ink-3 flex shrink-0 items-center gap-1.5", NUM)}
+                  >
+                    <span
+                      aria-hidden
+                      className={cx(
+                        "size-1.5 rounded-full",
+                        p.shift.startsWith("on call") ? "border-tk-ink-3 border" : "bg-tk-accent",
+                      )}
+                    />
+                    {p.shift}
+                  </span>
                 </li>
               ))}
             </ul>

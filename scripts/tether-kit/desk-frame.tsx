@@ -241,7 +241,7 @@ export function DeskFrame<P extends string>({
               )}
             >
               <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="rounded-ctl border-tk-line text-tk-ink-2 inline-flex size-7 shrink-0 items-center justify-center border">
+                <span className="rounded-ctl bg-tk-place-tint text-tk-place-text inline-flex size-7 shrink-0 items-center justify-center">
                   <HereIcon {...ICON} className="size-4" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
