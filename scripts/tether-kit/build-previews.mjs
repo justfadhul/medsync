@@ -29,7 +29,14 @@ const PAGES = {
     title: "Doctor Desk",
   },
   ward: { file: "ward", root: "WardSite", html: "tether-ward.html", title: "Ward Doctor Desk" },
-  clerk: { file: "clerk", root: "ClerkSite", html: "tether-clerk.html", title: "Clerking Desk" },
+  // The clerking plan opens the prescribing tool, so its classes are scanned too.
+  clerk: {
+    file: "clerk",
+    root: "ClerkSite",
+    html: "tether-clerk.html",
+    title: "Clerking Desk",
+    scan: ["rx"],
+  },
   rx: { file: "rx", root: "RxSite", html: "tether-rx.html", title: "Prescribing" },
   library: {
     file: "library",
@@ -97,6 +104,11 @@ const scanner = new Scanner({
   sources: [
     { base: join(ROOT, "components/tether-kit"), pattern: "**/*.{ts,tsx}", negated: false },
     { base: join(ROOT, "scripts/tether-kit"), pattern: `${PAGE.file}*.tsx`, negated: false },
+    ...(PAGE.scan ?? []).map((f) => ({
+      base: join(ROOT, "scripts/tether-kit"),
+      pattern: `${f}*.tsx`,
+      negated: false,
+    })),
   ],
 });
 const css = compiler.build(scanner.scan());

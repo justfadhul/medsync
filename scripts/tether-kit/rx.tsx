@@ -4,7 +4,7 @@
  * checks and the will-read sentence. Nothing here invents a dose: the prescriber types it, or picks a signed
  * regimen. The patient and their facts are sample content.
  */
-import type { PlanCheck, PlanCheckContext } from "@/lib/prescribing/plan-checks";
+import type { CultureState, PlanCheck, PlanCheckContext } from "@/lib/prescribing/plan-checks";
 import type { AnswerId, FluidPurpose, PlanRx } from "@/lib/prescribing/plan-rx";
 import type {
   DoseUnit,
@@ -14,7 +14,8 @@ import type {
   RxFrequency,
 } from "@/lib/prescribing/reference/formulary-types";
 import type { ReactNode } from "react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -73,6 +74,7 @@ import {
 /* ─── Sample patient (synthetic; labelled once on the page) ─────────────────────────────────────────── */
 
 const PATIENT = {
+  label: "SAMPLE, Patient Three",
   family: "SAMPLE",
   given: "Patient Three",
   born: "14-Mar-1950",
@@ -101,6 +103,45 @@ const PROBLEMS = [
     cultures: false,
   },
 ];
+
+/**
+ * Who the tool prescribes for, and the facts its checks read. The page uses the sample above; a desk
+ * that embeds the dialog (the clerking plan) gives its own patient and problems through the context.
+ */
+export interface RxPatient {
+  label: string;
+  born: string | null;
+  ageYears: number;
+  sex: "female" | "male";
+  sexWord: string;
+  id: string | null;
+  weight: { kg: number; at: string; source: string } | null;
+  weightWhen: string | null;
+  allergies: readonly { substance: string; reaction: string | null }[];
+  allergyStatus: PlanCheckContext["allergyStatus"];
+  glucose: { value: number; at: string } | null;
+  glucoseWhen: string | null;
+}
+export interface RxProblem {
+  id: string;
+  display: string;
+  profile: string;
+  cultures: boolean;
+}
+export interface RxEnv {
+  patient: RxPatient;
+  problems: readonly RxProblem[];
+  kidneyTestPlanned: boolean;
+  bloodCulture: CultureState;
+}
+const SAMPLE_ENV: RxEnv = {
+  patient: { ...PATIENT, allergyStatus: "has_allergies" },
+  problems: PROBLEMS,
+  kidneyTestPlanned: false,
+  bloodCulture: "none",
+};
+export const RxEnvContext = createContext<RxEnv>(SAMPLE_ENV);
+
 const FLUID_DRUGS = ["sodium_chloride_0_9", "ringers_lactate", "glucose_5", "glucose_10"];
 const VOLUMES = [250, 500, 1000] as const;
 const OVER_BOLUS = [15, 30, 60] as const;
@@ -117,7 +158,7 @@ interface FluidState {
   dropsPerMl: 20 | 60 | null;
   warmed: boolean;
 }
-interface State {
+export interface State {
   problemId: string;
   drugId: string | null;
   mode: "drug" | "fluid";
@@ -153,7 +194,7 @@ function modeFor(d: Drug | undefined, via: "fluids" | "list"): "drug" | "fluid" 
   if (via === "fluids") return "fluid";
   return isFluid(d) && !d.dose.regimens.some((r) => !r.fluidPurpose) ? "fluid" : "drug";
 }
-function initial(problemId: string, drugId: string | null, via: "fluids" | "list"): State {
+export function initial(problemId: string, drugId: string | null, via: "fluids" | "list"): State {
   const drug = drugId ? drugById(drugId) : undefined;
   const mode = modeFor(drug, via);
   return {
@@ -261,32 +302,33 @@ function blocked(s: State, drug: Drug | undefined, rx: PlanRx | null, verdict: s
 }
 
 /** The medicines the product's allergy check stops for this patient, so the list can say so before one is chosen. */
-const ALLERGIC = new Set(
-  DRUGS.filter((d) => {
-    const rx = toRx({ ...initial("", d.id, "list"), route: d.routes[0] ?? null }, d, null);
-    return (
-      !!rx &&
-      planChecks(d, rx, {
-        ageYears: PATIENT.ageYears,
-        weight: PATIENT.weight,
-        allergies: PATIENT.allergies.map((a) => ({ substance: a.substance })),
-        allergyStatus: "has_allergies",
-        conditions: [],
-        creatinine: null,
-        kidneyTestPlanned: false,
-        glucose: PATIENT.glucose,
-        sepsisTypeProblem: false,
-        bloodCulture: "none",
-        others: [],
-        cosign: "allowed",
-        sex: PATIENT.sex,
-        pregnancy: null,
-      }).some((c) => c.code === "allergy" && c.outcome === "stop")
-    );
-  }).map((d) => d.id),
-);
+const allergicSet = (p: RxPatient) =>
+  new Set(
+    DRUGS.filter((d) => {
+      const rx = toRx({ ...initial("", d.id, "list"), route: d.routes[0] ?? null }, d, null);
+      return (
+        !!rx &&
+        planChecks(d, rx, {
+          ageYears: p.ageYears,
+          weight: p.weight,
+          allergies: p.allergies.map((a) => ({ substance: a.substance })),
+          allergyStatus: p.allergyStatus,
+          conditions: [],
+          creatinine: null,
+          kidneyTestPlanned: false,
+          glucose: p.glucose,
+          sepsisTypeProblem: false,
+          bloodCulture: "none",
+          others: [],
+          cosign: "allowed",
+          sex: p.sex,
+          pregnancy: null,
+        }).some((c) => c.code === "allergy" && c.outcome === "stop")
+      );
+    }).map((d) => d.id),
+  );
 
-interface Line {
+export interface Line {
   key: string;
   state: State;
   drugName: string;
@@ -508,7 +550,9 @@ function Fact({ label, value, when }: { label: string; value: ReactNode; when?: 
 
 /** The patient on the dialog itself: who, then each fact the checks read in its own cell, label over value. */
 function PatientBand() {
-  const band = patientBand(PATIENT.ageYears);
+  const env = useContext(RxEnvContext);
+  const p = env.patient;
+  const band = patientBand(p.ageYears);
   const cell = "border-tk-line flex flex-col gap-0.5 sm:border-l sm:pl-5";
   const dt = "text-cap text-tk-ink-3";
   const dd = "text-ui text-tk-ink m-0 font-medium";
@@ -516,12 +560,15 @@ function PatientBand() {
   return (
     <div className="bg-tk-sunk border-tk-line flex flex-wrap items-start gap-x-5 gap-y-3 border-t px-6 py-3">
       <div className="flex min-w-0 flex-col gap-0.5 pr-3">
-        <span className="text-body text-tk-ink font-semibold">
-          {PATIENT.family}, {PATIENT.given}
-        </span>
+        <span className="text-body text-tk-ink font-semibold">{p.label}</span>
         <span className={cx("text-cap text-tk-ink-2", NUM)}>
-          Born {PATIENT.born} ({PATIENT.ageYears}y) · {PATIENT.sexWord} ·{" "}
-          <span className="font-tk-mono">{PATIENT.id}</span>
+          {p.born ? `Born ${p.born} (${p.ageYears}y)` : `${p.ageYears}y`} · {p.sexWord}
+          {p.id ? (
+            <>
+              {" · "}
+              <span className="font-tk-mono">{p.id}</span>
+            </>
+          ) : null}
         </span>
       </div>
       <dl className="m-0 flex flex-wrap items-start gap-x-5 gap-y-3">
@@ -532,31 +579,52 @@ function PatientBand() {
         <div className={cell}>
           <dt className={dt}>Weight</dt>
           <dd className={dd}>
-            <span className={NUM}>{PATIENT.weight.kg}</span> kg
-            <span className={when}> · {PATIENT.weightWhen}</span>
+            {p.weight ? (
+              <>
+                <span className={NUM}>{p.weight.kg}</span> kg
+                {p.weightWhen ? <span className={when}> · {p.weightWhen}</span> : null}
+              </>
+            ) : (
+              "Not recorded"
+            )}
           </dd>
         </div>
         <div className={cell}>
           <dt className={dt}>Glucose</dt>
           <dd className={dd}>
-            <span className={NUM}>{PATIENT.glucose.value}</span> mmol/L
-            <span className={when}> · {PATIENT.glucoseWhen}</span>
+            {p.glucose ? (
+              <>
+                <span className={NUM}>{p.glucose.value}</span> mmol/L
+                {p.glucoseWhen ? <span className={when}> · {p.glucoseWhen}</span> : null}
+              </>
+            ) : (
+              "Not recorded"
+            )}
           </dd>
         </div>
         <div className={cell}>
           <dt className={dt}>Kidney function</dt>
           <dd className="m-0">
-            <StatusTag tone="caution">No U&amp;E in the plan</StatusTag>
+            <StatusTag tone="caution">
+              {env.kidneyTestPlanned ? "U&E in the plan, no result yet" : "No U&E in the plan"}
+            </StatusTag>
           </dd>
         </div>
         <div className={cell}>
           <dt className={dt}>Allergies</dt>
           <dd className="m-0 flex flex-wrap gap-1.5">
-            {PATIENT.allergies.map((a) => (
-              <StatusTag key={a.substance} tone="caution">
-                {a.substance} ({a.reaction})
-              </StatusTag>
-            ))}
+            {p.allergies.length ? (
+              p.allergies.map((a) => (
+                <StatusTag key={a.substance} tone="caution">
+                  {a.substance}
+                  {a.reaction ? ` (${a.reaction})` : ""}
+                </StatusTag>
+              ))
+            ) : (
+              <span className={dd}>
+                {p.allergyStatus === "none_known" ? "None known" : "Not asked"}
+              </span>
+            )}
           </dd>
         </div>
       </dl>
@@ -566,7 +634,7 @@ function PatientBand() {
 
 /* ─── The dialog ────────────────────────────────────────────────────────────────────────────────────── */
 
-function PrescribeDialog({
+export function PrescribeDialog({
   from,
   basket,
   onClose,
@@ -575,8 +643,12 @@ function PrescribeDialog({
   from: State;
   basket: Line[];
   onClose: () => void;
-  onAdd: (line: Omit<Line, "key">) => void;
+  /** The line as the tool keeps it, and the prescription it makes (the product's own shape). */
+  onAdd: (line: Omit<Line, "key">, rx: PlanRx) => void;
 }) {
+  const env = useContext(RxEnvContext);
+  const { patient: PATIENT, problems: PROBLEMS } = env;
+  const ALLERGIC = useMemo(() => allergicSet(PATIENT), [PATIENT]);
   const [s, setS] = useState<State>(from);
   const [query, setQuery] = useState("");
   const [more, setMore] = useState(false);
@@ -618,7 +690,7 @@ function PrescribeDialog({
     return regimens.length || !r.regimens.length
       ? { ...r, regimens }
       : { ...r, regimens, note: "No verified regimen for this use yet: choose the values." };
-  }, [drug, weight, fluidMode]);
+  }, [drug, weight, fluidMode, PATIENT.ageYears]);
   const chosen = resolution?.regimens.find((r) => r.regimen.id === s.regimenId) ?? null;
 
   const pickDrug = (d: Drug, via: "fluids" | "list") => {
@@ -655,7 +727,7 @@ function PrescribeDialog({
     });
   };
 
-  const weightAt = chosen?.regimen.perKg ? weight.at : null;
+  const weightAt = chosen?.regimen.perKg ? (weight?.at ?? null) : null;
   const rx = toRx(s, drug, weightAt);
   // The checks run as soon as a medicine is chosen (an allergy should not wait for the route): until the route
   // is picked they run against the medicine's first route, and the line still cannot be added.
@@ -665,13 +737,13 @@ function PrescribeDialog({
     ageYears: PATIENT.ageYears,
     weight,
     allergies: PATIENT.allergies.map((a) => ({ substance: a.substance })),
-    allergyStatus: "has_allergies",
+    allergyStatus: PATIENT.allergyStatus,
     conditions: [],
     creatinine: null,
-    kidneyTestPlanned: false,
+    kidneyTestPlanned: env.kidneyTestPlanned,
     glucose: PATIENT.glucose,
     sepsisTypeProblem: problem.cultures,
-    bloodCulture: "none",
+    bloodCulture: env.bloodCulture,
     others: basket.map((l) => ({
       drugId: l.state.drugId ?? undefined,
       classId: l.state.drugId ? drugById(l.state.drugId)?.class : undefined,
@@ -709,13 +781,16 @@ function PrescribeDialog({
 
   const add = () => {
     if (!rx || !drug || reason || !verdict) return;
-    onAdd({
-      state: s,
-      drugName: drug.generic,
-      sentence: willRead(rx, drug),
-      problem: problem.display,
-      reasons: verdict.reasonText,
-    });
+    onAdd(
+      {
+        state: s,
+        drugName: drug.generic,
+        sentence: willRead(rx, drug),
+        problem: problem.display,
+        reasons: verdict.reasonText,
+      },
+      rx,
+    );
   };
 
   const DrugRow = ({ d, via }: { d: Drug; via: "fluids" | "list" }) => {
@@ -744,7 +819,8 @@ function PrescribeDialog({
     );
   };
 
-  return (
+  /* On the body: a desk that sizes its columns by container would otherwise trap a fixed overlay. */
+  return createPortal(
     <div className="bg-tk-scrim fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6">
       <div
         ref={panel}
@@ -1267,7 +1343,8 @@ function PrescribeDialog({
               )}
               {sentence ? (
                 <p className="text-ui text-tk-ink-2 m-0">
-                  For {PATIENT.family}, {PATIENT.given} · {PATIENT.id}
+                  For {PATIENT.label}
+                  {PATIENT.id ? ` · ${PATIENT.id}` : ""}
                 </p>
               ) : null}
               {edits.length ? (
@@ -1388,7 +1465,8 @@ function PrescribeDialog({
           </Btn>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

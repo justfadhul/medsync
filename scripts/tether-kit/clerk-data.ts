@@ -5,6 +5,7 @@
  * and the observation bands (CO-NEWS-01..05). Nothing here adds a word, a threshold or a dose.
  * The starting patient is the synthetic Patient Three-3 from tests/clerking/three3.ts.
  */
+import type { Line as RxLine } from "./rx";
 import type { History } from "@/lib/clerking/answers";
 import type {
   Consciousness,
@@ -174,9 +175,9 @@ export interface Draft {
     { answer: Exclude<AdmissionAnswer, "pending" | "changed">; reason?: string }
   >;
   /** Prescriptions waiting in the basket: every value typed by the clinician. */
-  rx: PlanBasketRx[];
+  rx: (PlanBasketRx & { tool?: RxLine })[];
   /** Prescriptions placed from the basket: a sample, sent nowhere. */
-  rxPlaced: (PlanBasketRx & { at: string; cancelled?: boolean })[];
+  rxPlaced: (PlanBasketRx & { at: string; cancelled?: boolean; tool?: RxLine })[];
   /** Step 10's draft as the real desk keeps it (`content.plan`), without the basket. */
   plan: PlanDraft;
   signed: string | null;
@@ -372,7 +373,7 @@ export function planOf(
       state: r.cancelled ? "cancelled" : "active",
       awaitingCosign: false,
       cosignWithheld: false,
-      answered: [],
+      answered: r.tool?.reasons ? [r.tool.reasons] : [],
       edits: [],
       at: r.at,
     })),
@@ -736,6 +737,8 @@ export function derive(d: Draft) {
 
   return {
     plan,
+    /** What the prescribing checks read from this visit's vital signs, when recorded. */
+    body: { weight: pv.weight, glucose: pv.glucose },
     linked,
     news,
     newsFrom,
