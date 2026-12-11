@@ -12,6 +12,7 @@
  * types every value. The suggested care list is unsigned, so none is shown.
  */
 import type { Derived, Draft } from "./clerk-data";
+import type { BedCell } from "@/components/tether-kit";
 import type { ChecklistId } from "@/lib/clerking/plan/checklist";
 import type { PlanBasketRx, PlanDraft } from "@/lib/clerking/plan/draft";
 import type { ProblemCard } from "@/lib/clerking/plan/problems";
@@ -38,6 +39,7 @@ import {
 } from "lucide-react";
 
 import {
+  BedStrip,
   Button,
   Chip,
   Combobox,
@@ -265,7 +267,8 @@ const slotWord = (c: ProblemCard) =>
 /* ─── A problem ───────────────────────────────────────────────────── */
 
 interface RxTarget {
-  card: ProblemCard;
+  /** The problem it is for; absent when opened from Medicines, where the dialog asks. */
+  card?: ProblemCard;
   classId?: string;
   fluids?: boolean;
 }
@@ -650,16 +653,21 @@ const num = (s: string) => {
 
 function RxDialog({
   target,
+  cards,
   d,
   onClose,
   onAdd,
 }: {
   target: RxTarget;
+  cards: readonly ProblemCard[];
   d: Draft;
   onClose: () => void;
   onAdd: (rx: PlanBasketRx) => void;
 }) {
-  const { card, classId, fluids } = target;
+  const { classId, fluids } = target;
+  const [card, setCard] = useState<ProblemCard | null>(
+    target.card ?? (cards.length === 1 ? cards[0]! : null),
+  );
   const [whole, setWhole] = useState(false);
   const [drugId, setDrugId] = useState<string | null>(null);
   const [dose, setDose] = useState("");
@@ -690,25 +698,27 @@ function RxDialog({
     setRoute(z && z.routes.length === 1 ? z.routes[0]! : null);
   };
 
-  const missing = !drug
-    ? ["a medicine"]
-    : fluid
-      ? [
-          purpose ? null : "what it is for",
-          num(volume) ? null : "the volume",
-          num(over) ? null : "over how long",
-          delivery ? null : "how it is given",
-          delivery === "gravity" && !drops ? "the giving set" : null,
-        ].filter((z): z is string => !!z)
-      : [
-          num(dose) ? null : "the dose",
-          unit ? null : "the unit",
-          route ? null : "the route",
-          frequency ? null : "how often",
-        ].filter((z): z is string => !!z);
+  const missing = !card
+    ? ["the problem it is for"]
+    : !drug
+      ? ["a medicine"]
+      : fluid
+        ? [
+            purpose ? null : "what it is for",
+            num(volume) ? null : "the volume",
+            num(over) ? null : "over how long",
+            delivery ? null : "how it is given",
+            delivery === "gravity" && !drops ? "the giving set" : null,
+          ].filter((z): z is string => !!z)
+        : [
+            num(dose) ? null : "the dose",
+            unit ? null : "the unit",
+            route ? null : "the route",
+            frequency ? null : "how often",
+          ].filter((z): z is string => !!z);
 
   const rx: PlanBasketRx | null =
-    drug && !missing.length
+    drug && card && !missing.length
       ? (() => {
           const base = {
             clientKey: `rx:${drug.id}:${d.rx.length + d.rxPlaced.length + 1}`,
@@ -767,7 +777,7 @@ function RxDialog({
       onClose={onClose}
       size="wide"
       title={fluids ? "Prescribe IV fluids" : "Prescribe a medicine"}
-      description={`For ${card.display}. You choose the medicine and type every value: nothing is pre-set.`}
+      description={`${card ? `For ${card.display}. ` : ""}You choose the medicine and type every value: nothing is pre-set.`}
       actions={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -785,6 +795,16 @@ function RxDialog({
     >
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="flex min-w-0 flex-col gap-3">
+          {target.card ? null : (
+            <Line label="For which problem">
+              <Pick
+                label="The problem the prescription is for"
+                options={cards.map((c) => ({ id: c.logicalId, label: c.display }))}
+                value={card?.logicalId}
+                onPick={(id) => setCard(cards.find((c) => c.logicalId === id) ?? null)}
+              />
+            </Line>
+          )}
           <Field
             label={fluids ? "Fluid" : "Medicine"}
             hint={
@@ -1012,6 +1032,137 @@ function RxDialog({
   );
 }
 
+/* ─── The ward board, where the hospital has one ──────────────────── */
+
+type BedState = "occupied" | "free" | "cleaning" | "reserved";
+const BED_LOOK: Record<BedState, { look: BedCell["look"]; short: string; state: string }> = {
+  occupied: { look: "solid", short: "In use", state: "Occupied" },
+  free: { look: "outline", short: "Free", state: "Free" },
+  cleaning: { look: "dashed", short: "Clean", state: "Being cleaned" },
+  reserved: { look: "tint", short: "Held", state: "Reserved" },
+};
+/** Sample wards and beds: invented for the preview, no real ward or patient. */
+const SAMPLE_WARDS: { id: string; name: string; beds: BedState[] }[] = [
+  {
+    id: "sample-ward-a",
+    name: "Sample ward A",
+    beds: ["occupied", "occupied", "free", "occupied", "cleaning", "occupied", "free", "reserved"],
+  },
+  {
+    id: "sample-ward-b",
+    name: "Sample ward B",
+    beds: ["occupied", "occupied", "occupied", "occupied", "occupied", "reserved"],
+  },
+  {
+    id: "sample-ward-c",
+    name: "Sample ward C",
+    beds: ["free", "free", "occupied", "cleaning", "occupied", "free", "occupied", "occupied"],
+  },
+];
+const freeIn = (beds: readonly BedState[]) => beds.filter((b) => b === "free").length;
+
+/**
+ * Admit: where the hospital has published a ward board, the wards with their free beds and the
+ * chosen ward's beds as they stand; where it has none, the ward is typed. The plan records the
+ * ward, not a bed: the ward gives the bed.
+ */
+function WardBoard({
+  has,
+  setHas,
+  ward,
+  onWard,
+}: {
+  has: boolean;
+  setHas: (on: boolean) => void;
+  ward: PlanDraft["disposition"];
+  onWard: (name: string, id?: string) => void;
+}) {
+  const chosen = SAMPLE_WARDS.find((w) => w.id === ward?.wardId);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-cap text-tk-ink-2 font-medium">Ward</span>
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          <span className="text-cap text-tk-ink-3">Sample hospital:</span>
+          <Pick
+            label="Whether the sample hospital has a ward board"
+            options={[
+              { id: "yes" as const, label: "Has a ward board" },
+              { id: "no" as const, label: "No ward board" },
+            ]}
+            value={has ? "yes" : "no"}
+            onPick={(v) => {
+              setHas(v === "yes");
+              onWard("");
+            }}
+          />
+        </span>
+      </div>
+      {has ? (
+        <div className="rounded-card bg-tk-sunk flex flex-col gap-2.5 p-3">
+          <div role="group" aria-label="Ward" className="flex flex-wrap gap-1.5">
+            {SAMPLE_WARDS.map((w) => {
+              const free = freeIn(w.beds);
+              return (
+                <Chip
+                  key={w.id}
+                  selected={chosen?.id === w.id}
+                  onClick={() => onWard(w.name, w.id)}
+                >
+                  {`${w.name} · ${free ? `${free} free of ${w.beds.length}` : `full, ${w.beds.length} beds`}`}
+                </Chip>
+              );
+            })}
+          </div>
+          {chosen ? (
+            <>
+              <BedStrip
+                label={`Beds on ${chosen.name}`}
+                beds={chosen.beds.map((b, i) => ({
+                  id: `${chosen.id}:${i}`,
+                  label: String(i + 1),
+                  ...BED_LOOK[b],
+                }))}
+              />
+              <p className="text-cap text-tk-ink-2 m-0">
+                {(Object.keys(BED_LOOK) as BedState[])
+                  .map(
+                    (k) =>
+                      `${chosen.beds.filter((b) => b === k).length} ${BED_LOOK[k].state.toLowerCase()}`,
+                  )
+                  .join(" · ")}
+              </p>
+              {freeIn(chosen.beds) ? null : (
+                <Caution>
+                  No free bed on this ward now. The plan can still name it; the ward gives the bed.
+                </Caution>
+              )}
+            </>
+          ) : (
+            <p className="text-cap text-tk-ink-3 m-0">Choose a ward to see its beds.</p>
+          )}
+          <Notice>
+            Sample wards and beds, invented for this preview. The plan records the ward; the ward
+            gives the bed.
+          </Notice>
+        </div>
+      ) : (
+        <Field label="Ward name" hint="This hospital has no ward board, so the ward is typed.">
+          {(f) => (
+            <Input
+              {...f}
+              className="@xl:max-w-sm"
+              value={ward?.ward ?? ""}
+              maxLength={120}
+              onChange={(e) => onWard(e.target.value)}
+            />
+          )}
+        </Field>
+      )}
+    </div>
+  );
+}
+
 /* ─── The step ────────────────────────────────────────────────────── */
 
 export function PlanStep(props: Props) {
@@ -1021,6 +1172,8 @@ export function PlanStep(props: Props) {
   const [picked, setPicked] = useState<Part>("where");
   const [rxFor, setRxFor] = useState<RxTarget | null>(null);
   const [checking, setChecking] = useState(false);
+  /* Sample switch: a hospital with a published ward board, or one without. */
+  const [hasBoard, setHasBoard] = useState(true);
   const setPlan = (fn: (p: PlanDraft) => PlanDraft) => set((o) => ({ ...o, plan: fn(o.plan) }));
 
   /* A problem taken off the board cannot stay open. */
@@ -1079,6 +1232,10 @@ export function PlanStep(props: Props) {
   const todo = plan.checklist.filter((i) => !i.done);
   const fluid = plan.willOpen.some((c) => c.kind === "fluid_balance");
   const decided = MEDICINES.filter((m) => d.meds[m.name]).length;
+  const rxAll: (PlanBasketRx & { at?: string; cancelled?: boolean })[] = [...d.rxPlaced, ...d.rx];
+  const noProblem = plan.cards.length
+    ? undefined
+    : "Add a diagnosis in Impression first: a prescription is for a problem";
   const whereSet = [
     plan.checklist.find((i) => i.id === "disposition")?.done,
     plan.checklist.find((i) => i.id === "observations")?.done,
@@ -1160,10 +1317,10 @@ export function PlanStep(props: Props) {
               <Entry
                 active={part === "meds"}
                 done={decided === MEDICINES.length}
-                title="Medicines on admission"
+                title="Medicines"
                 note={
                   MEDICINES.length
-                    ? `${decided} of ${MEDICINES.length} decided`
+                    ? `${decided} of ${MEDICINES.length} decided · ${rxAll.filter((r) => !r.cancelled).length} prescribed`
                     : "None in the history"
                 }
                 onClick={() => setPicked("meds")}
@@ -1198,25 +1355,17 @@ export function PlanStep(props: Props) {
                       onPick={(kind) => setPlan((o) => ({ ...o, disposition: { kind } }))}
                     />
                     {p.disposition?.kind === "admit" ? (
-                      <Field
-                        label="Ward"
-                        hint="No ward list is set up in this preview: type the ward."
-                      >
-                        {(f) => (
-                          <Input
-                            {...f}
-                            className="@xl:max-w-sm"
-                            value={p.disposition?.ward ?? ""}
-                            maxLength={120}
-                            onChange={(e) =>
-                              setPlan((o) => ({
-                                ...o,
-                                disposition: { kind: "admit", ward: e.target.value },
-                              }))
-                            }
-                          />
-                        )}
-                      </Field>
+                      <WardBoard
+                        has={hasBoard}
+                        setHas={setHasBoard}
+                        ward={p.disposition}
+                        onWard={(ward, wardId) =>
+                          setPlan((o) => ({
+                            ...o,
+                            disposition: { kind: "admit", ward, ...(wardId ? { wardId } : {}) },
+                          }))
+                        }
+                      />
                     ) : null}
                     {p.disposition?.kind === "refer" ? (
                       <Field label="Refer to">
@@ -1316,7 +1465,8 @@ export function PlanStep(props: Props) {
               <ProblemPanel key={card.logicalId} {...props} card={card} onPrescribe={setRxFor} />
             ) : part === "meds" ? (
               <div className="flex flex-col gap-3">
-                <h3 className="text-title text-tk-ink m-0 font-semibold">Medicines on admission</h3>
+                <h3 className="text-title text-tk-ink m-0 font-semibold">Medicines</h3>
+                <h4 className="text-ui text-tk-ink m-0 font-semibold">On admission</h4>
                 <p className="text-cap text-tk-ink-3 m-0">
                   What the patient already takes, from the history. Each needs a decision before
                   signing.
@@ -1378,9 +1528,71 @@ export function PlanStep(props: Props) {
                 ) : (
                   <p className="text-ui text-tk-ink-2 m-0">No medicine recorded in the history.</p>
                 )}
+                <Group
+                  title="Prescribed at this visit"
+                  aside={
+                    rxAll.length ? plural(rxAll.length, "prescription") : "Nothing prescribed yet"
+                  }
+                  tools={
+                    <>
+                      <Button
+                        size="s"
+                        disabledReason={noProblem}
+                        onClick={() => setRxFor({ fluids: true })}
+                      >
+                        IV fluids
+                      </Button>
+                      <Button
+                        size="s"
+                        tone="primary"
+                        icon={<PillIcon {...ICON} className="size-3.5" />}
+                        disabledReason={noProblem}
+                        onClick={() => setRxFor({})}
+                      >
+                        Prescribe
+                      </Button>
+                    </>
+                  }
+                >
+                  {rxAll.length ? (
+                    <ul className="m-0 flex list-none flex-col p-0">
+                      {rxAll.map((r) => (
+                        <li key={r.clientKey} className={ROW}>
+                          <span className="flex min-w-48 flex-1 flex-col">
+                            <span
+                              className={cx(
+                                "text-ui",
+                                r.cancelled ? "text-tk-ink-3 line-through" : "text-tk-ink",
+                              )}
+                            >
+                              {r.display}
+                            </span>
+                            <span className="text-cap text-tk-ink-3">
+                              {`For ${forWhom(r.conditionId ? [r.conditionId] : [])}`}
+                            </span>
+                          </span>
+                          {r.cancelled ? (
+                            <Tag>Cancelled</Tag>
+                          ) : r.at ? (
+                            <Tag state="done" icon={<CheckIcon {...ICON} className="size-3" />}>
+                              {`Prescribed ${r.at}`}
+                            </Tag>
+                          ) : (
+                            <Tag state="doing">In the basket</Tag>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-cap text-tk-ink-3 m-0">
+                      Prescribe here or under a problem: each prescription is for one problem and
+                      waits in the basket until placed.
+                    </p>
+                  )}
+                </Group>
                 <Notice>
-                  A new medicine is prescribed under its problem, never here. MedSync never chooses
-                  one.
+                  You choose the medicine and type every value. MedSync never chooses one and
+                  pre-sets no dose.
                 </Notice>
               </div>
             ) : part === "more" ? (
@@ -1669,8 +1881,9 @@ export function PlanStep(props: Props) {
 
       {rxFor ? (
         <RxDialog
-          key={`${rxFor.card.logicalId}:${rxFor.classId ?? ""}:${rxFor.fluids ? "f" : "m"}`}
+          key={`${rxFor.card?.logicalId ?? "any"}:${rxFor.classId ?? ""}:${rxFor.fluids ? "f" : "m"}`}
           target={rxFor}
+          cards={plan.cards}
           d={d}
           onClose={() => setRxFor(null)}
           onAdd={(rx) => {

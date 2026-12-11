@@ -301,22 +301,35 @@ export interface FlagItem {
 export function FlagList({
   flags,
   words,
+  across,
 }: {
   flags: readonly FlagItem[];
   words: { urgent: string; caution: string };
+  /** Lays the flags side by side in columns, for a panel that runs the width of the page. */
+  across?: boolean;
 }) {
   const ordered = [...flags].sort((a, b) =>
     a.level === b.level ? 0 : a.level === "urgent" ? -1 : 1,
   );
   return (
-    <ul className="m-0 flex list-none flex-col p-0">
+    <ul
+      className={cx(
+        "m-0 list-none p-0",
+        across
+          ? "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-6 gap-y-2"
+          : "flex flex-col",
+      )}
+    >
       {ordered.map((f) => {
         const urgent = f.level === "urgent";
         const I = urgent ? CircleAlertIcon : TriangleAlertIcon;
         return (
           <li
             key={f.key}
-            className="border-tk-line flex items-start gap-2 border-b py-1.5 last:border-b-0"
+            className={cx(
+              "flex items-start gap-2",
+              across ? null : "border-tk-line border-b py-1.5 last:border-b-0",
+            )}
           >
             <I
               {...ICON}

@@ -4335,6 +4335,9 @@ export function ClerkSite() {
     box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 48;
   }, [step]);
   const [dock, setDock] = useState<DockTab>("note");
+  /* Plan: the flags sit in a panel under the step's heading; the note and the to-do list open from it. */
+  const [cautions, setCautions] = useState(false);
+  const [sheet, setSheet] = useState<"note" | "todo" | null>(null);
   const [view, setView] = useState<"clerking" | "schedule">("clerking");
   const [access, setAccess] = useState(false);
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
@@ -4479,10 +4482,59 @@ export function ClerkSite() {
                 </h1>
                 <StepTrack current={step} onPick={go} state={(id) => x.status[id].tone} />
               </div>
+              {step === "plan" ? (
+                <section
+                  aria-label="Flags"
+                  className="border-tk-line flex flex-wrap items-start gap-x-4 gap-y-2 border-b px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1 basis-80">
+                    {x.flags.length ? (
+                      <FlagList
+                        across
+                        words={{ urgent: "Urgent", caution: "Caution" }}
+                        flags={(cautions || !urgent.length ? x.flags : urgent).map((f) => ({
+                          key: f.label,
+                          level: f.level,
+                          label: f.label,
+                          reasons: f.reasons.map((r) => r.reason),
+                        }))}
+                      />
+                    ) : (
+                      <p className="text-ui text-tk-ink-3 m-0">No flag from the signed rules.</p>
+                    )}
+                  </div>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {urgent.length && x.flags.length > urgent.length ? (
+                      <Button
+                        size="s"
+                        tone="ghost"
+                        aria-expanded={cautions}
+                        onClick={() => setCautions(!cautions)}
+                      >
+                        {cautions
+                          ? "Hide cautions"
+                          : `Show ${x.flags.length - urgent.length} ${
+                              x.flags.length - urgent.length === 1 ? "caution" : "cautions"
+                            }`}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="s"
+                      icon={<FileTextIcon {...ICON} className="size-3.5" />}
+                      onClick={() => setSheet("note")}
+                    >
+                      Note
+                    </Button>
+                    <Button size="s" onClick={() => setSheet("todo")}>
+                      {`To do · ${todos.filter((t) => !t.done).length}`}
+                    </Button>
+                  </span>
+                </section>
+              ) : null}
               <div
                 className={cx(
                   "grid min-h-0 flex-1",
-                  full ? null : "@5xl:grid-cols-[minmax(0,1fr)_20rem]",
+                  full || step === "plan" ? null : "@5xl:grid-cols-[minmax(0,1fr)_20rem]",
                 )}
               >
                 <div
@@ -4501,7 +4553,7 @@ export function ClerkSite() {
                 </div>
                 <aside
                   aria-label="Flags and the note"
-                  hidden={full}
+                  hidden={full || step === "plan"}
                   className="border-tk-line min-w-0 border-t @5xl:min-h-0 @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:border-t-0 @5xl:border-l"
                 >
                   {urgent.length ? (
@@ -4563,6 +4615,31 @@ export function ClerkSite() {
                   </div>
                 </aside>
               </div>
+              <Dialog
+                open={sheet !== null}
+                onClose={() => setSheet(null)}
+                size={sheet === "note" ? "wide" : "medium"}
+                title={sheet === "todo" ? "To do" : "The note so far"}
+                description={
+                  sheet === "todo"
+                    ? undefined
+                    : "Composed from what is recorded, by fixed rules. It is signed as it reads here."
+                }
+                actions={<Button onClick={() => setSheet(null)}>Close</Button>}
+              >
+                {sheet === "todo" ? (
+                  <ClerkTodo
+                    items={todos}
+                    onToggle={(id, on) => setTicked((t) => ({ ...t, [id]: on }))}
+                  />
+                ) : x.blocks.length ? (
+                  <NoteBlocks blocks={x.blocks} current={SECTION_BLOCK[step]} />
+                ) : (
+                  <p className="text-ui text-tk-ink-3 m-0">
+                    Nothing yet: answers appear here as you go.
+                  </p>
+                )}
+              </Dialog>
             </>
           )}
           <footer className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
