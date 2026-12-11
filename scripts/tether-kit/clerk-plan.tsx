@@ -584,12 +584,6 @@ function ProblemPanel({
             ))}
           </ul>
         ) : null}
-        {inBasket.length + placed.length ? null : (
-          <p className="text-cap text-tk-ink-3 m-0">
-            Prescribe opens the prescribing tool on this problem, with the classes mapped to it.
-            MedSync never chooses a medicine.
-          </p>
-        )}
       </Group>
 
       {needsReason ? (
@@ -729,10 +723,6 @@ function LabPanel({ d, x, set }: Props) {
                 empty="No test by that name on the menu"
               />
             </div>
-            <p className="text-cap text-tk-ink-3 m-0">
-              Priority and how often are set under the problem. A test waits in the basket until
-              placed.
-            </p>
           </div>
         ) : (
           <p className="text-ui text-tk-ink-2 m-0">
@@ -1265,10 +1255,6 @@ export function PlanStep(props: Props) {
               <div className="flex flex-col gap-3">
                 <h3 className="text-title text-tk-ink m-0 font-semibold">Medicines</h3>
                 <h4 className="text-ui text-tk-ink m-0 font-semibold">On admission</h4>
-                <p className="text-cap text-tk-ink-3 m-0">
-                  What the patient already takes, from the history. Each needs a decision before
-                  signing.
-                </p>
                 {MEDICINES.length ? (
                   <div className="overflow-x-auto">
                     <table className={TABLE}>
@@ -1456,12 +1442,7 @@ export function PlanStep(props: Props) {
                         </tbody>
                       </table>
                     </div>
-                  ) : (
-                    <p className="text-cap text-tk-ink-3 m-0">
-                      Prescribe here or under a problem: each prescription is for one problem and
-                      waits in the basket until placed.
-                    </p>
-                  )}
+                  ) : null}
                 </Group>
                 <Notice>
                   You choose the medicine. A dose is typed by you, or picked from a signed regimen
@@ -1475,7 +1456,7 @@ export function PlanStep(props: Props) {
                 <h3 className="text-title text-tk-ink m-0 font-semibold">
                   Monitoring and counselling
                 </h3>
-                <Group title="Monitoring charts" aside="Opened by what is in the plan">
+                <Group title="Monitoring charts">
                   {plan.willOpen.length ? (
                     <ul
                       aria-label="Charts the plan opens"
@@ -1527,7 +1508,7 @@ export function PlanStep(props: Props) {
                   </div>
                 </Group>
                 {discharge ? (
-                  <Group title="Follow-up" aside="Asked because the patient is going home">
+                  <Group title="Follow-up">
                     <Line label="When">
                       <Pick
                         label="Follow-up"
@@ -1577,10 +1558,6 @@ export function PlanStep(props: Props) {
             ) : (
               <div className="flex flex-col gap-3">
                 <h3 className="text-title text-tk-ink m-0 font-semibold">Basket</h3>
-                <p className="text-cap text-tk-ink-3 m-0">
-                  Tests and prescriptions wait here. Nothing is ordered or prescribed until it is
-                  placed.
-                </p>
                 {waiting ? (
                   <ul className="m-0 flex list-none flex-col p-0">
                     {orders.map((o) => (
