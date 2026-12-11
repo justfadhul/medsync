@@ -125,7 +125,7 @@ export function DeskFrame<P extends string>({
   const [palette, setPalette] = useState(false);
   const [rail, setRail] = useState(false);
   /* The owner's palettes for the record look (scripts/tether-kit/mono.css). */
-  const [colours, setColours] = useState<"slate" | "milk">("slate");
+  const [colours, setColours] = useState<"harbour" | "slate" | "milk">("harbour");
   useEffect(() => {
     if (colours === "slate") document.documentElement.removeAttribute("data-tk-palette");
     else document.documentElement.setAttribute("data-tk-palette", colours);
@@ -228,8 +228,9 @@ export function DeskFrame<P extends string>({
                           value={colours}
                           onChange={setColours}
                           options={[
+                            { value: "harbour", label: "Harbour" },
                             { value: "slate", label: "Slate" },
-                            { value: "milk", label: "Milk and midnight" },
+                            { value: "milk", label: "Milk" },
                           ]}
                         />
                       </div>

@@ -3,11 +3,15 @@
  * icons keep their place hue; labels, avatars, tags, charts and the patient's state keep their colours. Switched on
  * by data-tk-look="mono" on the root, so dialogs follow too. Two owner palettes, picked by data-tk-palette:
  *
- * slate (default): Pure White #FFFFFF ground, Jet Black #141414 ink, Deep Slate #36565F for the primary action and
+ * slate: Pure White #FFFFFF ground, Jet Black #141414 ink, Deep Slate #36565F for the primary action and
  *   emphasis, Ocean Steel #5F8190 for quiet text and fills, Cloud Mist #E2F0F0 for selection and tints. Dark mode
  *   runs on Jet Black with Cloud Mist as the action.
  * milk: a milk ground lifted towards white, Dark Midnight Blue #05316E for the action, Ceil #8FACCB for selection
  *   and tints (never as text on milk). Dark mode is neutral black with ceil as the action.
+ *
+ * harbour (default): an off-white #FFFBFC ground, navy #0C1D32 ink, ocean blue #007AAD for the primary action,
+ *   mist #D9E2E9 for strong lines and quiet fills. Dark mode is neutral black with a lighter ocean blue as the
+ *   action, since a dark mode is black, not blue (owner).
  *
  * No gradients between hues: the palettes' blends are not used.
  */
@@ -154,6 +158,78 @@
   --tk-accent-line: rgba(143, 172, 203, 0.4);
   --tk-info-tint: rgba(143, 172, 203, 0.16);
   --tk-info-text: #c6c6cc;
+}
+
+/* ── Harbour ── */
+:root[data-tk-look="mono"][data-tk-palette="harbour"] {
+  --tk-bg: #fffbfc;
+  --tk-surface: #fffbfc;
+  --tk-sunk: #f6f7f9;
+  --tk-hover: #eff3f6;
+  --tk-line: #e6ebef;
+  --tk-line-strong: #d9e2e9;
+  --tk-ink: #0c1d32;
+  --tk-ink-2: #33445a;
+  --tk-ink-3: #5c6b7d;
+  --tk-ink-4: #9aa6b3;
+  --tk-act: #0c1d32;
+  --tk-on-act: #fffbfc;
+  --tk-brand: #007aad;
+  --tk-on-brand: #ffffff;
+  --tk-accent: #007aad;
+  --tk-accent-fill: #7fb8d6;
+  --tk-accent-tint: #e5f0f6;
+  --tk-accent-line: #b3d3e4;
+  --tk-info-tint: #eef2f6;
+  --tk-info-text: #33445a;
+  --tk-scrim: rgba(12, 29, 50, 0.28);
+  --tk-shadow: 0 1px 2px rgba(12, 29, 50, 0.06), 0 12px 32px -12px rgba(12, 29, 50, 0.22);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tk-look="mono"][data-tk-palette="harbour"]:not([data-theme="light"]) {
+    --tk-bg: #0b0b0c;
+    --tk-surface: #121213;
+    --tk-sunk: #0e0e0f;
+    --tk-hover: #1c1d1f;
+    --tk-line: #252629;
+    --tk-line-strong: #37393d;
+    --tk-ink: #fffbfc;
+    --tk-ink-2: #c8cdd3;
+    --tk-ink-3: #939aa3;
+    --tk-ink-4: #5e646c;
+    --tk-act: #d9e2e9;
+    --tk-on-act: #0c1d32;
+    --tk-brand: #3aa6d8;
+    --tk-on-brand: #0c1d32;
+    --tk-accent: #6cbde3;
+    --tk-accent-fill: #3aa6d8;
+    --tk-accent-tint: rgba(0, 122, 173, 0.2);
+    --tk-accent-line: rgba(0, 122, 173, 0.5);
+    --tk-info-tint: rgba(217, 226, 233, 0.08);
+    --tk-info-text: #c8cdd3;
+  }
+}
+:root[data-tk-look="mono"][data-tk-palette="harbour"][data-theme="dark"] {
+  --tk-bg: #0b0b0c;
+  --tk-surface: #121213;
+  --tk-sunk: #0e0e0f;
+  --tk-hover: #1c1d1f;
+  --tk-line: #252629;
+  --tk-line-strong: #37393d;
+  --tk-ink: #fffbfc;
+  --tk-ink-2: #c8cdd3;
+  --tk-ink-3: #939aa3;
+  --tk-ink-4: #5e646c;
+  --tk-act: #d9e2e9;
+  --tk-on-act: #0c1d32;
+  --tk-brand: #3aa6d8;
+  --tk-on-brand: #0c1d32;
+  --tk-accent: #6cbde3;
+  --tk-accent-fill: #3aa6d8;
+  --tk-accent-tint: rgba(0, 122, 173, 0.2);
+  --tk-accent-line: rgba(0, 122, 173, 0.5);
+  --tk-info-tint: rgba(217, 226, 233, 0.08);
+  --tk-info-text: #c8cdd3;
 }
 
 /* Icons carry their place hue on their own, with no tinted box behind them. */
