@@ -1,11 +1,91 @@
 /*
- * The record-app look for the desk previews (the "attio" look in desk-frame.tsx), in the owner's three primary
- * colours: Milk (lifted towards white, #FEFEFB) for the ground, Ceil #8FACCB for selection and tints, Dark Midnight Blue #05316E for the
- * primary action and emphasis. The chrome stays quiet; object icons keep their place hue; labels, avatars, tags,
- * charts and the patient's state keep their colours. Ceil is never used as text on Milk (too little contrast).
- * Dark mode is neutral black, with ceil as the action. Switched on by data-tk-look="mono" on the root, so dialogs follow too.
+ * The record-app look for the desk previews (the "attio" look in desk-frame.tsx). The chrome stays quiet; object
+ * icons keep their place hue; labels, avatars, tags, charts and the patient's state keep their colours. Switched on
+ * by data-tk-look="mono" on the root, so dialogs follow too. Two owner palettes, picked by data-tk-palette:
+ *
+ * slate (default): Pure White #FFFFFF ground, Jet Black #141414 ink, Deep Slate #36565F for the primary action and
+ *   emphasis, Ocean Steel #5F8190 for quiet text and fills, Cloud Mist #E2F0F0 for selection and tints. Dark mode
+ *   runs on Jet Black with Cloud Mist as the action.
+ * milk: a milk ground lifted towards white, Dark Midnight Blue #05316E for the action, Ceil #8FACCB for selection
+ *   and tints (never as text on milk). Dark mode is neutral black with ceil as the action.
+ *
+ * No gradients between hues: the palettes' blends are not used.
  */
+
+/* ── Slate ── */
 :root[data-tk-look="mono"] {
+  --tk-bg: #ffffff;
+  --tk-surface: #ffffff;
+  --tk-sunk: #f5f8f8;
+  --tk-hover: #eef4f4;
+  --tk-line: #e3e9ea;
+  --tk-line-strong: #cbd6d8;
+  --tk-ink: #141414;
+  --tk-ink-2: #36565f;
+  --tk-ink-3: #577684; /* Ocean Steel, a step darker so small text reads on white */
+  --tk-ink-4: #9db1b8;
+  --tk-act: #141414;
+  --tk-on-act: #ffffff;
+  --tk-brand: #36565f;
+  --tk-on-brand: #ffffff;
+  --tk-accent: #36565f;
+  --tk-accent-fill: #5f8190;
+  --tk-accent-tint: #e2f0f0;
+  --tk-accent-line: #bfd6d8;
+  --tk-info-tint: #e2f0f0;
+  --tk-info-text: #36565f;
+  --tk-scrim: rgba(20, 20, 20, 0.32);
+  --tk-shadow: 0 1px 2px rgba(20, 20, 20, 0.06), 0 12px 32px -12px rgba(54, 86, 95, 0.24);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tk-look="mono"]:not([data-theme="light"]) {
+    --tk-bg: #141414;
+    --tk-surface: #1a1a1a;
+    --tk-sunk: #171717;
+    --tk-hover: #222627;
+    --tk-line: #2a2e2f;
+    --tk-line-strong: #3b4244;
+    --tk-ink: #ffffff;
+    --tk-ink-2: #c9d5d7;
+    --tk-ink-3: #8fa6ae;
+    --tk-ink-4: #5d6b70;
+    --tk-act: #e2f0f0;
+    --tk-on-act: #141414;
+    --tk-brand: #e2f0f0;
+    --tk-on-brand: #141414;
+    --tk-accent: #a9c8cf;
+    --tk-accent-fill: #5f8190;
+    --tk-accent-tint: rgba(95, 129, 144, 0.22);
+    --tk-accent-line: rgba(95, 129, 144, 0.5);
+    --tk-info-tint: rgba(95, 129, 144, 0.22);
+    --tk-info-text: #c9d5d7;
+  }
+}
+:root[data-tk-look="mono"][data-theme="dark"] {
+  --tk-bg: #141414;
+  --tk-surface: #1a1a1a;
+  --tk-sunk: #171717;
+  --tk-hover: #222627;
+  --tk-line: #2a2e2f;
+  --tk-line-strong: #3b4244;
+  --tk-ink: #ffffff;
+  --tk-ink-2: #c9d5d7;
+  --tk-ink-3: #8fa6ae;
+  --tk-ink-4: #5d6b70;
+  --tk-act: #e2f0f0;
+  --tk-on-act: #141414;
+  --tk-brand: #e2f0f0;
+  --tk-on-brand: #141414;
+  --tk-accent: #a9c8cf;
+  --tk-accent-fill: #5f8190;
+  --tk-accent-tint: rgba(95, 129, 144, 0.22);
+  --tk-accent-line: rgba(95, 129, 144, 0.5);
+  --tk-info-tint: rgba(95, 129, 144, 0.22);
+  --tk-info-text: #c9d5d7;
+}
+
+/* ── Milk ── */
+:root[data-tk-look="mono"][data-tk-palette="milk"] {
   --tk-bg: #fefefb;
   --tk-surface: #fefefb;
   --tk-sunk: #f6f7f3;
@@ -24,11 +104,13 @@
   --tk-accent-fill: #8faccb;
   --tk-accent-tint: #e6edf4;
   --tk-accent-line: #bccde0;
+  --tk-info-tint: #e6edf4;
+  --tk-info-text: #34445c;
   --tk-scrim: rgba(5, 49, 110, 0.28);
   --tk-shadow: 0 1px 2px rgba(5, 49, 110, 0.06), 0 12px 32px -12px rgba(5, 49, 110, 0.22);
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-tk-look="mono"]:not([data-theme="light"]) {
+  :root[data-tk-look="mono"][data-tk-palette="milk"]:not([data-theme="light"]) {
     --tk-bg: #0b0b0c;
     --tk-surface: #111113;
     --tk-sunk: #0e0e10;
@@ -47,9 +129,11 @@
     --tk-accent-fill: #8faccb;
     --tk-accent-tint: rgba(143, 172, 203, 0.16);
     --tk-accent-line: rgba(143, 172, 203, 0.4);
+    --tk-info-tint: rgba(143, 172, 203, 0.16);
+    --tk-info-text: #c6c6cc;
   }
 }
-:root[data-tk-look="mono"][data-theme="dark"] {
+:root[data-tk-look="mono"][data-tk-palette="milk"][data-theme="dark"] {
   --tk-bg: #0b0b0c;
   --tk-surface: #111113;
   --tk-sunk: #0e0e10;
@@ -68,12 +152,10 @@
   --tk-accent-fill: #8faccb;
   --tk-accent-tint: rgba(143, 172, 203, 0.16);
   --tk-accent-line: rgba(143, 172, 203, 0.4);
+  --tk-info-tint: rgba(143, 172, 203, 0.16);
+  --tk-info-text: #c6c6cc;
 }
-/* Notices take the Ceil tint. */
-:root[data-tk-look="mono"] {
-  --tk-info-tint: var(--tk-accent-tint);
-  --tk-info-text: var(--tk-ink-2);
-}
+
 /* Icons carry their place hue on their own, with no tinted box behind them. */
 :root[data-tk-look="mono"]
   :is(.tk-place-violet, .tk-place-sky, .tk-place-plum, .tk-place-cyan, .tk-place-slate) {

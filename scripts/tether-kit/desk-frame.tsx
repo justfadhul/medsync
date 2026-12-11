@@ -124,6 +124,12 @@ export function DeskFrame<P extends string>({
   const [theme, setTheme] = useState<Theme>("auto");
   const [palette, setPalette] = useState(false);
   const [rail, setRail] = useState(false);
+  /* The owner's palettes for the record look (scripts/tether-kit/mono.css). */
+  const [colours, setColours] = useState<"slate" | "milk">("slate");
+  useEffect(() => {
+    if (colours === "slate") document.documentElement.removeAttribute("data-tk-palette");
+    else document.documentElement.setAttribute("data-tk-palette", colours);
+  }, [colours]);
   useEffect(() => {
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
@@ -214,6 +220,20 @@ export function DeskFrame<P extends string>({
                         ]}
                       />
                     </div>
+                    {look === "attio" ? (
+                      <div className="flex flex-col gap-1">
+                        <Label>Colours</Label>
+                        <Segments
+                          label="Colours"
+                          value={colours}
+                          onChange={setColours}
+                          options={[
+                            { value: "slate", label: "Slate" },
+                            { value: "milk", label: "Milk and midnight" },
+                          ]}
+                        />
+                      </div>
+                    ) : null}
                     <Button
                       size="s"
                       tone="ghost"
