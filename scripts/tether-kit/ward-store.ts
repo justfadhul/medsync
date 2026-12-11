@@ -70,6 +70,10 @@ export type Page =
   | "handover"
   | "rota"
   | "calendar"
+  | "line"
+  | "tests"
+  | "notes"
+  | "screen"
   | "chart";
 
 export const PAGE_TITLE: Record<Page, string> = {
@@ -86,6 +90,10 @@ export const PAGE_TITLE: Record<Page, string> = {
   handover: "Handover",
   rota: "Rota",
   calendar: "Calendar",
+  line: "Clinic line",
+  tests: "Tests and results",
+  notes: "Notes to finish",
+  screen: "Waiting-room screen",
   chart: "Patient chart",
 };
 

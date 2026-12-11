@@ -7,16 +7,20 @@ import {
   CalendarClockIcon,
   CalendarDaysIcon,
   ClipboardCheckIcon,
+  FileTextIcon,
+  FlaskConicalIcon,
   LayoutDashboardIcon,
+  ListOrderedIcon,
   LogOutIcon,
   MessagesSquareIcon,
+  MonitorIcon,
   PhoneCallIcon,
   RouteIcon,
 } from "lucide-react";
 
 import { IC, ICON } from "@/components/tether-kit";
 
-/** Ward and round violet; Inbox sky; Leaving plum; Team cyan. A chart takes the hue of the page it was opened from. */
+/** Ward, round and the clinic line violet; Inbox and clinic results sky; Leaving plum; Team cyan; the screen slate. A chart takes the hue of the page it was opened from. */
 export const PAGE_HUE: Record<Exclude<Page, "chart">, Hue> = {
   home: "violet",
   clerk: "violet",
@@ -31,6 +35,10 @@ export const PAGE_HUE: Record<Exclude<Page, "chart">, Hue> = {
   schedule: "cyan",
   rota: "cyan",
   calendar: "cyan",
+  line: "violet",
+  tests: "sky",
+  notes: "sky",
+  screen: "slate",
 };
 
 export function pageIcon(page: Exclude<Page, "chart">, size: "s" | "m" = "s") {
@@ -62,5 +70,13 @@ export function pageIcon(page: Exclude<Page, "chart">, size: "s" | "m" = "s") {
       return <IC.staff {...ICON} className={c} />;
     case "calendar":
       return <CalendarDaysIcon {...ICON} className={c} />;
+    case "line":
+      return <ListOrderedIcon {...ICON} className={c} />;
+    case "tests":
+      return <FlaskConicalIcon {...ICON} className={c} />;
+    case "notes":
+      return <FileTextIcon {...ICON} className={c} />;
+    case "screen":
+      return <MonitorIcon {...ICON} className={c} />;
   }
 }

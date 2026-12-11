@@ -29,6 +29,7 @@ import {
 } from "@/components/tether-kit";
 import { ChartPage, OrderDialog, ReviewDialog } from "./ward-chart";
 import { clerkingWaiting, ClerkPage } from "./ward-clerk";
+import { CLINIC, ClinicPage, useClinic } from "./ward-clinic";
 import { DOCTORS, GRADE_LABEL, NOW, SIM_CALL_REASONS, USERS, WARD } from "./ward-data";
 import { HomePage, RoundPage } from "./ward-home";
 import {
@@ -63,10 +64,17 @@ import {
 import { CalendarPage, RotaPage, SchedulePage } from "./ward-team";
 
 type Theme = "auto" | "light" | "dark";
+type Where = "ward" | "clinic";
+const CLINIC_PAGES = ["line", "tests", "notes", "screen"] as const;
+type ClinicId = (typeof CLINIC_PAGES)[number];
+const isClinic = (p: Page): p is ClinicId => (CLINIC_PAGES as readonly string[]).includes(p);
+const TEAM_PAGES: Page[] = ["schedule", "rota", "calendar"];
 
 export function WardSite() {
   const [s, setS] = useState<WardState>(() => seed());
   const [page, setPage] = useState<Page>("home");
+  /** One doctor, one desk: the same person on the ward or in their clinic room. */
+  const [where, setWhere] = useState<Where>("ward");
   const [back, setBack] = useState<Page>("home");
   const [chart, setChart] = useState<{ pid: PatientId; tab: ChartTab } | null>(null);
   const [dlg, setDlg] = useState<Ask | null>(null);
@@ -99,6 +107,7 @@ export function WardSite() {
   }, []);
 
   const me = userDoctor(s);
+  const clinic = useClinic(toasts.push, me.name);
   const desk = useMemo<Desk>(() => {
     const mut: Desk["mut"] = (fn) =>
       setS((old) => {
@@ -109,6 +118,8 @@ export function WardSite() {
     const say = toasts.push;
     const go = (p: Page) => {
       if (p === "clerk") setClerkOpened(true);
+      if (isClinic(p)) setWhere("clinic");
+      else if (!TEAM_PAGES.includes(p)) setWhere("ward");
       setPage(p);
       window.scrollTo({ top: 0 });
     };
@@ -272,6 +283,11 @@ export function WardSite() {
         return <RotaPage />;
       case "calendar":
         return <CalendarPage />;
+      case "line":
+      case "tests":
+      case "notes":
+      case "screen":
+        return <ClinicPage c={clinic} page={page} />;
       case "chart":
         return chart ? (
           <ChartPage
@@ -300,6 +316,16 @@ export function WardSite() {
     jobs: `${WARD.name} · jobs from the round`,
     consults: `${WARD.name} · asked of your team and by it`,
     rx: `${WARD.name} · charts and countersigns`,
+    line: `${CLINIC.name} · ${CLINIC.room} · ${CLINIC.hours}`,
+    tests: `${CLINIC.name} · people away for tests, and results to review`,
+    notes: `${CLINIC.name} · visits finished today`,
+    screen: `${CLINIC.name} · what the waiting room is shown`,
+  };
+  const inClinic = where === "clinic";
+  const teamGroup = {
+    title: "Team",
+    hue: PAGE_HUE.rota,
+    items: [nav("schedule"), nav("rota", count(rotaNeedsMe(s, me))), nav("calendar")],
   };
 
   return (
@@ -310,10 +336,10 @@ export function WardSite() {
           collapsed={rail}
           nav={
             <SideNav
-              label="Ward doctor desk"
-              mark="3B"
-              title={WARD.name}
-              sub={WARD.department}
+              label="Doctor desk"
+              mark={inClinic ? "OP" : "3B"}
+              title={inClinic ? CLINIC.name : WARD.name}
+              sub={inClinic ? `${CLINIC.room} · ${CLINIC.hours}` : WARD.department}
               collapsed={rail}
               onCollapse={(v) => {
                 setRail(v);
@@ -324,72 +350,114 @@ export function WardSite() {
                 }
               }}
               search={{
-                label: "Find a patient",
+                label: inClinic ? "Find a clinic patient" : "Find a patient",
                 kbd: "Ctrl K",
                 onOpen: () => setPalette(true),
               }}
               footer={{
                 name: me.name,
-                role: `${GRADE_LABEL[me.grade]} · ${WARD.name}`,
+                role: `${GRADE_LABEL[me.grade]} · ${inClinic ? CLINIC.name : WARD.name}`,
                 avatar: <Avatar name={me.name} size="s" hue="violet" />,
-                status: <Tag state="live">{me.week[0] === "OC" ? "On call" : "On the ward"}</Tag>,
+                status: (
+                  <Tag state={inClinic && clinic.s.status.kind !== "in" ? "todo" : "live"}>
+                    {inClinic
+                      ? clinic.s.status.kind === "in"
+                        ? "In room"
+                        : clinic.s.status.kind === "break"
+                          ? "Short break"
+                          : "Called away"
+                      : me.week[0] === "OC"
+                        ? "On call"
+                        : "On the ward"}
+                  </Tag>
+                ),
               }}
               current={page === "chart" ? back : page}
               onGo={(id) => go(id as Page)}
-              groups={[
-                {
-                  hue: PAGE_HUE.home,
-                  items: [
-                    nav("home", s.patients.length),
-                    nav("clerk", count(clerkingWaiting(s))),
-                    nav("round", count(s.patients.filter((p) => !s.round.seen[p.id]).length)),
-                  ],
-                },
-                {
-                  title: "Inbox",
-                  hue: PAGE_HUE.calls,
-                  items: [
-                    nav("calls", count(mine)),
-                    nav("results", count(unseen)),
-                    nav("jobs", count(s.jobs.filter((j) => j.who === me.id && !j.done).length)),
-                    nav(
-                      "consults",
-                      count(s.consults.filter((r) => r.dir === "in" && r.state === "New").length),
-                    ),
-                    nav("rx", count(s.rxWaiting.filter((r) => !r.countersigned).length)),
-                  ],
-                },
-                {
-                  title: "Leaving",
-                  hue: PAGE_HUE.discharge,
-                  items: [
-                    nav(
-                      "discharge",
-                      count(s.discharges.filter((d) => d.state === "waiting").length),
-                    ),
-                    nav("handover"),
-                  ],
-                },
-                {
-                  title: "Team",
-                  hue: PAGE_HUE.rota,
-                  items: [nav("schedule"), nav("rota", count(rotaNeedsMe(s, me))), nav("calendar")],
-                },
-              ]}
+              groups={
+                inClinic
+                  ? [
+                      {
+                        hue: PAGE_HUE.line,
+                        items: [nav("line", count(clinic.line.length))],
+                      },
+                      {
+                        title: "Inbox",
+                        hue: PAGE_HUE.tests,
+                        items: [
+                          nav("tests", count(clinic.toReview.length)),
+                          nav("notes", count(clinic.notesOwed.length)),
+                        ],
+                      },
+                      { title: "Waiting room", hue: PAGE_HUE.screen, items: [nav("screen")] },
+                      teamGroup,
+                    ]
+                  : [
+                      {
+                        hue: PAGE_HUE.home,
+                        items: [
+                          nav("home", s.patients.length),
+                          nav("clerk", count(clerkingWaiting(s))),
+                          nav("round", count(s.patients.filter((p) => !s.round.seen[p.id]).length)),
+                        ],
+                      },
+                      {
+                        title: "Inbox",
+                        hue: PAGE_HUE.calls,
+                        items: [
+                          nav("calls", count(mine)),
+                          nav("results", count(unseen)),
+                          nav(
+                            "jobs",
+                            count(s.jobs.filter((j) => j.who === me.id && !j.done).length),
+                          ),
+                          nav(
+                            "consults",
+                            count(
+                              s.consults.filter((r) => r.dir === "in" && r.state === "New").length,
+                            ),
+                          ),
+                          nav("rx", count(s.rxWaiting.filter((r) => !r.countersigned).length)),
+                        ],
+                      },
+                      {
+                        title: "Leaving",
+                        hue: PAGE_HUE.discharge,
+                        items: [
+                          nav(
+                            "discharge",
+                            count(s.discharges.filter((d) => d.state === "waiting").length),
+                          ),
+                          nav("handover"),
+                        ],
+                      },
+                      teamGroup,
+                    ]
+              }
             />
           }
           top={
             <>
               <Breadcrumb
                 items={[
-                  WARD.name,
+                  inClinic ? CLINIC.name : WARD.name,
                   page === "chart" && chart ? patientOf(s, chart.pid).name : PAGE_TITLE[page],
                 ]}
               />
               <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                {NOW.label} · {NOW.time} · on call tonight {shortDr(oc.id)}
+                {NOW.label} · {NOW.time}
+                {inClinic ? "" : ` · on call tonight ${shortDr(oc.id)}`}
               </span>
               <span className="ml-auto flex flex-wrap items-center gap-2">
+                <Segments
+                  label="Where you are working"
+                  value={where}
+                  onChange={(v) => go(v === "clinic" ? "line" : "home")}
+                  options={[
+                    { value: "ward", label: "Ward" },
+                    { value: "clinic", label: "Clinic" },
+                  ]}
+                />
                 <Popover
                   label="Demo controls"
                   align="end"
@@ -458,7 +526,8 @@ export function WardSite() {
                             onClick={() => {
                               setS(seed(s.user));
                               setDlg(null);
-                              go("home");
+                              clinic.reset();
+                              go(inClinic ? "line" : "home");
                               say("Desk reset");
                               shut();
                             }}
@@ -480,7 +549,17 @@ export function WardSite() {
                 icon={pageIcon(page as Exclude<Page, "chart">, "m")}
                 title={PAGE_TITLE[page]}
                 context={bare[page]}
-              />
+              >
+                {page === "line" && !clinic.current && !clinic.calling && clinic.line[0] ? (
+                  <Button
+                    tone="primary"
+                    disabledReason={clinic.canCall ? undefined : "Calls are paused."}
+                    onClick={clinic.callNext}
+                  >
+                    Call next: {clinic.line[0].name}
+                  </Button>
+                ) : null}
+              </PageHeader>
             ) : null}
             {body()}
             {clerkOpened ? (
@@ -488,7 +567,12 @@ export function WardSite() {
                 <ClerkPage />
               </div>
             ) : null}
-            <Notice>{WARD.footer}. Medicine names carry no dose: nothing here suggests one.</Notice>
+            <Notice>
+              {inClinic && isClinic(page)
+                ? "Sample clinic: the patients are invented and nothing is saved. Parts marked New are proposals for this prototype, not yet in the product"
+                : WARD.footer}
+              . Medicine names carry no dose: nothing here suggests one.
+            </Notice>
           </div>
         </AppShell>
 
@@ -521,15 +605,25 @@ export function WardSite() {
           onRun={(id) => {
             setPalette(false);
             if (id.startsWith("go:")) go(id.slice(3) as Page);
-            else openChart(id as PatientId);
+            else if (id.startsWith("clinic:")) {
+              go("line");
+              clinic.ask({ kind: "record", id: id.slice(7) });
+            } else openChart(id as PatientId);
           }}
           commands={[
-            ...s.patients.map((p) => ({
-              id: p.id,
-              label: `${p.bed} · ${p.name}`,
-              group: "Patients",
-              hint: `${p.who} · ${p.dx}`,
-            })),
+            ...(inClinic
+              ? clinic.s.pts.map((p) => ({
+                  id: `clinic:${p.id}`,
+                  label: p.name,
+                  group: "Clinic patients",
+                  hint: `${p.who} · ${p.reason}`,
+                }))
+              : s.patients.map((p) => ({
+                  id: p.id,
+                  label: `${p.bed} · ${p.name}`,
+                  group: "Patients",
+                  hint: `${p.who} · ${p.dx}`,
+                }))),
             ...(Object.keys(PAGE_TITLE) as Page[])
               .filter((k) => k !== "chart")
               .map((k) => ({ id: `go:${k}`, label: PAGE_TITLE[k], group: "Screens" })),
