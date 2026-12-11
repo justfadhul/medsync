@@ -7,6 +7,8 @@
  * fixture; results, pace and tickets are samples. Nothing is saved.
  */
 import type { Pt } from "./doctor";
+import type { Line, RxEnv } from "./rx";
+import type { OrderPriority } from "@/lib/emr/orders";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -19,6 +21,7 @@ import {
   ChipGroup,
   cx,
   Dialog,
+  Input,
   Label,
   MedicineList,
   NUM,
@@ -32,8 +35,11 @@ import {
   TriageTag,
   VitalRows,
 } from "@/components/tether-kit";
+import { ORDER_PRIORITIES, ORDER_PRIORITY_WORD } from "@/lib/emr/orders";
+import { DESK_WORD, TEST_NAME, testDesk } from "./clerk-data";
 import { seed as seedDoctor } from "./doctor";
-import { NOW } from "./ward-data";
+import { initial, PrescribeDialog as RxDialog, RxEnvContext } from "./rx";
+import { NOW, WARD } from "./ward-data";
 
 export const CLINIC = {
   name: "Medical outpatients",
@@ -50,7 +56,9 @@ type Status = { kind: "in" } | { kind: "break"; mins: 10 | 15 | 30 } | { kind: "
 type Outcome = "home" | "pharmacy_home" | "tests_back" | "admitted" | "referred";
 type When = "none" | "2w" | "1m" | "3m";
 type Ask =
-  | { kind: "finish"; id: string }
+  | { kind: "finish"; id: string; preset?: Outcome }
+  | { kind: "order"; id: string }
+  | { kind: "rx"; id: string }
   | { kind: "record"; id: string }
   | { kind: "ticket"; id: string }
   | { kind: "late" }
@@ -67,6 +75,27 @@ interface FollowUp {
   code: string;
 }
 
+/** Someone going from the clinic to the ward: asked for, given a bed, then there. */
+export interface Admit {
+  id: string;
+  name: string;
+  who: string;
+  reason: string;
+  urgency: "now" | "today";
+  note: string;
+  at: string;
+  state: "asked" | "accepted" | "arrived";
+  bed?: string;
+  /** Clerked in the clinic, so the ward chart is already filled. */
+  clerked: boolean;
+  tests: number;
+  rx: number;
+  allergy: string;
+}
+
+/** The one patient the clerking engine holds in this sample. */
+export const CLERK_ID = "three3";
+
 interface State {
   pts: Pt[];
   status: Status;
@@ -82,6 +111,10 @@ interface State {
   follow: Record<string, FollowUp>;
   seen: string[];
   moved: number;
+  /** Prescriptions written this visit, as the prescribing tool keeps them. */
+  rx: Record<string, Line[]>;
+  admits: Admit[];
+  clerkSigned: string | null;
 }
 
 const OUT: Record<Outcome, [string, string]> = {
@@ -125,12 +158,34 @@ function followDay(when: Exclude<When, "none">) {
   };
 }
 
+function allergyWords(p: Pt): string {
+  if (p.allergies.state === "not_recorded") return "Allergies not recorded";
+  if (p.allergies.state === "listed")
+    return `Allergic to ${p.allergies.items.map((a) => a.substance).join(", ")}`;
+  return "No known allergies";
+}
+
 function seedClinic(): State {
   let withOne = false;
   const pts = seedDoctor()
-    .filter((p) => p.step !== "ward")
-    .map((p) => {
+    .filter((p) => p.step !== "ward" || p.id === CLERK_ID)
+    .map((p): Pt => {
+      // The clerking engine's patient waits in this clinic's line like anyone else.
+      if (p.id === CLERK_ID)
+        return {
+          ...p,
+          step: "line",
+          level: 2,
+          levelText: "L2 · Orange",
+          place: CLINIC.room,
+          reason: "Passing a lot of urine, back pain",
+          waited: 20,
+          results: null,
+          orders: [],
+        };
       // One person is with the doctor at a time; nobody starts half-called.
+      // The ward fixture has its own Joseph Kato; two people on one desk must not share a name.
+      if (p.name === "Joseph Kato") p = { ...p, name: "Joseph Kaggwa" };
       if (p.step === "with" && !withOne) {
         withOne = true;
         return p;
@@ -151,6 +206,9 @@ function seedClinic(): State {
     follow: {},
     seen: [],
     moved: 0,
+    rx: {},
+    admits: [],
+    clerkSigned: null,
   };
 }
 
@@ -184,6 +242,11 @@ export interface Clinic {
   set: (fn: (d: State) => void) => void;
   say: (text: string) => void;
   call: (id: string) => void;
+  /** The clerking was signed: the disposition, and the bed when it was Admit. */
+  clerked: (kind: string | null, bed: string | null) => void;
+  /** The ward gives a bed to someone asked for from the clinic. */
+  bed: (id: string, bed: string) => void;
+  arrived: (id: string) => void;
   /** The doctor signed in to the desk, for the follow-up ticket. */
   doctor: string;
 }
@@ -226,6 +289,58 @@ export function useClinic(say: (text: string) => void, doctor: string): Clinic {
       callNext: () => {
         if (!line[0]) return say("No one is waiting.");
         call(line[0].id);
+      },
+      clerked: (kind, bed) => {
+        const p = s.pts.find((x) => x.id === CLERK_ID);
+        if (!p) return;
+        const at = clock();
+        set((d) => {
+          const x = d.pts.find((y) => y.id === CLERK_ID)!;
+          d.clerkSigned = at;
+          x.signed = `${at} by you`;
+          x.note = "Clerking note signed: history, examination, impression and plan.";
+          if (kind !== "admit") return;
+          x.step = "done";
+          d.outcome[x.id] = "admitted";
+          if (!d.seen.includes(x.id)) d.seen.push(x.id);
+          d.admits.push({
+            id: x.id,
+            name: x.name,
+            who: x.who,
+            reason: "In the clerking note",
+            urgency: "today",
+            note: "",
+            at,
+            state: bed ? "accepted" : "asked",
+            bed: bed ?? undefined,
+            clerked: !!bed,
+            tests: 0,
+            rx: 0,
+            allergy: allergyWords(x),
+          });
+        });
+        if (kind === "discharge" || kind === "refer")
+          setDlg({
+            kind: "finish",
+            id: CLERK_ID,
+            preset: kind === "refer" ? "referred" : "home",
+          });
+      },
+      bed: (id, bed) => {
+        set((d) => {
+          const a = d.admits.find((x) => x.id === id);
+          if (!a) return;
+          a.state = "accepted";
+          a.bed = bed;
+        });
+        say(`Bed ${bed} on ${WARD.name} · the clinic has been told`);
+      },
+      arrived: (id) => {
+        set((d) => {
+          const a = d.admits.find((x) => x.id === id);
+          if (a) a.state = "arrived";
+        });
+        say(`On ${WARD.name} · both desks updated`);
       },
       reset: () => {
         setS(seedClinic());
@@ -344,7 +459,7 @@ function Brief({ p }: { p: Pt }) {
   );
 }
 
-function WithYou({ c, p }: { c: Clinic; p: Pt }) {
+function WithYou({ c, p, onClerk }: { c: Clinic; p: Pt; onClerk: () => void }) {
   const back = c.s.back.includes(p.id);
   return (
     <Block
@@ -375,14 +490,15 @@ function WithYou({ c, p }: { c: Clinic; p: Pt }) {
         </div>
       ) : null}
       <Brief p={p} />
+      <ThisVisit c={c} p={p} />
       <div className="border-tk-line flex flex-wrap justify-end gap-2 border-t px-4 py-2.5">
+        <Button onClick={() => c.ask({ kind: "order", id: p.id })}>Order tests</Button>
+        <Button onClick={() => c.ask({ kind: "rx", id: p.id })}>Prescribe</Button>
         <Button
+          disabledReason={p.orders.some((o) => o.stage < 3) ? undefined : "Order a test first."}
           onClick={() => {
             c.set((d) => {
-              const x = d.pts.find((y) => y.id === p.id)!;
-              x.step = "tests";
-              if (!x.orders.length)
-                x.orders = [{ key: "t1", what: "Sample test A", urgent: false, stage: 0 }];
+              d.pts.find((y) => y.id === p.id)!.step = "tests";
               d.back = d.back.filter((y) => y !== p.id);
             });
             c.say(`${first(p.name)} sent for tests · they come back to your line`);
@@ -391,7 +507,15 @@ function WithYou({ c, p }: { c: Clinic; p: Pt }) {
           Send for tests
         </Button>
         <Button onClick={() => c.ask({ kind: "record", id: p.id })}>Open their record</Button>
-        <Button tone="primary" onClick={() => c.ask({ kind: "finish", id: p.id })}>
+        {p.id === CLERK_ID && !c.s.clerkSigned ? (
+          <Button tone="primary" onClick={onClerk}>
+            Clerk
+          </Button>
+        ) : null}
+        <Button
+          tone={p.id === CLERK_ID && !c.s.clerkSigned ? "secondary" : "primary"}
+          onClick={() => c.ask({ kind: "finish", id: p.id })}
+        >
           Finish visit
         </Button>
       </div>
@@ -731,7 +855,7 @@ function StatusBar({ c }: { c: Clinic }) {
 
 /* ─── Pages ─────────────────────────────────────────────────────────────────────────────────────────── */
 
-function LinePage({ c }: { c: Clinic }) {
+function LinePage({ c, onClerk }: { c: Clinic; onClerk: () => void }) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -748,13 +872,16 @@ function LinePage({ c }: { c: Clinic }) {
       <StatusBar c={c} />
       <div className="grid items-start gap-3 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         {c.current ? (
-          <WithYou c={c} p={c.current} />
+          <WithYou c={c} p={c.current} onClerk={onClerk} />
         ) : c.calling ? (
           <Calling c={c} p={c.calling} />
         ) : (
           <NoOne c={c} />
         )}
-        <TheLine c={c} />
+        <div className="flex min-w-0 flex-col gap-3">
+          <TheLine c={c} />
+          <ToWard c={c} />
+        </div>
       </div>
     </>
   );
@@ -777,7 +904,7 @@ function TestsPage({ c }: { c: Clinic }) {
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-ui text-tk-ink font-medium">{p.name}</span>
                       <span className="text-cap text-tk-ink-2">
-                        {p.orders.map((o) => o.what).join(", ") || "Sample test A"}
+                        {p.orders.map((o) => o.what).join(", ") || "No test named"}
                       </span>
                     </span>
                     <Tag state={stage >= 3 ? "done" : "doing"}>{STAGES[stage]}</Tag>
@@ -982,11 +1109,20 @@ function ScreenPage({ c }: { c: Clinic }) {
   );
 }
 
-export function ClinicPage({ c, page }: { c: Clinic; page: ClinicPageId }) {
+export function ClinicPage({
+  c,
+  page,
+  onClerk,
+}: {
+  c: Clinic;
+  page: ClinicPageId;
+  /** Open the clerking desk for the person with you. */
+  onClerk: () => void;
+}) {
   return (
     <>
       {page === "line" ? (
-        <LinePage c={c} />
+        <LinePage c={c} onClerk={onClerk} />
       ) : page === "tests" ? (
         <TestsPage c={c} />
       ) : page === "notes" ? (
@@ -1001,8 +1137,12 @@ export function ClinicPage({ c, page }: { c: Clinic; page: ClinicPageId }) {
 
 /* ─── Dialogs ───────────────────────────────────────────────────────────────────────────────────────── */
 
-function FinishDialog({ c, p }: { c: Clinic; p: Pt }) {
-  const [out, setOut] = useState<Outcome | null>(null);
+function FinishDialog({ c, p, preset }: { c: Clinic; p: Pt; preset?: Outcome }) {
+  const lines = c.s.rx[p.id] ?? [];
+  const [out, setOut] = useState<Outcome | null>(preset ?? (lines.length ? "pharmacy_home" : null));
+  const [reason, setReason] = useState("");
+  const [urgency, setUrgency] = useState<"now" | "today">("today");
+  const [handover, setHandover] = useState("");
   const [when, setWhen] = useState<When>("none");
   const [who, setWho] = useState<"me" | "any">("me");
   const [why, setWhy] = useState(WHYS[0]!);
@@ -1012,7 +1152,7 @@ function FinishDialog({ c, p }: { c: Clinic; p: Pt }) {
   const save = () => {
     if (!out) return;
     const fu: FollowUp | null =
-      when !== "none" && day
+      when !== "none" && day && out !== "admitted"
         ? {
             when,
             ...day,
@@ -1027,19 +1167,34 @@ function FinishDialog({ c, p }: { c: Clinic; p: Pt }) {
       d.back = d.back.filter((y) => y !== p.id);
       if (out === "tests_back") {
         x.step = "tests";
-        if (!x.orders.length)
-          x.orders = [{ key: "t1", what: "Sample test A", urgent: false, stage: 0 }];
         return;
       }
       x.step = "done";
       d.outcome[p.id] = out;
+      if (out === "admitted")
+        d.admits.push({
+          id: p.id,
+          name: p.name,
+          who: p.who,
+          reason: reason.trim(),
+          urgency,
+          note: handover.trim(),
+          at: clock(),
+          state: "asked",
+          clerked: false,
+          tests: p.orders.length,
+          rx: lines.length,
+          allergy: allergyWords(p),
+        });
       if (!d.seen.includes(p.id)) d.seen.push(p.id);
       if (fu) d.follow[p.id] = fu;
     });
     c.say(
       out === "tests_back"
         ? `${first(p.name)} sent for tests · they come back to your line`
-        : `Visit finished · ${p.name}`,
+        : out === "admitted"
+          ? `Bed asked on ${WARD.name} for ${p.name} · the ward team has been told`
+          : `Visit finished · ${p.name}`,
     );
     c.ask(fu && out !== "tests_back" ? { kind: "ticket", id: p.id } : null);
   };
@@ -1055,7 +1210,15 @@ function FinishDialog({ c, p }: { c: Clinic; p: Pt }) {
           <Button onClick={() => c.ask(null)}>Cancel</Button>
           <Button
             tone="primary"
-            disabledReason={out ? undefined : "Choose where they go next."}
+            disabledReason={
+              !out
+                ? "Choose where they go next."
+                : out === "tests_back" && !p.orders.some((o) => o.stage < 3)
+                  ? "Order a test first."
+                  : out === "admitted" && !reason.trim()
+                    ? "Write the reason for admission."
+                    : undefined
+            }
             onClick={save}
           >
             Finish visit
@@ -1092,20 +1255,65 @@ function FinishDialog({ c, p }: { c: Clinic; p: Pt }) {
           ))}
         </fieldset>
         <div className="flex min-w-0 flex-col gap-4">
-          <Fact label="Follow-up visit">
-            <Segments
-              label="Follow-up visit"
-              value={when}
-              onChange={setWhen}
-              options={(Object.keys(WHEN) as When[]).map((k) => ({ value: k, label: WHEN[k] }))}
-            />
-            {day ? (
-              <span className="text-ui text-tk-ink">
-                {day.dayLine} · {CLINIC.name}
-              </span>
-            ) : null}
-          </Fact>
-          {when !== "none" ? (
+          {lines.length ? (
+            <span className="text-ui text-tk-ink-2">
+              {lines.length} {lines.length === 1 ? "prescription goes" : "prescriptions go"} to
+              pharmacy with this visit.
+            </span>
+          ) : null}
+          {out === "admitted" ? (
+            <>
+              <Fact label={`Admit to ${WARD.name}`}>
+                <span className="text-ui text-tk-ink-2">
+                  The ward team sees the request at once and gives a bed. Tests and prescriptions
+                  from this visit travel with the patient.
+                </span>
+              </Fact>
+              <Fact label="Reason for admission">
+                <Textarea
+                  aria-label="Reason for admission"
+                  rows={2}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </Fact>
+              <Fact label="How soon">
+                <Segments
+                  label="How soon"
+                  value={urgency}
+                  onChange={setUrgency}
+                  options={[
+                    { value: "now", label: "Now" },
+                    { value: "today", label: "Today" },
+                  ]}
+                />
+              </Fact>
+              <Fact label="For the ward team (optional)">
+                <Textarea
+                  aria-label="For the ward team"
+                  rows={2}
+                  value={handover}
+                  onChange={(e) => setHandover(e.target.value)}
+                />
+              </Fact>
+            </>
+          ) : null}
+          {out === "admitted" ? null : (
+            <Fact label="Follow-up visit">
+              <Segments
+                label="Follow-up visit"
+                value={when}
+                onChange={setWhen}
+                options={(Object.keys(WHEN) as When[]).map((k) => ({ value: k, label: WHEN[k] }))}
+              />
+              {day ? (
+                <span className="text-ui text-tk-ink">
+                  {day.dayLine} · {CLINIC.name}
+                </span>
+              ) : null}
+            </Fact>
+          )}
+          {when !== "none" && out !== "admitted" ? (
             <>
               <Fact label="With">
                 <Segments
@@ -1372,7 +1580,351 @@ function ClinicDialogs({ c }: { c: Clinic }) {
   if (a.kind === "end") return <EndDialog c={c} />;
   const p = c.s.pts.find((x) => x.id === a.id);
   if (!p) return null;
-  if (a.kind === "finish") return <FinishDialog key={p.id} c={c} p={p} />;
+  if (a.kind === "finish") return <FinishDialog key={p.id} c={c} p={p} preset={a.preset} />;
+  if (a.kind === "order") return <TestsDialog c={c} p={p} />;
+  if (a.kind === "rx") return <RxFor c={c} p={p} />;
   if (a.kind === "ticket") return <TicketDialog c={c} p={p} />;
   return <RecordDialog c={c} p={p} />;
+}
+
+/* ─── This visit: tests ordered, prescriptions written ──────────────────────────────────────────────── */
+
+function ThisVisit({ c, p }: { c: Clinic; p: Pt }) {
+  const lines = c.s.rx[p.id] ?? [];
+  if (!p.orders.length && !lines.length) return null;
+  return (
+    <div className="border-tk-line grid gap-4 border-t px-4 py-3 @2xl:grid-cols-2">
+      <Fact label="Tests this visit">
+        {p.orders.length ? (
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {p.orders.map((o) => (
+              <li key={o.key} className="flex flex-wrap items-center gap-2">
+                <span className="text-ui text-tk-ink min-w-0 flex-1">
+                  {o.what}
+                  {o.urgent ? " · urgent" : ""}
+                </span>
+                <Tag state={o.stage >= 3 ? "done" : "doing"}>{STAGES[o.stage]}</Tag>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="text-ui text-tk-ink-2">None ordered</span>
+        )}
+      </Fact>
+      <Fact label="Prescriptions this visit">
+        {lines.length ? (
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {lines.map((l) => (
+              <li key={l.key} className="flex flex-wrap items-start gap-2">
+                <span className="text-ui text-tk-ink min-w-0 flex-1">{l.sentence}</span>
+                <Button
+                  size="s"
+                  tone="ghost"
+                  onClick={() => {
+                    c.set((d) => {
+                      d.rx[p.id] = (d.rx[p.id] ?? []).filter((x) => x.key !== l.key);
+                    });
+                    c.say(`Removed · ${l.drugName}`);
+                  }}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="text-ui text-tk-ink-2">None written</span>
+        )}
+        {lines.length ? (
+          <span className="text-cap text-tk-ink-3">
+            They go to pharmacy when the visit is finished.
+          </span>
+        ) : null}
+      </Fact>
+    </div>
+  );
+}
+
+/* ─── Ordering tests: the signed test catalogue, one desk at a time ─────────────────────────────────── */
+
+const TEST_MENU = Object.entries(TEST_NAME)
+  .map(([key, name]) => ({ key, name }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+function TestsDialog({ c, p }: { c: Clinic; p: Pt }) {
+  const [desk, setDesk] = useState<"lab" | "imaging">("lab");
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [priority, setPriority] = useState<OrderPriority>("routine");
+  const [why, setWhy] = useState("");
+  const needle = q.trim().toLowerCase();
+  const menu = TEST_MENU.filter(
+    (t) => testDesk(t.key) === desk && (!needle || t.name.toLowerCase().includes(needle)),
+  );
+  const shown = menu.slice(0, 18);
+  const visible = [
+    ...shown,
+    ...TEST_MENU.filter((t) => picked.includes(t.key) && !shown.some((x) => x.key === t.key)),
+  ];
+  const place = () => {
+    c.set((d) => {
+      const x = d.pts.find((y) => y.id === p.id)!;
+      for (const key of picked)
+        x.orders.push({
+          key: `${key}-${x.orders.length}`,
+          what: TEST_NAME[key] ?? key,
+          why: why.trim() || undefined,
+          urgent: priority !== "routine",
+          stage: 0,
+        });
+    });
+    c.say(
+      `${picked.length} ${picked.length === 1 ? "test" : "tests"} ordered for ${first(p.name)} · ${ORDER_PRIORITY_WORD[priority].toLowerCase()}`,
+    );
+    c.ask(null);
+  };
+  return (
+    <Dialog
+      open
+      size="wide"
+      onClose={() => c.ask(null)}
+      title={`Order tests for ${first(p.name)}`}
+      description={`${p.name} · ${p.who} · ${p.reason}`}
+      actions={
+        <>
+          <Button onClick={() => c.ask(null)}>Cancel</Button>
+          <Button
+            tone="primary"
+            disabledReason={picked.length ? undefined : "Choose a test first."}
+            onClick={place}
+          >
+            Order {picked.length || ""} {picked.length === 1 ? "test" : "tests"}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-5 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <Segments
+            label="Which desk"
+            value={desk}
+            onChange={setDesk}
+            options={[
+              { value: "lab", label: DESK_WORD.lab },
+              { value: "imaging", label: DESK_WORD.imaging },
+            ]}
+          />
+          <Input
+            aria-label="Search the test list"
+            placeholder="Search the test list"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {visible.length ? (
+            <ChipGroup
+              label="Tests"
+              value={picked}
+              onChange={setPicked}
+              options={visible.map((t) => ({ value: t.key, label: t.name }))}
+            />
+          ) : (
+            <span className="text-ui text-tk-ink-2">No test on the list matches.</span>
+          )}
+          {menu.length > shown.length ? (
+            <span className={cx("text-cap text-tk-ink-3", NUM)}>
+              Showing {shown.length} of {menu.length}. Type to narrow the list.
+            </span>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Fact label="Priority">
+            <Segments
+              label="Priority"
+              value={priority}
+              onChange={setPriority}
+              options={ORDER_PRIORITIES.map((k) => ({ value: k, label: ORDER_PRIORITY_WORD[k] }))}
+            />
+          </Fact>
+          <Fact label="What you are looking for (optional)">
+            <Textarea
+              aria-label="What you are looking for"
+              rows={2}
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+            />
+          </Fact>
+          <span className="text-cap text-tk-ink-3">
+            The tests come from the hospital&rsquo;s test list. Ordering keeps the patient with you;
+            &ldquo;Send for tests&rdquo; holds their place in your line while they are away.
+          </span>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/* ─── Prescribing: the prescribing tool, given this patient ─────────────────────────────────────────── */
+
+function RxFor({ c, p }: { c: Clinic; p: Pt }) {
+  const env = useMemo<RxEnv>(() => {
+    const female = /female|^f\b/i.test(p.who);
+    return {
+      patient: {
+        label: p.name,
+        born: null,
+        ageYears: Number(/\d+/.exec(p.who)?.[0] ?? 0),
+        sex: female ? "female" : "male",
+        sexWord: female ? "Female" : "Male",
+        id: p.code ?? null,
+        weight: null,
+        weightWhen: null,
+        allergies:
+          p.allergies.state === "listed"
+            ? p.allergies.items.map((a) => ({ substance: a.substance, reaction: a.reaction }))
+            : [],
+        allergyStatus:
+          p.allergies.state === "listed"
+            ? "has_allergies"
+            : p.allergies.state === "not_recorded"
+              ? "unknown"
+              : "none_known",
+        glucose: null,
+        glucoseWhen: null,
+      },
+      problems: [{ id: "visit", display: p.reason, profile: "", cultures: false }],
+      kidneyTestPlanned: false,
+      bloodCulture: "none",
+    };
+  }, [p]);
+  const basket = c.s.rx[p.id] ?? [];
+  return (
+    <RxEnvContext.Provider value={env}>
+      <RxDialog
+        from={initial("visit", null, "list")}
+        basket={basket}
+        onClose={() => c.ask(null)}
+        onAdd={(line) => {
+          c.set((d) => {
+            (d.rx[p.id] ??= []).push({
+              ...line,
+              key: `rx-${(d.rx[p.id] ?? []).length}-${clock()}`,
+            });
+          });
+          c.say(`Prescription written · ${line.drugName}`);
+          c.ask(null);
+        }}
+      />
+    </RxEnvContext.Provider>
+  );
+}
+
+/* ─── Clinic to ward ────────────────────────────────────────────────────────────────────────────────── */
+
+const ADMIT_WORD: Record<Admit["state"], string> = {
+  asked: "Bed asked",
+  accepted: "Bed ready",
+  arrived: "On the ward",
+};
+
+/** The clinic's side: who is going up, and where the ward has got to. */
+function ToWard({ c }: { c: Clinic }) {
+  if (!c.s.admits.length) return null;
+  return (
+    <Block title={`Going to ${WARD.name}`}>
+      <ul className="divide-tk-line m-0 list-none divide-y p-0">
+        {c.s.admits.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-ui text-tk-ink font-medium">{a.name}</span>
+              <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                {a.state === "asked"
+                  ? `Asked ${a.at} · waiting for the ward to give a bed`
+                  : a.state === "accepted"
+                    ? `Bed ${a.bed} is ready · send them up`
+                    : `In bed ${a.bed}`}
+              </span>
+            </span>
+            <Tag state={a.state === "arrived" ? "done" : a.state === "accepted" ? "live" : "todo"}>
+              {ADMIT_WORD[a.state]}
+            </Tag>
+            {a.state === "accepted" ? (
+              <Button size="s" onClick={() => c.arrived(a.id)}>
+                Left for the ward
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
+}
+
+/** The ward's side: who the clinic is sending, with what the clinic already did. */
+export function FromClinic({
+  c,
+  freeBed,
+  onBed,
+  onChart,
+}: {
+  c: Clinic;
+  freeBed: string | null;
+  onBed: (id: string, bed: string) => void;
+  onChart: () => void;
+}) {
+  if (!c.s.admits.length) return null;
+  return (
+    <Block
+      title={`Coming from ${CLINIC.name}`}
+      aside={<span className={cx("text-cap text-tk-ink-3", NUM)}>{c.s.admits.length}</span>}
+    >
+      <ul className="divide-tk-line m-0 list-none divide-y p-0">
+        {c.s.admits.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-body text-tk-ink font-semibold">{a.name}</span>
+              <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                {a.who} · asked {a.at} by {c.doctor} · {a.urgency === "now" ? "now" : "today"}
+              </span>
+              <span className="text-ui text-tk-ink">Reason: {a.reason}</span>
+              <span className="text-ui text-tk-ink-2">{a.allergy}</span>
+              <span className={cx("text-ui text-tk-ink-2", NUM)}>
+                {a.clerked
+                  ? "Clerked in the clinic: the note, plan, tests and prescriptions are on the chart."
+                  : `From the clinic visit: ${a.tests} ${a.tests === 1 ? "test" : "tests"} ordered, ${a.rx} ${a.rx === 1 ? "prescription" : "prescriptions"} written. Not yet clerked.`}
+              </span>
+              {a.note ? <span className="text-ui text-tk-ink">For the ward: {a.note}</span> : null}
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              <Tag
+                state={a.state === "arrived" ? "done" : a.state === "accepted" ? "live" : "todo"}
+              >
+                {a.state === "asked" ? ADMIT_WORD.asked : `${ADMIT_WORD[a.state]} · ${a.bed}`}
+              </Tag>
+              {a.state === "asked" ? (
+                <Button
+                  size="s"
+                  tone="primary"
+                  disabledReason={freeBed ? undefined : "No bed is free on this ward."}
+                  onClick={() => freeBed && onBed(a.id, freeBed)}
+                >
+                  Give bed {freeBed ?? ""}
+                </Button>
+              ) : a.state === "accepted" ? (
+                <Button size="s" onClick={() => c.arrived(a.id)}>
+                  Arrived on the ward
+                </Button>
+              ) : null}
+              {a.clerked ? (
+                <Button size="s" onClick={onChart}>
+                  Open the chart
+                </Button>
+              ) : a.state === "arrived" ? (
+                <Tag state="todo">Awaiting clerking</Tag>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
 }

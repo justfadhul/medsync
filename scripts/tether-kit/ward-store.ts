@@ -192,6 +192,8 @@ export interface WardState {
     >
   >;
   /** The new admission's clerking: when it was signed, where the patient went and what was filed where. */
+  /** Free beds promised to someone on their way up from the clinic. */
+  bedsHeld: string[];
   clerking: {
     signed?: string;
     bed?: string;
@@ -238,6 +240,7 @@ export function seed(user: UserKey = SIGNED_IN_USER as UserKey): WardState {
     reviewed: {},
     access,
     allergies: {},
+    bedsHeld: [],
     clerking: {},
     seq: 1,
   };

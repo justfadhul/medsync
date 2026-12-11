@@ -37,10 +37,13 @@ const CONTAINER_WORD: Record<string, string> = {
 };
 const OBS_HOURS: Partial<Record<keyof typeof OBS_WORD, number>> = { hourly: 1, "4h": 4, "12h": 12 };
 
-const freeBed = (s: WardState): string | null =>
+export const freeBed = (s: WardState): string | null =>
   WARD_PLAN.beds
     .map((b) => b.l)
-    .find((l) => BED_STATES[l] === "free" && !s.patients.some((p) => p.bed === l)) ?? null;
+    .find(
+      (l) =>
+        BED_STATES[l] === "free" && !s.bedsHeld.includes(l) && !s.patients.some((p) => p.bed === l),
+    ) ?? null;
 
 /** The clerking's own set, only when every part the ward's chart needs was recorded. */
 function vitalsFrom(c: SignedClerking, by: DoctorId): VitalSet | null {
@@ -367,7 +370,15 @@ const DISPOSITION_WORD: Record<string, string> = {
 };
 
 /** The clerking desk as a page of the ward desk. */
-export function ClerkPage() {
+export function ClerkPage({
+  notice,
+  onSigned,
+}: {
+  /** Said above an unsigned clerking, when the desk is not on the ward side. */
+  notice?: string;
+  /** Told after the ward has filed it: the disposition, and the bed when it was Admit. */
+  onSigned?: (kind: string | null, bed: string | null) => void;
+}) {
   const { s, mut, me, intern, say, go, openChart } = useDesk();
   const k = s.clerking;
   const open = (f: { tab?: ChartTab; page?: Page }) =>
@@ -432,12 +443,15 @@ export function ClerkPage() {
         </Card>
       ) : (
         <Notice>
-          {`A new admission, not yet on ${WARD.name}. Signed with the disposition Admit, the patient takes the first free bed here and each part of the clerking is filed in its own area of the chart. One sample patient; nothing is saved.`}
+          {notice ??
+            `A new admission, not yet on ${WARD.name}. Signed with the disposition Admit, the patient takes the first free bed here and each part of the clerking is filed in its own area of the chart. One sample patient; nothing is saved.`}
         </Notice>
       )}
       <ClerkDesk
         embedded
         onSigned={(c) => {
+          const kind = c.draft.plan.disposition?.kind ?? null;
+          onSigned?.(kind, kind === "admit" ? freeBed(s) : null);
           mut((d) => admitFromClerking(d, c, { id: me.id, intern }));
           // The panel that says where each part went is at the top of the page.
           window.scrollTo({ top: 0 });

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AppShell,
   Avatar,
+  Banner,
   Breadcrumb,
   Button,
   CommandPalette,
@@ -28,8 +29,8 @@ import {
   useToasts,
 } from "@/components/tether-kit";
 import { ChartPage, OrderDialog, ReviewDialog } from "./ward-chart";
-import { clerkingWaiting, ClerkPage } from "./ward-clerk";
-import { CLINIC, ClinicPage, useClinic } from "./ward-clinic";
+import { clerkingWaiting, ClerkPage, freeBed, NEW_ADMISSION } from "./ward-clerk";
+import { CLINIC, ClinicPage, FromClinic, useClinic } from "./ward-clinic";
 import { DOCTORS, GRADE_LABEL, NOW, SIM_CALL_REASONS, USERS, WARD } from "./ward-data";
 import { HomePage, RoundPage } from "./ward-home";
 import {
@@ -119,7 +120,7 @@ export function WardSite() {
     const go = (p: Page) => {
       if (p === "clerk") setClerkOpened(true);
       if (isClinic(p)) setWhere("clinic");
-      else if (!TEAM_PAGES.includes(p)) setWhere("ward");
+      else if (!TEAM_PAGES.includes(p) && p !== "clerk") setWhere("ward");
       setPage(p);
       window.scrollTo({ top: 0 });
     };
@@ -287,7 +288,7 @@ export function WardSite() {
       case "tests":
       case "notes":
       case "screen":
-        return <ClinicPage c={clinic} page={page} />;
+        return <ClinicPage c={clinic} page={page} onClerk={() => go("clerk")} />;
       case "chart":
         return chart ? (
           <ChartPage
@@ -307,10 +308,11 @@ export function WardSite() {
     icon: pageIcon(id),
     count: n,
   });
+  const inClinic = where === "clinic";
   const here: Exclude<Page, "chart"> = page !== "chart" ? page : back === "chart" ? "home" : back;
   /* Pages with no title of their own get one here, so every page opens on its coloured icon. */
   const bare: Partial<Record<Page, string>> = {
-    clerk: `${WARD.name} · new admission`,
+    clerk: inClinic ? `${CLINIC.name} · the full clerking` : `${WARD.name} · new admission`,
     calls: `${WARD.name} · calls from the nurses`,
     results: `${WARD.name} · results and tests`,
     jobs: `${WARD.name} · jobs from the round`,
@@ -321,7 +323,6 @@ export function WardSite() {
     notes: `${CLINIC.name} · visits finished today`,
     screen: `${CLINIC.name} · what the waiting room is shown`,
   };
-  const inClinic = where === "clinic";
   const teamGroup = {
     title: "Team",
     hue: PAGE_HUE.rota,
@@ -379,7 +380,10 @@ export function WardSite() {
                   ? [
                       {
                         hue: PAGE_HUE.line,
-                        items: [nav("line", count(clinic.line.length))],
+                        items: [
+                          nav("line", count(clinic.line.length)),
+                          nav("clerk", count(clerkingWaiting(s))),
+                        ],
                       },
                       {
                         title: "Inbox",
@@ -561,10 +565,62 @@ export function WardSite() {
                 ) : null}
               </PageHeader>
             ) : null}
+            {page === "line" && mine ? (
+              <Banner
+                tone="accent"
+                title={`${WARD.name} is calling you`}
+                action={
+                  <Button size="s" onClick={() => go("calls")}>
+                    See the calls
+                  </Button>
+                }
+              >
+                {mine} open {mine === 1 ? "call" : "calls"} from the ward nurses.
+              </Banner>
+            ) : null}
+            {page === "home" ? (
+              <>
+                {clinic.line.length && !clinic.s.ended ? (
+                  <Banner
+                    title={`Your clinic: ${clinic.line.length} waiting in ${CLINIC.name}`}
+                    action={
+                      <Button size="s" onClick={() => go("line")}>
+                        Go to the clinic line
+                      </Button>
+                    }
+                  >
+                    {clinic.current
+                      ? `${clinic.current.name} is with you in ${CLINIC.room}.`
+                      : "No one is in the room with you."}
+                  </Banner>
+                ) : null}
+                <FromClinic
+                  c={clinic}
+                  freeBed={freeBed(s)}
+                  onBed={(id, bed) => {
+                    mut((d) => {
+                      d.bedsHeld.push(bed);
+                    });
+                    clinic.bed(id, bed);
+                  }}
+                  onChart={() => openChart(NEW_ADMISSION, "overview")}
+                />
+              </>
+            ) : null}
             {body()}
             {clerkOpened ? (
               <div hidden={page !== "clerk"}>
-                <ClerkPage />
+                <ClerkPage
+                  notice={
+                    inClinic
+                      ? `The full clerking for the clinic patient this sample holds: history, examination, impression, tests, prescribing and the plan. Signed with Admit, the patient takes a free bed on ${WARD.name} and each part is filed on the ward chart; signed with Discharge or Refer, you finish the visit here.`
+                      : undefined
+                  }
+                  onSigned={(kind, bed) => {
+                    clinic.clerked(kind, bed);
+                    if (kind !== "admit") go("line");
+                  }}
+                />
               </div>
             ) : null}
             <Notice>
