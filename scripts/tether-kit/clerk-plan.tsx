@@ -11,7 +11,7 @@
  * words a prescription reads as. Nothing about a medicine is pre-set: the clinician chooses it and
  * types every value. The suggested care list is unsigned, so none is shown.
  */
-import type { Derived, Draft } from "./clerk-data";
+import type { Derived, Draft, TestDesk } from "./clerk-data";
 import type { RxEnv, Line as RxLine } from "./rx";
 import type { BedCell } from "@/components/tether-kit";
 import type { ChecklistId } from "@/lib/clerking/plan/checklist";
@@ -82,7 +82,7 @@ import {
   PURPOSE_WORD,
   ROUTE_WORD,
 } from "@/lib/prescribing/plan-rx";
-import { ALLERGIES, MEDICINES, PATIENT, TEST_NAME } from "./clerk-data";
+import { ALLERGIES, DESK_WORD, MEDICINES, PATIENT, TEST_NAME, testDesk } from "./clerk-data";
 import { OrderTestsDialog } from "./clerk-order";
 import { PrescribeDialog, RxEnvContext, initial as rxInitial } from "./rx";
 
@@ -96,7 +96,7 @@ interface Props {
   go: (s: "impression") => void;
 }
 
-type Part = "where" | "labs" | "meds" | "more" | "basket";
+type Part = "where" | "labs" | "imaging" | "meds" | "more" | "basket";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -312,8 +312,9 @@ function ProblemPanel({
   d,
   x,
   set,
+  desk,
   onOrder,
-}: Props & { card: ProblemCard; onOrder: (cardId: string) => void }) {
+}: Props & { card: ProblemCard; desk: TestDesk; onOrder: (cardId: string) => void }) {
   const plan = x.plan;
   const mine = d.plan.problems?.[card.logicalId] ?? {};
   const setMine = (patch: Partial<typeof mine>) =>
@@ -337,12 +338,16 @@ function ProblemPanel({
     o.testFor[t]?.length
       ? o.testFor[t]!
       : plan.cards.filter((c) => c.tests.some((z) => z.key === t)).map((c) => c.logicalId);
+  /* A profile test not on the menu has no desk in the catalogue: it is stated with the lab tests. */
+  const onDesk = (t: { key: string; testId: string | null }) =>
+    t.testId ? testDesk(t.key) === desk : desk === "lab";
   const own = new Set(card.tests.map((t) => t.key));
   const extra = d.tests
+    .filter((t) => testDesk(t) === desk)
     .filter((t) => !own.has(t) && plan.reasons(t).includes(card.versionId))
     .map((t) => ({ key: t, display: TEST_NAME[t] ?? t, testId: t as string | null }));
-  const listed = [...card.tests.filter((t) => t.testId), ...extra];
-  const offMenu = card.tests.filter((t) => !t.testId);
+  const listed = [...card.tests.filter((t) => t.testId && onDesk(t)), ...extra];
+  const offMenu = card.tests.filter((t) => !t.testId && onDesk(t));
   const mineNow = (t: string) => d.tests.includes(t) && plan.reasons(t).includes(card.versionId);
   const inPlan = listed.filter((t) => mineNow(t.key)).length;
   const free = listed.filter((t) => !d.tests.includes(t.key));
@@ -392,7 +397,7 @@ function ProblemPanel({
       </header>
 
       <Group
-        title="Tests"
+        title={desk === "lab" ? "Tests" : "Imaging and ECG"}
         aside={
           listed.length ? (
             <span className={NUM}>{`${inPlan} of ${listed.length} in the plan`}</span>
@@ -417,7 +422,7 @@ function ProblemPanel({
               icon={<FlaskConicalIcon {...ICON} className="size-3.5" />}
               onClick={() => onOrder(card.logicalId)}
             >
-              Order tests
+              {desk === "lab" ? "Order lab tests" : "Order imaging"}
             </Button>
           </>
         }
@@ -522,7 +527,9 @@ function ProblemPanel({
           </ul>
         ) : (
           <p className="text-cap text-tk-ink-3 m-0">
-            No signed profile lists a deciding test on this hospital’s menu for this diagnosis.
+            {desk === "lab"
+              ? "No signed profile lists a deciding lab test on this hospital’s menu for this diagnosis."
+              : "No signed profile lists imaging or an ECG on this hospital’s menu for this diagnosis."}
           </p>
         )}
         {offMenu.length ? (
@@ -534,48 +541,52 @@ function ProblemPanel({
         ) : null}
       </Group>
 
-      {needsReason ? (
-        <Field
-          label="No test and no treatment for a must-not-miss: why?"
-          hint={
-            words(mine.mnmReason ?? "") < REASON_WORDS
-              ? "A reason of three words or more; it goes into the note."
-              : undefined
-          }
-        >
-          {(f) => (
-            <Input
-              {...f}
-              value={mine.mnmReason ?? ""}
-              maxLength={1000}
-              onChange={(e) => setMine({ mnmReason: e.target.value })}
-            />
-          )}
-        </Field>
-      ) : null}
+      {desk === "lab" ? (
+        <>
+          {needsReason ? (
+            <Field
+              label="No test and no treatment for a must-not-miss: why?"
+              hint={
+                words(mine.mnmReason ?? "") < REASON_WORDS
+                  ? "A reason of three words or more; it goes into the note."
+                  : undefined
+              }
+            >
+              {(f) => (
+                <Input
+                  {...f}
+                  value={mine.mnmReason ?? ""}
+                  maxLength={1000}
+                  onChange={(e) => setMine({ mnmReason: e.target.value })}
+                />
+              )}
+            </Field>
+          ) : null}
 
-      <Field label="Plan for this problem, in your words" optional>
-        {(f) => (
-          <Textarea
-            {...f}
-            rows={2}
-            value={mine.note ?? ""}
-            maxLength={4000}
-            onChange={(e) => setMine({ note: e.target.value })}
-          />
-        )}
-      </Field>
+          <Field label="Plan for this problem, in your words" optional>
+            {(f) => (
+              <Textarea
+                {...f}
+                rows={2}
+                value={mine.note ?? ""}
+                maxLength={4000}
+                onChange={(e) => setMine({ note: e.target.value })}
+              />
+            )}
+          </Field>
+        </>
+      ) : null}
     </div>
   );
 }
 
 /* ─── Lab tests: each problem with its tests, one after another ───── */
 
-function LabPanel(props: Props & { onOrder: (cardId: string) => void }) {
+function LabPanel(props: Props & { desk: TestDesk; onOrder: (cardId: string) => void }) {
   const cards = props.x.plan.cards;
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-title text-tk-ink m-0 font-semibold">Lab tests</h3>
+      <h3 className="text-title text-tk-ink m-0 font-semibold">{DESK_WORD[props.desk]}</h3>
       {cards.length ? (
         cards.map((c) => (
           <section
@@ -747,7 +758,7 @@ export function PlanStep(props: Props) {
   const [picked, setPicked] = useState<Part>("where");
   const [rxFor, setRxFor] = useState<RxTarget | null>(null);
   const [checking, setChecking] = useState(false);
-  const [orderFor, setOrderFor] = useState<string | null>(null);
+  const [orderFor, setOrderFor] = useState<{ id: string; desk: TestDesk } | null>(null);
   /* Sample switch: a hospital with a published ward board, or one without. */
   const [hasBoard, setHasBoard] = useState(true);
   const setPlan = (fn: (p: PlanDraft) => PlanDraft) => set((o) => ({ ...o, plan: fn(o.plan) }));
@@ -880,6 +891,13 @@ export function PlanStep(props: Props) {
       (c.mustNotMiss && words(p.problems?.[c.logicalId]?.mnmReason ?? "") >= REASON_WORDS)
     );
   };
+  const deskNote = (desk: TestDesk) => {
+    const mine = d.tests.filter((t) => testDesk(t) === desk);
+    const ordered = mine.filter((t) => d.orders[t]).length;
+    return mine.length
+      ? `${ordered} ordered · ${mine.length - ordered} in the basket`
+      : "None chosen";
+  };
   const partOf = (id: ChecklistId): Part => {
     if (id === "medicines") return "meds";
     if (id === "basket") return "basket";
@@ -926,12 +944,15 @@ export function PlanStep(props: Props) {
                 active={part === "labs"}
                 done={plan.cards.length > 0 && plan.cards.every(addressed)}
                 title="Lab tests"
-                note={
-                  d.tests.length
-                    ? `${Object.keys(d.orders).length} ordered · ${orders.length} in the basket`
-                    : plural(plan.cards.length, "problem")
-                }
+                note={deskNote("lab")}
                 onClick={() => setPicked("labs")}
+              />
+              <Entry
+                active={part === "imaging"}
+                done={d.tests.some((t) => testDesk(t) === "imaging")}
+                title={DESK_WORD.imaging}
+                note={deskNote("imaging")}
+                onClick={() => setPicked("imaging")}
               />
               <Entry
                 active={part === "meds"}
@@ -1317,7 +1338,13 @@ export function PlanStep(props: Props) {
                 </Notice>
               </div>
             ) : part === "labs" ? (
-              <LabPanel {...props} onOrder={setOrderFor} />
+              <LabPanel {...props} desk="lab" onOrder={(id) => setOrderFor({ id, desk: "lab" })} />
+            ) : part === "imaging" ? (
+              <LabPanel
+                {...props}
+                desk="imaging"
+                onOrder={(id) => setOrderFor({ id, desk: "imaging" })}
+              />
             ) : part === "more" ? (
               <div className="flex flex-col gap-3">
                 <h3 className="text-title text-tk-ink m-0 font-semibold">
@@ -1610,7 +1637,9 @@ export function PlanStep(props: Props) {
       {orderFor && plan.cards.length ? (
         <OrderTestsDialog
           cards={plan.cards}
-          from={orderFor}
+          key={orderFor.desk}
+          desk={orderFor.desk}
+          from={orderFor.id}
           d={d}
           reasons={plan.reasons}
           onClose={() => setOrderFor(null)}

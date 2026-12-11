@@ -7,7 +7,7 @@
  * MedSync ticks nothing: the clinician chooses every test. A test the profile lists that is not on
  * the hospital's menu is stated, never offered.
  */
-import type { Draft } from "./clerk-data";
+import type { Draft, TestDesk } from "./clerk-data";
 import type { ProblemCard } from "@/lib/clerking/plan/problems";
 import type { OrderFrequency, OrderPriority } from "@/lib/emr/orders";
 import { useState } from "react";
@@ -31,7 +31,7 @@ import {
   ORDER_PRIORITIES,
   ORDER_PRIORITY_WORD,
 } from "@/lib/emr/orders";
-import { TEST_NAME } from "./clerk-data";
+import { TEST_NAME, testDesk } from "./clerk-data";
 
 export interface OrderLine {
   key: string;
@@ -47,6 +47,7 @@ const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 export function OrderTestsDialog({
   cards,
+  desk,
   from,
   d,
   reasons,
@@ -54,6 +55,8 @@ export function OrderTestsDialog({
   onAdd,
 }: {
   cards: readonly ProblemCard[];
+  /** The laboratory's tests, or radiology and the ECG: one desk to an order. */
+  desk: TestDesk;
   /** The problem it opens on (logical id). */
   from: string;
   d: Draft;
@@ -67,11 +70,11 @@ export function OrderTestsDialog({
   const [lines, setLines] = useState<OrderLine[]>([]);
   const card = cards.find((c) => c.logicalId === problemId) ?? cards[0]!;
 
-  const listed = card.tests.filter((t) => t.testId);
-  const offMenu = card.tests.filter((t) => !t.testId);
+  const listed = card.tests.filter((t) => t.testId && testDesk(t.key) === desk);
+  const offMenu = desk === "lab" ? card.tests.filter((t) => !t.testId) : [];
   const listedKeys = new Set(listed.map((t) => t.key));
   const q = query.trim().toLowerCase();
-  const menu = MENU.filter((t) => !listedKeys.has(t.key)).filter(
+  const menu = MENU.filter((t) => testDesk(t.key) === desk && !listedKeys.has(t.key)).filter(
     (t) => !q || t.display.toLowerCase().includes(q),
   );
   const shownListed = listed.filter((t) => !q || t.display.toLowerCase().includes(q));
@@ -139,7 +142,7 @@ export function OrderTestsDialog({
       open
       onClose={onClose}
       size="wide"
-      title="Order tests"
+      title={desk === "lab" ? "Order lab tests" : "Order imaging and ECG"}
       description={`For ${card.display}`}
       actions={
         <>
@@ -174,8 +177,8 @@ export function OrderTestsDialog({
               className="text-tk-ink-3 pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
             />
             <Input
-              aria-label="Search the test menu"
-              placeholder="Search the test menu"
+              aria-label="Search the menu"
+              placeholder={desk === "lab" ? "Search the lab menu" : "Search imaging and ECG"}
               className="pl-8"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -192,7 +195,9 @@ export function OrderTestsDialog({
               <p className="text-cap text-tk-ink-3 m-0">
                 {listed.length
                   ? "None of its listed tests matches the search."
-                  : "Its signed profile lists no deciding test on this hospital’s menu."}
+                  : desk === "lab"
+                    ? "Its signed profile lists no lab test on this hospital’s menu."
+                    : "Its signed profile lists no imaging or ECG on this hospital’s menu."}
               </p>
             )}
             {offMenu.length ? (
@@ -204,7 +209,9 @@ export function OrderTestsDialog({
             ) : null}
           </div>
           <div className="flex flex-col gap-1">
-            <h3 className="text-ui text-tk-ink m-0 font-semibold">Test menu</h3>
+            <h3 className="text-ui text-tk-ink m-0 font-semibold">
+              {desk === "lab" ? "Lab menu" : "Imaging and ECG menu"}
+            </h3>
             {menu.length ? (
               <ul className="m-0 flex list-none flex-col p-0">{menu.map(row)}</ul>
             ) : (

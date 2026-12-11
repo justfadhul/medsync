@@ -112,6 +112,15 @@ export const TEST_NAME: Readonly<Record<string, string>> = Object.fromEntries(
   TEST_MENU.tests.map((t) => [t.id, t.display]),
 );
 
+/** Where a test is done: the laboratory, or radiology and the ECG room (the catalogue's `kind`). */
+export type TestDesk = "lab" | "imaging";
+export const testDesk = (id: string): TestDesk =>
+  TEST_MENU.tests.find((t) => t.id === id)?.kind === "lab" ? "lab" : "imaging";
+export const DESK_WORD: Record<TestDesk, string> = {
+  lab: "Lab tests",
+  imaging: "Radiology and ECG",
+};
+
 /* ─── The draft ───────────────────────────────────────────────────── */
 
 /**
