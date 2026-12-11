@@ -213,11 +213,53 @@ export function withOxygen(d: Draft, o: "air" | "oxygen" | null): Draft {
 }
 
 /** The set taken at triage (sample): read-only here, never copied into this set. */
-export const TRIAGE_VITALS = THREE3_VITALS;
+/**
+ * Who the desk is clerking. The sample fixture by default; a desk that hosts the clerking (the doctor desk's
+ * clinic line) names the person with the doctor through `clerkFor` before it mounts the desk for them.
+ */
+export interface ClerkSubject {
+  patient: { name: string; ageYears: number; sex: "male" | "female" };
+  medicines: { name: string; frequency: string; adherence: string; source: string }[];
+  allergies: {
+    status: "listed" | "no_known_drug_allergies" | "unable_to_assess" | "not_recorded";
+    confirmedThisVisit: boolean;
+    items: { name: string; coded: boolean; reactions: string[] }[];
+  };
+  /** The set taken at triage; every part null when they came straight from the desk. */
+  triage: AdultVitals;
+}
+export const SAMPLE_SUBJECT: ClerkSubject = {
+  patient: SAMPLE_PATIENT,
+  medicines: SAMPLE_MEDICINES,
+  allergies: SAMPLE_ALLERGIES,
+  triage: THREE3_VITALS,
+};
+export const NO_TRIAGE: AdultVitals = {
+  respiratoryRate: null,
+  spo2: null,
+  spo2Scale: "scale1",
+  oxygen: null,
+  systolicBp: null,
+  pulse: null,
+  consciousness: null,
+  temperature: null,
+};
 
-export const PATIENT = SAMPLE_PATIENT;
-export const MEDICINES = SAMPLE_MEDICINES;
-export const ALLERGIES = SAMPLE_ALLERGIES;
+/* Read through live bindings by every part of the desk, so one desk serves whoever is being clerked. */
+export let TRIAGE_VITALS = SAMPLE_SUBJECT.triage;
+export let PATIENT = SAMPLE_SUBJECT.patient;
+export let MEDICINES = SAMPLE_SUBJECT.medicines;
+export let ALLERGIES = SAMPLE_SUBJECT.allergies;
+export let SEX = PATIENT.sex;
+
+/** Name who the desk clerks next. Call it before the desk mounts for them (the host remounts it by key). */
+export function clerkFor(s: ClerkSubject) {
+  TRIAGE_VITALS = s.triage;
+  PATIENT = s.patient;
+  MEDICINES = s.medicines;
+  ALLERGIES = s.allergies;
+  SEX = s.patient.sex;
+}
 
 export function sampleDraft(): Draft {
   return {

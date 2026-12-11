@@ -28,9 +28,10 @@ import {
   ToastRegion,
   useToasts,
 } from "@/components/tether-kit";
+import { clerkFor, SAMPLE_SUBJECT } from "./clerk-data";
 import { ChartPage, OrderDialog, ReviewDialog } from "./ward-chart";
-import { clerkingWaiting, ClerkPage, freeBed, NEW_ADMISSION } from "./ward-clerk";
-import { CLINIC, ClinicPage, FromClinic, useClinic } from "./ward-clinic";
+import { clearClerkDrafts, clerkingWaiting, ClerkPage, freeBed, NEW_ADMISSION } from "./ward-clerk";
+import { CLERK_ID, clerkSubject, CLINIC, ClinicPage, FromClinic, useClinic } from "./ward-clinic";
 import { DOCTORS, GRADE_LABEL, NOW, SIM_CALL_REASONS, USERS, WARD } from "./ward-data";
 import { HomePage, RoundPage } from "./ward-home";
 import {
@@ -76,6 +77,8 @@ export function WardSite() {
   const [page, setPage] = useState<Page>("home");
   /** One doctor, one desk: the same person on the ward or in their clinic room. */
   const [where, setWhere] = useState<Where>("ward");
+  /** The clinic patient the clerking desk is open for; none until the doctor clerks someone. */
+  const [clerkPid, setClerkPid] = useState<string | null>(null);
   const [back, setBack] = useState<Page>("home");
   const [chart, setChart] = useState<{ pid: PatientId; tab: ChartTab } | null>(null);
   const [dlg, setDlg] = useState<Ask | null>(null);
@@ -288,7 +291,7 @@ export function WardSite() {
       case "tests":
       case "notes":
       case "screen":
-        return <ClinicPage c={clinic} page={page} onClerk={() => go("clerk")} />;
+        return <ClinicPage c={clinic} page={page} onClerk={openClerk} />;
       case "chart":
         return chart ? (
           <ChartPage
@@ -309,10 +312,22 @@ export function WardSite() {
     count: n,
   });
   const inClinic = where === "clinic";
+  const clerking = clinic.s.pts.find((p) => p.id === clerkPid);
+  /** The clerking desk follows the person in the room: it opens for whoever is with the doctor. */
+  const openClerk = () => {
+    const p = clinic.current;
+    if (p && p.id !== clerkPid) {
+      clerkFor(clerkSubject(p));
+      setClerkPid(p.id);
+    }
+    go("clerk");
+  };
   const here: Exclude<Page, "chart"> = page !== "chart" ? page : back === "chart" ? "home" : back;
   /* Pages with no title of their own get one here, so every page opens on its coloured icon. */
   const bare: Partial<Record<Page, string>> = {
-    clerk: inClinic ? `${CLINIC.name} · the full clerking` : `${WARD.name} · new admission`,
+    clerk: inClinic
+      ? `${CLINIC.name} · ${clerking ? clerking.name : "no one is with you"}`
+      : `${WARD.name} · new admission`,
     calls: `${WARD.name} · calls from the nurses`,
     results: `${WARD.name} · results and tests`,
     jobs: `${WARD.name} · jobs from the round`,
@@ -374,16 +389,13 @@ export function WardSite() {
                 ),
               }}
               current={page === "chart" ? back : page}
-              onGo={(id) => go(id as Page)}
+              onGo={(id) => (id === "clerk" && inClinic ? openClerk() : go(id as Page))}
               groups={
                 inClinic
                   ? [
                       {
                         hue: PAGE_HUE.line,
-                        items: [
-                          nav("line", count(clinic.line.length)),
-                          nav("clerk", count(clerkingWaiting(s))),
-                        ],
+                        items: [nav("line", count(clinic.line.length)), nav("clerk")],
                       },
                       {
                         title: "Inbox",
@@ -531,6 +543,9 @@ export function WardSite() {
                               setS(seed(s.user));
                               setDlg(null);
                               clinic.reset();
+                              clearClerkDrafts();
+                              clerkFor(SAMPLE_SUBJECT);
+                              setClerkPid(null);
                               go(inClinic ? "line" : "home");
                               say("Desk reset");
                               shut();
@@ -608,16 +623,24 @@ export function WardSite() {
               </>
             ) : null}
             {body()}
+            {page === "clerk" && inClinic && !clerkPid ? (
+              <Notice>
+                No one is with you. Call the next person from the clinic line, then press Clerk: the
+                clerking desk opens for whoever is in the room.
+              </Notice>
+            ) : null}
             {clerkOpened ? (
-              <div hidden={page !== "clerk"}>
+              <div hidden={page !== "clerk" || (inClinic && !clerkPid)}>
                 <ClerkPage
                   notice={
                     inClinic
-                      ? `The full clerking for the clinic patient this sample holds: history, examination, impression, tests, prescribing and the plan. Signed with Admit, the patient takes a free bed on ${WARD.name} and each part is filed on the ward chart; signed with Discharge or Refer, you finish the visit here.`
+                      ? `The full clerking for ${clerking?.name ?? "the person with you"}: history, examination, impression, tests, prescribing and the plan. Signed with Admit, they go to ${WARD.name}; signed with Discharge or Refer, you finish the visit on the clinic line.`
                       : undefined
                   }
+                  pid={clerkPid ?? undefined}
+                  blank={clerkPid !== null && clerkPid !== CLERK_ID}
                   onSigned={(kind, bed) => {
-                    clinic.clerked(kind, bed);
+                    clinic.clerked(clerkPid ?? CLERK_ID, kind, bed);
                     if (kind !== "admit") go("line");
                   }}
                 />

@@ -42,7 +42,7 @@ import * as A from "@/lib/clerking/exam/answers";
 import { appliesToSex } from "@/lib/clerking/exam/catalogue";
 import { EXAM_CATALOGUE as CAT } from "@/lib/clerking/exam/load";
 import { placeOfTarget } from "@/lib/clerking/exam/suggest";
-import { EXAM_SYSTEMS, PATIENT } from "./clerk-data";
+import { EXAM_SYSTEMS, SEX } from "./clerk-data";
 import {
   AmtsBlock,
   gateIsOpen,
@@ -54,7 +54,6 @@ import {
 import { ACVPU, ChipRow, GcsPanel } from "./clerk-vitals";
 
 type Set = (fn: (d: Draft) => Draft) => void;
-const SEX = PATIENT.sex;
 
 /* ─── Small helpers ───────────────────────────────────────────────── */
 

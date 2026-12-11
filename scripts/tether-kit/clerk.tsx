@@ -159,6 +159,7 @@ import {
   parseNow,
   PATIENT,
   sampleDraft,
+  SEX,
   TEST_NAME,
 } from "./clerk-data";
 import { ClerkSchedule, ClerkTodo, RecordAccessDialog } from "./clerk-more";
@@ -171,7 +172,6 @@ type Theme = "auto" | "light" | "dark";
 type Step = SectionId;
 type DockTab = "note" | "todo" | "flags";
 const STEP_IDS = SECTIONS.map((s) => s.id);
-const SEX = PATIENT.sex;
 const OPT = CAT.data.option_sets as Record<string, { id: string; label: string }[]>;
 
 /* ─── Icons, one per step ─────────────────────────────────────────── */
@@ -674,9 +674,10 @@ interface StepProps {
   setFull?: (on: boolean) => void;
 }
 
-const COMPLAINT_OPTIONS = CAT.symptoms
-  .filter((s) => s.offer_as_complaint && appliesTo(s.applies_to_sex, SEX))
-  .map((s) => ({ value: s.id, label: s.label, hint: s.synonyms.slice(0, 3).join(", ") }));
+const complaintOptions = () =>
+  CAT.symptoms
+    .filter((s) => s.offer_as_complaint && appliesTo(s.applies_to_sex, SEX))
+    .map((s) => ({ value: s.id, label: s.label, hint: s.synonyms.slice(0, 3).join(", ") }));
 
 function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
   const [seq, setSeq] = useState(1);
@@ -830,7 +831,7 @@ function ComplaintStep({ d, setH, set, openComplaint }: StepProps) {
             <div className="min-w-0 flex-1">
               <Combobox
                 aria-label="Add a complaint"
-                options={COMPLAINT_OPTIONS}
+                options={complaintOptions()}
                 value={null}
                 onChange={(v) => v && add(v)}
                 placeholder="Search symptoms, synonyms and local words"
@@ -4333,14 +4334,23 @@ export interface ClerkDeskProps {
   embedded?: boolean;
   /** Called once, when the clerking is signed. */
   onSigned?: (c: SignedClerking) => void;
+  /** The draft to open on, when the host keeps one for this patient. */
+  start?: Draft;
+  /** Told of every change, so the host can keep the draft while the desk is away. */
+  onDraft?: (d: Draft) => void;
 }
 
 /**
  * The clerking desk as one part: the ten steps, the flags, the note, the plan with its ordering
  * and prescribing tools, and signing. A page or another desk renders it; it keeps its own draft.
  */
-export function ClerkDesk({ embedded = false, onSigned }: ClerkDeskProps) {
-  const [d, setD] = useState<Draft>(() => sampleDraft());
+export function ClerkDesk({ embedded = false, onSigned, start, onDraft }: ClerkDeskProps) {
+  const [d, setD] = useState<Draft>(() => start ?? sampleDraft());
+  useEffect(() => {
+    onDraft?.(d);
+    // Only the draft matters; the host's callback may be new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d]);
   const [step, setStep] = useState<Step>("complaint");
   const [editing, setEditing] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
@@ -4429,7 +4439,8 @@ export function ClerkDesk({ embedded = false, onSigned }: ClerkDeskProps) {
                   )}
                 </span>
                 <span className="text-cap text-tk-ink-3">
-                  {PATIENT.ageYears} y · Male · sample · no photo on file
+                  {PATIENT.ageYears} y · {PATIENT.sex === "male" ? "Male" : "Female"} · sample · no
+                  photo on file
                 </span>
               </span>
             </span>

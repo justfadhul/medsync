@@ -9,6 +9,7 @@
  * still in the basket stay there.
  */
 import type { SignedClerking } from "./clerk";
+import type { Draft } from "./clerk-data";
 import type { DoctorId, NurseId, VitalSet } from "./ward-data";
 import type { ChartTab, OrderX, Page, WardState } from "./ward-store";
 import { CheckIcon } from "lucide-react";
@@ -21,7 +22,15 @@ import { ORDER_FREQUENCY_WORD, ORDER_PRIORITY_WORD } from "@/lib/emr/orders";
 import { drugById } from "@/lib/prescribing/formulary";
 import { COURSE_WORD, FREQUENCY_WORD, PURPOSE_WORD, ROUTE_WORD } from "@/lib/prescribing/plan-rx";
 import { ClerkDesk } from "./clerk";
-import { adultVitals, ALLERGIES, parseNow, PATIENT, TEST_NAME, testDesk } from "./clerk-data";
+import {
+  adultVitals,
+  ALLERGIES,
+  blankDraft,
+  parseNow,
+  PATIENT,
+  TEST_NAME,
+  testDesk,
+} from "./clerk-data";
 import { BED_STATES, FREQUENCIES, NOW, NURSES, toMin, WARD, WARD_PLAN } from "./ward-data";
 import { draftNote, shortDr, useDesk } from "./ward-store";
 
@@ -373,14 +382,22 @@ const DISPOSITION_WORD: Record<string, string> = {
 export function ClerkPage({
   notice,
   onSigned,
+  pid,
+  blank,
 }: {
   /** Said above an unsigned clerking, when the desk is not on the ward side. */
   notice?: string;
-  /** Told after the ward has filed it: the disposition, and the bed when it was Admit. */
+  /** Told when it is signed: the disposition, and the bed when it was Admit and filed on this ward. */
   onSigned?: (kind: string | null, bed: string | null) => void;
+  /** Who is being clerked, when a host desk names them (`clerkFor`); left out, the sample patient. */
+  pid?: string;
+  /** Open on an empty clerking: the sample history belongs to the sample patient only. */
+  blank?: boolean;
 }) {
   const { s, mut, me, intern, say, go, openChart } = useDesk();
-  const k = s.clerking;
+  const key = pid ?? SAMPLE_KEY;
+  // The ward's record of a filed clerking is shown only on the clerking it came from.
+  const k: WardState["clerking"] = (s.clerking.who ?? SAMPLE_KEY) === key ? s.clerking : {};
   const open = (f: { tab?: ChartTab; page?: Page }) =>
     f.tab ? openChart(NEW_ADMISSION, f.tab) : f.page ? go(f.page) : undefined;
   return (
@@ -448,22 +465,38 @@ export function ClerkPage({
         </Notice>
       )}
       <ClerkDesk
+        key={key}
         embedded
+        start={DRAFTS.get(key) ?? (blank ? blankDraft() : undefined)}
+        onDraft={(d) => DRAFTS.set(key, d)}
         onSigned={(c) => {
           const kind = c.draft.plan.disposition?.kind ?? null;
-          onSigned?.(kind, kind === "admit" ? freeBed(s) : null);
-          mut((d) => admitFromClerking(d, c, { id: me.id, intern }));
+          // This ward's sample has one spare chart: the first clerking signed with Admit takes it.
+          const files = pid ? kind === "admit" && !s.clerking.signed : true;
+          onSigned?.(kind, files && kind === "admit" ? freeBed(s) : null);
+          if (files)
+            mut((d) => {
+              admitFromClerking(d, c, { id: me.id, intern });
+              d.clerking.who = key;
+            });
           // The panel that says where each part went is at the top of the page.
           window.scrollTo({ top: 0 });
           say(
-            c.draft.plan.disposition?.kind === "admit"
+            kind === "admit" && files
               ? `Clerking signed · ${PATIENT.name} is on ${WARD.name}`
-              : "Clerking signed · not admitted to this ward",
+              : kind === "admit"
+                ? `Clerking signed · a bed on ${WARD.name} has been asked for ${PATIENT.name}`
+                : "Clerking signed · not admitted to this ward",
           );
         }}
       />
     </div>
   );
 }
+
+const SAMPLE_KEY = "sample";
+/** Drafts by patient, kept while the desk shows someone else. A prototype's memory: gone on reload. */
+const DRAFTS = new Map<string, Draft>();
+export const clearClerkDrafts = () => DRAFTS.clear();
 
 export const clerkingWaiting = (s: WardState): number => (s.clerking.signed ? 0 : 1);

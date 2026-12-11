@@ -6,6 +6,7 @@
  * proposals from the research for this prototype and are not in the product. Patients are the clinic-floor
  * fixture; results, pace and tickets are samples. Nothing is saved.
  */
+import type { ClerkSubject } from "./clerk-data";
 import type { Pt } from "./doctor";
 import type { Line, RxEnv } from "./rx";
 import type { OrderPriority } from "@/lib/emr/orders";
@@ -36,7 +37,7 @@ import {
   VitalRows,
 } from "@/components/tether-kit";
 import { ORDER_PRIORITIES, ORDER_PRIORITY_WORD } from "@/lib/emr/orders";
-import { DESK_WORD, TEST_NAME, testDesk } from "./clerk-data";
+import { DESK_WORD, NO_TRIAGE, SAMPLE_SUBJECT, TEST_NAME, testDesk } from "./clerk-data";
 import { seed as seedDoctor } from "./doctor";
 import { initial, PrescribeDialog as RxDialog, RxEnvContext } from "./rx";
 import { NOW, WARD } from "./ward-data";
@@ -93,8 +94,40 @@ export interface Admit {
   allergy: string;
 }
 
-/** The one patient the clerking engine holds in this sample. */
+/** The clerking fixture's own patient: the one clerking that opens with a history already taken. */
 export const CLERK_ID = "three3";
+
+/** The person with the doctor, as the clerking desk reads them. Only what the clinic record holds is passed. */
+export function clerkSubject(p: Pt): ClerkSubject {
+  if (p.id === CLERK_ID) return SAMPLE_SUBJECT;
+  return {
+    patient: {
+      name: p.name,
+      ageYears: Number(/\d+/.exec(p.who)?.[0] ?? 0),
+      sex: /female/i.test(p.who) ? "female" : "male",
+    },
+    medicines: p.meds.map((m) => ({ name: m.name, frequency: "", adherence: "", source: "" })),
+    allergies: {
+      status:
+        p.allergies.state === "listed"
+          ? "listed"
+          : p.allergies.state === "not_recorded"
+            ? "not_recorded"
+            : "no_known_drug_allergies",
+      confirmedThisVisit: false,
+      items:
+        p.allergies.state === "listed"
+          ? p.allergies.items.map((a) => ({
+              name: a.substance,
+              coded: false,
+              reactions: a.reaction ? [a.reaction] : [],
+            }))
+          : [],
+    },
+    // The clinic record keeps triage readings as words; the clerking takes its own set.
+    triage: NO_TRIAGE,
+  };
+}
 
 interface State {
   pts: Pt[];
@@ -114,7 +147,8 @@ interface State {
   /** Prescriptions written this visit, as the prescribing tool keeps them. */
   rx: Record<string, Line[]>;
   admits: Admit[];
-  clerkSigned: string | null;
+  /** When each clerking was signed, by patient. */
+  clerkSigned: Record<string, string>;
 }
 
 const OUT: Record<Outcome, [string, string]> = {
@@ -208,7 +242,7 @@ function seedClinic(): State {
     moved: 0,
     rx: {},
     admits: [],
-    clerkSigned: null,
+    clerkSigned: {},
   };
 }
 
@@ -243,7 +277,7 @@ export interface Clinic {
   say: (text: string) => void;
   call: (id: string) => void;
   /** The clerking was signed: the disposition, and the bed when it was Admit. */
-  clerked: (kind: string | null, bed: string | null) => void;
+  clerked: (pid: string, kind: string | null, bed: string | null) => void;
   /** The ward gives a bed to someone asked for from the clinic. */
   bed: (id: string, bed: string) => void;
   arrived: (id: string) => void;
@@ -290,13 +324,13 @@ export function useClinic(say: (text: string) => void, doctor: string): Clinic {
         if (!line[0]) return say("No one is waiting.");
         call(line[0].id);
       },
-      clerked: (kind, bed) => {
-        const p = s.pts.find((x) => x.id === CLERK_ID);
+      clerked: (pid, kind, bed) => {
+        const p = s.pts.find((x) => x.id === pid);
         if (!p) return;
         const at = clock();
         set((d) => {
-          const x = d.pts.find((y) => y.id === CLERK_ID)!;
-          d.clerkSigned = at;
+          const x = d.pts.find((y) => y.id === pid)!;
+          d.clerkSigned[pid] = at;
           x.signed = `${at} by you`;
           x.note = "Clerking note signed: history, examination, impression and plan.";
           if (kind !== "admit") return;
@@ -307,7 +341,7 @@ export function useClinic(say: (text: string) => void, doctor: string): Clinic {
             id: x.id,
             name: x.name,
             who: x.who,
-            reason: "In the clerking note",
+            reason: "In the signed clerking note",
             urgency: "today",
             note: "",
             at,
@@ -322,7 +356,7 @@ export function useClinic(say: (text: string) => void, doctor: string): Clinic {
         if (kind === "discharge" || kind === "refer")
           setDlg({
             kind: "finish",
-            id: CLERK_ID,
+            id: pid,
             preset: kind === "refer" ? "referred" : "home",
           });
       },
@@ -507,13 +541,11 @@ function WithYou({ c, p, onClerk }: { c: Clinic; p: Pt; onClerk: () => void }) {
           Send for tests
         </Button>
         <Button onClick={() => c.ask({ kind: "record", id: p.id })}>Open their record</Button>
-        {p.id === CLERK_ID && !c.s.clerkSigned ? (
-          <Button tone="primary" onClick={onClerk}>
-            Clerk
-          </Button>
-        ) : null}
+        <Button tone={c.s.clerkSigned[p.id] ? "secondary" : "primary"} onClick={onClerk}>
+          {c.s.clerkSigned[p.id] ? "Open the clerking" : "Clerk"}
+        </Button>
         <Button
-          tone={p.id === CLERK_ID && !c.s.clerkSigned ? "secondary" : "primary"}
+          tone={c.s.clerkSigned[p.id] ? "primary" : "secondary"}
           onClick={() => c.ask({ kind: "finish", id: p.id })}
         >
           Finish visit

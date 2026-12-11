@@ -195,6 +195,8 @@ export interface WardState {
   /** Free beds promised to someone on their way up from the clinic. */
   bedsHeld: string[];
   clerking: {
+    /** Whose clerking was filed here, when a host desk named them. */
+    who?: string;
     signed?: string;
     bed?: string;
     /** Signed with another disposition: nothing joins this ward. */
