@@ -365,6 +365,7 @@ export function NoteBlocks({
       {blocks.map((b) => (
         <section
           key={b.key}
+          aria-current={b.key === current ? "true" : undefined}
           className={cx(
             "rounded-ctl border px-2 py-1.5",
             b.key === current ? "border-tk-accent-line bg-tk-accent-tint" : "border-transparent",

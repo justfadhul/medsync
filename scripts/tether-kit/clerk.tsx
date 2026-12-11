@@ -4325,6 +4325,15 @@ export function ClerkSite() {
   const [signing, setSigning] = useState(false);
   const [theme, setTheme] = useState<Theme>("auto");
   const [full, setFull] = useState(false);
+  /* The note follows the step: its block for the open step is brought into view in the side column. */
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>(
+      'aside[aria-label="Flags and the note"] [aria-current]',
+    );
+    const box = el?.closest("aside");
+    if (!el || !box || box.scrollHeight <= box.clientHeight) return;
+    box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 48;
+  }, [step]);
   const [dock, setDock] = useState<DockTab>("note");
   const [view, setView] = useState<"clerking" | "schedule">("clerking");
   const [access, setAccess] = useState(false);

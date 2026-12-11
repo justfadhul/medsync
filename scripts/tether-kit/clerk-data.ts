@@ -17,11 +17,11 @@ import type { Finding, FindingRef } from "@/lib/clerking/impression/facts";
 import type { Edge, Known } from "@/lib/clerking/impression/relations";
 import type { DueLabel } from "@/lib/clerking/impression/relations-catalogue";
 import type { Linked } from "@/lib/clerking/linkage";
-import type { PlanDraft } from "@/lib/clerking/plan/draft";
+import type { PlanBasketRx, PlanDraft } from "@/lib/clerking/plan/draft";
 import type { ObsRequirement } from "@/lib/clerking/plan/observations";
 import type { AdmissionAnswer, PlanRecord } from "@/lib/clerking/plan/record";
 import type { SummaryDraft } from "@/lib/clerking/summary/review";
-import type { OrderPriority } from "@/lib/emr/orders";
+import type { OrderFrequency, OrderPriority } from "@/lib/emr/orders";
 import type { AdultVitals } from "@/lib/triage/types";
 
 import CAGE from "@/data/clerking/cage.v1.json";
@@ -77,6 +77,7 @@ import {
   summaryText,
 } from "@/lib/clerking/summary/review";
 import { chartsToOpen } from "@/lib/emr/charts/rules";
+import { drugById } from "@/lib/prescribing/formulary";
 import { scoreNews2 } from "@/lib/triage/scoring/news2";
 import {
   patientThree3,
@@ -159,14 +160,23 @@ export interface Draft {
   rel: DxLink[];
   /** Tests in the plan, by `test.*` id: chosen on the board or on a problem's card. */
   tests: string[];
-  /** A test added to a problem by hand ("Add another test"): the problems it is for. */
+  /** The problems a test is for, once chosen on a problem; absent, every problem that lists it. */
   testFor: Record<string, string[]>;
   /** The priority chosen in the basket; routine until changed. */
   priority: Record<string, OrderPriority>;
+  /** How often a routine test is done; once until changed. */
+  freq: Record<string, OrderFrequency>;
   /** Tests placed from the basket: a sample, sent nowhere. */
-  orders: Record<string, { priority: OrderPriority; at: string }>;
+  orders: Record<string, { priority: OrderPriority; frequency: OrderFrequency | null; at: string }>;
   /** What the patient already takes, decided at admission (by medicine name). */
-  meds: Record<string, Exclude<AdmissionAnswer, "pending" | "changed">>;
+  meds: Record<
+    string,
+    { answer: Exclude<AdmissionAnswer, "pending" | "changed">; reason?: string }
+  >;
+  /** Prescriptions waiting in the basket: every value typed by the clinician. */
+  rx: PlanBasketRx[];
+  /** Prescriptions placed from the basket: a sample, sent nowhere. */
+  rxPlaced: (PlanBasketRx & { at: string; cancelled?: boolean })[];
   /** Step 10's draft as the real desk keeps it (`content.plan`), without the basket. */
   plan: PlanDraft;
   signed: string | null;
@@ -214,8 +224,11 @@ export function sampleDraft(): Draft {
     tests: [],
     testFor: {},
     priority: {},
+    freq: {},
     orders: {},
     meds: {},
+    rx: [],
+    rxPlaced: [],
     plan: {},
     signed: null,
   };
@@ -309,10 +322,12 @@ export function planOf(
     names: TEST_NAME,
     uuids: Object.fromEntries(Object.keys(TEST_NAME).map((k) => [k, k])),
   });
-  const reasons = (t: string) =>
-    cards
-      .filter((c) => c.tests.some((x) => x.key === t) || d.testFor[t]?.includes(c.logicalId))
+  const reasons = (t: string) => {
+    const own = d.testFor[t];
+    return cards
+      .filter((c) => (own?.length ? own.includes(c.logicalId) : c.tests.some((x) => x.key === t)))
       .map((c) => c.versionId);
+  };
   const name = (t: string) => TEST_NAME[t] ?? testWords(t);
   const draft: PlanDraft = {
     ...d.plan,
@@ -327,11 +342,11 @@ export function planOf(
             testKey: t,
             display: name(t),
             priority,
-            frequency: priority === "routine" ? ("once" as const) : null,
+            frequency: priority === "routine" ? (d.freq[t] ?? "once") : null,
             reasonConditionIds: reasons(t),
           };
         }),
-      prescriptions: [],
+      prescriptions: d.rx,
     },
   };
   const record: PlanRecord = {
@@ -341,17 +356,31 @@ export function planOf(
       testKey: t,
       testId: t,
       priority: o.priority,
-      frequency: o.priority === "routine" ? "once" : null,
+      frequency: o.frequency,
       reasonConditionIds: reasons(t),
       at: o.at,
       statusText: "Sample: sent nowhere",
       open: true,
     })),
-    prescriptions: [],
+    prescriptions: d.rxPlaced.map((r) => ({
+      id: r.clientKey,
+      drugId: r.drugId,
+      drugName: r.drugName,
+      display: r.display,
+      conditionId: r.conditionId,
+      kind: r.kind,
+      state: r.cancelled ? "cancelled" : "active",
+      awaitingCosign: false,
+      cosignWithheld: false,
+      answered: [],
+      edits: [],
+      at: r.at,
+    })),
     medicines: MEDICINES.map((m) => ({
       id: m.name,
       display: m.name,
-      answer: d.meds[m.name] ?? "pending",
+      answer: d.meds[m.name]?.answer ?? "pending",
+      reason: d.meds[m.name]?.reason?.trim() || undefined,
     })),
     charts: [],
   };
@@ -359,13 +388,23 @@ export function planOf(
   const willOpen = chartsToOpen({
     observationFrequency: draft.observations?.frequency ?? null,
     problems: cards.map((c) => ({ profileId: c.profileId, label: c.display })),
-    items: basketOf(draft).orders.map((o) => ({
-      type: "order" as const,
-      id: o.clientKey,
-      testKey: o.testKey,
-      frequency: o.frequency,
-      label: o.display,
-    })),
+    items: [
+      ...[...basketOf(draft).orders, ...record.orders].map((o) => ({
+        type: "order" as const,
+        id: "clientKey" in o ? o.clientKey : o.id,
+        testKey: o.testKey ?? "",
+        frequency: o.frequency,
+        label: o.display,
+      })),
+      ...[...d.rx, ...d.rxPlaced.filter((r) => !r.cancelled)].map((r) => ({
+        type: "prescription" as const,
+        id: r.clientKey,
+        drugId: r.drugId,
+        classId: drugById(r.drugId)?.class ?? "",
+        kind: r.kind,
+        label: r.display,
+      })),
+    ],
     news2AtClerking: null,
   });
   return {
