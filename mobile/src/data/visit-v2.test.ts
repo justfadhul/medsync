@@ -4,9 +4,14 @@ import type { AppointmentRow } from "@/lib/booking";
 import { chipFor, groupCode, payLineFor, ticketFor } from "@/data/visit-v2";
 
 jest.mock("@/lib/supabase", () => ({ supabase: {} }));
-jest.mock("@/lib/edge", () => ({ callEdge: jest.fn(), requestId: () => "00000000-0000-4000-8000-000000000001" }));
+jest.mock("@/lib/edge", () => ({
+  callEdge: jest.fn(),
+  requestId: () => "00000000-0000-4000-8000-000000000001",
+}));
 
-const visit = (over: Partial<AppointmentRow> = {}): AppointmentRow & { quotedFeeUgx: number | null } =>
+const visit = (
+  over: Partial<AppointmentRow> = {},
+): AppointmentRow & { quotedFeeUgx: number | null } =>
   ({
     id: "a1",
     startsAtIso: "2026-11-16T05:00:00.000Z",
@@ -28,7 +33,14 @@ describe("v2 ticket view of a visit", () => {
     expect(groupCode("k7m42q")).toBe("K7M 42Q");
     expect(groupCode(null)).toBe("—");
     const t = ticketFor(visit(), undefined, "Esther N.");
-    expect(t).toMatchObject({ hospitalInitials: "KG", day: "16", clinic: "General OPD", code: "K7M 42Q", doctorTime: false, patient: "Esther N." });
+    expect(t).toMatchObject({
+      hospitalInitials: "KG",
+      day: "16",
+      clinic: "General OPD",
+      code: "K7M 42Q",
+      doctorTime: false,
+      patient: "Esther N.",
+    });
     expect(t.window).toBe("08:00 to 10:00");
     expect(t.dayLine).toBe("Monday · November");
   });
@@ -41,7 +53,10 @@ describe("v2 ticket view of a visit", () => {
   });
 
   it("before a bill exists the quoted fee shows as to pay; a free visit shows nothing", () => {
-    expect(payLineFor({ quotedFeeUgx: 30000 }, undefined)).toEqual({ kind: "to_pay", amountUgx: 30000 });
+    expect(payLineFor({ quotedFeeUgx: 30000 }, undefined)).toEqual({
+      kind: "to_pay",
+      amountUgx: 30000,
+    });
     expect(payLineFor({ quotedFeeUgx: null }, undefined)).toEqual({ kind: "free" });
   });
 
@@ -57,7 +72,12 @@ describe("v2 ticket view of a visit", () => {
       receiptNumber: 421,
       paidChannel: "app" as const,
     };
-    expect(payLineFor({ quotedFeeUgx: 30000 }, pay)).toEqual({ kind: "paid", amountUgx: 30000, method: "mtn", receiptNumber: 421 });
+    expect(payLineFor({ quotedFeeUgx: 30000 }, pay)).toEqual({
+      kind: "paid",
+      amountUgx: 30000,
+      method: "mtn",
+      receiptNumber: 421,
+    });
     expect(chipFor(pay)).toBe("paid_app");
     expect(chipFor(undefined)).toBe("at_hospital");
   });

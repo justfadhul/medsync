@@ -9,18 +9,17 @@ import type { HomeCare, TrendMetric } from "@/features/v2/home-top";
 import type { CardReading, DoseTick, PlanSlot } from "@patient-core/care-plan";
 import type { Hero, TodayState } from "@patient-core/today-hero";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
 import { CARE_V2_COPY } from "@content/patient-app/care";
 import { careTodayState, kampalaDayKey, medsWeek, planDay, tenDays } from "@patient-core/care-plan";
 import { UNITS } from "@patient-core/readings";
 import { heroFor } from "@patient-core/today-hero";
+import { useFocusEffect, useRouter } from "expo-router";
 
 import { Screen } from "@/components/tide";
 import { loadCare, tickDose } from "@/data/care-v2";
 import { useReadings } from "@/data/readings";
-import { newId } from "@/offline/outbox";
 import { useNow } from "@/lib/use-now";
-
+import { newId } from "@/offline/outbox";
 import { CarePlanV2, CareTodayV2, MedicinesV2 } from "./care-today";
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -37,7 +36,11 @@ function heroWords(state: TodayState): TodayState {
 
 /** The readings a programme follows, in the order its cards are shown. */
 function programmeMetrics(programme: string): TrendMetric[] {
-  return programme === "diabetes" ? ["sugar", "weight"] : programme === "hypertension" ? ["bp", "weight"] : ["sugar", "bp", "weight"];
+  return programme === "diabetes"
+    ? ["sugar", "weight"]
+    : programme === "hypertension"
+      ? ["bp", "weight"]
+      : ["sugar", "bp", "weight"];
 }
 
 /**
@@ -78,7 +81,13 @@ function useCare(turn = 0) {
       recordedAtIso: new Date().toISOString(),
     };
     setLocal((l) => [...l, t]);
-    const r = await tickDose({ planVersionId: care.planVersionId, medicineKey: s.itemKey, dueAtIso: s.dueAtIso, status: "taken", clientKey: newId() });
+    const r = await tickDose({
+      planVersionId: care.planVersionId,
+      medicineKey: s.itemKey,
+      dueAtIso: s.dueAtIso,
+      status: "taken",
+      clientKey: newId(),
+    });
     if (r === "failed") setLocal((l) => l.filter((x) => x !== t));
     setNote(r === "queued" ? CARE_V2_COPY.plan.offline : null);
   };
@@ -90,10 +99,22 @@ export function CareTodayV2Route() {
   const { now, care, ticks, slots, week, tick, note } = useCare();
   const { readings } = useReadings();
   if (!care) return null;
-  const state = careTodayState({ items: care.items, ticks, alerts: care.alerts, asks: care.asks, visitToday: null, now });
+  const state = careTodayState({
+    items: care.items,
+    ticks,
+    alerts: care.alerts,
+    asks: care.asks,
+    visitToday: null,
+    now,
+  });
   const hero: Hero = heroFor(heroWords(state));
   const card = readings as unknown as CardReading[];
-  const snippets = programmeMetrics(care.programme).map((m) => ({ metric: m, ctx: "fasting" as const, unit: UNITS[m], ...tenDays(card, m, now) }));
+  const snippets = programmeMetrics(care.programme).map((m) => ({
+    metric: m,
+    ctx: "fasting" as const,
+    unit: UNITS[m],
+    ...tenDays(card, m, now),
+  }));
   return (
     <CareTodayV2
       hero={hero}
@@ -140,12 +161,25 @@ export function useHomeCare(): HomeCare {
   if (!loaded) return { state: "loading" };
   if (!care) return { state: "none" };
   const today = heroWords(
-    careTodayState({ items: care.items, ticks, alerts: care.alerts, asks: care.asks, visitToday: null, now }),
+    careTodayState({
+      items: care.items,
+      ticks,
+      alerts: care.alerts,
+      asks: care.asks,
+      visitToday: null,
+      now,
+    }),
   );
   const card = readings as unknown as CardReading[];
   const weeks = programmeMetrics(care.programme).map((m) => {
     const ten = tenDays(card, m, now);
-    return { metric: m, ctx: "fasting" as const, unit: UNITS[m], days: ten.days.slice(-7), weekAgo: ten.weekAgo };
+    return {
+      metric: m,
+      ctx: "fasting" as const,
+      unit: UNITS[m],
+      days: ten.days.slice(-7),
+      weekAgo: ten.weekAgo,
+    };
   });
   const trend = weeks.find((w) => w.days.some((d) => d.value !== null)) ?? weeks[0] ?? null;
   return {

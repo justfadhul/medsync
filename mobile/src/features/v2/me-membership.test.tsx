@@ -1,14 +1,20 @@
+import { plansFrom } from "@patient-core/membership";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { plansFrom } from "@patient-core/membership";
 
 import { MeMembershipV2 } from "@/features/v2/me-membership";
 import { ThemeProvider } from "@/theme/theme";
 
 jest.mock("@/lib/supabase", () => ({ supabase: {} }));
-jest.mock("@/lib/edge", () => ({ requestId: () => "00000000-0000-4000-8000-000000000001", callEdge: jest.fn() }));
+jest.mock("@/lib/edge", () => ({
+  requestId: () => "00000000-0000-4000-8000-000000000001",
+  callEdge: jest.fn(),
+}));
 
-const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+const METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
 const plans = plansFrom(
   [
     { tier: "plus_care", period: "monthly", amountUgx: 10_000, effectiveFrom: "2026-11-16" },
@@ -22,10 +28,20 @@ const base = {
   endsLabel: "2026-12-16",
   name: "Sample Member",
   memberNo: "K7M 42Q",
-  id: { emergencyContact: "—", bloodGroup: null, allergies: [], conditions: [], hospitalLine: "Demo Hospital" },
+  id: {
+    emergencyContact: "—",
+    bloodGroup: null,
+    allergies: [],
+    conditions: [],
+    hospitalLine: "Demo Hospital",
+  },
   plans,
   msisdn: "0772000123",
-  qrToken: async () => ({ ok: true as const, modules: ["101", "010", "101"], expiresAt: "2099-01-01T00:00:00Z" }),
+  qrToken: async () => ({
+    ok: true as const,
+    modules: ["101", "010", "101"],
+    expiresAt: "2099-01-01T00:00:00Z",
+  }),
 };
 const wrap = (ui: React.ReactElement) =>
   render(
@@ -68,7 +84,14 @@ describe("Me v2 (Step 10)", () => {
     const onSeePlans = jest.fn();
     const quiet = { trialUsed: true, startTrial: jest.fn(), pay: jest.fn() };
     const view = await wrap(
-      <MeMembershipV2 {...base} {...quiet} tier="plus_care" trial part="card" onSeePlans={onSeePlans} />,
+      <MeMembershipV2
+        {...base}
+        {...quiet}
+        tier="plus_care"
+        trial
+        part="card"
+        onSeePlans={onSeePlans}
+      />,
     );
     // The card, and the plan held with its date; no plan to choose and nothing to pay here.
     expect(screen.getByText("K7M 42Q")).toBeTruthy();

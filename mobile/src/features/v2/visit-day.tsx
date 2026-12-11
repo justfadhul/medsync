@@ -11,8 +11,8 @@ import type { VisitQuestion } from "@/data/visit-v2";
 import type { AheadRead } from "@/features/visits/logic";
 import type { StageView } from "@patient-core/visit-stages";
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
 import { VISIT_COPY } from "@content/patient-app/visit";
+import { Text, TextInput, View } from "react-native";
 
 import { Button, Chip, SectionHead, TextLink } from "@/components/tide";
 import { Icon } from "@/components/tide/icon";
@@ -55,7 +55,9 @@ export function VisitDay(p: VisitDayProps) {
   };
   return (
     <View style={{ gap: 28 }}>
-      {p.calledRoom ? <CalledBanner room={p.calledRoom} code={p.ticket.code} onOnMyWay={p.onOnMyWay} /> : null}
+      {p.calledRoom ? (
+        <CalledBanner room={p.calledRoom} code={p.ticket.code} onOnMyWay={p.onOnMyWay} />
+      ) : null}
       <TicketV2 {...p.ticket} onPayNow={p.onPayNow} />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: tSpace[2] }}>
@@ -106,21 +108,49 @@ export function VisitDay(p: VisitDayProps) {
         {p.questions.map((q) => (
           <View
             key={q.id}
-            style={{ flexDirection: "row", alignItems: "center", gap: tSpace[3], padding: tSpace[3], borderRadius: tRadius.row, backgroundColor: t.surface2 }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: tSpace[3],
+              padding: tSpace[3],
+              borderRadius: tRadius.row,
+              backgroundColor: t.surface2,
+            }}
           >
             <Press
               onPress={() => p.onMarkQuestion(q.id, q.asked ? "not_asked" : "asked")}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: q.asked }}
               accessibilityLabel={`${Q.asked}: ${q.body}`}
-              style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: "center", justifyContent: "center", borderColor: q.asked ? t.accent : t.lineStrong, backgroundColor: q.asked ? t.accent : "transparent" }}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                borderWidth: 2,
+                alignItems: "center",
+                justifyContent: "center",
+                borderColor: q.asked ? t.accent : t.lineStrong,
+                backgroundColor: q.asked ? t.accent : "transparent",
+              }}
             >
               {q.asked ? <Icon name="check" size={14} color={t.onAccent} /> : <View />}
             </Press>
-            <Text style={[tType.body, { flex: 1, color: q.asked ? t.ink3 : t.ink, textDecorationLine: q.asked ? "line-through" : "none" }]}>
+            <Text
+              style={[
+                tType.body,
+                {
+                  flex: 1,
+                  color: q.asked ? t.ink3 : t.ink,
+                  textDecorationLine: q.asked ? "line-through" : "none",
+                },
+              ]}
+            >
               {q.body}
             </Text>
-            <Press onPress={() => p.onMarkQuestion(q.id, "remove")} accessibilityLabel={`${Q.remove}: ${q.body}`}>
+            <Press
+              onPress={() => p.onMarkQuestion(q.id, "remove")}
+              accessibilityLabel={`${Q.remove}: ${q.body}`}
+            >
               <Icon name="close" size={18} color={t.ink3} />
             </Press>
           </View>
@@ -141,12 +171,35 @@ export function VisitDay(p: VisitDayProps) {
             maxLength={280}
             accessibilityLabel={Q.add}
             onSubmitEditing={() => add(draft, false)}
-            style={[tType.body, { flex: 1, minHeight: 48, paddingHorizontal: tSpace[4], borderRadius: tRadius.field, backgroundColor: t.surface, color: t.ink }]}
+            style={[
+              tType.body,
+              {
+                flex: 1,
+                minHeight: 48,
+                paddingHorizontal: tSpace[4],
+                borderRadius: tRadius.field,
+                backgroundColor: t.surface,
+                color: t.ink,
+              },
+            ]}
           />
-          <Button label="Add" onPress={() => add(draft, false)} size="md" variant="soft" disabled={!draft.trim()} />
+          <Button
+            label="Add"
+            onPress={() => add(draft, false)}
+            size="md"
+            variant="soft"
+            disabled={!draft.trim()}
+          />
         </View>
         {p.nurseNote ? (
-          <View style={{ padding: tSpace[4], borderRadius: tRadius.row, backgroundColor: t.surface, gap: 4 }}>
+          <View
+            style={{
+              padding: tSpace[4],
+              borderRadius: tRadius.row,
+              backgroundColor: t.surface,
+              gap: 4,
+            }}
+          >
             <Text style={[tType.overline, { color: t.ink3 }]}>{Q.nurseNote}</Text>
             <Text style={[tType.body, { color: t.ink }]}>{p.nurseNote}</Text>
             {p.onEditNote ? (

@@ -1,5 +1,6 @@
 import type { DangerKind } from "@patient-core/danger-flow";
 import { useState } from "react";
+import { dangerFor } from "@patient-core/danger-flow";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,7 +11,6 @@ import { RECHECK_MINUTES } from "@/features/safety/config";
 import { readingFromParams } from "@/features/safety/danger";
 import { DangerFlowBody } from "@/features/v2/my-care-routes";
 import { flag } from "@/lib/flags";
-import { dangerFor } from "@patient-core/danger-flow";
 import { checkReading, UNITS } from "@/lib/readings";
 import { useNow } from "@/lib/use-now";
 import { ForcedScheme, useTide } from "@/theme/theme";
@@ -46,12 +46,7 @@ export default function DangerScreen() {
 function DangerFlowScreen({ kind }: { kind: DangerKind }) {
   const [helpInPage, setHelpInPage] = useState(false);
   return (
-    <Screen
-      stagger={false}
-      helpSource="danger"
-      back={{}}
-      help={helpInPage ? "none" : "round"}
-    >
+    <Screen stagger={false} helpSource="danger" back={{}} help={helpInPage ? "none" : "round"}>
       <DangerFlowBody kind={kind} onHelpInPage={setHelpInPage} />
     </Screen>
   );

@@ -12,11 +12,11 @@ import { medicinesRepo, SLOT_WORDS, useMedicines } from "@/data/medicines";
 import { useToast } from "@/features/care-more/use-toast";
 import { AddMedicineForm } from "@/features/care/add-medicine";
 import { dayHeadline, lastSevenDays, shortDate, timelineFill } from "@/features/care/logic";
+import { MedicinesV2Route } from "@/features/v2/care-routes";
+import { flag } from "@/lib/flags";
 import { useNow } from "@/lib/use-now";
 import { EASE_OUT, fade, OVERSHOOT, ringFillMs } from "@/motion/presets";
 import { savedLine } from "@/offline/outbox";
-import { flag } from "@/lib/flags";
-import { MedicinesV2Route } from "@/features/v2/care-routes";
 import { useTide } from "@/theme/theme";
 import { tFont, tRadius, tSpace, tType } from "@/theme/tide";
 

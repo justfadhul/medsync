@@ -162,7 +162,11 @@ export function flushOutbox(): Promise<number> {
       if (!me) return 0;
       const client = await db();
       return await drain(async (item) => {
-        if (item.kind === "reading" || item.kind === "dose" || (item.kind === "message" && item.payload.owner))
+        if (
+          item.kind === "reading" ||
+          item.kind === "dose" ||
+          (item.kind === "message" && item.payload.owner)
+        )
           return sendCare(item, me);
         const row = rowOf(item);
         if (!row || row.patient_user_id !== me) return false;
@@ -188,7 +192,12 @@ async function sendCare(item: OutboxItem, me: string): Promise<boolean> {
   if (item.payload.owner !== me) return false;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { callEdge } = require("@/lib/edge") as typeof import("@/lib/edge");
-  const fn = item.kind === "reading" ? "pt-care-reading" : item.kind === "dose" ? "pt-dose-event" : "pt-care-message";
+  const fn =
+    item.kind === "reading"
+      ? "pt-care-reading"
+      : item.kind === "dose"
+        ? "pt-dose-event"
+        : "pt-care-message";
   const res = await callEdge(fn, item.payload.body as Record<string, unknown>);
   if (res.ok) return true;
   if (res.code === "offline") return false;

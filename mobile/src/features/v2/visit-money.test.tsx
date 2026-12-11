@@ -1,6 +1,6 @@
+import { visitMoney } from "@patient-core/visit-money";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { visitMoney } from "@patient-core/visit-money";
 
 import { payerLine, VisitMoneySection } from "@/features/v2/visit-money";
 import { ThemeProvider } from "@/theme/theme";
@@ -50,7 +50,12 @@ describe("VisitMoneySection (Step 6)", () => {
     await fireEvent.press(screen.getByText("Airtel Money"));
     await fireEvent.press(screen.getByText("Pay with MoMo"));
     await waitFor(() => expect(screen.getByText("Paid")).toBeTruthy());
-    expect(pay).toHaveBeenCalledWith({ billId: "b1", kind: "visit", network: "airtel", msisdn: "0772000123" });
+    expect(pay).toHaveBeenCalledWith({
+      billId: "b1",
+      kind: "visit",
+      network: "airtel",
+      msisdn: "0772000123",
+    });
   });
 
   it("S13: nothing taken leaves the cash office open and offers Try again", async () => {

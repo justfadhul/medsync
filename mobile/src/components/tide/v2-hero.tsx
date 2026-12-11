@@ -4,9 +4,9 @@
  * (src/theme/colour-laws.test.ts), a clinical-safety review. The words are the web's (@content/patient-app/care).
  */
 import type { Hero } from "@patient-core/today-hero";
-import { Text, View } from "react-native";
 import { CARE_V2_COPY } from "@content/patient-app/care";
 import { heroTone } from "@patient-core/today-hero";
+import { Text, View } from "react-native";
 
 import { Button } from "@/components/tide/primitives";
 import { useTide } from "@/theme/theme";
@@ -24,7 +24,11 @@ export function HeroCard({ hero, onAction }: { hero: Hero; onAction?: () => void
       case "team":
         return { kicker: H.team, title: hero.ask.from, action: H.teamAction };
       case "due":
-        return { kicker: H.due, title: `${hero.due.label} · ${hero.due.dueAt}`, action: H.dueAction };
+        return {
+          kicker: H.due,
+          title: `${hero.due.label} · ${hero.due.dueAt}`,
+          action: H.dueAction,
+        };
       case "visit":
         return { kicker: H.visit, title: hero.visit.window, action: H.visitAction };
       case "next":
@@ -38,12 +42,25 @@ export function HeroCard({ hero, onAction }: { hero: Hero; onAction?: () => void
   return (
     <View
       accessibilityRole={hero.kind === "danger" ? "alert" : undefined}
-      style={{ backgroundColor: bg, borderRadius: 22, padding: tSpace[5], gap: tSpace[3], boxShadow: tone === "emergency" ? t.shadow.emergency : t.shadow.card }}
+      style={{
+        backgroundColor: bg,
+        borderRadius: 22,
+        padding: tSpace[5],
+        gap: tSpace[3],
+        boxShadow: tone === "emergency" ? t.shadow.emergency : t.shadow.card,
+      }}
     >
       <Text style={[tType.overline, { color: fg, opacity: 0.85 }]}>{words.kicker}</Text>
-      {words.title ? <Text style={{ fontFamily: tFont.semibold, fontSize: 24, color: fg }}>{words.title}</Text> : null}
+      {words.title ? (
+        <Text style={{ fontFamily: tFont.semibold, fontSize: 24, color: fg }}>{words.title}</Text>
+      ) : null}
       {words.action && onAction ? (
-        <Button label={words.action} onPress={onAction} variant={tone === "accent" ? "accent" : "soft"} size="md" />
+        <Button
+          label={words.action}
+          onPress={onAction}
+          variant={tone === "accent" ? "accent" : "soft"}
+          size="md"
+        />
       ) : null}
     </View>
   );

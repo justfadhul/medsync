@@ -1,6 +1,7 @@
 import type { IconName } from "@/components/tide";
 import type { TrendTile } from "@/data/trends";
 import type { Href } from "expo-router";
+import { CARE_V2_COPY } from "@content/patient-app/care";
 import { useRouter } from "expo-router";
 import { Text, View } from "react-native";
 
@@ -25,9 +26,8 @@ import { SLOT_WORDS, useMedicines } from "@/data/medicines";
 import { useReadings } from "@/data/readings";
 import { trendTiles } from "@/data/trends";
 import { lastSevenDays, longDate } from "@/features/care/logic";
-import { flag } from "@/lib/flags";
 import { CareTodayV2Route } from "@/features/v2/care-routes";
-import { CARE_V2_COPY } from "@content/patient-app/care";
+import { flag } from "@/lib/flags";
 import { THRESHOLDS_NOTE } from "@/lib/readings";
 import { useNow } from "@/lib/use-now";
 import { useTide } from "@/theme/theme";
@@ -53,8 +53,18 @@ function CareTodayTabV2() {
     <Screen underNav bell title={CARE_V2_COPY.hero.title}>
       <CareTodayV2Route />
       <View style={{ gap: tSpace[3], marginTop: tSpace[5] }}>
-        <Button label={CARE_V2_COPY.myCare.title} variant="outline" icon="users" onPress={() => router.push("/care/my-care")} />
-        <Button label={CARE_V2_COPY.wellness.title} variant="outline" icon="heart" onPress={() => router.push("/wellness")} />
+        <Button
+          label={CARE_V2_COPY.myCare.title}
+          variant="outline"
+          icon="users"
+          onPress={() => router.push("/care/my-care")}
+        />
+        <Button
+          label={CARE_V2_COPY.wellness.title}
+          variant="outline"
+          icon="heart"
+          onPress={() => router.push("/wellness")}
+        />
       </View>
     </Screen>
   );

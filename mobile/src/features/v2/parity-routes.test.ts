@@ -7,11 +7,17 @@ import { join } from "path";
 
 const APP = join(__dirname, "..", "..", "app");
 const renames = JSON.parse(
-  readFileSync(join(__dirname, "..", "..", "..", "..", "tests", "parity", "patient-app", "renames.json"), "utf8"),
+  readFileSync(
+    join(__dirname, "..", "..", "..", "..", "tests", "parity", "patient-app", "renames.json"),
+    "utf8",
+  ),
 ) as { status: string; dropped: unknown[]; phone: Record<string, string> };
 
 function routeExists(key: string): boolean {
-  if (key.endsWith("/*")) return existsSync(join(APP, key.slice(0, -2))) || existsSync(join(APP, "(app)", key.slice(0, -2)));
+  if (key.endsWith("/*"))
+    return (
+      existsSync(join(APP, key.slice(0, -2))) || existsSync(join(APP, "(app)", key.slice(0, -2)))
+    );
   return [join(APP, "(app)", `${key}.tsx`), join(APP, `${key}.tsx`)].some(existsSync);
 }
 

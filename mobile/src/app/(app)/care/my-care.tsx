@@ -1,5 +1,5 @@
-import { Redirect } from "expo-router";
 import { CARE_V2_COPY } from "@content/patient-app/care";
+import { Redirect } from "expo-router";
 
 import { Screen } from "@/components/tide";
 import { MyCareBody } from "@/features/v2/my-care-routes";

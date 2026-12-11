@@ -17,17 +17,17 @@
  * stage (`0` is "No one is ahead of you."); left out, or not a whole number, the card has no count, as before
  * arrival or after a failed read.
  */
-import type { VisitQuestion } from "@/data/visit-v2";
-import type { AppointmentRow } from "@/lib/booking";
 import type { VisitPlace } from "@/components/tide/v2-shell";
+import type { VisitQuestion } from "@/data/visit-v2";
 import type { HomeVisit } from "@/features/v2/home";
 import type { HomeCare, HomeTrend } from "@/features/v2/home-top";
+import type { AppointmentRow } from "@/lib/booking";
 import type { TodayState } from "@patient-core/today-hero";
-import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
+import { stageOf } from "@patient-core/visit-stages";
+import { useLocalSearchParams } from "expo-router";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { stageOf } from "@patient-core/visit-stages";
 
 import { Screen } from "@/components/tide";
 import { PayChoice, PromptStatus } from "@/components/tide/v2";
@@ -66,9 +66,16 @@ const PAID = {
 };
 
 /** Sample readings for the trend card: seven days ending today, two with none. Belong to nobody. */
-const WEEK = ["13", "14", "15", "16", "17", "18", "19"].map((d) => ({ date: `${d} Nov`, dayKey: `2026-11-${d}` }));
+const WEEK = ["13", "14", "15", "16", "17", "18", "19"].map((d) => ({
+  date: `${d} Nov`,
+  dayKey: `2026-11-${d}`,
+}));
 const week = (values: (number | null)[], bottoms?: (number | null)[]) =>
-  WEEK.map((d, i) => ({ ...d, value: values[i] ?? null, ...(bottoms ? { bottom: bottoms[i] ?? null } : {}) }));
+  WEEK.map((d, i) => ({
+    ...d,
+    value: values[i] ?? null,
+    ...(bottoms ? { bottom: bottoms[i] ?? null } : {}),
+  }));
 const TRENDS: Record<string, HomeTrend> = {
   bp: {
     metric: "bp",
@@ -109,13 +116,29 @@ const TRENDS: Record<string, HomeTrend> = {
   },
 };
 /** No reading at all: every day is a gap. */
-const EMPTY_WEEK: HomeTrend = { metric: "bp", ctx: "fasting", unit: "mmHg", days: week([]), weekAgo: null };
-const QUIET: TodayState = { danger: null, teamAsks: null, dueNow: null, visitToday: null, nextItem: null, nothingUntil: null };
+const EMPTY_WEEK: HomeTrend = {
+  metric: "bp",
+  ctx: "fasting",
+  unit: "mmHg",
+  days: week([]),
+  weekAgo: null,
+};
+const QUIET: TodayState = {
+  danger: null,
+  teamAsks: null,
+  dueNow: null,
+  visitToday: null,
+  nextItem: null,
+  nothingUntil: null,
+};
 const TODAYS: Record<string, TodayState> = {
   trends: QUIET,
   first: QUIET,
   due: { ...QUIET, dueNow: { kind: "dose", key: "m@08:00", label: "Metformin", dueAt: "08:00" } },
-  team: { ...QUIET, teamAsks: { id: "a1", from: "Your care team", at: "2026-11-19T06:10:00.000Z" } },
+  team: {
+    ...QUIET,
+    teamAsks: { id: "a1", from: "Your care team", at: "2026-11-19T06:10:00.000Z" },
+  },
   danger: { ...QUIET, danger: { kind: "very_high_bp", at: "09:10" } },
 };
 
@@ -142,7 +165,12 @@ export default function DevVisitV2() {
     if (scheme === "dark" || scheme === "light") setPreference(scheme);
   }, [scheme, setPreference]);
   const [questions, setQuestions] = useState<VisitQuestion[]>([
-    { id: "q1", body: "Is my blood pressure medicine still right for me?", suggested: false, asked: true },
+    {
+      id: "q1",
+      body: "Is my blood pressure medicine still right for me?",
+      suggested: false,
+      asked: true,
+    },
     { id: "q2", body: "When should I come back?", suggested: true, asked: false },
   ]);
   const [pay, setPay] = useState<"momo" | "hospital">("momo");
@@ -152,13 +180,57 @@ export default function DevVisitV2() {
     return (
       <Screen title="Visits">
         <VisitsList
-          offers={[{ id: "o1", title: "Eye Clinic moved", line: "The clinic cancelled Thu 19 Nov. Next open day: Tue 24 Nov." }]}
-          upcoming={[
-            { id: "u1", day: "16", dayLabel: "MON", clinic: "General OPD", who: "You", window: "08:00 to 10:00", code: "K7M 42Q", chip: "paid_app" },
-            { id: "u2", day: "18", dayLabel: "WED", clinic: "Dental Clinic", who: "Moses", window: "10:40", code: "P3D 81X", chip: "at_hospital" },
-            { id: "u3", day: "20", dayLabel: "FRI", clinic: "Medical Clinic", who: "Sarah", window: "08:00 to 12:00", code: "R2T 55M", chip: "paid_counter" },
+          offers={[
+            {
+              id: "o1",
+              title: "Eye Clinic moved",
+              line: "The clinic cancelled Thu 19 Nov. Next open day: Tue 24 Nov.",
+            },
           ]}
-          past={[{ id: "p1", day: "2", dayLabel: "MON", clinic: "General OPD", who: "You", window: "09:20", code: "H8K 13B", chip: "none" }]}
+          upcoming={[
+            {
+              id: "u1",
+              day: "16",
+              dayLabel: "MON",
+              clinic: "General OPD",
+              who: "You",
+              window: "08:00 to 10:00",
+              code: "K7M 42Q",
+              chip: "paid_app",
+            },
+            {
+              id: "u2",
+              day: "18",
+              dayLabel: "WED",
+              clinic: "Dental Clinic",
+              who: "Moses",
+              window: "10:40",
+              code: "P3D 81X",
+              chip: "at_hospital",
+            },
+            {
+              id: "u3",
+              day: "20",
+              dayLabel: "FRI",
+              clinic: "Medical Clinic",
+              who: "Sarah",
+              window: "08:00 to 12:00",
+              code: "R2T 55M",
+              chip: "paid_counter",
+            },
+          ]}
+          past={[
+            {
+              id: "p1",
+              day: "2",
+              dayLabel: "MON",
+              clinic: "General OPD",
+              who: "You",
+              window: "09:20",
+              code: "H8K 13B",
+              chip: "none",
+            },
+          ]}
           onOpen={() => undefined}
           onOffer={() => undefined}
         />
@@ -167,7 +239,13 @@ export default function DevVisitV2() {
   if (screen === "pay")
     return (
       <Screen title="Ask for a day">
-        <PayChoice value={pay} onChange={setPay} network="mtn" maskedNumber="07•• ••• 123" onChangeNumber={() => undefined} />
+        <PayChoice
+          value={pay}
+          onChange={setPay}
+          network="mtn"
+          maskedNumber="07•• ••• 123"
+          onChangeNumber={() => undefined}
+        />
         <PromptStatus view="approve_on_phone" />
       </Screen>
     );
@@ -181,11 +259,16 @@ export default function DevVisitV2() {
         questions={questions}
         nurseNote="Headaches in the morning for two weeks."
         onAddQuestion={(text, suggested) =>
-          setQuestions((q) => [...q, { id: `q${q.length + 1}`, body: text, suggested, asked: false }])
+          setQuestions((q) => [
+            ...q,
+            { id: `q${q.length + 1}`, body: text, suggested, asked: false },
+          ])
         }
         onMarkQuestion={(id, change) =>
           setQuestions((q) =>
-            change === "remove" ? q.filter((x) => x.id !== id) : q.map((x) => (x.id === id ? { ...x, asked: change === "asked" } : x)),
+            change === "remove"
+              ? q.filter((x) => x.id !== id)
+              : q.map((x) => (x.id === id ? { ...x, asked: change === "asked" } : x)),
           )
         }
         onAction={() => undefined}
@@ -207,7 +290,8 @@ function HomeShell() {
     metric?: string;
     ahead?: string;
   }>();
-  const aheadCount = params.ahead !== undefined && /^\d+$/.test(params.ahead) ? Number(params.ahead) : null;
+  const aheadCount =
+    params.ahead !== undefined && /^\d+$/.test(params.ahead) ? Number(params.ahead) : null;
   const start = VISIT_PLACES.find((p) => p.key === params.place)?.key ?? "home";
   const [place, setPlace] = useState<VisitPlace>(start);
   const ticket = ticketFor(ESTHER, PAID, "Esther N.");

@@ -29,7 +29,9 @@ export async function loadPayStatus(appointmentIds: string[]): Promise<Map<strin
   if (appointmentIds.length === 0) return out;
   const { data, error } = await supabase
     .from("payment_status")
-    .select("appointment_id, bill_id, status, total_ugx, paid_ugx, refunded_ugx, method, receipt_number, paid_channel, kind")
+    .select(
+      "appointment_id, bill_id, status, total_ugx, paid_ugx, refunded_ugx, method, receipt_number, paid_channel, kind",
+    )
     .in("appointment_id", appointmentIds)
     .eq("kind", "visit");
   if (error || !data) return out;
@@ -70,7 +72,8 @@ export async function payVisit(input: {
   msisdn: string;
   idempotencyKey?: string;
 }): Promise<{ ok: true; view: PromptView } | { ok: false; error: string }> {
-  if (!normaliseUgMsisdn(input.msisdn)) return { ok: false, error: "That is not a Ugandan mobile number." };
+  if (!normaliseUgMsisdn(input.msisdn))
+    return { ok: false, error: "That is not a Ugandan mobile number." };
   const res = await callEdge<{ status: string; view: PromptView }>("pt-pay-intent", {
     appointmentId: input.appointmentId,
     ...(input.billId ? { billId: input.billId } : {}),
@@ -107,7 +110,11 @@ export async function loadQuestions(appointmentId: string): Promise<VisitQuestio
   }));
 }
 
-export async function addQuestion(appointmentId: string, body: string, suggested = false): Promise<boolean> {
+export async function addQuestion(
+  appointmentId: string,
+  body: string,
+  suggested = false,
+): Promise<boolean> {
   const text = body.trim();
   if (text.length < 1 || text.length > 280) return false;
   const { data: session } = await supabase.auth.getSession();
@@ -119,10 +126,17 @@ export async function addQuestion(appointmentId: string, body: string, suggested
   return !error;
 }
 
-export async function markQuestion(id: string, change: "asked" | "not_asked" | "remove"): Promise<boolean> {
+export async function markQuestion(
+  id: string,
+  change: "asked" | "not_asked" | "remove",
+): Promise<boolean> {
   const now = new Date().toISOString();
   const patch =
-    change === "asked" ? { asked_at: now } : change === "not_asked" ? { asked_at: null } : { removed_at: now };
+    change === "asked"
+      ? { asked_at: now }
+      : change === "not_asked"
+        ? { asked_at: null }
+        : { removed_at: now };
   const { error } = await supabase.from("visit_questions").update(patch).eq("id", id);
   return !error;
 }
@@ -156,7 +170,10 @@ export interface MoneyRows {
 }
 
 /** Bills, receipts and refunds on one visit, under RLS. Fails soft to empty before 0299 (no cut-off before 0302). */
-export async function loadVisitMoney(appointmentId: string, hospitalId: string): Promise<MoneyRows> {
+export async function loadVisitMoney(
+  appointmentId: string,
+  hospitalId: string,
+): Promise<MoneyRows> {
   const empty: MoneyRows = { bills: [], receipts: [], refunds: [], cutoffHours: null };
   const { data: bills, error } = await supabase
     .from("bills")
@@ -167,7 +184,9 @@ export async function loadVisitMoney(appointmentId: string, hospitalId: string):
   const { data: receipts } = ids.length
     ? await supabase
         .from("receipts")
-        .select("id, number, bill_id, issued_at, total_ugx, method, reference, payer_user_id, item_label")
+        .select(
+          "id, number, bill_id, issued_at, total_ugx, method, reference, payer_user_id, item_label",
+        )
         .in("bill_id", ids)
     : { data: [] };
   const rIds = ((receipts ?? []) as { id: string }[]).map((r) => r.id);
@@ -175,7 +194,11 @@ export async function loadVisitMoney(appointmentId: string, hospitalId: string):
     rIds.length
       ? supabase.from("refund_requests").select("receipt_id, status").in("receipt_id", rIds)
       : Promise.resolve({ data: [] }),
-    supabase.from("hospital_refund_rules").select("refund_cutoff_hours").eq("hospital_id", hospitalId).maybeSingle(),
+    supabase
+      .from("hospital_refund_rules")
+      .select("refund_cutoff_hours")
+      .eq("hospital_id", hospitalId)
+      .maybeSingle(),
   ]);
   return {
     bills: (bills as Record<string, unknown>[])
@@ -187,10 +210,12 @@ export async function loadVisitMoney(appointmentId: string, hospitalId: string):
         totalUgx: b.total_ugx as number,
         paidUgx: b.paid_ugx as number,
         refundedUgx: b.refunded_ugx as number,
-        items: ((b.bill_items as { label: string; amount_ugx: number }[] | null) ?? []).map((i) => ({
-          label: i.label,
-          amountUgx: i.amount_ugx,
-        })),
+        items: ((b.bill_items as { label: string; amount_ugx: number }[] | null) ?? []).map(
+          (i) => ({
+            label: i.label,
+            amountUgx: i.amount_ugx,
+          }),
+        ),
       })),
     receipts: ((receipts ?? []) as Record<string, unknown>[]).map((r) => ({
       id: r.id as string,
@@ -207,12 +232,17 @@ export async function loadVisitMoney(appointmentId: string, hospitalId: string):
       receiptId: r.receipt_id as string,
       status: r.status as MoneyRefund["status"],
     })),
-    cutoffHours: ((rule as { refund_cutoff_hours?: number } | null)?.refund_cutoff_hours as number | undefined) ?? null,
+    cutoffHours:
+      ((rule as { refund_cutoff_hours?: number } | null)?.refund_cutoff_hours as
+        | number
+        | undefined) ?? null,
   };
 }
 
 /** After cancelling a paid visit: ask for the money back (`pt-refund-request`). The server sets the amount (S15). */
-export async function askRefund(appointmentId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function askRefund(
+  appointmentId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const res = await callEdge("pt-refund-request", { appointmentId });
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }

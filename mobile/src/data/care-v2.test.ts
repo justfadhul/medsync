@@ -75,7 +75,14 @@ describe("care mode on the phone: S18", () => {
   it("an offline reading: the log row and the team's copy share one key, and each lands once", async () => {
     mockServer.offline = true;
     const input = { kind: "sugar" as const, value: 6.4, context: "fasting" as const };
-    expect(await saveCareReading(input, { kind: "glucose", v1: 6.4, unit: "mmol/L", note: "context:fasting" })).toBe("queued");
+    expect(
+      await saveCareReading(input, {
+        kind: "glucose",
+        v1: 6.4,
+        unit: "mmol/L",
+        note: "context:fasting",
+      }),
+    ).toBe("queued");
     const queued = await readOutbox();
     expect(queued.map((i) => i.kind)).toEqual(["insert", "reading"]);
     const rowId = (queued[0]!.payload.row as { id: string; client_key: string }).id;
@@ -118,6 +125,9 @@ describe("plan items and reading bodies", () => {
   it("an incomplete reading has no body", () => {
     const at = new Date("2026-11-16T05:00:00Z");
     expect(careReadingBody({ kind: "bp", top: 150, bottom: null }, "k", at)).toBeNull();
-    expect(careReadingBody({ kind: "bp", top: 150, bottom: 95 }, "k", at)).toMatchObject({ kind: "bp", top: 150 });
+    expect(careReadingBody({ kind: "bp", top: 150, bottom: 95 }, "k", at)).toMatchObject({
+      kind: "bp",
+      top: 150,
+    });
   });
 });

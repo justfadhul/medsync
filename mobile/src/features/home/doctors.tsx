@@ -1,12 +1,12 @@
 import type { DoctorCard } from "@/data/doctors";
 import { useCallback } from "react";
+import { doctorPreviews, placeOfNextDay } from "@patient-core/doctors";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Image, ScrollView, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { Icon, Press, SectionHead } from "@/components/tide";
 import { availabilityWords, loadDoctors, useDoctors } from "@/data/doctors";
-import { doctorPreviews, placeOfNextDay } from "@patient-core/doctors";
 import { shortDayOf } from "@/features/visits/logic";
 import { dateKey } from "@/lib/booking";
 import { useNow } from "@/lib/use-now";

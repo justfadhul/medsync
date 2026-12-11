@@ -23,7 +23,9 @@ import {
   TextField,
   Ticket,
 } from "@/components/tide";
+import { PayChoice, PromptStatus } from "@/components/tide/v2";
 import { sendAttachments } from "@/data/attachments";
+import { myMobile, payVisit } from "@/data/visit-v2";
 import { loadDays, payments, requestDay, useTickets } from "@/data/visits";
 import { AttachmentTools } from "@/features/visits/attachments";
 import { BookingCalendar } from "@/features/visits/calendar";
@@ -45,8 +47,6 @@ import { bookingSymptoms, EMPTY_NOTE } from "@/features/visits/symptom-note-logi
 import { Countdown, TimeWheel } from "@/features/visits/time-wheel";
 import { WhyComing } from "@/features/visits/why-coming";
 import { APPOINTMENT_REASONS, newIdempotencyKey } from "@/lib/booking";
-import { PayChoice, PromptStatus } from "@/components/tide/v2";
-import { myMobile, payVisit } from "@/data/visit-v2";
 import { flag } from "@/lib/flags";
 import { useSession } from "@/lib/session";
 import { useCatalogMode } from "@/lib/symptoms";
