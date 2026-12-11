@@ -46,6 +46,18 @@ export interface TicketProps {
   details: readonly { label: string; value: string }[];
   /** Who the ticket is for: { label: "Patient", value: "…" }. */
   holder?: { label: string; value: string };
+  /**
+   * More about the holder and the visit, in a grid under the holder: patient number, age and sex, who is seen,
+   * the kind of visit, when it was booked. A value that is not known is a stated word, never a dash.
+   */
+  facts?: readonly { label: string; value: string }[];
+  /** One plain line for the patient under the facts: what to bring. */
+  remind?: { label: string; value: string };
+  /**
+   * What the stub repeats beside its code, so a stub the desk keeps still says whose it was: the patient, the
+   * day, the clinic.
+   */
+  stubFacts?: readonly { label: string; value: string }[];
   /** Over the first time: "Arrive from", or "Your time" for a doctor's time. */
   fromLabel: string;
   /** Over the second time of a window: "Until". */
@@ -132,16 +144,51 @@ const PAPER =
   "[filter:drop-shadow(0_1px_1px_color-mix(in_srgb,var(--tk-ink)_12%,transparent))_drop-shadow(0_8px_16px_color-mix(in_srgb,var(--tk-ink)_12%,transparent))]";
 const DOTS = "border-tk-ink-4 border-dotted";
 
+/*
+ * The perforation: the tear line is a row of real holes, half of each on the pass and half on the stub. Joined,
+ * they read as punched dots; apart, each side keeps a scalloped edge. A half is three pieces: a corner cap with
+ * a quarter notch at each end and the punched run between them.
+ */
+function Perforation({ side }: { side: "pass" | "stub" }) {
+  const y = side === "pass" ? "100%" : "0";
+  const cap = (x: string) => {
+    const image = notch(`${x} ${y}`, 12);
+    return { WebkitMaskImage: image, maskImage: image };
+  };
+  const holes = `radial-gradient(circle at 50% ${y}, transparent 2.5px, black 3px)`;
+  const run = {
+    WebkitMaskImage: holes,
+    maskImage: holes,
+    WebkitMaskSize: "12px 100%",
+    maskSize: "12px 100%",
+    WebkitMaskRepeat: "repeat-x",
+    maskRepeat: "repeat-x",
+    WebkitMaskPosition: "center",
+    maskPosition: "center",
+  };
+  return (
+    <div aria-hidden className={cx("relative z-10 flex h-6", side === "pass" ? "-mt-3" : "-mb-3")}>
+      <span style={cap("0")} className="bg-tk-surface w-7 shrink-0" />
+      <span style={run} className="bg-tk-surface min-w-0 flex-1" />
+      <span style={cap("100%")} className="bg-tk-surface w-7 shrink-0" />
+    </div>
+  );
+}
+
 const still = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** How far the stub is pulled before it comes off, in px. */
 const TEAR_AT = 96;
+/** How far the stub has swung open when the last hole gives, in degrees. */
+const PEEL = 14;
 
 /**
- * The stub, and the one movement the ticket has (rule M6): it tears off at check-in. Pulled, it swings from the
- * left end of the tear line and follows the hand; past the tear it is loose. Let go loose and it drops away (400
- * ms) and `onTear` is called; let go sooner and it goes back (250 ms). When `torn` is set from outside (the
- * Check in button), it drops away the same. Under reduced motion nothing moves: the stub is simply gone.
+ * The stub, and the one movement the ticket has (rule M6): it peels off at check-in. Pulled, it stays joined at
+ * the far end of the tear line and swings open from the end the hand took, so the perforation parts hole by
+ * hole; pulled past the tear it is loose and follows the hand. Let go loose and it drops away (400 ms) and
+ * `onTear` is called; let go sooner and it closes again (250 ms). When `torn` is set from outside (the Check in
+ * button), it peels open (250 ms) and then drops the same. Under reduced motion nothing moves: the stub is
+ * simply gone.
  */
 function Stub({
   torn,
@@ -153,29 +200,36 @@ function Stub({
   children: ReactNode;
 }) {
   const [pull, setPull] = useState<{ x: number; y: number } | null>(null);
-  const [gone, setGone] = useState(torn);
+  // Which end opens: 1 the right (joined at the left), -1 the left.
+  const [open, setOpen] = useState<1 | -1>(1);
+  const [phase, setPhase] = useState<"on" | "peel" | "fall" | "gone">(torn ? "gone" : "on");
   const from = useRef<{ x: number; y: number } | null>(null);
-  const leaving = torn && !gone;
-  // Untorn again (a demo reset, a check-in undone): the stub is back where it was.
+  // Torn from outside, or untorn again (a demo reset, a check-in undone).
   const [was, setWas] = useState(torn);
   if (was !== torn) {
     setWas(torn);
-    if (!torn) {
-      setGone(false);
+    if (torn) setPhase(still() ? "gone" : pull ? "fall" : "peel");
+    else {
+      setPhase("on");
       setPull(null);
     }
   }
   useEffect(() => {
-    if (!torn) return;
-    const t = setTimeout(() => setGone(true), still() ? 0 : 400);
+    if (phase !== "peel" && phase !== "fall") return;
+    const t = setTimeout(
+      () => setPhase(phase === "peel" ? "fall" : "gone"),
+      phase === "peel" ? 250 : 400,
+    );
     return () => clearTimeout(t);
-  }, [torn]);
-  if (gone) return null;
+  }, [phase]);
+  if (phase === "gone") return null;
 
   const far = pull ? Math.hypot(pull.x, pull.y) : 0;
   const loose = far >= TEAR_AT;
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!onTear || torn || still() || (e.target as HTMLElement).closest("button, a, input")) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    setOpen(e.clientX < box.left + box.width / 2 ? -1 : 1);
     from.current = { x: e.clientX, y: e.clientY };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -189,27 +243,36 @@ function Stub({
     if (loose) onTear?.();
     else setPull(null);
   };
-  // Held to the pass, the stub swings on the left end of the tear line; loose, it follows the hand.
-  const transform = leaving
-    ? `translate(${pull?.x ?? 0}px, ${(pull?.y ?? 0) + 140}px) rotate(18deg)`
-    : pull
-      ? loose
-        ? `translate(${pull.x}px, ${pull.y}px) rotate(10deg)`
-        : `translate(${pull.x * 0.15}px, ${pull.y * 0.15}px) rotate(${Math.min(10, pull.y / 9)}deg)`
-      : undefined;
+  const turn = (deg: number) => `rotate(${open * deg}deg)`;
+  const transform =
+    phase === "fall"
+      ? `translate(${pull?.x ?? 0}px, ${(pull?.y ?? 0) + 160}px) ${turn(PEEL + 8)}`
+      : phase === "peel"
+        ? turn(PEEL)
+        : pull
+          ? loose
+            ? `translate(${pull.x * 0.6}px, ${pull.y * 0.6}px) ${turn(PEEL)}`
+            : turn((far / TEAR_AT) * PEEL)
+          : undefined;
   return (
     <div
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      style={{ transform, transformOrigin: "0 0", opacity: leaving ? 0 : 1 }}
+      style={{
+        transform,
+        transformOrigin: open === 1 ? "0 12px" : "100% 12px",
+        opacity: phase === "fall" ? 0 : 1,
+      }}
       className={cx(
         "relative touch-none select-none",
         onTear && !torn && (pull ? "cursor-grabbing" : "cursor-grab"),
-        leaving
+        phase === "fall"
           ? "ease-tk transition-[transform,opacity] duration-400"
-          : !pull && "ease-tk transition-transform duration-250",
+          : phase === "peel" || !pull
+            ? "ease-tk transition-transform duration-250"
+            : "ease-tk transition-transform duration-100",
         "motion-reduce:transition-none",
       )}
     >
@@ -294,24 +357,44 @@ export function Ticket(p: TicketProps) {
             ) : null}
             {p.status}
           </div>
+          {p.facts?.length ? (
+            <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-4 gap-y-2.5">
+              {p.facts.map((d) => (
+                <div key={d.label} className="flex min-w-0 flex-col">
+                  <dt className={LABEL}>{d.label}</dt>
+                  <dd className={cx("text-ui m-0 font-medium", NUM)}>{d.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {p.remind ? (
+            <p className="text-ui m-0 flex flex-col">
+              <span className={LABEL}>{p.remind.label}</span>
+              <span className="font-medium">{p.remind.value}</span>
+            </p>
+          ) : null}
           {p.children}
         </div>
 
-        {/* The tear line: a notch at each end and the dotted line between them. It squares off the corners
-            of the two parts it joins, so a stub that comes away shows its own rounded corners. */}
-        <div
-          aria-hidden
-          style={tear(12)}
-          className="bg-tk-surface relative z-10 -my-3 flex h-12 items-center px-7"
-        >
-          <span className={cx("h-0 w-full border-t-2", DOTS)} />
-        </div>
+        {/* The tear line: the pass keeps the upper half of the holes, the stub carries the lower half. */}
+        <Perforation side="pass" />
 
         <Stub torn={!!p.torn} onTear={p.onTear}>
+          <Perforation side="stub" />
           <div className="bg-tk-surface rounded-panel flex min-w-0 flex-col items-center px-5 pt-5 pb-5 text-center">
             <span className={LABEL}>{p.codeLabel}</span>
             <Code p={p} size="fig" />
             {p.codeHint ? <span className="text-cap text-tk-ink-3">{p.codeHint}</span> : null}
+            {p.stubFacts?.length ? (
+              <dl className="border-tk-line-strong m-0 mt-3 grid w-full grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-x-3 gap-y-2 border-t border-dashed pt-3 text-left">
+                {p.stubFacts.map((d) => (
+                  <div key={d.label} className="flex min-w-0 flex-col">
+                    <dt className={LABEL}>{d.label}</dt>
+                    <dd className={cx("text-ui m-0 font-medium", NUM)}>{d.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
           </div>
         </Stub>
       </article>

@@ -26,6 +26,14 @@ type Stage = "booked" | "in" | "seen";
 interface Visit {
   id: string;
   patient: string;
+  patientNo: string;
+  ageSex: string;
+  phone: string;
+  seenBy: string | null;
+  kind: string;
+  booked: string;
+  ticketNo: string;
+  bring: string;
   weekday: string;
   day: string;
   dayLine: string;
@@ -45,6 +53,14 @@ const VISITS: Visit[] = [
   {
     id: "v1",
     patient: "Patient One-1",
+    patientNo: "SAMPLE-0001",
+    ageSex: "34 years · Female",
+    phone: "Ends in 001",
+    seenBy: "Sample Doctor A",
+    kind: "Follow-up visit",
+    booked: "28 November, by phone",
+    ticketNo: "T-0001",
+    bring: "Clinic book and current medicines",
     weekday: "Tue",
     day: "2",
     dayLine: "Tuesday 2 December",
@@ -60,6 +76,14 @@ const VISITS: Visit[] = [
   {
     id: "v2",
     patient: "Patient Two-2",
+    patientNo: "SAMPLE-0002",
+    ageSex: "58 years · Male",
+    phone: "Ends in 002",
+    seenBy: "Sample Doctor B",
+    kind: "Review with results",
+    booked: "25 November, at the desk",
+    ticketNo: "T-0002",
+    bring: "Clinic book, current medicines and test results",
     weekday: "Tue",
     day: "2",
     dayLine: "Tuesday 2 December",
@@ -75,6 +99,14 @@ const VISITS: Visit[] = [
   {
     id: "v3",
     patient: "Patient Three-3",
+    patientNo: "SAMPLE-0003",
+    ageSex: "41 years · Female",
+    phone: "Not recorded",
+    seenBy: null,
+    kind: "New visit",
+    booked: "1 December, in the patient app",
+    ticketNo: "T-0003",
+    bring: "Any referral letter",
     weekday: "Tue",
     day: "2",
     dayLine: "Tuesday 2 December",
@@ -153,6 +185,20 @@ export function TicketSite() {
           { label: "Block", value: v.block ?? "Not set yet" },
         ]}
         holder={{ label: "Patient", value: v.patient }}
+        facts={[
+          { label: "Patient number", value: v.patientNo },
+          { label: "Age and sex", value: v.ageSex },
+          { label: "Phone", value: v.phone },
+          { label: "Seen by", value: v.seenBy ?? "Not assigned yet" },
+          { label: "Visit", value: v.kind },
+          { label: "Booked", value: v.booked },
+        ]}
+        remind={{ label: "Bring", value: v.bring }}
+        stubFacts={[
+          { label: "Patient", value: v.patient },
+          { label: "Day", value: v.dayLine },
+          { label: "Ticket", value: v.ticketNo },
+        ]}
         code={v.code}
         codeLabel="Desk code"
         codeHint={
