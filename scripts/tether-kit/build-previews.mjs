@@ -46,6 +46,21 @@ const PAGES = {
   },
   rx: { file: "rx", root: "RxSite", html: "tether-rx.html", title: "Prescribing" },
   ticket: { file: "ticket", root: "TicketSite", html: "tether-ticket.html", title: "Visit Ticket" },
+  // The pharmacy and lab desks share one frame (desk-frame.tsx), drawn the way the ward desk is.
+  pharmacy: {
+    file: "pharmacy",
+    root: "PharmacySite",
+    html: "tether-pharmacy.html",
+    title: "Pharmacy Desk",
+    scan: ["desk-frame"],
+  },
+  lab: {
+    file: "lab",
+    root: "LabSite",
+    html: "tether-lab.html",
+    title: "Lab Desk",
+    scan: ["desk-frame"],
+  },
   library: {
     file: "library",
     root: "LibrarySite",
