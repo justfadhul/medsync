@@ -868,7 +868,7 @@ export function SeenDialog({
       onClose={onClose}
       title={`${l.test} · ${p.name}`}
       description={[l.result, l.value].filter(Boolean).join(" · ") || undefined}
-      size="medium"
+      size="wide"
       actions={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -906,6 +906,10 @@ export function SeenDialog({
             <StatusTag tone="caution">Outside the range</StatusTag>
           ) : null}
         </div>
+        <section className="flex flex-col gap-1" aria-label="Full result">
+          <h3 className="text-cap text-tk-ink-2 m-0 font-medium">Full result</h3>
+          <Panel p={p} l={l} />
+        </section>
         <RadioGroup
           label="What you did"
           value={act}
