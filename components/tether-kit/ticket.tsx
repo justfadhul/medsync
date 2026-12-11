@@ -42,8 +42,11 @@ export interface TicketProps {
   note?: string;
   /** Where the visit stands at the desk, as a workflow Tag ("Booked", "Checked in"). */
   status?: ReactNode;
-  /** The boxed facts, three to a row: clinic, room, block, who is seen, the kind of visit, the ticket number. */
-  details: readonly { label: string; value: string }[];
+  /**
+   * The visit's properties, one to a row: a small icon and the label on the left, the value as a quiet chip on
+   * the right. Clinic, room, block, who is seen, the kind of visit, the ticket number.
+   */
+  details: readonly { label: string; value: string; icon?: ReactNode }[];
   /** Who the ticket is for: { label: "Patient", value: "…" }, with one small line under the name (number, age). */
   holder?: { label: string; value: string; sub?: string };
   /** Over the first time: "Arrive from", or "Your time" for a doctor's time. */
@@ -326,16 +329,28 @@ export function Ticket(p: TicketProps) {
           </div>
 
           {p.details.length ? (
-            <dl className="bg-tk-accent-tint rounded-card m-0 grid grid-cols-3 gap-1.5 p-1.5">
+            <dl className="m-0 flex flex-col gap-0.5">
               {p.details.map((d) => (
                 <div
                   key={d.label}
-                  className="bg-tk-surface rounded-ctl flex min-w-0 flex-col gap-0.5 px-2.5 py-2"
+                  className="grid min-h-7 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-3"
                 >
-                  <dt className="text-micro text-tk-ink-3 font-medium tracking-wide uppercase">
+                  <dt className="text-ui text-tk-ink-3 flex min-w-0 items-center gap-2">
+                    {d.icon ? (
+                      <span className="grid size-4 shrink-0 place-items-center">{d.icon}</span>
+                    ) : null}
                     {d.label}
                   </dt>
-                  <dd className={cx("text-ui m-0 font-semibold", NUM)}>{d.value}</dd>
+                  <dd className="m-0 flex min-w-0">
+                    <span
+                      className={cx(
+                        "bg-tk-sunk text-tk-ink text-ui rounded-ctl px-1.5 py-0.5 font-medium",
+                        NUM,
+                      )}
+                    >
+                      {d.value}
+                    </span>
+                  </dd>
                 </div>
               ))}
             </dl>

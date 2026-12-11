@@ -5,6 +5,14 @@
  */
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import {
+  Building2Icon,
+  ClipboardListIcon,
+  DoorOpenIcon,
+  HashIcon,
+  StethoscopeIcon,
+  UserRoundIcon,
+} from "lucide-react";
 
 import {
   Button,
@@ -168,12 +176,36 @@ export function TicketSite() {
         note={v.note}
         status={<Tag state={STAGE_STATE[st]}>{STAGE_WORD[st]}</Tag>}
         details={[
-          { label: "Clinic", value: v.clinic },
-          { label: "Room", value: v.room ?? "Not set yet" },
-          { label: "Block", value: v.block ?? "Not set yet" },
-          { label: "Seen by", value: v.seenBy ?? "Not assigned yet" },
-          { label: "Visit", value: v.kind },
-          { label: "Ticket", value: v.ticketNo },
+          {
+            icon: <StethoscopeIcon strokeWidth={1.75} aria-hidden className="size-4" />,
+            label: "Clinic",
+            value: v.clinic,
+          },
+          {
+            icon: <DoorOpenIcon strokeWidth={1.75} aria-hidden className="size-4" />,
+            label: "Room",
+            value: v.room ?? "Not set yet",
+          },
+          {
+            icon: <Building2Icon strokeWidth={1.75} aria-hidden className="size-4" />,
+            label: "Block",
+            value: v.block ?? "Not set yet",
+          },
+          {
+            icon: <UserRoundIcon strokeWidth={1.75} aria-hidden className="size-4" />,
+            label: "Seen by",
+            value: v.seenBy ?? "Not assigned yet",
+          },
+          {
+            icon: <ClipboardListIcon strokeWidth={1.75} aria-hidden className="size-4" />,
+            label: "Visit",
+            value: v.kind,
+          },
+          {
+            icon: <HashIcon strokeWidth={1.75} aria-hidden className="size-4" />,
+            label: "Ticket",
+            value: v.ticketNo,
+          },
         ]}
         holder={{ label: "Patient", value: v.patient, sub: `${v.patientNo} · ${v.ageSex}` }}
         code={v.code}
