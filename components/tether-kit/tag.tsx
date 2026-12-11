@@ -31,7 +31,7 @@ export function Tag({
   children: ReactNode;
 }) {
   return (
-    <span className={cx(BASE, WORK[state])}>
+    <span data-tk-tag="" className={cx(BASE, WORK[state])}>
       {icon ??
         (state === "live" ? (
           <span aria-hidden className="bg-tk-accent size-1.5 shrink-0 rounded-full" />

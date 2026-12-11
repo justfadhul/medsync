@@ -1,7 +1,7 @@
 /*
  * The monochrome look for the desk previews (the "attio" look in desk-frame.tsx): true neutral greys, near-black
- * ink for primary actions and selection, and every place hue and the info tint folded into grey. The patient's
- * state colours (ok, caution, critical, emergency, triage) are left alone. Switched on by data-tk-look="mono" on
+ * ink for primary actions and selection, place tiles and the info tint folded into grey. Labels, avatars and
+ * work-state tags keep their colour; the patient's state colours (ok, caution, critical, emergency, triage) too. Switched on by data-tk-look="mono" on
  * the root element, so dialogs and popovers outside the desk follow too.
  */
 :root[data-tk-look="mono"] {
@@ -68,18 +68,31 @@
   --tk-accent-tint: #1f1f22;
   --tk-accent-line: #3a3a40;
 }
-/* Place hues and the info tint: grey ground, second ink. */
+/* Place tiles go grey; labels, avatars and tags keep their colour, so a category or a work state still reads. */
+:root[data-tk-look="mono"]
+  :is(.tk-place-violet, .tk-place-sky, .tk-place-plum, .tk-place-cyan, .tk-place-slate) {
+  --place-tint: var(--tk-sunk);
+  --place-text: var(--tk-ink-2);
+}
 :root[data-tk-look="mono"] {
-  --tk-violet-tint: var(--tk-sunk);
-  --tk-violet-text: var(--tk-ink-2);
-  --tk-sky-tint: var(--tk-sunk);
-  --tk-sky-text: var(--tk-ink-2);
-  --tk-plum-tint: var(--tk-sunk);
-  --tk-plum-text: var(--tk-ink-2);
-  --tk-cyan-tint: var(--tk-sunk);
-  --tk-cyan-text: var(--tk-ink-2);
-  --tk-slate-tint: var(--tk-sunk);
-  --tk-slate-text: var(--tk-ink-2);
   --tk-info-tint: var(--tk-sunk);
   --tk-info-text: var(--tk-ink-2);
+}
+/* A work-state tag ("Next up", "Late") keeps the accent the rest of the desk gives up. */
+:root[data-tk-look="mono"] [data-tk-tag] {
+  --tk-accent: #3f4fd0;
+  --tk-accent-tint: #eceffe;
+  --tk-accent-line: #c7d2fe;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tk-look="mono"]:not([data-theme="light"]) [data-tk-tag] {
+    --tk-accent: #b4bffd;
+    --tk-accent-tint: rgba(165, 180, 252, 0.16);
+    --tk-accent-line: rgba(165, 180, 252, 0.4);
+  }
+}
+:root[data-tk-look="mono"][data-theme="dark"] [data-tk-tag] {
+  --tk-accent: #b4bffd;
+  --tk-accent-tint: rgba(165, 180, 252, 0.16);
+  --tk-accent-line: rgba(165, 180, 252, 0.4);
 }

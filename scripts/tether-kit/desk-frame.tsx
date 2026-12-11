@@ -84,6 +84,8 @@ export interface DeskFrameProps<P extends string> {
   onReset: () => void;
   /** The page's one main action, in its header. */
   action?: ReactNode;
+  /** Words for this page's header in place of its title and context: a greeting on a home page. */
+  heading?: { title: string; context: string };
   notice: string;
   toasts: { items: Toast[]; dismiss: (id: number) => void };
   /** Dialogs, drawn outside the shell. */
@@ -112,6 +114,7 @@ export function DeskFrame<P extends string>({
   demo,
   onReset,
   action,
+  heading,
   notice,
   toasts,
   dialogs,
@@ -242,8 +245,10 @@ export function DeskFrame<P extends string>({
                   <HereIcon {...ICON} className="size-4" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <h1 className="text-title text-tk-ink m-0 font-semibold">{here.title}</h1>
-                  <span className="text-cap text-tk-ink-3">{here.context}</span>
+                  <h1 className="text-title text-tk-ink m-0 font-semibold">
+                    {heading?.title ?? here.title}
+                  </h1>
+                  <span className="text-cap text-tk-ink-3">{heading?.context ?? here.context}</span>
                 </span>
                 {action ? (
                   <span className="flex flex-wrap items-center gap-1.5">{action}</span>

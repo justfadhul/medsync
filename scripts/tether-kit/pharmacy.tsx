@@ -10,6 +10,8 @@ import { useMemo, useState } from "react";
 import {
   ArrowLeftRightIcon,
   BedDoubleIcon,
+  ChevronRightIcon,
+  ClockIcon,
   FileTextIcon,
   HouseIcon,
   LockIcon,
@@ -29,13 +31,16 @@ import {
   Avatar,
   Banner,
   Button,
+  cx,
+  FOCUS,
   ICON,
+  NUM,
   RadioGroup,
   SwitchRow,
   Tag,
   useToasts,
 } from "@/components/tether-kit";
-import { DeskFrame, FormDialog, Line, Lines, Panel, Quiet, Stat, StatRow } from "./desk-frame";
+import { DeskFrame, FormDialog, Line, Lines } from "./desk-frame";
 import { CasesPage } from "./pharmacy-cases";
 import { CdPage, HandoverPage } from "./pharmacy-controls";
 import { HOSPITAL, NOW, placeName, ROLE_NAME, ROLE_WORD, STAFF } from "./pharmacy-data";
@@ -378,82 +383,175 @@ function work(s: PharmState): Work[] {
   return out.sort((a, b) => Number(!!b.late) - Number(!!a.late));
 }
 
+/** The first name, for the greeting: "Joan Atim" → "Joan". */
+const firstName = (name: string) => name.split(" ")[0];
+export const greeting = (time: string) => {
+  const h = Number(time.slice(0, 2));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+};
+
 function TodayPage() {
   const { s, mut, say, go, role, me } = usePharm();
   const [others, setOthers] = useState(false);
   const all = useMemo(() => work(s), [s]);
   const mine = all.filter((w) => w.roles.includes(role));
   const rest = all.filter((w) => !w.roles.includes(role));
+  const late = mine.filter((w) => w.late);
+  const next = mine.filter((w) => !w.late);
   const asks = s.witnessAsks.filter((w) => !w.answer);
+  const waiting = waitingRx(s.rx);
+  const longest = waiting.reduce((m, r) => Math.max(m, r.waited), 0);
+  const ready = s.rx.filter((r) => r.stage === "ready");
+  const done = s.rx.filter((r) => r.stage === "done");
   const answer = (id: string, a: "approved" | "declined") => {
     mut((d) => {
       d.witnessAsks.find((w) => w.id === id)!.answer = a;
     });
     say(a === "approved" ? "Approved with your sign-in." : "Declined. They are told at once.");
   };
-  /** The page a piece of work opens on gives it its icon, so a row says where it leads before it is read. */
-  const tile = (w: Work) => {
+
+  /* A figure is a door: it opens the list it counts. */
+  const figures = [
+    {
+      label: "Waiting to review",
+      value: waiting.length,
+      note: waiting.length ? `Longest ${longest} min` : "None waiting",
+      icon: PillIcon,
+      to: ["dispense", "waiting"] as const,
+    },
+    {
+      label: "Ready to collect",
+      value: ready.length,
+      note: "At the window",
+      icon: PackageIcon,
+      to: ["dispense", "ready"] as const,
+    },
+    {
+      label: "Handed over",
+      value: done.length,
+      note: "Since 08:00",
+      icon: FileTextIcon,
+      to: ["dispense", "done"] as const,
+    },
+    {
+      label: "Late",
+      value: all.filter((w) => w.late).length,
+      note: `${late.length} of them yours`,
+      icon: ClockIcon,
+      to: null,
+    },
+  ];
+
+  /* One piece of work: the whole row opens where it leads. */
+  const row = (w: Work, first: boolean, own: boolean) => {
     const Icon = PAGES[w.to[0]].icon;
     return (
-      <span className="rounded-ctl bg-tk-sunk text-tk-ink-2 inline-flex size-7 items-center justify-center">
-        <Icon {...ICON} className="size-3.5" />
-      </span>
+      <li key={w.key}>
+        <button
+          type="button"
+          onClick={() => go(...w.to)}
+          aria-label={`Open: ${w.title}`}
+          className={cx(
+            "group hover:bg-tk-hover ease-tk flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-100 motion-reduce:transition-none",
+            FOCUS,
+          )}
+        >
+          <span className="rounded-ctl border-tk-line text-tk-ink-2 inline-flex size-8 shrink-0 items-center justify-center border">
+            <Icon {...ICON} className="size-4" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-ui text-tk-ink flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+              {w.title}
+              {first ? <Tag state="live">Next up</Tag> : null}
+              {w.late ? <Tag state="doing">Late</Tag> : null}
+              {own ? null : <Tag>{w.roles.map((r) => ROLE_WORD[r]).join(", ")}</Tag>}
+            </span>
+            <span className="text-cap text-tk-ink-3 truncate">{w.sub}</span>
+          </span>
+          <span className="text-cap text-tk-ink-3 hidden shrink-0 @2xl:inline">{w.group}</span>
+          <ChevronRightIcon
+            {...ICON}
+            className="text-tk-ink-4 group-hover:text-tk-ink-2 size-4 shrink-0"
+          />
+        </button>
+      </li>
     );
   };
-  const row = (w: Work, i: number, own: boolean) => (
-    <Line
-      key={w.key}
-      lead={tile(w)}
-      title={w.title}
-      note={w.sub}
-      tags={
-        (own && i === 0) || w.late || !own ? (
-          <>
-            {own && i === 0 ? <Tag state="live">Next up</Tag> : null}
-            {w.late ? <Tag state="doing">Late</Tag> : null}
-            {own ? null : <Tag>{w.roles.map((r) => ROLE_WORD[r]).join(", ")}</Tag>}
-          </>
-        ) : undefined
-      }
-      meta={w.group}
-      action={
-        <Button
-          size="s"
-          tone={own && i === 0 ? "primary" : "ghost"}
-          aria-label={`Open: ${w.title}`}
-          onClick={() => go(...w.to)}
-        >
-          Open
-        </Button>
-      }
-    />
-  );
+  const group = (title: string, items: Work[], firstIsNext: boolean, own = true) =>
+    items.length ? (
+      <div>
+        <h3 className="text-cap text-tk-ink-3 bg-tk-sunk border-tk-line m-0 border-b px-4 py-1.5 font-medium">
+          {title} <span className={cx("text-tk-ink-4", NUM)}>{items.length}</span>
+        </h3>
+        <ul className="divide-tk-line m-0 list-none divide-y p-0">
+          {items.map((w, i) => row(w, firstIsNext && i === 0, own))}
+        </ul>
+      </div>
+    ) : null;
+  const card = "border-tk-line bg-tk-surface rounded-panel overflow-hidden border";
+
   return (
     <>
-      <StatRow>
-        <Stat label="Prescriptions waiting" value={waitingRx(s.rx).length} />
-        <Stat label="Ready to collect" value={s.rx.filter((r) => r.stage === "ready").length} />
-        <Stat label="Handed over today" value={s.rx.filter((r) => r.stage === "done").length} />
-        <Stat label="Late, across the pharmacy" value={all.filter((w) => w.late).length} />
-      </StatRow>
-      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Panel
-            title="Your work"
-            count={mine.length}
-            aside={`${ROLE_WORD[role]} · late first, then in the order it arrived`}
-          >
+      <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-4">
+        {figures.map((f) => {
+          const body = (
+            <>
+              <span className="text-cap text-tk-ink-3 flex items-center gap-1.5">
+                <f.icon {...ICON} className="size-3.5" />
+                {f.label}
+              </span>
+              <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>{f.value}</span>
+              <span className="text-cap text-tk-ink-3">{f.note}</span>
+            </>
+          );
+          const box = "rounded-panel border-tk-line flex flex-col gap-1 border p-4 text-left";
+          return f.to ? (
+            <button
+              key={f.label}
+              type="button"
+              onClick={() => f.to && go(f.to[0], f.to[1])}
+              className={cx(
+                box,
+                "hover:bg-tk-hover ease-tk transition-colors duration-100 motion-reduce:transition-none",
+                FOCUS,
+              )}
+            >
+              {body}
+            </button>
+          ) : (
+            <div key={f.label} className={box}>
+              {body}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+        <section aria-labelledby="your-work" className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id="your-work" className="text-title text-tk-ink m-0 font-semibold">
+              Your work
+            </h2>
+            <span className="text-cap text-tk-ink-3">
+              {ROLE_WORD[role]} · late first, then in the order it arrived
+            </span>
+          </div>
+          <div className={card}>
             {mine.length ? (
-              <Lines label="Your work">{mine.map((w, i) => row(w, i, true))}</Lines>
+              <>
+                {group("Late", late, true)}
+                {group("Next", next, late.length === 0)}
+              </>
             ) : (
-              <Quiet>Nothing is waiting for you. New work appears here as it arrives.</Quiet>
+              <p className="text-ui text-tk-ink-3 m-0 px-4 py-6">
+                Nothing is waiting for you. New work appears here as it arrives.
+              </p>
             )}
-          </Panel>
-          <Panel
-            title="For other roles on shift"
-            count={rest.length}
-            aside="Shown so nothing is invisible; each belongs to someone else."
-            actions={
+            <div className="border-tk-line flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
+              <span className="text-cap text-tk-ink-3 flex-1">
+                {rest.length} {rest.length === 1 ? "item" : "items"} for other roles on shift, shown
+                so nothing is invisible.
+              </span>
               <Button
                 size="s"
                 tone="ghost"
@@ -462,65 +560,65 @@ function TodayPage() {
               >
                 {others ? "Hide" : "Show"}
               </Button>
-            }
-          >
-            {others ? (
-              rest.length ? (
-                <Lines label="For other roles">{rest.map((w, i) => row(w, i, false))}</Lines>
-              ) : (
-                <Quiet>Nothing is waiting for the other roles.</Quiet>
-              )
-            ) : (
-              <Quiet>
-                {rest.length} {rest.length === 1 ? "item" : "items"} for the store keeper and the
-                in-charge.
-              </Quiet>
-            )}
-          </Panel>
-        </div>
+            </div>
+            {others ? group("Other roles", rest, false, false) : null}
+          </div>
+        </section>
+
         <aside className="flex min-w-0 flex-col gap-6" aria-label="Asks and who is on shift">
-          <Panel
-            title="Asked to witness"
-            count={asks.length}
-            aside={asks.length ? "Approve with your own sign-in." : undefined}
-          >
+          <section aria-labelledby="witness" className="flex flex-col gap-3">
+            <h2 id="witness" className="text-title text-tk-ink m-0 font-semibold">
+              Asked to witness{" "}
+              <span className={cx("text-tk-ink-3 font-normal", NUM)}>{asks.length}</span>
+            </h2>
             {asks.length ? (
-              <Lines label="Asked to witness">
-                {asks.map((w) => (
-                  <Line
-                    key={w.id}
-                    lead={<Avatar name={w.from} size="s" />}
-                    title={w.summary}
-                    note={`Asked by ${w.from} · read it against what is in front of you`}
-                    action={
-                      <span className="flex w-full flex-wrap gap-1.5 pt-1">
-                        <Button size="s" tone="primary" onClick={() => answer(w.id, "approved")}>
-                          Approve as {me}
-                        </Button>
-                        <Button size="s" tone="ghost" onClick={() => answer(w.id, "declined")}>
-                          Decline
-                        </Button>
+              asks.map((w) => (
+                <div key={w.id} className={cx(card, "flex flex-col gap-3 p-4")}>
+                  <span className="flex items-start gap-3">
+                    <Avatar name={w.from} size="s" />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-ui text-tk-ink font-medium">{w.summary}</span>
+                      <span className="text-cap text-tk-ink-3">
+                        Asked by {w.from} · read it against what is in front of you
                       </span>
-                    }
-                  />
-                ))}
-              </Lines>
+                    </span>
+                  </span>
+                  <span className="flex flex-wrap gap-1.5">
+                    <Button size="s" tone="primary" onClick={() => answer(w.id, "approved")}>
+                      Approve as {me}
+                    </Button>
+                    <Button size="s" tone="ghost" onClick={() => answer(w.id, "declined")}>
+                      Decline
+                    </Button>
+                  </span>
+                </div>
+              ))
             ) : (
-              <Quiet>No one is waiting for you to witness.</Quiet>
+              <p className="text-ui text-tk-ink-3 m-0">No one is waiting for you to witness.</p>
             )}
-          </Panel>
-          <Panel title="On shift" count={STAFF.length}>
-            <Lines label="On shift">
+          </section>
+          <section aria-labelledby="on-shift" className="flex flex-col gap-3">
+            <h2 id="on-shift" className="text-title text-tk-ink m-0 font-semibold">
+              On shift <span className={cx("text-tk-ink-3 font-normal", NUM)}>{STAFF.length}</span>
+            </h2>
+            <ul className={cx(card, "divide-tk-line m-0 list-none divide-y p-0")}>
               {STAFF.map((p) => (
-                <Line
-                  key={p.name}
-                  lead={<Avatar name={p.name} size="s" />}
-                  title={p.name === me ? `${p.name} (you)` : p.name}
-                  note={`${p.role} · ${p.shift}`}
-                />
+                <li key={p.name} className="flex items-center gap-3 px-4 py-2.5">
+                  <Avatar name={p.name} size="s" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-ui text-tk-ink font-medium">
+                      {p.name}
+                      {p.name === me ? (
+                        <span className="text-tk-ink-3 font-normal"> (you)</span>
+                      ) : null}
+                    </span>
+                    <span className="text-cap text-tk-ink-3">{p.role}</span>
+                  </span>
+                  <span className={cx("text-cap text-tk-ink-3 shrink-0", NUM)}>{p.shift}</span>
+                </li>
               ))}
-            </Lines>
-          </Panel>
+            </ul>
+          </section>
         </aside>
       </div>
     </>
@@ -687,6 +785,14 @@ export function PharmacySite() {
           setViews({});
           toasts.push("The desk is back to its start.");
         }}
+        heading={
+          page === "today"
+            ? {
+                title: `${greeting(NOW.time)}, ${firstName(me)}`,
+                context: `${NOW.day} · ${ROLE_WORD[role]} at ${placeName(s.station)}`,
+              }
+            : undefined
+        }
         action={
           page === "today" ? (
             <Button tone="primary" onClick={() => setStart(true)}>
