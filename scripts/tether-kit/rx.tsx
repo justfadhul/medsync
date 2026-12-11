@@ -28,7 +28,18 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { cx, EASE, FOCUS, ICON, NUM, StatusTag, Tag } from "@/components/tether-kit";
+import {
+  Button,
+  Chip,
+  cx,
+  EASE,
+  FOCUS,
+  ICON,
+  IconButton,
+  NUM,
+  StatusTag,
+  Tag,
+} from "@/components/tether-kit";
 import {
   BAND_WORD,
   classById,
@@ -358,28 +369,15 @@ function Btn({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-disabled={off ? true : undefined}
-      title={off ?? undefined}
-      onClick={() => !off && onClick?.()}
-      className={cx(
-        "rounded-ctl text-body inline-flex shrink-0 items-center justify-center gap-2 font-medium text-nowrap",
-        "pointer-coarse:min-h-11",
-        size === "l" ? "h-9 px-4" : "h-8 px-3",
-        tone === "primary"
-          ? "bg-tk-brand text-tk-on-brand hover:opacity-90"
-          : tone === "plain"
-            ? "border-tk-line-strong bg-tk-surface text-tk-ink hover:bg-tk-hover border"
-            : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
-        off && "cursor-not-allowed opacity-45 hover:opacity-45",
-        EASE,
-        FOCUS,
-      )}
+    <Button
+      tone={tone === "primary" ? "primary" : tone === "plain" ? "secondary" : "ghost"}
+      size={size === "l" ? "m" : "s"}
+      icon={icon}
+      disabledReason={off ?? undefined}
+      onClick={onClick}
     >
-      {icon}
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -394,23 +392,9 @@ function Pick({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onPress}
-      className={cx(
-        "rounded-ctl text-body inline-flex h-8 items-center gap-1.5 border px-3 text-nowrap",
-        "pointer-coarse:min-h-11",
-        on
-          ? "border-tk-accent bg-tk-accent-tint text-tk-ink font-medium"
-          : "border-tk-line-strong bg-tk-surface text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
-        EASE,
-        FOCUS,
-      )}
-    >
-      {on ? <CheckIcon {...ICON} className="text-tk-accent size-3.5 shrink-0" /> : null}
+    <Chip selected={on} onClick={onPress}>
       {children}
-    </button>
+    </Chip>
   );
 }
 
@@ -428,7 +412,7 @@ function Picks<V extends string | number>({
   word?: (v: V) => string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
       {options.map((o) => (
         <Pick key={String(o)} on={value === o} onPress={() => onPick(o)}>
           {word(o)}
@@ -465,13 +449,13 @@ function Row({
 }
 
 const Group = ({ children }: { title: string; children: ReactNode }) => (
-  <div className="border-tk-line flex flex-col gap-4 border-t pt-5 first:border-t-0 first:pt-0">
+  <div className="border-tk-line flex flex-col gap-3 border-t pt-4 first:border-t-0 first:pt-0">
     {children}
   </div>
 );
 
 const FIELD = cx(
-  "rounded-ctl border-tk-line-strong bg-tk-surface text-body text-tk-ink placeholder:text-tk-ink-4 border px-3",
+  "rounded-ctl border-tk-line-strong bg-tk-surface text-ui text-tk-ink placeholder:text-tk-ink-4 border px-3",
   "focus-visible:border-tk-accent focus-visible:outline-tk-accent outline-none focus-visible:outline-2 focus-visible:-outline-offset-1",
 );
 
@@ -558,9 +542,9 @@ function PatientBand() {
   const dd = "text-ui text-tk-ink m-0 font-medium";
   const when = "text-tk-ink-3 font-normal";
   return (
-    <div className="bg-tk-sunk border-tk-line flex flex-wrap items-start gap-x-5 gap-y-3 border-t px-6 py-3">
+    <div className="bg-tk-sunk border-tk-line flex flex-wrap items-start gap-x-5 gap-y-2 border-t px-4 py-2">
       <div className="flex min-w-0 flex-col gap-0.5 pr-3">
-        <span className="text-body text-tk-ink font-semibold">{p.label}</span>
+        <span className="text-ui text-tk-ink font-semibold">{p.label}</span>
         <span className={cx("text-cap text-tk-ink-2", NUM)}>
           {p.born ? `Born ${p.born} (${p.ageYears}y)` : `${p.ageYears}y`} · {p.sexWord}
           {p.id ? (
@@ -802,7 +786,7 @@ export function PrescribeDialog({
           aria-pressed={on}
           onClick={() => pickDrug(d, via)}
           className={cx(
-            "rounded-ctl text-body flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-left",
+            "rounded-ctl text-ui flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-left",
             "pointer-coarse:min-h-11",
             on ? "bg-tk-accent-tint text-tk-ink font-medium" : "text-tk-ink hover:bg-tk-hover",
             EASE,
@@ -828,17 +812,17 @@ export function PrescribeDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-tk-surface rounded-panel shadow-tk-float flex max-h-full w-full max-w-[76rem] flex-col overflow-hidden outline-none"
+        className="bg-tk-surface rounded-panel shadow-tk-float flex max-h-full w-full max-w-[68rem] flex-col overflow-hidden outline-none"
       >
         {/* Who and what: the patient is on the action itself, not only on the page behind it. */}
         <header className="border-tk-line border-b">
-          <div className="flex items-start gap-4 px-6 pt-4 pb-3">
+          <div className="flex items-start gap-4 px-4 py-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 id={titleId} className="text-head text-tk-ink m-0 font-semibold">
+              <h2 id={titleId} className="text-title text-tk-ink m-0 font-semibold">
                 {drug ? drug.generic : "Prescribe"}
               </h2>
               {drug ? (
-                <span className="text-body text-tk-ink-2">{cls?.name ?? drug.class}</span>
+                <span className="text-ui text-tk-ink-2">{cls?.name ?? drug.class}</span>
               ) : null}
               {drug ? (
                 <span className="flex flex-wrap items-center gap-2 self-center">
@@ -848,27 +832,18 @@ export function PrescribeDialog({
               ) : null}
               <span className="text-ui text-tk-ink-3 basis-full">For {problem.display}</span>
             </div>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={onClose}
-              className={cx(
-                "rounded-ctl text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink inline-flex size-8 shrink-0 items-center justify-center",
-                EASE,
-                FOCUS,
-              )}
-            >
-              <XIcon {...ICON} className={ic} />
-            </button>
+            <IconButton label="Close" onClick={onClose}>
+              <XIcon {...ICON} className="size-3.5" />
+            </IconButton>
           </div>
           <PatientBand />
         </header>
 
-        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 overflow-y-auto lg:auto-rows-fr lg:grid-cols-[18rem_minmax(0,1fr)_22rem] lg:overflow-hidden">
+        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 overflow-y-auto lg:auto-rows-fr lg:grid-cols-[16rem_minmax(0,1fr)_20rem] lg:overflow-hidden">
           {/* 1 · Medicine */}
           <section
             aria-label="Medicine"
-            className="border-tk-line bg-tk-sunk flex flex-col gap-4 border-b px-4 py-5 lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-b-0"
+            className="border-tk-line bg-tk-sunk flex flex-col gap-3 border-b px-3 py-3 lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-b-0"
           >
             <Row label="For" stack>
               <div role="group" aria-label="For" className="flex flex-col gap-1">
@@ -879,7 +854,7 @@ export function PrescribeDialog({
                     aria-pressed={s.problemId === p.id}
                     onClick={() => set({ problemId: p.id })}
                     className={cx(
-                      "rounded-ctl text-body flex min-h-8 items-center gap-2 px-2 py-1.5 text-left",
+                      "rounded-ctl text-ui flex min-h-8 items-center gap-2 px-2 py-1.5 text-left",
                       "pointer-coarse:min-h-11",
                       s.problemId === p.id
                         ? "bg-tk-surface text-tk-ink ring-tk-line-strong font-medium ring-1"
@@ -980,7 +955,7 @@ export function PrescribeDialog({
           {/* 2 · Prescription */}
           <section
             aria-label="Prescription"
-            className="flex flex-col gap-8 px-6 py-5 lg:min-h-0 lg:overflow-y-auto"
+            className="flex flex-col gap-5 px-4 py-3 lg:min-h-0 lg:overflow-y-auto"
           >
             {!drug ? (
               <div className="flex flex-col gap-1 pt-2">
@@ -1036,7 +1011,7 @@ export function PrescribeDialog({
                                   {on ? <CheckIcon {...ICON} className="size-3" /> : null}
                                 </span>
                                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                  <span className="text-body text-tk-ink font-medium">
+                                  <span className="text-ui text-tk-ink font-medium">
                                     {g.label}
                                     {r.applies ? null : (
                                       <span className="text-tk-ink-3 font-normal">
@@ -1045,7 +1020,7 @@ export function PrescribeDialog({
                                       </span>
                                     )}
                                   </span>
-                                  <span className={cx("text-body text-tk-ink", NUM)}>
+                                  <span className={cx("text-ui text-tk-ink", NUM)}>
                                     {amount ? (
                                       <strong className="font-semibold">{amount}</strong>
                                     ) : null}
@@ -1170,14 +1145,14 @@ export function PrescribeDialog({
                             <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>
                               {rate.mlPerHour}
                             </span>{" "}
-                            <span className="text-body text-tk-ink-2">mL/h</span>
+                            <span className="text-ui text-tk-ink-2">mL/h</span>
                           </p>
                           {rate.dropsPerMinute != null ? (
                             <p className="m-0">
                               <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>
                                 {rate.dropsPerMinute}
                               </span>{" "}
-                              <span className="text-body text-tk-ink-2">drops/min</span>
+                              <span className="text-ui text-tk-ink-2">drops/min</span>
                             </p>
                           ) : null}
                           <p className="text-cap text-tk-ink-3 m-0 basis-full">Arithmetic only</p>
@@ -1325,19 +1300,19 @@ export function PrescribeDialog({
           {/* 3 · Check */}
           <section
             aria-label="Check"
-            className="border-tk-line bg-tk-sunk flex flex-col gap-6 border-t px-6 py-5 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
+            className="border-tk-line bg-tk-sunk flex flex-col gap-4 border-t px-4 py-3 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
           >
-            <div className="bg-tk-surface border-tk-line rounded-card flex flex-col gap-2 border px-4 py-3">
+            <div className="bg-tk-surface border-tk-line rounded-card flex flex-col gap-1 border px-3 py-2">
               <h4 className="text-ui text-tk-ink-2 m-0 font-medium">Will read</h4>
               {sentence ? (
                 <p
-                  className="text-title text-tk-ink m-0 font-medium break-words"
+                  className="text-body text-tk-ink m-0 font-semibold break-words"
                   aria-live="polite"
                 >
                   {sentence}
                 </p>
               ) : (
-                <p className="text-body text-tk-ink-3 m-0">
+                <p className="text-ui text-tk-ink-3 m-0">
                   {drug ? "Choose the route." : "Nothing chosen yet."}
                 </p>
               )}
@@ -1362,7 +1337,7 @@ export function PrescribeDialog({
 
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-2">
-                <h4 className="text-body text-tk-ink m-0 font-semibold">Checks</h4>
+                <h4 className="text-ui text-tk-ink m-0 font-semibold">Checks</h4>
                 {drug ? (
                   <span className="text-cap text-tk-ink-3">
                     {asking.length
@@ -1440,9 +1415,9 @@ export function PrescribeDialog({
           </section>
         </div>
 
-        <footer className="border-tk-line flex flex-wrap items-center justify-end gap-3 border-t px-6 py-4">
+        <footer className="border-tk-line bg-tk-sunk flex flex-wrap items-center justify-end gap-2 border-t px-4 py-2">
           <p
-            className="text-body text-tk-ink m-0 mr-auto flex min-w-0 items-start gap-2"
+            className="text-ui text-tk-ink m-0 mr-auto flex min-w-0 items-start gap-2"
             aria-live="polite"
           >
             {reason ? (
@@ -1501,10 +1476,10 @@ function CheckBlock({
         ) : (
           <StatusTag tone="caution">{OUTCOME_WORD[c.outcome]}</StatusTag>
         )}
-        <span className="text-body text-tk-ink font-semibold">{c.title}</span>
+        <span className="text-ui text-tk-ink font-semibold">{c.title}</span>
         {c.proposed ? <Tag>Proposed</Tag> : null}
       </div>
-      <p className="text-body text-tk-ink m-0">{c.message}</p>
+      <p className="text-ui text-tk-ink m-0">{c.message}</p>
       {c.outcome === "stop" && !c.overrideable ? (
         <p className="text-ui text-tk-ink-2 m-0">
           This cannot be overridden. Choose another medicine.
