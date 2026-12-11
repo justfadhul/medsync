@@ -326,10 +326,15 @@ export function Ticket(p: TicketProps) {
           </div>
 
           {p.details.length ? (
-            <dl className="bg-tk-accent-tint rounded-card m-0 grid grid-cols-3 gap-x-3 gap-y-2 px-3 py-2.5">
+            <dl className="bg-tk-accent-tint rounded-card m-0 grid grid-cols-3 gap-1.5 p-1.5">
               {p.details.map((d) => (
-                <div key={d.label} className="flex min-w-0 flex-col">
-                  <dt className="text-cap text-tk-ink-2">{d.label}</dt>
+                <div
+                  key={d.label}
+                  className="bg-tk-surface rounded-ctl flex min-w-0 flex-col gap-0.5 px-2.5 py-2"
+                >
+                  <dt className="text-micro text-tk-ink-3 font-medium tracking-wide uppercase">
+                    {d.label}
+                  </dt>
                   <dd className={cx("text-ui m-0 font-semibold", NUM)}>{d.value}</dd>
                 </div>
               ))}
