@@ -29,7 +29,8 @@ interface Visit {
   patient: string;
   patientNo: string;
   ageSex: string;
-  seenBy: string | null;
+  /** Who sees the patient: one doctor for a doctor's time, every doctor running the clinic for a clinic day. */
+  seenBy: string[];
   kind: string;
   ticketNo: string;
   weekday: string;
@@ -46,6 +47,14 @@ interface Visit {
   owes: boolean;
 }
 
+/**
+ * A stand-in for a photo on file: a drawn head and shoulders, not anyone's face. The first sample patient has
+ * one; the others have none, so their initials stand in.
+ */
+const SAMPLE_PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#c9d3e6"/><circle cx="32" cy="25" r="12" fill="#7f8fb0"/><path d="M8 64c2-16 12-24 24-24s22 8 24 24z" fill="#7f8fb0"/></svg>',
+)}`;
+
 const HOSPITAL = { name: "Sample Hospital", initials: "SH" };
 const VISITS: Visit[] = [
   {
@@ -53,7 +62,7 @@ const VISITS: Visit[] = [
     patient: "Patient One-1",
     patientNo: "SAMPLE-0001",
     ageSex: "34 years · Female",
-    seenBy: "Doctor A",
+    seenBy: ["Doctor A", "Doctor B", "Doctor C"],
     kind: "Follow-up",
     ticketNo: "T-0001",
     weekday: "Tue",
@@ -73,7 +82,7 @@ const VISITS: Visit[] = [
     patient: "Patient Two-2",
     patientNo: "SAMPLE-0002",
     ageSex: "58 years · Male",
-    seenBy: "Doctor B",
+    seenBy: ["Doctor B"],
     kind: "Review",
     ticketNo: "T-0002",
     weekday: "Tue",
@@ -93,7 +102,7 @@ const VISITS: Visit[] = [
     patient: "Patient Three-3",
     patientNo: "SAMPLE-0003",
     ageSex: "41 years · Female",
-    seenBy: null,
+    seenBy: [],
     kind: "New",
     ticketNo: "T-0003",
     weekday: "Tue",
@@ -182,7 +191,8 @@ export function TicketSite() {
           {
             icon: <UserRoundIcon strokeWidth={1.75} aria-hidden className="size-4" />,
             label: "Seen by",
-            value: v.seenBy ?? "Not assigned yet",
+            value: v.seenBy[0] ?? "Not assigned yet",
+            values: v.seenBy,
           },
           {
             icon: <ClipboardListIcon strokeWidth={1.75} aria-hidden className="size-4" />,
@@ -190,7 +200,12 @@ export function TicketSite() {
             value: v.kind,
           },
         ]}
-        holder={{ label: "Patient", value: v.patient, sub: `${v.patientNo} · ${v.ageSex}` }}
+        holder={{
+          label: "Patient",
+          value: v.patient,
+          sub: `${v.patientNo} · ${v.ageSex}`,
+          photo: v.id === "v1" ? SAMPLE_PHOTO : null,
+        }}
         code={v.code}
         codeLabel="Desk code"
         codeHint={

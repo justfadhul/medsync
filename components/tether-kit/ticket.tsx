@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
 
 import { cx, ICON, LABEL, NUM } from "./core";
+import { Avatar } from "./surface";
 
 /** "K7M 42Q" read as "K, 7, M. 4, 2, Q": a code is spoken a character at a time, in its groups. */
 export function spokenCode(code: string): string {
@@ -46,9 +47,27 @@ export interface TicketProps {
    * The visit's properties, one to a row: a small icon and the label on the left, the value as a quiet chip on
    * the right. Keep it to four or so (clinic, place, who is seen, the kind of visit) so the pass stays the size of a pass.
    */
-  details: readonly { label: string; value: string; icon?: ReactNode }[];
+  details: readonly {
+    label: string;
+    value: string;
+    icon?: ReactNode;
+    /**
+     * When the fact is one of several (a clinic run by three doctors, and the visit is with the clinic): all of
+     * them. The chip then shows one at a time and changes every few seconds, with "1 of 3" beside it (rule M7).
+     */
+    values?: readonly string[];
+  }[];
   /** Who the ticket is for: { label: "Patient", value: "…" }, with one small line under the name (number, age). */
-  holder?: { label: string; value: string; sub?: string };
+  holder?: {
+    label: string;
+    value: string;
+    sub?: string;
+    /**
+     * The holder's picture beside the name, so the desk can match the face to the ticket: the photo on file, or
+     * null when there is none and their initials stand in. Left out, no picture is drawn.
+     */
+    photo?: string | null;
+  };
   /** Over the first time: "Arrive from", or "Your time" for a doctor's time. */
   fromLabel: string;
   /** Over the second time of a window: "Until". */
@@ -272,6 +291,55 @@ function Stub({
   );
 }
 
+const CHIP = "bg-tk-sunk text-tk-ink text-ui rounded-ctl px-1.5 py-0.5 font-medium";
+/** How long each of several values is shown, in ms. */
+const TURN_EVERY = 2400;
+
+/**
+ * One fact that is any of several (rule M7): the chip shows one value, and every few seconds it lifts out (150
+ * ms) and the next settles in, with "1 of 3" beside it so it is plain there are more. All of them are read out
+ * together to a screen reader, and under reduced motion they are simply listed.
+ */
+function Turning({ values }: { values: readonly string[] }) {
+  const [at, setAt] = useState(0);
+  const [out, setOut] = useState(false);
+  const [listed] = useState(still);
+  useEffect(() => {
+    if (listed) return;
+    let swap: ReturnType<typeof setTimeout> | undefined;
+    const tick = setInterval(() => {
+      setOut(true);
+      swap = setTimeout(() => {
+        setAt((i) => (i + 1) % values.length);
+        setOut(false);
+      }, 150);
+    }, TURN_EVERY);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(swap);
+    };
+  }, [listed, values.length]);
+  if (listed) return <span className={CHIP}>{values.join(", ")}</span>;
+  return (
+    <>
+      <span className="sr-only">{values.join(", ")}</span>
+      <span
+        aria-hidden
+        className={cx(
+          CHIP,
+          "ease-tk transition-[opacity,transform] duration-150",
+          out ? "-translate-y-1 opacity-0" : "translate-y-0 opacity-100",
+        )}
+      >
+        {values[at % values.length]}
+      </span>
+      <span aria-hidden className={cx("text-cap text-tk-ink-3", NUM)}>
+        {(at % values.length) + 1} of {values.length}
+      </span>
+    </>
+  );
+}
+
 /**
  * The visit ticket, drawn as a boarding pass (the owner's reference, 11 Dec 2026). From the top: the hospital; a
  * dotted line from "from" to "to" with an arrow; the window's two times large, with the day under the first and
@@ -341,32 +409,34 @@ export function Ticket(p: TicketProps) {
                     ) : null}
                     {d.label}
                   </dt>
-                  <dd className="m-0 flex min-w-0">
-                    <span
-                      className={cx(
-                        "bg-tk-sunk text-tk-ink text-ui rounded-ctl px-1.5 py-0.5 font-medium",
-                        NUM,
-                      )}
-                    >
-                      {d.value}
-                    </span>
+                  <dd className="m-0 flex min-w-0 flex-wrap items-center gap-x-2">
+                    {d.values && d.values.length > 1 ? (
+                      <Turning values={d.values} />
+                    ) : (
+                      <span className={cx(CHIP, NUM)}>{d.value}</span>
+                    )}
                   </dd>
                 </div>
               ))}
             </dl>
           ) : null}
 
-          <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             {p.holder ? (
-              <div className="flex min-w-0 flex-col">
-                <span className={LABEL}>{p.holder.label}</span>
-                <span className="text-body font-semibold">{p.holder.value}</span>
-                {p.holder.sub ? (
-                  <span className={cx("text-cap text-tk-ink-2", NUM)}>{p.holder.sub}</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                {p.holder.photo !== undefined ? (
+                  <Avatar name={p.holder.value} size="l" photo={p.holder.photo ?? undefined} />
                 ) : null}
+                <div className="flex min-w-0 flex-col">
+                  <span className={LABEL}>{p.holder.label}</span>
+                  <span className="text-body font-semibold">{p.holder.value}</span>
+                  {p.holder.sub ? (
+                    <span className={cx("text-cap text-tk-ink-2", NUM)}>{p.holder.sub}</span>
+                  ) : null}
+                </div>
               </div>
             ) : null}
-            {p.status}
+            {p.status ? <span className="shrink-0">{p.status}</span> : null}
           </div>
           {p.children}
         </div>

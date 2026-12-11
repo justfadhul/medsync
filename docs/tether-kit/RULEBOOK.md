@@ -189,7 +189,7 @@ put **a lot of true information in a small space without it turning to noise**. 
 
 ## 12. Motion
 
-- **M1 · Colour changes only.** 150 ms on `cubic-bezier(0.16, 1, 0.3, 1)`. Nothing slides, scales or bounces, with the exceptions in M4, M5 and M6.
+- **M1 · Colour changes only.** 150 ms on `cubic-bezier(0.16, 1, 0.3, 1)`. Nothing slides, scales or bounces, with the exceptions in M4, M5, M6 and M7.
 - **M2 · No decorative motion.** A spinner for a wait is the only thing that moves on its own.
 - **M3 · Reduced motion is respected** by every transition and the spinner.
 - **M4 · A summary may unfold in place.** A card that opens from its short form to its full form (`MorphCard`) grows
@@ -200,6 +200,7 @@ put **a lot of true information in a small space without it turning to noise**. 
   later the item sinks below what is still to do while the rest close up (250 ms, same curve). The move shows where
   the item went, so nobody hunts for it. Unticking sends it back the same way.
 - **M6 · A ticket's stub tears off at check-in** (owner's request, 11 Dec 2026). The stub of a `Ticket` can be pulled along its tear line and comes away (400 ms) when the visit is checked in; let go early and it goes back (250 ms). The movement is the check-in, never decoration, a button always does the same job, and under reduced motion the stub is simply gone.
+- **M7 · One of several turns over** (owner's request, 11 Dec 2026). On a `Ticket`, a fact that is any of several (the doctors running a clinic) shows one at a time and changes every 2.4 s: the chip lifts out and the next settles in (150 ms). "1 of 3" stays beside it, a screen reader hears them all at once, and under reduced motion they are listed. Never for a value someone must act on.
 
 ## 13. Accessibility
 
