@@ -44,7 +44,7 @@ export interface TicketProps {
   status?: ReactNode;
   /**
    * The visit's properties, one to a row: a small icon and the label on the left, the value as a quiet chip on
-   * the right. Clinic, room, block, who is seen, the kind of visit, the ticket number.
+   * the right. Keep it to four or so (clinic, place, who is seen, the kind of visit) so the pass stays the size of a pass.
    */
   details: readonly { label: string; value: string; icon?: ReactNode }[];
   /** Who the ticket is for: { label: "Patient", value: "…" }, with one small line under the name (number, age). */
@@ -329,11 +329,11 @@ export function Ticket(p: TicketProps) {
           </div>
 
           {p.details.length ? (
-            <dl className="m-0 flex flex-col gap-0.5">
+            <dl className="m-0 flex flex-col gap-1">
               {p.details.map((d) => (
                 <div
                   key={d.label}
-                  className="grid min-h-7 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-3"
+                  className="grid min-h-6 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-3"
                 >
                   <dt className="text-ui text-tk-ink-3 flex min-w-0 items-center gap-2">
                     {d.icon ? (

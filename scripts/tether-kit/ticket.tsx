@@ -5,14 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import {
-  Building2Icon,
-  ClipboardListIcon,
-  DoorOpenIcon,
-  HashIcon,
-  StethoscopeIcon,
-  UserRoundIcon,
-} from "lucide-react";
+import { ClipboardListIcon, DoorOpenIcon, StethoscopeIcon, UserRoundIcon } from "lucide-react";
 
 import {
   Button,
@@ -166,7 +159,7 @@ export function TicketSite() {
         label={`Visit ticket, ${v.patient}, ${v.dayLine}`}
         hospitalName={HOSPITAL.name}
         hospitalInitials={HOSPITAL.initials}
-        kicker="Visit ticket · sample"
+        kicker={`Ticket ${v.ticketNo} · sample`}
         fromLabel={v.window.includes(" to ") ? "Arrive from" : "Your time"}
         toLabel="Until"
         weekday={v.weekday}
@@ -184,12 +177,7 @@ export function TicketSite() {
           {
             icon: <DoorOpenIcon strokeWidth={1.75} aria-hidden className="size-4" />,
             label: "Room",
-            value: v.room ?? "Not set yet",
-          },
-          {
-            icon: <Building2Icon strokeWidth={1.75} aria-hidden className="size-4" />,
-            label: "Block",
-            value: v.block ?? "Not set yet",
+            value: v.room && v.block ? `${v.room} · ${v.block}` : "Not set yet",
           },
           {
             icon: <UserRoundIcon strokeWidth={1.75} aria-hidden className="size-4" />,
@@ -200,11 +188,6 @@ export function TicketSite() {
             icon: <ClipboardListIcon strokeWidth={1.75} aria-hidden className="size-4" />,
             label: "Visit",
             value: v.kind,
-          },
-          {
-            icon: <HashIcon strokeWidth={1.75} aria-hidden className="size-4" />,
-            label: "Ticket",
-            value: v.ticketNo,
           },
         ]}
         holder={{ label: "Patient", value: v.patient, sub: `${v.patientNo} · ${v.ageSex}` }}
