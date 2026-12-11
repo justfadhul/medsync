@@ -15,7 +15,8 @@
 export type Hue = "sky" | "violet" | "cyan" | "plum" | "slate";
 export type NurseId = "A" | "B" | "C" | "D" | "E";
 export type DoctorId = "X0" | "X1" | "X2" | "X3" | "X6" | "X10" | "X11" | "X12" | "X13" | "X14";
-export type PatientId = "p1" | "p2" | "p3" | "p4" | "p5" | "p6";
+/** p7 is the new admission: on the ward only once its clerking is signed (ward-clerk.tsx). */
+export type PatientId = "p1" | "p2" | "p3" | "p4" | "p5" | "p6" | "p7";
 export type Grade = "hod" | "cons" | "sho" | "mo" | "intern";
 export type UserKey = "hod" | "cons" | "sho" | "mo" | "intern" | "intern2";
 /** A day on the doctors' rota: R = ward round 08:00–17:00, OC = on call 17:00–08:00. */
@@ -64,8 +65,8 @@ export interface VitalSet {
   hr: number;
   temp: number;
   avpu: Acvpu;
-  /** The nurse who took it. */
-  by: NurseId;
+  /** Who took it: a nurse, or the doctor who clerked the admission. */
+  by: NurseId | DoctorId;
 }
 
 /** A dose the nurse has to give this shift (what the plan's medicine orders report their state from). */
@@ -1874,6 +1875,7 @@ export const NURSE_SAYS: Record<PatientId, string> = {
   p4: "Less breathless lying flat. 400 ml out since 08:00.",
   p5: "Pain 6 out of 10 at 08:00, 3 after the morphine.",
   p6: "Urine about 20 ml an hour since 09:00. Legs swollen.",
+  p7: "New admission: no nursing handover yet.",
 };
 
 /** The encounter's diagnosis section as it stands today. */
@@ -1974,6 +1976,13 @@ export const ENCOUNTERS: Record<PatientId, Encounter> = {
       },
     ],
   },
+  p7: {
+    complaint: "In the admission clerking note",
+    status: "Working",
+    diagnosis: "Not yet recorded",
+    associated: [],
+    differentials: [],
+  },
 };
 
 /** How the diagnosis changed, by day; lets the chart show it "as it stood" on an earlier day. */
@@ -2063,6 +2072,7 @@ export const DIAGNOSIS_EVENTS: Record<PatientId, DiagnosisEvent[]> = {
       why: "K⁺ 6.1 mmol/L overnight",
     },
   ],
+  p7: [],
 };
 
 export const HISTORIES: Record<PatientId, History> = {
@@ -2108,6 +2118,13 @@ export const HISTORIES: Record<PatientId, History> = {
     fh: "Nothing relevant",
     sh: "Shopkeeper, lives with her husband",
   },
+  p7: {
+    pmh: "In the admission clerking note",
+    dh: "In the admission clerking note",
+    al: "In the admission clerking note",
+    fh: "In the admission clerking note",
+    sh: "In the admission clerking note",
+  },
 };
 
 /** stable = tagged "from admission" (else "may change"). */
@@ -2139,7 +2156,7 @@ export const HISTORY_FIELDS: { key: keyof History; label: string; stable: boolea
   },
 ];
 
-export const WEIGHTS: Record<PatientId, { kg: number; note: string }> = {
+export const WEIGHTS: Partial<Record<PatientId, { kg: number; note: string }>> = {
   p1: {
     kg: 68,
     note: "weighed Sun 29",
@@ -2593,6 +2610,7 @@ export const PLAN_BY_PROBLEM: Record<PatientId, PlanProblem[]> = {
       ],
     },
   ],
+  p7: [],
 };
 
 export const ORDER_DECISIONS: Option<"keep" | "change" | "stop">[] = [
@@ -2838,6 +2856,7 @@ export const TREATMENT_CHARTS: Record<PatientId, TreatmentChart> = {
     asNeeded: [],
     onceOnly: [],
   },
+  p7: { regular: [], asNeeded: [], onceOnly: [] },
 };
 
 /** Prescriptions written by an intern; countersigned false = the nurse cannot give it yet. */
@@ -3033,6 +3052,7 @@ export const TREATMENT_EVENTS: Record<PatientId, { d: DayKey; t: string; label: 
     },
   ],
   p6: [],
+  p7: [],
 };
 
 /** Which trend a treatment marker shows on. */

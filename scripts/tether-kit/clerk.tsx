@@ -4318,7 +4318,28 @@ const BODY: Record<Step, (p: StepProps) => ReactNode> = {
 
 /* ─── The desk ───────────────────────────────────────────────────── */
 
-export function ClerkSite() {
+/** What a signed clerking hands to the desk it sits in: the draft as signed and what was derived from it. */
+export interface SignedClerking {
+  draft: Draft;
+  derived: Derived;
+  at: string;
+}
+
+export interface ClerkDeskProps {
+  /**
+   * Inside another desk (the ward doctor desk): no page padding or background of its own, and the
+   * theme is left to the host.
+   */
+  embedded?: boolean;
+  /** Called once, when the clerking is signed. */
+  onSigned?: (c: SignedClerking) => void;
+}
+
+/**
+ * The clerking desk as one part: the ten steps, the flags, the note, the plan with its ordering
+ * and prescribing tools, and signing. A page or another desk renders it; it keeps its own draft.
+ */
+export function ClerkDesk({ embedded = false, onSigned }: ClerkDeskProps) {
   const [d, setD] = useState<Draft>(() => sampleDraft());
   const [step, setStep] = useState<Step>("complaint");
   const [editing, setEditing] = useState<string | null>(null);
@@ -4345,9 +4366,10 @@ export function ClerkSite() {
   const toasts = useToasts();
 
   useEffect(() => {
+    if (embedded) return;
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
+  }, [theme, embedded]);
 
   const x = useMemo(() => derive(d), [d]);
   const set = (fn: (o: Draft) => Draft) => {
@@ -4375,14 +4397,23 @@ export function ClerkSite() {
   const editingC = d.history.complaints.find((c) => c.key === editing) ?? null;
 
   return (
-    <div className="bg-tk-bg text-tk-ink min-h-dvh">
+    <div className={embedded ? "text-tk-ink" : "bg-tk-bg text-tk-ink min-h-dvh"}>
       <main
         className={cx(
-          "@container mx-auto flex max-w-[80rem] flex-col gap-3 p-3 sm:p-5",
+          "@container flex flex-col gap-3",
+          !embedded && "mx-auto max-w-[80rem] p-3 sm:p-5",
           PLACE[STEP_HUE(step)],
         )}
       >
-        <Card flush className="flex flex-col @5xl:h-[min(44rem,calc(100dvh-5.5rem))]">
+        <Card
+          flush
+          className={cx(
+            "flex flex-col",
+            embedded
+              ? "@5xl:h-[min(44rem,calc(100dvh-10rem))]"
+              : "@5xl:h-[min(44rem,calc(100dvh-5.5rem))]",
+          )}
+        >
           <header className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2">
             <span className="flex min-w-0 items-center gap-2.5">
               <span title="No photo on file">
@@ -4663,19 +4694,21 @@ export function ClerkSite() {
               >
                 {(shut) => (
                   <div className="flex w-72 flex-col gap-3 p-2">
-                    <div className="flex flex-col gap-1">
-                      <Label>Theme</Label>
-                      <Segments
-                        label="Theme"
-                        value={theme}
-                        onChange={setTheme}
-                        options={[
-                          { value: "auto", label: "Auto" },
-                          { value: "light", label: "Light" },
-                          { value: "dark", label: "Dark" },
-                        ]}
-                      />
-                    </div>
+                    {embedded ? null : (
+                      <div className="flex flex-col gap-1">
+                        <Label>Theme</Label>
+                        <Segments
+                          label="Theme"
+                          value={theme}
+                          onChange={setTheme}
+                          options={[
+                            { value: "auto", label: "Auto" },
+                            { value: "light", label: "Light" },
+                            { value: "dark", label: "Dark" },
+                          ]}
+                        />
+                      </div>
+                    )}
                     <div className="flex flex-col gap-1">
                       <Label>Start from</Label>
                       <span className="flex flex-wrap gap-1.5">
@@ -4774,11 +4807,10 @@ export function ClerkSite() {
                 }
                 onClick={() => {
                   const t = new Date();
-                  set((o) => ({
-                    ...o,
-                    signed: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`,
-                  }));
+                  const at = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+                  set((o) => ({ ...o, signed: at }));
                   toasts.push("Clerking signed · the note is on the chart");
+                  onSigned?.({ draft: { ...d, signed: at }, derived: x, at });
                 }}
               >
                 Sign the clerking
@@ -4816,4 +4848,9 @@ export function ClerkSite() {
       <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />
     </div>
   );
+}
+
+/** The clerking desk on a page of its own. */
+export function ClerkSite() {
+  return <ClerkDesk />;
 }

@@ -52,6 +52,10 @@ const ic = "size-3.5";
 export function Score({ pid, word = true }: { pid: PatientId; word?: boolean }) {
   const { s } = useDesk();
   const n = scoreOf(patientOf(s, pid));
+  if (n.none)
+    return (
+      <span className="text-cap text-tk-ink-2">{word ? "NEWS2 not scored" : "Not scored"}</span>
+    );
   return (
     <span className="inline-flex items-center gap-1.5">
       <ScoreChip value={n.score} tone={n.tone} label={`NEWS2 ${n.score}, ${n.word}`} />

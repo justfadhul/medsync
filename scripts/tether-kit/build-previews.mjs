@@ -28,7 +28,14 @@ const PAGES = {
     html: "tether-doctor2.html",
     title: "Doctor Desk",
   },
-  ward: { file: "ward", root: "WardSite", html: "tether-ward.html", title: "Ward Doctor Desk" },
+  // The ward desk embeds the clerking desk (and with it the prescribing tool).
+  ward: {
+    file: "ward",
+    root: "WardSite",
+    html: "tether-ward.html",
+    title: "Ward Doctor Desk",
+    scan: ["clerk", "rx"],
+  },
   // The clerking plan opens the prescribing tool, so its classes are scanned too.
   clerk: {
     file: "clerk",

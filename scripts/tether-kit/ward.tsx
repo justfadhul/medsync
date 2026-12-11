@@ -28,6 +28,7 @@ import {
   useToasts,
 } from "@/components/tether-kit";
 import { ChartPage, OrderDialog, ReviewDialog } from "./ward-chart";
+import { clerkingWaiting, ClerkPage } from "./ward-clerk";
 import { DOCTORS, GRADE_LABEL, NOW, SIM_CALL_REASONS, USERS, WARD } from "./ward-data";
 import { HomePage, RoundPage } from "./ward-home";
 import {
@@ -70,6 +71,8 @@ export function WardSite() {
   const [chart, setChart] = useState<{ pid: PatientId; tab: ChartTab } | null>(null);
   const [dlg, setDlg] = useState<Ask | null>(null);
   const [palette, setPalette] = useState(false);
+  /** The clerking desk mounts on first visit and then stays, hidden, so its draft survives a look at a chart. */
+  const [clerkOpened, setClerkOpened] = useState(false);
   const [theme, setTheme] = useState<Theme>("auto");
   const [rail, setRail] = useState(() => {
     try {
@@ -105,6 +108,7 @@ export function WardSite() {
       });
     const say = toasts.push;
     const go = (p: Page) => {
+      if (p === "clerk") setClerkOpened(true);
       setPage(p);
       window.scrollTo({ top: 0 });
     };
@@ -243,6 +247,9 @@ export function WardSite() {
     switch (page) {
       case "home":
         return <HomePage />;
+      case "clerk":
+        // Kept mounted below, so leaving the page does not lose the clerking.
+        return null;
       case "round":
         return <RoundPage />;
       case "schedule":
@@ -287,6 +294,7 @@ export function WardSite() {
   const here: Exclude<Page, "chart"> = page !== "chart" ? page : back === "chart" ? "home" : back;
   /* Pages with no title of their own get one here, so every page opens on its coloured icon. */
   const bare: Partial<Record<Page, string>> = {
+    clerk: `${WARD.name} · new admission`,
     calls: `${WARD.name} · calls from the nurses`,
     results: `${WARD.name} · results and tests`,
     jobs: `${WARD.name} · jobs from the round`,
@@ -333,6 +341,7 @@ export function WardSite() {
                   hue: PAGE_HUE.home,
                   items: [
                     nav("home", s.patients.length),
+                    nav("clerk", count(clerkingWaiting(s))),
                     nav("round", count(s.patients.filter((p) => !s.round.seen[p.id]).length)),
                   ],
                 },
@@ -474,6 +483,11 @@ export function WardSite() {
               />
             ) : null}
             {body()}
+            {clerkOpened ? (
+              <div hidden={page !== "clerk"}>
+                <ClerkPage />
+              </div>
+            ) : null}
             <Notice>{WARD.footer}. Medicine names carry no dose: nothing here suggests one.</Notice>
           </div>
         </AppShell>

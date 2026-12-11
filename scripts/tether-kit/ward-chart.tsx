@@ -3,7 +3,7 @@
  * and the six-step daily review). Everything shown comes from the invented ward in `ward-data.ts`; the
  * observations, treatment record and results are read-only here because the nurse and the lab write them.
  */
-import type { DayKey, DoctorId, History, PatientId, VitalSet } from "./ward-data";
+import type { DayKey, DoctorId, History, NurseId, PatientId, VitalSet } from "./ward-data";
 import type { ChartTab, OrderX } from "./ward-store";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -164,7 +164,7 @@ export function ChartPage({
         name={p.name}
         who={p.who}
         place={`${p.bed}${room ? ` · ${room}` : ""} · ${WARD.name}`}
-        allergies={{ state: "none_known", words: HISTORIES[pid].al }}
+        allergies={s.allergies[pid] ?? { state: "none_known", words: HISTORIES[pid].al }}
         weight={w ? { text: `${w.kg} kg`, note: w.note } : null}
         tag={
           <Tag state={rs === "seen" ? "done" : rs === "now" ? "live" : "todo"}>
@@ -561,7 +561,12 @@ function Observations({ pid }: { pid: PatientId }) {
                 );
               },
             },
-            { key: "by", head: "By", cell: (v) => nurseFirst(v.by) },
+            {
+              key: "by",
+              head: "By",
+              cell: (v) =>
+                v.by in NURSES ? nurseFirst(v.by as NurseId) : shortDr(v.by as DoctorId),
+            },
           ]}
         />
         {sets.length > 8 ? (
@@ -753,6 +758,9 @@ function Treatment({ pid }: { pid: PatientId }) {
     const at = absMin(d, t);
     if (DAY_ORDER.indexOf(d) < DAY_ORDER.indexOf(start)) return { k: "out" };
     if (stoppedAt && at > toMin(stoppedAt)) return { k: "out" };
+    // A time that passed before the medicine was prescribed was never on the chart.
+    const since = s.charts[pid].regular.find((r) => r.name === name)?.startedAt;
+    if (since && d === start && toMin(t) < toMin(since)) return { k: "out" };
     const ex = TX_EXCEPTIONS.find(
       (x) => x.patient === pid && x.name === name && x.d === d && x.t === t,
     );

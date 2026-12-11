@@ -58,6 +58,7 @@ import {
 
 export type Page =
   | "home"
+  | "clerk"
   | "round"
   | "schedule"
   | "calls"
@@ -73,6 +74,7 @@ export type Page =
 
 export const PAGE_TITLE: Record<Page, string> = {
   home: "Ward",
+  clerk: "Clerking",
   round: "Ward round",
   schedule: "Schedule",
   calls: "Calls",
@@ -107,6 +109,8 @@ export interface ProblemX {
   orders: OrderX[];
 }
 export interface RegularX extends RegularMed {
+  /** The time it was prescribed, when that was today: earlier times were never on the chart. */
+  startedAt?: string;
   dose?: string;
   course?: string;
   stopped?: Stopped;
@@ -172,6 +176,21 @@ export interface WardState {
   /** Daily review signed today, by patient. */
   reviewed: Partial<Record<PatientId, { at: string; by: DoctorId }>>;
   access: Record<PatientId, { team: boolean; members: AccessMember[] }>;
+  /** Allergies as the chart bar shows them, where they differ from "none known" (a clerked admission). */
+  allergies: Partial<
+    Record<
+      PatientId,
+      { state: "listed"; items: string[] } | { state: "not_recorded"; words: string }
+    >
+  >;
+  /** The new admission's clerking: when it was signed, where the patient went and what was filed where. */
+  clerking: {
+    signed?: string;
+    bed?: string;
+    /** Signed with another disposition: nothing joins this ward. */
+    elsewhere?: string;
+    filed?: { area: string; words: string; tab?: ChartTab; page?: Page }[];
+  };
   seq: number;
 }
 
@@ -210,6 +229,8 @@ export function seed(user: UserKey = SIGNED_IN_USER as UserKey): WardState {
     asked: [],
     reviewed: {},
     access,
+    allergies: {},
+    clerking: {},
     seq: 1,
   };
 }
@@ -234,13 +255,17 @@ export const TONE: Record<"high" | "mid" | "low", Health> = {
 export function scoreOf(p: Pick<Patient, "vitals">) {
   const n = patientNews(p);
   const band = newsBand(n.score, n.single3);
-  return { score: n.score, band, tone: TONE[band], word: LEVEL_LABEL[band] };
+  // No set on the ward yet (a new admission): not a score of 0.
+  if (!p.vitals.length)
+    return { score: n.score, band, tone: "info" as Health, word: "Not scored", none: true };
+  return { score: n.score, band, tone: TONE[band], word: LEVEL_LABEL[band], none: false };
 }
 export const sickest = (s: WardState): Patient[] =>
   [...s.patients].sort((a, b) => scoreOf(b).score - scoreOf(a).score);
 export const patientOf = (s: WardState, id: PatientId): Patient =>
   s.patients.find((p) => p.id === id)!;
 export function vitalsNext(p: Patient): { words: string; overdue: boolean } {
+  if (!p.vitals.length) return { words: "now: none taken on the ward yet", overdue: true };
   const d = vitalsDue(p, NOW.clockMin);
   return {
     words: d.overdue ? `overdue since ${toHm(d.dueMin)}` : toHm(d.dueMin),
@@ -266,6 +291,8 @@ export function orderTag(p: Patient, o: OrderX): OrderTag {
   if (o.stopped) return { words: `Stopped ${o.stopped.at}`, state: "done", counts: false };
   if (o.status)
     return { words: o.status, state: "done", counts: /^done|given|ongoing/i.test(o.status) };
+  if (o.kind === "obs" && !p.vitals.length)
+    return { words: "None taken yet", state: "todo", counts: false };
   if (o.kind === "obs") {
     const late = vitalsDue(p, NOW.clockMin).overdue;
     return late

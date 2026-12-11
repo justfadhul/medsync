@@ -835,7 +835,7 @@ export function HandoverPage() {
   const chase = [...unseenLabs(p), ...pendingLabs(p)];
   const unready = list.filter((x) => !h.ready.includes(x.id));
   const reads = [
-    `${p.bed} ${p.name}, ${p.who}. ${s.encounters[sel].diagnosis}. NEWS2 ${scoreOf(p).score}.`,
+    `${p.bed} ${p.name}, ${p.who}. ${s.encounters[sel].diagnosis}. ${scoreOf(p).none ? "NEWS2 not scored" : `NEWS2 ${scoreOf(p).score}`}.`,
     `Tonight: ${watchLabel(sel) ?? "not said yet"}.`,
     ...ifs.map((x) => `${x}.`),
     jobs.length ? `Jobs left: ${jobs.map((j) => j.text).join("; ")}.` : "No jobs left.",

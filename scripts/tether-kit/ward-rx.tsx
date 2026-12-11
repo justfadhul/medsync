@@ -525,6 +525,7 @@ export function PrescribeDialog({
           frequency: f.label,
           times: f.times ?? [],
           start: NOW.dayKey,
+          startedAt: now,
           by: me.id,
           highAlert: d0.highAlert,
           controlled: d0.controlled,

@@ -19,6 +19,7 @@ import { IC, ICON } from "@/components/tether-kit";
 /** Ward and round violet; Inbox sky; Leaving plum; Team cyan. A chart takes the hue of the page it was opened from. */
 export const PAGE_HUE: Record<Exclude<Page, "chart">, Hue> = {
   home: "violet",
+  clerk: "violet",
   round: "violet",
   calls: "sky",
   results: "sky",
@@ -37,6 +38,8 @@ export function pageIcon(page: Exclude<Page, "chart">, size: "s" | "m" = "s") {
   switch (page) {
     case "home":
       return <LayoutDashboardIcon {...ICON} className={c} />;
+    case "clerk":
+      return <IC.note {...ICON} className={c} />;
     case "round":
       return <RouteIcon {...ICON} className={c} />;
     case "schedule":
