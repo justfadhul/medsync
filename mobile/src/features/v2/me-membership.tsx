@@ -8,15 +8,15 @@ import type { MedicalId } from "@/components/tide/v2";
 import type { MembershipRow, Plan, PlusTier, PriceRow, Tier } from "@patient-core/membership";
 import type { Network, PromptView } from "@patient-core/payments";
 import { useCallback, useEffect, useState } from "react";
-import { useFocusEffect } from "expo-router";
-import { Text, View } from "react-native";
-import Svg, { Rect } from "react-native-svg";
 import { HOME_V2_COPY } from "@content/patient-app/home";
 import { MEMBERSHIP_COPY } from "@content/patient-app/membership";
 import { feeText } from "@patient-core/fees";
 import { memberNumber, plansFrom, tierNow } from "@patient-core/membership";
 import { maskMsisdn, NETWORK_NAME } from "@patient-core/payments";
 import { shortDayOf } from "@patient-core/visits-calendar";
+import { useFocusEffect } from "expo-router";
+import { Text, View } from "react-native";
+import Svg, { Rect } from "react-native-svg";
 
 import { Button, Chip, Icon, Press } from "@/components/tide";
 import { MembershipCard, PromptStatus, TierCard } from "@/components/tide/v2";
@@ -46,9 +46,19 @@ export function QrGrid({ modules, size = 104 }: { modules: string[]; size?: numb
   const n = modules.length;
   if (!n) return null;
   return (
-    <Svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} width={size} height={size} accessibilityLabel={M.card.back.qrNote} style={{ backgroundColor: "white" }}>
+    <Svg
+      viewBox={`-2 -2 ${n + 4} ${n + 4}`}
+      width={size}
+      height={size}
+      accessibilityLabel={M.card.back.qrNote}
+      style={{ backgroundColor: "white" }}
+    >
       {modules.flatMap((row, r) =>
-        [...row].map((c, x) => (c === "1" ? <Rect key={`${r}-${x}`} x={x} y={r} width={1} height={1} fill={t.ticket.navy} /> : null)),
+        [...row].map((c, x) =>
+          c === "1" ? (
+            <Rect key={`${r}-${x}`} x={x} y={r} width={1} height={1} fill={t.ticket.navy} />
+          ) : null,
+        ),
       )}
     </Svg>
   );
@@ -76,9 +86,13 @@ export function MeMembershipV2(p: {
   payOff?: string;
   qrToken: () => Promise<{ ok: true; modules: string[]; expiresAt: string } | { ok: false }>;
   startTrial: (tier: PlusTier) => Promise<{ ok: true } | { ok: false; error: string }>;
-  pay: (i: { tier: PlusTier; period: "monthly" | "yearly"; network: Network; msisdn: string; idempotencyKey: string }) => Promise<
-    { ok: true; view: PromptView } | { ok: false; error: string }
-  >;
+  pay: (i: {
+    tier: PlusTier;
+    period: "monthly" | "yearly";
+    network: Network;
+    msisdn: string;
+    idempotencyKey: string;
+  }) => Promise<{ ok: true; view: PromptView } | { ok: false; error: string }>;
 }) {
   const t = useTide();
   const [qr, setQr] = useState<string[]>([]);
@@ -102,7 +116,10 @@ export function MeMembershipV2(p: {
       if (!live || !r.ok) return;
       setQr(r.modules);
       // Refresh 30 s before it ends; never sooner than 30 s, never later than the 5-minute life (a far date would overflow).
-      timer = setTimeout(load, Math.min(270_000, Math.max(30_000, new Date(r.expiresAt).getTime() - Date.now() - 30_000)));
+      timer = setTimeout(
+        load,
+        Math.min(270_000, Math.max(30_000, new Date(r.expiresAt).getTime() - Date.now() - 30_000)),
+      );
     };
     void load();
     return () => {
@@ -113,11 +130,19 @@ export function MeMembershipV2(p: {
 
   if (revealed)
     return (
-      <View accessibilityLiveRegion="polite" style={{ alignItems: "center", gap: tSpace[3], paddingVertical: tSpace[6] }}>
-        <Text accessibilityRole="header" style={[tType.title, { color: t.ink, textAlign: "center" }]}>
+      <View
+        accessibilityLiveRegion="polite"
+        style={{ alignItems: "center", gap: tSpace[3], paddingVertical: tSpace[6] }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={[tType.title, { color: t.ink, textAlign: "center" }]}
+        >
           {M.reveal.title.replace("{tier}", TIER_WORDS[revealed])}
         </Text>
-        <Text style={[tType.body, { color: t.ink2, textAlign: "center" }]}>{M.reveal.note.replace("{date}", p.endsLabel ?? "")}</Text>
+        <Text style={[tType.body, { color: t.ink2, textAlign: "center" }]}>
+          {M.reveal.note.replace("{date}", p.endsLabel ?? "")}
+        </Text>
         <Text style={[tType.bodyS, { color: t.ink3 }]}>{M.plans.neverAhead}</Text>
         <Button label={M.reveal.done} onPress={() => setRevealed(null)} />
       </View>
@@ -130,7 +155,12 @@ export function MeMembershipV2(p: {
       ? (p.trial ? M.plans.trialEnds : M.plans.paidUntil).replace("{date}", p.endsLabel)
       : null;
   const card = (
-    <MembershipCard tier={p.tier} name={p.name} memberNo={p.memberNo} id={{ ...p.id, qr: <QrGrid modules={qr} /> }} />
+    <MembershipCard
+      tier={p.tier}
+      name={p.name}
+      memberNo={p.memberNo}
+      id={{ ...p.id, qr: <QrGrid modules={qr} /> }}
+    />
   );
 
   if (part === "card") {
@@ -171,7 +201,9 @@ export function MeMembershipV2(p: {
   return (
     <View style={{ gap: tSpace[5] }}>
       {part === "all" ? card : null}
-      {ends ? <Text style={[tType.bodyS, { color: t.ink2, textAlign: "center" }]}>{ends}</Text> : null}
+      {ends ? (
+        <Text style={[tType.bodyS, { color: t.ink2, textAlign: "center" }]}>{ends}</Text>
+      ) : null}
       <Text style={[tType.bodyS, { color: t.ink2 }]}>{M.plans.alwaysFree}</Text>
       {error ? (
         <Text accessibilityRole="alert" style={[tType.bodyS, { color: t.ink2 }]}>
@@ -186,7 +218,9 @@ export function MeMembershipV2(p: {
           yearlyUgx={x.yearlyUgx ?? x.monthlyUgx * 10}
           features={[...M.plans.features[x.tier]]}
           current={p.tier === x.tier}
-          chooseLabel={trialOpen ? M.plans.trial : M.plans.choose.replace("{tier}", TIER_WORDS[x.tier])}
+          chooseLabel={
+            trialOpen ? M.plans.trial : M.plans.choose.replace("{tier}", TIER_WORDS[x.tier])
+          }
           onChoose={async () => {
             setError(null);
             setView(null);
@@ -199,25 +233,48 @@ export function MeMembershipV2(p: {
           }}
         />
       ))}
-      {trialOpen ? <Text style={[tType.caption, { color: t.ink3 }]}>{M.plans.trialNote}</Text> : null}
+      {trialOpen ? (
+        <Text style={[tType.caption, { color: t.ink3 }]}>{M.plans.trialNote}</Text>
+      ) : null}
       {paying && plan && p.msisdn ? (
         <View style={{ gap: tSpace[3] }}>
           {view ? <PromptStatus view={view} /> : null}
           {view !== "paid" ? (
             <>
-              <View style={{ flexDirection: "row", gap: tSpace[2], alignItems: "center", flexWrap: "wrap" }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: tSpace[2],
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
                 {(["mtn", "airtel"] as const).map((n) => (
-                  <Chip key={n} label={NETWORK_NAME[n]} selected={network === n} onPress={() => setNetwork(n)} />
+                  <Chip
+                    key={n}
+                    label={NETWORK_NAME[n]}
+                    selected={network === n}
+                    onPress={() => setNetwork(n)}
+                  />
                 ))}
                 <Text style={[tType.caption, { color: t.ink3 }]}>{maskMsisdn(p.msisdn)}</Text>
               </View>
               <Button
-                label={M.plans.pay.replace("{amount}", feeText(plan.monthlyUgx).replace("UGX ", ""))}
+                label={M.plans.pay.replace(
+                  "{amount}",
+                  feeText(plan.monthlyUgx).replace("UGX ", ""),
+                )}
                 variant="accent"
                 busy={view === "approve_on_phone"}
                 onPress={async () => {
                   setView("approve_on_phone");
-                  const r = await p.pay({ tier: paying, period: "monthly", network, msisdn: p.msisdn!, idempotencyKey: key });
+                  const r = await p.pay({
+                    tier: paying,
+                    period: "monthly",
+                    network,
+                    msisdn: p.msisdn!,
+                    idempotencyKey: key,
+                  });
                   if (r.ok) setView(r.view);
                   else {
                     setView(null);
@@ -242,7 +299,11 @@ export function MeMembershipRoute(p: {
   onSeePlans?: () => void;
   renderCard?: (x: { tier: Tier | null; qr: React.ReactNode | null }) => React.ReactNode;
 }) {
-  const [data, setData] = useState<{ row: MembershipRow | null; prices: PriceRow[]; msisdn: string | null } | null>(null);
+  const [data, setData] = useState<{
+    row: MembershipRow | null;
+    prices: PriceRow[];
+    msisdn: string | null;
+  } | null>(null);
   const [nonce, setNonce] = useState(0);
   // On focus as well as on a change here: a plan chosen on the plans page shows on the card on the way back.
   useFocusEffect(
@@ -259,7 +320,8 @@ export function MeMembershipRoute(p: {
     }, [nonce]),
   );
   // Me's card shows before the plan is known, and with no connection at all: the plan and the code join it.
-  if (!data) return p.part === "card" && p.renderCard ? <>{p.renderCard({ tier: null, qr: null })}</> : null;
+  if (!data)
+    return p.part === "card" && p.renderCard ? <>{p.renderCard({ tier: null, qr: null })}</> : null;
   const now = new Date();
   const held = tierNow(data.row, now);
   return (
@@ -267,7 +329,13 @@ export function MeMembershipRoute(p: {
       tier={held.tier}
       trial={held.trial}
       // Kampala's day (UTC+3), said the way every other date in the app is: "Thu 17 Dec".
-      endsLabel={held.endsIso ? shortDayOf(new Date(new Date(held.endsIso).getTime() + 3 * 3600_000).toISOString().slice(0, 10)) : null}
+      endsLabel={
+        held.endsIso
+          ? shortDayOf(
+              new Date(new Date(held.endsIso).getTime() + 3 * 3600_000).toISOString().slice(0, 10),
+            )
+          : null
+      }
       trialUsed={data.row?.trialUsed ?? false}
       name={p.name}
       memberNo={memberNumber(p.code)}
@@ -301,7 +369,13 @@ export function MePlansRoute() {
       part="plans"
       name=""
       code={null}
-      id={{ emergencyContact: "", bloodGroup: null, allergies: [], conditions: [], hospitalLine: "" }}
+      id={{
+        emergencyContact: "",
+        bloodGroup: null,
+        allergies: [],
+        conditions: [],
+        hospitalLine: "",
+      }}
     />
   );
 }

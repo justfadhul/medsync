@@ -8,8 +8,8 @@
 import type { NewLog } from "@/data/health-log";
 import type { SaveResult } from "@/offline/outbox";
 import type { CareAlert, CarePlanItem, DoseTick, TeamAsk } from "@patient-core/care-plan";
-import { planItemsOf } from "@patient-core/care-plan";
 import type { ReadingInput } from "@patient-core/readings";
+import { planItemsOf } from "@patient-core/care-plan";
 
 import { addLog } from "@/data/health-log";
 import { currentUserId, enqueue, newId } from "@/offline/outbox";
@@ -35,7 +35,11 @@ async function db() {
 export async function loadCare(now: Date = new Date()): Promise<CareData | null> {
   try {
     const sb = await db();
-    const { data: mode } = await sb.from("patient_mode").select("enrolment_id, programme").limit(1).maybeSingle();
+    const { data: mode } = await sb
+      .from("patient_mode")
+      .select("enrolment_id, programme")
+      .limit(1)
+      .maybeSingle();
     if (!mode) return null;
     const enrolmentId = mode.enrolment_id as string;
     const since = new Date(now.getTime() - 8 * 86_400_000).toISOString();
@@ -47,8 +51,15 @@ export async function loadCare(now: Date = new Date()): Promise<CareData | null>
         .order("version", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      sb.from("dose_events").select("medicine_key, due_at, status, recorded_at").gte("due_at", since),
-      sb.from("care_alerts").select("kind, created_at, acknowledged_at").eq("enrolment_id", enrolmentId).gte("created_at", since),
+      sb
+        .from("dose_events")
+        .select("medicine_key, due_at, status, recorded_at")
+        .gte("due_at", since),
+      sb
+        .from("care_alerts")
+        .select("kind, created_at, acknowledged_at")
+        .eq("enrolment_id", enrolmentId)
+        .gte("created_at", since),
       sb
         .from("care_messages")
         .select("id, created_at, from_patient, kind")
@@ -57,9 +68,16 @@ export async function loadCare(now: Date = new Date()): Promise<CareData | null>
         .order("created_at", { ascending: true }),
     ]);
     // A check-in (a team request) needs an answer until the patient writes after it.
-    const thread = (asks.data ?? []) as { id: string; created_at: string; from_patient: boolean; kind: string }[];
+    const thread = (asks.data ?? []) as {
+      id: string;
+      created_at: string;
+      from_patient: boolean;
+      kind: string;
+    }[];
     const lastMine = thread.filter((m) => m.from_patient).at(-1)?.created_at ?? "";
-    const open = thread.filter((m) => !m.from_patient && m.kind === "request" && m.created_at > lastMine);
+    const open = thread.filter(
+      (m) => !m.from_patient && m.kind === "request" && m.created_at > lastMine,
+    );
     return {
       enrolmentId,
       programme: mode.programme as string,
@@ -91,7 +109,10 @@ function callEdge(fn: string, body: Record<string, unknown>) {
 }
 
 /** Send now, or queue on this phone for the outbox to replay with the same key. */
-async function sendOrQueue(kind: "reading" | "dose", body: Record<string, unknown>): Promise<SaveResult> {
+async function sendOrQueue(
+  kind: "reading" | "dose",
+  body: Record<string, unknown>,
+): Promise<SaveResult> {
   const fn = kind === "reading" ? "pt-care-reading" : "pt-dose-event";
   const res = await callEdge(fn, body);
   if (res.ok) return "sent";
@@ -122,12 +143,19 @@ export function tickDose(input: {
 }
 
 /** What `pt-care-reading` takes for a reading; null when the reading is not complete. */
-export function careReadingBody(input: ReadingInput, clientKey: string, at: Date): Record<string, unknown> | null {
+export function careReadingBody(
+  input: ReadingInput,
+  clientKey: string,
+  at: Date,
+): Record<string, unknown> | null {
   const recordedAt = at.toISOString();
   if (input.kind === "bp")
-    return input.top && input.bottom ? { kind: "bp", clientKey, top: input.top, bottom: input.bottom, recordedAt } : null;
+    return input.top && input.bottom
+      ? { kind: "bp", clientKey, top: input.top, bottom: input.bottom, recordedAt }
+      : null;
   if (input.value === null) return null;
-  if (input.kind === "sugar") return { kind: "sugar", clientKey, value: input.value, context: input.context, recordedAt };
+  if (input.kind === "sugar")
+    return { kind: "sugar", clientKey, value: input.value, context: input.context, recordedAt };
   return { kind: input.kind, clientKey, value: input.value, recordedAt };
 }
 
@@ -136,7 +164,11 @@ export function careReadingBody(input: ReadingInput, clientKey: string, at: Date
  * once and queues offline, as every reading does), and the same key goes to `pt-care-reading`, which finds that
  * row (or makes it, if it arrives first) and tells the team when it is a danger reading. One row either way.
  */
-export async function saveCareReading(input: ReadingInput, row: NewLog, at: Date = new Date()): Promise<SaveResult> {
+export async function saveCareReading(
+  input: ReadingInput,
+  row: NewLog,
+  at: Date = new Date(),
+): Promise<SaveResult> {
   const clientKey = newId();
   const body = careReadingBody(input, clientKey, at);
   if (!body) return "failed";

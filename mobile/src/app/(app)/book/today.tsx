@@ -28,13 +28,7 @@ import {
 } from "@/data/visits";
 import { AheadLines } from "@/features/visits/ahead";
 import { HospitalPicker } from "@/features/visits/hospital-picker";
-import {
-  aheadWords,
-  clockOf,
-  dayKeyOf,
-  feeText,
-  shortDayOf,
-} from "@/features/visits/logic";
+import { aheadWords, clockOf, dayKeyOf, feeText, shortDayOf } from "@/features/visits/logic";
 import { HONEST, HonestNote, pickStyle, StepTitle } from "@/features/visits/parts";
 import { STAGE_WORD } from "@/lib/booking";
 import { flag } from "@/lib/flags";

@@ -68,7 +68,9 @@ export type HomeCare =
     };
 
 export type HomeTop =
-  { kind: "danger" | "team" | "due"; hero: Hero } | { kind: "visit" } | { kind: "trends" };
+  | { kind: "danger" | "team" | "due"; hero: Hero }
+  | { kind: "visit" }
+  | { kind: "trends" };
 
 /**
  * Which card Home's top is. The first three rungs are `heroFor`'s own answer. Below them a near visit keeps

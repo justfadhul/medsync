@@ -19,7 +19,10 @@ export async function loadMembership(): Promise<{ row: MembershipRow | null; pri
   try {
     const sb = await db();
     const [m, p] = await Promise.all([
-      sb.from("memberships").select("tier, period, status, trial_ends_at, period_ends_at, trial_used").maybeSingle(),
+      sb
+        .from("memberships")
+        .select("tier, period, status, trial_ends_at, period_ends_at, trial_used")
+        .maybeSingle(),
       sb.from("plus_prices").select("tier, period, amount_ugx, effective_from"),
     ]);
     const r = m.data as Record<string, unknown> | null;
@@ -46,7 +49,9 @@ export async function loadMembership(): Promise<{ row: MembershipRow | null; pri
   }
 }
 
-export async function startTrial(tier: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startTrial(
+  tier: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await edge()("pt-plus", { action: "trial", tier });
   return r.ok ? { ok: true } : { ok: false, error: r.error };
 }
@@ -62,7 +67,9 @@ export async function payPlus(input: {
   return r.ok ? { ok: true, view: r.data.view } : { ok: false, error: r.error };
 }
 
-export async function medicalIdToken(): Promise<{ ok: true; modules: string[]; expiresAt: string } | { ok: false }> {
+export async function medicalIdToken(): Promise<
+  { ok: true; modules: string[]; expiresAt: string } | { ok: false }
+> {
   const r = await edge()<{ modules: string[]; expiresAt: string }>("pt-medical-id-token", {});
   return r.ok ? { ok: true, modules: r.data.modules, expiresAt: r.data.expiresAt } : { ok: false };
 }

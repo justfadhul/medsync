@@ -15,14 +15,7 @@ import { mergeDays } from "@patient-core/book-days";
 import { feeRange } from "@shared/fees";
 
 import { createStore, useStore } from "@/data/store";
-import {
-  clockOf,
-  dayKeyOf,
-  feeFor,
-  partOf,
-  payLook,
-  presentInLine,
-} from "@/features/visits/logic";
+import { clockOf, dayKeyOf, feeFor, partOf, payLook, presentInLine } from "@/features/visits/logic";
 import { dropTicket, readTickets, saveTicket } from "@/features/visits/ticket-cache";
 import { track } from "@/lib/analytics";
 import {

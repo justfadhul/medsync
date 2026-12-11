@@ -62,10 +62,17 @@ export type SlideIndex = 0 | 1 | 2;
 const INDEXES: readonly SlideIndex[] = [0, 1, 2];
 
 /** The headline's type, shared by the slides and the unseen copy that sets the box's height. */
-const HEADLINE = { fontSize: 30, lineHeight: 34, letterSpacing: -0.9, textAlign: "center" } as const;
+const HEADLINE = {
+  fontSize: 30,
+  lineHeight: 34,
+  letterSpacing: -0.9,
+  textAlign: "center",
+} as const;
 /** The slide with the most words: it wraps to the most lines, so it sets the headline box's height. */
 const LONGEST = INDEXES.reduce((a, b) =>
-  SLIDES[b].lead.length + SLIDES[b].rest.length > SLIDES[a].lead.length + SLIDES[a].rest.length ? b : a,
+  SLIDES[b].lead.length + SLIDES[b].rest.length > SLIDES[a].lead.length + SLIDES[a].rest.length
+    ? b
+    : a,
 );
 
 const WORD_SIZE = 56;

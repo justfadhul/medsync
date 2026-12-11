@@ -23,6 +23,7 @@ import {
 } from "@/components/tide";
 import { loadVisit, moveOptions, payments, useTickets, visitActions } from "@/data/visits";
 import { ShareLocationSheet } from "@/features/location-share/share-sheet";
+import { VisitDayV2Route } from "@/features/v2/routes";
 import { BookingCalendar } from "@/features/visits/calendar";
 import {
   clockOf,
@@ -45,7 +46,6 @@ import {
   RESCHEDULABLE,
   STATUS_LABEL,
 } from "@/lib/booking";
-import { VisitDayV2Route } from "@/features/v2/routes";
 import { flag } from "@/lib/flags";
 import { confirmationPending } from "@/lib/notifications";
 import { useNow } from "@/lib/use-now";

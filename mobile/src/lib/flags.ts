@@ -34,6 +34,7 @@ const fromEnv = new Set(
 );
 
 export function flag(name: Flag): boolean {
-  if (name === "mobileClinicalData" || name === "careMode") return GATE_CG_SIGNED && fromEnv.has(name);
+  if (name === "mobileClinicalData" || name === "careMode")
+    return GATE_CG_SIGNED && fromEnv.has(name);
   return fromEnv.has(name);
 }

@@ -3,19 +3,19 @@
  * existing loaders (`@/data/visits`, `@/lib/booking`) plus `@/data/visit-v2`, and renders the props-driven v2
  * screen. Booking behaviour, moving, cancelling and confirming are the booking slice's own (S9).
  */
+import type { MoneyRows, VisitPay, VisitQuestion } from "@/data/visit-v2";
 import type { OfferV2, VisitRowV2 } from "@/features/v2/visits-list";
-import type { MoneyRows, VisitQuestion, VisitPay } from "@/data/visit-v2";
 import type { AheadRead } from "@/features/visits/logic";
 import type { AppointmentRow } from "@/lib/booking";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Platform, Share, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
-import { stageOf } from "@patient-core/visit-stages";
-
 import { HOME_V2_COPY } from "@content/patient-app/home";
+import { kampalaStamp, visitMoney } from "@patient-core/visit-money";
+import { stageOf } from "@patient-core/visit-stages";
+import { dayKeyOf, shortDayOf } from "@patient-core/visits-calendar";
+import { useFocusEffect, useRouter } from "expo-router";
+import { ActivityIndicator, Linking, Platform, Share, View } from "react-native";
 
 import { Button, Screen } from "@/components/tide";
-import { kampalaStamp, visitMoney } from "@patient-core/visit-money";
 import {
   addQuestion,
   askRefund,
@@ -29,17 +29,16 @@ import {
   payVisit,
   ticketFor,
 } from "@/data/visit-v2";
-import { HeaderAvatar } from "@/features/v2/header-avatar";
-import { VisitMoneySection } from "@/features/v2/visit-money";
-import { supabase } from "@/lib/supabase";
 import { loadVisit, loadVisitAhead, loadWeek } from "@/data/visits";
+import { HeaderAvatar } from "@/features/v2/header-avatar";
 import { VisitDay } from "@/features/v2/visit-day";
+import { VisitMoneySection } from "@/features/v2/visit-money";
 import { VisitsList } from "@/features/v2/visits-list";
 import { mapsUrl, visitMayHaveAhead } from "@/features/visits/logic";
 import { fetchPatientProfile } from "@/lib/booking";
 import { flag } from "@/lib/flags";
 import { acceptRebooking, fetchRebookingOffer } from "@/lib/notifications";
-import { dayKeyOf, shortDayOf } from "@patient-core/visits-calendar";
+import { supabase } from "@/lib/supabase";
 import { useTide } from "@/theme/theme";
 import { tSpace } from "@/theme/tide";
 
@@ -70,7 +69,12 @@ function Loading() {
   );
 }
 
-type VisitsState = { offers: OfferV2[]; upcoming: VisitRowV2[]; past: VisitRowV2[]; sessions: Map<string, string> };
+type VisitsState = {
+  offers: OfferV2[];
+  upcoming: VisitRowV2[];
+  past: VisitRowV2[];
+  sessions: Map<string, string>;
+};
 
 /** Everything the Visits list shows, loaded with the existing loaders. Pure: no state is set here. */
 async function fetchVisits(): Promise<VisitsState> {
@@ -92,7 +96,9 @@ async function fetchVisits(): Promise<VisitsState> {
   return {
     offers,
     sessions,
-    upcoming: week.upcoming.filter((v) => v.status !== "cancelled").map((v) => rowOf(v, pay.get(v.id), "You")),
+    upcoming: week.upcoming
+      .filter((v) => v.status !== "cancelled")
+      .map((v) => rowOf(v, pay.get(v.id), "You")),
     past: week.past.map((v) => rowOf(v, pay.get(v.id), "You")),
   };
 }
@@ -122,7 +128,8 @@ export function VisitsV2Route({ top }: { top?: React.ReactNode }) {
               await acceptRebooking({ cancelledAppointmentId: id, sessionId: session });
               setState(await fetchVisits());
             }
-            if (answer === "cancel") setState((s) => (s ? { ...s, offers: s.offers.filter((o) => o.id !== id) } : s));
+            if (answer === "cancel")
+              setState((s) => (s ? { ...s, offers: s.offers.filter((o) => o.id !== id) } : s));
           }}
         />
       ) : (
@@ -137,7 +144,11 @@ export function VisitDayV2Route({ id, onManage }: { id: string; onManage: () => 
   const [pay, setPay] = useState<VisitPay | undefined>(undefined);
   const [me, setMe] = useState("You");
   const [questions, setQuestions] = useState<VisitQuestion[]>([]);
-  const [money, setMoney] = useState<{ rows: MoneyRows; meId: string; msisdn: string | null } | null>(null);
+  const [money, setMoney] = useState<{
+    rows: MoneyRows;
+    meId: string;
+    msisdn: string | null;
+  } | null>(null);
   const refreshQuestions = useCallback(async () => setQuestions(await loadQuestions(id)), [id]);
   const refreshMoney = useCallback(async (v: AppointmentRow) => {
     const [rows, user, msisdn] = await Promise.all([
@@ -158,9 +169,13 @@ export function VisitDayV2Route({ id, onManage }: { id: string; onManage: () => 
   );
   useEffect(() => {
     void (async () => {
-      const [v, profile] = await Promise.all([loadVisit(id), fetchPatientProfile().catch(() => null)]);
+      const [v, profile] = await Promise.all([
+        loadVisit(id),
+        fetchPatientProfile().catch(() => null),
+      ]);
       setVisit(v);
-      if (profile && "fullName" in profile) setMe(String((profile as { fullName?: string }).fullName ?? "You"));
+      if (profile && "fullName" in profile)
+        setMe(String((profile as { fullName?: string }).fullName ?? "You"));
       void aheadFor(v);
       if (v) await refreshMoney(v);
       await refreshQuestions();
@@ -181,7 +196,12 @@ export function VisitDayV2Route({ id, onManage }: { id: string; onManage: () => 
       focusedOnce.current = true;
     }, [checkAhead]),
   );
-  if (!visit) return <Screen title="Your visit" back={{}}><Loading /></Screen>;
+  if (!visit)
+    return (
+      <Screen title="Your visit" back={{}}>
+        <Loading />
+      </Screen>
+    );
   const ticket = ticketFor(visit, pay, me);
   return (
     <Screen title="Your visit" back={{}}>
@@ -201,19 +221,32 @@ export function VisitDayV2Route({ id, onManage }: { id: string; onManage: () => 
           if (await markQuestion(qid, change)) void refreshQuestions();
         }}
         onAction={(a) => {
-          if (a === "directions") void Linking.openURL(mapsUrl(Platform.OS, visit.hospitalName, visit.hospitalPin));
+          if (a === "directions")
+            void Linking.openURL(mapsUrl(Platform.OS, visit.hospitalName, visit.hospitalPin));
           if (a === "share")
-            void Share.share({ message: `${ticket.dayLine} ${ticket.day}, ${ticket.window}. Code ${ticket.code}.` });
-          if (a === "text") void Share.share({ message: `Tether: your code is ${ticket.code}. Show it at the desk.` });
+            void Share.share({
+              message: `${ticket.dayLine} ${ticket.day}, ${ticket.window}. Code ${ticket.code}.`,
+            });
+          if (a === "text")
+            void Share.share({
+              message: `Tether: your code is ${ticket.code}. Show it at the desk.`,
+            });
           if (a === "calendar")
-            void Share.share({ message: `Clinic visit · ${ticket.dayLine} ${ticket.day} · ${ticket.window}` });
+            void Share.share({
+              message: `Clinic visit · ${ticket.dayLine} ${ticket.day} · ${ticket.window}`,
+            });
         }}
       />
       {money ? (
         <MoneyFor visit={visit} money={money} onChanged={() => void refreshMoney(visit)} />
       ) : null}
       {/* "I'm coming", Move it and Cancel are the current screen's (3.10, kept): v2 has no version yet. */}
-      <Button label={HOME_V2_COPY.phone.manageVisit} variant="outline" icon="calendar" onPress={onManage} />
+      <Button
+        label={HOME_V2_COPY.phone.manageVisit}
+        variant="outline"
+        icon="calendar"
+        onPress={onManage}
+      />
     </Screen>
   );
 }

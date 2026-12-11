@@ -3,9 +3,9 @@ import type { AppointmentRow, HouseholdMember } from "@/lib/booking";
 import type { WaitlistEntry } from "@/lib/notifications";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
+import { HOME_V2_COPY } from "@content/patient-app/home";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Text, View } from "react-native";
-import { HOME_V2_COPY } from "@content/patient-app/home";
 
 import {
   Button,
@@ -20,6 +20,8 @@ import {
 } from "@/components/tide";
 import { useMedicines } from "@/data/medicines";
 import { loadWeek } from "@/data/visits";
+import { HeaderAvatar } from "@/features/v2/header-avatar";
+import { VisitsV2Route } from "@/features/v2/routes";
 import {
   addDays,
   dayKeyOf,
@@ -40,8 +42,6 @@ import { fetchWaitlist } from "@/lib/notifications";
 import { useNow } from "@/lib/use-now";
 import { useTide } from "@/theme/theme";
 import { tFont, tRadius, tSpace, tType } from "@/theme/tide";
-import { HeaderAvatar } from "@/features/v2/header-avatar";
-import { VisitsV2Route } from "@/features/v2/routes";
 
 /**
  * This week (board TWeek/DWeek, PRD F-08).

@@ -11,9 +11,9 @@ import type { CareMessage } from "@/data/my-care";
 import type { FlowStep } from "@patient-core/danger-flow";
 import type { CheckLine, TeamCard } from "@patient-core/my-care";
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
 import { CARE_V2_COPY } from "@content/patient-app/care";
 import { timerText } from "@patient-core/danger-flow";
+import { Text, TextInput, View } from "react-native";
 
 import { Button, Card, Chip, SectionHead } from "@/components/tide";
 import { useTide } from "@/theme/theme";
@@ -42,13 +42,22 @@ export function MyCareV2(p: {
     <View style={{ gap: tSpace[5] }}>
       <View style={{ gap: tSpace[3] }}>
         <SectionHead title={M.team} />
-        {p.team.length === 0 ? <Text style={[tType.body, { color: t.ink2 }]}>{M.noTeam}</Text> : null}
+        {p.team.length === 0 ? (
+          <Text style={[tType.body, { color: t.ink2 }]}>{M.noTeam}</Text>
+        ) : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: tSpace[3] }}>
           {p.team.map((m) => (
             <View
               key={m.id}
               accessible
-              accessibilityLabel={[m.name, m.role, m.firstContact ? M.firstContact : null, m.nextStep].filter(Boolean).join(", ")}
+              accessibilityLabel={[
+                m.name,
+                m.role,
+                m.firstContact ? M.firstContact : null,
+                m.nextStep,
+              ]
+                .filter(Boolean)
+                .join(", ")}
               style={{
                 flexBasis: "47%",
                 flexGrow: 1,
@@ -64,7 +73,9 @@ export function MyCareV2(p: {
               ) : null}
               <Text style={[tType.label, { color: t.ink }]}>{m.name ?? m.role}</Text>
               {m.name ? <Text style={[tType.caption, { color: t.ink2 }]}>{m.role}</Text> : null}
-              {m.nextStep ? <Text style={[tType.caption, { color: t.ink3 }]}>{m.nextStep}</Text> : null}
+              {m.nextStep ? (
+                <Text style={[tType.caption, { color: t.ink3 }]}>{m.nextStep}</Text>
+              ) : null}
             </View>
           ))}
         </View>
@@ -77,9 +88,13 @@ export function MyCareV2(p: {
             <Card key={c.key}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: tSpace[3] }}>
                 <View style={{ flex: 1, gap: tSpace[1] }}>
-                  <Text style={[tType.label, { color: t.ink }]}>{M.checkNames[c.key] ?? c.key}</Text>
+                  <Text style={[tType.label, { color: t.ink }]}>
+                    {M.checkNames[c.key] ?? c.key}
+                  </Text>
                   <Text style={[tType.caption, { color: t.ink3 }]}>
-                    {c.lastIso ? M.lastDone.replace("{date}", shortDate(c.lastIso)) : M.neverRecorded}
+                    {c.lastIso
+                      ? M.lastDone.replace("{date}", shortDate(c.lastIso))
+                      : M.neverRecorded}
                   </Text>
                 </View>
                 <View
@@ -90,13 +105,24 @@ export function MyCareV2(p: {
                     backgroundColor: c.state === "overdue" ? t.caution.tint : t.surface2,
                   }}
                 >
-                  <Text style={[tType.labelS, { color: c.state === "overdue" ? t.caution.text : t.ink2 }]}>
+                  <Text
+                    style={[
+                      tType.labelS,
+                      { color: c.state === "overdue" ? t.caution.text : t.ink2 },
+                    ]}
+                  >
                     {stateWord[c.state]}
                   </Text>
                 </View>
               </View>
               {c.state !== "done" ? (
-                <Button label={M.bookIt} variant="outline" size="sm" onPress={() => p.onBook(c.key)} style={{ marginTop: tSpace[3] }} />
+                <Button
+                  label={M.bookIt}
+                  variant="outline"
+                  size="sm"
+                  onPress={() => p.onBook(c.key)}
+                  style={{ marginTop: tSpace[3] }}
+                />
               ) : null}
             </Card>
           ))}
@@ -122,7 +148,9 @@ export function MessagesV2(p: {
   const t = useTide();
   const [draft, setDraft] = useState("");
   const lastMine = p.messages.filter((m) => m.fromPatient).at(-1)?.atIso ?? "";
-  const ask = p.messages.filter((m) => !m.fromPatient && m.kind === "request" && m.atIso > lastMine).at(-1);
+  const ask = p.messages
+    .filter((m) => !m.fromPatient && m.kind === "request" && m.atIso > lastMine)
+    .at(-1);
   const send = (body: string) => {
     const b = body.trim();
     if (!b) return;
@@ -146,7 +174,9 @@ export function MessagesV2(p: {
         </Card>
       ) : null}
 
-      {p.messages.length === 0 ? <Text style={[tType.body, { color: t.ink2 }]}>{G.empty}</Text> : null}
+      {p.messages.length === 0 ? (
+        <Text style={[tType.body, { color: t.ink2 }]}>{G.empty}</Text>
+      ) : null}
       <View style={{ gap: tSpace[2] }}>
         {p.messages.map((m) => (
           <View
@@ -184,10 +214,23 @@ export function MessagesV2(p: {
           maxLength={1000}
           style={[
             tType.body,
-            { flex: 1, minHeight: 44, color: t.ink, backgroundColor: t.surface, borderRadius: tRadius.cardLg, padding: tSpace[3] },
+            {
+              flex: 1,
+              minHeight: 44,
+              color: t.ink,
+              backgroundColor: t.surface,
+              borderRadius: tRadius.cardLg,
+              padding: tSpace[3],
+            },
           ]}
         />
-        <Button label={G.send} variant="accent" size="md" disabled={!draft.trim()} onPress={() => send(draft)} />
+        <Button
+          label={G.send}
+          variant="accent"
+          size="md"
+          disabled={!draft.trim()}
+          onPress={() => send(draft)}
+        />
       </View>
     </View>
   );
@@ -199,7 +242,14 @@ export function WellnessV2(p: { onOpen: (where: "move" | "mood" | "eat") => void
     <View style={{ gap: tSpace[4] }}>
       <Text style={[tType.bodyS, { color: t.ink2 }]}>{W.note}</Text>
       {(["move", "mood", "eat"] as const).map((k) => (
-        <Button key={k} label={W[k]} variant="outline" size="lg" iconRight="forward" onPress={() => p.onOpen(k)} />
+        <Button
+          key={k}
+          label={W[k]}
+          variant="outline"
+          size="lg"
+          iconRight="forward"
+          onPress={() => p.onOpen(k)}
+        />
       ))}
     </View>
   );
@@ -231,9 +281,15 @@ export function DangerFlowV2(p: {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const s = p.step;
-  const title = s.flow === "low_sugar" ? D.lowSugar.title : s.flow === "very_high_bp" ? D.highBp.title : D.helpNow;
+  const title =
+    s.flow === "low_sugar"
+      ? D.lowSugar.title
+      : s.flow === "very_high_bp"
+        ? D.highBp.title
+        : D.helpNow;
   const line = (() => {
-    if (s.step === "help" || s.step === "help_now") return s.flow === "low_sugar" ? D.lowSugar.stillLow : D.helpNow;
+    if (s.step === "help" || s.step === "help_now")
+      return s.flow === "low_sugar" ? D.lowSugar.stillLow : D.helpNow;
     if (s.flow === "low_sugar") {
       if (s.step === "sweet") return D.lowSugar.sweet;
       if (s.step === "sit") return D.lowSugar.sit;
@@ -257,7 +313,17 @@ export function DangerFlowV2(p: {
       accessibilityLabel={label}
       placeholder={label}
       placeholderTextColor={t.ink3}
-      style={[tType.heading, { flex: 1, minHeight: 52, color: t.ink, backgroundColor: t.surface, borderRadius: tRadius.cardLg, padding: tSpace[3] }]}
+      style={[
+        tType.heading,
+        {
+          flex: 1,
+          minHeight: 52,
+          color: t.ink,
+          backgroundColor: t.surface,
+          borderRadius: tRadius.cardLg,
+          padding: tSpace[3],
+        },
+      ]}
     />
   );
   const ended = s.step === "better" || s.step === "call_nurse";
@@ -271,12 +337,23 @@ export function DangerFlowV2(p: {
       </View>
 
       {helpStep ? <Button label={D.helpNow} variant="danger" size="lg" onPress={p.onHelp} /> : null}
-      {s.step === "sweet" ? <Button label={D.lowSugar.sweetDone} variant="primary" onPress={p.onNext} /> : null}
-      {s.step === "sit" ? <Button label={D.lowSugar.sitDone} variant="primary" onPress={p.onNext} /> : null}
-      {s.step === "wait" ? (
-        <Button label={D.lowSugar.recheck} variant="primary" disabled={timerText(s.untilIso, p.now) !== "0:00"} onPress={p.onNext} />
+      {s.step === "sweet" ? (
+        <Button label={D.lowSugar.sweetDone} variant="primary" onPress={p.onNext} />
       ) : null}
-      {s.step === "rest" ? <Button label={D.highBp.restDone} variant="primary" onPress={p.onNext} /> : null}
+      {s.step === "sit" ? (
+        <Button label={D.lowSugar.sitDone} variant="primary" onPress={p.onNext} />
+      ) : null}
+      {s.step === "wait" ? (
+        <Button
+          label={D.lowSugar.recheck}
+          variant="primary"
+          disabled={timerText(s.untilIso, p.now) !== "0:00"}
+          onPress={p.onNext}
+        />
+      ) : null}
+      {s.step === "rest" ? (
+        <Button label={D.highBp.restDone} variant="primary" onPress={p.onNext} />
+      ) : null}
       {s.step === "recheck" || s.step === "second" ? (
         <View style={{ gap: tSpace[3] }}>
           <View style={{ flexDirection: "row", gap: tSpace[2] }}>

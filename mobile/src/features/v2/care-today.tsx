@@ -9,10 +9,10 @@
  */
 import type { PlanPoint } from "@/components/tide/v2";
 import type { PlanSlot, WeekMark } from "@patient-core/care-plan";
-import type { Hero } from "@patient-core/today-hero";
 import type { SugarContext } from "@patient-core/readings";
-import { Text, View } from "react-native";
+import type { Hero } from "@patient-core/today-hero";
 import { CARE_V2_COPY } from "@content/patient-app/care";
+import { Text, View } from "react-native";
 
 import { Button, Card, SectionHead } from "@/components/tide";
 import { DayBar, DoseRow, ReadingSnippet } from "@/components/tide/v2";
@@ -139,7 +139,8 @@ export function WeekDots({ week }: { week: WeekDot[] }) {
                   width: 20,
                   height: 20,
                   borderRadius: tRadius.pill,
-                  backgroundColor: d.mark === "taken" ? t.accent : d.mark === "some" ? t.accentTint : t.surface,
+                  backgroundColor:
+                    d.mark === "taken" ? t.accent : d.mark === "some" ? t.accentTint : t.surface,
                   borderWidth: d.mark === "taken" ? 0 : 1.5,
                   borderColor: d.mark === "missed" ? t.ink3 : d.mark === "none" ? t.line : t.accent,
                   borderStyle: d.mark === "due" ? "dashed" : "solid",
@@ -155,7 +156,11 @@ export function WeekDots({ week }: { week: WeekDot[] }) {
 }
 
 /** The Plan page: the whole day, every slot tickable, then the week. */
-export function CarePlanV2(p: { slots: PlanSlot[]; week: WeekDot[]; onTick: (s: PlanSlot) => void }) {
+export function CarePlanV2(p: {
+  slots: PlanSlot[];
+  week: WeekDot[];
+  onTick: (s: PlanSlot) => void;
+}) {
   const t = useTide();
   return (
     <View style={{ gap: tSpace[5] }}>
@@ -179,13 +184,19 @@ export function CarePlanV2(p: { slots: PlanSlot[]; week: WeekDot[]; onTick: (s: 
 }
 
 /** Medicines: each dose's name, why, when and status, and the week. Never an amount (MR3). */
-export function MedicinesV2(p: { slots: PlanSlot[]; week: WeekDot[]; onTick: (s: PlanSlot) => void }) {
+export function MedicinesV2(p: {
+  slots: PlanSlot[];
+  week: WeekDot[];
+  onTick: (s: PlanSlot) => void;
+}) {
   const t = useTide();
   const doses = p.slots.filter((s) => s.kind === "dose");
   return (
     <View style={{ gap: tSpace[4] }}>
       <Text style={[tType.bodyS, { color: t.ink2 }]}>{C.plan.label}</Text>
-      {doses.length === 0 ? <Text style={[tType.body, { color: t.ink2 }]}>{C.plan.empty}</Text> : null}
+      {doses.length === 0 ? (
+        <Text style={[tType.body, { color: t.ink2 }]}>{C.plan.empty}</Text>
+      ) : null}
       {doses.map((s) => (
         <Card key={s.key}>
           <View style={{ gap: tSpace[2] }}>
@@ -193,7 +204,9 @@ export function MedicinesV2(p: { slots: PlanSlot[]; week: WeekDot[]; onTick: (s:
               <Text style={[tType.label, { color: t.ink, flex: 1 }]}>{s.name}</Text>
               <Text style={[tType.labelS, { color: t.ink2 }]}>{slotWord(s)}</Text>
             </View>
-            <Text style={[tType.caption, { color: t.ink3 }]}>{[s.why, s.at].filter(Boolean).join(" · ")}</Text>
+            <Text style={[tType.caption, { color: t.ink3 }]}>
+              {[s.why, s.at].filter(Boolean).join(" · ")}
+            </Text>
             {s.state === "due" || s.state === "snoozed" || s.state === "missed" ? (
               <Button
                 label={C.hero.dueAction}

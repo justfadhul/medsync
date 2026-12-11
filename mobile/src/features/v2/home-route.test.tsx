@@ -165,7 +165,9 @@ describe("the Home route, v2", () => {
   it("today, once the desk has checked the patient in, the count sits under the stage", async () => {
     const now = new Date().toISOString();
     mockLoadWeek.mockResolvedValue({
-      upcoming: [{ id: "a1", status: "arrived", startsAtIso: now, forMember: null, type: "in_person" }],
+      upcoming: [
+        { id: "a1", status: "arrived", startsAtIso: now, forMember: null, type: "in_person" },
+      ],
       past: [],
     });
     mockLoadVisitAhead.mockResolvedValue({ status: "awaiting_triage", ahead: 3 });
@@ -178,7 +180,9 @@ describe("the Home route, v2", () => {
   it("before arrival the count is never asked for", async () => {
     const now = new Date().toISOString();
     mockLoadWeek.mockResolvedValue({
-      upcoming: [{ id: "a1", status: "confirmed", startsAtIso: now, forMember: null, type: "in_person" }],
+      upcoming: [
+        { id: "a1", status: "confirmed", startsAtIso: now, forMember: null, type: "in_person" },
+      ],
       past: [],
     });
     await mount();
@@ -190,7 +194,9 @@ describe("the Home route, v2", () => {
   it("a failed count read keeps the visit and draws no count", async () => {
     const now = new Date().toISOString();
     mockLoadWeek.mockResolvedValue({
-      upcoming: [{ id: "a1", status: "arrived", startsAtIso: now, forMember: null, type: "in_person" }],
+      upcoming: [
+        { id: "a1", status: "arrived", startsAtIso: now, forMember: null, type: "in_person" },
+      ],
       past: [],
     });
     mockLoadVisitAhead.mockRejectedValue(new Error("offline"));

@@ -5,13 +5,11 @@
  * card. Payment states use the accent, never the clinical red, amber or green (MR5). Rules come from @patient-core, words from @content/patient-app (one source each). No red here (MR5):
  * the danger hero is in v2-hero.tsx. No dose amounts (MR3); no queue numbers (MR4).
  */
-import type { Network, PromptView, RefundStatus, TicketPayLine } from "@patient-core/payments";
 import type { Metric } from "@patient-core/care-trends";
+import type { Network, PromptView, RefundStatus, TicketPayLine } from "@patient-core/payments";
 import type { SugarContext } from "@patient-core/readings";
 import type { StageView } from "@patient-core/visit-stages";
 import { useState } from "react";
-import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { CARE_V2_COPY } from "@content/patient-app/care";
 import { MEMBERSHIP_COPY } from "@content/patient-app/membership";
 import { PAYMENTS_COPY } from "@content/patient-app/payments";
@@ -20,6 +18,8 @@ import { feeText } from "@patient-core/fees";
 import { NETWORK_NAME, refundStep } from "@patient-core/payments";
 import { inTargetCount, targetMarks, weekChange } from "@patient-core/reading-cards";
 import { STAGES } from "@patient-core/visit-stages";
+import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Line, Rect } from "react-native-svg";
 
 import { Icon } from "@/components/tide/icon";
 import { Press } from "@/components/tide/press";
@@ -59,11 +59,23 @@ export interface TicketV2Props {
 
 export function TicketV2(p: TicketV2Props) {
   const t = useTide();
-  const notch = { position: "absolute" as const, width: 24, height: 24, borderRadius: 12, top: -12, backgroundColor: t.bg };
+  const notch = {
+    position: "absolute" as const,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    top: -12,
+    backgroundColor: t.bg,
+  };
   return (
     <View
       accessible={false}
-      style={{ borderRadius: tRadius.cardLg, overflow: "hidden", backgroundColor: t.ticket.stub, boxShadow: t.shadow.card }}
+      style={{
+        borderRadius: tRadius.cardLg,
+        overflow: "hidden",
+        backgroundColor: t.ticket.stub,
+        boxShadow: t.shadow.card,
+      }}
     >
       <View style={{ backgroundColor: t.ticket.navy, padding: tSpace[5], gap: tSpace[4] }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: tSpace[3] }}>
@@ -83,17 +95,38 @@ export function TicketV2(p: TicketV2Props) {
           ) : null}
         </View>
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: tSpace[4] }}>
-          <Text style={{ fontFamily: tFont.semibold, fontSize: 64, lineHeight: 66, color: t.ticket.day }}>{p.day}</Text>
+          <Text
+            style={{
+              fontFamily: tFont.semibold,
+              fontSize: 64,
+              lineHeight: 66,
+              color: t.ticket.day,
+            }}
+          >
+            {p.day}
+          </Text>
           <View style={{ paddingBottom: 6, gap: 2, flexShrink: 1 }}>
             <Text style={[tType.label, { color: t.ticket.onNavy }]}>{p.dayLine}</Text>
             <Text style={[tType.bodyS, { color: t.ticket.onNavy }]}>{p.window}</Text>
-            <Text style={[tType.caption, { color: t.onBand2 }]}>{p.doctorTime ? T.comeEarly : T.seenInTurn}</Text>
+            <Text style={[tType.caption, { color: t.onBand2 }]}>
+              {p.doctorTime ? T.comeEarly : T.seenInTurn}
+            </Text>
           </View>
         </View>
       </View>
       {/* The tear: a dashed rule with two half-circle cut-outs in the page colour. */}
-      <View style={{ height: 24, justifyContent: "center" }} importantForAccessibility="no-hide-descendants">
-        <View style={{ marginHorizontal: 16, borderTopWidth: 1.5, borderStyle: "dashed", borderColor: t.ticket.tear }} />
+      <View
+        style={{ height: 24, justifyContent: "center" }}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <View
+          style={{
+            marginHorizontal: 16,
+            borderTopWidth: 1.5,
+            borderStyle: "dashed",
+            borderColor: t.ticket.tear,
+          }}
+        />
         <View style={[notch, { left: -12, top: 0 }]} />
         <View style={[notch, { right: -12, top: 0 }]} />
       </View>
@@ -116,14 +149,29 @@ export function TicketV2(p: TicketV2Props) {
           ))}
         </View>
         <PayLine pay={p.pay} onPayNow={p.onPayNow} onStub />
-        <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: t.ticket.tear, paddingTop: tSpace[3], gap: 2 }}>
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderStyle: "dashed",
+            borderColor: t.ticket.tear,
+            paddingTop: tSpace[3],
+            gap: 2,
+          }}
+        >
           <Text
             accessibilityLabel={spokenCode(p.code)}
-            style={{ fontFamily: tFont.monoSemibold, fontSize: 26, letterSpacing: 4, color: t.ticket.onStub }}
+            style={{
+              fontFamily: tFont.monoSemibold,
+              fontSize: 26,
+              letterSpacing: 4,
+              color: t.ticket.onStub,
+            }}
           >
             {p.code}
           </Text>
-          <Text style={[tType.caption, { color: t.ticket.onStub, opacity: 0.7 }]}>{T.showCode}</Text>
+          <Text style={[tType.caption, { color: t.ticket.onStub, opacity: 0.7 }]}>
+            {T.showCode}
+          </Text>
         </View>
       </View>
     </View>
@@ -131,7 +179,15 @@ export function TicketV2(p: TicketV2Props) {
 }
 
 /** The payment line (§5.4). Payment states are never red (MR5). On the stub it uses the ticket's own ink. */
-export function PayLine({ pay, onPayNow, onStub = false }: { pay: TicketPayLine; onPayNow?: () => void; onStub?: boolean }) {
+export function PayLine({
+  pay,
+  onPayNow,
+  onStub = false,
+}: {
+  pay: TicketPayLine;
+  onPayNow?: () => void;
+  onStub?: boolean;
+}) {
   const t = useTide();
   if (pay.kind === "free") return null;
   const box = onStub
@@ -143,13 +199,19 @@ export function PayLine({ pay, onPayNow, onStub = false }: { pay: TicketPayLine;
       pay.kind === "paid"
         ? P.line.paid
             .replace("{amount}", amount(pay.amountUgx))
-            .replace("{network}", pay.method === "counter" ? P.chip.paidCounter : NETWORK_NAME[pay.method])
+            .replace(
+              "{network}",
+              pay.method === "counter" ? P.chip.paidCounter : NETWORK_NAME[pay.method],
+            )
             .replace("{receipt}", `R ${String(pay.receiptNumber).padStart(4, "0")}`)
         : `${P.refund.steps[2]!.replace("{network}", "Mobile Money")} · ${feeText(pay.amountUgx)}`;
     return (
       <View
         accessibilityRole="text"
-        style={[s.payBox, box ? { borderWidth: 1, borderColor: box.borderColor } : { backgroundColor: tone.tint }]}
+        style={[
+          s.payBox,
+          box ? { borderWidth: 1, borderColor: box.borderColor } : { backgroundColor: tone.tint },
+        ]}
       >
         <Text style={[tType.labelS, { color: box?.color ?? tone.text }]}>{text}</Text>
         {pay.kind === "paid" ? (
@@ -169,7 +231,9 @@ export function PayLine({ pay, onPayNow, onStub = false }: { pay: TicketPayLine;
       <Text style={[tType.labelS, { color: box?.color ?? t.ink }]}>
         {P.line.toPay.replace("{amount}", amount(pay.amountUgx))}
       </Text>
-      {onPayNow ? <Button label={P.line.payNow} onPress={onPayNow} variant="accent" size="sm" /> : null}
+      {onPayNow ? (
+        <Button label={P.line.payNow} onPress={onPayNow} variant="accent" size="sm" />
+      ) : null}
     </View>
   );
 }
@@ -198,7 +262,10 @@ export function PayChoice({
         accessibilityRole="radio"
         accessibilityState={{ checked: on }}
         accessibilityLabel={`${title}. ${note}`}
-        style={[s.option, { backgroundColor: on ? t.accentTint : t.surface, borderColor: on ? t.accent : t.line }]}
+        style={[
+          s.option,
+          { backgroundColor: on ? t.accentTint : t.surface, borderColor: on ? t.accent : t.line },
+        ]}
       >
         <View style={[s.radio, { borderColor: on ? t.focus : t.lineStrong }]}>
           {on ? <View style={[s.radioDot, { backgroundColor: t.focus }]} /> : null}
@@ -247,7 +314,10 @@ export function PromptStatus({ view }: { view: PromptView }) {
   const bg = view === "paid" ? t.accentTint : t.surface2;
   const fg = view === "paid" ? t.accentText : t.ink;
   return (
-    <View accessibilityLiveRegion="polite" style={[s.row, { backgroundColor: bg, borderRadius: tRadius.card, padding: tSpace[4] }]}>
+    <View
+      accessibilityLiveRegion="polite"
+      style={[s.row, { backgroundColor: bg, borderRadius: tRadius.card, padding: tSpace[4] }]}
+    >
       <Icon name={view === "approve_on_phone" ? "smartphone" : "check"} size={20} color={fg} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[tType.label, { color: fg }]}>{words.title}</Text>
@@ -274,14 +344,23 @@ export function Receipt({ r }: { r: ReceiptView }) {
   const line = (a: string, b: string, bold = false) => (
     <View key={a} style={{ flexDirection: "row", justifyContent: "space-between" }}>
       <Text style={[bold ? tType.label : tType.bodyS, { color: t.ink }]}>{a}</Text>
-      <Text style={[bold ? tType.label : tType.bodyS, { color: t.ink, fontVariant: ["tabular-nums"] }]}>{b}</Text>
+      <Text
+        style={[bold ? tType.label : tType.bodyS, { color: t.ink, fontVariant: ["tabular-nums"] }]}
+      >
+        {b}
+      </Text>
     </View>
   );
   return (
-    <View style={[s.card, { backgroundColor: t.surface, boxShadow: t.shadow.card }]} accessibilityLabel={P.receipt.title}>
+    <View
+      style={[s.card, { backgroundColor: t.surface, boxShadow: t.shadow.card }]}
+      accessibilityLabel={P.receipt.title}
+    >
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text style={[tType.heading, { color: t.ink }]}>{P.receipt.title}</Text>
-        <Text style={{ fontFamily: tFont.mono, color: t.ink2 }}>R {String(r.number).padStart(4, "0")}</Text>
+        <Text style={{ fontFamily: tFont.mono, color: t.ink2 }}>
+          R {String(r.number).padStart(4, "0")}
+        </Text>
       </View>
       <Text style={[tType.caption, { color: t.ink3 }]}>
         {r.hospital} · {r.issuedAt}
@@ -292,7 +371,9 @@ export function Receipt({ r }: { r: ReceiptView }) {
       <Text style={[tType.caption, { color: t.ink3 }]}>
         {P.receipt.method}: {r.method === "counter" ? P.chip.paidCounter : NETWORK_NAME[r.method]}
         {r.reference ? ` · ${P.receipt.reference} ${r.reference}` : ""}
-        {r.payer !== r.patient ? ` · ${P.receipt.paidBy.replace("{payer}", r.payer).replace("{patient}", r.patient)}` : ""}
+        {r.payer !== r.patient
+          ? ` · ${P.receipt.paidBy.replace("{payer}", r.payer).replace("{patient}", r.patient)}`
+          : ""}
       </Text>
     </View>
   );
@@ -335,23 +416,54 @@ export function StageList({ view, times }: { view: StageView; times: (string | n
         const done = i < view.index;
         const now = i === view.index;
         return (
-          <View key={st} style={{ flexDirection: "row", gap: tSpace[3] }} accessibilityState={{ selected: now }}>
+          <View
+            key={st}
+            style={{ flexDirection: "row", gap: tSpace[3] }}
+            accessibilityState={{ selected: now }}
+          >
             <View style={{ alignItems: "center" }}>
               <View
-                style={[s.dot28, { backgroundColor: done ? t.accent : now ? t.primary : t.surface3 }]}
+                style={[
+                  s.dot28,
+                  { backgroundColor: done ? t.accent : now ? t.primary : t.surface3 },
+                ]}
               >
                 {done ? (
                   <Icon name="check" size={16} color={t.onAccent} />
                 ) : (
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: now ? t.onPrimary : t.ink4 }} />
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: now ? t.onPrimary : t.ink4,
+                    }}
+                  />
                 )}
               </View>
               {i < STAGES.length - 1 ? (
-                <View style={{ width: 2, flex: 1, minHeight: 20, marginVertical: 4, backgroundColor: done ? t.accent : t.line }} />
+                <View
+                  style={{
+                    width: 2,
+                    flex: 1,
+                    minHeight: 20,
+                    marginVertical: 4,
+                    backgroundColor: done ? t.accent : t.line,
+                  }}
+                />
               ) : null}
             </View>
-            <View style={{ flex: 1, flexDirection: "row", justifyContent: "space-between", paddingBottom: tSpace[4] }}>
-              <Text style={[now ? tType.label : tType.body, { color: now || done ? t.ink : t.ink3 }]}>
+            <View
+              style={{
+                flex: 1,
+                flexDirection: "row",
+                justifyContent: "space-between",
+                paddingBottom: tSpace[4],
+              }}
+            >
+              <Text
+                style={[now ? tType.label : tType.body, { color: now || done ? t.ink : t.ink3 }]}
+              >
                 {now ? view.label : st}
               </Text>
               <Text style={[tType.caption, { color: t.ink3 }]}>{times[i] ?? ""}</Text>
@@ -367,9 +479,20 @@ export function StageStrip({ view }: { view: StageView }) {
   const t = useTide();
   return (
     <View style={{ gap: tSpace[2] }}>
-      <View style={{ flexDirection: "row", gap: 6 }} importantForAccessibility="no-hide-descendants">
+      <View
+        style={{ flexDirection: "row", gap: 6 }}
+        importantForAccessibility="no-hide-descendants"
+      >
         {STAGES.map((st, i) => (
-          <View key={st} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= view.index ? t.accent : t.line }} />
+          <View
+            key={st}
+            style={{
+              flex: 1,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: i <= view.index ? t.accent : t.line,
+            }}
+          />
         ))}
       </View>
       <Text style={[tType.label, { color: t.ink }]}>{view.label}</Text>
@@ -378,7 +501,15 @@ export function StageStrip({ view }: { view: StageView }) {
 }
 
 /** "Called to Room 4": a strong lagoon banner, announced assertively (§11). Haptics are the screen's job. */
-export function CalledBanner({ room, code, onOnMyWay }: { room: string; code: string; onOnMyWay?: () => void }) {
+export function CalledBanner({
+  room,
+  code,
+  onOnMyWay,
+}: {
+  room: string;
+  code: string;
+  onOnMyWay?: () => void;
+}) {
   const t = useTide();
   const title = VISIT_COPY.called.title.replace("{room}", room);
   AccessibilityInfo.announceForAccessibility?.(`${title}. ${spokenCode(code)}`);
@@ -386,14 +517,20 @@ export function CalledBanner({ room, code, onOnMyWay }: { room: string; code: st
     <View
       accessibilityRole="alert"
       accessibilityLiveRegion="assertive"
-      style={[s.card, s.row, { backgroundColor: t.accent, boxShadow: t.shadow.accent, flexWrap: "wrap" }]}
+      style={[
+        s.card,
+        s.row,
+        { backgroundColor: t.accent, boxShadow: t.shadow.accent, flexWrap: "wrap" },
+      ]}
     >
       <Icon name="bell" size={26} color={t.onAccent} />
       <View style={{ flex: 1, minWidth: 140 }}>
         <Text style={[tType.title, { color: t.onAccent }]}>{title}</Text>
         <Text style={{ fontFamily: tFont.mono, color: t.onAccent, letterSpacing: 2 }}>{code}</Text>
       </View>
-      {onOnMyWay ? <Button label={VISIT_COPY.called.onMyWay} onPress={onOnMyWay} size="md" /> : null}
+      {onOnMyWay ? (
+        <Button label={VISIT_COPY.called.onMyWay} onPress={onOnMyWay} size="md" />
+      ) : null}
     </View>
   );
 }
@@ -416,10 +553,28 @@ export function DoseRow({ point, onToggle }: { point: PlanPoint; onToggle: () =>
       onPress={onToggle}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: point.done }}
-      accessibilityLabel={(point.done ? C.untick : C.tick).replace("{item}", `${point.label}, ${point.at}`)}
-      style={[s.option, { backgroundColor: t.surface2, borderColor: "transparent", alignItems: "center", minHeight: 56 }]}
+      accessibilityLabel={(point.done ? C.untick : C.tick).replace(
+        "{item}",
+        `${point.label}, ${point.at}`,
+      )}
+      style={[
+        s.option,
+        {
+          backgroundColor: t.surface2,
+          borderColor: "transparent",
+          alignItems: "center",
+          minHeight: 56,
+        },
+      ]}
     >
-      <View style={[s.check, point.done ? { backgroundColor: t.accent, borderColor: t.accent } : { borderColor: t.lineStrong }]}>
+      <View
+        style={[
+          s.check,
+          point.done
+            ? { backgroundColor: t.accent, borderColor: t.accent }
+            : { borderColor: t.lineStrong },
+        ]}
+      >
         {point.done ? <Icon name="check" size={14} color={t.onAccent} /> : null}
       </View>
       <View style={{ flex: 1 }}>
@@ -443,11 +598,24 @@ export function DayBar({ points, now }: { points: PlanPoint[]; now: string }) {
     const [h, m] = s.split(":").map(Number);
     return (h ?? 0) * 60 + (m ?? 0);
   };
-  const pct = (s: string) => `${Math.min(100, Math.max(0, ((mins(s) - 360) / 960) * 100))}%` as const;
+  const pct = (s: string) =>
+    `${Math.min(100, Math.max(0, ((mins(s) - 360) / 960) * 100))}%` as const;
   return (
-    <View style={{ height: 36, justifyContent: "center", marginHorizontal: 10 }} importantForAccessibility="no-hide-descendants">
+    <View
+      style={{ height: 36, justifyContent: "center", marginHorizontal: 10 }}
+      importantForAccessibility="no-hide-descendants"
+    >
       <View style={{ height: 2, backgroundColor: t.line }} />
-      <View style={{ position: "absolute", left: pct(now), top: 0, bottom: 0, width: 2, backgroundColor: t.accentText }} />
+      <View
+        style={{
+          position: "absolute",
+          left: pct(now),
+          top: 0,
+          bottom: 0,
+          width: 2,
+          backgroundColor: t.accentText,
+        }}
+      />
       {points.map((p) => (
         <View
           key={p.key}
@@ -501,19 +669,46 @@ export function ReadingSnippet({
   const day = shown >= 0 ? days[shown]! : null;
   const marks = targetMarks(metric, ctx, weightNextStep);
   const change = weekChange(metric, ctx, weekAgo, days[last]?.value ?? null, weightNextStep);
-  const count = inTargetCount(metric, ctx, days.map((d) => d.value));
+  const count = inTargetCount(
+    metric,
+    ctx,
+    days.map((d) => d.value),
+  );
   const inBand = (v: number | null) =>
-    v === null ? null : marks.band ? v >= marks.band.lo && v <= marks.band.hi : metric === "bp" ? v < marks.lines[0]!.value : null;
+    v === null
+      ? null
+      : marks.band
+        ? v >= marks.band.lo && v <= marks.band.hi
+        : metric === "bp"
+          ? v < marks.lines[0]!.value
+          : null;
   const status = inBand(day?.value ?? null);
-  const valueText = day?.value == null ? "—" : metric === "bp" ? `${day.value}/${day.bottom ?? "—"}` : String(day.value);
+  const valueText =
+    day?.value == null
+      ? "—"
+      : metric === "bp"
+        ? `${day.value}/${day.bottom ?? "—"}`
+        : String(day.value);
 
-  const W = 300, H = 90, PAD = 8;
-  const vals = days.flatMap((d) => [d.value, d.bottom ?? null]).filter((v): v is number => v !== null);
-  const refs = [...(marks.band ? [marks.band.lo, marks.band.hi] : []), ...marks.lines.map((l) => l.value)];
-  let lo = Math.min(...vals, ...refs), hi = Math.max(...vals, ...refs);
-  if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
+  const W = 300,
+    H = 90,
+    PAD = 8;
+  const vals = days
+    .flatMap((d) => [d.value, d.bottom ?? null])
+    .filter((v): v is number => v !== null);
+  const refs = [
+    ...(marks.band ? [marks.band.lo, marks.band.hi] : []),
+    ...marks.lines.map((l) => l.value),
+  ];
+  let lo = Math.min(...vals, ...refs),
+    hi = Math.max(...vals, ...refs);
+  if (!Number.isFinite(lo)) {
+    lo = 0;
+    hi = 1;
+  }
   const pad = (hi - lo || 1) * 0.1;
-  lo -= pad; hi += pad;
+  lo -= pad;
+  hi += pad;
   const x = (i: number) => PAD + (i * (W - 2 * PAD)) / Math.max(days.length - 1, 1);
   const y = (v: number) => PAD + ((hi - v) * (H - 2 * PAD)) / (hi - lo);
 
@@ -521,35 +716,80 @@ export function ReadingSnippet({
     <View style={[s.card, { backgroundColor: t.surface, boxShadow: t.shadow.card }]}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={[tType.label, { color: t.ink }]}>{C.titles[metric]}</Text>
-        {status === null ? null : <StatusPill tone={status ? "stable" : "caution"} label={status ? C.inTarget : C.outOfTarget} />}
+        {status === null ? null : (
+          <StatusPill
+            tone={status ? "stable" : "caution"}
+            label={status ? C.inTarget : C.outOfTarget}
+          />
+        )}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: tSpace[2], flexWrap: "wrap" }} accessibilityLiveRegion="polite">
+      <View
+        style={{ flexDirection: "row", alignItems: "baseline", gap: tSpace[2], flexWrap: "wrap" }}
+        accessibilityLiveRegion="polite"
+      >
         <Text style={{ fontFamily: tFont.semibold, fontSize: 32, color: t.ink }}>{valueText}</Text>
         <Text style={[tType.bodyS, { color: t.ink3 }]}>{unit}</Text>
         {change && focus === null ? (
           <Text
             style={[
               tType.labelS,
-              { color: change.tone === "good" ? t.stable.text : change.tone === "caution" ? t.caution.text : t.ink3 },
+              {
+                color:
+                  change.tone === "good"
+                    ? t.stable.text
+                    : change.tone === "caution"
+                      ? t.caution.text
+                      : t.ink3,
+              },
             ]}
           >
             {change.text}
           </Text>
         ) : null}
-        <Text style={[tType.caption, { color: t.ink3, marginLeft: "auto" }]}>{day?.date ?? C.noReading}</Text>
+        <Text style={[tType.caption, { color: t.ink3, marginLeft: "auto" }]}>
+          {day?.date ?? C.noReading}
+        </Text>
       </View>
       <View>
-        <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} accessibilityLabel={`${C.titles[metric]}. ${count?.text ?? ""}`}>
+        <Svg
+          viewBox={`0 0 ${W} ${H}`}
+          width="100%"
+          height={H}
+          accessibilityLabel={`${C.titles[metric]}. ${count?.text ?? ""}`}
+        >
           {marks.band ? (
-            <Rect x={PAD} width={W - 2 * PAD} y={y(marks.band.hi)} height={Math.max(0, y(marks.band.lo) - y(marks.band.hi))} fill={t.stable.tint} />
+            <Rect
+              x={PAD}
+              width={W - 2 * PAD}
+              y={y(marks.band.hi)}
+              height={Math.max(0, y(marks.band.lo) - y(marks.band.hi))}
+              fill={t.stable.tint}
+            />
           ) : null}
           {marks.lines.map((l) => (
-            <Line key={l.label} x1={PAD} x2={W - PAD} y1={y(l.value)} y2={y(l.value)} stroke={t.stable.text} strokeOpacity={0.6} strokeDasharray={l.dashed ? "4 4" : undefined} />
+            <Line
+              key={l.label}
+              x1={PAD}
+              x2={W - PAD}
+              y1={y(l.value)}
+              y2={y(l.value)}
+              stroke={t.stable.text}
+              strokeOpacity={0.6}
+              strokeDasharray={l.dashed ? "4 4" : undefined}
+            />
           ))}
-          {focus !== null ? <Line x1={x(focus)} x2={x(focus)} y1={2} y2={H - 2} stroke={t.ink3} /> : null}
+          {focus !== null ? (
+            <Line x1={x(focus)} x2={x(focus)} y1={2} y2={H - 2} stroke={t.ink3} />
+          ) : null}
           {days.map((d, i) =>
             d.value === null ? null : (
-              <Circle key={i} cx={x(i)} cy={y(d.value)} r={i === shown ? 5 : 3.5} fill={inBand(d.value) === false ? t.caution.text : t.area.readings} />
+              <Circle
+                key={i}
+                cx={x(i)}
+                cy={y(d.value)}
+                r={i === shown ? 5 : 3.5}
+                fill={inBand(d.value) === false ? t.caution.text : t.area.readings}
+              />
             ),
           )}
         </Svg>
@@ -569,7 +809,9 @@ export function ReadingSnippet({
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={[tType.labelS, { color: t.ink2 }]}>{count?.text ?? ""}</Text>
-        {onLog ? <Button label={C.log} icon="plus" onPress={onLog} variant="soft" size="sm" /> : null}
+        {onLog ? (
+          <Button label={C.log} icon="plus" onPress={onLog} variant="soft" size="sm" />
+        ) : null}
       </View>
     </View>
   );
@@ -589,7 +831,17 @@ export interface MedicalId {
 }
 
 /** The membership card: front and back, "Turn over" is a real button; Reduce Motion swaps faces with a fade. */
-export function MembershipCard({ tier, name, memberNo, id }: { tier: Tier; name: string; memberNo: string; id: MedicalId }) {
+export function MembershipCard({
+  tier,
+  name,
+  memberNo,
+  id,
+}: {
+  tier: Tier;
+  name: string;
+  memberNo: string;
+  id: MedicalId;
+}) {
   const t = useTide();
   const M = MEMBERSHIP_COPY;
   const [back, setBack] = useState(false);
@@ -608,31 +860,72 @@ export function MembershipCard({ tier, name, memberNo, id }: { tier: Tier; name:
     plus_care: { bg: t.tier.plusCare, fg: t.tier.onTier },
     family_care: { bg: t.tier.familyCare, fg: t.tier.onTier },
   }[tier];
-  const tierName = { basic: M.tiers.basic, plus_family: M.tiers.plusFamily, plus_care: M.tiers.plusCare, family_care: M.tiers.familyCare }[tier];
+  const tierName = {
+    basic: M.tiers.basic,
+    plus_family: M.tiers.plusFamily,
+    plus_care: M.tiers.plusCare,
+    family_care: M.tiers.familyCare,
+  }[tier];
   const front = turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
   const rear = turn.interpolate({ inputRange: [0, 1], outputRange: ["180deg", "360deg"] });
-  const face = { position: "absolute" as const, inset: 0, backfaceVisibility: "hidden" as const, borderRadius: tRadius.cardLg, padding: tSpace[5] };
+  const face = {
+    position: "absolute" as const,
+    inset: 0,
+    backfaceVisibility: "hidden" as const,
+    borderRadius: tRadius.cardLg,
+    padding: tSpace[5],
+  };
   return (
     <View style={{ gap: tSpace[3], alignItems: "center" }}>
       <View style={{ width: "100%", aspectRatio: 1.586 }}>
         <Animated.View
           importantForAccessibility={back ? "no-hide-descendants" : "auto"}
-          style={[face, { backgroundColor: surface.bg, justifyContent: "space-between", transform: [{ perspective: 1200 }, { rotateY: front }] }]}
+          style={[
+            face,
+            {
+              backgroundColor: surface.bg,
+              justifyContent: "space-between",
+              transform: [{ perspective: 1200 }, { rotateY: front }],
+            },
+          ]}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View
+            style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+          >
             <Text style={[tType.heading, { color: surface.fg }]}>Tether</Text>
-            <View style={[s.tag, tier === "family_care" ? { borderWidth: 1, borderColor: t.tier.gold } : { backgroundColor: t.bandGlass }]}>
-              <Text style={[tType.labelS, { color: tier === "family_care" ? t.tier.gold : surface.fg }]}>{tierName}</Text>
+            <View
+              style={[
+                s.tag,
+                tier === "family_care"
+                  ? { borderWidth: 1, borderColor: t.tier.gold }
+                  : { backgroundColor: t.bandGlass },
+              ]}
+            >
+              <Text
+                style={[tType.labelS, { color: tier === "family_care" ? t.tier.gold : surface.fg }]}
+              >
+                {tierName}
+              </Text>
             </View>
           </View>
           <View>
             <Text style={[tType.heading, { color: surface.fg }]}>{name}</Text>
-            <Text style={{ fontFamily: tFont.mono, color: surface.fg, letterSpacing: 3 }}>{memberNo}</Text>
+            <Text style={{ fontFamily: tFont.mono, color: surface.fg, letterSpacing: 3 }}>
+              {memberNo}
+            </Text>
           </View>
         </Animated.View>
         <Animated.View
           importantForAccessibility={back ? "auto" : "no-hide-descendants"}
-          style={[face, { backgroundColor: t.surface, flexDirection: "row", gap: tSpace[3], transform: [{ perspective: 1200 }, { rotateY: rear }] }]}
+          style={[
+            face,
+            {
+              backgroundColor: t.surface,
+              flexDirection: "row",
+              gap: tSpace[3],
+              transform: [{ perspective: 1200 }, { rotateY: rear }],
+            },
+          ]}
         >
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={[tType.label, { color: t.ink }]}>{M.card.back.title}</Text>
@@ -650,18 +943,30 @@ export function MembershipCard({ tier, name, memberNo, id }: { tier: Tier; name:
                 {M.card.back.conditions}: {id.conditions.join(", ") || "—"}
               </Text>
             ) : (
-              <Press onPress={() => setShowConditions(true)} accessibilityLabel={M.card.back.showConditions}>
-                <Text style={[tType.labelS, { color: t.accentText }]}>{M.card.back.showConditions}</Text>
+              <Press
+                onPress={() => setShowConditions(true)}
+                accessibilityLabel={M.card.back.showConditions}
+              >
+                <Text style={[tType.labelS, { color: t.accentText }]}>
+                  {M.card.back.showConditions}
+                </Text>
               </Press>
             )}
           </View>
           <View style={{ width: 96, alignItems: "center", gap: 4 }}>
             {id.qr}
-            <Text style={[tType.micro, { color: t.ink3, textAlign: "center" }]}>{M.card.back.qrNote}</Text>
+            <Text style={[tType.micro, { color: t.ink3, textAlign: "center" }]}>
+              {M.card.back.qrNote}
+            </Text>
           </View>
         </Animated.View>
       </View>
-      <Button label={back ? M.card.turnBack : M.card.turnOver} onPress={flip} variant="soft" size="md" />
+      <Button
+        label={back ? M.card.turnBack : M.card.turnOver}
+        onPress={flip}
+        variant="soft"
+        size="md"
+      />
     </View>
   );
 }
@@ -686,8 +991,16 @@ export function TierCard({
 }) {
   const t = useTide();
   const M = MEMBERSHIP_COPY;
-  const name = { plus_family: M.tiers.plusFamily, plus_care: M.tiers.plusCare, family_care: M.tiers.familyCare }[tier];
-  const swatch = { plus_family: t.tier.plusFamily, plus_care: t.tier.plusCare, family_care: t.tier.familyCare }[tier];
+  const name = {
+    plus_family: M.tiers.plusFamily,
+    plus_care: M.tiers.plusCare,
+    family_care: M.tiers.familyCare,
+  }[tier];
+  const swatch = {
+    plus_family: t.tier.plusFamily,
+    plus_care: t.tier.plusCare,
+    family_care: t.tier.familyCare,
+  }[tier];
   return (
     <View style={[s.card, { backgroundColor: t.surface, boxShadow: t.shadow.card }]}>
       <View style={{ width: 48, height: 8, borderRadius: 4, backgroundColor: swatch }} />
@@ -702,20 +1015,60 @@ export function TierCard({
         </Text>
       ))}
       <Text style={[tType.caption, { color: t.ink3 }]}>{M.plans.neverAhead}</Text>
-      <Button label={current ? name : (chooseLabel ?? M.plans.trial)} onPress={onChoose} variant={current ? "soft" : "accent"} disabled={current} size="md" />
+      <Button
+        label={current ? name : (chooseLabel ?? M.plans.trial)}
+        onPress={onChoose}
+        variant={current ? "soft" : "accent"}
+        disabled={current}
+        size="md"
+      />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  initials: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  initials: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   payBox: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
-  option: { flexDirection: "row", gap: 12, padding: 16, borderRadius: 18, borderWidth: 1.5, alignItems: "flex-start" },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: "center", justifyContent: "center", marginTop: 2 },
+  option: {
+    flexDirection: "row",
+    gap: 12,
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    alignItems: "flex-start",
+  },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+  },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  dot28: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  dot28: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   card: { borderRadius: 22, padding: 20, gap: 12 },
 });

@@ -119,7 +119,10 @@ describe("law L6: Help is reachable on every route", () => {
     const danger = readFileSync(join(APP, "(app)/danger.tsx"), "utf8");
     expect(helpViolation("(app)/danger.tsx", danger)).toBeNull();
     // Each named condition is needed: the same file with the switch set by another state fails.
-    const otherState = danger.replace('const helpInPage = step === "ask";', 'const helpInPage = step === "recheck";');
+    const otherState = danger.replace(
+      'const helpInPage = step === "ask";',
+      'const helpInPage = step === "recheck";',
+    );
     expect(helpViolation("(app)/danger.tsx", otherState)).not.toBeNull();
     const notReported = danger.replace(" onHelpInPage={setHelpInPage}", "");
     expect(helpViolation("(app)/danger.tsx", notReported)).not.toBeNull();

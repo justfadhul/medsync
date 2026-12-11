@@ -36,7 +36,10 @@ export async function loadMyCare(enrolmentId: string): Promise<MyCareData> {
   try {
     const sb = await db();
     const [team, plan, messages] = await Promise.all([
-      sb.from("care_team_view").select("id, role, first_contact, next_step, member_user_id").eq("enrolment_id", enrolmentId),
+      sb
+        .from("care_team_view")
+        .select("id, role, first_contact, next_step, member_user_id")
+        .eq("enrolment_id", enrolmentId),
       sb
         .from("care_plan_versions")
         .select("check_intervals")
@@ -62,7 +65,8 @@ export async function loadMyCare(enrolmentId: string): Promise<MyCareData> {
     const names = new Map<string, string>();
     if (ids.length) {
       const { data } = await sb.from("clinician_directory").select("id, full_name").in("id", ids);
-      for (const d of (data ?? []) as { id: string; full_name: string | null }[]) if (d.full_name) names.set(d.id, d.full_name);
+      for (const d of (data ?? []) as { id: string; full_name: string | null }[])
+        if (d.full_name) names.set(d.id, d.full_name);
     }
     const raw = (plan.data?.check_intervals ?? {}) as Record<string, unknown>;
     const intervals = Object.fromEntries(
@@ -86,7 +90,10 @@ export async function loadMyCare(enrolmentId: string): Promise<MyCareData> {
 }
 
 /** Send a message to the care team, or keep it on this phone until online (the outbox replays the same key). */
-export async function sendCareMessage(body: string, clientKey: string = newId()): Promise<SaveResult> {
+export async function sendCareMessage(
+  body: string,
+  clientKey: string = newId(),
+): Promise<SaveResult> {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { callEdge } = require("@/lib/edge") as typeof import("@/lib/edge");
   const payload = { clientKey, body };
