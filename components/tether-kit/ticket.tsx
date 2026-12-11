@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * The visit ticket, as staff see it (ADR 0490: one ticket). The same facts as the patient's own ticket, in the
- * staff kit's plain materials: a hairline card, a dashed tear line, the stub on the sunk tint. No paper cut-outs,
- * no shadow, no colour of its own. Build it from `ticketView()` in packages/patient-core and the screen's copy:
- * the kit holds no words.
+ * The visit ticket (ADR 0490: one ticket), made to look like a real one at the owner's request (11 Dec 2026):
+ * paper with cut corners, a punched tear line and a stub. It is the kit's one part with a paper shadow and
+ * mask cut-outs; its inks are still the kit's tokens. Build it from `ticketView()` in packages/patient-core and
+ * the screen's copy: the kit holds no words.
  *
  * What it must never do: show a position, a count ahead or a wait (MR4); colour the payment (MR5); draw a
  * barcode or QR that nothing scans. A visit with no code says so in words, so the desk asks.
@@ -45,6 +45,8 @@ export interface TicketProps {
   details: readonly { label: string; value: string }[];
   /** Who the ticket is for: { label: "Patient", value: "…" }. */
   holder?: { label: string; value: string };
+  /** The word printed up the stub's edge, as "Admit one" is: "Visit ticket". */
+  stubLabel?: string;
   /** The desk code, grouped ("K7M 42Q"); null when the visit has none. */
   code: string | null;
   /** Over the code: "Desk code". */
@@ -97,64 +99,141 @@ function Code({ p, size }: { p: TicketProps; size: "fig" | "title" }) {
   );
 }
 
+/*
+ * The paper. Every cut is a real hole made with a mask, so the page shows through in either theme: cut
+ * corners, a half-circle notch at each end of the tear line and a row of punched holes along it. A mask clips a
+ * box shadow, so the paper's shadow is a drop-shadow on its wrapper, which follows the cuts.
+ */
+const hole = (at: string, r: number) =>
+  `radial-gradient(circle at ${at}, transparent ${r}px, black ${r + 0.5}px)`;
+const corners = (r: number) => {
+  const image = [hole("0 0", r), hole("100% 0", r), hole("0 100%", r), hole("100% 100%", r)].join(
+    ", ",
+  );
+  return {
+    WebkitMaskImage: image,
+    WebkitMaskComposite: "source-in",
+    maskImage: image,
+    maskComposite: "intersect",
+  };
+};
+/** The tear line: two notches at its ends and a punched hole every 12 px between them. */
+const tear = (across: boolean, notch: number) => {
+  const ends = across
+    ? [hole("0 50%", notch), hole("100% 50%", notch)]
+    : [hole("50% 0", notch), hole("50% 100%", notch)];
+  const image = [...ends, "radial-gradient(circle at 50% 50%, transparent 2px, black 2.5px)"].join(
+    ", ",
+  );
+  const size = across ? "100% 100%, 100% 100%, 12px 100%" : "100% 100%, 100% 100%, 100% 12px";
+  const repeat = across ? "no-repeat, no-repeat, repeat-x" : "no-repeat, no-repeat, repeat-y";
+  const position = across ? "0 0, 0 0, 6px 0" : "0 0, 0 0, 0 6px";
+  return {
+    WebkitMaskImage: image,
+    WebkitMaskSize: size,
+    WebkitMaskRepeat: repeat,
+    WebkitMaskPosition: position,
+    WebkitMaskComposite: "source-in",
+    maskImage: image,
+    maskSize: size,
+    maskRepeat: repeat,
+    maskPosition: position,
+    maskComposite: "intersect",
+  };
+};
+const PAPER =
+  "[filter:drop-shadow(0_1px_1px_color-mix(in_srgb,var(--tk-ink)_14%,transparent))_drop-shadow(0_8px_16px_color-mix(in_srgb,var(--tk-ink)_14%,transparent))]";
+/** The small print on the dark half. */
+const PRINT = "text-micro font-semibold tracking-widest uppercase";
+
 /**
- * The visit ticket. It lies sideways when it has 36rem of room and stands up below that: a container query, so it
- * follows its column, not the screen. `compact` gives one row per visit for a list.
+ * The visit ticket, as paper: a dark half with the hospital, the day large, the window and its boxed fields, as on
+ * a boarding pass; a tear line of punched holes between two notches; and the light stub, the part you keep, with
+ * who it is for, the payment line and the code. It lies sideways when it has 38rem of room and stands up below
+ * that: a container query, so it follows its column, not the screen. `compact` gives a small stub for a list.
  */
 export function Ticket(p: TicketProps) {
   if (p.compact) return <TicketCompact {...p} />;
   return (
-    <div className={cx("@container/ticket w-full min-w-0", p.className)}>
+    <div className={cx("@container/ticket w-full min-w-0", PAPER, p.className)}>
       <article
         aria-label={p.label}
-        className="border-tk-line-strong bg-tk-surface rounded-card flex min-w-0 flex-col overflow-hidden border @[36rem]/ticket:flex-row"
+        style={corners(12)}
+        className="flex min-w-0 flex-col @[38rem]/ticket:flex-row"
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
-          <div className="flex flex-wrap items-start gap-2.5">
+        <div className="bg-tk-act text-tk-on-act flex min-w-0 flex-1 flex-col gap-5 p-6">
+          <div className="flex items-start gap-3">
             {p.hospitalInitials ? (
               <span
                 aria-hidden
-                className="border-tk-line-strong text-tk-ink-2 text-cap rounded-ctl grid size-8 shrink-0 place-items-center border font-semibold"
+                className="border-tk-on-act/40 text-cap rounded-ctl grid size-9 shrink-0 place-items-center border font-semibold"
               >
                 {p.hospitalInitials}
               </span>
             ) : null}
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-body text-tk-ink font-semibold">{p.hospitalName}</span>
-              {p.kicker ? <span className={LABEL}>{p.kicker}</span> : null}
+              <span className="text-body font-semibold">{p.hospitalName}</span>
+              {p.kicker ? <span className={cx(PRINT, "text-tk-on-act/70")}>{p.kicker}</span> : null}
             </div>
-            {p.status}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>{p.day}</span>
-            <div className="flex min-w-0 flex-col">
-              <span className={LABEL}>{p.dayLine}</span>
-              <TicketWindow window={p.window} className="text-head text-tk-ink font-semibold" />
-              {p.note ? <span className="text-ui text-tk-ink-2">{p.note}</span> : null}
+            <span className={cx("text-fig scale-150 px-2 font-semibold", NUM)}>{p.day}</span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className={cx(PRINT, "text-tk-on-act/70")}>{p.dayLine}</span>
+              <TicketWindow window={p.window} className="text-head font-semibold" />
+              {p.note ? <span className="text-ui text-tk-on-act/80">{p.note}</span> : null}
             </div>
           </div>
 
           {p.details.length ? (
-            <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2">
+            <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
               {p.details.map((d) => (
-                <div key={d.label} className="flex min-w-24 flex-col">
-                  <dt className={LABEL}>{d.label}</dt>
-                  <dd className="text-ui text-tk-ink m-0 font-medium">{d.value}</dd>
+                <div
+                  key={d.label}
+                  className="border-tk-on-act/30 rounded-ctl flex min-w-0 flex-col border px-3 py-2"
+                >
+                  <dt className={cx(PRINT, "text-tk-on-act/70")}>{d.label}</dt>
+                  <dd className="text-ui m-0 font-semibold">{d.value}</dd>
                 </div>
               ))}
             </dl>
           ) : null}
         </div>
 
-        {/* The stub: past a dashed tear line, across the ticket when it stands up and down it when it lies. */}
-        <div className="border-tk-line-strong bg-tk-sunk flex min-w-0 flex-col gap-3 border-t border-dashed p-4 @[36rem]/ticket:w-72 @[36rem]/ticket:shrink-0 @[36rem]/ticket:border-t-0 @[36rem]/ticket:border-l">
-          {p.holder ? (
-            <div className="flex min-w-0 flex-col">
-              <span className={LABEL}>{p.holder.label}</span>
-              <span className="text-title text-tk-ink font-semibold">{p.holder.value}</span>
-            </div>
+        {/* The tear line: across the ticket when it stands up, down it when it lies sideways. */}
+        <div
+          aria-hidden
+          style={tear(true, 11)}
+          className="bg-tk-surface h-6 w-full shrink-0 @[38rem]/ticket:hidden"
+        />
+        <div
+          aria-hidden
+          style={tear(false, 11)}
+          className="bg-tk-surface hidden w-6 shrink-0 @[38rem]/ticket:block"
+        />
+
+        <div className="bg-tk-surface text-tk-ink relative flex min-w-0 flex-col gap-3 px-6 pt-1 pb-6 @[38rem]/ticket:w-72 @[38rem]/ticket:shrink-0 @[38rem]/ticket:pt-6 @[38rem]/ticket:pr-10 @[38rem]/ticket:pl-2">
+          {p.stubLabel ? (
+            // Printed up the stub's edge when the ticket lies sideways; across its top when it stands up.
+            <span
+              className={cx(
+                PRINT,
+                "text-tk-ink-3 @[38rem]/ticket:absolute @[38rem]/ticket:top-1/2 @[38rem]/ticket:right-4 @[38rem]/ticket:translate-x-1/2 @[38rem]/ticket:-translate-y-1/2 @[38rem]/ticket:rotate-90",
+              )}
+            >
+              {p.stubLabel}
+            </span>
           ) : null}
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            {p.holder ? (
+              <div className="flex min-w-0 flex-col">
+                <span className={LABEL}>{p.holder.label}</span>
+                <span className="text-title text-tk-ink font-semibold">{p.holder.value}</span>
+              </div>
+            ) : null}
+            {p.status}
+          </div>
           {p.children}
           <div className="mt-auto flex flex-col">
             <span className={LABEL}>{p.codeLabel}</span>
@@ -168,36 +247,34 @@ export function Ticket(p: TicketProps) {
   );
 }
 
-/** One row per visit: the day, a tear line, the clinic and window, a tear line, the code. */
+/** The compact ticket: the day in its dark block, a tear line, the clinic and window, a tear line, the code. */
 function TicketCompact(p: TicketProps) {
   const first = p.details[0];
   return (
-    <article
-      aria-label={p.label}
-      className={cx(
-        "border-tk-line-strong bg-tk-surface rounded-card flex min-w-0 items-stretch overflow-hidden border",
-        p.className,
-      )}
-    >
-      <div className="bg-tk-sunk flex w-14 shrink-0 flex-col items-center justify-center px-1 py-2">
-        {p.weekday ? <span className={LABEL}>{p.weekday}</span> : null}
-        <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{p.day}</span>
-      </div>
-      <div className="border-tk-line-strong flex min-w-0 flex-1 flex-col justify-center border-l border-dashed px-3 py-2">
-        <span className="text-ui text-tk-ink font-semibold">
-          {first ? first.value : p.hospitalName}
-        </span>
-        <span className="text-cap text-tk-ink-2 flex flex-wrap items-center gap-x-1.5">
-          <TicketWindow window={p.window} />
-          {p.note ? <span>· {p.note}</span> : null}
-        </span>
-        {p.holder ? <span className="text-cap text-tk-ink-3">{p.holder.value}</span> : null}
-      </div>
-      <div className="border-tk-line-strong flex shrink-0 flex-col items-end justify-center gap-1 border-l border-dashed px-3 py-2">
-        {p.status}
-        <Code p={p} size="title" />
-      </div>
-    </article>
+    <div className={cx("min-w-0", PAPER, p.className)}>
+      <article aria-label={p.label} style={corners(8)} className="flex min-w-0 items-stretch">
+        <div className="bg-tk-act text-tk-on-act flex w-16 shrink-0 flex-col items-center justify-center px-1 py-3">
+          {p.weekday ? <span className={cx(PRINT, "text-tk-on-act/70")}>{p.weekday}</span> : null}
+          <span className={cx("text-fig font-semibold", NUM)}>{p.day}</span>
+        </div>
+        <div aria-hidden style={tear(false, 7)} className="bg-tk-surface w-4 shrink-0" />
+        <div className="bg-tk-surface flex min-w-0 flex-1 flex-col justify-center px-2 py-3">
+          <span className="text-ui text-tk-ink font-semibold">
+            {first ? first.value : p.hospitalName}
+          </span>
+          <span className="text-cap text-tk-ink-2 flex flex-wrap items-center gap-x-1.5">
+            <TicketWindow window={p.window} />
+            {p.note ? <span>· {p.note}</span> : null}
+          </span>
+          {p.holder ? <span className="text-cap text-tk-ink-3">{p.holder.value}</span> : null}
+        </div>
+        <div aria-hidden style={tear(false, 7)} className="bg-tk-surface w-4 shrink-0" />
+        <div className="bg-tk-surface flex shrink-0 flex-col items-end justify-center gap-1 py-3 pr-4 pl-1">
+          {p.status}
+          <Code p={p} size="title" />
+        </div>
+      </article>
+    </div>
   );
 }
 

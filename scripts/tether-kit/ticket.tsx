@@ -132,7 +132,8 @@ export function TicketSite() {
         label={`Visit ticket, ${v.patient}, ${v.dayLine.replace(" · ", " ")} ${v.day}`}
         hospitalName={HOSPITAL.name}
         hospitalInitials={HOSPITAL.initials}
-        kicker="Visit ticket · sample"
+        kicker="Sample"
+        stubLabel="Visit ticket"
         weekday={v.weekday}
         day={v.day}
         dayLine={v.dayLine}
@@ -199,7 +200,7 @@ export function TicketSite() {
   const chosen = VISITS.find((v) => v.id === sel)!;
 
   return (
-    <div className="bg-tk-bg font-tk text-tk-ink min-h-dvh antialiased">
+    <div className="bg-tk-sunk font-tk text-tk-ink min-h-dvh antialiased">
       <header className="border-tk-line bg-tk-surface sticky top-0 z-10 border-b">
         <div className="mx-auto flex max-w-[64rem] flex-wrap items-center gap-3 px-4 py-3">
           <div className="flex min-w-0 flex-1 flex-col">
@@ -247,8 +248,8 @@ export function TicketSite() {
                     aria-pressed={sel === v.id}
                     onClick={() => setSel(v.id)}
                     className={cx(
-                      "rounded-card block w-full text-left",
-                      sel === v.id && "ring-tk-accent ring-2",
+                      "rounded-card block w-full p-1 text-left",
+                      sel === v.id && "bg-tk-accent-tint",
                       FOCUS,
                     )}
                   >
@@ -274,7 +275,7 @@ export function TicketSite() {
 
         <Section
           title="In a narrow column"
-          lead="Below 36rem of room the ticket stands up: the stub moves under the tear line."
+          lead="Below 38rem of room the ticket stands up: the stub moves under the tear line."
         >
           <div className="max-w-80">{ticket(VISITS[0]!)}</div>
         </Section>

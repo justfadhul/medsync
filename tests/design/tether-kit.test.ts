@@ -1008,8 +1008,8 @@ describe("the visit ticket", () => {
       expect(none).not.toContain("—");
     }
   });
-  it("MR5, E1: the ticket has no colour of its own, no shadow and no barcode", () => {
+  it("MR5: the ticket takes no state colour and draws no barcode", () => {
     const src = readFileSync(join(DIR, "ticket.tsx"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(src).not.toMatch(/critical|caution|emergency|ok-t|shadow|gradient|<svg|<canvas/);
+    expect(src).not.toMatch(/critical|caution|emergency|ok-t|<svg|<canvas/);
   });
 });
