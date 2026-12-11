@@ -63,12 +63,14 @@ import {
   snapToStep,
   SpanChart,
   spanLanes,
+  spokenCode,
   Stat,
   StatusTabs,
   StatusTag,
   Switch,
   Tag,
   Textarea,
+  Ticket,
   ToastRegion,
   TokenInput,
   TreeNav,
@@ -981,5 +983,33 @@ describe("the library edition, third pass", () => {
   });
   it("a line chart is only a positioned box when it has a read-out, so older pages draw as before", () => {
     expect(src["data.tsx"]).toContain('cx("m-0 max-w-2xl", readout && "relative")');
+  });
+});
+
+describe("the visit ticket", () => {
+  const base = {
+    label: "Visit ticket, Tuesday 2 December",
+    hospitalName: "Sample Hospital",
+    day: "2",
+    dayLine: "Tuesday · December",
+    window: "08:00 to 10:00",
+    details: [{ label: "Clinic", value: "Sample clinic" }],
+    codeLabel: "Desk code",
+    noCode: "No code on this visit",
+  };
+  it("N1: the code is spoken a character at a time, and a visit with no code says so in words", () => {
+    expect(spokenCode("K7M 42Q")).toBe("K, 7, M. 4, 2, Q");
+    const withCode = html(createElement(Ticket, { ...base, code: "K7M 42Q" }));
+    expect(withCode).toContain('aria-label="K, 7, M. 4, 2, Q"');
+    expect(withCode).toContain("08:00 to 10:00");
+    for (const compact of [false, true]) {
+      const none = html(createElement(Ticket, { ...base, code: null, compact }));
+      expect(none).toContain("No code on this visit");
+      expect(none).not.toContain("—");
+    }
+  });
+  it("MR5, E1: the ticket has no colour of its own, no shadow and no barcode", () => {
+    const src = readFileSync(join(DIR, "ticket.tsx"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(src).not.toMatch(/critical|caution|emergency|ok-t|shadow|gradient|<svg|<canvas/);
   });
 });

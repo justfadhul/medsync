@@ -1,0 +1,300 @@
+/**
+ * The visit ticket in the staff kit, shown the way a reception desk meets it: the ticket a caller holds, what the
+ * desk can do with it, its other states, and the day's tickets as a list. Every person, hospital, fee and code
+ * here is invented for the preview; nothing is saved.
+ */
+import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
+
+import {
+  Button,
+  Card,
+  cx,
+  EASE,
+  FOCUS,
+  Notice,
+  Tag,
+  Ticket,
+  TicketLine,
+  ToastRegion,
+  useToasts,
+} from "@/components/tether-kit";
+
+type Theme = "auto" | "light" | "dark";
+type Stage = "booked" | "in" | "seen";
+
+interface Visit {
+  id: string;
+  patient: string;
+  weekday: string;
+  day: string;
+  dayLine: string;
+  window: string;
+  note: string;
+  clinic: string;
+  room: string | null;
+  block: string | null;
+  code: string | null;
+  /** The payment line, as the payment engine would word it. */
+  pay: string;
+  owes: boolean;
+}
+
+const HOSPITAL = { name: "Sample Hospital", initials: "SH" };
+const VISITS: Visit[] = [
+  {
+    id: "v1",
+    patient: "Patient One-1",
+    weekday: "Tue",
+    day: "2",
+    dayLine: "Tuesday · December",
+    window: "08:00 to 10:00",
+    note: "Seen in turn",
+    clinic: "Sample medical clinic",
+    room: "Room 4",
+    block: "Sample block A",
+    code: "K7M 42Q",
+    pay: "UGX 20,000 to pay at the desk",
+    owes: true,
+  },
+  {
+    id: "v2",
+    patient: "Patient Two-2",
+    weekday: "Tue",
+    day: "2",
+    dayLine: "Tuesday · December",
+    window: "10:40",
+    note: "Come 15 minutes early",
+    clinic: "Sample diabetes clinic",
+    room: "Room 2",
+    block: "Sample block A",
+    code: "R3T 9WX",
+    pay: "Paid, receipt 0042",
+    owes: false,
+  },
+  {
+    id: "v3",
+    patient: "Patient Three-3",
+    weekday: "Tue",
+    day: "2",
+    dayLine: "Tuesday · December",
+    window: "10:00 to 12:00",
+    note: "Seen in turn",
+    clinic: "Sample medical clinic",
+    room: null,
+    block: null,
+    code: null,
+    pay: "No fee for this visit",
+    owes: false,
+  },
+];
+
+const STAGE_WORD: Record<Stage, string> = { booked: "Booked", in: "Checked in", seen: "Seen" };
+const STAGE_STATE: Record<Stage, "todo" | "live" | "done"> = {
+  booked: "todo",
+  in: "live",
+  seen: "done",
+};
+
+function Section({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col">
+        <h2 className="text-title text-tk-ink m-0 font-semibold">{title}</h2>
+        <p className="text-ui text-tk-ink-2 m-0">{lead}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function TicketSite() {
+  const [theme, setTheme] = useState<Theme>("auto");
+  const [stage, setStage] = useState<Record<string, Stage>>({
+    v1: "booked",
+    v2: "in",
+    v3: "booked",
+  });
+  const [paid, setPaid] = useState<Record<string, boolean>>({});
+  const [sel, setSel] = useState("v1");
+  const toasts = useToasts();
+  useEffect(() => {
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  const ticket = (v: Visit, o: { compact?: boolean; desk?: boolean } = {}) => {
+    const st = stage[v.id]!;
+    const owes = v.owes && !paid[v.id];
+    return (
+      <Ticket
+        compact={o.compact}
+        label={`Visit ticket, ${v.patient}, ${v.dayLine.replace(" · ", " ")} ${v.day}`}
+        hospitalName={HOSPITAL.name}
+        hospitalInitials={HOSPITAL.initials}
+        kicker="Visit ticket · sample"
+        weekday={v.weekday}
+        day={v.day}
+        dayLine={v.dayLine}
+        window={v.window}
+        note={v.note}
+        status={<Tag state={STAGE_STATE[st]}>{STAGE_WORD[st]}</Tag>}
+        details={[
+          { label: "Clinic", value: v.clinic },
+          { label: "Room", value: v.room ?? "Not set yet" },
+          { label: "Block", value: v.block ?? "Not set yet" },
+        ]}
+        holder={{ label: "Patient", value: v.patient }}
+        code={v.code}
+        codeLabel="Desk code"
+        codeHint={
+          v.code
+            ? "The patient reads this code at the desk."
+            : "Find the visit by name and date of birth."
+        }
+        noCode="No code on this visit"
+        actions={
+          o.desk ? (
+            <>
+              <Button
+                tone="primary"
+                size="s"
+                disabledReason={
+                  st === "booked" ? undefined : `Already ${STAGE_WORD[st].toLowerCase()}`
+                }
+                onClick={() => {
+                  setStage((s) => ({ ...s, [v.id]: "in" }));
+                  toasts.push(`${v.patient} checked in`);
+                }}
+              >
+                Check in
+              </Button>
+              <Button size="s" onClick={() => toasts.push("Sample: nothing is printed")}>
+                Print
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        <TicketLine
+          action={
+            o.desk && owes ? (
+              <Button
+                size="s"
+                onClick={() => {
+                  setPaid((p) => ({ ...p, [v.id]: true }));
+                  toasts.push("Sample: marked paid at the desk");
+                }}
+              >
+                Take payment
+              </Button>
+            ) : undefined
+          }
+        >
+          {v.owes && paid[v.id] ? "Paid at the desk" : v.pay}
+        </TicketLine>
+      </Ticket>
+    );
+  };
+  const chosen = VISITS.find((v) => v.id === sel)!;
+
+  return (
+    <div className="bg-tk-bg font-tk text-tk-ink min-h-dvh antialiased">
+      <header className="border-tk-line bg-tk-surface sticky top-0 z-10 border-b">
+        <div className="mx-auto flex max-w-[64rem] flex-wrap items-center gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 className="text-head text-tk-ink m-0 font-semibold">Visit ticket</h1>
+            <span className="text-cap text-tk-ink-3">Tether Kit · staff screens · sample data</span>
+          </div>
+          <div
+            role="group"
+            aria-label="Theme"
+            className="bg-tk-sunk rounded-ctl flex gap-0.5 p-0.5"
+          >
+            {(["auto", "light", "dark"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={theme === t}
+                onClick={() => setTheme(t)}
+                className={cx(
+                  "rounded-mark text-ui h-7 px-2.5 capitalize",
+                  theme === t
+                    ? "bg-tk-surface text-tk-ink ring-tk-line font-medium ring-1"
+                    : "text-tk-ink-2 hover:text-tk-ink",
+                  EASE,
+                  FOCUS,
+                )}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto flex max-w-[64rem] flex-col gap-8 px-4 py-6">
+        <Section
+          title="At the desk"
+          lead="Today's tickets on the left; the chosen one in full, with what the desk can do."
+        >
+          <div className="grid gap-4 lg:grid-cols-[24rem_minmax(0,1fr)]">
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {VISITS.map((v) => (
+                <li key={v.id}>
+                  <button
+                    type="button"
+                    aria-pressed={sel === v.id}
+                    onClick={() => setSel(v.id)}
+                    className={cx(
+                      "rounded-card block w-full text-left",
+                      sel === v.id && "ring-tk-accent ring-2",
+                      FOCUS,
+                    )}
+                  >
+                    {ticket(v, { compact: true })}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex min-w-0 flex-col gap-2">{ticket(chosen, { desk: true })}</div>
+          </div>
+        </Section>
+
+        <Section
+          title="The three kinds"
+          lead="A clinic day with a fee to pay, a doctor's time already paid, and a visit with no code or room yet."
+        >
+          <div className="flex flex-col gap-4">
+            {VISITS.map((v) => (
+              <div key={v.id}>{ticket(v)}</div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          title="In a narrow column"
+          lead="Below 36rem of room the ticket stands up: the stub moves under the tear line."
+        >
+          <div className="max-w-80">{ticket(VISITS[0]!)}</div>
+        </Section>
+
+        <Card className="flex flex-col gap-1.5 p-3">
+          <Notice>
+            The ticket never shows a place in the line, a count ahead or a wait, and the payment
+            line is never coloured.
+          </Notice>
+          <Notice>
+            No barcode or QR: the patient reads the code aloud, and a mark nothing scans would
+            mislead.
+          </Notice>
+          <Notice>
+            Sample: the hospital, people, fees, codes and receipt numbers are invented for this
+            preview.
+          </Notice>
+        </Card>
+      </main>
+      <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />
+    </div>
+  );
+}

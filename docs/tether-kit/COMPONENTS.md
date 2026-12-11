@@ -85,24 +85,25 @@ built only from parts in classes 2 to 6; if it needs something new, that part is
 
 ## 4. Data display
 
-| Part                     | Purpose                                                     | Who   | Status |
-| ------------------------ | ----------------------------------------------------------- | ----- | ------ |
-| DataTable, TwoLine, Code | Dense sortable table; cards on a phone                      | All   | Built  |
-| Props                    | A record's fields as aligned rows                           | All   | Built  |
-| Stat, StatRow            | Operational figures                                         | A R   | Built  |
-| Sparkline, Meter, SegBar | Trend, share, parts of a whole                              | All   | Built  |
-| Tag, Label, Count        | Work state, kind, count                                     | All   | Built  |
-| Avatar                   | A person, by initials                                       | All   | Built  |
-| Table extras             | Row selection, bulk bar, pager, column chooser, saved views | A R   | Built  |
-| GroupedList              | Rows under headed groups with counts (by ward, by level)    | All   | Built  |
-| Timeline                 | Events in time order with who and when                      | D N A | Built  |
-| Board                    | Columns of cards by stage (the line, bed flow)              | R A N | Built  |
-| KeyValueGrid             | Many labelled values in columns (a results panel)           | D P   | Built  |
-| LineChart                | A measured series against time with reference bands         | D N   | Built  |
-| BarChart                 | Counts by day or category                                   | A     | Built  |
-| Heatmap                  | Load by hour and day                                        | A     | Built  |
-| DiffText                 | What changed between two versions of a note or order        | D P   | Built  |
-| AvatarStack, PersonChip  | Several people; a person with role                          | All   | Built  |
+| Part                     | Purpose                                                         | Who   | Status |
+| ------------------------ | --------------------------------------------------------------- | ----- | ------ |
+| DataTable, TwoLine, Code | Dense sortable table; cards on a phone                          | All   | Built  |
+| Props                    | A record's fields as aligned rows                               | All   | Built  |
+| Stat, StatRow            | Operational figures                                             | A R   | Built  |
+| Sparkline, Meter, SegBar | Trend, share, parts of a whole                                  | All   | Built  |
+| Tag, Label, Count        | Work state, kind, count                                         | All   | Built  |
+| Avatar                   | A person, by initials                                           | All   | Built  |
+| Table extras             | Row selection, bulk bar, pager, column chooser, saved views     | A R   | Built  |
+| GroupedList              | Rows under headed groups with counts (by ward, by level)        | All   | Built  |
+| Timeline                 | Events in time order with who and when                          | D N A | Built  |
+| Board                    | Columns of cards by stage (the line, bed flow)                  | R A N | Built  |
+| KeyValueGrid             | Many labelled values in columns (a results panel)               | D P   | Built  |
+| LineChart                | A measured series against time with reference bands             | D N   | Built  |
+| BarChart                 | Counts by day or category                                       | A     | Built  |
+| Heatmap                  | Load by hour and day                                            | A     | Built  |
+| DiffText                 | What changed between two versions of a note or order            | D P   | Built  |
+| Ticket, TicketLine       | The visit ticket as the desk sees it; a row per visit in a list | R N   | Built  |
+| AvatarStack, PersonChip  | Several people; a person with role                              | All   | Built  |
 
 ## 5. Feedback and overlays
 

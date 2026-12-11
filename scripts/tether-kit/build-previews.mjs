@@ -45,6 +45,7 @@ const PAGES = {
     scan: ["rx"],
   },
   rx: { file: "rx", root: "RxSite", html: "tether-rx.html", title: "Prescribing" },
+  ticket: { file: "ticket", root: "TicketSite", html: "tether-ticket.html", title: "Visit Ticket" },
   library: {
     file: "library",
     root: "LibrarySite",
