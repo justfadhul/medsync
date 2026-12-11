@@ -8,6 +8,7 @@ import type {
   AllergyState,
   FlagItem,
   Health,
+  Hue,
   Medicine,
   Problem,
   Result,
@@ -69,6 +70,7 @@ import {
   PageHeader,
   PatientBar,
   PatientRow,
+  PLACE,
   Popover,
   ProblemList,
   ResultPanel,
@@ -1045,6 +1047,23 @@ function Record({
 /* ─── The dashboard ─────────────────────────────────────────────────────────────────────────────────── */
 
 type Page = "today" | "schedule" | "patients" | "results" | "tasks" | "handover";
+/** The clinic violet; the work that comes to the doctor sky, as on the ward desk (rule C6). */
+const PAGE_HUE: Record<Page, Hue> = {
+  today: "violet",
+  schedule: "violet",
+  patients: "violet",
+  results: "sky",
+  tasks: "sky",
+  handover: "sky",
+};
+const PAGE_ICON: Record<Page, ReactNode> = {
+  today: <LayoutDashboardIcon {...ICON} className="size-5" />,
+  schedule: <IC.date {...ICON} className="size-5" />,
+  patients: <IC.patient {...ICON} className="size-5" />,
+  results: <IC.result {...ICON} className="size-5" />,
+  tasks: <ClipboardCheckIcon {...ICON} className="size-5" />,
+  handover: <CalendarClockIcon {...ICON} className="size-5" />,
+};
 const SCENES: { value: Scene; label: string }[] = [
   { value: "live", label: "Busy" },
   { value: "loading", label: "Loading" },
@@ -1577,7 +1596,7 @@ export function DoctorSite() {
             footer={{
               name: ME,
               role: "MO · Room 2",
-              avatar: <Avatar name={ME} size="s" />,
+              avatar: <Avatar name={ME} size="s" hue="violet" />,
               status: (
                 <Tag state={offline ? "doing" : "live"}>{offline ? "Offline" : "On shift"}</Tag>
               ),
@@ -1586,6 +1605,7 @@ export function DoctorSite() {
             onGo={(id) => setPage(id as Page)}
             groups={[
               {
+                hue: PAGE_HUE.today,
                 items: [
                   {
                     id: "today",
@@ -1607,6 +1627,7 @@ export function DoctorSite() {
               },
               {
                 title: "Work",
+                hue: PAGE_HUE.results,
                 items: [
                   {
                     id: "results",
@@ -1695,7 +1716,7 @@ export function DoctorSite() {
           </>
         }
       >
-        <div className="@container flex flex-col gap-3">
+        <div className={cx("@container flex flex-col gap-3", PLACE[PAGE_HUE[page]])}>
           {offline ? (
             <Banner
               tone="accent"
@@ -1717,6 +1738,7 @@ export function DoctorSite() {
             </Banner>
           ) : null}
           <PageHeader
+            icon={PAGE_ICON[page]}
             title={titles[page]}
             context={
               page === "today" ? (
