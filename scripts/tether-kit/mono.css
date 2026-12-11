@@ -161,3 +161,10 @@
   :is(.tk-place-violet, .tk-place-sky, .tk-place-plum, .tk-place-cyan, .tk-place-slate) {
   --place-tint: transparent;
 }
+
+/* Behind a dialog the page is blurred, not tinted. */
+:root[data-tk-look="mono"] dialog::backdrop {
+  background: transparent;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
