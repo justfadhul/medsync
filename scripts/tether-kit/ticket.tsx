@@ -47,7 +47,7 @@ const VISITS: Visit[] = [
     patient: "Patient One-1",
     weekday: "Tue",
     day: "2",
-    dayLine: "Tuesday · December",
+    dayLine: "Tuesday 2 December",
     window: "08:00 to 10:00",
     note: "Seen in turn",
     clinic: "Sample medical clinic",
@@ -62,7 +62,7 @@ const VISITS: Visit[] = [
     patient: "Patient Two-2",
     weekday: "Tue",
     day: "2",
-    dayLine: "Tuesday · December",
+    dayLine: "Tuesday 2 December",
     window: "10:40",
     note: "Come 15 minutes early",
     clinic: "Sample diabetes clinic",
@@ -77,7 +77,7 @@ const VISITS: Visit[] = [
     patient: "Patient Three-3",
     weekday: "Tue",
     day: "2",
-    dayLine: "Tuesday · December",
+    dayLine: "Tuesday 2 December",
     window: "10:00 to 12:00",
     note: "Seen in turn",
     clinic: "Sample medical clinic",
@@ -123,17 +123,24 @@ export function TicketSite() {
     else document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  const checkIn = (v: Visit) => {
+    setStage((s) => ({ ...s, [v.id]: "in" }));
+    toasts.push(`${v.patient} checked in · the desk keeps the stub`);
+  };
   const ticket = (v: Visit, o: { compact?: boolean; desk?: boolean } = {}) => {
     const st = stage[v.id]!;
     const owes = v.owes && !paid[v.id];
     return (
       <Ticket
         compact={o.compact}
-        label={`Visit ticket, ${v.patient}, ${v.dayLine.replace(" · ", " ")} ${v.day}`}
+        torn={o.desk ? st !== "booked" : false}
+        onTear={o.desk ? () => checkIn(v) : undefined}
+        label={`Visit ticket, ${v.patient}, ${v.dayLine}`}
         hospitalName={HOSPITAL.name}
         hospitalInitials={HOSPITAL.initials}
-        kicker="Sample"
-        stubLabel="Visit ticket"
+        kicker="Visit ticket · sample"
+        fromLabel={v.window.includes(" to ") ? "Arrive from" : "Your time"}
+        toLabel="Until"
         weekday={v.weekday}
         day={v.day}
         dayLine={v.dayLine}
@@ -163,16 +170,22 @@ export function TicketSite() {
                 disabledReason={
                   st === "booked" ? undefined : `Already ${STAGE_WORD[st].toLowerCase()}`
                 }
-                onClick={() => {
-                  setStage((s) => ({ ...s, [v.id]: "in" }));
-                  toasts.push(`${v.patient} checked in`);
-                }}
+                onClick={() => checkIn(v)}
               >
                 Check in
               </Button>
               <Button size="s" onClick={() => toasts.push("Sample: nothing is printed")}>
                 Print
               </Button>
+              {st === "booked" ? null : (
+                <Button
+                  size="s"
+                  tone="ghost"
+                  onClick={() => setStage((s) => ({ ...s, [v.id]: "booked" }))}
+                >
+                  Reset sample
+                </Button>
+              )}
             </>
           ) : undefined
         }
@@ -237,7 +250,7 @@ export function TicketSite() {
       <main className="mx-auto flex max-w-[64rem] flex-col gap-8 px-4 py-6">
         <Section
           title="At the desk"
-          lead="Today's tickets on the left; the chosen one in full, with what the desk can do."
+          lead="Today's tickets on the left; the chosen one in full. Check in, or pull the stub down to tear it off."
         >
           <div className="grid gap-4 lg:grid-cols-[24rem_minmax(0,1fr)]">
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -273,11 +286,8 @@ export function TicketSite() {
           </div>
         </Section>
 
-        <Section
-          title="In a narrow column"
-          lead="Below 38rem of room the ticket stands up: the stub moves under the tear line."
-        >
-          <div className="max-w-80">{ticket(VISITS[0]!)}</div>
+        <Section title="In a narrow column" lead="The pass keeps its shape and its text wraps.">
+          <div className="max-w-64">{ticket(VISITS[0]!)}</div>
         </Section>
 
         <Card className="flex flex-col gap-1.5 p-3">

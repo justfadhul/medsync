@@ -2,14 +2,15 @@
 
 /**
  * The visit ticket (ADR 0490: one ticket), made to look like a real one at the owner's request (11 Dec 2026):
- * paper with cut corners, a punched tear line and a stub. It is the kit's one part with a paper shadow and
+ * a white boarding pass with a notched tear line and a stub. It is the kit's one part with a paper shadow and
  * mask cut-outs; its inks are still the kit's tokens. Build it from `ticketView()` in packages/patient-core and
  * the screen's copy: the kit holds no words.
  *
  * What it must never do: show a position, a count ahead or a wait (MR4); colour the payment (MR5); draw a
  * barcode or QR that nothing scans. A visit with no code says so in words, so the desk asks.
  */
-import type { ReactNode } from "react";
+import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
 
 import { cx, ICON, LABEL, NUM } from "./core";
@@ -33,7 +34,7 @@ export interface TicketProps {
   kicker?: string;
   /** "2" */
   day: string;
-  /** "Tuesday · December" */
+  /** The day in full, under the first time: "Tuesday 2 December". */
   dayLine: string;
   /** "08:00 to 10:00" for a clinic day, "10:40" for a doctor's time. A " to " is drawn as an arrow. */
   window: string;
@@ -45,8 +46,10 @@ export interface TicketProps {
   details: readonly { label: string; value: string }[];
   /** Who the ticket is for: { label: "Patient", value: "…" }. */
   holder?: { label: string; value: string };
-  /** The word printed up the stub's edge, as "Admit one" is: "Visit ticket". */
-  stubLabel?: string;
+  /** Over the first time: "Arrive from", or "Your time" for a doctor's time. */
+  fromLabel: string;
+  /** Over the second time of a window: "Until". */
+  toLabel?: string;
   /** The desk code, grouped ("K7M 42Q"); null when the visit has none. */
   code: string | null;
   /** Over the code: "Desk code". */
@@ -57,8 +60,16 @@ export interface TicketProps {
   noCode: string;
   /** On the stub, above the code: the payment line (TicketLine). */
   children?: ReactNode;
-  /** Under the stub: what the desk can do with this ticket (Buttons). */
+  /** Under the ticket, off the paper: what the desk can do with it (Buttons). */
   actions?: ReactNode;
+  /**
+   * Check-in tears the stub off (rule M6). Given, the stub can be pulled away along the tear line with a
+   * finger or mouse; let go past the tear and it comes off and this is called, let go before and it goes back.
+   * The caller's own button must do the same job for the keyboard: set `torn` and the stub leaves by itself.
+   */
+  onTear?: () => void;
+  /** The stub has been torn off: the pass ends at its tear line. */
+  torn?: boolean;
   /** One row per visit for a list: the day, the clinic and window, the code. */
   compact?: boolean;
   /** "Tue": the compact ticket's weekday over the day. */
@@ -100,176 +111,245 @@ function Code({ p, size }: { p: TicketProps; size: "fig" | "title" }) {
 }
 
 /*
- * The paper. Every cut is a real hole made with a mask, so the page shows through in either theme: cut
- * corners, a half-circle notch at each end of the tear line and a row of punched holes along it. A mask clips a
- * box shadow, so the paper's shadow is a drop-shadow on its wrapper, which follows the cuts.
+ * The paper: a white pass with rounded corners and one tear line, a half-circle notch bitten out of each end of
+ * it. The notches are real holes made with a mask, so the page shows through in either theme. A mask clips a box
+ * shadow, so the paper's shadow is a drop-shadow on its wrapper, which follows the cuts.
  */
-const hole = (at: string, r: number) =>
+const notch = (at: string, r: number) =>
   `radial-gradient(circle at ${at}, transparent ${r}px, black ${r + 0.5}px)`;
-const corners = (r: number) => {
-  const image = [hole("0 0", r), hole("100% 0", r), hole("0 100%", r), hole("100% 100%", r)].join(
-    ", ",
-  );
+const tear = (r: number, upright = false) => {
+  const image = upright
+    ? [notch("50% 0", r), notch("50% 100%", r)].join(", ")
+    : [notch("0 50%", r), notch("100% 50%", r)].join(", ");
   return {
     WebkitMaskImage: image,
     WebkitMaskComposite: "source-in",
     maskImage: image,
-    maskComposite: "intersect",
-  };
-};
-/** The tear line: two notches at its ends and a punched hole every 12 px between them. */
-const tear = (across: boolean, notch: number) => {
-  const ends = across
-    ? [hole("0 50%", notch), hole("100% 50%", notch)]
-    : [hole("50% 0", notch), hole("50% 100%", notch)];
-  const image = [...ends, "radial-gradient(circle at 50% 50%, transparent 2px, black 2.5px)"].join(
-    ", ",
-  );
-  const size = across ? "100% 100%, 100% 100%, 12px 100%" : "100% 100%, 100% 100%, 100% 12px";
-  const repeat = across ? "no-repeat, no-repeat, repeat-x" : "no-repeat, no-repeat, repeat-y";
-  const position = across ? "0 0, 0 0, 6px 0" : "0 0, 0 0, 0 6px";
-  return {
-    WebkitMaskImage: image,
-    WebkitMaskSize: size,
-    WebkitMaskRepeat: repeat,
-    WebkitMaskPosition: position,
-    WebkitMaskComposite: "source-in",
-    maskImage: image,
-    maskSize: size,
-    maskRepeat: repeat,
-    maskPosition: position,
     maskComposite: "intersect",
   };
 };
 const PAPER =
-  "[filter:drop-shadow(0_1px_1px_color-mix(in_srgb,var(--tk-ink)_14%,transparent))_drop-shadow(0_8px_16px_color-mix(in_srgb,var(--tk-ink)_14%,transparent))]";
-/** The small print on the dark half. */
-const PRINT = "text-micro font-semibold tracking-widest uppercase";
+  "[filter:drop-shadow(0_1px_1px_color-mix(in_srgb,var(--tk-ink)_12%,transparent))_drop-shadow(0_8px_16px_color-mix(in_srgb,var(--tk-ink)_12%,transparent))]";
+const DOTS = "border-tk-ink-4 border-dotted";
+
+const still = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** How far the stub is pulled before it comes off, in px. */
+const TEAR_AT = 96;
 
 /**
- * The visit ticket, as paper: a dark half with the hospital, the day large, the window and its boxed fields, as on
- * a boarding pass; a tear line of punched holes between two notches; and the light stub, the part you keep, with
- * who it is for, the payment line and the code. It lies sideways when it has 38rem of room and stands up below
- * that: a container query, so it follows its column, not the screen. `compact` gives a small stub for a list.
+ * The stub, and the one movement the ticket has (rule M6): it tears off at check-in. Pulled, it swings from the
+ * left end of the tear line and follows the hand; past the tear it is loose. Let go loose and it drops away (400
+ * ms) and `onTear` is called; let go sooner and it goes back (250 ms). When `torn` is set from outside (the
+ * Check in button), it drops away the same. Under reduced motion nothing moves: the stub is simply gone.
+ */
+function Stub({
+  torn,
+  onTear,
+  children,
+}: {
+  torn: boolean;
+  onTear?: () => void;
+  children: ReactNode;
+}) {
+  const [pull, setPull] = useState<{ x: number; y: number } | null>(null);
+  const [gone, setGone] = useState(torn);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const leaving = torn && !gone;
+  // Untorn again (a demo reset, a check-in undone): the stub is back where it was.
+  const [was, setWas] = useState(torn);
+  if (was !== torn) {
+    setWas(torn);
+    if (!torn) {
+      setGone(false);
+      setPull(null);
+    }
+  }
+  useEffect(() => {
+    if (!torn) return;
+    const t = setTimeout(() => setGone(true), still() ? 0 : 400);
+    return () => clearTimeout(t);
+  }, [torn]);
+  if (gone) return null;
+
+  const far = pull ? Math.hypot(pull.x, pull.y) : 0;
+  const loose = far >= TEAR_AT;
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!onTear || torn || still() || (e.target as HTMLElement).closest("button, a, input")) return;
+    from.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!from.current) return;
+    setPull({ x: e.clientX - from.current.x, y: Math.max(0, e.clientY - from.current.y) });
+  };
+  const up = () => {
+    if (!from.current) return;
+    from.current = null;
+    if (loose) onTear?.();
+    else setPull(null);
+  };
+  // Held to the pass, the stub swings on the left end of the tear line; loose, it follows the hand.
+  const transform = leaving
+    ? `translate(${pull?.x ?? 0}px, ${(pull?.y ?? 0) + 140}px) rotate(18deg)`
+    : pull
+      ? loose
+        ? `translate(${pull.x}px, ${pull.y}px) rotate(10deg)`
+        : `translate(${pull.x * 0.15}px, ${pull.y * 0.15}px) rotate(${Math.min(10, pull.y / 9)}deg)`
+      : undefined;
+  return (
+    <div
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      style={{ transform, transformOrigin: "0 0", opacity: leaving ? 0 : 1 }}
+      className={cx(
+        "relative touch-none select-none",
+        onTear && !torn && (pull ? "cursor-grabbing" : "cursor-grab"),
+        leaving
+          ? "ease-tk transition-[transform,opacity] duration-400"
+          : !pull && "ease-tk transition-transform duration-250",
+        "motion-reduce:transition-none",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The visit ticket, drawn as a boarding pass (the owner's reference, 11 Dec 2026). From the top: the hospital; a
+ * dotted line from "from" to "to" with an arrow; the window's two times large, with the day under the first and
+ * the note as a pill between them; a tinted band of boxed facts (clinic, room, block); who it is for and the
+ * payment line; then the tear line between two notches, and the stub with the code where a pass carries its
+ * barcode. `compact` gives one small pass per visit for a list.
  */
 export function Ticket(p: TicketProps) {
   if (p.compact) return <TicketCompact {...p} />;
+  const [from, to] = p.window.split(" to ");
   return (
-    <div className={cx("@container/ticket w-full min-w-0", PAPER, p.className)}>
-      <article
-        aria-label={p.label}
-        style={corners(12)}
-        className="flex min-w-0 flex-col @[38rem]/ticket:flex-row"
-      >
-        <div className="bg-tk-act text-tk-on-act flex min-w-0 flex-1 flex-col gap-5 p-6">
-          <div className="flex items-start gap-3">
+    <div className={cx("w-full max-w-96 min-w-0", p.className)}>
+      <article aria-label={p.label} className={cx("text-tk-ink flex min-w-0 flex-col", PAPER)}>
+        <div className="bg-tk-surface rounded-panel flex min-w-0 flex-col gap-4 px-5 pt-5 pb-5">
+          <div className="flex items-center gap-2.5">
             {p.hospitalInitials ? (
               <span
                 aria-hidden
-                className="border-tk-on-act/40 text-cap rounded-ctl grid size-9 shrink-0 place-items-center border font-semibold"
+                className="border-tk-line-strong text-tk-ink-2 text-cap rounded-ctl grid size-8 shrink-0 place-items-center border font-semibold"
               >
                 {p.hospitalInitials}
               </span>
             ) : null}
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-body font-semibold">{p.hospitalName}</span>
-              {p.kicker ? <span className={cx(PRINT, "text-tk-on-act/70")}>{p.kicker}</span> : null}
-            </div>
+            <span className="text-body min-w-0 flex-1 font-semibold">{p.hospitalName}</span>
+            {p.kicker ? <span className={LABEL}>{p.kicker}</span> : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className={cx("text-fig scale-150 px-2 font-semibold", NUM)}>{p.day}</span>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className={cx(PRINT, "text-tk-on-act/70")}>{p.dayLine}</span>
-              <TicketWindow window={p.window} className="text-head font-semibold" />
-              {p.note ? <span className="text-ui text-tk-on-act/80">{p.note}</span> : null}
+          <div className="flex flex-col gap-1">
+            <div aria-hidden className={cx("flex items-center gap-1.5", LABEL)}>
+              <span>{p.fromLabel}</span>
+              <span className="border-tk-ink-3 size-2 shrink-0 rounded-full border" />
+              <span className={cx("h-0 flex-1 border-t", DOTS)} />
+              <ArrowRightIcon {...ICON} className="text-tk-ink size-4 shrink-0" />
+              <span className={cx("h-0 flex-1 border-t", DOTS)} />
+              {to ? (
+                <>
+                  <span className="bg-tk-ink-3 size-2 shrink-0 rounded-full" />
+                  <span>{p.toLabel}</span>
+                </>
+              ) : null}
+            </div>
+            <span className="sr-only">{p.window}</span>
+            <div aria-hidden className="flex items-start justify-between gap-3">
+              <span className={cx("text-fig font-semibold", NUM)}>{from}</span>
+              {to ? <span className={cx("text-fig font-semibold", NUM)}>{to}</span> : null}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-ui text-tk-ink-2">{p.dayLine}</span>
+              {p.note ? (
+                <span className="bg-tk-act text-tk-on-act text-cap rounded-full px-2.5 py-0.5 font-medium">
+                  {p.note}
+                </span>
+              ) : null}
             </div>
           </div>
 
           {p.details.length ? (
-            <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
+            <dl className="bg-tk-accent-tint rounded-card m-0 grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-4 gap-y-2 px-3 py-2.5">
               {p.details.map((d) => (
-                <div
-                  key={d.label}
-                  className="border-tk-on-act/30 rounded-ctl flex min-w-0 flex-col border px-3 py-2"
-                >
-                  <dt className={cx(PRINT, "text-tk-on-act/70")}>{d.label}</dt>
-                  <dd className="text-ui m-0 font-semibold">{d.value}</dd>
+                <div key={d.label} className="flex min-w-0 flex-col">
+                  <dt className="text-cap text-tk-ink-2">{d.label}</dt>
+                  <dd className="text-body m-0 font-semibold">{d.value}</dd>
                 </div>
               ))}
             </dl>
           ) : null}
-        </div>
 
-        {/* The tear line: across the ticket when it stands up, down it when it lies sideways. */}
-        <div
-          aria-hidden
-          style={tear(true, 11)}
-          className="bg-tk-surface h-6 w-full shrink-0 @[38rem]/ticket:hidden"
-        />
-        <div
-          aria-hidden
-          style={tear(false, 11)}
-          className="bg-tk-surface hidden w-6 shrink-0 @[38rem]/ticket:block"
-        />
-
-        <div className="bg-tk-surface text-tk-ink relative flex min-w-0 flex-col gap-3 px-6 pt-1 pb-6 @[38rem]/ticket:w-72 @[38rem]/ticket:shrink-0 @[38rem]/ticket:pt-6 @[38rem]/ticket:pr-10 @[38rem]/ticket:pl-2">
-          {p.stubLabel ? (
-            // Printed up the stub's edge when the ticket lies sideways; across its top when it stands up.
-            <span
-              className={cx(
-                PRINT,
-                "text-tk-ink-3 @[38rem]/ticket:absolute @[38rem]/ticket:top-1/2 @[38rem]/ticket:right-4 @[38rem]/ticket:translate-x-1/2 @[38rem]/ticket:-translate-y-1/2 @[38rem]/ticket:rotate-90",
-              )}
-            >
-              {p.stubLabel}
-            </span>
-          ) : null}
           <div className="flex flex-wrap items-start justify-between gap-2">
             {p.holder ? (
               <div className="flex min-w-0 flex-col">
                 <span className={LABEL}>{p.holder.label}</span>
-                <span className="text-title text-tk-ink font-semibold">{p.holder.value}</span>
+                <span className="text-body font-semibold">{p.holder.value}</span>
               </div>
             ) : null}
             {p.status}
           </div>
           {p.children}
-          <div className="mt-auto flex flex-col">
+        </div>
+
+        {/* The tear line: a notch at each end and the dotted line between them. It squares off the corners
+            of the two parts it joins, so a stub that comes away shows its own rounded corners. */}
+        <div
+          aria-hidden
+          style={tear(12)}
+          className="bg-tk-surface relative z-10 -my-3 flex h-12 items-center px-7"
+        >
+          <span className={cx("h-0 w-full border-t-2", DOTS)} />
+        </div>
+
+        <Stub torn={!!p.torn} onTear={p.onTear}>
+          <div className="bg-tk-surface rounded-panel flex min-w-0 flex-col items-center px-5 pt-5 pb-5 text-center">
             <span className={LABEL}>{p.codeLabel}</span>
             <Code p={p} size="fig" />
             {p.codeHint ? <span className="text-cap text-tk-ink-3">{p.codeHint}</span> : null}
           </div>
-          {p.actions ? <div className="flex flex-wrap gap-2">{p.actions}</div> : null}
-        </div>
+        </Stub>
       </article>
+      {p.actions ? (
+        <div className="mt-3 flex flex-wrap justify-center gap-2">{p.actions}</div>
+      ) : null}
     </div>
   );
 }
 
-/** The compact ticket: the day in its dark block, a tear line, the clinic and window, a tear line, the code. */
+/** The compact pass: the day, the clinic and window, then the tear line on its side and the code past it. */
 function TicketCompact(p: TicketProps) {
   const first = p.details[0];
   return (
     <div className={cx("min-w-0", PAPER, p.className)}>
-      <article aria-label={p.label} style={corners(8)} className="flex min-w-0 items-stretch">
-        <div className="bg-tk-act text-tk-on-act flex w-16 shrink-0 flex-col items-center justify-center px-1 py-3">
-          {p.weekday ? <span className={cx(PRINT, "text-tk-on-act/70")}>{p.weekday}</span> : null}
-          <span className={cx("text-fig font-semibold", NUM)}>{p.day}</span>
+      <article aria-label={p.label} className="text-tk-ink flex min-w-0 items-stretch">
+        <div className="bg-tk-surface rounded-panel flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 pl-3">
+          <div className="bg-tk-accent-tint rounded-card flex w-12 shrink-0 flex-col items-center py-1">
+            {p.weekday ? <span className="text-cap text-tk-ink-2">{p.weekday}</span> : null}
+            <span className={cx("text-head font-semibold", NUM)}>{p.day}</span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="text-ui font-semibold">{first ? first.value : p.hospitalName}</span>
+            <span className="text-cap text-tk-ink-2 flex flex-wrap items-center gap-x-1.5">
+              <TicketWindow window={p.window} />
+              {p.note ? <span>· {p.note}</span> : null}
+            </span>
+            {p.holder ? <span className="text-cap text-tk-ink-3">{p.holder.value}</span> : null}
+          </div>
         </div>
-        <div aria-hidden style={tear(false, 7)} className="bg-tk-surface w-4 shrink-0" />
-        <div className="bg-tk-surface flex min-w-0 flex-1 flex-col justify-center px-2 py-3">
-          <span className="text-ui text-tk-ink font-semibold">
-            {first ? first.value : p.hospitalName}
-          </span>
-          <span className="text-cap text-tk-ink-2 flex flex-wrap items-center gap-x-1.5">
-            <TicketWindow window={p.window} />
-            {p.note ? <span>· {p.note}</span> : null}
-          </span>
-          {p.holder ? <span className="text-cap text-tk-ink-3">{p.holder.value}</span> : null}
+        <div
+          aria-hidden
+          style={tear(7, true)}
+          className="bg-tk-surface relative z-10 -mx-3 flex w-10 shrink-0 justify-center py-3"
+        >
+          <span className={cx("w-0 border-l-2", DOTS)} />
         </div>
-        <div aria-hidden style={tear(false, 7)} className="bg-tk-surface w-4 shrink-0" />
-        <div className="bg-tk-surface flex shrink-0 flex-col items-end justify-center gap-1 py-3 pr-4 pl-1">
+        <div className="bg-tk-surface rounded-panel flex shrink-0 flex-col items-end justify-center gap-1 py-2.5 pr-3 pl-4">
           {p.status}
           <Code p={p} size="title" />
         </div>

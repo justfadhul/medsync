@@ -189,7 +189,7 @@ put **a lot of true information in a small space without it turning to noise**. 
 
 ## 12. Motion
 
-- **M1 · Colour changes only.** 150 ms on `cubic-bezier(0.16, 1, 0.3, 1)`. Nothing slides, scales or bounces, with the two exceptions in M4 and M5.
+- **M1 · Colour changes only.** 150 ms on `cubic-bezier(0.16, 1, 0.3, 1)`. Nothing slides, scales or bounces, with the exceptions in M4, M5 and M6.
 - **M2 · No decorative motion.** A spinner for a wait is the only thing that moves on its own.
 - **M3 · Reduced motion is respected** by every transition and the spinner.
 - **M4 · A summary may unfold in place.** A card that opens from its short form to its full form (`MorphCard`) grows
@@ -199,6 +199,7 @@ put **a lot of true information in a small space without it turning to noise**. 
 - **M5 · A finished item settles.** In a `CheckList`, a tick draws a line through the words (250 ms), and a moment
   later the item sinks below what is still to do while the rest close up (250 ms, same curve). The move shows where
   the item went, so nobody hunts for it. Unticking sends it back the same way.
+- **M6 · A ticket's stub tears off at check-in** (owner's request, 11 Dec 2026). The stub of a `Ticket` can be pulled along its tear line and comes away (400 ms) when the visit is checked in; let go early and it goes back (250 ms). The movement is the check-in, never decoration, a button always does the same job, and under reduced motion the stub is simply gone.
 
 ## 13. Accessibility
 
