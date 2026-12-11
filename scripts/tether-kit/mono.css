@@ -1,51 +1,77 @@
 /*
- * The record-app look for the desk previews (the "attio" look in desk-frame.tsx), after Attio's own shots: the
- * chrome is true neutral grey, and colour is kept for meaning. The primary action keeps the kit's brand; object
- * icons keep their place hue; labels, avatars, tags, charts and the patient's state keep their colours. Only the
- * info tint folds into grey. Switched on by data-tk-look="mono" on the root, so dialogs follow too.
+ * The record-app look for the desk previews (the "attio" look in desk-frame.tsx), in the owner's three primary
+ * colours: Milk (lifted towards white, #FEFEFB) for the ground, Ceil #8FACCB for selection and tints, Dark Midnight Blue #05316E for the
+ * primary action and emphasis. The chrome stays quiet; object icons keep their place hue; labels, avatars, tags,
+ * charts and the patient's state keep their colours. Ceil is never used as text on Milk (too little contrast).
+ * Switched on by data-tk-look="mono" on the root, so dialogs follow too.
  */
 :root[data-tk-look="mono"] {
-  --tk-bg: #ffffff;
-  --tk-surface: #ffffff;
-  --tk-sunk: #f7f7f8;
-  --tk-hover: #f2f2f3;
-  --tk-line: #ebebed;
-  --tk-line-strong: #dadadd;
-  --tk-ink: #19191b;
-  --tk-ink-2: #48484f;
-  --tk-ink-3: #6f6f78;
-  --tk-ink-4: #a3a3ab;
-  --tk-scrim: rgba(25, 25, 27, 0.32);
-  --tk-shadow: 0 1px 2px rgba(25, 25, 27, 0.06), 0 12px 32px -12px rgba(25, 25, 27, 0.24);
+  --tk-bg: #fefefb;
+  --tk-surface: #fefefb;
+  --tk-sunk: #f6f7f3;
+  --tk-hover: #f0f2ee;
+  --tk-line: #e6e9e5;
+  --tk-line-strong: #cfd6d6;
+  --tk-ink: #0c1a30;
+  --tk-ink-2: #34445c;
+  --tk-ink-3: #5f6e84;
+  --tk-ink-4: #98a4b5;
+  --tk-act: #05316e;
+  --tk-on-act: #fcfdf6;
+  --tk-brand: #05316e;
+  --tk-on-brand: #fcfdf6;
+  --tk-accent: #05316e;
+  --tk-accent-fill: #8faccb;
+  --tk-accent-tint: #e6edf4;
+  --tk-accent-line: #bccde0;
+  --tk-scrim: rgba(5, 49, 110, 0.28);
+  --tk-shadow: 0 1px 2px rgba(5, 49, 110, 0.06), 0 12px 32px -12px rgba(5, 49, 110, 0.22);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-tk-look="mono"]:not([data-theme="light"]) {
-    --tk-bg: #101011;
-    --tk-surface: #161618;
-    --tk-sunk: #131315;
-    --tk-hover: #1f1f22;
-    --tk-line: #27272b;
-    --tk-line-strong: #3a3a40;
-    --tk-ink: #ededef;
-    --tk-ink-2: #b3b3ba;
-    --tk-ink-3: #8d8d96;
-    --tk-ink-4: #5d5d66;
+    --tk-bg: #061427;
+    --tk-surface: #0a1c34;
+    --tk-sunk: #08172c;
+    --tk-hover: #112a4b;
+    --tk-line: #18304f;
+    --tk-line-strong: #29466b;
+    --tk-ink: #fcfdf6;
+    --tk-ink-2: #c9d6e5;
+    --tk-ink-3: #8faccb;
+    --tk-ink-4: #587293;
+    --tk-act: #8faccb;
+    --tk-on-act: #05316e;
+    --tk-brand: #8faccb;
+    --tk-on-brand: #05316e;
+    --tk-accent: #a9c1db;
+    --tk-accent-fill: #8faccb;
+    --tk-accent-tint: rgba(143, 172, 203, 0.16);
+    --tk-accent-line: rgba(143, 172, 203, 0.4);
   }
 }
 :root[data-tk-look="mono"][data-theme="dark"] {
-  --tk-bg: #101011;
-  --tk-surface: #161618;
-  --tk-sunk: #131315;
-  --tk-hover: #1f1f22;
-  --tk-line: #27272b;
-  --tk-line-strong: #3a3a40;
-  --tk-ink: #ededef;
-  --tk-ink-2: #b3b3ba;
-  --tk-ink-3: #8d8d96;
-  --tk-ink-4: #5d5d66;
+  --tk-bg: #061427;
+  --tk-surface: #0a1c34;
+  --tk-sunk: #08172c;
+  --tk-hover: #112a4b;
+  --tk-line: #18304f;
+  --tk-line-strong: #29466b;
+  --tk-ink: #fcfdf6;
+  --tk-ink-2: #c9d6e5;
+  --tk-ink-3: #8faccb;
+  --tk-ink-4: #587293;
+  --tk-act: #8faccb;
+  --tk-on-act: #05316e;
+  --tk-brand: #8faccb;
+  --tk-on-brand: #05316e;
+  --tk-accent: #a9c1db;
+  --tk-accent-fill: #8faccb;
+  --tk-accent-tint: rgba(143, 172, 203, 0.16);
+  --tk-accent-line: rgba(143, 172, 203, 0.4);
 }
+/* Notices take the Ceil tint. */
 :root[data-tk-look="mono"] {
-  --tk-info-tint: var(--tk-sunk);
+  --tk-info-tint: var(--tk-accent-tint);
   --tk-info-text: var(--tk-ink-2);
 }
 /* Icons carry their place hue on their own, with no tinted box behind them. */
