@@ -24,6 +24,7 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CircleIcon,
+  FlaskConicalIcon,
   LinkIcon,
   ListChecksIcon,
   PillIcon,
@@ -73,7 +74,16 @@ import {
   ORDER_PRIORITIES,
   ORDER_PRIORITY_WORD,
 } from "@/lib/emr/orders";
+import {
+  COURSE_WORD,
+  durationWords,
+  fluidRate,
+  FREQUENCY_WORD,
+  PURPOSE_WORD,
+  ROUTE_WORD,
+} from "@/lib/prescribing/plan-rx";
 import { ALLERGIES, MEDICINES, PATIENT, TEST_NAME } from "./clerk-data";
+import { OrderTestsDialog } from "./clerk-order";
 import { PrescribeDialog, RxEnvContext, initial as rxInitial } from "./rx";
 
 /** When this desk was opened: the time a weight or glucose taken at this visit is stamped with. */
@@ -95,10 +105,6 @@ const hhmm = () => {
   return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
 };
 
-const TEST_OPTIONS = Object.entries(TEST_NAME)
-  .map(([value, label]) => ({ value, label }))
-  .sort((a, b) => a.label.localeCompare(b.label));
-
 const MED_ANSWERS = [
   { id: "continued" as const, label: "Continue" },
   { id: "held" as const, label: "Hold" },
@@ -112,6 +118,38 @@ const TH =
   "text-cap text-tk-ink-3 border-tk-line bg-tk-sunk h-8 border-r border-b px-3 font-medium last:border-r-0";
 const TD =
   "border-tk-line border-r border-b px-3 py-2 align-middle font-normal last:border-r-0 [tr:last-child>&]:border-b-0";
+/** A prescription's properties, one to a column: dose, route, how often, for how long, start. */
+const RX_COLUMNS = ["Dose", "Route", "How often", "For how long", "Start"] as const;
+function rxCells(r: PlanBasketRx): string[] {
+  const start = r.start === "next_round" ? "Next drug round" : "Give now";
+  if (r.kind === "fluid" && r.fluid) {
+    const f = r.fluid;
+    const rate = fluidRate(f).mlPerHour;
+    return [
+      `${f.volumeMl} mL${f.warmed ? ", warmed" : ""}`,
+      `IV, ${f.delivery === "pump" ? "infusion pump" : `gravity drip, ${f.dropsPerMl ?? "?"}-drop set`}`,
+      `${PURPOSE_WORD[f.purpose]}${rate != null ? ` at ${Math.round(rate * 100) / 100} mL/h` : ""}`,
+      `Over ${durationWords(f.overMinutes)}`,
+      start,
+    ];
+  }
+  const how = [
+    r.method ? r.method.toLowerCase() : null,
+    r.infusionOver ? `over ${r.infusionOver}` : null,
+    r.diluent ? `in ${r.diluent}` : null,
+  ].filter(Boolean);
+  return [
+    `${r.doseNum ?? "Not set"} ${r.unit}${r.strength ? ` of ${r.strength}` : ""}`,
+    [ROUTE_WORD[r.route] ?? r.route, ...how].join(", "),
+    r.prn
+      ? r.frequency === "stat"
+        ? "As needed"
+        : `${FREQUENCY_WORD[r.frequency]}, as needed`
+      : FREQUENCY_WORD[r.frequency],
+    r.course ? COURSE_WORD[r.course] : "Not set",
+    start,
+  ];
+}
 const ROW =
   "border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t py-2 first:border-t-0";
 
@@ -269,7 +307,13 @@ interface RxTarget {
   editing?: string;
 }
 
-function ProblemPanel({ card, d, x, set }: Props & { card: ProblemCard }) {
+function ProblemPanel({
+  card,
+  d,
+  x,
+  set,
+  onOrder,
+}: Props & { card: ProblemCard; onOrder: (cardId: string) => void }) {
   const plan = x.plan;
   const mine = d.plan.problems?.[card.logicalId] ?? {};
   const setMine = (patch: Partial<typeof mine>) =>
@@ -357,15 +401,25 @@ function ProblemPanel({ card, d, x, set }: Props & { card: ProblemCard }) {
           )
         }
         tools={
-          free.length > 1 ? (
+          <>
+            {free.length > 1 ? (
+              <Button
+                size="s"
+                icon={<PlusIcon {...ICON} className="size-3.5" />}
+                onClick={() => add(free.map((t) => t.key))}
+              >
+                {`Add all ${free.length}`}
+              </Button>
+            ) : null}
             <Button
               size="s"
-              icon={<PlusIcon {...ICON} className="size-3.5" />}
-              onClick={() => add(free.map((t) => t.key))}
+              tone="primary"
+              icon={<FlaskConicalIcon {...ICON} className="size-3.5" />}
+              onClick={() => onOrder(card.logicalId)}
             >
-              {`Add all ${free.length}`}
+              Order tests
             </Button>
-          ) : null
+          </>
         }
       >
         {listed.length ? (
@@ -478,18 +532,6 @@ function ProblemPanel({ card, d, x, set }: Props & { card: ProblemCard }) {
               .join(", ")}.`}
           </p>
         ) : null}
-        <div className="pt-2 @xl:max-w-sm">
-          <Combobox
-            aria-label={`Add another test for ${card.display}`}
-            options={TEST_OPTIONS.filter((o) => !listed.some((t) => t.key === o.value))}
-            value={null}
-            onChange={(v) => {
-              if (v) add([v]);
-            }}
-            placeholder="Add another test from the menu"
-            empty="No test by that name on the menu"
-          />
-        </div>
       </Group>
 
       {needsReason ? (
@@ -529,7 +571,7 @@ function ProblemPanel({ card, d, x, set }: Props & { card: ProblemCard }) {
 
 /* ─── Lab tests: each problem with its tests, one after another ───── */
 
-function LabPanel(props: Props) {
+function LabPanel(props: Props & { onOrder: (cardId: string) => void }) {
   const cards = props.x.plan.cards;
   return (
     <div className="flex flex-col gap-3">
@@ -705,6 +747,7 @@ export function PlanStep(props: Props) {
   const [picked, setPicked] = useState<Part>("where");
   const [rxFor, setRxFor] = useState<RxTarget | null>(null);
   const [checking, setChecking] = useState(false);
+  const [orderFor, setOrderFor] = useState<string | null>(null);
   /* Sample switch: a hospital with a published ward board, or one without. */
   const [hasBoard, setHasBoard] = useState(true);
   const setPlan = (fn: (p: PlanDraft) => PlanDraft) => set((o) => ({ ...o, plan: fn(o.plan) }));
@@ -1163,9 +1206,11 @@ export function PlanStep(props: Props) {
                             <th scope="col" className={TH}>
                               Medicine
                             </th>
-                            <th scope="col" className={TH}>
-                              Prescription
-                            </th>
+                            {RX_COLUMNS.map((h) => (
+                              <th key={h} scope="col" className={TH}>
+                                {h}
+                              </th>
+                            ))}
                             <th scope="col" className={TH}>
                               For
                             </th>
@@ -1187,15 +1232,18 @@ export function PlanStep(props: Props) {
                               >
                                 {r.drugName}
                               </th>
-                              <td
-                                className={cx(
-                                  TD,
-                                  "min-w-56",
-                                  r.cancelled ? "text-tk-ink-3 line-through" : "text-tk-ink",
-                                )}
-                              >
-                                {r.display}
-                              </td>
+                              {rxCells(r).map((c, i) => (
+                                <td
+                                  key={RX_COLUMNS[i]}
+                                  className={cx(
+                                    TD,
+                                    NUM,
+                                    r.cancelled ? "text-tk-ink-3 line-through" : "text-tk-ink",
+                                  )}
+                                >
+                                  {c}
+                                </td>
+                              ))}
                               <td className={cx(TD, "text-tk-ink-2")}>
                                 {forWhom(r.conditionId ? [r.conditionId] : [])}
                               </td>
@@ -1269,7 +1317,7 @@ export function PlanStep(props: Props) {
                 </Notice>
               </div>
             ) : part === "labs" ? (
-              <LabPanel {...props} />
+              <LabPanel {...props} onOrder={setOrderFor} />
             ) : part === "more" ? (
               <div className="flex flex-col gap-3">
                 <h3 className="text-title text-tk-ink m-0 font-semibold">
@@ -1559,6 +1607,39 @@ export function PlanStep(props: Props) {
         </div>
       </Dialog>
 
+      {orderFor && plan.cards.length ? (
+        <OrderTestsDialog
+          cards={plan.cards}
+          from={orderFor}
+          d={d}
+          reasons={plan.reasons}
+          onClose={() => setOrderFor(null)}
+          onAdd={(problemId, lines) => {
+            set((o) => {
+              const tests = [...o.tests];
+              const testFor = { ...o.testFor };
+              const priority = { ...o.priority };
+              const freq = { ...o.freq };
+              for (const l of lines) {
+                const chosen = tests.includes(l.key);
+                if (!chosen) tests.push(l.key);
+                const before = !chosen
+                  ? []
+                  : o.testFor[l.key]?.length
+                    ? o.testFor[l.key]!
+                    : plan.cards
+                        .filter((c) => c.tests.some((z) => z.key === l.key))
+                        .map((c) => c.logicalId);
+                testFor[l.key] = [...new Set([...before, problemId])];
+                priority[l.key] = l.priority;
+                freq[l.key] = l.frequency;
+              }
+              return { ...o, tests, testFor, priority, freq };
+            });
+            setOrderFor(null);
+          }}
+        />
+      ) : null}
       {rxFor && rxFrom ? (
         <RxEnvContext.Provider value={rxEnv}>
           <PrescribeDialog
