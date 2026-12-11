@@ -49,6 +49,7 @@ import { CdPage, HandoverPage } from "./pharmacy-controls";
 import { HOSPITAL, NOW, placeName, ROLE_NAME, ROLE_WORD, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { PharmContext, usePharm } from "./pharmacy-desk";
 import { DispensePage, waitingRx } from "./pharmacy-dispense";
+import { MedicinesPage } from "./pharmacy-medicines";
 import {
   ImmunisationPage,
   InpatientsPage,
@@ -57,7 +58,7 @@ import {
 } from "./pharmacy-patients";
 import { RecordsPage, SetupPage, TeamPage } from "./pharmacy-records";
 import { seed } from "./pharmacy-seed";
-import { MedicinesPage, StorePage } from "./pharmacy-stock";
+import { StorePage } from "./pharmacy-stock";
 
 const PAGES: Record<Page, DeskPageDef> = {
   today: {

@@ -11,12 +11,10 @@ import {
   Checkbox,
   Code,
   DataTable,
-  EmptyState,
   Label,
   NumberInput,
   ProgressBar,
   Select,
-  StatusTabs,
   Tag,
 } from "@/components/tether-kit";
 import {
@@ -37,169 +35,11 @@ import { medName, MEDS, NOW, placeName } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { MedName, WitnessStep } from "./pharmacy-parts";
 
-/* ─── Medicines and supplies ────────────────────────────────────────────────────────────────────────── */
-
-type Filter = "all" | "out" | "expiring" | "recalled";
 const total = (bs: Batch[]) => bs.reduce((n, b) => n + b.units, 0);
 
-export function MedicinesPage() {
-  const { s } = usePharm();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [open, setOpen] = useState<string | null>(null);
-  const [recall, setRecall] = useState<string | null>(null);
-  const rows = MEDS.map((m) => {
-    const bs = s.batches.filter((b) => b.med === m.id);
-    const live = bs.filter((b) => !b.recalled);
-    return {
-      m,
-      bs,
-      units: total(live),
-      places: new Set(live.filter((b) => b.units > 0).map((b) => b.place)).size,
-      outAt: live.filter((b) => b.units === 0).map((b) => placeName(b.place)),
-      soon: live.some((b) => b.months <= 3 && b.units > 0),
-      recalled: bs.some((b) => b.recalled),
-      first: [...live].sort((a, b) => a.months - b.months)[0],
-    };
-  });
-  const is: Record<Filter, (r: (typeof rows)[number]) => boolean> = {
-    all: () => true,
-    out: (r) => r.units === 0 || r.outAt.length > 0,
-    expiring: (r) => r.soon,
-    recalled: (r) => r.recalled,
-  };
-  const shown = rows.filter(is[filter]);
-  return (
-    <>
-      <StatRow>
-        <Stat label="Medicines and supplies" value={rows.length} />
-        <Stat label="Out somewhere" value={rows.filter(is.out).length} />
-        <Stat label="Expiring within 3 months" value={rows.filter(is.expiring).length} />
-        <Stat label="Recalled" value={rows.filter(is.recalled).length} />
-      </StatRow>
-      <Panel
-        title="Every medicine in every place"
-        count={shown.length}
-        aside="Worked out from the ledger"
-        actions={
-          <StatusTabs
-            label="Show"
-            value={filter}
-            onChange={setFilter}
-            tabs={[
-              { value: "all", label: "All" },
-              { value: "out", label: "Out", count: rows.filter(is.out).length },
-              { value: "expiring", label: "Expiring", count: rows.filter(is.expiring).length },
-              { value: "recalled", label: "Recalled", count: rows.filter(is.recalled).length },
-            ]}
-          />
-        }
-      >
-        <DataTable
-          label="Medicines and supplies"
-          rows={shown}
-          rowKey={(r) => r.m.id}
-          empty={<EmptyState title="Nothing matches this filter" />}
-          columns={[
-            {
-              key: "med",
-              head: "Medicine",
-              primary: true,
-              cell: (r) => <MedName id={r.m.id} />,
-            },
-            { key: "ven", head: "Class", cell: (r) => <Label>{r.m.ven}</Label> },
-            {
-              key: "units",
-              head: "On hand",
-              align: "right",
-              sort: (a, b) => a.units - b.units,
-              cell: (r) => `${r.units.toLocaleString("en-GB")} units`,
-            },
-            { key: "places", head: "Places", align: "right", cell: (r) => r.places },
-            {
-              key: "exp",
-              head: "Earliest expiry",
-              cell: (r) => (r.first ? r.first.expires : "No batch"),
-            },
-            {
-              key: "state",
-              head: "State",
-              cell: (r) => (
-                <span className="flex flex-wrap gap-1">
-                  {r.recalled ? <Tag state="doing">Recalled</Tag> : null}
-                  {r.units === 0 ? (
-                    <Tag state="doing">Out</Tag>
-                  ) : r.outAt.length ? (
-                    <Tag>Out at {r.outAt.join(", ")}</Tag>
-                  ) : null}
-                  {r.soon ? <Tag>Expiring</Tag> : null}
-                  {!r.recalled && !r.outAt.length && !r.soon && r.units > 0 ? (
-                    <span className="text-cap text-tk-ink-3">OK</span>
-                  ) : null}
-                </span>
-              ),
-            },
-            {
-              key: "act",
-              head: "Action",
-              cell: (r) => (
-                <Button size="s" aria-label={`Open ${r.m.name}`} onClick={() => setOpen(r.m.id)}>
-                  Open
-                </Button>
-              ),
-            },
-          ]}
-        />
-      </Panel>
-      {open ? (
-        <FormDialog
-          open
-          wide
-          onClose={() => setOpen(null)}
-          title={medName(open)}
-          description="Each batch in each place, from the ledger. Nothing here is typed in: a balance changes only by a movement."
-          extra={
-            <Button
-              onClick={() => {
-                setRecall(open);
-                setOpen(null);
-              }}
-            >
-              Recall a batch
-            </Button>
-          }
-        >
-          <DataTable
-            label={`Batches of ${medName(open)}`}
-            rows={s.batches.filter((b) => b.med === open)}
-            rowKey={(b) => b.id}
-            empty={<EmptyState title="No batch has been received yet" />}
-            columns={[
-              { key: "place", head: "Place", primary: true, cell: (b) => placeName(b.place) },
-              { key: "batch", head: "Batch", cell: (b) => <Code>{b.batch}</Code> },
-              { key: "exp", head: "Expires", cell: (b) => b.expires },
-              { key: "units", head: "On hand", align: "right", cell: (b) => `${b.units} units` },
-              {
-                key: "state",
-                head: "State",
-                cell: (b) =>
-                  b.recalled ? (
-                    <Tag state="doing">Recalled: blocked</Tag>
-                  ) : b.units === 0 ? (
-                    <Tag>Out</Tag>
-                  ) : (
-                    <span className="text-cap text-tk-ink-3">Can be used</span>
-                  ),
-              },
-            ]}
-          />
-        </FormDialog>
-      ) : null}
-      {recall ? <RecallDialog key={recall} medId={recall} onClose={() => setRecall(null)} /> : null}
-    </>
-  );
-}
+/* ─── Recall (used by the Medicines record) ───── */
 
-function RecallDialog({ medId, onClose }: { medId: string; onClose: () => void }) {
+export function RecallDialog({ medId, onClose }: { medId: string; onClose: () => void }) {
   const { s, mut, say, me } = usePharm();
   const batches = [
     ...new Set(s.batches.filter((b) => b.med === medId && !b.recalled).map((b) => b.batch)),
