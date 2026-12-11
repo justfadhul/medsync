@@ -3,7 +3,7 @@
  * colours: Milk (lifted towards white, #FEFEFB) for the ground, Ceil #8FACCB for selection and tints, Dark Midnight Blue #05316E for the
  * primary action and emphasis. The chrome stays quiet; object icons keep their place hue; labels, avatars, tags,
  * charts and the patient's state keep their colours. Ceil is never used as text on Milk (too little contrast).
- * Switched on by data-tk-look="mono" on the root, so dialogs follow too.
+ * Dark mode is neutral black, with ceil as the action. Switched on by data-tk-look="mono" on the root, so dialogs follow too.
  */
 :root[data-tk-look="mono"] {
   --tk-bg: #fefefb;
@@ -29,16 +29,16 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-tk-look="mono"]:not([data-theme="light"]) {
-    --tk-bg: #061427;
-    --tk-surface: #0a1c34;
-    --tk-sunk: #08172c;
-    --tk-hover: #112a4b;
-    --tk-line: #18304f;
-    --tk-line-strong: #29466b;
-    --tk-ink: #fcfdf6;
-    --tk-ink-2: #c9d6e5;
-    --tk-ink-3: #8faccb;
-    --tk-ink-4: #587293;
+    --tk-bg: #0b0b0c;
+    --tk-surface: #111113;
+    --tk-sunk: #0e0e10;
+    --tk-hover: #1c1c1f;
+    --tk-line: #242428;
+    --tk-line-strong: #36363c;
+    --tk-ink: #fefefb;
+    --tk-ink-2: #c6c6cc;
+    --tk-ink-3: #93939b;
+    --tk-ink-4: #5e5e66;
     --tk-act: #8faccb;
     --tk-on-act: #05316e;
     --tk-brand: #8faccb;
@@ -50,16 +50,16 @@
   }
 }
 :root[data-tk-look="mono"][data-theme="dark"] {
-  --tk-bg: #061427;
-  --tk-surface: #0a1c34;
-  --tk-sunk: #08172c;
-  --tk-hover: #112a4b;
-  --tk-line: #18304f;
-  --tk-line-strong: #29466b;
-  --tk-ink: #fcfdf6;
-  --tk-ink-2: #c9d6e5;
-  --tk-ink-3: #8faccb;
-  --tk-ink-4: #587293;
+  --tk-bg: #0b0b0c;
+  --tk-surface: #111113;
+  --tk-sunk: #0e0e10;
+  --tk-hover: #1c1c1f;
+  --tk-line: #242428;
+  --tk-line-strong: #36363c;
+  --tk-ink: #fefefb;
+  --tk-ink-2: #c6c6cc;
+  --tk-ink-3: #93939b;
+  --tk-ink-4: #5e5e66;
   --tk-act: #8faccb;
   --tk-on-act: #05316e;
   --tk-brand: #8faccb;
