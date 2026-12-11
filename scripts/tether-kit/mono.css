@@ -48,3 +48,8 @@
   --tk-info-tint: var(--tk-sunk);
   --tk-info-text: var(--tk-ink-2);
 }
+/* Icons carry their place hue on their own, with no tinted box behind them. */
+:root[data-tk-look="mono"]
+  :is(.tk-place-violet, .tk-place-sky, .tk-place-plum, .tk-place-cyan, .tk-place-slate) {
+  --place-tint: transparent;
+}
