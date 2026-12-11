@@ -105,9 +105,13 @@ const MED_ANSWERS = [
   { id: "stopped" as const, label: "Stop" },
 ];
 
+/* A framed grid, as the kit's data table draws one: a sunk header row and ruled cells. */
+const FRAME = "border-tk-line rounded-card overflow-x-auto border";
 const TABLE = "text-ui w-full border-collapse text-left";
-const TH = "text-cap text-tk-ink-3 border-tk-line border-b px-2 py-1.5 font-medium first:pl-0";
-const TD = "border-tk-line border-b px-2 py-2 align-top font-normal first:pl-0";
+const TH =
+  "text-cap text-tk-ink-3 border-tk-line bg-tk-sunk h-8 border-r border-b px-3 font-medium last:border-r-0";
+const TD =
+  "border-tk-line border-r border-b px-3 py-2 align-middle font-normal last:border-r-0 [tr:last-child>&]:border-b-0";
 const ROW =
   "border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t py-2 first:border-t-0";
 
@@ -1256,7 +1260,7 @@ export function PlanStep(props: Props) {
                 <h3 className="text-title text-tk-ink m-0 font-semibold">Medicines</h3>
                 <h4 className="text-ui text-tk-ink m-0 font-semibold">On admission</h4>
                 {MEDICINES.length ? (
-                  <div className="overflow-x-auto">
+                  <div className={FRAME}>
                     <table className={TABLE}>
                       <caption className="sr-only">Medicines on admission</caption>
                       <thead>
@@ -1366,7 +1370,7 @@ export function PlanStep(props: Props) {
                   }
                 >
                   {rxAll.length ? (
-                    <div className="overflow-x-auto">
+                    <div className={FRAME}>
                       <table className={TABLE}>
                         <caption className="sr-only">Prescribed at this visit</caption>
                         <thead>
