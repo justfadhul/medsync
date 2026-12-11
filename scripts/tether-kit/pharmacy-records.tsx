@@ -3,7 +3,7 @@
  * Set-up. Money is sample money. The signed rules in Set-up are named, never shown: the real ones hold clinical
  * lists and limits that only the Clinical Safety Officer signs.
  */
-import type { Audit, PlaceId, Report, Rule, Sheet, Ven } from "./pharmacy-data";
+import type { Audit, PlaceId, Report, Rule, Sheet } from "./pharmacy-data";
 import { useState } from "react";
 
 import {
@@ -35,8 +35,9 @@ import {
   TextField,
   Views,
 } from "./desk-frame";
-import { medName, MEDS, NOW, placeName, PLACES } from "./pharmacy-data";
+import { medName, NOW, placeName, PLACES } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
+import { SetupMedicines } from "./pharmacy-medicines";
 import { MedName } from "./pharmacy-parts";
 
 const ugx = (n: number) => `UGX ${n.toLocaleString("en-GB")}`;
@@ -609,11 +610,9 @@ export function SetupPage() {
   const { s, mut, say, go, inCharge, me, view, setView } = usePharm();
   const v = view("setup", "live") as SetView;
   const [addPlace, setAddPlace] = useState(false);
-  const [addItem, setAddItem] = useState(false);
   const [rule, setRule] = useState<Rule | null>(null);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<string | null>(null);
-  const [ven, setVen] = useState<Ven | null>(null);
   const steps = [
     { id: "places", text: "Places named and switched on", done: true, to: "places" as SetView },
     { id: "items", text: "Medicines and supplies listed", done: true, to: "items" as SetView },
@@ -639,10 +638,8 @@ export function SetupPage() {
   ];
   const close = () => {
     setAddPlace(false);
-    setAddItem(false);
     setName("");
     setKind(null);
-    setVen(null);
   };
   return (
     <>
@@ -747,53 +744,7 @@ export function SetupPage() {
           />
         </Panel>
       ) : null}
-      {v === "items" ? (
-        <Panel
-          title="Medicines and supplies"
-          count={MEDS.length + s.extraMeds.length}
-          aside="The hospital's own list. Strengths and directions come from the signed formulary, not from here."
-          actions={
-            <Button
-              size="s"
-              disabledReason={inCharge ? undefined : IN_CHARGE_ONLY}
-              onClick={() => setAddItem(true)}
-            >
-              Add an item
-            </Button>
-          }
-        >
-          <DataTable
-            label="Medicines and supplies"
-            rows={[
-              ...MEDS.map((m) => ({
-                name: m.name,
-                form: m.form,
-                ven: m.ven,
-                controlled: !!m.controlled,
-                own: false,
-              })),
-              ...s.extraMeds.map((m) => ({ ...m, controlled: false, own: true })),
-            ]}
-            rowKey={(m) => m.name}
-            columns={[
-              {
-                key: "name",
-                head: "Item",
-                primary: true,
-                cell: (m) => (
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-tk-ink font-medium">{m.name}</span>
-                    {m.controlled ? <Label hue="slate">Controlled</Label> : null}
-                    {m.own ? <Tag state="todo">Waiting for a second check</Tag> : null}
-                  </span>
-                ),
-              },
-              { key: "form", head: "Form", cell: (m) => m.form },
-              { key: "ven", head: "Priority", cell: (m) => m.ven },
-            ]}
-          />
-        </Panel>
-      ) : null}
+      {v === "items" ? <SetupMedicines /> : null}
       {v === "rules" ? (
         <Panel
           title="Rules"
@@ -891,49 +842,6 @@ export function SetupPage() {
           value={kind}
           onChange={setKind}
           options={["Ward", "Dispensing point", "Clinic", "Store"].map((x) => ({
-            value: x,
-            label: x,
-          }))}
-        />
-      </FormDialog>
-      <FormDialog
-        open={addItem}
-        onClose={close}
-        title="Add an item"
-        description="A second person checks a new item before it can be dispensed."
-        submit="Add, for a second check"
-        missing={
-          name.trim().length < 3
-            ? "Name the item"
-            : !kind
-              ? "Choose its form"
-              : !ven
-                ? "Choose its priority"
-                : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
-            d.extraMeds.push({ name: name.trim(), form: kind!, ven: ven! });
-          });
-          say("Item added. It waits for a second check.");
-          close();
-        }}
-      >
-        <TextField label="Name" value={name} onChange={setName} placeholder="Ceftriaxone" />
-        <RadioGroup
-          label="Form"
-          value={kind}
-          onChange={setKind}
-          options={["tablet", "capsule", "syrup", "injection", "supply"].map((x) => ({
-            value: x,
-            label: x,
-          }))}
-        />
-        <RadioGroup<Ven>
-          label="Priority"
-          value={ven}
-          onChange={setVen}
-          options={(["Vital", "Essential", "Necessary"] as const).map((x) => ({
             value: x,
             label: x,
           }))}

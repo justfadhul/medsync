@@ -234,8 +234,8 @@ export const INFO: Record<string, MedInfo> = {
 export const FLAG_WORD: Record<Flag, string> = {
   cd: "CD",
   high: "High-risk",
-  cold: "2–8 °C",
-  freeze: "No freeze",
+  cold: "Cold chain",
+  freeze: "Freeze-sensitive",
   sterile: "Sterile",
 };
 export const SALE_WORD: Record<Sale, string> = {
@@ -287,8 +287,13 @@ export interface Derived {
 
 const DAYS_PER_MONTH = 30;
 
-export function derive(id: string, ven: Ven | null, batches: Batch[]): Derived {
-  const i = INFO[id]!;
+export function derive(
+  id: string,
+  ven: Ven | null,
+  batches: Batch[],
+  i: MedInfo = INFO[id]!,
+  local: string | null = null,
+): Derived {
   const live = batches.filter((b) => b.med === id && !b.recalled);
   const places = new Set<PlaceId>([
     ...(Object.keys(i.levels) as PlaceId[]),
@@ -339,6 +344,10 @@ export function derive(id: string, ven: Ven | null, batches: Batch[]): Derived {
   for (const [p, l] of Object.entries(i.levels))
     if (p !== "store" && storeLevel != null && (l ?? 0) > storeLevel)
       checks.push({ text: "A ward level is above the store level", severe: false });
+  if (i.free && i.price != null)
+    checks.push({ text: "Marked free but still has a cash price", severe: false });
+  if (local)
+    checks.push({ text: `Local line, not in the national catalogue: ${local}`, severe: false });
   if (i.lastMovedDays >= 90) checks.push({ text: "Not moved in 90 days", severe: false });
   if (i.reviewedDays > 90) checks.push({ text: "Review due", severe: false });
   return {
@@ -355,3 +364,180 @@ export function derive(id: string, ven: Ven | null, batches: Batch[]): Derived {
 }
 
 export const ugx = (n: number) => `UGX ${Math.round(n).toLocaleString("en-US")}`;
+
+/** A few real generics from the national list, for "Add from the catalogue". No strength: the formulary holds it. */
+export interface CatalogueEntry {
+  name: string;
+  form: string;
+  route: string | null;
+  unit: string;
+  cls: string;
+  group: string;
+  type: ItemType;
+  sale: Sale;
+  flags: Flag[];
+  nationalControlled?: boolean;
+}
+export const CATALOGUE: CatalogueEntry[] = [
+  {
+    name: "Amoxicillin",
+    form: "capsule",
+    route: "Oral",
+    unit: "capsule",
+    cls: "Anti-infectives",
+    group: "Penicillins",
+    type: "medicine",
+    sale: "prescription_only",
+    flags: [],
+  },
+  {
+    name: "Ceftriaxone",
+    form: "injection",
+    route: "Injection",
+    unit: "vial",
+    cls: "Anti-infectives",
+    group: "Cephalosporins",
+    type: "medicine",
+    sale: "prescription_only",
+    flags: ["sterile"],
+  },
+  {
+    name: "Metronidazole",
+    form: "tablet",
+    route: "Oral",
+    unit: "tablet",
+    cls: "Anti-infectives",
+    group: "Nitroimidazoles",
+    type: "medicine",
+    sale: "prescription_only",
+    flags: [],
+  },
+  {
+    name: "Oxytocin",
+    form: "injection",
+    route: "Injection",
+    unit: "ampoule",
+    cls: "Obstetric",
+    group: "Uterotonics",
+    type: "medicine",
+    sale: "prescription_only",
+    flags: ["cold", "high"],
+  },
+  {
+    name: "Insulin, soluble",
+    form: "injection",
+    route: "Injection",
+    unit: "vial",
+    cls: "Endocrine",
+    group: "Insulins",
+    type: "medicine",
+    sale: "prescription_only",
+    flags: ["cold", "freeze", "high"],
+  },
+  {
+    name: "Metformin",
+    form: "tablet",
+    route: "Oral",
+    unit: "tablet",
+    cls: "Endocrine",
+    group: "Biguanides",
+    type: "medicine",
+    sale: "prescription_only",
+    flags: [],
+  },
+  {
+    name: "Oral rehydration salts",
+    form: "sachet",
+    route: "Oral",
+    unit: "sachet",
+    cls: "Fluids",
+    group: "Oral rehydration",
+    type: "medicine",
+    sale: "over_the_counter",
+    flags: [],
+  },
+  {
+    name: "Zinc sulphate",
+    form: "dispersible tablet",
+    route: "Oral",
+    unit: "tablet",
+    cls: "Vitamins and minerals",
+    group: "Minerals",
+    type: "medicine",
+    sale: "pharmacy_only",
+    flags: [],
+  },
+  {
+    name: "Diazepam",
+    form: "injection",
+    route: "Injection",
+    unit: "ampoule",
+    cls: "Nervous system",
+    group: "Benzodiazepines",
+    type: "medicine",
+    sale: "controlled",
+    flags: ["cd", "sterile"],
+    nationalControlled: true,
+  },
+  {
+    name: "Ringer's lactate",
+    form: "infusion",
+    route: "IV infusion",
+    unit: "bag",
+    cls: "Fluids",
+    group: "IV infusion",
+    type: "medicine",
+    sale: "prescription_only",
+    flags: ["sterile"],
+  },
+  {
+    name: "Cannula, IV",
+    form: "device",
+    route: null,
+    unit: "piece",
+    cls: "Health supplies",
+    group: "IV access",
+    type: "health_supply",
+    sale: "supply",
+    flags: ["sterile"],
+  },
+  {
+    name: "Syringe, 5 mL",
+    form: "device",
+    route: null,
+    unit: "piece",
+    cls: "Health supplies",
+    group: "Syringes and needles",
+    type: "health_supply",
+    sale: "supply",
+    flags: ["sterile"],
+  },
+];
+
+/** A new line starts with nothing set: no level, no price, no pack, so its checks say what to fill in. */
+export function blankInfo(
+  e: Pick<CatalogueEntry, "route" | "unit" | "cls" | "group" | "type" | "sale" | "flags"> & {
+    nationalControlled?: boolean;
+  },
+): MedInfo {
+  return {
+    route: e.route,
+    unit: e.unit,
+    cls: e.cls,
+    group: e.group,
+    sale: e.sale,
+    type: e.type,
+    flags: e.flags,
+    packs: [],
+    loose: true,
+    price: null,
+    free: false,
+    cost: null,
+    usePerDay: 0,
+    lastMovedDays: 0,
+    reviewedDays: 0,
+    brands: [],
+    levels: {},
+    nationalControlled: !!e.nationalControlled,
+  };
+}

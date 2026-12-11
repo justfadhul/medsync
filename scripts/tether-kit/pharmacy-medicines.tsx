@@ -5,8 +5,9 @@
  * and a record per line (about, stock per place, batches first to expire, prices and brands, history).
  * Status is a word, never a colour alone; red, amber and green stay for the patient. No strength or dose is shown.
  */
-import type { PlaceId } from "./pharmacy-data";
-import type { Flag, PlaceStatus } from "./pharmacy-med-info";
+import type { PharmState, PlaceId, Ven } from "./pharmacy-data";
+import type { CatalogueEntry, Flag, MedInfo, PlaceStatus } from "./pharmacy-med-info";
+import type { LineEdit, RuleSet } from "./pharmacy-medicines-edit";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
@@ -31,10 +32,11 @@ import {
   SearchField,
   Tag,
 } from "@/components/tether-kit";
-import { Chip, Details, Views } from "./desk-frame";
-import { MEDS, NOW, placeName } from "./pharmacy-data";
-import { usePharm } from "./pharmacy-desk";
+import { Chip, Details, FormDialog, Views } from "./desk-frame";
+import { MEDS, NOW, placeName, PLACES } from "./pharmacy-data";
+import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import {
+  blankInfo,
   derive,
   FLAG_WORD,
   INFO,
@@ -43,9 +45,11 @@ import {
   TYPE_WORD,
   ugx,
 } from "./pharmacy-med-info";
+import { CatalogueDialog, EditDialog, RulesDialog, RULESETS } from "./pharmacy-medicines-edit";
 import { RecallDialog } from "./pharmacy-stock";
 
-type Row = ReturnType<typeof useRows>[number];
+export type Row = ReturnType<typeof useRows>[number];
+type Mode = "operate" | "edit";
 type ColKey =
   | "form"
   | "route"
@@ -122,7 +126,7 @@ const SORTS: Partial<Record<ColKey | "name", (a: Row, b: Row) => number>> = {
   name: (a, b) => a.m.name.localeCompare(b.m.name),
   form: (a, b) => a.m.form.localeCompare(b.m.form),
   cls: (a, b) => a.i.cls.localeCompare(b.i.cls),
-  ven: (a, b) => VEN_ORDER[a.m.ven] - VEN_ORDER[b.m.ven],
+  ven: (a, b) => (a.m.ven ? VEN_ORDER[a.m.ven] : 9) - (b.m.ven ? VEN_ORDER[b.m.ven] : 9),
   handling: (a, b) => b.i.flags.length - a.i.flags.length,
   stock: (a, b) => a.d.have - b.d.have,
   status: (a, b) => sev(a) - sev(b),
@@ -134,19 +138,66 @@ const SORTS: Partial<Record<ColKey | "name", (a: Row, b: Row) => number>> = {
 
 function useRows() {
   const { s } = usePharm();
-  return useMemo(
-    () =>
-      MEDS.map((m) => {
-        const i = INFO[m.id]!;
-        const d = derive(m.id, m.ven, s.batches);
-        return { m, i, d, recalled: s.batches.some((b) => b.med === m.id && b.recalled) };
-      }),
-    [s.batches],
-  );
+  return useMemo(() => {
+    const L = s.lines;
+    const base = [
+      ...MEDS.map((m) => ({
+        id: m.id,
+        name: m.name,
+        form: m.form,
+        ven: m.ven as Ven | null,
+        info: INFO[m.id]!,
+        local: null as string | null,
+        added: false,
+      })),
+      ...L.added.map((x) => ({
+        id: x.id,
+        name: x.name,
+        form: x.form,
+        ven: null as Ven | null,
+        info: x.info,
+        local: x.local,
+        added: true,
+      })),
+    ];
+    return base
+      .filter((x) => !L.stopped.includes(x.id))
+      .map((x) => {
+        const ven = x.id in L.ven ? L.ven[x.id]! : x.ven;
+        const i: MedInfo = { ...x.info, ...L.edits[x.id] };
+        const m = { id: x.id, name: x.name, form: x.form, ven };
+        return {
+          m,
+          i,
+          d: derive(x.id, ven, s.batches, i, x.local),
+          local: x.local,
+          added: x.added,
+          recalled: s.batches.some((b) => b.med === x.id && b.recalled),
+        };
+      });
+  }, [s.batches, s.lines]);
 }
 
+/** One audit line for a set-up change. */
+function log(d: PharmState, who: string, action: string, details: string) {
+  d.seq += 1;
+  d.audit.unshift({
+    id: `a${d.seq}`,
+    at: NOW.time,
+    today: true,
+    who,
+    cat: "Set-up",
+    action,
+    details,
+    witness: null,
+    tags: [],
+  });
+}
+
+const BULK = "border-tk-line rounded-ctl text-cap bg-tk-surface text-tk-ink h-6 border px-1.5";
+const plural = (unit: string) => (/(s|x|ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`);
 const units = (n: number, unit: string) =>
-  `${n.toLocaleString("en-US")} ${n === 1 ? unit : `${unit}s`}`;
+  `${n.toLocaleString("en-US")} ${n === 1 ? unit : plural(unit)}`;
 const expDate = (days: number) => {
   const d = new Date(Date.UTC(2026, 11, 11) + days * 86_400_000);
   return d.toLocaleDateString("en-GB", {
@@ -157,9 +208,47 @@ const expDate = (days: number) => {
   });
 };
 
-export function MedicinesPage() {
+export const MedicinesPage = () => <MedicinesGrid mode="operate" />;
+/** Set-up › Medicines and supplies: the same grid, with the list itself editable by the in-charge. */
+export const SetupMedicines = () => <MedicinesGrid mode="edit" />;
+
+function MedicinesGrid({ mode }: { mode: Mode }) {
   const rows = useRows();
-  const { say, mut, me } = usePharm();
+  const { say, mut, me, inCharge } = usePharm();
+  const edit = mode === "edit";
+  const locked = inCharge ? undefined : IN_CHARGE_ONLY;
+  const [picker, setPicker] = useState(false);
+  const [rules, setRules] = useState<RuleSet | null>(null);
+  const [flagOnly, setFlagOnly] = useState<Flag | null>(null);
+  const [bulkVen, setBulkVen] = useState("");
+  const [bulkPlace, setBulkPlace] = useState("");
+  const [bulkLevel, setBulkLevel] = useState("");
+  const addLines = (es: CatalogueEntry[], why: string | null) => {
+    mut((d) => {
+      for (const e of es) {
+        d.seq += 1;
+        d.lines.added.push({
+          id: `n${d.seq}`,
+          name: e.name,
+          form: e.form,
+          local: why,
+          by: me,
+          info: blankInfo(e),
+        });
+      }
+      log(
+        d,
+        me,
+        why ? "Local line added" : "Lines added from the catalogue",
+        `${es.map((e) => e.name).join(", ")}${why ? ` · ${why}` : ""}`,
+      );
+    });
+    say(
+      `${es.length} ${es.length === 1 ? "line" : "lines"} added. Set VEN, packs, levels and price: the checks say what is missing.`,
+    );
+    setView("all");
+    setQ(es.length === 1 ? es[0]!.name : "");
+  };
   const [type, setType] = useState<"all" | "medicine" | "health_supply">("all");
   const [q, setQ] = useState("");
   const [view, setView] = useState<ViewKey>("all");
@@ -177,6 +266,7 @@ export function MedicinesPage() {
   const term = q.trim().toLowerCase();
   const shown = typed
     .filter(test)
+    .filter((r) => !flagOnly || r.i.flags.includes(flagOnly))
     .filter(
       (r) => !term || r.m.name.toLowerCase().includes(term) || r.i.cls.toLowerCase().includes(term),
     )
@@ -222,6 +312,9 @@ export function MedicinesPage() {
     },
   ];
 
+  const names = (ids: string[]) =>
+    ids.map((id) => rows.find((r) => r.m.id === id)?.m.name ?? id).join(", ");
+
   /* Request top-ups: each low or out place asks for level minus what it has; the store's ask goes on the order. */
   const request = (ids: string[]) => {
     let n = 0;
@@ -245,7 +338,7 @@ export function MedicinesPage() {
           who: me,
           cat: "Stock movement",
           action: "Top-ups requested",
-          details: `${n} ${n === 1 ? "place" : "places"} · ${ids.map((id) => MEDS.find((m) => m.id === id)!.name).join(", ")}`,
+          details: `${n} ${n === 1 ? "place" : "places"} · ${names(ids)}`,
           witness: null,
           tags: [],
         });
@@ -255,10 +348,11 @@ export function MedicinesPage() {
     setPicked(new Set());
   };
 
-  if (open)
+  const openRow = open ? rows.find((r) => r.m.id === open) : undefined;
+  if (openRow)
     return (
       <MedRecord
-        row={rows.find((r) => r.m.id === open)!}
+        row={openRow}
         asked={asked}
         onAsk={(key, qty) => setAsked((a) => ({ ...a, [key]: qty }))}
         onUndo={(key) =>
@@ -269,6 +363,7 @@ export function MedicinesPage() {
           })
         }
         onBack={() => setOpen(null)}
+        mode={mode}
       />
     );
 
@@ -357,6 +452,13 @@ export function MedicinesPage() {
             count: rows.filter((r) => r.i.type === "health_supply").length,
           },
         ]}
+        end={
+          edit ? (
+            <Button tone="primary" size="s" disabledReason={locked} onClick={() => setPicker(true)}>
+              Add from the catalogue
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -436,9 +538,144 @@ export function MedicinesPage() {
         </span>
       </div>
 
+      {edit ? (
+        <div
+          role="group"
+          aria-label="Rules for medicines"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="text-cap text-tk-ink-3 mr-1 font-medium">Rules</span>
+          {RULESETS.map((g) => {
+            const n = g.flag ? rows.filter((r) => r.i.flags.includes(g.flag!)).length : rows.length;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`${g.scope}: ${g.rules.length} rules, ${n} lines`}
+                onClick={() => setRules(g)}
+                className={cx(
+                  "text-cap border-tk-line text-tk-ink-2 hover:bg-tk-hover rounded-ctl inline-flex items-center gap-1 border px-2 py-1",
+                  FOCUS,
+                )}
+              >
+                {g.scope} <span className={cx("text-tk-ink-4", NUM)}>· {n}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      {flagOnly ? (
+        <div className="text-ui text-tk-ink-2 flex flex-wrap items-center gap-2">
+          Showing lines where handling has <Label>{FLAG_WORD[flagOnly]}</Label>
+          <Button size="s" tone="ghost" onClick={() => setFlagOnly(null)}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
+
       {picked.size ? (
         <div className="border-tk-accent-line bg-tk-accent-tint rounded-panel flex flex-wrap items-center gap-2 border px-3 py-2">
           <span className="text-ui text-tk-ink font-medium">{picked.size} selected</span>
+          {edit ? (
+            <>
+              <span className="inline-flex items-center gap-1">
+                <select
+                  aria-label="VEN class for the selected lines"
+                  value={bulkVen}
+                  onChange={(e) => setBulkVen(e.target.value)}
+                  className={cx(BULK, FOCUS)}
+                >
+                  <option value="">Set VEN…</option>
+                  <option>Vital</option>
+                  <option>Essential</option>
+                  <option>Necessary</option>
+                </select>
+                <Button
+                  size="s"
+                  disabledReason={locked ?? (bulkVen ? undefined : "Choose a class first")}
+                  onClick={() => {
+                    mut((d) => {
+                      for (const id of picked) d.lines.ven[id] = bulkVen as Ven;
+                      log(d, me, `VEN set to ${bulkVen}`, names([...picked]));
+                    });
+                    say(
+                      `VEN set to ${bulkVen} on ${picked.size} ${picked.size === 1 ? "line" : "lines"}.`,
+                    );
+                    setBulkVen("");
+                  }}
+                >
+                  Apply
+                </Button>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <select
+                  aria-label="Place for the top-up level"
+                  value={bulkPlace}
+                  onChange={(e) => setBulkPlace(e.target.value)}
+                  className={cx(BULK, FOCUS)}
+                >
+                  <option value="">Top-up at…</option>
+                  {PLACES.filter((p) => p.live).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  inputMode="numeric"
+                  aria-label="Top-up level, in each line's own unit"
+                  placeholder="Level"
+                  value={bulkLevel}
+                  onChange={(e) => setBulkLevel(e.target.value.replace(/\D/g, ""))}
+                  className={cx(BULK, "w-20", NUM, FOCUS)}
+                />
+                <Button
+                  size="s"
+                  disabledReason={
+                    locked ??
+                    (bulkPlace && Number(bulkLevel) > 0 ? undefined : "Choose a place and a level")
+                  }
+                  onClick={() => {
+                    mut((d) => {
+                      for (const id of picked) {
+                        const r = rows.find((x) => x.m.id === id)!;
+                        d.lines.edits[id] = {
+                          ...d.lines.edits[id],
+                          levels: { ...r.i.levels, [bulkPlace]: Number(bulkLevel) },
+                        };
+                      }
+                      log(
+                        d,
+                        me,
+                        `Top-up level set to ${bulkLevel} at ${placeName(bulkPlace)}`,
+                        names([...picked]),
+                      );
+                    });
+                    say(`Top-up level set at ${placeName(bulkPlace)}.`);
+                    setBulkPlace("");
+                    setBulkLevel("");
+                  }}
+                >
+                  Apply
+                </Button>
+              </span>
+              <Button
+                size="s"
+                disabledReason={locked}
+                onClick={() => {
+                  mut((d) => {
+                    for (const id of picked)
+                      d.lines.edits[id] = { ...d.lines.edits[id], free: true };
+                    log(d, me, "Marked free for every payer", names([...picked]));
+                  });
+                  say(`${picked.size} ${picked.size === 1 ? "line" : "lines"} marked free.`);
+                }}
+              >
+                Mark free
+              </Button>
+            </>
+          ) : null}
           <Button size="s" tone="primary" onClick={() => request([...picked])}>
             Request top-ups
           </Button>
@@ -545,6 +782,29 @@ export function MedicinesPage() {
           </tbody>
         </table>
       </div>
+      {edit ? (
+        <>
+          <CatalogueDialog
+            open={picker}
+            stocked={rows.map((r) => r.m.name)}
+            onAdd={(es) => addLines(es, null)}
+            onLocal={(e, why) => addLines([e], why)}
+            onClose={() => setPicker(false)}
+          />
+          <RulesDialog
+            set={rules}
+            count={
+              rules?.flag ? rows.filter((r) => r.i.flags.includes(rules.flag!)).length : rows.length
+            }
+            onShow={() => {
+              setFlagOnly(rules?.flag ?? null);
+              setView("all");
+              setRules(null);
+            }}
+            onClose={() => setRules(null)}
+          />
+        </>
+      ) : null}
     </>
   );
 }
@@ -629,7 +889,7 @@ function Cell({ k, r }: { k: ColKey; r: Row }) {
     case "sale":
       return <>{SALE_WORD[r.i.sale]}</>;
     case "ven":
-      return <Chip>{r.m.ven}</Chip>;
+      return r.m.ven ? <Chip>{r.m.ven}</Chip> : <span className="text-tk-ink-4">Not set</span>;
     case "handling":
       return <Flags flags={r.i.flags} />;
     case "stock":
@@ -707,14 +967,36 @@ function MedRecord({
   onAsk,
   onUndo,
   onBack,
+  mode,
 }: {
   row: Row;
   asked: Record<string, number>;
   onAsk: (key: string, qty: number) => void;
   onUndo: (key: string) => void;
   onBack: () => void;
+  mode: Mode;
 }) {
-  const { s, say } = usePharm();
+  const { s, say, mut, me, inCharge } = usePharm();
+  const edit = mode === "edit";
+  const locked = inCharge ? undefined : IN_CHARGE_ONLY;
+  const [editing, setEditing] = useState(false);
+  const [stop, setStop] = useState(false);
+  const [brand, setBrand] = useState("");
+  const [maker, setMaker] = useState("");
+  const patch = (p: Partial<MedInfo>, action: string) =>
+    mut((d) => {
+      d.lines.edits[r.m.id] = { ...d.lines.edits[r.m.id], ...p };
+      log(d, me, action, r.m.name);
+    });
+  const save = (e: LineEdit) => {
+    mut((d) => {
+      d.lines.ven[r.m.id] = e.ven;
+      d.lines.edits[r.m.id] = { ...d.lines.edits[r.m.id], ...e.info, reviewedDays: 0 };
+      log(d, me, "Line changed", `${r.m.name} · class, VEN, handling, packs, levels or price`);
+    });
+    say(`${r.m.name} saved.`);
+    setEditing(false);
+  };
   const [tab, setTab] = useState<Tab>("overview");
   const [recall, setRecall] = useState(false);
   const batches = s.batches.filter((b) => b.med === r.m.id).sort((a, b) => a.months - b.months);
@@ -758,10 +1040,46 @@ function MedRecord({
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-1.5">
-          <Chip>{r.m.ven}</Chip>
+          {r.m.ven ? <Chip>{r.m.ven}</Chip> : <span className="text-tk-ink-4">Not set</span>}
           {r.i.flags.length ? <Flags flags={r.i.flags} /> : null}
           <StatusWord r={r} />
+          {r.local ? <Label>Local</Label> : null}
         </span>
+        {edit ? (
+          <span className="flex flex-wrap items-center gap-2">
+            <Button
+              size="s"
+              tone="primary"
+              disabledReason={locked}
+              onClick={() => setEditing(true)}
+            >
+              Edit this line
+            </Button>
+            <Button
+              size="s"
+              disabledReason={locked}
+              onClick={() => {
+                patch({ reviewedDays: 0 }, "Line reviewed");
+                say(`${r.m.name} marked reviewed.`);
+              }}
+            >
+              Mark reviewed
+            </Button>
+            <Button
+              size="s"
+              tone="ghost"
+              disabledReason={
+                locked ??
+                (r.d.have > 0
+                  ? "It still has stock: issue, return or write it off first"
+                  : undefined)
+              }
+              onClick={() => setStop(true)}
+            >
+              Stop stocking
+            </Button>
+          </span>
+        ) : null}
       </header>
 
       {r.i.flags.includes("cd") ? (
@@ -846,12 +1164,16 @@ function MedRecord({
                   label: "Packs",
                   value: `${r.i.packs.join(" · ")}${r.i.loose ? " · loose" : ""}`,
                 },
-                { icon: I(PillIcon), label: "VEN", value: <Chip>{r.m.ven}</Chip> },
+                {
+                  icon: I(PillIcon),
+                  label: "VEN",
+                  value: r.m.ven ? <Chip>{r.m.ven}</Chip> : "Not set",
+                },
                 { icon: I(PillIcon), label: "Handling", value: <Flags flags={r.i.flags} /> },
                 {
                   icon: I(PillIcon),
                   label: "Last reviewed",
-                  value: `${r.i.reviewedDays} days ago`,
+                  value: r.i.reviewedDays ? `${r.i.reviewedDays} days ago` : "Today",
                 },
                 {
                   icon: I(PillIcon),
@@ -882,8 +1204,9 @@ function MedRecord({
               <p className="text-ui text-tk-ink-3 m-0">Nothing to fix. This line is ready.</p>
             )}
             <p className="text-cap text-tk-ink-3 m-0">
-              Read only here. Set-up changes (VEN, levels, prices, handling) are made in Set-up,
-              Medicines.
+              {edit
+                ? "A different strength, form or route is its own line, with its own stock and price. Add it from the catalogue."
+                : "Read only here. Set-up changes (VEN, levels, prices, handling) are made in Set-up, Medicines."}
             </p>
           </section>
         </div>
@@ -1088,7 +1411,25 @@ function MedRecord({
                 {r.i.brands.map((b) => (
                   <li key={b.name} className="flex items-center justify-between gap-2 px-4 py-2.5">
                     <span className="text-ui text-tk-ink">{b.name}</span>
-                    <span className="text-cap text-tk-ink-3">{b.maker} · price as the generic</span>
+                    <span className="text-cap text-tk-ink-3 flex items-center gap-2">
+                      {b.maker} · price as the generic
+                      {edit ? (
+                        <Button
+                          size="s"
+                          tone="ghost"
+                          disabledReason={locked}
+                          aria-label={`Remove ${b.name}`}
+                          onClick={() =>
+                            patch(
+                              { brands: r.i.brands.filter((x) => x.name !== b.name) },
+                              `Brand removed: ${b.name}`,
+                            )
+                          }
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -1097,6 +1438,49 @@ function MedRecord({
                 No brand is mapped: it is stocked by its generic name.
               </p>
             )}
+            {edit ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="text-cap text-tk-ink-2 flex flex-col gap-1 font-medium">
+                  Brand name
+                  <input
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    className={cx(BULK, "text-ui h-7 w-40 font-normal", FOCUS)}
+                  />
+                </label>
+                <label className="text-cap text-tk-ink-2 flex flex-col gap-1 font-medium">
+                  Maker
+                  <input
+                    value={maker}
+                    onChange={(e) => setMaker(e.target.value)}
+                    className={cx(BULK, "text-ui h-7 w-40 font-normal", FOCUS)}
+                  />
+                </label>
+                <Button
+                  disabledReason={
+                    locked ??
+                    (brand.trim().length < 2 || maker.trim().length < 2
+                      ? "Name the brand and its maker"
+                      : r.i.brands.some((b) => b.name.toLowerCase() === brand.trim().toLowerCase())
+                        ? "That brand is already mapped"
+                        : undefined)
+                  }
+                  onClick={() => {
+                    patch(
+                      { brands: [...r.i.brands, { name: brand.trim(), maker: maker.trim() }] },
+                      `Brand added: ${brand.trim()}`,
+                    );
+                    setBrand("");
+                    setMaker("");
+                  }}
+                >
+                  Add brand
+                </Button>
+                <span className="text-cap text-tk-ink-3 basis-full">
+                  Check each brand is on the national register before you stock it.
+                </span>
+              </div>
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -1127,6 +1511,27 @@ function MedRecord({
       ) : null}
 
       {recall ? <RecallDialog medId={r.m.id} onClose={() => setRecall(false)} /> : null}
+      {editing ? <EditDialog row={r} onSave={save} onClose={() => setEditing(false)} /> : null}
+      <FormDialog
+        open={stop}
+        onClose={() => setStop(false)}
+        title={`Stop stocking ${r.m.name}?`}
+        description="It leaves the list and can no longer be ordered, received or dispensed. Its history stays in the audit trail, and it can be added again from the catalogue."
+        submit="Stop stocking"
+        onSubmit={() => {
+          mut((d) => {
+            d.lines.stopped.push(r.m.id);
+            log(d, me, "Stopped stocking", r.m.name);
+          });
+          say(`${r.m.name} is no longer stocked.`);
+          setStop(false);
+          onBack();
+        }}
+      >
+        <p className="text-ui text-tk-ink-2 m-0">
+          Nothing is on hand at any place, so nothing is stranded.
+        </p>
+      </FormDialog>
     </div>
   );
 }

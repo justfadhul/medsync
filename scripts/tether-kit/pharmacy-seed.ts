@@ -1043,7 +1043,7 @@ export function seed(role: Role = "pharmacist"): PharmState {
       },
     ],
     extraPlaces: [],
-    extraMeds: [],
+    lines: { added: [], ven: {}, edits: {}, stopped: [] },
     witnessAsks: [
       {
         id: "w1",

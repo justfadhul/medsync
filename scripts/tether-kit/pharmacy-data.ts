@@ -6,6 +6,8 @@
  * workspace (`lib/pharmacy/ia.ts`): six sections and Set-up.
  */
 
+import type { MedInfo } from "./pharmacy-med-info";
+
 export type Page =
   | "today"
   | "dispense"
@@ -475,7 +477,20 @@ export interface PharmState {
   rules: Rule[];
   roster: Roster[];
   extraPlaces: { name: string; kind: string }[];
-  extraMeds: { name: string; form: string; ven: Ven }[];
+  /** Set-up's changes to the medicines list: added lines, VEN and field edits, lines no longer stocked. */
+  lines: {
+    added: {
+      id: string;
+      name: string;
+      form: string;
+      local: string | null;
+      by: string;
+      info: MedInfo;
+    }[];
+    ven: Record<string, Ven | null>;
+    edits: Record<string, Partial<MedInfo>>;
+    stopped: string[];
+  };
   witnessAsks: WitnessAsk[];
   sim: number;
 }
