@@ -358,7 +358,7 @@ export function Ticket(p: TicketProps) {
             {p.hospitalInitials ? (
               <span
                 aria-hidden
-                className="border-tk-line-strong text-tk-ink-2 text-cap rounded-ctl grid size-8 shrink-0 place-items-center border font-semibold"
+                className="bg-tk-accent text-tk-surface text-cap rounded-ctl grid size-8 shrink-0 place-items-center font-semibold"
               >
                 {p.hospitalInitials}
               </span>
@@ -370,13 +370,13 @@ export function Ticket(p: TicketProps) {
           <div className="flex flex-col gap-1">
             <div aria-hidden className={cx("flex items-center gap-1.5", LABEL)}>
               <span>{p.fromLabel}</span>
-              <span className="border-tk-ink-3 size-2 shrink-0 rounded-full border" />
-              <span className={cx("h-0 flex-1 border-t", DOTS)} />
-              <ArrowRightIcon {...ICON} className="text-tk-ink size-4 shrink-0" />
-              <span className={cx("h-0 flex-1 border-t", DOTS)} />
+              <span className="border-tk-accent size-2 shrink-0 rounded-full border-2" />
+              <span className={"border-tk-accent-line h-0 flex-1 border-t-2 border-dotted"} />
+              <ArrowRightIcon {...ICON} className="text-tk-accent size-4 shrink-0" />
+              <span className={"border-tk-accent-line h-0 flex-1 border-t-2 border-dotted"} />
               {to ? (
                 <>
-                  <span className="bg-tk-ink-3 size-2 shrink-0 rounded-full" />
+                  <span className="bg-tk-accent size-2 shrink-0 rounded-full" />
                   <span>{p.toLabel}</span>
                 </>
               ) : null}
@@ -389,7 +389,7 @@ export function Ticket(p: TicketProps) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-ui text-tk-ink-2">{p.dayLine}</span>
               {p.note ? (
-                <span className="bg-tk-act text-tk-on-act text-cap rounded-full px-2.5 py-0.5 font-medium">
+                <span className="bg-tk-accent-tint text-tk-accent text-cap rounded-full px-2.5 py-0.5 font-semibold">
                   {p.note}
                 </span>
               ) : null}
@@ -405,7 +405,9 @@ export function Ticket(p: TicketProps) {
                 >
                   <dt className="text-ui text-tk-ink-3 flex min-w-0 items-center gap-2">
                     {d.icon ? (
-                      <span className="grid size-4 shrink-0 place-items-center">{d.icon}</span>
+                      <span className="text-tk-accent grid size-4 shrink-0 place-items-center">
+                        {d.icon}
+                      </span>
                     ) : null}
                     {d.label}
                   </dt>
@@ -421,23 +423,25 @@ export function Ticket(p: TicketProps) {
             </dl>
           ) : null}
 
-          <div className="flex items-start justify-between gap-2">
-            {p.holder ? (
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                {p.holder.photo !== undefined ? (
-                  <Avatar name={p.holder.value} size="l" photo={p.holder.photo ?? undefined} />
-                ) : null}
-                <div className="flex min-w-0 flex-col">
+          {p.holder ? (
+            <div className="flex min-w-0 items-center gap-2.5">
+              {p.holder.photo !== undefined ? (
+                <Avatar name={p.holder.value} size="l" photo={p.holder.photo ?? undefined} />
+              ) : null}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex items-center justify-between gap-2">
                   <span className={LABEL}>{p.holder.label}</span>
-                  <span className="text-body font-semibold">{p.holder.value}</span>
-                  {p.holder.sub ? (
-                    <span className={cx("text-cap text-tk-ink-2", NUM)}>{p.holder.sub}</span>
-                  ) : null}
+                  {p.status}
                 </div>
+                <span className="text-body font-semibold">{p.holder.value}</span>
+                {p.holder.sub ? (
+                  <span className={cx("text-cap text-tk-ink-2", NUM)}>{p.holder.sub}</span>
+                ) : null}
               </div>
-            ) : null}
-            {p.status ? <span className="shrink-0">{p.status}</span> : null}
-          </div>
+            </div>
+          ) : p.status ? (
+            <div className="flex justify-end">{p.status}</div>
+          ) : null}
           {p.children}
         </div>
 
