@@ -25,7 +25,6 @@ import {
   CalendarDaysIcon,
   CheckIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   ClipboardListIcon,
   Columns3Icon,
   FileTextIcon,
@@ -69,7 +68,6 @@ import {
   IconButton,
   Input,
   Kbd,
-  KeyValueGrid,
   Label,
   MedicineList,
   NoteBlocks,
@@ -96,8 +94,6 @@ import {
   Unfold,
   useToasts,
   ViewToggle,
-  WorkList,
-  WorkRow,
 } from "@/components/tether-kit";
 import {
   addComplaint,
@@ -145,7 +141,6 @@ import { relWord } from "@/lib/clerking/impression/relations";
 import { stageNote } from "@/lib/clerking/impression/stages";
 import { SUGGESTION_CHIPS } from "@/lib/clerking/impression/suggest";
 import { OCCUPATIONS, operationGroups, OPERATIONS } from "@/lib/clerking/pick-lists";
-import { OBS_WORD } from "@/lib/clerking/plan/observations";
 import { SECTIONS, systemStatuses } from "@/lib/clerking/status";
 import { hashString, markReviewed } from "@/lib/clerking/summary/review";
 import { DxBoard } from "./clerk-board";
@@ -156,7 +151,6 @@ import {
   CAGE_NOTE,
   CAT,
   derive,
-  DX,
   DX_GROUPS,
   DX_NAME,
   DX_OPTIONS,
@@ -167,7 +161,8 @@ import {
   sampleDraft,
   TEST_NAME,
 } from "./clerk-data";
-import { ClerkSchedule, ClerkTodo, RecordAccessDialog, TestOrderDialog } from "./clerk-more";
+import { ClerkSchedule, ClerkTodo, RecordAccessDialog } from "./clerk-more";
+import { PlanStep } from "./clerk-plan";
 import { SystemsPanel } from "./clerk-systems";
 import { VitalsPanel } from "./clerk-vitals";
 import { news2Tone } from "./show-data";
@@ -1247,7 +1242,12 @@ function todoList(d: Draft, x: Derived) {
       note: "09 Impression",
       filled: !!x.imp.board.leading,
     },
-    { id: "obs", title: "Set how often observations are done", note: "10 Plan", filled: !!d.obs },
+    {
+      id: "obs",
+      title: "Set how often observations are done",
+      note: "10 Plan",
+      filled: !!d.plan.observations,
+    },
   ];
 }
 
@@ -3958,199 +3958,6 @@ function DxDetails({
         </div>
       </div>
     </Dialog>
-  );
-}
-
-function PlanStep({ d, x, set }: StepProps) {
-  const problems = [x.imp.board.leading, ...x.imp.board.differential]
-    .filter((r) => !!r)
-    .map((r) => r.dx.logicalId);
-  const tests = [
-    ...new Set(problems.flatMap((id) => DX.profile(id)?.tests_to_decide ?? [])),
-  ].filter((t) => TEST_NAME[t]);
-  const req = x.required;
-  const [ordering, setOrdering] = useState<{ test: string | null } | null>(null);
-  const [shown, setShown] = useState<string | null>(null);
-  const decides = (t: string) =>
-    problems.filter((p) => DX.profile(p)?.tests_to_decide.includes(t)).map((p) => DX_NAME[p]!);
-  const rows = [...new Set([...tests, ...Object.keys(d.orders)])];
-  return (
-    <>
-      <Block
-        title="Observations"
-        aside={
-          req ? (
-            <Tag>
-              NEWS2 {x.news?.total}: at least {OBS_WORD[req.frequency].toLowerCase()}
-            </Tag>
-          ) : (
-            <Tag>No vital signs yet</Tag>
-          )
-        }
-      >
-        <Chips
-          label="How often"
-          options={(Object.keys(OBS_WORD) as (keyof typeof OBS_WORD)[]).map((k) => ({
-            id: k,
-            label: OBS_WORD[k],
-          }))}
-          selected={(id) => d.obs === id}
-          onPick={(id) => set((o) => ({ ...o, obs: o.obs === id ? null : id }))}
-        />
-        {req ? <p className="text-cap text-tk-ink-3 m-0 pt-2">{req.ref.text}</p> : null}
-      </Block>
-      <Block
-        title="Tests to decide"
-        aside={<Tag>{Object.keys(d.orders).length} ordered</Tag>}
-        tools={
-          <Button
-            size="s"
-            icon={<PlusIcon {...ICON} className="size-3.5" />}
-            onClick={() => setOrdering({ test: null })}
-          >
-            Order a test
-          </Button>
-        }
-      >
-        {rows.length ? (
-          <WorkList label="Tests to decide" columns={4}>
-            {rows.map((t) => {
-              const o = d.orders[t];
-              const isOpen = shown === t;
-              const stages = [
-                { key: "chosen", label: "Chosen", done: true },
-                { key: "requested", label: "Requested", done: !!o },
-                { key: "taken", label: "Sample taken", done: false },
-                { key: "result", label: "Result back", done: false },
-              ];
-              const done = stages.filter((z) => z.done).length;
-              return (
-                <WorkRow
-                  key={t}
-                  open={isOpen}
-                  detail={
-                    <div className="flex flex-col gap-2">
-                      <ol className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
-                        {stages.map((z) => (
-                          <li key={z.key} className="text-cap flex items-center gap-1.5">
-                            <span
-                              aria-hidden
-                              className={cx(
-                                "size-2 rounded-full",
-                                z.done ? "bg-tk-brand" : "border-tk-line-strong border",
-                              )}
-                            />
-                            <span className={z.done ? "text-tk-ink" : "text-tk-ink-3"}>
-                              {z.label}
-                              {z.done ? "" : " · not yet"}
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                      {o ? (
-                        <KeyValueGrid
-                          items={[
-                            { label: "Clinical question", value: o.why },
-                            { label: "Urgency", value: o.urgent ? "Urgent" : "Routine" },
-                            { label: "Ordered", value: `${o.at} · sample, not sent` },
-                          ]}
-                        />
-                      ) : (
-                        <span className="text-cap text-tk-ink-3">
-                          Not ordered yet. The lab is not linked in this preview.
-                        </span>
-                      )}
-                    </div>
-                  }
-                >
-                  <span className="flex min-w-48 flex-1 items-center gap-1">
-                    <IconButton
-                      label={`${isOpen ? "Hide" : "Show"} progress for ${TEST_NAME[t]}`}
-                      size="s"
-                      aria-expanded={isOpen}
-                      onClick={() => setShown(isOpen ? null : t)}
-                    >
-                      <ChevronRightIcon
-                        {...ICON}
-                        className={cx(
-                          "ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
-                          isOpen && "rotate-90",
-                        )}
-                      />
-                    </IconButton>
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-ui text-tk-ink font-semibold">{TEST_NAME[t]}</span>
-                      <span className="text-cap text-tk-ink-3">
-                        {decides(t).length
-                          ? `Decides ${decides(t).join(", ")}`
-                          : "Ordered from the full list"}
-                      </span>
-                    </span>
-                  </span>
-                  <ProgressBar
-                    done={done}
-                    total={stages.length}
-                    label={`${TEST_NAME[t]}: ${done} of ${stages.length}`}
-                  />
-                  <Tag state={o ? "doing" : "todo"}>{o ? "Requested" : "Not ordered"}</Tag>
-                  <span className="ml-auto flex justify-end @5xl:justify-self-end">
-                    <Button
-                      size="s"
-                      tone={o ? "ghost" : "primary"}
-                      disabledReason={o ? "Already ordered" : undefined}
-                      onClick={() => setOrdering({ test: t })}
-                    >
-                      Order
-                    </Button>
-                  </span>
-                </WorkRow>
-              );
-            })}
-          </WorkList>
-        ) : (
-          <EmptyState
-            title="No test to decide yet"
-            body="Choose a leading diagnosis: its signed profile lists the tests that decide it. Or order one from the full list."
-          />
-        )}
-        {ordering ? (
-          <TestOrderDialog
-            key={ordering.test ?? "new"}
-            open
-            initial={ordering.test}
-            decides={decides}
-            onClose={() => setOrdering(null)}
-            onOrder={(t, o) => {
-              set((z) => ({
-                ...z,
-                orders: { ...z.orders, [t]: o },
-                tests: z.tests.includes(t) ? z.tests : [...z.tests, t],
-              }));
-              setShown(t);
-            }}
-          />
-        ) : null}
-      </Block>
-      <Block title="Plan in your words">
-        <Field
-          label="Management, review and who to tell"
-          hint="Medicines are prescribed on the chart, never here."
-        >
-          {(f) => (
-            <Textarea
-              {...f}
-              rows={4}
-              value={d.planText}
-              onChange={(e) => set((o) => ({ ...o, planText: e.target.value }))}
-            />
-          )}
-        </Field>
-      </Block>
-      <Notice>
-        Suggested care waits for the Clinical Safety Officer: the care list is unsigned, so none is
-        shown.
-      </Notice>
-    </>
   );
 }
 

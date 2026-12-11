@@ -12,12 +12,16 @@ import type {
   VitalsDraft as ExamVitalsDraft,
 } from "@/lib/clerking/exam/payload";
 import type { Association } from "@/lib/clerking/impression/associations";
-import type { ImpressionDraft, RecordedDx } from "@/lib/clerking/impression/board";
+import type { Board, ImpressionDraft, RecordedDx } from "@/lib/clerking/impression/board";
 import type { Finding, FindingRef } from "@/lib/clerking/impression/facts";
 import type { Edge, Known } from "@/lib/clerking/impression/relations";
 import type { DueLabel } from "@/lib/clerking/impression/relations-catalogue";
 import type { Linked } from "@/lib/clerking/linkage";
+import type { PlanDraft } from "@/lib/clerking/plan/draft";
+import type { ObsRequirement } from "@/lib/clerking/plan/observations";
+import type { AdmissionAnswer, PlanRecord } from "@/lib/clerking/plan/record";
 import type { SummaryDraft } from "@/lib/clerking/summary/review";
+import type { OrderPriority } from "@/lib/emr/orders";
 import type { AdultVitals } from "@/lib/triage/types";
 
 import CAGE from "@/data/clerking/cage.v1.json";
@@ -58,7 +62,11 @@ import { stagesOf } from "@/lib/clerking/impression/stages";
 import { suggestions } from "@/lib/clerking/impression/suggest";
 import { linkedAnswers } from "@/lib/clerking/linkage";
 import { CLERKING_CATALOGUE, CLERKING_SIGNOFF } from "@/lib/clerking/load";
-import { OBS_WORD, requiredObservation } from "@/lib/clerking/plan/observations";
+import { checklist, planFingerprint, planStatus } from "@/lib/clerking/plan/checklist";
+import { composePlanLines } from "@/lib/clerking/plan/compose";
+import { basketOf } from "@/lib/clerking/plan/draft";
+import { requiredObservation } from "@/lib/clerking/plan/observations";
+import { problemCards, testWords } from "@/lib/clerking/plan/problems";
 import { sectionStatuses } from "@/lib/clerking/status";
 import { composeSummary } from "@/lib/clerking/summary/compose";
 import {
@@ -68,6 +76,7 @@ import {
   snapshotOf,
   summaryText,
 } from "@/lib/clerking/summary/review";
+import { chartsToOpen } from "@/lib/emr/charts/rules";
 import { scoreNews2 } from "@/lib/triage/scoring/news2";
 import {
   patientThree3,
@@ -148,11 +157,18 @@ export interface Draft {
   /** Links between diagnoses (the record's condition relations): the child is due to, or goes
    *  with, the parent. A parent may be a known condition (`known:<id>`). */
   rel: DxLink[];
+  /** Tests in the plan, by `test.*` id: chosen on the board or on a problem's card. */
   tests: string[];
-  /** Tests ordered from the plan: a sample, sent nowhere. */
-  orders: Record<string, { why: string; urgent: boolean; at: string }>;
-  planText: string;
-  obs: string | null;
+  /** A test added to a problem by hand ("Add another test"): the problems it is for. */
+  testFor: Record<string, string[]>;
+  /** The priority chosen in the basket; routine until changed. */
+  priority: Record<string, OrderPriority>;
+  /** Tests placed from the basket: a sample, sent nowhere. */
+  orders: Record<string, { priority: OrderPriority; at: string }>;
+  /** What the patient already takes, decided at admission (by medicine name). */
+  meds: Record<string, Exclude<AdmissionAnswer, "pending" | "changed">>;
+  /** Step 10's draft as the real desk keeps it (`content.plan`), without the basket. */
+  plan: PlanDraft;
   signed: string | null;
 }
 
@@ -196,9 +212,11 @@ export function sampleDraft(): Draft {
     imp: { ...EMPTY_IMPRESSION, catalogueVersion: DX.version },
     rel: [],
     tests: [],
+    testFor: {},
+    priority: {},
     orders: {},
-    planText: "",
-    obs: null,
+    meds: {},
+    plan: {},
     signed: null,
   };
 }
@@ -276,12 +294,97 @@ function examText(
   return lines.join("\n");
 }
 
-function planText(d: Draft): string {
-  const lines: string[] = [];
-  if (d.tests.length) lines.push(`Tests: ${d.tests.map((t) => TEST_NAME[t] ?? t).join(", ")}.`);
-  if (d.obs) lines.push(`Observations: ${OBS_WORD[d.obs as keyof typeof OBS_WORD] ?? d.obs}.`);
-  if (d.planText.trim()) lines.push(d.planText.trim());
-  return lines.join("\n");
+/**
+ * Step 10 as the real desk derives it (components/clerking/plan/model.ts): the problem cards from
+ * the board, the basket and the record read back, the checklist, the status and the note lines.
+ * The prototype keeps tests by id; here they become basket lines and placed orders.
+ */
+export function planOf(
+  d: Draft,
+  board: Board,
+  required: ObsRequirement | null,
+  news2: number | null,
+) {
+  const cards = problemCards(board, {
+    names: TEST_NAME,
+    uuids: Object.fromEntries(Object.keys(TEST_NAME).map((k) => [k, k])),
+  });
+  const reasons = (t: string) =>
+    cards
+      .filter((c) => c.tests.some((x) => x.key === t) || d.testFor[t]?.includes(c.logicalId))
+      .map((c) => c.versionId);
+  const name = (t: string) => TEST_NAME[t] ?? testWords(t);
+  const draft: PlanDraft = {
+    ...d.plan,
+    basket: {
+      orders: d.tests
+        .filter((t) => !d.orders[t])
+        .map((t) => {
+          const priority = d.priority[t] ?? "routine";
+          return {
+            clientKey: `basket:${t}`,
+            testId: t,
+            testKey: t,
+            display: name(t),
+            priority,
+            frequency: priority === "routine" ? ("once" as const) : null,
+            reasonConditionIds: reasons(t),
+          };
+        }),
+      prescriptions: [],
+    },
+  };
+  const record: PlanRecord = {
+    orders: Object.entries(d.orders).map(([t, o]) => ({
+      id: t,
+      display: name(t),
+      testKey: t,
+      testId: t,
+      priority: o.priority,
+      frequency: o.priority === "routine" ? "once" : null,
+      reasonConditionIds: reasons(t),
+      at: o.at,
+      statusText: "Sample: sent nowhere",
+      open: true,
+    })),
+    prescriptions: [],
+    medicines: MEDICINES.map((m) => ({
+      id: m.name,
+      display: m.name,
+      answer: d.meds[m.name] ?? "pending",
+    })),
+    charts: [],
+  };
+  const items = checklist({ plan: draft, cards, record, obsRequired: required });
+  const willOpen = chartsToOpen({
+    observationFrequency: draft.observations?.frequency ?? null,
+    problems: cards.map((c) => ({ profileId: c.profileId, label: c.display })),
+    items: basketOf(draft).orders.map((o) => ({
+      type: "order" as const,
+      id: o.clientKey,
+      testKey: o.testKey,
+      frequency: o.frequency,
+      label: o.display,
+    })),
+    news2AtClerking: null,
+  });
+  return {
+    draft,
+    cards,
+    record,
+    reasons,
+    checklist: items,
+    status: planStatus(draft, items, record),
+    fingerprint: planFingerprint(draft, record),
+    lines: composePlanLines({
+      plan: draft,
+      cards,
+      record,
+      obsRequired: required,
+      news2Total: news2,
+    }),
+    willOpen,
+  };
 }
 
 /** The visit's diagnoses as condition rows (the real desk reads them from the record). */
@@ -547,9 +650,17 @@ export function derive(d: Draft) {
   const examTone = vitalsDone && examined ? "done" : anyNow || examined ? "partial" : "open";
   const imp = impressionOf(d, x);
   const si = summaryOf(d, x, imp);
+  const required = news
+    ? requiredObservation({
+        total: news.total,
+        singleThree: news.hasSingleParameterThree,
+        provisional: news.provisional,
+      })
+    : null;
+  const plan = planOf(d, imp.board, required, news?.total ?? null);
   const missing = [
     ...(imp.board.leading ? [] : ["req.impression"]),
-    ...(d.planText.trim() || d.tests.length || d.obs ? [] : ["req.plan"]),
+    ...(plan.status.kind === "done" ? [] : ["req.plan"]),
     ...(imp.blocks.length ? ["si.mnm_reason"] : []),
   ];
   const status = sectionStatuses({
@@ -567,7 +678,7 @@ export function derive(d: Draft) {
     exam: examText(d, news, examBlocks),
     summary: summaryText(si.view, d.sum),
     impression: imp.text,
-    plan: planText(d),
+    plan: plan.lines.join("\n"),
   };
   const blocks = compose({
     cat: CAT,
@@ -584,15 +695,8 @@ export function derive(d: Draft) {
 
   const suggested = imp.suggestions;
 
-  const required = news
-    ? requiredObservation({
-        total: news.total,
-        singleThree: news.hasSingleParameterThree,
-        provisional: news.provisional,
-      })
-    : null;
-
   return {
+    plan,
     linked,
     news,
     newsFrom,
