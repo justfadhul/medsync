@@ -12,12 +12,14 @@
 import type { PharmState } from "./pharmacy-data";
 import type { NotWhy, Reading, WardId, WardptsState } from "./pharmacy-wardpts-seed";
 import type { ReactNode } from "react";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ArrowLeftIcon,
   BedIcon,
   CalendarIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   Clock3Icon,
   EyeIcon,
   EyeOffIcon,
@@ -40,6 +42,7 @@ import {
   FOCUS,
   HEALTH_FILL,
   ICON,
+  IconButton,
   Label,
   NUM,
   NumberInput,
@@ -66,7 +69,7 @@ import {
 import { Csv } from "./pharmacy-cd";
 import { med, medName, NOW, placeName } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
-import { Flag, FLAG_TEXT } from "./pharmacy-flags";
+import { Flag, FLAG_BAR, FLAG_TEXT } from "./pharmacy-flags";
 import { Blurred, MedName, WitnessStep } from "./pharmacy-parts";
 import {
   GOING,
@@ -795,6 +798,85 @@ export function InpatientsPage() {
   );
 }
 
+/**
+ * The pharmacy's to-do as a row of small cards, most urgent first, after the main store's "About to run out". The
+ * row scrolls with arrows when the cards do not fit; it never moves on its own, so an allergy card cannot slide
+ * out of view while someone reads the next.
+ */
+function TodoCards({
+  items,
+}: {
+  items: {
+    key: string;
+    title: string;
+    who: string;
+    note: string;
+    tag: ReactNode;
+    act: ReactNode;
+  }[];
+}) {
+  const track = useRef<HTMLUListElement>(null);
+  const [fits, setFits] = useState(true);
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => setFits(el.scrollWidth <= el.clientWidth + 2);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items.length]);
+  const step = (dir: 1 | -1) => {
+    const el = track.current;
+    if (!el) return;
+    const card = el.querySelector("li");
+    const by = card ? card.getBoundingClientRect().width + 8 : el.clientWidth;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: dir * by, behavior: still ? "auto" : "smooth" });
+  };
+  return (
+    <div className="flex flex-col gap-2 px-3 pt-3 pb-2">
+      <ul
+        ref={track}
+        aria-label="For the pharmacy"
+        className="m-0 flex snap-x snap-mandatory [scrollbar-width:thin] list-none gap-2 overflow-x-auto p-0 pb-1"
+      >
+        {items.map((t) => (
+          <li
+            key={t.key}
+            className="border-tk-line rounded-ctl flex w-64 shrink-0 snap-start flex-col gap-1.5 border px-2.5 py-2"
+          >
+            <span className="flex">{t.tag}</span>
+            <b className="text-ui text-tk-ink line-clamp-2 font-semibold" title={t.title}>
+              {t.title}
+            </b>
+            <span className="text-cap text-tk-ink-2 truncate">{t.who}</span>
+            <span className="text-cap text-tk-ink-3 line-clamp-2" title={t.note}>
+              {t.note}
+            </span>
+            <span className="mt-auto flex flex-wrap items-center justify-end gap-1.5 pt-1">
+              {t.act}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {fits ? null : (
+        <div className="flex items-center justify-end gap-1">
+          <span className={cx("text-cap text-tk-ink-3 mr-auto", NUM)}>
+            {plural(items.length, "card")} · scroll for more
+          </span>
+          <IconButton size="s" label="Earlier cards" onClick={() => step(-1)}>
+            <ChevronLeftIcon className="size-3.5" aria-hidden />
+          </IconButton>
+          <IconButton size="s" label="Later cards" onClick={() => step(1)}>
+            <ChevronRightIcon className="size-3.5" aria-hidden />
+          </IconButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ─── Overview: figures, the pharmacy's to-do, the patients by ward ─────────────────────────────────── */
 
 function WardsOverview({
@@ -821,12 +903,13 @@ function WardsOverview({
     key: string;
     rank: number;
     title: string;
+    who: string;
     note: string;
     tag: ReactNode;
     act: ReactNode;
   }[] = [];
   for (const { l, st } of lines) {
-    const where = `${st.p.bed}, ${placeName(st.p.ward)} · ${st.p.name}`;
+    const who = `${st.p.bed}, ${placeName(st.p.ward)} · ${st.p.name}`;
     const open = (
       <Button size="s" tone="ghost" onClick={() => onOpen(st.p.id)}>
         Open chart
@@ -836,8 +919,9 @@ function WardsOverview({
       todo.push({
         key: `${l.id}a`,
         rank: 4,
-        title: `${medName(l.med)} is on the chart, and an allergy to it is recorded`,
-        note: `${where} · recorded: ${st.p.allergy!.what}. Ask the prescriber.`,
+        title: `${medName(l.med)} is on the chart, with an allergy to it recorded`,
+        who,
+        note: `Recorded: ${st.p.allergy!.what}. Ask the prescriber.`,
         tag: <StatusTag tone="critical">Allergy recorded</StatusTag>,
         act: open,
       });
@@ -846,7 +930,8 @@ function WardsOverview({
         key: `${l.id}o`,
         rank: 3,
         title: `${medName(l.med)} is out in the main store`,
-        note: `${where} · ${plural(st.noStock, "dose")} not given for lack of stock. Ask the prescriber about another medicine.`,
+        who,
+        note: `${plural(st.noStock, "dose")} not given for lack of stock. Ask the prescriber about another medicine.`,
         tag: <Flag tone="critical">Out</Flag>,
         act: open,
       });
@@ -854,8 +939,9 @@ function WardsOverview({
       todo.push({
         key: `${l.id}p`,
         rank: 3,
-        title: `Pick ${medName(l.med)} for ${st.p.bed}, ${placeName(st.p.ward)}`,
-        note: `${st.p.name} · ${st.left} on the ward for this patient, the next 24 h need ${units(l.need[1])}${st.noStock ? ` · ${plural(st.noStock, "dose")} not given for lack of stock` : ""}`,
+        title: `Pick ${medName(l.med)}`,
+        who,
+        note: `${st.left} on the ward for this patient, the next 24 h need ${units(l.need[1])}${st.noStock ? ` · ${plural(st.noStock, "dose")} not given for lack of stock` : ""}`,
         tag: <Tag state="doing">To pick</Tag>,
         act: (
           <Button size="s" tone="primary" onClick={() => onTrack(l.id)}>
@@ -867,8 +953,9 @@ function WardsOverview({
       todo.push({
         key: `${l.id}c`,
         rank: 1,
-        title: `Waiting for ${placeName(st.p.ward)} to confirm ${medName(l.med)}`,
-        note: `${where} · ${units(st.onWay)} on the way`,
+        title: `Waiting for the ward to confirm ${medName(l.med)}`,
+        who,
+        note: `${units(st.onWay)} on the way`,
         tag: <Tag>On the way</Tag>,
         act: (
           <Button size="s" tone="ghost" onClick={() => onTrack(l.id)}>
@@ -880,7 +967,8 @@ function WardsOverview({
       todo.push({
         key: `${l.id}w`,
         rank: 2,
-        title: `Top up ${medName(l.med)} on ${placeName(st.p.ward)}`,
+        title: `Top up ${medName(l.med)} on the ward`,
+        who: placeName(st.p.ward),
         note: `Given when needed from ward stock · ${st.have} on the ward, the next 24 h may need ${units(l.need[1])}`,
         tag: <Flag tone="caution">Ward stock short</Flag>,
         act: (
@@ -893,8 +981,9 @@ function WardsOverview({
       todo.push({
         key: `${l.id}d`,
         rank: 1,
-        title: `${medName(l.med)}: ${plural(st.dueNow, "dose")} due and not recorded`,
-        note: `${where} · the ward's to give; it shows here once recorded`,
+        title: `${medName(l.med)}: ${plural(st.dueNow, "dose")} due, not recorded`,
+        who,
+        note: "The ward's to give; it shows here once recorded",
         tag: <Tag state="doing">Not recorded</Tag>,
         act: open,
       });
@@ -958,47 +1047,41 @@ function WardsOverview({
 
       <Panel title="For the pharmacy" count={todo.length}>
         {todo.length ? (
-          <Lines label="For the pharmacy">
-            {todo.map((t, i) => (
-              <Line
-                key={t.key}
-                title={t.title}
-                note={t.note}
-                tags={t.tag}
-                action={
-                  i !== pickFirst && t.key.endsWith("p") ? (
-                    <Button size="s" onClick={() => onTrack(t.key.slice(0, -1))}>
-                      Pick
+          <TodoCards
+            items={todo.map((t, i) => ({
+              ...t,
+              act:
+                i !== pickFirst && t.key.endsWith("p") ? (
+                  <Button size="s" onClick={() => onTrack(t.key.slice(0, -1))}>
+                    Pick
+                  </Button>
+                ) : t.key.endsWith("c") ? (
+                  <>
+                    {t.act}
+                    <Button
+                      size="s"
+                      onClick={() => {
+                        const id = t.key.slice(0, -1);
+                        change((x) => {
+                          const l = x.lines.find((y) => y.id === id)!;
+                          const p = x.inpts.find((y) => y.id === l.pt)!;
+                          l.supplies
+                            .filter((y) => !y.recv)
+                            .forEach((y) => (y.recv = { at: TODAY, by: WARD_NURSE[p.ward] }));
+                        });
+                        say(
+                          `The ward confirmed ${medName(lines.find((y) => y.l.id === id)!.l.med)}.`,
+                        );
+                      }}
+                    >
+                      Demo: the ward confirms
                     </Button>
-                  ) : t.key.endsWith("c") ? (
-                    <>
-                      {t.act}
-                      <Button
-                        size="s"
-                        onClick={() => {
-                          const id = t.key.slice(0, -1);
-                          change((x) => {
-                            const l = x.lines.find((y) => y.id === id)!;
-                            const p = x.inpts.find((y) => y.id === l.pt)!;
-                            l.supplies
-                              .filter((y) => !y.recv)
-                              .forEach((y) => (y.recv = { at: TODAY, by: WARD_NURSE[p.ward] }));
-                          });
-                          say(
-                            `The ward confirmed ${medName(lines.find((y) => y.l.id === id)!.l.med)}.`,
-                          );
-                        }}
-                      >
-                        Demo: the ward confirms
-                      </Button>
-                    </>
-                  ) : (
-                    t.act
-                  )
-                }
-              />
-            ))}
-          </Lines>
+                  </>
+                ) : (
+                  t.act
+                ),
+            }))}
+          />
         ) : (
           <Quiet>Nothing waiting for the pharmacy on this ward.</Quiet>
         )}
@@ -1013,6 +1096,39 @@ function WardsOverview({
             onChange={setFilter}
             options={FILTERS.map((f) => ({ ...f, n: all.filter(f.test).length }))}
           />
+          <span className="ml-auto">
+            <Csv
+              name="inpatients"
+              head={[
+                "Bed",
+                "Patient",
+                "Number",
+                "Ward",
+                "Medicines",
+                "Given",
+                "Charted",
+                "Not given",
+                "No stock",
+                "Not recorded",
+                "Short next 24 h",
+                "Allergy",
+              ]}
+              rows={rows.map((x) => [
+                x.p.bed,
+                x.p.name,
+                x.p.no,
+                placeName(x.p.ward),
+                x.ps.rows.length,
+                x.ps.given,
+                x.ps.charted,
+                x.ps.notGiven,
+                x.ps.noStock,
+                x.ps.dueNow,
+                x.ps.short,
+                x.p.allergy?.what ?? "None recorded",
+              ])}
+            />
+          </span>
         </div>
         <div className="mt-2">
           <Grid
@@ -1021,18 +1137,57 @@ function WardsOverview({
             rowKey={(x) => x.p.id}
             group={{ of: (x) => placeName(x.p.ward), order: WARD_IDS.map(placeName) }}
             empty="No patient matches."
+            expand={(x) => <PtMeds rows={x.ps.rows} onOpen={() => onOpen(x.p.id)} />}
             cols={[
               {
                 key: "bed",
                 head: "Bed",
                 sort: (a, b) => a.p.bed.localeCompare(b.p.bed, undefined, { numeric: true }),
-                cell: (x) => <span className="text-tk-ink whitespace-nowrap">{x.p.bed}</span>,
+                cell: (x) => (
+                  <span className="text-tk-ink font-medium whitespace-nowrap">{x.p.bed}</span>
+                ),
               },
               {
                 key: "pt",
                 head: "Patient",
                 sort: (a, b) => a.p.name.localeCompare(b.p.name),
-                cell: (x) => <PtLink name={x.p.name} no={x.p.no} onOpen={() => onOpen(x.p.id)} />,
+                cell: (x) => (
+                  <PtLink
+                    name={x.p.name}
+                    no={x.p.no}
+                    more={`${x.p.sex} · ${x.p.age} y`}
+                    onOpen={() => onOpen(x.p.id)}
+                  />
+                ),
+              },
+              {
+                key: "doses",
+                head: "Doses charted",
+                sort: (a, b) => a.ps.given / (a.ps.charted || 1) - b.ps.given / (b.ps.charted || 1),
+                cell: (x) => <DoseBar ps={x.ps} />,
+              },
+              {
+                key: "needs",
+                head: "For the pharmacy",
+                sort: (a, b) => a.ps.noStock * 10 + a.ps.short - (b.ps.noStock * 10 + b.ps.short),
+                cell: (x) =>
+                  x.ps.noStock || x.ps.short || x.ps.dueNow ? (
+                    <span className="flex flex-col items-start gap-1">
+                      {x.ps.noStock ? (
+                        <Flag tone="critical">{`${plural(x.ps.noStock, "dose")}: no stock`}</Flag>
+                      ) : null}
+                      {x.ps.short ? (
+                        <Flag tone="caution">{`${plural(x.ps.short, "medicine")} short, 24 h`}</Flag>
+                      ) : null}
+                      {x.ps.dueNow ? (
+                        <span className="text-cap text-tk-ink">
+                          {`${plural(x.ps.dueNow, "dose")} not recorded`}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : (
+                    <Flag tone="ok">Covered</Flag>
+                  ),
               },
               {
                 key: "meds",
@@ -1042,72 +1197,26 @@ function WardsOverview({
                 cell: (x) => x.ps.rows.length,
               },
               {
-                key: "given",
-                head: "Given",
-                right: true,
-                sort: (a, b) => a.ps.given / (a.ps.charted || 1) - b.ps.given / (b.ps.charted || 1),
-                cell: (x) => (
-                  <span className="text-tk-ink">
-                    {x.ps.given} <span className="text-tk-ink-3">of {x.ps.charted}</span>
-                  </span>
-                ),
-              },
-              {
-                key: "not",
-                head: "Not given",
-                right: true,
-                sort: (a, b) => a.ps.notGiven - b.ps.notGiven,
-                cell: (x) => x.ps.notGiven || <span className="text-tk-ink-3">0</span>,
-              },
-              {
-                key: "stock",
-                head: "No stock",
-                sort: (a, b) => a.ps.noStock - b.ps.noStock,
-                cell: (x) =>
-                  x.ps.noStock ? (
-                    <Flag tone="critical">{plural(x.ps.noStock, "dose")}</Flag>
-                  ) : (
-                    <span className="text-tk-ink-3">None</span>
-                  ),
-              },
-              {
-                key: "due",
-                head: "Not recorded",
-                sort: (a, b) => a.ps.dueNow - b.ps.dueNow,
-                cell: (x) =>
-                  x.ps.dueNow ? (
-                    <Tag state="doing">{plural(x.ps.dueNow, "dose")}</Tag>
-                  ) : (
-                    <span className="text-tk-ink-3">None</span>
-                  ),
-              },
-              {
-                key: "supply",
-                head: "Next 24 h",
-                sort: (a, b) => a.ps.short - b.ps.short,
-                cell: (x) =>
-                  x.ps.short ? (
-                    <Flag tone="caution">{`${x.ps.short} short`}</Flag>
-                  ) : (
-                    <Flag tone="ok">Covered</Flag>
-                  ),
-              },
-              {
-                key: "flags",
-                head: "Record",
+                key: "allergy",
+                head: "Allergy",
                 cell: (x) =>
                   x.p.allergy ? (
-                    <StatusTag tone="caution">Allergy recorded</StatusTag>
+                    <StatusTag tone="caution">{x.p.allergy.what}</StatusTag>
                   ) : (
-                    <span className="text-cap text-tk-ink-3">No allergy recorded</span>
+                    <span className="text-cap text-tk-ink-3 whitespace-nowrap">None recorded</span>
                   ),
               },
               {
                 key: "open",
                 head: "",
                 cell: (x) => (
-                  <Button size="s" tone="ghost" onClick={() => onOpen(x.p.id)}>
-                    Chart
+                  <Button
+                    size="s"
+                    tone="ghost"
+                    className="whitespace-nowrap"
+                    onClick={() => onOpen(x.p.id)}
+                  >
+                    Open chart
                   </Button>
                 ),
               },
@@ -1116,6 +1225,69 @@ function WardsOverview({
         </div>
       </Panel>
     </>
+  );
+}
+
+/** A patient's charted doses as one bar: given, not given, not given for lack of stock, and due not recorded. */
+function DoseBar({ ps }: { ps: ReturnType<typeof ptStats> }) {
+  const other = ps.notGiven - ps.noStock;
+  const parts = [
+    { n: ps.given, c: "bg-tk-ink-2" },
+    { n: other, c: "bg-tk-ink-4" },
+    { n: ps.noStock, c: FLAG_BAR.critical },
+    { n: ps.dueNow, c: "border-tk-ink-2 border bg-transparent" },
+  ].filter((x) => x.n > 0);
+  const total = ps.charted || 1;
+  return (
+    <span className="flex min-w-36 flex-col gap-1">
+      <span className={cx("text-ui text-tk-ink", NUM)}>
+        {ps.given} <span className="text-tk-ink-3">of {ps.charted} given</span>
+      </span>
+      <span aria-hidden className="flex h-1.5 w-32 gap-0.5">
+        {parts.map((x, i) => (
+          <span
+            key={i}
+            className={cx("rounded-mark block h-full", x.c)}
+            style={{ width: `${(x.n / total) * 100}%` }}
+          />
+        ))}
+      </span>
+      {other ? (
+        <span className="text-cap text-tk-ink-3">{`${other} not given, with the ward's reason`}</span>
+      ) : null}
+    </span>
+  );
+}
+
+/** The medicines under a patient's row: name, the prescription, today's doses and the supply, at a glance. */
+function PtMeds({ rows, onOpen }: { rows: { l: ChartLine; st: LS }[]; onOpen: () => void }) {
+  return (
+    <div className="text-ui flex flex-col items-start gap-2 pt-1">
+      <ul className="divide-tk-line m-0 flex w-full list-none flex-col divide-y p-0">
+        {rows.map(({ l, st }) => (
+          <li
+            key={l.id}
+            className="grid items-center gap-x-4 gap-y-1.5 py-2 @3xl:grid-cols-[minmax(0,13rem)_minmax(0,20rem)_minmax(0,1fr)_auto]"
+          >
+            <MedName id={l.med}>{l.prn ? <Label hue="sky">When needed</Label> : null}</MedName>
+            <RxPill l={l} />
+            <DayCell l={l} day="t" />
+            <span>
+              {st.covered ? (
+                <Flag tone="ok">Covered</Flag>
+              ) : st.need === "out" ? (
+                <Flag tone="critical">None in the store</Flag>
+              ) : (
+                <Flag tone="caution">Short</Flag>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Button size="s" onClick={onOpen}>
+        Open the chart
+      </Button>
+    </div>
   );
 }
 
@@ -2505,6 +2677,7 @@ function RoundLists() {
 function WardRound({ ward, lines }: { ward: WardId; lines: ReturnType<typeof roundLines> }) {
   const { w, change, say, me } = useWp();
   const [tick, setTick] = useState<string[]>([]);
+  const [only, setOnly] = useState<"pick" | "all">("pick");
   const todo = lines.filter((l) => l.pick > 0);
   const left = todo.filter((l) => !tick.includes(l.med)).length;
   const last = w.rounds.filter((r) => r.ward === ward).at(-1);
@@ -2513,11 +2686,6 @@ function WardRound({ ward, lines }: { ward: WardId; lines: ReturnType<typeof rou
     <Panel
       title={name}
       count={`${todo.length} of ${lines.length} to pick`}
-      aside={
-        last
-          ? `Last round ${last.at} · ${plural(last.bags, "bag")} · ${last.confirmed ? `confirmed ${last.confirmed}` : "not yet confirmed by the ward"}`
-          : "No round sent yet"
-      }
       actions={
         <>
           {last && !last.confirmed ? (
@@ -2597,102 +2765,235 @@ function WardRound({ ward, lines }: { ward: WardId; lines: ReturnType<typeof rou
       }
     >
       {lines.length ? (
-        <Grid
-          label={`Round pick list for ${name}`}
-          rows={lines}
-          rowKey={(l) => l.med}
-          cols={[
-            {
-              key: "tick",
-              head: "Picked",
-              cell: (l) =>
-                l.pick ? (
-                  <Checkbox
-                    label={<span className="sr-only">Picked {medName(l.med)}</span>}
-                    checked={tick.includes(l.med)}
-                    onChange={(e) =>
-                      setTick(e.target.checked ? [...tick, l.med] : tick.filter((x) => x !== l.med))
-                    }
+        <>
+          <div className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
+            <Filters
+              label="Show"
+              value={only}
+              onChange={setOnly}
+              options={[
+                { value: "pick", label: "To pick", n: todo.length },
+                { value: "all", label: "All", n: lines.length },
+              ]}
+            />
+            {todo.length ? (
+              <span className="flex items-center gap-2">
+                <span
+                  role="img"
+                  aria-label={`${todo.length - left} of ${todo.length} picked`}
+                  className="bg-tk-sunk rounded-mark block h-1.5 w-28 overflow-hidden"
+                >
+                  <span
+                    className="bg-tk-ink-2 rounded-mark ease-tk block h-full transition-[width] duration-250 motion-reduce:transition-none"
+                    style={{ width: `${((todo.length - left) / todo.length) * 100}%` }}
                   />
-                ) : (
-                  <span className="text-cap text-tk-ink-3">Not needed</span>
-                ),
-            },
-            {
-              key: "med",
-              head: "Medicine",
-              sort: (a, b) => medName(a.med).localeCompare(medName(b.med)),
-              cell: (l) => <MedName id={l.med} />,
-            },
-            {
-              key: "pts",
-              head: "Patients",
-              cell: (l) => (
-                <span className="flex min-w-48 flex-col gap-0.5">
-                  {l.pts.map((x) => (
-                    <span key={x.l.id} className="text-cap text-tk-ink-2">
-                      <span className="text-tk-ink font-medium">{x.p.bed}</span> {x.p.name} ·{" "}
-                      {x.pick ? `${units(x.pick)} to pick` : "enough there"}
-                    </span>
-                  ))}
                 </span>
-              ),
-            },
-            {
-              key: "need",
-              head: "Needed",
-              right: true,
-              sort: (a, b) => a.need - b.need,
-              cell: (l) => l.need,
-            },
-            { key: "have", head: "On the ward", right: true, cell: (l) => l.have },
-            {
-              key: "pick",
-              head: "To pick",
-              right: true,
-              sort: (a, b) => a.pick - b.pick,
-              cell: (l) =>
-                l.pick ? (
-                  <span className="flex flex-col items-end gap-0.5">
-                    <span className="text-tk-ink font-medium">{units(l.pick)}</span>
-                    {l.pick > l.pharm ? (
-                      <Flag tone={l.pharm ? "caution" : "critical"}>{`Store has ${l.pharm}`}</Flag>
-                    ) : null}
-                  </span>
-                ) : (
-                  <span className="text-tk-ink-3">None</span>
-                ),
-            },
-            {
-              key: "batch",
-              head: "First batch",
-              cell: (l) =>
-                l.pick && l.batch ? (
-                  <span className="flex flex-col">
-                    <Code>{l.batch.batch}</Code>
+                <span aria-hidden className={cx("text-cap text-tk-ink-2", NUM)}>
+                  {todo.length - left} of {todo.length} picked
+                </span>
+              </span>
+            ) : (
+              <span className="text-cap text-tk-ink-3">The ward has enough for this window</span>
+            )}
+            <span className="text-cap text-tk-ink-3">
+              {last
+                ? `Last round ${last.at} · ${plural(last.bags, "bag")} · ${last.confirmed ? `confirmed ${last.confirmed}` : "not yet confirmed"}`
+                : "No round sent yet"}
+            </span>
+            <span className="ml-auto">
+              <Csv
+                name={`round-${ward}`}
+                head={[
+                  "Medicine",
+                  "Bed",
+                  "Patient",
+                  "Number",
+                  "Needed",
+                  "On the ward",
+                  "To pick",
+                  "Batch",
+                  "Expires",
+                ]}
+                rows={lines.flatMap((l) =>
+                  l.pts.map((x) => [
+                    medName(l.med),
+                    x.p.bed,
+                    x.p.name,
+                    x.p.no,
+                    x.need,
+                    x.have,
+                    x.pick,
+                    l.batch?.batch ?? "",
+                    l.batch?.expires ?? "",
+                  ]),
+                )}
+              />
+            </span>
+          </div>
+          <Grid
+            label={`Round pick list for ${name}`}
+            rows={only === "pick" ? todo : lines}
+            rowKey={(l) => l.med}
+            empty="Nothing to pick in this window."
+            expand={(l) => <BagLabels l={l} ward={ward} />}
+            cols={[
+              {
+                key: "tick",
+                head: "Picked",
+                cell: (l) =>
+                  l.pick ? (
+                    <Checkbox
+                      label={<span className="sr-only">Picked {medName(l.med)}</span>}
+                      checked={tick.includes(l.med)}
+                      onChange={(e) =>
+                        setTick(
+                          e.target.checked ? [...tick, l.med] : tick.filter((x) => x !== l.med),
+                        )
+                      }
+                    />
+                  ) : (
+                    <span className="text-cap text-tk-ink-3">Not needed</span>
+                  ),
+              },
+              {
+                key: "med",
+                head: "Medicine",
+                sort: (a, b) => medName(a.med).localeCompare(medName(b.med)),
+                cell: (l) => (
+                  <span
+                    className={cx("flex flex-col gap-0.5", tick.includes(l.med) && "opacity-60")}
+                  >
+                    <MedName id={l.med} />
                     <span className="text-cap text-tk-ink-3">
-                      Main store · expires {l.batch.expires}
+                      {plural(l.pts.length, "patient")} ·{" "}
+                      {plural(l.pts.filter((x) => x.pick).length, "bag")}
                     </span>
                   </span>
-                ) : (
-                  <span className="text-tk-ink-3">None</span>
                 ),
-            },
-          ]}
-        />
+              },
+              {
+                key: "pts",
+                head: "Bags, one per patient",
+                cell: (l) => (
+                  <span className="flex min-w-56 flex-wrap gap-1.5">
+                    {l.pts.map((x) => (
+                      <span
+                        key={x.l.id}
+                        className={cx(
+                          "rounded-ctl text-cap inline-flex items-center gap-1.5 border px-2 py-1",
+                          x.pick
+                            ? "border-tk-line text-tk-ink-2"
+                            : "border-tk-line text-tk-ink-3 border-dashed",
+                        )}
+                      >
+                        <span className="text-tk-ink font-semibold">{x.p.bed}</span>
+                        {surname(x.p.name)}
+                        <span className={cx(x.pick ? "text-tk-ink font-medium" : "", NUM)}>
+                          {x.pick ? `${x.pick}` : "enough"}
+                        </span>
+                      </span>
+                    ))}
+                  </span>
+                ),
+              },
+              {
+                key: "cover",
+                head: "On the ward",
+                sort: (a, b) => a.have / (a.need || 1) - b.have / (b.need || 1),
+                cell: (l) => (
+                  <span className="flex min-w-28 flex-col gap-1">
+                    <span className={cx("text-tk-ink", NUM)}>
+                      {l.have} <span className="text-tk-ink-3">of {l.need} needed</span>
+                    </span>
+                    <span
+                      aria-hidden
+                      className="bg-tk-sunk rounded-mark block h-1 w-24 overflow-hidden"
+                    >
+                      <span
+                        className="bg-tk-ink-3 rounded-mark block h-full"
+                        style={{ width: `${Math.min(1, l.have / (l.need || 1)) * 100}%` }}
+                      />
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "pick",
+                head: "To pick",
+                right: true,
+                sort: (a, b) => a.pick - b.pick,
+                cell: (l) =>
+                  l.pick ? (
+                    <span className="flex flex-col items-end gap-0.5">
+                      <span className="text-tk-ink font-semibold">{units(l.pick)}</span>
+                      {l.pick > l.pharm ? (
+                        <Flag
+                          tone={l.pharm ? "caution" : "critical"}
+                        >{`Store has ${l.pharm}`}</Flag>
+                      ) : null}
+                    </span>
+                  ) : (
+                    <span className="text-tk-ink-3">None</span>
+                  ),
+              },
+              {
+                key: "batch",
+                head: "First batch",
+                cell: (l) =>
+                  l.pick && l.batch ? (
+                    <span className="flex flex-col">
+                      <Code>{l.batch.batch}</Code>
+                      <span className="text-cap text-tk-ink-3 whitespace-nowrap">
+                        Expires {l.batch.expires}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-cap text-tk-ink-3">
+                      {l.pick ? "None in the store" : "None"}
+                    </span>
+                  ),
+              },
+            ]}
+          />
+        </>
       ) : (
         <Quiet>No regular medicines charted in this window.</Quiet>
       )}
-      {todo.length ? (
-        <Quiet>
-          {left
-            ? `${todo.length - left} of ${todo.length} ticked. One bag per patient, labelled with bed, name and number.`
-            : "All picked. One bag per patient, labelled with bed, name and number."}
-        </Quiet>
-      ) : lines.length ? (
-        <Quiet>Nothing to pick: the ward has enough for this window.</Quiet>
-      ) : null}
     </Panel>
+  );
+}
+
+/** The bag labels a line's pick makes: bed, name, number, the medicine, how many, and the batch. */
+function BagLabels({ l, ward }: { l: ReturnType<typeof roundLines>[number]; ward: WardId }) {
+  const bags = l.pts.filter((x) => x.pick > 0);
+  if (!bags.length)
+    return (
+      <span className="text-cap text-tk-ink-3">No bag: each patient has enough on the ward.</span>
+    );
+  return (
+    <ul
+      aria-label={`Bag labels for ${medName(l.med)}`}
+      className="m-0 flex list-none flex-wrap gap-2 p-0"
+    >
+      {bags.map((x) => (
+        <li
+          key={x.l.id}
+          className="border-tk-line bg-tk-surface rounded-ctl flex w-56 flex-col gap-0.5 border border-dashed px-3 py-2"
+        >
+          <span className="text-cap text-tk-ink-3">{`${x.p.bed} · ${placeName(ward)}`}</span>
+          <b className="text-ui text-tk-ink font-semibold">{x.p.name}</b>
+          <Code>{x.p.no}</Code>
+          <span className="text-ui text-tk-ink pt-1">
+            {medName(l.med)} · <span className={NUM}>{units(x.pick)}</span>
+          </span>
+          {l.batch ? (
+            <span className="text-cap text-tk-ink-3">
+              Batch <Code>{l.batch.batch}</Code> · expires {l.batch.expires}
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
