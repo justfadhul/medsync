@@ -426,7 +426,7 @@ export function Views<V extends string>({
           })}
         </div>
         {end ? (
-          <span className="ml-auto flex min-h-9 flex-wrap items-center gap-2">{end}</span>
+          <span className="ml-auto flex min-h-9 flex-wrap items-center gap-2 pb-1.5">{end}</span>
         ) : null}
       </div>
     );
