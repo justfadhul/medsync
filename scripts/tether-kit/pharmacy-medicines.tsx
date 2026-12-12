@@ -268,7 +268,7 @@ function MedicinesGrid({ mode }: { mode: Mode }) {
     () => Object.fromEntries(COLS.map((c) => [c.key, c.on])) as Record<ColKey, boolean>,
   );
   const [sort, setSort] = useState<{ key: ColKey | "name"; dir: 1 | -1 }>({ key: "name", dir: 1 });
-  const [byClass, setByClass] = useState(edit);
+  const [byClass, setByClass] = useState(true);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
@@ -729,10 +729,8 @@ function MedicinesGrid({ mode }: { mode: Mode }) {
                 {g.rs.map((r) => (
                   <Fragment key={r.m.id}>
                     <tr
-                      onClick={() =>
-                        edit ? setPeek((p) => (p === r.m.id ? null : r.m.id)) : setOpen(r.m.id)
-                      }
-                      aria-expanded={edit ? peek === r.m.id : undefined}
+                      onClick={() => setPeek((p) => (p === r.m.id ? null : r.m.id))}
+                      aria-expanded={peek === r.m.id}
                       className={cx(
                         "border-tk-line hover:bg-tk-hover group cursor-pointer border-b last:border-b-0",
                         picked.has(r.m.id) && "bg-tk-accent-tint",
@@ -786,15 +784,15 @@ function MedicinesGrid({ mode }: { mode: Mode }) {
                           {...ICON}
                           className={cx(
                             "text-tk-ink-4 group-hover:text-tk-ink-2 ease-tk size-4 transition-transform duration-150 motion-reduce:transition-none",
-                            edit && peek === r.m.id && "rotate-90",
+                            peek === r.m.id && "rotate-90",
                           )}
                         />
                       </td>
                     </tr>
-                    {edit && peek === r.m.id ? (
+                    {peek === r.m.id ? (
                       <tr className="border-tk-line border-b">
                         <td colSpan={on.length + 3} className="bg-tk-sunk p-0">
-                          <Peek row={r} onOpen={() => setOpen(r.m.id)} />
+                          <Peek row={r} edit={edit} onOpen={() => setOpen(r.m.id)} />
                         </td>
                       </tr>
                     ) : null}
@@ -854,9 +852,13 @@ function H({ children }: { children: ReactNode }) {
   return <h4 className="text-cap text-tk-ink-3 m-0 font-medium">{children}</h4>;
 }
 
-function Peek({ row: r, onOpen }: { row: Row; onOpen: () => void }) {
+function Peek({ row: r, edit, onOpen }: { row: Row; edit: boolean; onOpen: () => void }) {
   const { s, say, mut, me, inCharge } = usePharm();
-  const locked = inCharge ? undefined : IN_CHARGE_ONLY;
+  const locked = !edit
+    ? "Changed in Set-up, Medicines and supplies"
+    : inCharge
+      ? undefined
+      : IN_CHARGE_ONLY;
   /* The row's table scrolls sideways; the panel keeps to the visible width and stays put. */
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState<number>();
@@ -961,20 +963,26 @@ function Peek({ row: r, onOpen }: { row: Row; onOpen: () => void }) {
           <span className="text-ui text-tk-ink font-semibold">{r.m.name}</span>
           <span className="text-cap text-tk-ink-3">
             {[r.m.form, r.i.route, `issued per ${r.i.unit}`, r.i.cls].filter(Boolean).join(" · ")}
-            {locked ? " · changes are the in-charge's" : " · changes save as you make them"}
+            {!edit
+              ? " · read only here: set-up changes are made in Set-up"
+              : locked
+                ? " · changes are the in-charge's"
+                : " · changes save as you make them"}
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          <Button
-            size="s"
-            disabledReason={locked}
-            onClick={() => {
-              patch({ reviewedDays: 0 }, "Line reviewed");
-              say(`${r.m.name} marked reviewed.`);
-            }}
-          >
-            Mark reviewed
-          </Button>
+          {edit ? (
+            <Button
+              size="s"
+              disabledReason={locked}
+              onClick={() => {
+                patch({ reviewedDays: 0 }, "Line reviewed");
+                say(`${r.m.name} marked reviewed.`);
+              }}
+            >
+              Mark reviewed
+            </Button>
+          ) : null}
           <Button size="s" tone="ghost" onClick={onOpen}>
             Open the full record
           </Button>
