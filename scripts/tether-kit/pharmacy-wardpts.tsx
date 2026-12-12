@@ -39,6 +39,7 @@ import {
   NUM,
   NumberInput,
   RadioGroup,
+  RollNumber,
   SearchBox,
   Segments,
   StatusTag,
@@ -537,7 +538,7 @@ function Tiles({
                 NUM,
               )}
             >
-              {t.value}
+              <RollNumber value={t.value} />
             </span>
             {t.flag ? <Flag tone={t.flag.tone}>{t.flag.word}</Flag> : null}
           </span>

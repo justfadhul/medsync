@@ -46,7 +46,7 @@ import { med, medName, NOW, PTS, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { Flag } from "./pharmacy-flags";
 import { FLAG_WORD, INFO } from "./pharmacy-med-info";
-import { MedName, Patient, ptLine, WitnessStep } from "./pharmacy-parts";
+import { MedName, Patient, ptLine, Tick, useEarned, WitnessStep } from "./pharmacy-parts";
 import { have, live } from "./pharmacy-store-logic";
 
 type View = "waiting" | "ready" | "owed" | "done";
@@ -1200,6 +1200,8 @@ function CheckRow({
   const line = c.line ? rx.lines.find((l) => l.id === c.line) : undefined;
   const notGiven = lineDecision === "owe" || lineDecision === "hold";
   const others = STAFF.filter((x) => x.role === "Pharmacist" && x.name !== me);
+  /* An answer kept from before the prescription was reopened stands still; only a new one draws. */
+  const earned = useEarned(!!answer);
   return (
     <li className="flex flex-col gap-2 px-3 py-2.5">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
@@ -1214,7 +1216,7 @@ function CheckRow({
           <span className="text-cap text-tk-ink-2">{c.body}</span>
           {answer ? (
             <span className="text-cap text-tk-ink inline-flex items-center gap-1">
-              <DrawCheck className="size-3" /> {answer.why}
+              <Tick earned={earned} className="size-3" /> {answer.why}
               {answer.who ? ` · ${answer.who}` : ""} · {me}
             </span>
           ) : notGiven ? (
@@ -1350,6 +1352,8 @@ function MedLine({
           ? "Hold"
           : "No decision yet";
   const open = editable && (k.decision === "give" || k.decision === "hold");
+  /* Decided on arrival (from the record or a kept draft) is a still tick; deciding it here draws one. */
+  const earned = useEarned(editable && done);
   return (
     <li className="flex flex-col gap-2.5 px-4 py-3">
       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 @3xl:grid-cols-[1.5rem_minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1.3fr)] @3xl:gap-x-4">
@@ -1358,7 +1362,7 @@ function MedLine({
         >
           {editable && done ? (
             <span className="inline-flex" aria-label={`Line ${no}, decided`}>
-              <DrawCheck ring />
+              <Tick ring earned={earned} />
             </span>
           ) : (
             no

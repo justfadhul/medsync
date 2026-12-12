@@ -40,6 +40,7 @@ import {
   NUM,
   PLACE,
   RadioGroup,
+  RollNumber,
   SwitchRow,
   Tag,
   useToasts,
@@ -549,7 +550,9 @@ function TodayPage() {
                   <f.icon {...ICON} className="size-3.5" />
                 </span>
               </span>
-              <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>{f.value}</span>
+              <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>
+                <RollNumber value={f.value} />
+              </span>
               <span className="text-cap text-tk-ink-3">{f.note}</span>
             </>
           );

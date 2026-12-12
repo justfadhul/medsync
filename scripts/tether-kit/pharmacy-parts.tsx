@@ -1,11 +1,34 @@
-/* Small parts the pharmacy pages share: the witness step, a medicine's name, a patient cell. */
+/* Small parts the pharmacy pages share: the witness step, a medicine's name, a patient cell, an earned tick. */
 import type { ReactNode } from "react";
 import { useState } from "react";
 
-import { Button, Label, RadioGroup, Tag } from "@/components/tether-kit";
+import { Button, cx, DrawCheck, Label, RadioGroup, Tag } from "@/components/tether-kit";
 import { Sub, TextField, Who } from "./desk-frame";
 import { med, PTS, STAFF } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
+
+/**
+ * True only once `on` has turned true after the part was on screen: a tick the reader just earned, not one that was
+ * already the state on arrival (a reopened prescription, a decision from the record). Off again, it re-arms.
+ */
+export function useEarned(on: boolean) {
+  const [fromStart, setFromStart] = useState(on);
+  if (fromStart && !on) setFromStart(false);
+  return on && !fromStart;
+}
+
+/** A tick that draws itself only when the reader's own action just earned it; otherwise it stands drawn and still. */
+export function Tick({
+  earned,
+  ring,
+  className,
+}: {
+  earned: boolean;
+  ring?: boolean;
+  className?: string;
+}) {
+  return <DrawCheck ring={ring} className={cx(className, !earned && "[&_path]:animate-none")} />;
+}
 
 export function Patient({ id, more }: { id: string; more?: string }) {
   const p = PTS[id]!;
