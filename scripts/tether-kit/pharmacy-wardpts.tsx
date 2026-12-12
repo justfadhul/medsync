@@ -11,6 +11,7 @@
  */
 import type { PharmState } from "./pharmacy-data";
 import type { NotWhy, Reading, WardId, WardptsState } from "./pharmacy-wardpts-seed";
+import type { Health } from "@/components/tether-kit";
 import type { ReactNode } from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
@@ -24,7 +25,10 @@ import {
   EyeIcon,
   EyeOffIcon,
   HospitalIcon,
+  PauseIcon,
   PhoneIcon,
+  PlayIcon,
+  PrinterIcon,
   StethoscopeIcon,
   TriangleAlertIcon,
   UserIcon,
@@ -51,6 +55,8 @@ import {
   SearchBox,
   Segments,
   StatusTag,
+  SwapIcon,
+  SwapText,
   Tag,
 } from "@/components/tether-kit";
 import {
@@ -798,10 +804,20 @@ export function InpatientsPage() {
   );
 }
 
+/** Where a to-do card points: the bed, the ward and the patient. */
+interface Who {
+  bed?: string;
+  ward: WardId;
+  name?: string;
+}
+
+/** How long each card stays in view before the row moves on by one. */
+const CARD_MS = 4000;
+
 /**
- * The pharmacy's to-do as a row of small cards, most urgent first, after the main store's "About to run out". The
- * row scrolls with arrows when the cards do not fit; it never moves on its own, so an allergy card cannot slide
- * out of view while someone reads the next.
+ * The pharmacy's to-do as a row of small cards, most urgent first, after the main store's "About to run out". When
+ * the cards do not fit, the row moves on by one card every few seconds, as the owner asked; it holds while the
+ * pointer or focus is on it, has a pause button, and does not move at all when the reader asks for reduced motion.
  */
 function TodoCards({
   items,
@@ -809,14 +825,17 @@ function TodoCards({
   items: {
     key: string;
     title: string;
-    who: string;
-    note: string;
+    who: Who;
+    facts: [string, string][];
     tag: ReactNode;
     act: ReactNode;
   }[];
 }) {
   const track = useRef<HTMLUListElement>(null);
   const [fits, setFits] = useState(true);
+  const [held, setHeld] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [still, setStill] = useState(false);
   useEffect(() => {
     const el = track.current;
     if (!el) return;
@@ -824,36 +843,81 @@ function TodoCards({
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const motion = () => setStill(mq.matches);
+    motion();
+    mq.addEventListener("change", motion);
+    return () => {
+      ro.disconnect();
+      mq.removeEventListener("change", motion);
+    };
   }, [items.length]);
   const step = (dir: 1 | -1) => {
     const el = track.current;
     if (!el) return;
     const card = el.querySelector("li");
     const by = card ? card.getBoundingClientRect().width + 8 : el.clientWidth;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollBy({ left: dir * by, behavior: still ? "auto" : "smooth" });
+    const behavior = still ? "auto" : "smooth";
+    if (dir === 1 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 4)
+      el.scrollTo({ left: 0, behavior });
+    else if (dir === -1 && el.scrollLeft <= 4) el.scrollTo({ left: el.scrollWidth, behavior });
+    else el.scrollBy({ left: dir * by, behavior });
   };
+  const moving = !fits && !held && !paused && !still;
+  useEffect(() => {
+    if (!moving) return;
+    const id = window.setInterval(() => step(1), CARD_MS);
+    return () => window.clearInterval(id);
+  });
   return (
     <div className="flex flex-col gap-2 px-3 pt-3 pb-2">
       <ul
         ref={track}
         aria-label="For the pharmacy"
+        onPointerEnter={() => setHeld(true)}
+        onPointerLeave={() => setHeld(false)}
+        onFocus={() => setHeld(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setHeld(false);
+        }}
         className="m-0 flex snap-x snap-mandatory [scrollbar-width:thin] list-none gap-2 overflow-x-auto p-0 pb-1"
       >
         {items.map((t) => (
           <li
             key={t.key}
-            className="border-tk-line rounded-ctl flex w-64 shrink-0 snap-start flex-col gap-1.5 border px-2.5 py-2"
+            className="border-tk-line rounded-ctl flex w-64 shrink-0 snap-start flex-col gap-2 border px-2.5 py-2"
           >
             <span className="flex">{t.tag}</span>
             <b className="text-ui text-tk-ink line-clamp-2 font-semibold" title={t.title}>
               {t.title}
             </b>
-            <span className="text-cap text-tk-ink-2 truncate">{t.who}</span>
-            <span className="text-cap text-tk-ink-3 line-clamp-2" title={t.note}>
-              {t.note}
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {t.who.bed ? (
+                <span className="rounded-mark border-tk-line text-cap text-tk-ink border px-1.5 font-semibold whitespace-nowrap">
+                  {t.who.bed}
+                </span>
+              ) : null}
+              <Label>{placeName(t.who.ward).split(" ").slice(0, 2).join(" ")}</Label>
+              {t.who.name ? (
+                <span className="text-cap text-tk-ink-2 inline-flex min-w-0 items-center gap-1">
+                  <Avatar name={t.who.name} size="s" />
+                  <span className="truncate">{t.who.name}</span>
+                </span>
+              ) : null}
             </span>
+            <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+              {t.facts.map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt className="text-cap text-tk-ink-3 whitespace-nowrap">{k}</dt>
+                  <dd
+                    className={cx("text-cap text-tk-ink m-0 truncate text-right font-medium", NUM)}
+                    title={v}
+                  >
+                    {v}
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
             <span className="mt-auto flex flex-wrap items-center justify-end gap-1.5 pt-1">
               {t.act}
             </span>
@@ -862,12 +926,34 @@ function TodoCards({
       </ul>
       {fits ? null : (
         <div className="flex items-center justify-end gap-1">
-          <span className={cx("text-cap text-tk-ink-3 mr-auto", NUM)}>
-            {plural(items.length, "card")} · scroll for more
+          <span className="text-cap text-tk-ink-3 mr-auto">
+            {!still && !paused && held ? (
+              "Held while you look"
+            ) : (
+              <SwapText>
+                {still ? "Scroll for more" : paused ? "Paused" : "Moves on every few seconds"}
+              </SwapText>
+            )}
           </span>
           <IconButton size="s" label="Earlier cards" onClick={() => step(-1)}>
             <ChevronLeftIcon className="size-3.5" aria-hidden />
           </IconButton>
+          {still ? null : (
+            <IconButton
+              size="s"
+              label={paused ? "Start moving" : "Stop moving"}
+              aria-pressed={paused}
+              onClick={() => setPaused((x) => !x)}
+            >
+              <SwapIcon k={paused ? "play" : "pause"}>
+                {paused ? (
+                  <PlayIcon className="size-3.5" aria-hidden />
+                ) : (
+                  <PauseIcon className="size-3.5" aria-hidden />
+                )}
+              </SwapIcon>
+            </IconButton>
+          )}
           <IconButton size="s" label="Later cards" onClick={() => step(1)}>
             <ChevronRightIcon className="size-3.5" aria-hidden />
           </IconButton>
@@ -903,13 +989,13 @@ function WardsOverview({
     key: string;
     rank: number;
     title: string;
-    who: string;
-    note: string;
+    who: Who;
+    facts: [string, string][];
     tag: ReactNode;
     act: ReactNode;
   }[] = [];
   for (const { l, st } of lines) {
-    const who = `${st.p.bed}, ${placeName(st.p.ward)} · ${st.p.name}`;
+    const who: Who = { bed: st.p.bed, ward: st.p.ward, name: st.p.name };
     const open = (
       <Button size="s" tone="ghost" onClick={() => onOpen(st.p.id)}>
         Open chart
@@ -921,7 +1007,10 @@ function WardsOverview({
         rank: 4,
         title: `${medName(l.med)} is on the chart, with an allergy to it recorded`,
         who,
-        note: `Recorded: ${st.p.allergy!.what}. Ask the prescriber.`,
+        facts: [
+          ["Recorded", st.p.allergy!.what],
+          ["Next", "Ask the prescriber"],
+        ],
         tag: <StatusTag tone="critical">Allergy recorded</StatusTag>,
         act: open,
       });
@@ -931,7 +1020,10 @@ function WardsOverview({
         rank: 3,
         title: `${medName(l.med)} is out in the main store`,
         who,
-        note: `${plural(st.noStock, "dose")} not given for lack of stock. Ask the prescriber about another medicine.`,
+        facts: [
+          ["No stock", plural(st.noStock, "dose")],
+          ["Next", "Another medicine"],
+        ],
         tag: <Flag tone="critical">Out</Flag>,
         act: open,
       });
@@ -941,7 +1033,11 @@ function WardsOverview({
         rank: 3,
         title: `Pick ${medName(l.med)}`,
         who,
-        note: `${st.left} on the ward for this patient, the next 24 h need ${units(l.need[1])}${st.noStock ? ` · ${plural(st.noStock, "dose")} not given for lack of stock` : ""}`,
+        facts: [
+          ["On the ward", String(st.left)],
+          ["Need, 24 h", String(l.need[1])],
+          ...(st.noStock ? [["No stock", plural(st.noStock, "dose")] as [string, string]] : []),
+        ],
         tag: <Tag state="doing">To pick</Tag>,
         act: (
           <Button size="s" tone="primary" onClick={() => onTrack(l.id)}>
@@ -955,7 +1051,7 @@ function WardsOverview({
         rank: 1,
         title: `Waiting for the ward to confirm ${medName(l.med)}`,
         who,
-        note: `${units(st.onWay)} on the way`,
+        facts: [["On the way", units(st.onWay)]],
         tag: <Tag>On the way</Tag>,
         act: (
           <Button size="s" tone="ghost" onClick={() => onTrack(l.id)}>
@@ -968,8 +1064,11 @@ function WardsOverview({
         key: `${l.id}w`,
         rank: 2,
         title: `Top up ${medName(l.med)} on the ward`,
-        who: placeName(st.p.ward),
-        note: `Given when needed from ward stock · ${st.have} on the ward, the next 24 h may need ${units(l.need[1])}`,
+        who: { ward: st.p.ward },
+        facts: [
+          ["Ward stock", String(st.have)],
+          ["May need, 24 h", String(l.need[1])],
+        ],
         tag: <Flag tone="caution">Ward stock short</Flag>,
         act: (
           <Button size="s" tone="ghost" onClick={() => go("store")}>
@@ -983,7 +1082,7 @@ function WardsOverview({
         rank: 1,
         title: `${medName(l.med)}: ${plural(st.dueNow, "dose")} due, not recorded`,
         who,
-        note: "The ward's to give; it shows here once recorded",
+        facts: [["Due", plural(st.dueNow, "dose")]],
         tag: <Tag state="doing">Not recorded</Tag>,
         act: open,
       });
@@ -1232,10 +1331,10 @@ function WardsOverview({
 function DoseBar({ ps }: { ps: ReturnType<typeof ptStats> }) {
   const other = ps.notGiven - ps.noStock;
   const parts = [
-    { n: ps.given, c: "bg-tk-ink-2" },
-    { n: other, c: "bg-tk-ink-4" },
+    { n: ps.given, c: FLAG_BAR.ok },
+    { n: other, c: FLAG_BAR.caution },
     { n: ps.noStock, c: FLAG_BAR.critical },
-    { n: ps.dueNow, c: "border-tk-ink-2 border bg-transparent" },
+    { n: ps.dueNow, c: cx(FLAG_BAR.caution, "opacity-40") },
   ].filter((x) => x.n > 0);
   const total = ps.charted || 1;
   return (
@@ -1259,32 +1358,68 @@ function DoseBar({ ps }: { ps: ReturnType<typeof ptStats> }) {
   );
 }
 
-/** The medicines under a patient's row: name, the prescription, today's doses and the supply, at a glance. */
+/** The medicines under a patient's row, one dense line each: name, the regimen in short, today's doses, supply. */
 function PtMeds({ rows, onOpen }: { rows: { l: ChartLine; st: LS }[]; onOpen: () => void }) {
   return (
-    <div className="text-ui flex flex-col items-start gap-2 pt-1">
-      <ul className="divide-tk-line m-0 flex w-full list-none flex-col divide-y p-0">
-        {rows.map(({ l, st }) => (
-          <li
-            key={l.id}
-            className="grid items-center gap-x-4 gap-y-1.5 py-2 @3xl:grid-cols-[minmax(0,13rem)_minmax(0,20rem)_minmax(0,1fr)_auto]"
-          >
-            <MedName id={l.med}>{l.prn ? <Label hue="sky">When needed</Label> : null}</MedName>
-            <RxPill l={l} />
-            <DayCell l={l} day="t" />
-            <span>
-              {st.covered ? (
-                <Flag tone="ok">Covered</Flag>
-              ) : st.need === "out" ? (
-                <Flag tone="critical">None in the store</Flag>
-              ) : (
-                <Flag tone="caution">Short</Flag>
-              )}
-            </span>
-          </li>
-        ))}
+    <div className="text-ui flex flex-wrap items-end gap-x-6 gap-y-2">
+      <ul className="m-0 flex min-w-0 flex-1 basis-96 list-none flex-col gap-1 p-0">
+        {rows.map(({ l, st }) => {
+          const today = slotsOf(l, "t");
+          const prnToday = (l.prnLog ?? []).filter((x) => x.day === "t").length;
+          return (
+            <li
+              key={l.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 @3xl:grid-cols-[minmax(0,12rem)_auto_minmax(0,1fr)_auto]"
+            >
+              <span className="text-tk-ink truncate font-medium">{medName(l.med)}</span>
+              <RxPill l={l} />
+              <span className="flex items-center gap-1">
+                <span className="text-cap text-tk-ink-3 pr-1">Today</span>
+                {l.prn ? (
+                  <span className="text-cap text-tk-ink-2">
+                    {prnToday ? `Given ${plural(prnToday, "time")}` : "Not needed"}
+                  </span>
+                ) : (
+                  today.map((x) => {
+                    const tone = doseTone(x);
+                    return (
+                      <span
+                        key={x.time}
+                        title={`${x.time} · ${slotWord(x)}`}
+                        className={cx(
+                          "rounded-mark flex size-4 items-center justify-center",
+                          tone ? HEALTH_FILL[tone] : "border-tk-line border border-dashed",
+                        )}
+                      >
+                        {x.d?.state === "given" ? (
+                          <CheckIcon aria-hidden className="size-3" />
+                        ) : x.d?.state === "due" ? (
+                          <Clock3Icon aria-hidden className="size-3" />
+                        ) : x.d?.state === "not" ? (
+                          <span aria-hidden className="text-cap leading-none font-semibold">
+                            {NOT_CODE[x.d.why!][0]}
+                          </span>
+                        ) : null}
+                        <span className="sr-only">{`${x.time}: ${slotWord(x)}.`}</span>
+                      </span>
+                    );
+                  })
+                )}
+              </span>
+              <span className="justify-self-end">
+                {st.covered ? (
+                  <Flag tone="ok">Covered</Flag>
+                ) : st.need === "out" ? (
+                  <Flag tone="critical">None in the store</Flag>
+                ) : (
+                  <Flag tone="caution">Short</Flag>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <Button size="s" onClick={onOpen}>
+      <Button size="s" tone="ghost" onClick={onOpen}>
         Open the chart
       </Button>
     </div>
@@ -1335,12 +1470,29 @@ const slotWord = (x: Slot) =>
           ? "Due, not recorded"
           : "Still to come";
 
+/**
+ * The dose's status colour on the chart, which the owner asked for: green given, amber not given for a ward
+ * reason or due and not recorded, red not given for lack of stock. Always with a tick, letter or clock and words.
+ */
+const doseTone = (x: Slot): Health | null =>
+  x.before || !x.d
+    ? null
+    : x.d.state === "given"
+      ? "ok"
+      : x.d.state === "not"
+        ? isStock(x.d.why)
+          ? "critical"
+          : "caution"
+        : x.d.state === "due"
+          ? "caution"
+          : null;
+
 /** The prescription as one line, the way the dispense desk writes it; the medicine's name sits just above. */
 function RxPill({ l }: { l: ChartLine }) {
   const r = LINE_REGIMEN[l.id];
   if (!r) return null;
   return (
-    <p className="text-ui text-tk-ink-2 border-tk-line bg-tk-sunk m-0 flex w-fit max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border px-3 py-1">
+    <p className="text-ui text-tk-ink-2 border-tk-line bg-tk-surface m-0 flex w-fit shrink-0 flex-nowrap items-baseline gap-x-1.5 rounded-full border px-3 py-1 whitespace-nowrap">
       <span className="sr-only">Directions: </span>
       <b className="text-tk-ink font-semibold">{r.route}</b>
       <span className="text-cap text-tk-ink-3">{r.strength}</span>
@@ -1360,21 +1512,15 @@ function DoseMark({ x }: { x: Slot }) {
   const mark = x.before ? (
     <span className={cx(box, "text-tk-ink-4")}>–</span>
   ) : d!.state === "given" ? (
-    <span className={cx(box, "bg-tk-sunk text-tk-ink")}>
+    <span className={cx(box, HEALTH_FILL.ok)}>
       <CheckIcon {...ic} />
     </span>
   ) : d!.state === "not" ? (
-    <span
-      className={cx(
-        box,
-        "text-cap font-semibold",
-        isStock(d!.why) ? HEALTH_FILL.critical : "border-tk-line text-tk-ink-2 border",
-      )}
-    >
+    <span className={cx(box, "text-cap font-semibold", HEALTH_FILL[doseTone(x)!])}>
       {NOT_CODE[d!.why!][0]}
     </span>
   ) : d!.state === "due" ? (
-    <span className={cx(box, "border-tk-ink text-tk-ink border")}>
+    <span className={cx(box, HEALTH_FILL.caution)}>
       <Clock3Icon {...ic} />
     </span>
   ) : (
@@ -1399,7 +1545,7 @@ function DayCell({ l, day }: { l: ChartLine; day: "y" | "t" }) {
         <span className="flex items-center gap-1.5">
           <span
             aria-hidden
-            className="bg-tk-sunk text-tk-ink rounded-ctl flex size-6 items-center justify-center"
+            className={cx(HEALTH_FILL.ok, "rounded-ctl flex size-6 items-center justify-center")}
           >
             <CheckIcon {...ICON} className="size-3.5" />
           </span>
@@ -1526,7 +1672,12 @@ function MarCell({
     );
   if (d!.state === "given")
     return (
-      <span className="text-tk-ink inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span
+        className={cx(
+          HEALTH_FILL.ok,
+          "rounded-mark text-cap inline-flex items-center gap-1 px-1.5 py-0.5 font-medium whitespace-nowrap",
+        )}
+      >
         <CheckIcon {...ICON} className="size-3.5 shrink-0" />
         <span className="sr-only">Given by </span>
         {surname(d!.by)}
@@ -1534,21 +1685,19 @@ function MarCell({
     );
   if (d!.state === "not") {
     const [code, word] = NOT_CODE[d!.why!];
-    const stock = isStock(d!.why);
+    const tone = doseTone(x)!;
     return (
       <span className="inline-flex items-center gap-1.5">
         <span
           aria-hidden
           className={cx(
             "rounded-mark text-cap flex size-5 shrink-0 items-center justify-center font-semibold",
-            stock ? HEALTH_FILL.critical : "border-tk-line text-tk-ink-2 border",
+            HEALTH_FILL[tone],
           )}
         >
           {code}
         </span>
-        <span
-          className={cx("text-cap leading-tight", stock ? FLAG_TEXT.critical : "text-tk-ink-2")}
-        >
+        <span className={cx("text-cap leading-tight", FLAG_TEXT[tone])}>
           <span className="sr-only">Not given: </span>
           {word}
         </span>
@@ -1556,23 +1705,49 @@ function MarCell({
     );
   }
   const due = d!.state === "due";
+  const dueChip = (
+    <span
+      className={cx(
+        HEALTH_FILL.caution,
+        "rounded-mark text-cap inline-flex items-center gap-1 px-1.5 py-0.5 font-medium whitespace-nowrap",
+      )}
+    >
+      <Clock3Icon {...ICON} className="size-3.5" />
+      Due, not recorded
+    </span>
+  );
+  if (open && due)
+    return (
+      <span className="flex flex-col items-start gap-1">
+        {dueChip}
+        <button
+          type="button"
+          onClick={onRecord}
+          aria-label={`Record the ${x.time} dose of ${name}`}
+          className={cx(
+            "rounded-ctl text-cap border-tk-line text-tk-ink hover:bg-tk-hover inline-flex min-h-7 items-center border px-2 font-medium",
+            FOCUS,
+          )}
+        >
+          Record
+        </button>
+      </span>
+    );
   if (open)
     return (
       <button
         type="button"
         onClick={onRecord}
-        aria-label={`Record the ${x.time} dose of ${name}${due ? ", due and not recorded" : ""}`}
+        aria-label={`Record the ${x.time} dose of ${name}`}
         className={cx(
-          "rounded-ctl text-cap hover:bg-tk-hover inline-flex min-h-7 items-center gap-1.5 border px-2 font-medium whitespace-nowrap",
-          due ? "border-tk-ink text-tk-ink" : "border-tk-line text-tk-ink-2 border-dashed",
+          "rounded-ctl text-cap border-tk-line text-tk-ink-2 hover:bg-tk-hover inline-flex min-h-7 items-center border border-dashed px-2 font-medium whitespace-nowrap",
           FOCUS,
         )}
       >
-        {due ? <Clock3Icon {...ICON} className="size-3.5" /> : null}
-        {due ? "Due · record" : "Record"}
+        Record
       </button>
     );
-  return <span className="text-cap text-tk-ink-3">{due ? "Due" : "To come"}</span>;
+  return due ? dueChip : <span className="text-cap text-tk-ink-3">To come</span>;
 }
 
 /** The ward's administration chart, as the paper chart lays it out: a block per medicine, a row per time. */
@@ -1585,6 +1760,7 @@ function RxChart({
   rows: { l: ChartLine; st: LS }[];
   onRecord: (id: string) => void;
 }) {
+  const { say } = usePharm();
   const regular = rows.filter((x) => !x.l.prn);
   const prn = rows.filter((x) => x.l.prn);
   const givers = [
@@ -1598,13 +1774,27 @@ function RxChart({
   const codes = [
     ...new Set(rows.flatMap(({ l }) => l.doses.flatMap((d) => (d.why ? [d.why] : [])))),
   ];
+  const daySlots = (day: "y" | "t") =>
+    regular.flatMap(({ l }) => slotsOf(l, day)).filter((x) => !x.before);
+  const total = (day: "y" | "t" | "n") => {
+    if (day === "n")
+      return `${plural(
+        regular.reduce((n, { l }) => n + (LINE_REGIMEN[l.id]?.times.length ?? 0), 0),
+        "dose",
+      )} planned`;
+    const xs = daySlots(day);
+    const done = xs.filter((x) => x.d!.state !== "todo");
+    return `${xs.filter((x) => x.d!.state === "given").length} of ${done.length} given`;
+  };
+  const today = daySlots("t");
+  const count = (st: string) => today.filter((x) => x.d!.state === st).length;
   const medCell = (l: ChartLine, st: LS, span: number) => (
     <th
       scope="rowgroup"
       rowSpan={span}
       className={cx(
         MAR_TD,
-        "bg-tk-surface border-tk-line sticky left-0 z-[1] w-44 min-w-44 border-r text-left align-top font-normal @3xl:w-[19rem] @3xl:min-w-[16rem]",
+        "bg-tk-surface border-tk-line min-w-44 border-r text-left align-top font-normal @3xl:sticky @3xl:left-0 @3xl:z-[1]",
       )}
     >
       <span className="flex flex-col items-start gap-1.5 py-0.5">
@@ -1642,6 +1832,32 @@ function RxChart({
         ) : (
           <Label>No allergy recorded</Label>
         )}
+        <Button
+          size="s"
+          tone="ghost"
+          icon={<PrinterIcon {...ICON} className="size-3.5" />}
+          onClick={() => say(`Medicine chart for ${p.name} sent to the printer (preview).`)}
+        >
+          Print
+        </Button>
+      </div>
+      <div
+        role="group"
+        aria-label="Today so far"
+        className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-4 py-2"
+      >
+        <span className="text-cap text-tk-ink-3">Today so far</span>
+        {count("given") ? <Flag tone="ok">{`${count("given")} given`}</Flag> : null}
+        {count("due") ? <Flag tone="caution">{`${count("due")} due, not recorded`}</Flag> : null}
+        {today.filter((x) => doseTone(x) === "caution" && x.d!.state === "not").length ? (
+          <Flag tone="caution">{`${today.filter((x) => doseTone(x) === "caution" && x.d!.state === "not").length} not given`}</Flag>
+        ) : null}
+        {today.filter((x) => doseTone(x) === "critical").length ? (
+          <Flag tone="critical">{`${today.filter((x) => doseTone(x) === "critical").length} not given: no stock`}</Flag>
+        ) : null}
+        <span
+          className={cx("text-cap text-tk-ink-2", NUM)}
+        >{`${count("todo")} still to come`}</span>
       </div>
       <div className="overflow-x-auto overscroll-x-contain">
         <table className="text-ui w-full min-w-[44rem] border-collapse @3xl:min-w-[52rem]">
@@ -1650,7 +1866,10 @@ function RxChart({
             <tr>
               <th
                 scope="col"
-                className={cx(MAR_TH, "bg-tk-surface border-tk-line sticky left-0 z-[1] border-r")}
+                className={cx(
+                  MAR_TH,
+                  "bg-tk-surface border-tk-line border-r @3xl:sticky @3xl:left-0 @3xl:z-[1]",
+                )}
               >
                 Medicine
               </th>
@@ -1672,6 +1891,7 @@ function RxChart({
                     {d.day}
                   </span>
                   <span className={cx("block font-normal", NUM)}>{d.sub}</span>
+                  <span className={cx("text-tk-ink-2 block font-normal", NUM)}>{total(d.key)}</span>
                 </th>
               ))}
             </tr>
@@ -1686,7 +1906,12 @@ function RxChart({
               return times.map((time, i) => (
                 <tr key={`${l.id}-${time}`}>
                   {i === 0 ? medCell(l, st, times.length) : null}
-                  <td className={cx(MAR_TD, "text-tk-ink font-medium", NUM)}>{time}</td>
+                  <td className={cx(MAR_TD, "text-tk-ink font-medium", NUM)}>
+                    <span className="flex flex-col items-start gap-0.5">
+                      {time}
+                      {i === openAt ? <Label>Next</Label> : null}
+                    </span>
+                  </td>
                   {MAR_DAYS.map((d) => (
                     <td key={d.key} className={cx(MAR_TD, d.key === "t" && "bg-tk-sunk")}>
                       {d.key === "n" ? (
@@ -1719,12 +1944,17 @@ function RxChart({
                       <span className="flex flex-col items-start gap-1.5">
                         {log.map((x, j) => (
                           <span key={j} className="flex flex-col">
-                            <span className="text-tk-ink inline-flex items-center gap-1.5">
+                            <span
+                              className={cx(
+                                HEALTH_FILL.ok,
+                                "rounded-mark text-cap inline-flex w-fit items-center gap-1 px-1.5 py-0.5 font-medium",
+                              )}
+                            >
                               <CheckIcon {...ICON} className="size-3.5 shrink-0" />
                               <span className="sr-only">Given by </span>
                               {surname(x.by)}
                             </span>
-                            <span className="text-cap text-tk-ink-3 pl-5">{x.why}</span>
+                            <span className="text-cap text-tk-ink-3 pt-0.5">{x.why}</span>
                           </span>
                         ))}
                         {d.key === "t" ? (
@@ -1752,31 +1982,46 @@ function RxChart({
         </table>
       </div>
       <dl className="text-cap text-tk-ink-3 m-0 flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
-        <div className="flex items-center gap-1.5">
-          <dt className="text-tk-ink">
-            <CheckIcon {...ICON} className="size-3.5" />
-            <span className="sr-only">Tick</span>
-          </dt>
-          <dd className="m-0">Given, with who gave it</dd>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <dt className="text-tk-ink">
-            <Clock3Icon {...ICON} className="size-3.5" />
-            <span className="sr-only">Clock</span>
-          </dt>
-          <dd className="m-0">Due, not recorded</dd>
-        </div>
-        {codes.map((c) => (
-          <div key={c} className="flex items-center gap-1.5">
+        {[
+          {
+            k: "given",
+            mark: <CheckIcon {...ICON} className="size-3" />,
+            c: HEALTH_FILL.ok,
+            t: "Given, with who gave it",
+          },
+          {
+            k: "due",
+            mark: <Clock3Icon {...ICON} className="size-3" />,
+            c: HEALTH_FILL.caution,
+            t: "Due, not recorded",
+          },
+          ...codes.map((c) => ({
+            k: c,
+            mark: NOT_CODE[c][0],
+            c: HEALTH_FILL[isStock(c) ? "critical" : "caution"],
+            t: `Not given: ${c.toLowerCase()}`,
+          })),
+          { k: "todo", mark: null, c: "border-tk-line border border-dashed", t: "To come" },
+        ].map((x) => (
+          <div key={x.k} className="flex items-center gap-1.5">
             <dt
               className={cx(
                 "rounded-mark flex size-5 items-center justify-center font-semibold",
-                isStock(c) ? HEALTH_FILL.critical : "border-tk-line text-tk-ink-2 border",
+                x.c,
               )}
             >
-              {NOT_CODE[c][0]}
+              {x.mark}
+              <span className="sr-only">
+                {x.k === "given"
+                  ? "Tick"
+                  : x.k === "due"
+                    ? "Clock"
+                    : x.k === "todo"
+                      ? "Dashed box"
+                      : ""}
+              </span>
             </dt>
-            <dd className="m-0">{c}</dd>
+            <dd className="m-0">{x.t}</dd>
           </div>
         ))}
         <div className="flex items-center gap-1.5">

@@ -9,6 +9,8 @@
  *   ok (green)       in range: more than 7 days at a place, 2 to 6 months in the store
  *
  * The owner also asked for green on the parts a complete prescription holds that are present (the Rx footer).
+ * And for status colours on the inpatient medicine chart: green given, amber not given for a ward reason or due
+ * and not recorded, red not given for lack of stock; each with its tick, letter or clock and words.
  *
  * Anything without a judgement (not moving, no use recorded) stays in plain ink.
  */
