@@ -184,11 +184,24 @@ export interface Chronic {
   reminded?: boolean;
   rx: RefillRx;
   order?: RefillOrder;
+  sig: Sig;
+}
+/** The prescription line as written: a standard regimen, assumed signed for the prototype. */
+export interface Sig {
+  strength: string;
+  dose: string;
+  freq: string;
+  /** Days each supply covers. */
+  days: number;
+  /** Refills the prescriber allowed when signing. */
+  of?: number;
 }
 export const GOING = ["Taking as prescribed", "Missed some doses", "Stopped early", "Not started"];
 export interface CheckIn {
   date: string;
   how: string;
+  /** "Reached", or why the patient was not: a failed call is still recorded. */
+  reached?: "Reached" | "No answer" | "Wrong number";
   going: string;
   missed: number;
   se: string[];
@@ -202,6 +215,11 @@ export interface CourseLine {
   day: number;
   total: number;
   units: number;
+  /** Doses a day, from the prescription. */
+  perDay: number;
+  sig: Sig;
+  /** Doses taken on each day so far, as the patient said; null where nobody asked. */
+  taken: (number | null)[];
   checks: CheckIn[];
   due: boolean;
   /** The last day of the course, once it has passed. */
@@ -977,6 +995,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "28 Feb",
       daysLeft: 79,
+      sig: { strength: "500 mg", dose: "1 tablet", freq: "twice a day", days: 90, of: 3 },
       rx: { by: "Dr Mukasa", at: "1 Dec", left: 2 },
     },
     {
@@ -989,6 +1008,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "28 Feb",
       daysLeft: 79,
+      sig: { strength: "5 mg", dose: "1 tablet", freq: "once a day", days: 90, of: 3 },
       rx: { by: "Dr Mukasa", at: "1 Dec", left: 2 },
     },
     {
@@ -1026,6 +1046,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "9 Dec",
       daysLeft: -2,
+      sig: { strength: "5 mg", dose: "2 tablets", freq: "once a day", days: 30, of: 3 },
       rx: { by: "Dr Mukasa", at: "12 Aug", left: 0 },
       order: { via: "SMS", at: "Thu 10 Dec", dr: "Dr Mukasa", stage: "doctor" },
     },
@@ -1047,6 +1068,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "3 Jan",
       daysLeft: 23,
+      sig: { strength: "480 mg", dose: "2 tablets", freq: "once a day", days: 90, of: 2 },
       rx: { by: "Dr Okello", at: "5 Oct", left: 1 },
     },
     {
@@ -1067,6 +1089,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "11 Dec",
       daysLeft: 0,
+      sig: { strength: "200 mg", dose: "1 tablet", freq: "once a day", days: 30, of: 1 },
       rx: { by: "Dr Nabirye", at: "11 Nov", left: 0 },
       order: {
         via: "Pharmacy",
@@ -1094,6 +1117,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "14 Dec",
       daysLeft: 3,
+      sig: { strength: "500 mg", dose: "2 tablets", freq: "twice a day", days: 30, of: 2 },
       rx: { by: "Dr Mukasa", at: "15 Oct", left: 1 },
     },
     {
@@ -1107,6 +1131,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "16 Dec",
       daysLeft: 5,
+      sig: { strength: "5 mg", dose: "1 tablet", freq: "once a day", days: 30, of: 2 },
       rx: { by: "Dr Mukasa", at: "18 Oct", left: 1 },
     },
     {
@@ -1136,6 +1161,13 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "16 Dec",
       daysLeft: 5,
+      sig: {
+        strength: "20 mg modified-release",
+        dose: "1 tablet",
+        freq: "twice a day",
+        days: 30,
+        of: 2,
+      },
       rx: { by: "Dr Mukasa", at: "18 Oct", left: 1 },
       order: {
         via: "At the window",
@@ -1156,6 +1188,9 @@ export const WP_SEED: WardptsState = {
       day: 3,
       total: 5,
       units: 15,
+      sig: { strength: "500 mg", dose: "1 capsule", freq: "three times a day", days: 5 },
+      perDay: 3,
+      taken: [3, 3],
       checks: [
         {
           date: "Thu 10 Dec",
@@ -1176,6 +1211,9 @@ export const WP_SEED: WardptsState = {
       day: 5,
       total: 7,
       units: 14,
+      sig: { strength: "500 mg", dose: "1 tablet", freq: "twice a day", days: 7 },
+      perDay: 2,
+      taken: [1, 1, null, null],
       checks: [
         {
           date: "Tue 8 Dec",
@@ -1196,6 +1234,9 @@ export const WP_SEED: WardptsState = {
       day: 7,
       total: 7,
       units: 21,
+      sig: { strength: "500 mg", dose: "1 capsule", freq: "three times a day", days: 7 },
+      perDay: 3,
+      taken: [3, 3, 3, 3, 2, 3, 3],
       checks: [
         {
           date: "Thu 3 Dec",
