@@ -315,6 +315,19 @@ export const WP_SEED: WardptsState = {
       admitted: "Thu 10 Dec",
       by: "Dr Nabirye, Medical",
     },
+    {
+      id: "ip11",
+      name: "Peter Ssali",
+      no: "SH-0108",
+      sex: "M",
+      age: 48,
+      ward: "wardA",
+      bed: "Bed 16",
+      dx: "Sepsis from a pressure sore, paraplegia",
+      allergy: null,
+      admitted: "Fri 6 Nov",
+      by: "Dr Mukasa, Medical",
+    },
   ],
   lines: [
     {
@@ -728,6 +741,75 @@ export const WP_SEED: WardptsState = {
       returned: 0,
       checked: { by: PH, at: "Thu 10 Dec" },
     },
+    {
+      id: "L20",
+      pt: "ip11",
+      med: "c",
+      started: "Sun 15 Nov",
+      by: "Dr Mukasa",
+      doses: [g("y", NA), g("y", NO), g("y", NO), g("t", NO), g("t", NA), todo],
+      need: [2, 3, 6],
+      rest: 0,
+      supplies: [
+        {
+          id: "S43",
+          units: 12,
+          batch: "LS-43",
+          at: "Tue 8 Dec",
+          by: PH,
+          recv: recv("Tue 8 Dec", NA),
+        },
+      ],
+      givenUnits: 5,
+      returned: 0,
+      checked: { by: PH, at: "Sun 15 Nov" },
+    },
+    {
+      id: "L21",
+      pt: "ip11",
+      med: "b",
+      started: "Mon 23 Nov",
+      by: "Dr Nabirye",
+      doses: [g("y", NA), g("y", NO), g("t", NA), todo],
+      need: [1, 2, 4],
+      rest: 0,
+      supplies: [
+        {
+          id: "S44",
+          units: 10,
+          batch: "LS-44",
+          at: "Tue 8 Dec",
+          by: PH,
+          recv: recv("Tue 8 Dec", NA),
+        },
+      ],
+      givenUnits: 3,
+      returned: 0,
+      checked: { by: PH, at: "Mon 23 Nov" },
+    },
+    {
+      id: "L22",
+      pt: "ip11",
+      med: "e",
+      started: "Tue 17 Nov",
+      by: "Dr Mukasa",
+      doses: [g("y", NA), g("t", NA)],
+      need: [1, 1, 2],
+      rest: 0,
+      supplies: [
+        {
+          id: "S45",
+          units: 14,
+          batch: "LS-45",
+          at: "Tue 8 Dec",
+          by: PH,
+          recv: recv("Tue 8 Dec", NA),
+        },
+      ],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: PH, at: "Tue 17 Nov" },
+    },
   ],
   ipNotes: {
     ip3: [
@@ -1109,4 +1191,158 @@ export const LINE_REGIMEN: Record<string, LineRegimen> = {
   L17: { ...GENT, times: ["08:00"], long: "Until review" },
   L18: { ...GENT, times: ["08:00"], long: "Until review" },
   L19: { ...GENT, times: ["08:00"], long: "Until review" },
+  L20: { ...PARA, often: "8-hourly", times: ["02:00", "10:00", "18:00"], long: "Until review" },
+  L21: {
+    route: "PO",
+    strength: "20 mg capsule",
+    dose: "20 mg",
+    often: "BD",
+    times: ["08:00", "20:00"],
+    long: "Until review",
+  },
+  L22: { ...VITB, long: "Until review" },
+};
+
+/**
+ * A long-stay patient's prescriptions over the whole admission, so the chart can show a week or a month: each
+ * chain is one treatment, with each order in it from the day it started to the day it ended and why (a switch, a
+ * dose change, a stop or a finished course). Day 1 is Fri 6 Nov, the day of admission; day 36 is today, Fri 11 Dec.
+ * The last two days come from the chart lines above. Missed doses on earlier days are invented and disclosed.
+ */
+export interface LongOrder {
+  key: string;
+  med: string;
+  r: LineRegimen;
+  from: number;
+  /** The last day the order ran; none while it still runs. */
+  to?: number;
+  end?: "Switched" | "Dose changed" | "Stopped" | "Course complete";
+  why?: string;
+  by: string;
+  /** The chart line that carries it now, while it runs. */
+  line?: string;
+  prn?: boolean;
+  /** Earlier days with a dose not given, and why. */
+  misses?: Record<number, NotWhy>;
+  /** Earlier days a when-needed medicine was given, and how many times. */
+  prnDays?: Record<number, number>;
+}
+export const LONG_STAY: Record<string, { admitted: number; chains: LongOrder[][] }> = {
+  ip11: {
+    admitted: 1,
+    chains: [
+      [
+        {
+          key: "ls-fluids",
+          med: "f",
+          r: {
+            route: "IV",
+            strength: "0.9%, 1 L bag",
+            dose: "1 L",
+            often: "8-hourly",
+            times: ["02:00", "10:00", "18:00"],
+            long: "Until review",
+          },
+          from: 1,
+          to: 3,
+          end: "Stopped",
+          why: "Drinking well",
+          by: "Dr Mukasa",
+        },
+      ],
+      [
+        {
+          key: "ls-gent",
+          med: "d",
+          r: { ...GENT, times: ["08:00"], long: "7 days" },
+          from: 1,
+          to: 7,
+          end: "Course complete",
+          by: "Dr Mukasa",
+          misses: { 4: "Cannula not working" },
+        },
+      ],
+      [
+        {
+          key: "ls-morph",
+          med: "x",
+          r: {
+            route: "IV",
+            strength: "10 mg/mL ampoule",
+            dose: "5 mg",
+            often: "4-hourly PRN",
+            times: [],
+            long: "Until review",
+          },
+          from: 1,
+          to: 9,
+          end: "Switched",
+          why: "Pain controlled by mouth",
+          by: "Dr Mukasa",
+          prn: true,
+          prnDays: { 1: 3, 2: 4, 3: 3, 4: 2, 5: 2, 6: 2, 7: 1, 8: 1, 9: 1 },
+        },
+        {
+          key: "ls-para",
+          med: "c",
+          r: {
+            ...PARA,
+            often: "8-hourly",
+            times: ["02:00", "10:00", "18:00"],
+            long: "Until review",
+          },
+          from: 10,
+          by: "Dr Mukasa",
+          line: "L20",
+          misses: { 21: "Patient refused", 29: "No stock on the ward" },
+        },
+      ],
+      [
+        {
+          key: "ls-ppi1",
+          med: "b",
+          r: {
+            route: "PO",
+            strength: "20 mg capsule",
+            dose: "20 mg",
+            often: "OD",
+            times: ["08:00"],
+            long: "Until review",
+          },
+          from: 2,
+          to: 17,
+          end: "Dose changed",
+          why: "Dyspepsia on 20 mg once a day",
+          by: "Dr Nabirye",
+          misses: { 9: "No stock at the pharmacy" },
+        },
+        {
+          key: "ls-ppi2",
+          med: "b",
+          r: {
+            route: "PO",
+            strength: "20 mg capsule",
+            dose: "20 mg",
+            often: "BD",
+            times: ["08:00", "20:00"],
+            long: "Until review",
+          },
+          from: 18,
+          by: "Dr Nabirye",
+          line: "L21",
+        },
+      ],
+      [
+        {
+          key: "ls-vitb",
+          med: "e",
+          r: { ...VITB, long: "Until review" },
+          from: 12,
+          by: "Dr Mukasa",
+          line: "L22",
+          misses: { 25: "Patient vomited" },
+        },
+      ],
+    ],
+  },
 };
