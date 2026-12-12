@@ -352,6 +352,58 @@ export interface CdEntry {
   by: string;
   witness: string | null;
   tags?: string[];
+  /** Minutes since 1 December, for sorting and "last 24 h". */
+  ts?: number;
+  /** What kind of line this is (the `kind` words are what the book reads). */
+  type?: CdMove;
+  /** Voucher, delivery note, return slip, incident or destruction certificate. */
+  ref?: string;
+  prescriber?: string;
+  batch?: string;
+  /** For a late entry: when it was typed, and by whom. */
+  entered?: string;
+}
+export type CdMove =
+  | "open"
+  | "receive"
+  | "issue"
+  | "give"
+  | "handout"
+  | "return"
+  | "destroy"
+  | "adjust";
+/** Controlled stock on its way into a register: from the supplier, from the store, or back from a place. */
+export interface CdReceipt {
+  id: string;
+  med: string;
+  from: string;
+  to: PlaceId;
+  qty: number;
+  ref: string;
+  kind: "delivery" | "issue" | "return";
+  sent: string;
+  ts: number;
+  sentBy: string;
+  state: "on_the_way" | "received" | "short";
+  counted?: number;
+  received?: string;
+  by?: string;
+  witness?: string;
+}
+/** Controlled stock set aside for destruction: it stays in the register until it is destroyed with a witness. */
+export interface CdDisposal {
+  id: string;
+  med: string;
+  place: PlaceId;
+  qty: number;
+  reason: string;
+  batch: string;
+  since: string;
+  by: string;
+  state: "held" | "destroyed";
+  done?: string;
+  cert?: string;
+  witness?: string;
 }
 export interface CdRegister {
   id: string;
@@ -369,6 +421,13 @@ export interface CdFlag {
   meta: string;
   register?: string;
   closed?: string;
+  place?: PlaceId;
+  med?: string;
+  /** The register line the flag is about. */
+  entryNo?: number;
+  /** The balance check the flag is about. */
+  check?: string;
+  ts?: number;
 }
 export interface CdCheck {
   id: string;
@@ -378,6 +437,10 @@ export interface CdCheck {
   result: "ok" | "open" | "resolved";
   by: string;
   witness: string;
+  ts?: number;
+  /** One line per register counted: what the book said, and what was there. */
+  lines?: { med: string; expected: number; counted: number }[];
+  resolved?: string;
 }
 export interface Handover {
   id: string;
@@ -508,6 +571,8 @@ export interface PharmState {
   registers: CdRegister[];
   flags: CdFlag[];
   checks: CdCheck[];
+  cdReceipts?: CdReceipt[];
+  cdDisposals?: CdDisposal[];
   handovers: Handover[];
   handoverSent: string | null;
   cases: Case[];
