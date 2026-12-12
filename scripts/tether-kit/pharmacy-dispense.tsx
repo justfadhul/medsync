@@ -128,6 +128,17 @@ const RECORD: Record<string, Facts> = {
   p7: { dob: "05/05/1969", phone: "0772 905318", sex: "Female", address: "Lugazi, Buikwe" },
   p8: { dob: "18/08/1981", phone: "0756 441902", sex: "Male", address: "Bweyogerere, Wakiso" },
 };
+/** The working diagnosis on each prescription (invented). Kept hidden until the pharmacist chooses to see it. */
+const DIAGNOSIS: Record<string, string> = {
+  p1: "Uncomplicated malaria; pain after a closed wrist fracture",
+  p2: "Pyelonephritis; dyspepsia",
+  p3: "Fever under review; poor appetite",
+  p4: "Uncomplicated malaria; gastritis",
+  p5: "Hyperemesis gravidarum",
+  p6: "Upper respiratory tract infection",
+  p7: "Uncomplicated malaria",
+  p8: "Renal colic",
+};
 /** Who wrote each prescription (invented). The real record carries the prescriber's signed identity. */
 const PRESCRIBER: Record<string, { name: string; cadre: string; reg: string; ext: string }> = {
   "Medical outpatients": {
@@ -1053,12 +1064,121 @@ type Work = {
   onChange: (lineId: string, patch: Partial<LinePick>) => void;
 };
 
+/**
+ * Who wrote it and who it is for, in two short rows. What a pharmacist must always see stays out: allergies,
+ * pregnancy, a child's missing weight. The rest opens on request; the diagnosis stays hidden until asked for, and
+ * looking is logged.
+ */
+function PeopleStrip({ rx }: { rx: Rx }) {
+  const { mut, me } = usePharm();
+  const p = PTS[rx.pt]!;
+  const f = RECORD[rx.pt];
+  const by = prescriberOf(rx);
+  const age = f ? ageOf(f.dob) : null;
+  const child = p.who === "Child";
+  const [more, setMore] = useState(false);
+  const [dx, setDx] = useState(false);
+  const showDx = () => {
+    setDx(true);
+    mut((d) => {
+      d.seq += 1;
+      d.audit.unshift({
+        id: `a${d.seq}`,
+        at: NOW.time,
+        today: true,
+        who: me,
+        cat: "Record viewed",
+        action: "Diagnosis viewed",
+        details: `${rx.id} · ${p.name}`,
+        witness: null,
+        tags: [],
+      });
+    });
+  };
+  const reveal = (on: boolean) =>
+    cx(
+      "ease-tk grid transition-[grid-template-rows,opacity] duration-250 motion-reduce:transition-none",
+      on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+    );
+  return (
+    <div className="divide-tk-line flex flex-col divide-y">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+        <span className="text-cap text-tk-ink-3 w-20 shrink-0">Prescriber</span>
+        <Person name={by.name} />
+        <span className={cx("text-cap text-tk-ink-2 flex-1", NUM)}>
+          {by.cadre || "Cadre not recorded"} · <Code>{by.reg || "No registration"}</Code> · {by.ext}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+        <span className="text-cap text-tk-ink-3 w-20 shrink-0">Patient</span>
+        <Person name={p.name} />
+        <span className={cx("text-cap text-tk-ink-2", NUM)}>
+          <Code>{p.no}</Code> · {age != null ? `${age} y` : "Age not recorded"} ·{" "}
+          {f?.sex ?? "Sex not recorded"}
+        </span>
+        <span className="flex flex-1 flex-wrap items-center gap-1">
+          {f?.allergy ? (
+            <Flag tone="caution">{`Allergy: ${f.allergy}`}</Flag>
+          ) : (
+            <span className="text-cap text-tk-ink-3">No allergy recorded</span>
+          )}
+          {f?.pregnant ? <Label>Pregnant</Label> : null}
+          {child ? (
+            f?.weight === "recorded" ? (
+              <Label>Weight on the prescription</Label>
+            ) : (
+              <Flag tone="caution">No weight</Flag>
+            )
+          ) : null}
+        </span>
+        <Button size="s" tone="ghost" aria-expanded={more} onClick={() => setMore((x) => !x)}>
+          {more ? "Fewer details" : "More details"}
+        </Button>
+      </div>
+      <div inert={!more} className={cx(reveal(more), !more && "border-t-0")}>
+        <div className="min-h-0 overflow-hidden">
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-2.5 @3xl:grid-cols-4">
+            <DocField label="Address">{f?.address ?? "Not recorded"}</DocField>
+            <DocField label="Phone">{f?.phone ?? "Not recorded"}</DocField>
+            <DocField label="Already taking">
+              {f?.taking?.length ? f.taking.map(medName).join(", ") : "Nothing recorded"}
+            </DocField>
+            <DocField label="Tether app">{f?.app ? "Uses it" : "Not on it"}</DocField>
+          </dl>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+        <span className="text-cap text-tk-ink-3 w-20 shrink-0">Diagnosis</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={reveal(dx)} inert={!dx}>
+            <span className="text-ui text-tk-ink min-h-0 overflow-hidden">
+              {DIAGNOSIS[rx.pt] ?? "Not on the prescription"}
+            </span>
+          </span>
+          {!dx ? (
+            <span className="text-cap text-tk-ink-3">
+              Hidden. Open it when it helps the check; looking is recorded.
+            </span>
+          ) : null}
+        </span>
+        <Button
+          size="s"
+          tone="ghost"
+          aria-expanded={dx}
+          onClick={() => (dx ? setDx(false) : showDx())}
+        >
+          {dx ? "Hide" : "Show diagnosis"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function RxDocument({ rx, work }: { rx: Rx; work: Work }) {
   const p = PTS[rx.pt]!;
   const f = RECORD[rx.pt];
   const by = prescriberOf(rx);
   const child = p.who === "Child";
-  const age = f ? ageOf(f.dob) : null;
   const items: { label: string; ok: boolean; note?: string }[] = [
     { label: "Prescriber, cadre and registration", ok: !!by.reg },
     { label: "Date and time", ok: true },
@@ -1115,48 +1235,7 @@ function RxDocument({ rx, work }: { rx: Rx; work: Work }) {
         </span>
       </header>
 
-      <dl className="divide-tk-line m-0 grid gap-0 divide-y @3xl:grid-cols-2 @3xl:divide-x @3xl:divide-y-0">
-        <div className="flex flex-col gap-2 px-4 py-3">
-          <span className="text-cap text-tk-ink-2 font-semibold">Prescriber</span>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            <DocField label="Name">
-              <Person name={by.name} />
-            </DocField>
-            <DocField label="Cadre">{by.cadre || "Not recorded"}</DocField>
-            <DocField label="Registration">
-              <Code>{by.reg || "Not recorded"}</Code>
-            </DocField>
-            <DocField label="Contact">{by.ext || "Not recorded"}</DocField>
-          </div>
-        </div>
-        <div className="flex flex-col gap-2 px-4 py-3">
-          <span className="text-cap text-tk-ink-2 font-semibold">Patient</span>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            <DocField label="Name">
-              <Person name={p.name} />
-            </DocField>
-            <DocField label="Hospital no.">
-              <Code>{p.no}</Code>
-            </DocField>
-            <DocField label="Age and sex">
-              {age != null ? `${age} y` : "Not recorded"} · {f?.sex ?? "Not recorded"}
-            </DocField>
-            <DocField label="Address">{f?.address ?? "Not recorded"}</DocField>
-            {child ? (
-              <DocField label="Weight">
-                {f?.weight === "recorded" ? "On the prescription" : "Not recorded"}
-              </DocField>
-            ) : null}
-            <DocField label="Allergies">{f?.allergy ?? "None recorded"}</DocField>
-            {f?.pregnant ? (
-              <DocField label="Pregnancy">Pregnant, recorded at the clinic</DocField>
-            ) : null}
-            <DocField label="Already taking">
-              {f?.taking?.length ? f.taking.map(medName).join(", ") : "Nothing recorded"}
-            </DocField>
-          </div>
-        </div>
-      </dl>
+      <PeopleStrip rx={rx} />
 
       <section aria-label="Medicines" className="border-tk-line border-t">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
