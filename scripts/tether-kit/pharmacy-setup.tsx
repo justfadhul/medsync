@@ -34,6 +34,7 @@ import {
   Avatar,
   Button,
   Checkbox,
+  ChipGroup,
   cx,
   FOCUS,
   IconButton,
@@ -556,6 +557,339 @@ const TAB_WORD: Record<SetupTab, string> = {
   messages: "Messages",
 };
 
+/* ─── Recording a decision ──────────────────────────────────────────────────────────────────────────── */
+
+/** What each answer changes on the desk, in words staff will recognise. Workflow only, no clinical advice. */
+const EFFECT: Record<string, Record<string, string>> = {
+  q1: {
+    "Pharmacist only":
+      "Hand-over needs a pharmacist signed in. With none on duty, Dispense opens read-only and medicines are owed.",
+    "Pharmacist or pharmacy technician":
+      "Technicians can check and hand over. Controlled drugs follow their own rule in Rules.",
+    "Pharmacist, technician, or a named nurse at night":
+      "The nurses named below can hand over from 17:00 to 08:00. Their hand-overs show on Today for a pharmacist to review in the morning.",
+  },
+  q24: {
+    "Electronic and paper side by side":
+      "Registers are kept in MedSync and on paper. Balance checks compare both.",
+    "Electronic only, paper retired after the parallel run":
+      "Paper registers stop when the parallel run ends; MedSync is the only register.",
+  },
+  hmis: {
+    "Columns match the paper forms": "Reports leave draft and can be submitted.",
+    "Columns need changes (say which)": "Reports stay drafts. Say which columns below.",
+  },
+};
+const CADRES = [
+  "Pharmacist",
+  "Pharmacy technician",
+  "Nurse",
+  "Midwife",
+  "Doctor",
+  "Clinical officer",
+] as const;
+const SOURCES = [
+  { value: "Minutes", label: "Meeting minutes" },
+  { value: "Memo", label: "Memo or letter" },
+  { value: "Policy", label: "Hospital policy" },
+] as const;
+const REVIEW = [
+  { value: "6", label: "In 6 months" },
+  { value: "12", label: "In a year" },
+  { value: "0", label: "No review" },
+] as const;
+
+function AnswerDialog({ it, onClose }: { it: GoItem; onClose: () => void }) {
+  const { s, X, up, me, say, lock } = useSetup();
+  const G = X.go;
+  const changing = it.status === "done" && !!it.answer;
+  const prev = it.answer ?? "";
+  const pickWit = it.id === "wit";
+  const firstChoice = it.choices?.find((c) => prev.startsWith(c)) ?? null;
+  const [choice, setChoice] = useState<string | null>(firstChoice);
+  const [cadres, setCadres] = useState<string[]>(
+    pickWit && prev ? CADRES.filter((c) => prev.includes(c)) : [],
+  );
+  const [names, setNames] = useState<string[]>(it.rec?.names ?? []);
+  const [text, setText] = useState("");
+  const [by, setBy] = useState(it.by ?? me);
+  const [source, setSource] = useState<string>(it.rec?.source ?? "Minutes");
+  const [ref, setRef] = useState(it.rec?.ref ?? "");
+  const [from, setFrom] = useState<"golive" | "now">("golive");
+  const [review, setReview] = useState<string>("12");
+  const [why, setWhy] = useState("");
+  const [filed, setFiled] = useState(false);
+  const nightNurse = it.id === "q1" && choice?.includes("nurse");
+  const needWhich = it.id === "hmis" && choice?.includes("changes");
+  const nurses = X.people.filter((p) => /nurse|midwife/i.test(p.cadre));
+  const deciders = [
+    ...new Set([
+      ...X.people.filter((p) => p.dept === "pharmacy").map((p) => p.name),
+      "Medical superintendent",
+      "Medicines and therapeutics committee",
+    ]),
+  ];
+  const effect = pickWit
+    ? cadres.length
+      ? `Only ${cadres.join(", ").toLowerCase()} appear in the witness picker on wards and in the pharmacy.`
+      : ""
+    : choice
+      ? (EFFECT[it.id]?.[choice] ?? "")
+      : "";
+  const dueIn = between(TODAY, it.due);
+  const state = goStatus(s, X, it);
+  const missing = pickWit
+    ? !cadres.length
+      ? "Pick at least one cadre"
+      : undefined
+    : it.choices
+      ? !choice
+        ? "Pick an answer"
+        : undefined
+      : !text.trim()
+        ? "Type the answer"
+        : undefined;
+  const block =
+    missing ??
+    (nightNurse && !names.length
+      ? "Name the nurses"
+      : needWhich && !text.trim()
+        ? "Say which columns"
+        : !by
+          ? "Say who decided"
+          : changing && !why.trim()
+            ? "Say why it changed"
+            : !filed
+              ? "Confirm the signed decision is filed"
+              : lock);
+  const answerOf = () => {
+    const base = pickWit ? cadres.join(", ") : (choice ?? text.trim());
+    const extra = [
+      nightNurse && names.length ? `Named: ${names.join(", ")}` : "",
+      choice || pickWit ? text.trim() : "",
+    ].filter(Boolean);
+    return [base, ...extra].join(". ");
+  };
+  const reviewWord = (() => {
+    if (review === "0") return "";
+    const [y, m] = TODAY.split("-").map(Number) as [number, number];
+    const t = new Date(Date.UTC(y, m - 1 + Number(review), 1));
+    return `review ${t.toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}`;
+  })();
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title={it.name}
+      description={
+        changing ? "Change the recorded answer. The old one stays on the record." : undefined
+      }
+      submit={changing ? "Save the new answer" : "Save answer"}
+      missing={block}
+      onSubmit={() => {
+        const answer = answerOf();
+        up((x) => {
+          const y = x.go.items.find((i) => i.id === it.id)!;
+          if (changing)
+            y.history = [
+              { answer: prev, by: it.by ?? "", at: it.at ?? "", why: why.trim() },
+              ...(y.history ?? []),
+            ];
+          y.status = "done";
+          y.answer = answer;
+          y.by = by;
+          y.at = STAMP;
+          y.rec = {
+            source,
+            ref: ref.trim(),
+            from: from === "golive" ? `from go-live, ${fmtD(G.target)}` : `from ${fmtD(TODAY)}`,
+            review: reviewWord,
+            names: nightNurse ? names : undefined,
+          };
+          x.go.log.unshift({
+            when: STAMP,
+            what: `${by} ${changing ? "changed" : "recorded"} the answer to "${it.name}"`,
+          });
+        });
+        say(changing ? "New answer recorded. The old one is kept." : "Answer recorded.");
+        onClose();
+      }}
+    >
+      <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {pickWit ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-cap text-tk-ink-2 font-medium">Cadres who may witness</span>
+              <ChipGroup
+                label="Cadres who may witness"
+                value={cadres}
+                onChange={setCadres}
+                options={CADRES.map((c) => ({ value: c, label: c }))}
+              />
+            </div>
+          ) : it.choices ? (
+            <RadioGroup
+              label="Answer"
+              value={choice}
+              onChange={setChoice}
+              options={it.choices.map((c) => ({
+                value: c,
+                label: c,
+                note: EFFECT[it.id]?.[c],
+              }))}
+            />
+          ) : null}
+          {nightNurse ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-cap text-tk-ink-2 font-medium">
+                Named nurses{" "}
+                <span className={cx("text-tk-ink-3 font-normal", NUM)}>{names.length} chosen</span>
+              </span>
+              <ChipGroup
+                label="Named nurses"
+                value={names}
+                onChange={setNames}
+                options={nurses.map((n) => ({ value: n.name, label: n.name }))}
+              />
+            </div>
+          ) : null}
+          <TextField
+            label={needWhich ? "Which columns" : it.choices || pickWit ? "Details" : "The answer"}
+            optional={!!(it.choices || pickWit) && !needWhich}
+            rows={2}
+            value={text}
+            onChange={setText}
+            placeholder={needWhich ? "e.g. Section 3, add a column for donated stock" : undefined}
+          />
+          <div className="grid gap-3 @md:grid-cols-2">
+            <PickField
+              label="Decided by"
+              value={by}
+              onChange={setBy}
+              options={deciders.map((d) => ({ value: d, label: d }))}
+            />
+            <TextField
+              label="Reference"
+              optional
+              value={ref}
+              onChange={setRef}
+              placeholder="e.g. MTC minute 4/12"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-2 font-medium">Written down in</span>
+            <Segments
+              label="Written down in"
+              value={source}
+              onChange={setSource}
+              options={SOURCES}
+            />
+          </div>
+          <div className="grid gap-3 @md:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-cap text-tk-ink-2 font-medium">Applies</span>
+              <Segments
+                label="Applies"
+                value={from}
+                onChange={setFrom}
+                options={[
+                  { value: "golive", label: `At go-live` },
+                  { value: "now", label: "From today" },
+                ]}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-cap text-tk-ink-2 font-medium">Review</span>
+              <Segments label="Review" value={review} onChange={setReview} options={REVIEW} />
+            </div>
+          </div>
+          {changing ? (
+            <TextField label="Why it changed" rows={2} value={why} onChange={setWhy} />
+          ) : null}
+          <Checkbox
+            label="The signed decision is filed"
+            note={`${SOURCES.find((x) => x.value === source)!.label}${ref.trim() ? `, ${ref.trim()}` : ""}`}
+            checked={filed}
+            onChange={(e) => setFiled(e.target.checked)}
+          />
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-3" aria-label="About this decision">
+          <Inset>
+            <span className="flex flex-wrap items-center gap-2">
+              <Tag state={state === "done" ? "done" : "todo"}>
+                {state === "done" ? "Answered" : dueIn < 0 ? "Overdue" : "To answer"}
+              </Tag>
+              {it.blocks && state !== "done" ? <Label>Blocks go-live</Label> : null}
+            </span>
+            <span className={cx("text-cap text-tk-ink-2 pt-1", NUM)}>
+              Owner: {it.owner} ·{" "}
+              {dueIn < 0
+                ? `was due ${fmtD(it.due)}, ${plural(-dueIn, "day")} late`
+                : `due ${fmtD(it.due)}`}
+            </span>
+          </Inset>
+          {changing ? null : (
+            <div className="flex flex-col gap-1">
+              <span className="text-cap text-tk-ink-3 font-medium">Until it is answered</span>
+              <span className="text-ui text-tk-ink-2">{it.why}</span>
+            </div>
+          )}
+          <div className="flex flex-col gap-1">
+            <span className="text-cap text-tk-ink-3 font-medium">Will be recorded as</span>
+            {missing ? (
+              <span className="text-ui text-tk-ink-3">Pick an answer to see the record.</span>
+            ) : (
+              <>
+                <span className="text-ui text-tk-ink">&ldquo;{answerOf()}&rdquo;</span>
+                {effect && pickWit ? (
+                  <span className="text-cap text-tk-ink-2">{effect}</span>
+                ) : null}
+                <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                  {[
+                    `Decided by ${by}`,
+                    `${SOURCES.find((x) => x.value === source)!.label}${ref.trim() ? ` ${ref.trim()}` : ""}`,
+                    from === "golive" ? `from go-live, ${fmtD(G.target)}` : "from today",
+                    reviewWord,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </>
+            )}
+          </div>
+          {changing ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-cap text-tk-ink-3 font-medium">Recorded now</span>
+              <span className="text-ui text-tk-ink">&ldquo;{prev}&rdquo;</span>
+              <span className="text-cap text-tk-ink-3">
+                {it.by}
+                {it.at ? ` · ${it.at}` : ""}
+              </span>
+            </div>
+          ) : null}
+          {it.history?.length ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-cap text-tk-ink-3 font-medium">Earlier answers</span>
+              <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
+                {it.history.map((h, i) => (
+                  <li key={i} className="flex flex-col gap-0.5 py-1.5">
+                    <span className="text-ui text-tk-ink-2">&ldquo;{h.answer}&rdquo;</span>
+                    <span className="text-cap text-tk-ink-3">
+                      {h.by} · {h.at} · changed because: {h.why}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </aside>
+      </div>
+    </FormDialog>
+  );
+}
+
 function Ring({ part, label }: { part: number; label: string }) {
   const r = 30;
   const c = 2 * Math.PI * r;
@@ -590,9 +924,6 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
   const [filter, setFilter] = useState<GoFilter>("all");
   const [editing, setEditing] = useState<string | null>(null);
   const [ans, setAns] = useState<GoItem | null>(null);
-  const [choice, setChoice] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [by, setBy] = useState("");
   const [goOpen, setGoOpen] = useState(false);
   const live = G.phase === "live" || G.phase === "retired";
   const st = (it: GoItem) => goStatus(s, X, it);
@@ -625,9 +956,6 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
 
   const act = (it: GoItem) => {
     if (it.kind === "record") {
-      setChoice(null);
-      setText("");
-      setBy(it.by ?? me);
       setAns(it);
       return;
     }
@@ -942,6 +1270,20 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
                           {it.kind === "record" && it.answer ? (
                             <span className="text-ui text-tk-ink">&ldquo;{it.answer}&rdquo;</span>
                           ) : null}
+                          {it.kind === "record" && it.rec ? (
+                            <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                              {[
+                                `${it.rec.source}${it.rec.ref ? ` ${it.rec.ref}` : ""}`,
+                                it.rec.from,
+                                it.rec.review,
+                                it.history?.length
+                                  ? plural(it.history.length, "earlier answer")
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          ) : null}
                           {state === "done" && it.by ? (
                             <span className={cx("text-cap text-tk-ink-3", NUM)}>
                               Done by {it.by}
@@ -1078,61 +1420,7 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
         </Lines>
       </Panel>
 
-      <FormDialog
-        open={!!ans}
-        onClose={() => setAns(null)}
-        title={ans?.name ?? ""}
-        description={ans ? `${ans.why} The answer is kept with who decided it.` : undefined}
-        submit="Save answer"
-        missing={
-          ans?.choices && !choice
-            ? "Pick an answer"
-            : !ans?.choices && !text.trim()
-              ? "Type the answer"
-              : !by.trim()
-                ? "Say who decided"
-                : undefined
-        }
-        onSubmit={() => {
-          const a = ans!;
-          const answer = choice ? `${choice}${text.trim() ? `. ${text.trim()}` : ""}` : text.trim();
-          up((x) => {
-            const y = x.go.items.find((i) => i.id === a.id)!;
-            y.status = "done";
-            y.answer = answer;
-            y.by = by.trim();
-            y.at = STAMP;
-            log(x, `${by.trim()} recorded the answer to "${a.name}"`);
-          });
-          say("Answer recorded.");
-          setAns(null);
-        }}
-      >
-        {ans?.choices ? (
-          <RadioGroup
-            label="Answer"
-            value={choice}
-            onChange={setChoice}
-            options={ans.choices.map((c) => ({ value: c, label: c }))}
-          />
-        ) : null}
-        <TextField
-          label={ans?.choices ? "Details" : "The answer"}
-          optional={!!ans?.choices}
-          rows={3}
-          value={text}
-          onChange={setText}
-          placeholder={
-            ans?.choices ? "Anything to add, e.g. which nurses" : "Who, by cadre, in words"
-          }
-        />
-        <TextField
-          label="Decided by"
-          value={by}
-          onChange={setBy}
-          placeholder="e.g. Edward Byaruhanga with the medical superintendent"
-        />
-      </FormDialog>
+      {ans ? <AnswerDialog key={ans.id} it={ans} onClose={() => setAns(null)} /> : null}
 
       <FormDialog
         open={goOpen}

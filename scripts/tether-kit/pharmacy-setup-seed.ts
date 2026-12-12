@@ -33,6 +33,10 @@ export interface GoItem {
   answer?: string;
   by?: string;
   at?: string;
+  /** How a recorded answer was decided: who, where it is written, and when it applies. */
+  rec?: { source: string; ref: string; from: string; review: string; names?: string[] };
+  /** Answers it replaced, newest first, each with why it changed. */
+  history?: { answer: string; by: string; at: string; why: string }[];
 }
 export const GO_GROUPS = [
   "Legal answers and safety switches",
