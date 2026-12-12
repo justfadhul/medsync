@@ -2,7 +2,7 @@ import type { Health } from "./health";
 import type { Hue } from "./tag";
 import type { ReactNode } from "react";
 
-import { cx, LABEL, NUM } from "./core";
+import { cx, LABEL, NUM, ONE_LINE } from "./core";
 import { HEALTH_FILL } from "./health";
 import { ChartReadout } from "./readout";
 import { Avatar } from "./surface";
@@ -363,7 +363,7 @@ export function BarChart({
           <tr key={b.key}>
             <th
               scope="row"
-              className="text-tk-ink-2 h-6 w-px pr-3 text-left font-normal whitespace-nowrap"
+              className={cx("text-tk-ink-2 h-6 w-px pr-3 text-left font-normal", ONE_LINE)}
             >
               {b.label}
             </th>
