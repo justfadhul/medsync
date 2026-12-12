@@ -150,6 +150,8 @@ export interface Toast {
   text: string;
   /** One way back, never a next step: "Undo". Pressing it runs `onAct` and closes the toast. */
   action?: { label: string; onAct: () => void };
+  /** Set while it fades out; leaving takes 150 ms, quicker than the 250 ms arrival. */
+  leaving?: boolean;
 }
 /**
  * Holds the toasts. `push("Sent to pharmacy")` shows one for four seconds. With an action
@@ -158,7 +160,10 @@ export interface Toast {
 export function useToasts() {
   const [items, setItems] = useState<Toast[]>([]);
   const next = useRef(1);
-  const dismiss = (id: number) => setItems((x) => x.filter((t) => t.id !== id));
+  const dismiss = (id: number) => {
+    setItems((x) => x.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), 150);
+  };
   const push = (text: string, action?: Toast["action"]) => {
     const id = next.current++;
     setItems((x) => [...x, { id, text, action }]);
@@ -193,7 +198,10 @@ export function ToastRegion({
       {items.map((t) => (
         <div
           key={t.id}
-          className="rounded-ctl bg-tk-act text-ui text-tk-on-act shadow-tk-float flex items-center gap-2 py-1 pr-1 pl-2.5"
+          className={cx(
+            "rounded-ctl bg-tk-act text-ui text-tk-on-act shadow-tk-float flex items-center gap-2 py-1 pr-1 pl-2.5 motion-reduce:animate-none",
+            t.leaving ? "animate-tk-out pointer-events-none" : "animate-tk-rise",
+          )}
         >
           <CheckIcon {...ICON} className="size-3.5" />
           {t.text}

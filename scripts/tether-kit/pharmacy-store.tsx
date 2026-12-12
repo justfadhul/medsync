@@ -22,6 +22,10 @@ import {
   Label,
   NUM,
   ProgressBar,
+  RollNumber,
+  SearchBox,
+  SwapIcon,
+  SwapText,
   Tag,
 } from "@/components/tether-kit";
 import { FormDialog, Line, Lines, Panel, PickField, Quiet, TextField, Views } from "./desk-frame";
@@ -453,13 +457,15 @@ function LowCards({
       {fits ? null : (
         <div className="flex items-center justify-end gap-1">
           <span className="text-cap text-tk-ink-3 mr-auto">
-            {still
-              ? "Scroll for more"
-              : paused
-                ? "Paused"
-                : held
-                  ? "Held while you look"
-                  : "Moves on every few seconds"}
+            <SwapText>
+              {still
+                ? "Scroll for more"
+                : paused
+                  ? "Paused"
+                  : held
+                    ? "Held while you look"
+                    : "Moves on every few seconds"}
+            </SwapText>
           </span>
           <IconButton size="s" label="Earlier cards" onClick={() => step(-1)}>
             <ChevronLeftIcon className="size-3.5" aria-hidden />
@@ -471,11 +477,13 @@ function LowCards({
               aria-pressed={paused}
               onClick={() => setPaused((p) => !p)}
             >
-              {paused ? (
-                <PlayIcon className="size-3.5" aria-hidden />
-              ) : (
-                <PauseIcon className="size-3.5" aria-hidden />
-              )}
+              <SwapIcon k={paused ? "play" : "pause"}>
+                {paused ? (
+                  <PlayIcon className="size-3.5" aria-hidden />
+                ) : (
+                  <PauseIcon className="size-3.5" aria-hidden />
+                )}
+              </SwapIcon>
             </IconButton>
           )}
           <IconButton size="s" label="Later cards" onClick={() => step(1)}>
@@ -551,16 +559,12 @@ function StockGrid({
   return (
     <Panel title="Stock by place" count={rows.length}>
       <div className="flex flex-wrap items-center gap-2 pt-3">
-        <input
-          type="search"
-          aria-label="Find a medicine"
+        <SearchBox
+          label="Find a medicine"
           placeholder="Find a medicine"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className={cx(
-            "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-8 w-48 border px-2.5",
-            FOCUS,
-          )}
+          onChange={setQ}
+          className="w-56"
         />
         <span role="group" aria-label="Show" className="flex flex-wrap gap-1">
           {(
@@ -864,16 +868,12 @@ function StoreStockTable({ onCard }: { onCard: (id: string) => void }) {
       }
     >
       <div className="flex flex-wrap items-center gap-2 pt-3">
-        <input
-          type="search"
-          aria-label="Find an item"
+        <SearchBox
+          label="Find an item"
           placeholder="Find an item"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className={cx(
-            "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-8 w-48 border px-2.5",
-            FOCUS,
-          )}
+          onChange={setQ}
+          className="w-56"
         />
         <span role="group" aria-label="State" className="flex flex-wrap gap-1">
           {(["all", ...STATES] as const).map((v) => {
@@ -1592,7 +1592,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                       NUM,
                     )}
                   >
-                    {t.value}
+                    <RollNumber value={t.value} />
                   </span>
                   {t.flag ? <Flag tone={t.flag.tone}>{t.flag.word}</Flag> : null}
                 </span>

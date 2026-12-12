@@ -10,13 +10,7 @@ import type { Decision, Owed, PlaceId, Rx } from "./pharmacy-data";
 import type { Health } from "@/components/tether-kit";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import {
-  ArrowLeftIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  PrinterIcon,
-  SearchIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, CircleAlertIcon, CircleCheckIcon, PrinterIcon } from "lucide-react";
 
 import {
   Avatar,
@@ -25,6 +19,7 @@ import {
   Checkbox,
   Code,
   cx,
+  DrawCheck,
   EmptyState,
   FOCUS,
   ICON,
@@ -32,7 +27,10 @@ import {
   NUM,
   Chip as Pick,
   RadioGroup,
+  SearchBox,
   Segments,
+  Shake,
+  SwapText,
   Tag,
 } from "@/components/tether-kit";
 import { FormDialog, Inset, Panel, Quiet, Sub, TextField, Views } from "./desk-frame";
@@ -421,6 +419,7 @@ function RxWork({
   const [idMode, setIdMode] = useState<"dob" | "phone">("dob");
   const [idVal, setIdVal] = useState("");
   const [idOk, setIdOk] = useState<boolean | null>(null);
+  const [misses, setMisses] = useState(0);
   const [counsel, setCounsel] = useState<string[]>([]);
   const [lang, setLang] = useState("English");
   const [labels, setLabels] = useState(true);
@@ -475,7 +474,9 @@ function RxWork({
   const checkId = () => {
     const want = digits(idMode === "dob" ? (facts?.dob ?? "") : (facts?.phone ?? ""));
     const got = digits(idVal);
-    setIdOk(got.length >= 4 && (idMode === "dob" ? got === want : want.endsWith(got)));
+    const ok = got.length >= 4 && (idMode === "dob" ? got === want : want.endsWith(got));
+    setIdOk(ok);
+    if (!ok) setMisses((n) => n + 1);
   };
 
   const handOver = () => {
@@ -718,27 +719,29 @@ function RxWork({
                   { value: "phone", label: "Ask phone number" },
                 ]}
               />
-              <input
-                className={cx(
-                  "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-44 border px-2",
-                  FOCUS,
-                )}
-                inputMode="numeric"
-                aria-label={
-                  idMode === "dob"
-                    ? "Patient's date of birth"
-                    : "Last digits of the patient's phone"
-                }
-                placeholder={idMode === "dob" ? "DD/MM/YYYY" : "Last 4 digits"}
-                value={idVal}
-                onChange={(e) => {
-                  setIdVal(e.target.value);
-                  setIdOk(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") checkId();
-                }}
-              />
+              <Shake n={misses}>
+                <input
+                  className={cx(
+                    "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-44 border px-2",
+                    FOCUS,
+                  )}
+                  inputMode="numeric"
+                  aria-label={
+                    idMode === "dob"
+                      ? "Patient's date of birth"
+                      : "Last digits of the patient's phone"
+                  }
+                  placeholder={idMode === "dob" ? "DD/MM/YYYY" : "Last 4 digits"}
+                  value={idVal}
+                  onChange={(e) => {
+                    setIdVal(e.target.value);
+                    setIdOk(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") checkId();
+                  }}
+                />
+              </Shake>
               <Button
                 size="s"
                 disabledReason={digits(idVal).length < 4 ? "Type at least 4 digits" : undefined}
@@ -748,7 +751,7 @@ function RxWork({
               </Button>
               {idOk === true ? (
                 <span className="text-cap text-tk-ink inline-flex items-center gap-1">
-                  <CircleCheckIcon {...ICON} className="size-3.5" /> Matches the record
+                  <DrawCheck ring /> <SwapText>Matches the record</SwapText>
                 </span>
               ) : idOk === false ? (
                 <span className="text-cap text-tk-ink inline-flex items-center gap-1">
@@ -809,7 +812,9 @@ function RxWork({
       {editable ? (
         <div className="border-tk-line bg-tk-surface sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t py-3">
           <span className="text-cap text-tk-ink-2 mr-auto min-w-0 flex-1 basis-56">
-            {missing ?? (allHeld ? "Every line is held." : "Ready to hand over.")}
+            <SwapText>
+              {missing ?? (allHeld ? "Every line is held." : "Ready to hand over.")}
+            </SwapText>
           </span>
           {rx.stage === "to_review" ? (
             <Button tone="ghost" onClick={stepAway}>
@@ -865,7 +870,7 @@ function Step({
           done ? "bg-tk-ink text-tk-surface border-tk-ink" : "border-tk-line-strong text-tk-ink-2",
         )}
       >
-        {done ? <CircleCheckIcon {...ICON} className="size-3.5" /> : n}
+        {done ? <DrawCheck /> : n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h3 className="text-ui text-tk-ink m-0 font-semibold">
@@ -914,7 +919,7 @@ function CheckRow({
           <span className="text-cap text-tk-ink-2">{c.body}</span>
           {answer ? (
             <span className="text-cap text-tk-ink inline-flex items-center gap-1">
-              <CircleCheckIcon {...ICON} className="size-3" /> {answer.why}
+              <DrawCheck className="size-3" /> {answer.why}
               {answer.who ? ` · ${answer.who}` : ""} · {me}
             </span>
           ) : notGiven ? (
@@ -1094,17 +1099,19 @@ function LineWork({
               >
                 −
               </Button>
-              <input
-                className={cx(
-                  "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-16 border px-2 text-right",
-                  NUM,
-                  FOCUS,
-                )}
-                inputMode="numeric"
-                aria-label={`Quantity of ${medName(m)}, in ${unitOf(m)}s`}
-                value={k.qty}
-                onChange={(e) => onChange({ qty: digits(e.target.value) })}
-              />
+              <Shake n={problem?.startsWith("Only") ? n : 0}>
+                <input
+                  className={cx(
+                    "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-16 border px-2 text-right",
+                    NUM,
+                    FOCUS,
+                  )}
+                  inputMode="numeric"
+                  aria-label={`Quantity of ${medName(m)}, in ${unitOf(m)}s`}
+                  value={k.qty}
+                  onChange={(e) => onChange({ qty: digits(e.target.value) })}
+                />
+              </Shake>
               <Button
                 size="s"
                 aria-label={`More ${medName(m)}`}
@@ -1213,16 +1220,13 @@ function OwedTable({ rows }: { rows: Owed[] }) {
   return (
     <Panel title="Owed and held" count={rows.length}>
       <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
-        <label className="border-tk-line-strong rounded-ctl flex h-8 min-w-0 flex-1 basis-48 items-center gap-1.5 border px-2">
-          <SearchIcon {...ICON} className="text-tk-ink-3 size-3.5" />
-          <input
-            className="text-ui text-tk-ink min-w-0 flex-1 bg-transparent outline-none"
-            placeholder="Search patient or medicine"
-            aria-label="Search owed lines"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </label>
+        <SearchBox
+          label="Search owed lines"
+          placeholder="Search patient or medicine"
+          value={q}
+          onChange={setQ}
+          className="flex-1 basis-48"
+        />
         <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
           {(["all", "shelf", "patient", "out", "held"] as const).map((k) => (
             <Pick key={k} selected={f === k} onClick={() => setF(k)}>
@@ -1508,16 +1512,13 @@ function DoneTable({ rows }: { rows: Rx[] }) {
   return (
     <Panel title="Handed over today" count={rows.length}>
       <div className="flex px-3 pt-3">
-        <label className="border-tk-line-strong rounded-ctl flex h-8 min-w-0 flex-1 basis-48 items-center gap-1.5 border px-2 @3xl:max-w-80">
-          <SearchIcon {...ICON} className="text-tk-ink-3 size-3.5" />
-          <input
-            className="text-ui text-tk-ink min-w-0 flex-1 bg-transparent outline-none"
-            placeholder="Search patient"
-            aria-label="Search handed over"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </label>
+        <SearchBox
+          label="Search handed over"
+          placeholder="Search patient"
+          value={q}
+          onChange={setQ}
+          className="flex-1 basis-48 @3xl:max-w-80"
+        />
       </div>
       {shown.length ? (
         <div className="overflow-x-auto px-3 pt-2 pb-3">

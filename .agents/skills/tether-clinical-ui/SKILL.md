@@ -14,6 +14,9 @@ This file is the working summary. The evidence, measurements and sources are in 
   and the 16 proposed Tether token and component changes.
 - `references/clinical.md`: 25 clinical principles, requirements for 17 medical component types, eight error modes,
   and 17 open conflicts for the owner and the Clinical Safety Officer (CSO).
+- `references/motion.md`: the motion catalogue the owner asked to keep using (rolling numbers, state swaps, drawn
+  ticks, the error shake, toast in and out, dissolving clear): the parts in `motion.tsx`, where each goes, and what
+  stays forbidden.
 
 Read the reference that matches the job before writing code. Claims there marked "(recall, unverified)" are not
 evidence; don't cite them as such.

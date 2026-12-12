@@ -7,7 +7,7 @@
 import type { PlaceId } from "./pharmacy-data";
 import { useState } from "react";
 
-import { Button, Checkbox, Code, cx, FOCUS, NUM } from "@/components/tether-kit";
+import { Button, Checkbox, Code, cx, FOCUS, NUM, RollNumber } from "@/components/tether-kit";
 import { FormDialog, PickField, Quiet, TextField } from "./desk-frame";
 import { medName, MEDS, NOW, placeName } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
@@ -598,7 +598,9 @@ export function ReceiveFlow({ onClose }: { onClose: () => void }) {
         />
       ) : null}
       <p className={cx("text-ui text-tk-ink m-0 font-medium", NUM)}>
-        {used.length} {used.length === 1 ? "line" : "lines"} · {ugx(total)}
+        <RollNumber
+          value={`${used.length} ${used.length === 1 ? "line" : "lines"} · ${ugx(total)}`}
+        />
       </p>
     </FormDialog>
   );

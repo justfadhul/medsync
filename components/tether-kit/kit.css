@@ -279,6 +279,65 @@
       filter: blur(3px);
     }
   }
+  /* The motion catalogue (motion.tsx): each one says something changed, never decorates. */
+  /* A digit that changed rolls up into place, 250 ms, 40 ms apart from its neighbour. */
+  --animate-tk-digit: tk-digit 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  @keyframes tk-digit {
+    from {
+      opacity: 0;
+      transform: translateY(45%);
+      filter: blur(2px);
+    }
+  }
+  /* Words or an icon that changed state swap in place, 150 ms. */
+  --animate-tk-swap: tk-swap 150ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  @keyframes tk-swap {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+      filter: blur(2px);
+    }
+  }
+  /* A tick that draws itself once: done, matched, recorded. 250 ms. */
+  --animate-tk-draw: tk-draw 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  @keyframes tk-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  /* A wrong answer shakes once, each swing smaller than the last. 250 ms, 3 px at most. */
+  --animate-tk-shake: tk-shake 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  @keyframes tk-shake {
+    20% {
+      transform: translateX(-3px);
+    }
+    45% {
+      transform: translateX(3px);
+    }
+    70% {
+      transform: translateX(-1.5px);
+    }
+    90% {
+      transform: translateX(1px);
+    }
+  }
+  /* Leaving is quicker than arriving: cleared text and a closed toast fade out in 150 ms. */
+  --animate-tk-out: tk-out 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes tk-out {
+    to {
+      opacity: 0;
+      filter: blur(3px);
+    }
+  }
+  /* A toast arrives from below in 250 ms. */
+  --animate-tk-rise: tk-rise 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  @keyframes tk-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+      filter: blur(2px);
+    }
+  }
 }
 
 /* Print (notes, prescriptions, charts): light ground whatever the screen theme, no shadows, and nothing marked

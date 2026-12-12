@@ -32,6 +32,7 @@ import {
   PageHeader,
   PLACE,
   Popover,
+  RollNumber,
   Segments,
   Select,
   SideNav,
@@ -345,7 +346,7 @@ export function Panel({
                 NUM,
               )}
             >
-              {count}
+              <RollNumber value={count} />
             </span>
           ) : null}
           {aside ? <span className="text-cap text-tk-ink-3 min-w-0 basis-60">{aside}</span> : null}
@@ -412,7 +413,7 @@ export function Views<V extends string>({
                       NUM,
                     )}
                   >
-                    {t.count}
+                    <RollNumber value={t.count} />
                   </span>
                 ) : null}
               </button>
