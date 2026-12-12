@@ -2439,38 +2439,56 @@ function InpatientRecord({
 
 /* ─── Track: one prescription from prescribing to the ledger ────────────────────────────────────────── */
 
-function Step({
+type StepState = "done" | "doing" | "todo";
+
+/** One stop on the track's rail: a node, its name and a short word under it. */
+function RailStep({
   n,
   title,
-  state,
   word,
-  children,
+  state,
 }: {
   n: number;
   title: string;
-  state: "done" | "doing" | "todo";
   word: string;
-  children: ReactNode;
+  state: StepState;
 }) {
   return (
-    <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 pb-4 last:pb-0">
+    <li className="relative flex min-w-0 flex-col items-center gap-1.5 text-center">
       <span
         aria-hidden
         className={cx(
-          "text-cap flex size-7 items-center justify-center rounded-full font-medium",
-          state === "done" ? "bg-tk-sunk text-tk-ink" : "border-tk-line text-tk-ink-3 border",
+          "text-cap relative z-[1] flex size-7 items-center justify-center rounded-full font-semibold",
+          state === "done"
+            ? "bg-tk-ink text-tk-surface"
+            : state === "doing"
+              ? "border-tk-ink text-tk-ink bg-tk-surface border-2"
+              : "border-tk-line text-tk-ink-3 bg-tk-surface border border-dashed",
           NUM,
         )}
       >
         {state === "done" ? <CheckIcon {...ICON} className="size-3.5" /> : n}
       </span>
-      <div className="flex min-w-0 flex-col gap-1.5 pt-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-ui text-tk-ink font-semibold">{title}</span>
-          <Tag state={state}>{word}</Tag>
-        </div>
-        {children}
-      </div>
+      <span className="text-cap text-tk-ink leading-tight font-semibold">{title}</span>
+      <span className="text-cap text-tk-ink-3 leading-tight">
+        <span className="sr-only">
+          {state === "done" ? "Done: " : state === "doing" ? "Under way: " : "Not yet: "}
+        </span>
+        {word}
+      </span>
+    </li>
+  );
+}
+
+/** One line in the track's history: when, who, what. */
+function Event({ when, who, children }: { when: string; who?: string; children: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 py-2">
+      <span className={cx("text-cap text-tk-ink-3 pt-0.5", NUM)}>{when}</span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="text-ui text-tk-ink">{children}</span>
+        {who ? <span className="text-cap text-tk-ink-3">{who}</span> : null}
+      </span>
     </li>
   );
 }
@@ -2482,242 +2500,313 @@ function TrackDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const p = st.p;
   const want24 = Math.max(1, l.need[1] - st.have);
   const [qty, setQty] = useState(Math.max(1, Math.min(st.pharm, want24)));
-  const c = { y: dayCounts(l, "y"), t: dayCounts(l, "t") };
-  const recordFacts = [
-    p.allergy
-      ? st.allergy
-        ? `Allergy recorded to this medicine: ${p.allergy.what}`
-        : `Allergy recorded: ${p.allergy.what}, not this medicine`
-      : "No allergy recorded",
-    st.controlled ? "Controlled: witness at each step" : null,
-    w.lines.filter((x) => x.pt === l.pt && x.med === l.med).length > 1 ? "Already taking it" : null,
-  ].filter(Boolean) as string[];
+  const twice = w.lines.filter((x) => x.pt === l.pt && x.med === l.med).length > 1;
+  const picked: StepState = l.prn || st.picked ? "done" : "todo";
+  const received: StepState = st.onWay ? "doing" : l.prn || st.received ? "done" : "todo";
+  const rail: { title: string; word: string; state: StepState }[] = [
+    { title: "Prescribed", word: l.started, state: "done" },
+    { title: "Checked", word: l.checked.at, state: "done" },
+    {
+      title: "Picked",
+      word: l.prn
+        ? "Ward stock"
+        : st.picked
+          ? units(st.picked)
+          : st.pharm
+            ? "Not yet"
+            : "None in store",
+      state: picked,
+    },
+    {
+      title: "On the ward",
+      word: st.onWay
+        ? `${units(st.onWay)} on the way`
+        : l.prn
+          ? "Ward stock"
+          : st.received
+            ? "Confirmed"
+            : "Not yet",
+      state: received,
+    },
+    {
+      title: "Given",
+      word: l.prn ? plural(st.given, "time") : `${st.given} of ${st.charted}`,
+      state: st.given ? "done" : "todo",
+    },
+    { title: "Ledger", word: "Adds up", state: "done" },
+  ];
+  const doneN = rail.filter((x) => x.state === "done").length;
+  /** A date as a number to sort the history by: "Thu 10 Dec" is 10, "Today 09:55" is 11 and a bit. */
+  const at = (t: string) => {
+    const today = /^Today (\d+):(\d+)/.exec(t);
+    if (today) return 11 + (Number(today[1]) * 60 + Number(today[2])) / 1440;
+    const day = /(\d+) Dec/.exec(t);
+    return day ? Number(day[1]) + 0.25 : 11;
+  };
+  const nowAt = 11 + (Number(NOW.time.slice(0, 2)) * 60 + Number(NOW.time.slice(3))) / 1440;
+  const history: { key: string; at: number; when: string; who?: string; body: ReactNode }[] = [
+    { key: "rx", at: at(l.started) - 0.1, when: l.started, who: l.by, body: "Prescribed" },
+    {
+      key: "ck",
+      at: at(l.checked.at) - 0.05,
+      when: l.checked.at,
+      who: l.checked.by,
+      body: "Checked by the pharmacy",
+    },
+    ...l.supplies.flatMap((x) => [
+      {
+        key: x.id,
+        at: at(x.at),
+        when: x.at,
+        who: x.by,
+        body: (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            Picked <b className={cx("font-semibold", NUM)}>{units(x.units)}</b>
+            <span className="text-cap text-tk-ink-3">
+              batch <Code>{x.batch}</Code>
+              {x.round ? " · round pick list" : ""}
+            </span>
+          </span>
+        ),
+      },
+      x.recv
+        ? {
+            key: `${x.id}r`,
+            at: at(x.recv.at) + 0.001,
+            when: x.recv.at,
+            who: x.recv.by,
+            body: `Confirmed on ${placeName(p.ward)}: ${units(x.units)}`,
+          }
+        : {
+            key: `${x.id}w`,
+            at: Math.max(at(x.at), nowAt) + 0.002,
+            when: "Now",
+            body: (
+              <span className="flex flex-wrap items-center gap-2">
+                <Tag state="doing">On the way</Tag>
+                <span>{`${units(x.units)}, not yet confirmed`}</span>
+                <Button
+                  size="s"
+                  tone="ghost"
+                  onClick={() => {
+                    change((y) => {
+                      y.lines
+                        .find((z) => z.id === l.id)!
+                        .supplies.find((z) => z.id === x.id)!.recv = {
+                        at: TODAY,
+                        by: WARD_NURSE[p.ward],
+                      };
+                    });
+                    say(`${placeName(p.ward)} confirmed ${units(x.units)} of ${medName(l.med)}.`);
+                  }}
+                >
+                  Demo: the ward confirms
+                </Button>
+              </span>
+            ),
+          },
+    ]),
+    ...(l.prn && !l.supplies.length
+      ? [
+          {
+            key: "ws",
+            at: at(l.started),
+            when: "Ward stock",
+            body: `Given from ${placeName(p.ward)}'s own stock: ${units(st.have)} there now`,
+          },
+        ]
+      : []),
+    { key: "dy", at: 10.9, when: "Yesterday", body: <DayCell l={l} day="y" /> },
+    { key: "dt", at: 11 + 8 / 24, when: "Today", body: <DayCell l={l} day="t" /> },
+    ...(l.returned
+      ? [
+          {
+            key: "rt",
+            at: nowAt + 0.01,
+            when: "Returned",
+            body: `${units(l.returned)} back to the main store`,
+          },
+        ]
+      : []),
+  ];
+  const ledger: [string, string][] = [
+    ["Picked", l.prn ? "Ward stock" : units(st.picked)],
+    ["Received", l.prn ? "Ward stock" : units(st.received)],
+    ["Given", units(l.givenUnits)],
+    ["Returned", units(l.returned)],
+    ["Should be on the ward", l.prn ? "Ward stock" : units(st.left)],
+  ];
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
       title={`Track: ${medName(l.med)} for ${p.name}`}
-      description={`${p.bed}, ${placeName(p.ward)} · ${l.prn ? "When needed" : "Regular"} · started ${l.started}`}
+      description={`${p.bed}, ${placeName(p.ward)} · ${p.no}`}
     >
-      <ol className="m-0 flex list-none flex-col p-0">
-        <Step n={1} title="Prescribed" state="done" word="Done">
-          <span className="text-cap text-tk-ink-2">
-            {l.started} · {l.by}. The dose and its times are on the signed chart, not shown here.
-          </span>
-        </Step>
-        <Step n={2} title="Checked by the pharmacy" state="done" word="Done">
-          <span className="text-cap text-tk-ink-2">
-            {l.checked.at} · {l.checked.by}
-          </span>
-          <span className="flex flex-wrap gap-1">
-            {recordFacts.map((f) =>
-              f.startsWith("Allergy recorded to") ? (
-                <StatusTag key={f} tone="critical">
-                  {f}
-                </StatusTag>
-              ) : (
-                <Chip key={f}>{f}</Chip>
-              ),
-            )}
-          </span>
-          <span className="text-cap text-tk-ink-3">
-            Signed dose check: not shown in the preview.
-          </span>
-        </Step>
-        <Step
-          n={3}
-          title="Picked and issued"
-          state={l.prn || st.picked ? "done" : "todo"}
-          word={l.prn ? "Ward stock" : st.picked ? "Done" : "Not yet"}
-        >
-          {l.prn ? (
-            <span className="text-cap text-tk-ink-2">
-              Given from {placeName(p.ward)}&apos;s own stock, not picked for this patient. Ward
-              stock now: {units(st.have)}.
-            </span>
-          ) : null}
-          {l.supplies.map((x) => (
-            <span key={x.id} className="text-cap text-tk-ink-2 flex flex-wrap gap-x-2">
-              <span className={cx("text-tk-ink font-medium", NUM)}>{units(x.units)}</span>
-              <span>
-                batch <Code>{x.batch}</Code>
-              </span>
-              <span className="text-tk-ink-3">
-                {x.at} · {x.by}
-                {x.round ? " · round pick list" : ""}
-              </span>
-            </span>
-          ))}
-          {!l.prn ? (
-            st.pharm ? (
-              <div className="bg-tk-sunk rounded-ctl flex flex-wrap items-center gap-2 px-3 py-2">
-                <span className="text-cap text-tk-ink-2 font-medium">Pick for this patient</span>
-                <CountStepper
-                  value={qty}
-                  onChange={setQty}
-                  label="Units to pick"
-                  min={1}
-                  max={st.pharm}
-                />
-                <Button size="s" tone="ghost" onClick={() => setQty(Math.min(st.pharm, want24))}>
-                  Next 24 h: {want24}
-                </Button>
-                {l.rest ? (
-                  <Button size="s" tone="ghost" onClick={() => setQty(Math.min(st.pharm, l.rest))}>
-                    Rest of course: {l.rest}
-                  </Button>
-                ) : null}
-                <Button
-                  size="s"
-                  tone="primary"
-                  onClick={() => {
-                    change((x, d) => {
-                      const ll = x.lines.find((y) => y.id === l.id)!;
-                      const batch = takeFromPharmacy(d, l.med, qty);
-                      ll.supplies.push({ id: `S${x.seq++}`, units: qty, batch, at: TODAY, by: me });
-                    });
-                    say(
-                      `Picked ${units(qty)} of ${medName(l.med)} for ${p.name}. On the way to ${placeName(p.ward)}.`,
-                    );
-                  }}
-                >
-                  Pick and send
-                </Button>
-                <span className="text-cap text-tk-ink-3 basis-full">
-                  The main store has {units(st.pharm)}; the first to expire goes first.
-                </span>
-              </div>
-            ) : (
-              <Flag tone="critical">
-                The main store has none. Ask the prescriber about another medicine.
-              </Flag>
-            )
-          ) : null}
-        </Step>
-        <Step
-          n={4}
-          title={`Received on ${placeName(p.ward)}`}
-          state={st.onWay ? "doing" : l.prn || st.received ? "done" : "todo"}
-          word={st.onWay ? "On the way" : l.prn || st.received ? "Done" : "Not yet"}
-        >
-          {l.supplies.length ? (
-            l.supplies.map((x) => (
-              <span
-                key={x.id}
-                className="text-cap text-tk-ink-2 flex flex-wrap items-center gap-x-2 gap-y-1"
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <RxPill l={l} />
+          {l.prn ? <Label hue="sky">When needed</Label> : <Label>Regular</Label>}
+          {st.allergy ? (
+            <StatusTag tone="critical">
+              Allergy recorded to this medicine: {p.allergy!.what}
+            </StatusTag>
+          ) : p.allergy ? (
+            <Chip>{`Allergy recorded: ${p.allergy.what}, not this medicine`}</Chip>
+          ) : (
+            <Chip>No allergy recorded</Chip>
+          )}
+          {st.controlled ? <Chip>Controlled: witness at each step</Chip> : null}
+          {twice ? <Chip>Already taking it</Chip> : null}
+        </div>
+
+        <div className="relative">
+          <span
+            aria-hidden
+            className="bg-tk-line absolute top-3.5 right-[8.33%] left-[8.33%] h-px"
+          />
+          <span
+            aria-hidden
+            className="bg-tk-ink ease-tk absolute top-3.5 left-[8.33%] h-px transition-[width] duration-400 motion-reduce:transition-none"
+            style={{
+              width: `${(Math.max(0, rail.findIndex((x) => x.state !== "done") === -1 ? 5 : rail.findIndex((x) => x.state !== "done") - 1) / 5) * 83.34}%`,
+            }}
+          />
+          <ol
+            aria-label={`The prescription's track: ${doneN} of ${rail.length} steps done`}
+            className="m-0 grid list-none grid-cols-6 gap-1 p-0"
+          >
+            {rail.map((x, i) => (
+              <RailStep key={x.title} n={i + 1} {...x} />
+            ))}
+          </ol>
+        </div>
+
+        <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+          <section aria-label="History" className="border-tk-line rounded-ctl border">
+            <h3 className="text-cap text-tk-ink-3 border-tk-line m-0 border-b px-3 py-2 font-medium">
+              History
+            </h3>
+            <ol className="divide-tk-line m-0 flex list-none flex-col divide-y px-3 py-0">
+              {history
+                .sort((a, b) => a.at - b.at)
+                .map((e) => (
+                  <Event key={e.key} when={e.when} who={e.who}>
+                    {e.body}
+                  </Event>
+                ))}
+            </ol>
+          </section>
+
+          <div className="flex flex-col gap-3">
+            {!l.prn ? (
+              <section
+                aria-label="Pick for this patient"
+                className="border-tk-line rounded-ctl flex flex-col gap-2.5 border p-3"
               >
-                <span className={cx("text-tk-ink font-medium", NUM)}>{units(x.units)}</span>
-                {x.recv ? (
-                  <span>
-                    confirmed {x.recv.at} · {x.recv.by}
-                  </span>
-                ) : (
+                <h3 className="text-ui text-tk-ink m-0 font-semibold">Pick for this patient</h3>
+                {st.pharm ? (
                   <>
-                    <span>on the way, not yet confirmed</span>
+                    <CountStepper
+                      value={qty}
+                      onChange={setQty}
+                      label="Units to pick"
+                      min={1}
+                      max={st.pharm}
+                    />
+                    <span className="flex flex-wrap gap-1">
+                      <Button
+                        size="s"
+                        tone="ghost"
+                        onClick={() => setQty(Math.min(st.pharm, want24))}
+                      >
+                        Next 24 h: {want24}
+                      </Button>
+                      {l.rest ? (
+                        <Button
+                          size="s"
+                          tone="ghost"
+                          onClick={() => setQty(Math.min(st.pharm, l.rest))}
+                        >
+                          Rest of course: {l.rest}
+                        </Button>
+                      ) : null}
+                    </span>
+                    <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                      Main store {units(st.pharm)} · first to expire goes first
+                    </span>
                     <Button
                       size="s"
-                      tone="ghost"
+                      tone="primary"
                       onClick={() => {
-                        change((y) => {
-                          y.lines
-                            .find((z) => z.id === l.id)!
-                            .supplies.find((z) => z.id === x.id)!.recv = {
+                        change((x, d) => {
+                          const ll = x.lines.find((y) => y.id === l.id)!;
+                          const batch = takeFromPharmacy(d, l.med, qty);
+                          ll.supplies.push({
+                            id: `S${x.seq++}`,
+                            units: qty,
+                            batch,
                             at: TODAY,
-                            by: WARD_NURSE[p.ward],
-                          };
+                            by: me,
+                          });
                         });
                         say(
-                          `${placeName(p.ward)} confirmed ${units(x.units)} of ${medName(l.med)}.`,
+                          `Picked ${units(qty)} of ${medName(l.med)} for ${p.name}. On the way to ${placeName(p.ward)}.`,
                         );
                       }}
                     >
-                      Demo: the ward confirms
+                      Pick and send
                     </Button>
                   </>
+                ) : (
+                  <Flag tone="critical">
+                    None in the main store: ask the prescriber about another medicine
+                  </Flag>
                 )}
-              </span>
-            ))
-          ) : (
-            <span className="text-cap text-tk-ink-3">
-              {l.prn ? "Already on the ward." : "Nothing sent yet."}
-            </span>
-          )}
-        </Step>
-        <Step
-          n={5}
-          title={`Given to the patient: ${l.prn ? plural(st.given, "time") : `${st.given} of ${st.charted} charted`}`}
-          state={st.given ? "done" : "todo"}
-          word={st.given ? "Given" : "Not yet"}
-        >
-          {l.prn ? (
-            <span className="text-cap text-tk-ink-2">
-              {(l.prnLog ?? []).map((x, i) => (
-                <span key={i} className="block">
-                  {x.day === "y" ? "Yesterday" : "Today"} · {x.by} · {x.why}
-                </span>
-              ))}
-            </span>
-          ) : (
-            <span className="text-cap text-tk-ink-2 flex flex-col gap-0.5">
-              {(["y", "t"] as const).map((d) => {
-                const k = c[d];
-                const bits = [
-                  k.given ? `${k.given} given` : "",
-                  ...k.why.map(([why, n]) => `${n} not given (${why.toLowerCase()})`),
-                  k.due ? `${k.due} not recorded` : "",
-                  k.todo ? `${k.todo} still to come` : "",
-                ].filter(Boolean);
-                return (
-                  <span key={d}>
-                    {d === "y" ? "Yesterday" : "Today"}: {bits.join(" · ") || "none charted"}
-                  </span>
-                );
-              })}
-            </span>
-          )}
-        </Step>
-        <Step n={6} title="Back to the pharmacy ledger" state="done" word="Adds up">
-          <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-1 @xl:grid-cols-5">
-            {[
-              ["Picked for this patient", l.prn ? "Ward stock" : units(st.picked)],
-              ["Received on the ward", l.prn ? "Ward stock" : units(st.received)],
-              ["Given", units(l.givenUnits)],
-              ["Returned", units(l.returned)],
-              ["Should still be on the ward", l.prn ? "Ward stock" : units(st.left)],
-            ].map(([k, v]) => (
-              <div key={k} className="flex flex-col">
-                <dt className="text-cap text-tk-ink-3">{k}</dt>
-                <dd className={cx("text-ui text-tk-ink m-0 font-medium", NUM)}>{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <span className="text-cap text-tk-ink-3">
-            Every pick, ward confirmation, dose given and return is a line in the ledger, so the
-            ward&apos;s stock always adds up.
-          </span>
-          {!l.prn && st.left ? (
-            <span>
-              <Button
-                size="s"
-                onClick={() => {
-                  const n = st.left;
-                  change((x, d) => {
-                    x.lines.find((y) => y.id === l.id)!.returned += n;
-                    const b =
-                      d.batches.find((y) => y.med === l.med && y.place === "store") ??
-                      d.batches.find((y) => y.med === l.med && y.place === "disp");
-                    if (b) b.units += n;
-                  });
-                  say(`${units(n)} of ${medName(l.med)} returned to the main store.`);
-                }}
-              >
-                Ward returns {units(st.left)} unused
-              </Button>
-            </span>
-          ) : null}
-        </Step>
-      </ol>
+              </section>
+            ) : null}
+            <section
+              aria-label="Ledger"
+              className="border-tk-line rounded-ctl flex flex-col gap-2 border p-3"
+            >
+              <h3 className="text-ui text-tk-ink m-0 font-semibold">Ledger</h3>
+              <dl className="m-0 flex flex-col gap-1">
+                {ledger.map(([k, v], i) => (
+                  <div
+                    key={k}
+                    className={cx(
+                      "flex items-baseline justify-between gap-3",
+                      i === ledger.length - 1 && "border-tk-line mt-1 border-t pt-2",
+                    )}
+                  >
+                    <dt className="text-cap text-tk-ink-3">{k}</dt>
+                    <dd className={cx("text-ui text-tk-ink m-0 font-medium", NUM)}>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {!l.prn && st.left ? (
+                <Button
+                  size="s"
+                  onClick={() => {
+                    const n = st.left;
+                    change((x, d) => {
+                      x.lines.find((y) => y.id === l.id)!.returned += n;
+                      const b =
+                        d.batches.find((y) => y.med === l.med && y.place === "store") ??
+                        d.batches.find((y) => y.med === l.med && y.place === "disp");
+                      if (b) b.units += n;
+                    });
+                    say(`${units(n)} of ${medName(l.med)} returned to the main store.`);
+                  }}
+                >
+                  Ward returns {units(st.left)} unused
+                </Button>
+              ) : null}
+            </section>
+          </div>
+        </div>
+      </div>
     </FormDialog>
   );
 }
