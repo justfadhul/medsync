@@ -1673,7 +1673,14 @@ function Counsel({
                   : `Hello ${name.split(" ")[0]}. These are your medicines`}{" "}
                 from today.
               </p>
-              <ol className="m-0 flex list-none flex-col gap-2 p-3">
+              <ol
+                tabIndex={0}
+                aria-label="Medicines in the message, scrolls"
+                className={cx(
+                  "m-0 flex max-h-80 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-3",
+                  FOCUS,
+                )}
+              >
                 {meds.map((m) => (
                   <MessageMed key={m} m={m} send={v.send} remind={v.remind} />
                 ))}
@@ -1722,7 +1729,7 @@ function MessageMed({ m, send, remind }: { m: string; send: Topic[]; remind: boo
   const leaflet = COUNSEL.filter((t) => t !== "How to take it" && send.includes(t));
   const times = remind && remindable(m) && rg ? (REMIND_AT[rg.often] ?? []) : [];
   return (
-    <li className="border-tk-line rounded-ctl flex flex-col border">
+    <li className="border-tk-line rounded-ctl flex shrink-0 flex-col border">
       <div className="flex flex-col px-3 pt-2 pb-1.5">
         <b className="text-ui text-tk-ink font-semibold">{medName(m)}</b>
         <span className="text-cap text-tk-ink-3">
