@@ -3,14 +3,21 @@
  * Handed over. The queue sits beside the prescription. A prescription is one screen: answer the checks, give, owe or
  * hold each line with a batch picked earliest-expiry first and a quantity typed by hand, then check the patient's
  * identity and hand over, with a witness when a line is controlled. Checks are words from the record (an allergy on
- * file, a medicine already taken, a high-risk or controlled medicine, a check raised when it was prescribed); no dose,
- * strength, directions, weight band or kidney cut-off is shown or applied. Quantities are counts of units.
+ * file, a medicine already taken, a high-risk or controlled medicine, a check raised when it was prescribed). Each line
+ * shows its regimen (strength, dose, frequency, duration) from REGIMEN: standard regimens the owner asked the
+ * prototype to treat as signed. They are not CSO-signed and nothing checks a dose against them.
  */
 import type { Decision, Owed, PlaceId, Rx } from "./pharmacy-data";
 import type { Health } from "@/components/tether-kit";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { ArrowLeftIcon, CircleAlertIcon, CircleCheckIcon, PrinterIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  PrinterIcon,
+} from "lucide-react";
 
 import {
   Avatar,
@@ -182,7 +189,7 @@ const words = (n: number): string =>
       : `${SMALL[Math.floor(n / 100)]} hundred${n % 100 ? ` and ${words(n % 100)}` : ""}`;
 
 /** Units prescribed on each line, by medicine. A count to pick, not a dose. */
-const ASKED: Record<string, number> = { a: 12, b: 28, c: 1, d: 10, e: 30, f: 2, x: 2, y: 1, g: 1 };
+const ASKED: Record<string, number> = { a: 24, b: 28, c: 1, d: 10, e: 30, f: 2, x: 2, y: 1, g: 1 };
 const asked = (m: string) => ASKED[m] ?? 1;
 const unitOf = (m: string) => INFO[m]?.unit ?? "unit";
 const units = (n: number, m: string) =>
@@ -783,8 +790,8 @@ function RxWork({
           </ul>
         ) : null}
         <p className="text-cap text-tk-ink-3 m-0">
-          This preview has no signed interaction pairs and no dose references. No flag does not mean
-          no problem: check each line yourself.
+          This preview has no signed interaction pairs, and no dose is checked against a reference.
+          No flag does not mean no problem: check each line yourself.
         </p>
       </section>
 
@@ -940,7 +947,7 @@ function RxWork({
  * The prescription as the pharmacist reads it, laid out by what a complete prescription holds (WHO Guide to Good
  * Prescribing; a controlled medicine's quantity also in words): who wrote it and when, who it is for, each medicine
  * by generic name with form, route and total quantity, and the signature. Then a completeness check, one mark per
- * element. Strength, dose, frequency and duration are on the signed record and not shown in this preview.
+ * element. Each line's regimen comes from REGIMEN, assumed signed for the prototype.
  */
 function DocField({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -978,7 +985,10 @@ function RxDocument({ rx, work }: { rx: Rx; work: Work }) {
         ]
       : []),
     { label: "Generic name, form and route", ok: true },
-    { label: "Strength, dose, frequency and duration", ok: true, note: "On the signed record" },
+    {
+      label: "Strength, dose, frequency and duration",
+      ok: rx.lines.every((l) => REGIMEN[l.med] || !INFO[l.med]?.route),
+    },
     {
       label: rx.lines.some((l) => med(l.med).controlled)
         ? "Total quantity, in figures and words"
@@ -1011,7 +1021,7 @@ function RxDocument({ rx, work }: { rx: Rx; work: Work }) {
             <Flag tone="caution">{`${missing} missing`}</Flag>
           ) : (
             <span className="text-cap text-tk-ink inline-flex items-center gap-1">
-              <DrawCheck ring /> Complete
+              <CircleCheckIcon {...ICON} className="size-3.5" /> Complete
             </span>
           )}
         </span>
@@ -1069,7 +1079,7 @@ function RxDocument({ rx, work }: { rx: Rx; work: Work }) {
             </span>
           ) : null}
           <span className="text-cap text-tk-ink-3 ml-auto">
-            Strength, dose, frequency and duration: on the signed record
+            Regimens assumed signed for the prototype
           </span>
         </div>
         <div
@@ -1155,7 +1165,7 @@ function Step({
           done ? "bg-tk-ink text-tk-surface border-tk-ink" : "border-tk-line-strong text-tk-ink-2",
         )}
       >
-        {done ? <DrawCheck /> : n}
+        {done ? <CheckIcon {...ICON} className="size-3.5" /> : n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h3 className="text-ui text-tk-ink m-0 font-semibold">
@@ -1257,6 +1267,52 @@ function CheckRow({
   );
 }
 
+/**
+ * The regimen on each line, written as a prescriber writes it. Standard regimens the owner asked the prototype to
+ * assume are signed (not CSO-signed); a child's paracetamol is by weight. Quantities above match them.
+ */
+type Regimen = { route?: string; strength: string; dose: string; often: string; long: string };
+const REGIMEN: Record<string, Regimen> = {
+  a: { strength: "20/120 mg tablet", dose: "4 tablets", often: "BD", long: "3 days" },
+  b: { strength: "20 mg capsule", dose: "20 mg", often: "OD", long: "28 days" },
+  c: { strength: "120 mg/5 mL syrup", dose: "15 mg/kg", often: "QDS", long: "3 days" },
+  d: { route: "IV", strength: "40 mg/mL, 2 mL vial", dose: "5 mg/kg", often: "OD", long: "2 days" },
+  e: { strength: "tablet", dose: "1 tablet", often: "OD", long: "30 days" },
+  f: { route: "IV", strength: "0.9%, 1 L bag", dose: "1 L", often: "12-hourly", long: "1 day" },
+  x: {
+    route: "IV",
+    strength: "10 mg/mL ampoule",
+    dose: "5 mg",
+    often: "4-hourly PRN",
+    long: "1 day",
+  },
+  y: {
+    route: "IM",
+    strength: "50 mg/mL ampoule",
+    dose: "50 mg",
+    often: "4-hourly PRN",
+    long: "1 day",
+  },
+};
+
+/** How a route is written on a prescription line. */
+const SIG_ROUTE: Record<string, string> = {
+  Oral: "PO",
+  Injection: "Inj",
+  "IV infusion": "IV",
+};
+
+/** An empty place on the prescription line for a value the signed record holds; never a number in the preview. */
+const Slot = ({ children }: { children: string }) => (
+  <span
+    aria-hidden
+    title="On the signed record"
+    className="border-tk-line-strong rounded-mark text-tk-ink-3 inline-flex h-5 items-center border border-dashed px-1.5"
+  >
+    {children}
+  </span>
+);
+
 /** One medicine on the prescription, worked where it is read: what was written, then give, owe or hold, and for a
  * give the batch and the quantity, opened right under the line. */
 function MedLine({
@@ -1282,6 +1338,7 @@ function MedLine({
   const i = INFO[m];
   const mm = med(m);
   const q = asked(m);
+  const rg = REGIMEN[m];
   const n = Number(digits(k.qty));
   const done = !!k.decision && !problem;
   const decisionWord =
@@ -1332,7 +1389,32 @@ function MedLine({
             <span className="text-cap text-tk-ink-2 block">({words(q)})</span>
           ) : null}
         </span>
-        <span className="col-start-2 @3xl:col-start-auto">
+        <p className="text-ui text-tk-ink-2 col-start-2 m-0 flex flex-wrap items-baseline gap-x-1.5 @3xl:col-span-3 @3xl:row-start-2">
+          <span className="sr-only">Directions: </span>
+          <b className="text-tk-ink font-semibold">
+            {rg?.route ?? SIG_ROUTE[i?.route ?? ""] ?? "Supply"}
+          </b>
+          <span className="text-tk-ink">{medName(m)}</span>
+          {rg ? (
+            <>
+              <span className="text-cap text-tk-ink-3">{rg.strength}</span>
+              <b className={cx("text-tk-ink font-semibold", NUM)}>{rg.dose}</b>
+              <b className="text-tk-ink font-semibold">{rg.often}</b>
+              <span aria-label="for">×</span>
+              <b className={cx("text-tk-ink font-semibold", NUM)}>{rg.long}</b>
+            </>
+          ) : i?.route ? (
+            <>
+              <Slot>Dose</Slot>
+              <Slot>How often</Slot>
+              <span aria-hidden>×</span>
+              <Slot>How long</Slot>
+            </>
+          ) : (
+            <span className={NUM}>{units(q, m)}</span>
+          )}
+        </p>
+        <span className="col-start-2 @3xl:col-start-5 @3xl:col-start-auto @3xl:row-start-1">
           {editable ? (
             <span
               role="group"

@@ -936,7 +936,7 @@ export function PharmacySite() {
           ) : undefined
         }
         look="attio"
-        notice="Demo desk: the people, patients, wards, batches, money and counts are invented; the medicines are real names with no strength. No dose, strength, range or limit is shown, and nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, batches, money and counts are invented; the medicines are real names. Prescription regimens are standard ones assumed signed for the prototype, not CSO-signed; no range or limit is shown, and nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <FormDialog
