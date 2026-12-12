@@ -616,11 +616,11 @@ function HiddenDx({
           <Blurred text={dx} shown={on} />
         )}
         {sensitive && on ? (
-          <span className="flex w-full max-w-48 flex-col gap-1">
+          <span className="flex w-full max-w-60 flex-col gap-1">
             <span className="text-cap text-tk-ink-3 flex items-center justify-between gap-2">
-              <span>Shown to you · logged</span>
-              <span className={cx("text-tk-ink font-medium", NUM)} aria-hidden>
-                {`Hides in 0:${String(left).padStart(2, "0")}`}
+              <span className="whitespace-nowrap">Shown to you · logged</span>
+              <span className={cx("text-tk-ink font-medium whitespace-nowrap", NUM)} aria-hidden>
+                {`Hides in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
               </span>
             </span>
             <span aria-hidden className="bg-tk-line rounded-mark block h-1 w-full overflow-hidden">
