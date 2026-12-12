@@ -52,6 +52,7 @@ import { FormDialog, Inset, Panel, Person, Quiet, Sub, TextField, Views } from "
 import { HOSPITAL, med, medName, NOW, PTS, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { Flag, FLAG_TEXT } from "./pharmacy-flags";
+import { LEAFLET, LEAFLET_MARK } from "./pharmacy-leaflet";
 import { FLAG_WORD, INFO } from "./pharmacy-med-info";
 import { MedName, Patient, ptLine, Tick, useEarned, WitnessStep } from "./pharmacy-parts";
 import { have, live } from "./pharmacy-store-logic";
@@ -229,7 +230,7 @@ const HOLD_WHY = ["Query the prescriber", "Patient will come back", "Talk to the
 const LESS_WHY = ["Partial: owe the rest", "Pack size", "Prescriber agreed"];
 const MORE_WHY = ["Pack size", "Prescriber agreed"];
 /** What the pharmacist talks through. "How to take it" is written from the line's regimen; the rest come from the
- * signed patient leaflet for the medicine, which this preview does not hold. */
+ * patient leaflet in pharmacy-leaflet.ts, assumed signed for the prototype. */
 const COUNSEL = [
   "How to take it",
   "Side effects to watch for",
@@ -1777,7 +1778,9 @@ function Counsel({
                 <span className="flex min-w-0 flex-col">
                   <span className="text-ui text-tk-ink">{t}</span>
                   <span className="text-cap text-tk-ink-3">
-                    {t === "How to take it" ? "From the regimen" : "From the signed leaflet"}
+                    {t === "How to take it"
+                      ? "From the regimen"
+                      : "From the leaflet, assumed signed"}
                   </span>
                 </span>
                 <span className="flex justify-center">
@@ -1914,6 +1917,7 @@ function MessageMed({ m, send, remind }: { m: string; send: Topic[]; remind: boo
       ]
     : [];
   const leaflet = COUNSEL.filter((t) => t !== "How to take it" && send.includes(t));
+  const text = LEAFLET[m];
   const times = remind && remindable(m) && rg ? (REMIND_AT[rg.often] ?? []) : [];
   return (
     <li className="border-tk-line rounded-ctl flex shrink-0 flex-col border">
@@ -1967,14 +1971,19 @@ function MessageMed({ m, send, remind }: { m: string; send: Topic[]; remind: boo
         </div>
       ) : null}
       {leaflet.length ? (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 px-3 pt-2">
-          {leaflet.map((t) => (
-            <li key={t} className="text-cap flex flex-wrap items-center justify-between gap-1">
-              <span className="text-tk-ink-2">{t}</span>
-              <Slot>Signed leaflet text</Slot>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-1.5 px-3 pt-2">
+          <dl className="m-0 flex flex-col gap-1.5">
+            {leaflet.map((t) => (
+              <div key={t} className="flex flex-col gap-0.5">
+                <dt className="text-cap text-tk-ink-2 font-semibold">{t}</dt>
+                <dd className="text-cap text-tk-ink m-0">
+                  {text ? text[t as keyof typeof text] : <Slot>Signed leaflet text</Slot>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {text ? <span className="text-cap text-tk-ink-3">{LEAFLET_MARK}.</span> : null}
+        </div>
       ) : null}
       <span className="pb-2" />
     </li>
