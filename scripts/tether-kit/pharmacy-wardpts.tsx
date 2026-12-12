@@ -815,22 +815,11 @@ interface Who {
 const CARD_MS = 4000;
 
 /**
- * The pharmacy's to-do as a row of small cards, most urgent first, after the main store's "About to run out". When
- * the cards do not fit, the row moves on by one card every few seconds, as the owner asked; it holds while the
- * pointer or focus is on it, has a pause button, and does not move at all when the reader asks for reduced motion.
+ * A row of cards that moves on by one card every few seconds when they do not all fit, as the owner asked, after
+ * the main store's "About to run out". It holds while the pointer or focus is on it, has a pause button, and does
+ * not move at all when the reader asks for reduced motion.
  */
-function TodoCards({
-  items,
-}: {
-  items: {
-    key: string;
-    title: string;
-    who: Who;
-    facts: [string, string][];
-    tag: ReactNode;
-    act: ReactNode;
-  }[];
-}) {
+function AutoRow({ label, n, children }: { label: string; n: number; children: ReactNode }) {
   const track = useRef<HTMLUListElement>(null);
   const [fits, setFits] = useState(true);
   const [held, setHeld] = useState(false);
@@ -851,7 +840,7 @@ function TodoCards({
       ro.disconnect();
       mq.removeEventListener("change", motion);
     };
-  }, [items.length]);
+  }, [n]);
   const step = (dir: 1 | -1) => {
     const el = track.current;
     if (!el) return;
@@ -870,10 +859,10 @@ function TodoCards({
     return () => window.clearInterval(id);
   });
   return (
-    <div className="flex flex-col gap-2 px-3 pt-3 pb-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <ul
         ref={track}
-        aria-label="For the pharmacy"
+        aria-label={label}
         onPointerEnter={() => setHeld(true)}
         onPointerLeave={() => setHeld(false)}
         onFocus={() => setHeld(true)}
@@ -882,56 +871,17 @@ function TodoCards({
         }}
         className="m-0 flex snap-x snap-mandatory [scrollbar-width:thin] list-none gap-2 overflow-x-auto p-0 pb-1"
       >
-        {items.map((t) => (
-          <li
-            key={t.key}
-            className="border-tk-line rounded-ctl flex w-64 shrink-0 snap-start flex-col gap-2 border px-2.5 py-2"
-          >
-            <span className="flex">{t.tag}</span>
-            <b className="text-ui text-tk-ink line-clamp-2 font-semibold" title={t.title}>
-              {t.title}
-            </b>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {t.who.bed ? (
-                <span className="rounded-mark border-tk-line text-cap text-tk-ink border px-1.5 font-semibold whitespace-nowrap">
-                  {t.who.bed}
-                </span>
-              ) : null}
-              <Label>{placeName(t.who.ward).split(" ").slice(0, 2).join(" ")}</Label>
-              {t.who.name ? (
-                <span className="text-cap text-tk-ink-2 inline-flex min-w-0 items-center gap-1">
-                  <Avatar name={t.who.name} size="s" />
-                  <span className="truncate">{t.who.name}</span>
-                </span>
-              ) : null}
-            </span>
-            <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-              {t.facts.map(([k, v]) => (
-                <Fragment key={k}>
-                  <dt className="text-cap text-tk-ink-3 whitespace-nowrap">{k}</dt>
-                  <dd
-                    className={cx("text-cap text-tk-ink m-0 truncate text-right font-medium", NUM)}
-                    title={v}
-                  >
-                    {v}
-                  </dd>
-                </Fragment>
-              ))}
-            </dl>
-            <span className="mt-auto flex flex-wrap items-center justify-end gap-1.5 pt-1">
-              {t.act}
-            </span>
-          </li>
-        ))}
+        {children}
       </ul>
       {fits ? null : (
         <div className="flex items-center justify-end gap-1">
-          <span className="text-cap text-tk-ink-3 mr-auto">
+          <span className={cx("text-cap text-tk-ink-3 mr-auto", NUM)}>
+            {`${n} cards · `}
             {!still && !paused && held ? (
-              "Held while you look"
+              "held while you look"
             ) : (
               <SwapText>
-                {still ? "Scroll for more" : paused ? "Paused" : "Moves on every few seconds"}
+                {still ? "scroll for more" : paused ? "paused" : "moves on every few seconds"}
               </SwapText>
             )}
           </span>
@@ -959,6 +909,68 @@ function TodoCards({
           </IconButton>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The pharmacy's to-do as a row of small cards, most urgent first, moving on by itself when they do not fit. */
+function TodoCards({
+  items,
+}: {
+  items: {
+    key: string;
+    title: string;
+    who: Who;
+    facts: [string, string][];
+    tag: ReactNode;
+    act: ReactNode;
+  }[];
+}) {
+  return (
+    <div className="px-3 pt-3 pb-2">
+      <AutoRow label="For the pharmacy" n={items.length}>
+        {items.map((t) => (
+          <li
+            key={t.key}
+            className="border-tk-line rounded-ctl flex w-52 shrink-0 snap-start flex-col gap-1.5 border px-2.5 py-2"
+          >
+            <span className="flex">{t.tag}</span>
+            <b
+              className="text-ui text-tk-ink line-clamp-2 leading-snug font-semibold"
+              title={t.title}
+            >
+              {t.title}
+            </b>
+            <span className="flex min-w-0 items-center gap-1.5">
+              {t.who.bed ? (
+                <span className="rounded-mark border-tk-line text-cap text-tk-ink shrink-0 border px-1.5 font-semibold whitespace-nowrap">
+                  {`${t.who.bed} · ${placeName(t.who.ward).split(" ")[1] ?? ""}`}
+                </span>
+              ) : null}
+              <span
+                className="text-cap text-tk-ink-2 truncate"
+                title={t.who.name ?? placeName(t.who.ward)}
+              >
+                {t.who.name ?? placeName(t.who.ward)}
+              </span>
+            </span>
+            <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">
+              {t.facts.map(([k, v]) => (
+                <Fragment key={k}>
+                  <dt className="text-cap text-tk-ink-3 whitespace-nowrap">{k}</dt>
+                  <dd
+                    className={cx("text-cap text-tk-ink m-0 truncate text-right font-medium", NUM)}
+                    title={v}
+                  >
+                    {v}
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+            <span className="mt-auto flex flex-wrap items-center justify-end gap-1">{t.act}</span>
+          </li>
+        ))}
+      </AutoRow>
     </div>
   );
 }
@@ -3216,29 +3228,28 @@ function BagLabels({ l, ward }: { l: ReturnType<typeof roundLines>[number]; ward
       <span className="text-cap text-tk-ink-3">No bag: each patient has enough on the ward.</span>
     );
   return (
-    <ul
-      aria-label={`Bag labels for ${medName(l.med)}`}
-      className="m-0 flex list-none flex-wrap gap-2 p-0"
-    >
-      {bags.map((x) => (
-        <li
-          key={x.l.id}
-          className="border-tk-line bg-tk-surface rounded-ctl flex w-56 flex-col gap-0.5 border border-dashed px-3 py-2"
-        >
-          <span className="text-cap text-tk-ink-3">{`${x.p.bed} · ${placeName(ward)}`}</span>
-          <b className="text-ui text-tk-ink font-semibold">{x.p.name}</b>
-          <Code>{x.p.no}</Code>
-          <span className="text-ui text-tk-ink pt-1">
-            {medName(l.med)} · <span className={NUM}>{units(x.pick)}</span>
-          </span>
-          {l.batch ? (
-            <span className="text-cap text-tk-ink-3">
-              Batch <Code>{l.batch.batch}</Code> · expires {l.batch.expires}
+    <div className="w-[calc(100cqw-4.5rem)] max-w-full min-w-0">
+      <AutoRow label={`Bag labels for ${medName(l.med)}`} n={bags.length}>
+        {bags.map((x) => (
+          <li
+            key={x.l.id}
+            className="border-tk-line bg-tk-surface rounded-ctl flex w-56 shrink-0 snap-start flex-col gap-0.5 border border-dashed px-3 py-2"
+          >
+            <span className="text-cap text-tk-ink-3">{`${x.p.bed} · ${placeName(ward)}`}</span>
+            <b className="text-ui text-tk-ink font-semibold">{x.p.name}</b>
+            <Code>{x.p.no}</Code>
+            <span className="text-ui text-tk-ink pt-1">
+              {medName(l.med)} · <span className={NUM}>{units(x.pick)}</span>
             </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+            {l.batch ? (
+              <span className="text-cap text-tk-ink-3">
+                Batch <Code>{l.batch.batch}</Code> · expires {l.batch.expires}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </AutoRow>
+    </div>
   );
 }
 
