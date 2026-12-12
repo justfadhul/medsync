@@ -3874,6 +3874,10 @@ function RoundLists() {
   const all = WARD_IDS.map((x) => roundLines(w, s, x, wi));
   const lines = all.reduce((n, l) => n + l.filter((x) => x.pick > 0).length, 0);
   const total = all.reduce((n, l) => n + l.reduce((m, x) => m + x.pick, 0), 0);
+  const bags = all.reduce(
+    (n, l) => n + l.reduce((m, x) => m + x.pts.filter((y) => y.pick > 0).length, 0),
+    0,
+  );
   const shortOf = [
     ...new Set(
       all
@@ -3884,23 +3888,91 @@ function RoundLists() {
   ];
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 px-1">
-        <Segments label="Window" value={win} onChange={setWin} options={WINDOWS} />
-        <span className={cx("text-cap text-tk-ink-3", NUM)}>
-          {plural(lines, "medicine line")} to pick · {units(total)} across{" "}
-          {plural(WARD_IDS.length, "ward")}
-        </span>
-      </div>
-      {shortOf.length ? (
-        <div className="flex flex-wrap items-center gap-2 px-1">
-          <Flag tone="caution">Not enough in the main store</Flag>
-          <span className="text-cap text-tk-ink-2">
-            {shortOf.join(", ")}: send what there is and tell the prescriber.
-          </span>
+      <section
+        aria-label="Round at a glance"
+        className="border-tk-line rounded-ctl grid gap-x-6 gap-y-4 border p-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          <h2 className="text-cap text-tk-ink-3 m-0 font-medium">Pick for the doses due in the</h2>
+          <Segments label="Window" value={win} onChange={setWin} options={WINDOWS} />
+          <dl className={cx("m-0 grid grid-cols-3 gap-3", NUM)}>
+            {(
+              [
+                ["Lines", lines],
+                ["Units", total],
+                ["Bags", bags],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="flex flex-col">
+                <dt className="text-cap text-tk-ink-3">{k}</dt>
+                <dd className="text-title text-tk-ink m-0 font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      ) : null}
+        <div className="flex min-w-0 flex-col gap-2">
+          <ul
+            aria-label="Wards on this round"
+            className="divide-tk-line border-tk-line rounded-ctl m-0 flex list-none flex-col divide-y border p-0"
+          >
+            {WARD_IDS.map((x, i) => {
+              const l = all[i]!.filter((y) => y.pick > 0);
+              const last = w.rounds.filter((r) => r.ward === x).at(-1);
+              return (
+                <li key={x} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-ui text-tk-ink font-medium">{placeName(x)}</span>
+                    <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                      {l.length
+                        ? `${plural(l.length, "line")} · ${units(l.reduce((n, y) => n + y.pick, 0))} · ${plural(
+                            l.reduce((n, y) => n + y.pts.filter((z) => z.pick > 0).length, 0),
+                            "bag",
+                          )}`
+                        : "Nothing to pick"}
+                    </span>
+                  </span>
+                  {last ? (
+                    <Tag state={last.confirmed ? "done" : "doing"}>
+                      {last.confirmed
+                        ? `Last round confirmed ${last.confirmed}`
+                        : `Sent ${last.at}, not confirmed`}
+                    </Tag>
+                  ) : (
+                    <Tag>No round yet</Tag>
+                  )}
+                  <Button
+                    size="s"
+                    tone="ghost"
+                    icon={<ChevronRightIcon aria-hidden className="size-3.5" />}
+                    onClick={() =>
+                      document.getElementById(`round-${x}`)?.scrollIntoView({
+                        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                          ? "auto"
+                          : "smooth",
+                        block: "start",
+                      })
+                    }
+                  >
+                    Go to list
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+          {shortOf.length ? (
+            <p className="text-ui m-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Flag tone="caution">Not enough in the main store</Flag>
+              <span className="text-tk-ink-2">
+                {shortOf.join(", ")}: send what there is and tell the prescriber.
+              </span>
+            </p>
+          ) : null}
+        </div>
+      </section>
       {WARD_IDS.map((x, i) => (
-        <WardRound key={x + win} ward={x} lines={all[i]!} />
+        <div key={x + win} id={`round-${x}`} className="scroll-mt-4">
+          <WardRound ward={x} lines={all[i]!} />
+        </div>
       ))}
     </>
   );
