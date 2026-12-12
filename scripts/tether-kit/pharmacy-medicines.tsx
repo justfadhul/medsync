@@ -29,6 +29,7 @@ import {
   Label,
   NUM,
   Popover,
+  RollNumber,
   SearchField,
   Tag,
 } from "@/components/tether-kit";
@@ -429,7 +430,9 @@ function MedicinesGrid({ mode }: { mode: Mode }) {
             )}
           >
             <span className="text-cap text-tk-ink-3">{t.label}</span>
-            <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{t.value}</span>
+            <span className={cx("text-head text-tk-ink font-semibold", NUM)}>
+              <RollNumber value={t.value} />
+            </span>
             <span className="text-cap text-tk-ink-3">{t.note}</span>
           </button>
         ))}

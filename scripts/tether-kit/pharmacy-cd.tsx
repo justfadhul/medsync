@@ -32,7 +32,10 @@ import {
   NUM,
   NumberInput,
   RadioGroup,
+  RollNumber,
   SearchBox,
+  Shake,
+  SwapText,
   Tag,
 } from "@/components/tether-kit";
 import {
@@ -421,7 +424,7 @@ export function CdPage() {
                   NUM,
                 )}
               >
-                {t.value}
+                <RollNumber value={t.value} />
               </span>
               {t.flag ? <Flag tone={t.flag.tone}>{t.flag.word}</Flag> : null}
             </span>
@@ -787,7 +790,8 @@ function Ledger({
       title={regTitle(r)}
       aside={
         <span className={NUM}>
-          Balance {units(r.balance)}
+          {/* Keyed by register: opening another one is a new figure, not a change to roll. */}
+          Balance <RollNumber key={r.id} value={units(r.balance)} />
           {held ? ` · ${held} held for destruction` : ""} ·{" "}
           {ck ? `Checked ${ck.at}` : "Never checked"}
           {flags.length ? ` · ${flags.length} to fix` : ""}
@@ -848,7 +852,7 @@ function Ledger({
           ).map(([value, label]) => ({ value, label, n: all.filter(test[value]).length }))}
         />
         <Button size="s" tone="ghost" onClick={() => setNewest((x) => !x)}>
-          {newest ? "Newest first" : "Book order"}
+          <SwapText>{newest ? "Newest first" : "Book order"}</SwapText>
         </Button>
       </Toolbar>
       <div className="border-tk-line relative overflow-x-auto border-t">
@@ -1915,14 +1919,20 @@ function EntryDialog({ reg, onClose }: { reg: string; onClose: () => void }) {
         <div className="flex flex-col gap-3">
           <Sub>What this line is</Sub>
           <RadioGroup label="What this line is" value={type} onChange={setType} options={TYPES} />
-          <NumberInput
-            label="Units"
-            value={qty}
-            onChange={setQty}
-            unit="units"
-            min={1}
-            max={r.balance}
-          />
+          {/* More than the register holds shakes the box once per new figure; the words under it say why. */}
+          <Shake n={n > r.balance ? n : 0} className="w-full">
+            <NumberInput
+              label="Units"
+              value={qty}
+              onChange={setQty}
+              unit="units"
+              min={1}
+              max={r.balance}
+            />
+          </Shake>
+          {n > r.balance ? (
+            <span className="text-cap text-tk-ink-2">{`Only ${units(r.balance)} in this register`}</span>
+          ) : null}
           {type === "issue" ? (
             <PickField
               label="To"
@@ -2587,9 +2597,12 @@ function SetAsideDialog({ onClose }: { onClose: () => void }) {
         placeholder="Choose the register"
         options={s.registers.map((x) => ({ value: x.id, label: `${regTitle(x)} · ${x.balance}` }))}
       />
-      <span className="w-48">
+      <Shake n={r && n > free ? n : 0} className="w-48">
         <NumberInput label="Units" value={qty} onChange={setQty} unit="units" min={1} max={free} />
-      </span>
+      </Shake>
+      {r && n > free ? (
+        <span className="text-cap text-tk-ink-2">{`Only ${units(free)} not already held`}</span>
+      ) : null}
       <RadioGroup
         label="Why"
         value={why}

@@ -472,15 +472,14 @@ function LowCards({
       {fits ? null : (
         <div className="flex items-center justify-end gap-1">
           <span className="text-cap text-tk-ink-3 mr-auto">
-            <SwapText>
-              {still
-                ? "Scroll for more"
-                : paused
-                  ? "Paused"
-                  : held
-                    ? "Held while you look"
-                    : "Moves on every few seconds"}
-            </SwapText>
+            {/* Held on hover or focus is said, not animated: only the reader's pause swaps in. */}
+            {!still && !paused && held ? (
+              "Held while you look"
+            ) : (
+              <SwapText>
+                {still ? "Scroll for more" : paused ? "Paused" : "Moves on every few seconds"}
+              </SwapText>
+            )}
           </span>
           <IconButton size="s" label="Earlier cards" onClick={() => step(-1)}>
             <ChevronLeftIcon className="size-3.5" aria-hidden />
