@@ -522,6 +522,30 @@ export interface Audit {
   tags: string[];
   corrected?: string;
   correctable?: boolean;
+  /** Where it happened, when the entry names one place. */
+  place?: PlaceId;
+  /** When it happened, if that is not when it was typed in (a late entry). */
+  happened?: string;
+  /** The value before and after, for entries that change one value. */
+  before?: string;
+  after?: string;
+  /** References it points to: a prescription, a batch, a register page, a case. */
+  links?: string[];
+  /** For a correction or a review: the id of the entry it points back to. */
+  of?: string;
+  /** Who looked at a flagged entry, and when (a signed line of its own as well). */
+  reviewed?: string;
+}
+/** A saved view of the audit trail: a search and filters with a name. */
+export interface AuditFilter {
+  q: string;
+  tile: string;
+  cat: string;
+  who: string;
+  place: string;
+  /** Days back from today, oldest first: 6 and 0 is the last seven days. */
+  from: number;
+  to: number;
 }
 export interface Loss {
   id: string;
@@ -618,6 +642,8 @@ export interface PharmState {
   handoverSent: string | null;
   cases: Case[];
   audit: Audit[];
+  /** Audit-trail views saved by whoever is signed in (the preview keeps them for the session). */
+  auditViews?: { id: string; label: string; f: AuditFilter }[];
   losses: Loss[];
   risks: Risk[];
   sheets: Sheet[];

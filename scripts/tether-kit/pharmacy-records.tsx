@@ -1,18 +1,22 @@
 /**
  * Records (real workspace: /pharmacy/records/*): Audit trail, Losses (UGX), Paper sheets and Reports; then Team
- * (duty roster, and workload and quality). Reports and the workload view live in `pharmacy-reports.tsx`. Money is
+ * (duty roster, and workload and quality). The audit trail lives in `pharmacy-records-audit.tsx`. Reports and the workload view live in `pharmacy-reports.tsx`. Money is
  * sample money. Set-up lives in `pharmacy-setup.tsx`.
  */
-import type { Audit, PlaceId, Sheet } from "./pharmacy-data";
+import type { PlaceId, Sheet } from "./pharmacy-data";
 import { useState } from "react";
+import { DownloadIcon } from "lucide-react";
 
 import {
   BarChart,
   Button,
+  cx,
   DataTable,
   EmptyState,
+  FOCUS,
+  ICON,
+  NUM,
   RadioGroup,
-  Segments,
   Tag,
 } from "@/components/tether-kit";
 import {
@@ -21,15 +25,16 @@ import {
   Line,
   Lines,
   Panel,
+  Person,
   PickField,
   Stat,
   StatRow,
-  TextField,
   Views,
 } from "./desk-frame";
 import { medName, NOW, placeName, PLACES } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { MedName } from "./pharmacy-parts";
+import { AuditTrail } from "./pharmacy-records-audit";
 import { ReportsPanel, TeamWork } from "./pharmacy-reports";
 
 const ugx = (n: number) => `UGX ${n.toLocaleString("en-GB")}`;
@@ -41,15 +46,15 @@ type RecView = "audit" | "losses" | "sheets" | "reports";
 export function RecordsPage() {
   const { s, mut, say, me, inCharge, view, setView } = usePharm();
   const v = view("records", "audit") as RecView;
-  const [when, setWhen] = useState<"today" | "all">("today");
-  const [cat, setCat] = useState("");
-  const [fix, setFix] = useState<Audit | null>(null);
+  const [cause, setCause] = useState("");
+  const [lossAt, setLossAt] = useState("");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [act, setAct] = useState<string | null>(null);
-  const cats = [...new Set(s.audit.map((a) => a.cat))];
-  const rows = s.audit.filter((a) => (when === "all" || a.today) && (!cat || a.cat === cat));
   const total = s.losses.reduce((n, l) => n + l.value, 0);
   const causes = [...new Set(s.losses.map((l) => l.cause))];
+  const lost = s.losses.filter(
+    (l) => (!cause || l.cause === cause) && (!lossAt || l.place === lossAt),
+  );
   const toEnter = s.sheets.filter((x) => !x.entered);
   const risk = s.risks.find((r) => r.id === act);
   return (
@@ -69,78 +74,7 @@ export function RecordsPage() {
           },
         ]}
       />
-      {v === "audit" ? (
-        <Panel
-          title="Audit trail"
-          count={rows.length}
-          aside="Every signed action, newest first. Nothing is edited or deleted."
-          actions={
-            <>
-              <Segments
-                label="Period"
-                value={when}
-                onChange={setWhen}
-                options={[
-                  { value: "today", label: "Today" },
-                  { value: "all", label: "Last 7 days" },
-                ]}
-              />
-              <PickCat value={cat} onChange={setCat} cats={cats} />
-            </>
-          }
-        >
-          <DataTable
-            label="Audit trail"
-            rows={rows}
-            rowKey={(a) => a.id}
-            empty={<EmptyState title="Nothing in this period." />}
-            columns={[
-              { key: "at", head: "When", cell: (a) => a.at },
-              { key: "who", head: "Who", cell: (a) => a.who },
-              {
-                key: "what",
-                head: "Action",
-                primary: true,
-                cell: (a) => (
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-tk-ink font-medium">{a.action}</span>
-                    <span className="text-cap text-tk-ink-3">{a.details}</span>
-                    {a.tags.length || a.corrected ? (
-                      <span className="flex flex-wrap gap-1 pt-0.5">
-                        {a.tags.map((t) => (
-                          <Tag key={t}>{t}</Tag>
-                        ))}
-                        {a.corrected ? <Tag state="done">Corrected</Tag> : null}
-                      </span>
-                    ) : null}
-                    {a.corrected ? (
-                      <span className="text-cap text-tk-ink-2">{a.corrected}</span>
-                    ) : null}
-                  </span>
-                ),
-              },
-              { key: "cat", head: "Kind", cell: (a) => a.cat },
-              { key: "wit", head: "Witness", cell: (a) => a.witness ?? "None" },
-              {
-                key: "act",
-                head: "",
-                align: "right",
-                cell: (a) =>
-                  a.correctable && !a.corrected ? (
-                    <Button
-                      size="s"
-                      tone="ghost"
-                      aria-label={`Correct the entry of ${a.at}`}
-                      onClick={() => setFix(a)}
-                    >
-                      Correct
-                    </Button>
-                  ) : null,
-              },
-            ]}
-          />
-        </Panel>
-      ) : null}
+      {v === "audit" ? <AuditTrail /> : null}
       {v === "losses" ? (
         <>
           <StatRow>
@@ -187,11 +121,52 @@ export function RecordsPage() {
               ))}
             </Lines>
           </Panel>
-          <Panel title="Losses" count={s.losses.length}>
+          <Panel
+            title="Losses"
+            count={lost.length}
+            aside={`${ugx(lost.reduce((n, l) => n + l.value, 0))} in this list. Each line is signed.`}
+            actions={
+              <Button
+                size="s"
+                tone="ghost"
+                icon={<DownloadIcon {...ICON} className="size-3.5" />}
+                onClick={() =>
+                  say(
+                    `Export: ${lost.length} ${lost.length === 1 ? "loss" : "losses"} would go in the file. Nothing leaves this preview.`,
+                  )
+                }
+              >
+                Export
+              </Button>
+            }
+          >
+            <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2.5">
+              <FilterChips
+                label="Cause"
+                value={cause}
+                onChange={setCause}
+                items={causes.map((c) => ({
+                  value: c,
+                  label: c,
+                  n: s.losses.filter((l) => l.cause === c).length,
+                }))}
+              />
+              <FilterChips
+                label="Place"
+                value={lossAt}
+                onChange={setLossAt}
+                items={[...new Set(s.losses.map((l) => l.place))].map((p) => ({
+                  value: p,
+                  label: placeName(p),
+                  n: s.losses.filter((l) => l.place === p).length,
+                }))}
+              />
+            </div>
             <DataTable
               label="Losses"
-              rows={s.losses}
+              rows={lost}
               rowKey={(l) => l.id}
+              empty={<EmptyState title="No losses match these filters." />}
               columns={[
                 { key: "date", head: "Date", cell: (l) => l.date },
                 { key: "med", head: "Item", primary: true, cell: (l) => medName(l.med) },
@@ -199,7 +174,7 @@ export function RecordsPage() {
                 { key: "cause", head: "Cause", cell: (l) => l.cause },
                 { key: "qty", head: "Units", align: "right", cell: (l) => l.qty },
                 { key: "val", head: "Value", align: "right", cell: (l) => ugx(l.value) },
-                { key: "by", head: "Signed", cell: (l) => l.by },
+                { key: "by", head: "Signed", cell: (l) => <Person name={l.by} /> },
               ]}
             />
           </Panel>
@@ -245,7 +220,6 @@ export function RecordsPage() {
       ) : null}
       {v === "reports" ? <ReportsPanel /> : null}
 
-      {fix ? <CorrectDialog entry={fix} onClose={() => setFix(null)} /> : null}
       <FormDialog
         open={!!sheet}
         onClose={() => setSheet(null)}
@@ -316,84 +290,42 @@ export function RecordsPage() {
   );
 }
 
-function PickCat({
+/** Quiet one-of filter chips with counts; "All" lets the filter go. */
+function FilterChips({
+  label,
   value,
   onChange,
-  cats,
+  items,
 }: {
+  label: string;
   value: string;
   onChange: (v: string) => void;
-  cats: string[];
+  items: { value: string; label: string; n: number }[];
 }) {
   return (
-    <Segments
-      label="Kind"
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: "", label: "All" },
-        ...cats.slice(0, 3).map((c) => ({ value: c, label: c })),
-      ]}
-    />
-  );
-}
-
-function CorrectDialog({ entry, onClose }: { entry: Audit; onClose: () => void }) {
-  const { mut, say, me } = usePharm();
-  const [why, setWhy] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title="Correct an entry"
-      description="The first entry stays. The correction is a new signed line that points back to it."
-      submit="Sign the correction"
-      missing={
-        !why
-          ? "Choose what was wrong"
-          : text.trim().length < 3
-            ? "Say what it should have been"
-            : undefined
-      }
-      onSubmit={() => {
-        mut((d) => {
-          d.audit.find((a) => a.id === entry.id)!.corrected =
-            `Corrected today ${NOW.time} by ${me}: ${why!.toLowerCase()}. ${text.trim()}`;
-          d.seq += 1;
-          d.audit.unshift({
-            id: `a${d.seq}`,
-            at: NOW.time,
-            today: true,
-            who: me,
-            cat: entry.cat,
-            action: "Correction",
-            details: `Of the entry of ${entry.at}: ${text.trim()}`,
-            witness: null,
-            tags: ["correction"],
-          });
-        });
-        say("Correction signed.");
-        onClose();
-      }}
-    >
-      <Inset>
-        <span className="font-medium">{entry.action}</span>
-        <span className="text-cap text-tk-ink-2">
-          {entry.details} · {entry.who}, {entry.at}
-        </span>
-      </Inset>
-      <RadioGroup
-        label="What was wrong"
-        value={why}
-        onChange={setWhy}
-        options={["Wrong quantity", "Wrong batch", "Wrong patient", "Entered twice"].map((x) => ({
-          value: x,
-          label: x,
-        }))}
-      />
-      <TextField label="What it should have been" value={text} onChange={setText} rows={2} />
-    </FormDialog>
+    <span role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
+      <span className="text-cap text-tk-ink-3 pr-1">{label}</span>
+      {[{ value: "", label: "All", n: undefined as number | undefined }, ...items].map((it) => (
+        <button
+          key={it.value || "all"}
+          type="button"
+          aria-pressed={value === it.value}
+          onClick={() => onChange(it.value)}
+          className={cx(
+            "text-ui rounded-ctl ease-tk inline-flex min-h-8 items-center gap-1.5 px-2.5 whitespace-nowrap transition-colors duration-100 motion-reduce:transition-none",
+            value === it.value
+              ? "bg-tk-sunk text-tk-ink font-medium"
+              : "text-tk-ink-2 hover:bg-tk-hover",
+            FOCUS,
+          )}
+        >
+          {it.label}
+          {it.n !== undefined ? (
+            <span className={cx("text-cap text-tk-ink-3", NUM)}>{it.n}</span>
+          ) : null}
+        </button>
+      ))}
+    </span>
   );
 }
 
