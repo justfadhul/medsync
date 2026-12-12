@@ -413,7 +413,11 @@ export interface RuleRec {
   applies: string;
   /** The last change, said as who and when. Never what the rule says. */
   changed: string;
+  /** What the desk does when the rule is not met, once changed by a signed proposal. */
+  how?: RuleHow;
 }
+/** Stop the action, warn and let it go on with a reason, or only record it. */
+export type RuleHow = "Blocks" | "Warns" | "Records";
 export interface RuleGroup {
   id: string;
   title: string;
@@ -426,6 +430,8 @@ export interface RuleGroup {
   clinical: boolean;
   sig: { a: boolean; b: boolean };
   rules: RuleRec[];
+  /** When the group is next reviewed by its owner (ISO date); unsigned groups have none. */
+  review?: string;
 }
 export interface Proposal {
   id: string;
@@ -433,6 +439,14 @@ export interface Proposal {
   rule: string;
   /** A new rule asked for, rather than a change. */
   isNew?: boolean;
+  /** What the change touches: the signed wording or list, how strictly the desk acts, or who it covers. */
+  kind?: "words" | "how" | "who";
+  /** For a change to how the desk acts: the proposed behaviour. */
+  to?: RuleHow;
+  /** For a change to who it covers: the proposed scope. */
+  scope?: string;
+  /** A safety change the signers are asked to look at first. */
+  urgent?: boolean;
   why: string;
   by: string;
   at: string;
@@ -445,7 +459,7 @@ export interface RuleEvent {
   gid: string;
   rule: string;
   by: string;
-  kind: "Changed" | "Rejected" | "Group signed" | "Added" | "Withdrawn";
+  kind: "Changed" | "Rejected" | "Group signed" | "Added" | "Withdrawn" | "Reviewed";
 }
 
 const SIGNED = "Signed 20 Nov · Edward Byaruhanga and the Clinical Safety Officer";
@@ -468,6 +482,7 @@ const G = (
   second: clinical ? "Clinical Safety Officer" : "Medical superintendent",
   clinical,
   sig: { a: signed, b: signed },
+  review: signed ? "2027-11-20" : undefined,
   rules: rules.map(([name, applies], i) => ({
     id: `${id}${i}`,
     name,
@@ -559,6 +574,10 @@ const RULE_GROUPS: RuleGroup[] = [
     ["Monthly cap", "Every SMS"],
   ]),
 ];
+
+// Two groups come up for review: one this month, one already past it.
+RULE_GROUPS.find((g) => g.id === "price")!.review = "2026-12-05";
+RULE_GROUPS.find((g) => g.id === "swap")!.review = "2026-12-28";
 
 /* ─── People and roster ─────────────────────────────────────────────────────────────────────────────── */
 
@@ -1220,6 +1239,7 @@ export const SETUP_SEED: SetupState = {
       gid: "cold",
       rule: "cold0",
       why: "NMS often delivers short-dated stock; we need longer notice to redistribute it",
+      kind: "words",
       by: "Ivan Kizza",
       at: "10 Dec, 15:40",
       a: false,
@@ -1230,6 +1250,9 @@ export const SETUP_SEED: SetupState = {
       gid: "cd",
       rule: "cd2",
       why: "A new controlled injection is now stocked on Ward 4B",
+      kind: "how",
+      to: "Blocks",
+      urgent: true,
       by: "Harriet Achieng",
       at: "11 Dec, 09:12",
       a: false,

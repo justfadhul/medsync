@@ -18,7 +18,10 @@ import type {
   OutState,
   PlaceKind,
   PlaceRec,
+  RuleEvent,
   RuleGroup,
+  RuleHow,
+  RuleRec,
   SetupState,
   SetupTab,
   ShiftId,
@@ -28,7 +31,15 @@ import type {
 } from "./pharmacy-setup-seed";
 import type { ReactNode } from "react";
 import { Fragment, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PlusIcon } from "lucide-react";
+import {
+  BanIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  FileTextIcon,
+  LockIcon,
+  MessageSquareWarningIcon,
+  PlusIcon,
+} from "lucide-react";
 
 import {
   Avatar,
@@ -48,6 +59,7 @@ import {
   SearchBox,
   Segments,
   Select,
+  Stepper,
   SwapText,
   Switch,
   Tag,
@@ -2608,8 +2620,91 @@ function PlaceEditor({
 
 /* ─── Rules ─────────────────────────────────────────────────────────────────────────────────────────── */
 
-type RuleTile = "" | "pending" | "unsigned";
 const LISTS = "lists";
+type RuleTile = "" | "pending" | "unsigned" | "review";
+
+/** When each rule comes into play and what the desk does by default when it is not met. Never its limits. */
+const RULE_META: Record<string, [RuleHow, string]> = {
+  "Witness on a ward": ["Blocks", "Recording a controlled dose on a ward"],
+  "Witness in the pharmacy": ["Blocks", "Handing over or issuing a controlled medicine"],
+  "Minimum gap between doses": ["Warns", "Recording a dose sooner than the gap"],
+  "Balance check": ["Warns", "A balance check that is due"],
+  Residue: ["Blocks", "Closing a part-used ampoule"],
+  "Offline entries": ["Records", "Entries made with no network"],
+  "Handover times": ["Records", "Each handover time"],
+  "Missed handover": ["Warns", "A handover not done on time"],
+  "Counted blind": ["Blocks", "The incoming person's count"],
+  "Who hands over": ["Blocks", "Signing a handover"],
+  "Opened from": ["Records", "A count or handover that does not match"],
+  "Deadline, high": ["Warns", "A high case nearing its deadline"],
+  "Deadline, medium": ["Warns", "A medium case nearing its deadline"],
+  "Past deadline": ["Warns", "Any case past its deadline"],
+  "Closed by": ["Blocks", "Closing a case"],
+  "Children's doses by weight": ["Warns", "Checking a child's prescription"],
+  "Kidney function": ["Warns", "Checking a named medicine"],
+  Allergy: ["Blocks", "Checking a prescription with an allergy recorded"],
+  Pregnancy: ["Warns", "Checking a named medicine"],
+  "Expiry warning": ["Warns", "Receiving and counting a batch"],
+  "Fridge range": ["Warns", "Each fridge reading"],
+  "Near the limit": ["Warns", "Each fridge reading"],
+  Excursion: ["Blocks", "Using stock from a fridge with an open excursion"],
+  "Open vials": ["Warns", "A vial past its open time"],
+  "Count reasons": ["Blocks", "Saving a count with a difference"],
+  "Order covers": ["Records", "Building an NMS order"],
+  "Stock-outs": ["Warns", "A line reaching zero"],
+  "Over budget": ["Warns", "Sending an order over budget"],
+  "Order due": ["Warns", "A supplier cycle coming due"],
+  "Sterile packs": ["Warns", "Issuing a sterile pack"],
+  "Test kits": ["Records", "Receiving a test kit"],
+  "Kit expiry warning": ["Warns", "Receiving a test kit"],
+  "No expiry": ["Records", "Receiving those items"],
+  "Issued, not sold": ["Records", "Issuing a supply"],
+  "Price rule": ["Records", "A line without a typed price"],
+  "Free point": ["Records", "Dispensing at a free point"],
+  "Pay before collecting": ["Blocks", "Handing over at a pay-first point"],
+  "People per shift": ["Warns", "Publishing the roster"],
+  "Shifts a week": ["Blocks", "Rostering a person"],
+  Rest: ["Blocks", "Rostering after a night shift"],
+  Late: ["Warns", "Signing in after the shift starts"],
+  "Not signed in": ["Warns", "A shift with nobody signed in"],
+  "Leave notice": ["Warns", "Asking for leave"],
+  "Licence warning": ["Warns", "A licence near expiry"],
+  Swaps: ["Blocks", "Working a swap before it is approved"],
+  Unanswered: ["Warns", "A request left unanswered"],
+  "Roster maker": ["Blocks", "Publishing the roster"],
+  Consent: ["Blocks", "Sending a patient SMS"],
+  "Quiet hours": ["Blocks", "Sending an SMS at night"],
+  "Per patient": ["Blocks", "Sending to one patient again"],
+  "Monthly cap": ["Warns", "Nearing the monthly cap"],
+};
+const HOW_WORD: Record<RuleHow, string> = {
+  Blocks: "Stops it",
+  Warns: "Warns",
+  Records: "Records only",
+};
+const HOW_NOTE: Record<RuleHow, string> = {
+  Blocks: "The action cannot go on until the rule is met.",
+  Warns: "A warning shows; the person can go on and says why.",
+  Records: "Nothing stops; it is written to the record.",
+};
+const HOWS: RuleHow[] = ["Blocks", "Warns", "Records"];
+function HowTag({ how }: { how: RuleHow }) {
+  const Icon =
+    how === "Blocks" ? BanIcon : how === "Warns" ? MessageSquareWarningIcon : FileTextIcon;
+  return <Tag icon={<Icon aria-hidden className="size-3" />}>{HOW_WORD[how]}</Tag>;
+}
+const howOf = (r: RuleRec): RuleHow => r.how ?? RULE_META[r.name]?.[0] ?? "Warns";
+const momentOf = (r: RuleRec) => RULE_META[r.name]?.[1] ?? r.applies;
+const secWord = (g: RuleGroup) =>
+  g.second.replace("Medical superintendent", "medical superintendent");
+const monthYear = (iso: string) => {
+  const [y, m] = iso.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+};
 
 function RulesTab({
   sel,
@@ -2623,11 +2718,16 @@ function RulesTab({
   const { s, X, up, mut, lock, me, say } = useSetup();
   const [q, setQ] = useState("");
   const [tile, setTile] = useState<RuleTile>("");
-  const [histF, setHistF] = useState<"all" | "this">("all");
+  const [histF, setHistF] = useState<"all" | "this" | "no">("all");
+  const [view, setView] = useState<{ gid: string; rid: string } | null>(null);
   const [prop, setProp] = useState<{ gid: string; rule: string | null } | null>(null);
+  const [pKind, setPKind] = useState<"words" | "how" | "who">("words");
+  const [pTo, setPTo] = useState<RuleHow | null>(null);
+  const [pScope, setPScope] = useState("");
   const [pName, setPName] = useState("");
   const [pApplies, setPApplies] = useState("");
   const [pWhy, setPWhy] = useState("");
+  const [pUrgent, setPUrgent] = useState(false);
   const [rej, setRej] = useState<{ id: string; note: string } | null>(null);
 
   const listsSigned = s.rules.every((r) => r.state === "signed");
@@ -2644,6 +2744,7 @@ function RulesTab({
       id: r.id,
       name: r.title,
       applies: r.blocks,
+      how: "Blocks" as RuleHow,
       changed:
         r.state === "signed"
           ? `Signed · ${r.first} and the ${r.second}`
@@ -2656,9 +2757,12 @@ function RulesTab({
   const term = q.trim().toLowerCase();
   const match = (g: RuleGroup) =>
     term
-      ? g.rules.filter((r) => `${r.name} ${r.applies} ${g.title}`.toLowerCase().includes(term))
+      ? g.rules.filter((r) =>
+          `${r.name} ${r.applies} ${momentOf(r)} ${g.title}`.toLowerCase().includes(term),
+        )
       : g.rules;
   const unsigned = groups.filter((g) => ruleState(g) !== "signed");
+  const reviewDue = groups.filter((g) => g.review && between(TODAY, g.review) <= 30);
   const total = groups.reduce((a, g) => a + g.rules.length, 0);
   const inForce = groups
     .filter((g) => ruleState(g) === "signed")
@@ -2669,16 +2773,27 @@ function RulesTab({
         ? X.proposals.some((p) => p.gid === g.id)
         : tile === "unsigned"
           ? ruleState(g) !== "signed"
-          : true,
+          : tile === "review"
+            ? reviewDue.includes(g)
+            : true,
     )
     .filter((g) => !term || match(g).length);
   const cur = navGroups.find((g) => g.id === sel) ?? navGroups[0] ?? null;
-  const ruleName = (gid: string, rid: string) =>
-    groups.find((g) => g.id === gid)?.rules.find((r) => r.id === rid)?.name ?? rid;
+  const findRule = (gid: string, rid: string) =>
+    groups.find((g) => g.id === gid)?.rules.find((r) => r.id === rid);
+  const ruleName = (gid: string, rid: string) => findRule(gid, rid)?.name ?? rid;
   const gTitle = (gid: string) => groups.find((g) => g.id === gid)?.title ?? gid;
-  const hist = X.history.filter((h) => histF === "all" || h.gid === cur?.id);
+  const hist = X.history.filter((h) =>
+    histF === "this"
+      ? h.gid === cur?.id
+      : histF === "no"
+        ? h.kind === "Rejected" || h.kind === "Withdrawn"
+        : true,
+  );
   const pendingFor = (gid: string, rid: string) =>
     X.proposals.find((p) => p.gid === gid && p.rule === rid);
+  const event = (x: SetupState, e: Omit<RuleEvent, "when">) =>
+    x.history.unshift({ when: fmtD(TODAY).replace(/^\w+ /, ""), ...e });
 
   const signProp = (id: string, k: "a" | "b") => {
     const p = X.proposals.find((x) => x.id === id)!;
@@ -2690,46 +2805,154 @@ function RulesTab({
       if (!both) return;
       x.proposals = x.proposals.filter((z) => z.id !== id);
       const grp = x.groups.find((z) => z.id === p.gid);
+      const signedBy = `signed by the in-charge and the ${secWord(g)}`;
       if (p.isNew && grp)
         grp.rules.push({
           id: `${grp.id}n${grp.rules.length}`,
           name: p.rule,
-          applies: p.why,
-          changed: `Added ${fmtD(TODAY)} · signed by the in-charge and the ${g.second.replace("Medical superintendent", "medical superintendent")}`,
+          applies: p.scope || "Not said",
+          how: p.to,
+          changed: `Added ${fmtD(TODAY)} · ${signedBy}`,
         });
       else {
         const r = grp?.rules.find((z) => z.id === p.rule);
-        if (r)
-          r.changed = `Changed ${fmtD(TODAY)} · signed by the in-charge and the ${g.second.replace("Medical superintendent", "medical superintendent")}`;
+        if (r) {
+          if (p.kind === "how" && p.to) r.how = p.to;
+          if (p.kind === "who" && p.scope) r.applies = p.scope;
+          r.changed = `Changed ${fmtD(TODAY)} · ${signedBy}`;
+        }
       }
-      x.history.unshift({
-        when: "11 Dec",
+      event(x, {
         gid: p.gid,
         rule: p.isNew ? p.rule : ruleName(p.gid, p.rule),
-        by: `Proposed by ${p.by} · signed by the in-charge and the ${g.second.replace("Medical superintendent", "medical superintendent")}`,
+        by: `Proposed by ${p.by} · ${signedBy}`,
         kind: p.isNew ? "Added" : "Changed",
       });
     });
     say(
       both
-        ? "Signed twice. The checks use the new rule from now."
+        ? "Signed twice. The desk uses the new rule from now."
         : "Signed once. It waits for the second signature.",
     );
   };
+  const dropProp = (id: string, kind: "Rejected" | "Withdrawn", note?: string) => {
+    const p = X.proposals.find((x) => x.id === id)!;
+    up((x) => {
+      x.proposals = x.proposals.filter((z) => z.id !== id);
+      event(x, {
+        gid: p.gid,
+        rule: p.isNew ? p.rule : ruleName(p.gid, p.rule),
+        by:
+          kind === "Rejected"
+            ? `Proposed by ${p.by} · rejected by ${me}: "${note}"`
+            : `Withdrawn by ${me}`,
+        kind,
+      });
+    });
+    setRej(null);
+    say(kind === "Rejected" ? "Rejected. The proposer is told why." : "Withdrawn.");
+  };
+  const signGroup = (g: RuleGroup, k: "a" | "b") => {
+    const both = k === "a" ? g.sig.b : g.sig.a;
+    up((x) => {
+      const y = x.groups.find((z) => z.id === g.id)!;
+      y.sig[k] = true;
+      if (both) {
+        y.review = addDays(TODAY, 365);
+        y.rules.forEach(
+          (r) => (r.changed = `Signed ${fmtD(TODAY)} · the in-charge and the ${secWord(y)}`),
+        );
+        event(x, {
+          gid: y.id,
+          rule: "Group",
+          by: `Signed by the in-charge and the ${secWord(y)}`,
+          kind: "Group signed",
+        });
+      }
+    });
+    say(
+      both
+        ? `${g.title} signed. The desk uses it from now.`
+        : "Signed once. It waits for the second signature.",
+    );
+  };
+  const openProp = (gid: string, rule: string | null) => {
+    setPKind("words");
+    setPTo(null);
+    setPScope("");
+    setPName("");
+    setPApplies("");
+    setPWhy("");
+    setPUrgent(false);
+    setView(null);
+    setProp({ gid, rule });
+  };
+
+  const viewed = view ? findRule(view.gid, view.rid) : undefined;
+  const viewedG = view ? groups.find((g) => g.id === view.gid) : undefined;
+  const propG = prop ? groups.find((g) => g.id === prop.gid) : undefined;
+  const propR = prop?.rule ? findRule(prop.gid, prop.rule) : undefined;
+
+  const navSection = (title: string, list: RuleGroup[]) =>
+    list.length ? (
+      <Fragment key={title}>
+        <span className="text-cap text-tk-ink-3 bg-tk-sunk border-tk-line border-b px-3 py-1 font-medium">
+          {title}
+        </span>
+        {list.map((g) => {
+          const n = match(g).length;
+          const waiting = X.proposals.filter((p) => p.gid === g.id).length;
+          const due = g.review ? between(TODAY, g.review) : null;
+          const on = cur?.id === g.id;
+          return (
+            <button
+              key={g.id}
+              type="button"
+              aria-current={on ? "true" : undefined}
+              onClick={() => setSel(g.id)}
+              className={cx(
+                "border-tk-line flex items-start gap-2 border-b px-3 py-2 text-left last:border-b-0",
+                on ? "bg-tk-sunk" : "hover:bg-tk-hover",
+                FOCUS,
+              )}
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className={cx("text-ui text-tk-ink", on && "font-medium")}>{g.title}</span>
+                <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                  {plural(n, "rule")}
+                  {g.review ? ` · review ${monthYear(g.review)}` : ""}
+                </span>
+              </span>
+              <span className="flex flex-col items-end gap-1">
+                {ruleState(g) !== "signed" ? (
+                  <Tag state="todo">Not signed</Tag>
+                ) : waiting ? (
+                  <Tag state="doing">{waiting} waiting</Tag>
+                ) : due != null && due <= 30 ? (
+                  <Tag state="todo">{due < 0 ? "Review overdue" : "Review due"}</Tag>
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </Fragment>
+    ) : null;
+
+  const groupProps = cur ? X.proposals.filter((p) => p.gid === cur.id) : [];
+  const curDue = cur?.review ? between(TODAY, cur.review) : null;
 
   return (
     <>
       <Panel
         title="Every rule MedSync enforces"
         count={total}
-        aside="A change applies once both signers have signed"
         actions={<Find label="Search rules, e.g. witness" value={q} onChange={setQ} />}
       >
         <div className="py-3">
           <Tiles
             label="Rules at a glance"
             on={tile}
-            onPick={(id) => setTile(id as RuleTile)}
+            onPick={(id) => setTile((id === tile ? "" : id) as RuleTile)}
             tiles={[
               {
                 id: "",
@@ -2742,206 +2965,97 @@ function RulesTab({
                 label: "Waiting for signatures",
                 value: String(X.proposals.length),
                 note: X.proposals.length
-                  ? `${X.proposals.filter((p) => p.a || p.b).length} with one signature`
+                  ? `${X.proposals.filter((p) => p.urgent).length} marked safety`
                   : "Nothing waiting",
               },
               {
                 id: "unsigned",
                 label: "Groups not signed",
                 value: String(unsigned.length),
-                note: unsigned.length ? unsigned.map((g) => g.title).join(", ") : "All signed",
+                note: unsigned.length ? "Prototype defaults apply" : "All signed",
               },
               {
-                id: "last",
-                label: "Last change",
-                value: X.history[0]?.when ?? "–",
-                note: X.history[0]
-                  ? `${X.history[0].rule} · ${X.history[0].kind.toLowerCase()}`
-                  : "",
+                id: "review",
+                label: "Review due in 30 days",
+                value: String(reviewDue.length),
+                note: reviewDue.length ? reviewDue.map((g) => g.title).join(", ") : "None",
               },
             ]}
           />
         </div>
       </Panel>
 
-      {X.proposals.length ? (
-        <Panel
-          title="Waiting for signatures"
-          count={X.proposals.length}
-          aside="The proposed wording is kept on the real screen with the proposal; this preview shows none."
-        >
-          <Lines label="Waiting for signatures">
-            {X.proposals.map((p) => {
-              const g = groups.find((x) => x.id === p.gid)!;
-              return (
-                <Line
-                  key={p.id}
-                  title={`${g.title} · ${p.isNew ? `New rule: ${p.rule}` : ruleName(p.gid, p.rule)}`}
-                  note={
-                    <span className="flex flex-col gap-0.5">
-                      <span>Why: {p.why}</span>
-                      <span>
-                        Proposed by {p.by} · {p.at} · owner {g.owner}
-                      </span>
-                      {rej?.id === p.id ? (
-                        <span className="flex flex-wrap items-center gap-2 pt-1">
-                          <Input
-                            aria-label="Why reject"
-                            placeholder="Why (shown to the proposer)"
-                            value={rej.note}
-                            onChange={(e) => setRej({ id: p.id, note: e.target.value })}
-                          />
-                          <Button
-                            size="s"
-                            disabledReason={rej.note.trim() ? lock : "Say why"}
-                            onClick={() => {
-                              up((x) => {
-                                x.proposals = x.proposals.filter((z) => z.id !== p.id);
-                                x.history.unshift({
-                                  when: "11 Dec",
-                                  gid: p.gid,
-                                  rule: p.isNew ? p.rule : ruleName(p.gid, p.rule),
-                                  by: `Proposed by ${p.by} · rejected by ${me}: "${rej.note.trim()}"`,
-                                  kind: "Rejected",
-                                });
-                              });
-                              setRej(null);
-                              say("Rejected. The proposer is told why.");
-                            }}
-                          >
-                            Reject
-                          </Button>
-                          <Button size="s" tone="ghost" onClick={() => setRej(null)}>
-                            Cancel
-                          </Button>
-                        </span>
-                      ) : null}
-                    </span>
-                  }
-                  tags={
-                    <>
-                      <Tag state={p.a ? "done" : "todo"}>
-                        {p.a ? "In-charge signed" : "In-charge to sign"}
-                      </Tag>
-                      <Tag state={p.b ? "done" : "todo"}>
-                        {p.b ? `${g.second} signed` : `${g.second} to sign`}
-                      </Tag>
-                    </>
-                  }
-                  action={
-                    rej?.id === p.id ? undefined : (
-                      <>
-                        {!p.a ? (
-                          <Button
-                            size="s"
-                            tone="primary"
-                            disabledReason={lock}
-                            onClick={() => signProp(p.id, "a")}
-                          >
-                            Sign as the in-charge
-                          </Button>
-                        ) : null}
-                        {!p.b ? (
-                          <Button size="s" onClick={() => signProp(p.id, "b")}>
-                            Demo: second signature
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="s"
-                          tone="ghost"
-                          disabledReason={lock}
-                          onClick={() => setRej({ id: p.id, note: "" })}
-                        >
-                          Reject
-                        </Button>
-                        <Button
-                          size="s"
-                          tone="ghost"
-                          onClick={() => {
-                            up((x) => {
-                              x.proposals = x.proposals.filter((z) => z.id !== p.id);
-                              x.history.unshift({
-                                when: "11 Dec",
-                                gid: p.gid,
-                                rule: p.isNew ? p.rule : ruleName(p.gid, p.rule),
-                                by: `Withdrawn by ${me}`,
-                                kind: "Withdrawn",
-                              });
-                            });
-                            say("Withdrawn.");
-                          }}
-                        >
-                          Withdraw
-                        </Button>
-                      </>
-                    )
-                  }
-                />
-              );
-            })}
-          </Lines>
-        </Panel>
-      ) : null}
-
       <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
         <nav aria-label="Rule groups" className="border-tk-line flex flex-col border-y">
-          {navGroups.map((g) => {
-            const n = match(g).length;
-            const waiting = X.proposals.filter((p) => p.gid === g.id).length;
-            const on = cur?.id === g.id;
-            return (
-              <button
-                key={g.id}
-                type="button"
-                aria-current={on ? "true" : undefined}
-                onClick={() => setSel(g.id)}
-                className={cx(
-                  "border-tk-line flex items-start gap-2 border-b px-3 py-2 text-left last:border-b-0",
-                  on ? "bg-tk-sunk" : "hover:bg-tk-hover",
-                  FOCUS,
-                )}
-              >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={cx("text-ui text-tk-ink", on && "font-medium")}>{g.title}</span>
-                  <span className="text-cap text-tk-ink-3">{g.owner}</span>
-                </span>
-                <span className="flex flex-col items-end gap-1">
-                  <span className={cx("text-cap text-tk-ink-3", NUM)}>{n}</span>
-                  {ruleState(g) !== "signed" ? (
-                    <Tag state="todo">Not signed</Tag>
-                  ) : waiting ? (
-                    <Tag state="doing">{waiting} waiting</Tag>
-                  ) : null}
-                </span>
-              </button>
-            );
-          })}
-          {!navGroups.length ? <Quiet>No rule matches &ldquo;{q}&rdquo;.</Quiet> : null}
+          {navSection(
+            "Clinical · Clinical Safety Officer",
+            navGroups.filter((g) => g.clinical),
+          )}
+          {navSection(
+            "Operations · pharmacy in-charge",
+            navGroups.filter((g) => !g.clinical),
+          )}
+          {!navGroups.length ? (
+            <Quiet>{term ? <>No rule matches &ldquo;{q}&rdquo;.</> : "Nothing here."}</Quiet>
+          ) : null}
         </nav>
         {cur ? (
           <Panel
             title={cur.title}
             count={match(cur).length}
-            aside={`Owner: ${cur.owner} · second signer: ${cur.id === LISTS ? "Clinical Safety Officer" : `the ${cur.second.replace("Medical superintendent", "medical superintendent")}`}`}
+            aside={`Owner: ${cur.owner} · second signer: ${cur.id === LISTS ? "Clinical Safety Officer" : `the ${secWord(cur)}`}`}
             actions={RULE_STATE_TAG[ruleState(cur)]}
           >
-            <div className="flex flex-wrap items-center gap-1.5 px-3 py-2">
-              <span className="text-cap text-tk-ink-3">Shows on</span>
-              {cur.pages.map((pg) => (
-                <Label key={pg}>{pg}</Label>
-              ))}
-              {cur.shows.map((t) => (
-                <Button key={t} size="s" tone="link" onClick={() => toTab(t)}>
-                  Set-up › {TAB_WORD[t]}
-                </Button>
-              ))}
+            <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="text-cap text-tk-ink-3">Shows on</span>
+                {cur.pages.map((pg) => (
+                  <Label key={pg}>{pg}</Label>
+                ))}
+                {cur.shows.map((t) => (
+                  <Button key={t} size="s" tone="link" onClick={() => toTab(t)}>
+                    Set-up › {TAB_WORD[t]}
+                  </Button>
+                ))}
+              </span>
+              {cur.review ? (
+                <span className="ml-auto flex flex-wrap items-center gap-2">
+                  <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                    Review {fmtD(cur.review)} {cur.review.slice(0, 4)}
+                  </span>
+                  {curDue != null && curDue <= 30 ? (
+                    <Tag state="todo">{curDue < 0 ? "Overdue" : `In ${plural(curDue, "day")}`}</Tag>
+                  ) : null}
+                  {curDue != null && curDue <= 30 ? (
+                    <Button
+                      size="s"
+                      disabledReason={lock}
+                      onClick={() => {
+                        up((x) => {
+                          const y = x.groups.find((z) => z.id === cur.id)!;
+                          y.review = addDays(TODAY, 365);
+                          event(x, {
+                            gid: y.id,
+                            rule: "Group",
+                            by: `Reviewed by ${me}; no change. Next review in a year`,
+                            kind: "Reviewed",
+                          });
+                        });
+                        say("Reviewed. Next review in a year.");
+                      }}
+                    >
+                      Reviewed, no change
+                    </Button>
+                  ) : null}
+                </span>
+              ) : null}
             </div>
+
             {cur.id !== LISTS && ruleState(cur) !== "signed" ? (
-              <div className="border-tk-line bg-tk-sunk flex flex-wrap items-center gap-2 border-t px-3 py-2">
+              <div className="border-tk-line bg-tk-sunk flex flex-wrap items-center gap-2 border-b px-3 py-2">
                 <span className="text-ui text-tk-ink-2 min-w-0 flex-1 basis-72">
-                  Not signed yet. The checks use the prototype defaults until the in-charge and the{" "}
-                  {cur.second.replace("Medical superintendent", "medical superintendent")} sign the
-                  group.
+                  Not signed. Prototype defaults apply until the in-charge and the {secWord(cur)}{" "}
+                  sign.
                 </span>
                 {(["a", "b"] as const).map((k) => (
                   <Button
@@ -2949,31 +3063,7 @@ function RulesTab({
                     size="s"
                     tone={k === "a" ? "primary" : "secondary"}
                     disabledReason={cur.sig[k] ? "Signed" : k === "a" ? lock : undefined}
-                    onClick={() => {
-                      const both = k === "a" ? cur.sig.b : cur.sig.a;
-                      up((x) => {
-                        const g = x.groups.find((z) => z.id === cur.id)!;
-                        g.sig[k] = true;
-                        if (both) {
-                          g.rules.forEach(
-                            (r) =>
-                              (r.changed = `Signed ${fmtD(TODAY)} · the in-charge and the ${g.second.replace("Medical superintendent", "medical superintendent")}`),
-                          );
-                          x.history.unshift({
-                            when: "11 Dec",
-                            gid: g.id,
-                            rule: "Group",
-                            by: `Signed by the in-charge and the ${g.second.replace("Medical superintendent", "medical superintendent")}`,
-                            kind: "Group signed",
-                          });
-                        }
-                      });
-                      say(
-                        both
-                          ? `${cur.title} signed. The checks use it from now.`
-                          : "Signed once. It waits for the second signature.",
-                      );
-                    }}
+                    onClick={() => signGroup(cur, k)}
                   >
                     {cur.sig[k]
                       ? k === "a"
@@ -2981,17 +3071,133 @@ function RulesTab({
                         : `${cur.second} signed`
                       : k === "a"
                         ? "Sign as the in-charge"
-                        : `Demo: sign as the ${cur.second.replace("Medical superintendent", "medical superintendent")}`}
+                        : `Demo: sign as the ${secWord(cur)}`}
                   </Button>
                 ))}
               </div>
             ) : null}
-            <Tbl
-              label={`${cur.title} rules`}
-              head={["Rule", "Applies to", "Sign-off", "Last change", ""]}
-              right={[4]}
-              empty={`No rules match “${q}” here.`}
-              rows={match(cur).map((r) => {
+
+            {groupProps.length ? (
+              <section aria-label="Changes waiting" className="border-tk-line border-b">
+                <h3 className="text-cap text-tk-ink m-0 px-3 pt-2.5 font-semibold">
+                  Changes waiting · {groupProps.length}
+                </h3>
+                <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                  {groupProps.map((p) => {
+                    const r = p.isNew ? undefined : findRule(p.gid, p.rule);
+                    return (
+                      <li key={p.id} className="flex flex-col gap-2 px-3 py-2.5">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-ui text-tk-ink font-medium">
+                            {p.isNew ? `New rule: ${p.rule}` : (r?.name ?? p.rule)}
+                          </span>
+                          {p.urgent ? <Tag state="todo">Safety: look first</Tag> : null}
+                          <span className="text-cap text-tk-ink-3">
+                            {p.by} · {p.at}
+                          </span>
+                        </span>
+                        <span className="text-ui text-tk-ink-2">
+                          {p.isNew ? (
+                            <>
+                              Covers {p.scope || "not said"} ·{" "}
+                              {p.to ? HOW_WORD[p.to].toLowerCase() : "desk action not said"}
+                            </>
+                          ) : p.kind === "how" && p.to && r ? (
+                            <>
+                              On the desk: {HOW_WORD[howOf(r)]} <span aria-hidden>→</span>
+                              <span className="sr-only">changes to</span>{" "}
+                              <b className="text-tk-ink font-medium">{HOW_WORD[p.to]}</b>
+                            </>
+                          ) : p.kind === "who" && p.scope && r ? (
+                            <>
+                              Covers: {r.applies} <span aria-hidden>→</span>
+                              <span className="sr-only">changes to</span>{" "}
+                              <b className="text-tk-ink font-medium">{p.scope}</b>
+                            </>
+                          ) : (
+                            "The signed wording or list; kept with the proposal"
+                          )}
+                        </span>
+                        <span className="text-cap text-tk-ink-2">Why: {p.why}</span>
+                        <Stepper
+                          label="Signatures"
+                          steps={[
+                            { id: "p", label: "Proposed", state: "done" },
+                            {
+                              id: "a",
+                              label: "In-charge",
+                              state: p.a ? "done" : "current",
+                            },
+                            {
+                              id: "b",
+                              label: cur.id === LISTS ? "Clinical Safety Officer" : cur.second,
+                              state: p.b ? "done" : p.a ? "current" : "todo",
+                            },
+                            { id: "f", label: "In force", state: "todo" },
+                          ]}
+                        />
+                        {rej?.id === p.id ? (
+                          <span className="flex flex-wrap items-center gap-2">
+                            <Input
+                              aria-label="Why reject"
+                              placeholder="Why (shown to the proposer)"
+                              value={rej.note}
+                              onChange={(e) => setRej({ id: p.id, note: e.target.value })}
+                            />
+                            <Button
+                              size="s"
+                              disabledReason={rej.note.trim() ? lock : "Say why"}
+                              onClick={() => dropProp(p.id, "Rejected", rej.note.trim())}
+                            >
+                              Reject
+                            </Button>
+                            <Button size="s" tone="ghost" onClick={() => setRej(null)}>
+                              Cancel
+                            </Button>
+                          </span>
+                        ) : (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            {!p.a ? (
+                              <Button
+                                size="s"
+                                tone="primary"
+                                disabledReason={lock}
+                                onClick={() => signProp(p.id, "a")}
+                              >
+                                Sign as the in-charge
+                              </Button>
+                            ) : null}
+                            {!p.b ? (
+                              <Button size="s" onClick={() => signProp(p.id, "b")}>
+                                Demo: second signature
+                              </Button>
+                            ) : null}
+                            <Button
+                              size="s"
+                              tone="ghost"
+                              disabledReason={lock}
+                              onClick={() => setRej({ id: p.id, note: "" })}
+                            >
+                              Reject
+                            </Button>
+                            <Button
+                              size="s"
+                              tone="ghost"
+                              onClick={() => dropProp(p.id, "Withdrawn")}
+                            >
+                              Withdraw
+                            </Button>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null}
+
+            {(() => {
+              const rows = match(cur).map((r) => {
                 const waiting = pendingFor(cur.id, r.id);
                 const old = cur.id === LISTS ? s.rules.find((x) => x.id === r.id) : null;
                 const tag = old ? (
@@ -3016,81 +3222,97 @@ function RulesTab({
                 return {
                   key: r.id,
                   cells: [
-                    <span key="n" className="text-tk-ink font-medium">
-                      {r.name}
+                    <span key="n" className="flex flex-col gap-0.5">
+                      <span className="text-tk-ink font-medium">{r.name}</span>
+                      <span className="text-cap text-tk-ink-3">{r.applies}</span>
                     </span>,
-                    r.applies,
+                    <span key="m" className="text-cap text-tk-ink-2">
+                      {momentOf(r)}
+                    </span>,
+                    <HowTag key="h" how={howOf(r)} />,
                     tag,
-                    <span key="c" className="text-cap text-tk-ink-3">
-                      {r.changed}
-                    </span>,
-                    old ? (
-                      old.state === "signed" ? null : (
-                        <Button
-                          key="a"
-                          size="s"
-                          disabledReason={lock}
-                          onClick={() => {
-                            mut((d) => {
-                              const x = d.rules.find((y) => y.id === old.id)!;
-                              if (x.state === "none") {
-                                x.state = "draft";
-                                x.first = me;
-                              } else {
-                                x.state = "signed";
-                                x.second = "Clinical Safety Officer";
-                              }
-                            });
-                            say(
-                              old.state === "none"
-                                ? "Signed once. It waits for the Clinical Safety Officer."
-                                : "Signed twice. The list is in effect.",
-                            );
-                          }}
-                        >
-                          {old.state === "none" ? "Write and sign" : "Demo: CSO signs"}
-                        </Button>
-                      )
+                    old && old.state !== "signed" ? (
+                      <Button
+                        key="a"
+                        size="s"
+                        disabledReason={lock}
+                        onClick={() => {
+                          mut((d) => {
+                            const x = d.rules.find((y) => y.id === old.id)!;
+                            if (x.state === "none") {
+                              x.state = "draft";
+                              x.first = me;
+                            } else {
+                              x.state = "signed";
+                              x.second = "Clinical Safety Officer";
+                            }
+                          });
+                          say(
+                            old.state === "none"
+                              ? "Signed once. It waits for the Clinical Safety Officer."
+                              : "Signed twice. The list is in effect.",
+                          );
+                        }}
+                      >
+                        {old.state === "none" ? "Write and sign" : "Demo: CSO signs"}
+                      </Button>
                     ) : (
                       <Button
                         key="a"
                         size="s"
                         tone="ghost"
-                        disabledReason={waiting ? "A change is already waiting" : undefined}
-                        aria-label={`Propose a change to ${r.name}`}
-                        onClick={() => {
-                          setPName("");
-                          setPApplies("");
-                          setPWhy("");
-                          setProp({ gid: cur.id, rule: r.id });
-                        }}
+                        aria-label={`Open the rule ${r.name}`}
+                        onClick={() => setView({ gid: cur.id, rid: r.id })}
                       >
-                        Propose a change
+                        Open
                       </Button>
                     ),
                   ],
                 };
-              })}
-            />
+              });
+              return (
+                <>
+                  <div className="hidden @3xl:block">
+                    <Tbl
+                      label={`${cur.title} rules`}
+                      head={["Rule", "When it applies", "On the desk", "Sign-off", ""]}
+                      right={[4]}
+                      empty={`No rules match “${q}” here.`}
+                      rows={rows}
+                    />
+                  </div>
+                  <ul
+                    aria-label={`${cur.title} rules`}
+                    className="divide-tk-line m-0 flex list-none flex-col divide-y p-0 @3xl:hidden"
+                  >
+                    {rows.map((r) => (
+                      <li key={r.key} className="flex flex-col gap-1.5 px-3 py-2.5">
+                        {r.cells[0]}
+                        <span className="text-cap text-tk-ink-2">{r.cells[1]}</span>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {r.cells[2]}
+                          {r.cells[3]}
+                          <span className="ml-auto">{r.cells[4]}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              );
+            })()}
             <div className="border-tk-line flex flex-wrap items-center gap-2 border-t px-3 py-2">
               <p className="text-cap text-tk-ink-3 m-0 min-w-0 flex-1 basis-72">
-                What each rule says{cur.clinical ? " (its lists, limits and ranges)" : ""} is signed
-                by the {cur.owner.replace("Pharmacy in-charge", "pharmacy in-charge")} and is not
-                shown in this preview.
+                What each rule says{cur.clinical ? ", its lists, limits and ranges," : ""} is signed
+                by its owner and is not shown in this preview.
               </p>
               {cur.id !== LISTS ? (
                 <Button
                   size="s"
                   tone="ghost"
                   icon={<PlusIcon className="size-3.5" aria-hidden />}
-                  onClick={() => {
-                    setPName("");
-                    setPApplies("");
-                    setPWhy("");
-                    setProp({ gid: cur.id, rule: null });
-                  }}
+                  onClick={() => openProp(cur.id, null)}
                 >
-                  Ask for a new rule here
+                  Ask for a new rule
                 </Button>
               ) : null}
             </div>
@@ -3108,7 +3330,8 @@ function RulesTab({
             onChange={setHistF}
             items={[
               { value: "all", label: "All groups" },
-              { value: "this", label: "This group only" },
+              { value: "this", label: cur ? cur.title : "This group" },
+              { value: "no", label: "Rejected or withdrawn" },
             ]}
           />
         }
@@ -3130,9 +3353,97 @@ function RulesTab({
             ))}
           </Lines>
         ) : (
-          <Quiet>No changes to this group yet.</Quiet>
+          <Quiet>Nothing here yet.</Quiet>
         )}
       </Panel>
+
+      <FormDialog
+        open={!!viewed}
+        wide
+        onClose={() => setView(null)}
+        title={viewed ? `${viewedG?.title} · ${viewed.name}` : ""}
+        extra={
+          viewed && viewedG && viewedG.id !== LISTS ? (
+            <Button
+              disabledReason={
+                pendingFor(viewedG.id, viewed.id) ? "A change is already waiting" : undefined
+              }
+              onClick={() => openProp(viewedG.id, viewed.id)}
+            >
+              Propose a change
+            </Button>
+          ) : undefined
+        }
+      >
+        {viewed && viewedG ? (
+          <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <dl className="m-0 grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-2.5">
+              <dt className="text-cap text-tk-ink-3">Covers</dt>
+              <dd className="text-ui text-tk-ink m-0">{viewed.applies}</dd>
+              <dt className="text-cap text-tk-ink-3">When it applies</dt>
+              <dd className="text-ui text-tk-ink m-0">{momentOf(viewed)}</dd>
+              <dt className="text-cap text-tk-ink-3">On the desk</dt>
+              <dd className="m-0 flex flex-col items-start gap-1">
+                <HowTag how={howOf(viewed)} />
+                <span className="text-cap text-tk-ink-2">{HOW_NOTE[howOf(viewed)]}</span>
+              </dd>
+              <dt className="text-cap text-tk-ink-3">Shows on</dt>
+              <dd className="m-0 flex flex-wrap gap-1.5">
+                {viewedG.pages.map((pg) => (
+                  <Label key={pg}>{pg}</Label>
+                ))}
+              </dd>
+              <dt className="text-cap text-tk-ink-3">Owner</dt>
+              <dd className="text-ui text-tk-ink m-0">
+                {viewedG.owner === viewedG.second || viewedG.id === LISTS
+                  ? `${viewedG.owner}, who signs both`
+                  : `${viewedG.owner}, with the ${secWord(viewedG)}`}
+              </dd>
+              <dt className="text-cap text-tk-ink-3">What it says</dt>
+              <dd className="text-cap text-tk-ink-3 m-0">
+                Kept with the signed rule on the real screen. Not shown in this preview.
+              </dd>
+            </dl>
+            <aside className="flex min-w-0 flex-col gap-3" aria-label="Sign-off and history">
+              <Inset>
+                <span className="font-medium">Sign-off</span>
+                <span className="text-cap text-tk-ink-2">{viewed.changed}</span>
+                {pendingFor(viewedG.id, viewed.id) ? (
+                  <span className="pt-1">
+                    <Tag state="doing">Change waiting for signatures</Tag>
+                  </span>
+                ) : null}
+              </Inset>
+              <div className="flex flex-col gap-1">
+                <span className="text-cap text-tk-ink-3 font-medium">History of this rule</span>
+                {X.history.filter((h) => h.gid === viewedG.id && h.rule === viewed.name).length ? (
+                  <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
+                    {X.history
+                      .filter((h) => h.gid === viewedG.id && h.rule === viewed.name)
+                      .map((h, i) => (
+                        <li key={i} className="flex flex-col gap-0.5 py-1.5">
+                          <span className="flex items-center gap-2">
+                            <Tag
+                              state={
+                                h.kind === "Rejected" || h.kind === "Withdrawn" ? "todo" : "done"
+                              }
+                            >
+                              {h.kind}
+                            </Tag>
+                            <span className={cx("text-cap text-tk-ink-3", NUM)}>{h.when}</span>
+                          </span>
+                          <span className="text-cap text-tk-ink-2">{h.by}</span>
+                        </li>
+                      ))}
+                  </ul>
+                ) : (
+                  <span className="text-cap text-tk-ink-3">No change since it was signed.</span>
+                )}
+              </div>
+            </aside>
+          </div>
+        ) : null}
+      </FormDialog>
 
       <FormDialog
         open={!!prop}
@@ -3142,14 +3453,24 @@ function RulesTab({
             ? `Propose a change · ${ruleName(prop.gid, prop.rule)}`
             : `Ask for a new rule · ${prop ? gTitle(prop.gid) : ""}`
         }
-        description={`It goes to the in-charge and the ${groups.find((g) => g.id === prop?.gid)?.second.replace("Medical superintendent", "medical superintendent") ?? "second signer"}. Nothing changes until both have signed.`}
+        description={`Goes to the in-charge and the ${propG ? secWord(propG) : "second signer"}. Nothing changes until both sign.`}
         submit="Send for signing"
         missing={
-          !prop?.rule && pName.trim().length < 3
-            ? "Name the rule"
-            : pWhy.trim().length < 5
-              ? "Say why, so the signers can decide"
-              : undefined
+          !prop?.rule
+            ? pName.trim().length < 3
+              ? "Name the rule"
+              : !pTo
+                ? "Say what the desk should do"
+                : pWhy.trim().length < 5
+                  ? "Say why, so the signers can decide"
+                  : undefined
+            : pKind === "how" && (!pTo || (propR && pTo === howOf(propR)))
+              ? "Pick a different desk action"
+              : pKind === "who" && pScope.trim().length < 3
+                ? "Say who it should cover"
+                : pWhy.trim().length < 5
+                  ? "Say why, so the signers can decide"
+                  : undefined
         }
         onSubmit={() => {
           const p = prop!;
@@ -3159,9 +3480,11 @@ function RulesTab({
               gid: p.gid,
               rule: p.rule ?? pName.trim(),
               isNew: !p.rule || undefined,
-              why: p.rule
-                ? pWhy.trim()
-                : `${pApplies.trim() || "Applies to: not said"} · ${pWhy.trim()}`,
+              kind: p.rule ? pKind : undefined,
+              to: !p.rule || pKind === "how" ? (pTo ?? undefined) : undefined,
+              scope: !p.rule ? pApplies.trim() : pKind === "who" ? pScope.trim() : undefined,
+              urgent: pUrgent || undefined,
+              why: pWhy.trim(),
               by: me,
               at: STAMP,
               a: false,
@@ -3181,25 +3504,72 @@ function RulesTab({
               placeholder="e.g. Second check for insulin"
             />
             <TextField
-              label="Applies to"
+              label="Covers"
               optional
               value={pApplies}
               onChange={setPApplies}
               placeholder="e.g. Insulin on every ward"
             />
+            <RadioGroup
+              label="What the desk does when it is not met"
+              value={pTo}
+              onChange={setPTo}
+              options={HOWS.map((h) => ({ value: h, label: HOW_WORD[h], note: HOW_NOTE[h] }))}
+            />
+          </>
+        ) : propR ? (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-cap text-tk-ink-2 font-medium">What changes</span>
+              <Segments
+                label="What changes"
+                value={pKind}
+                onChange={setPKind}
+                options={[
+                  { value: "words", label: "Wording or list" },
+                  { value: "how", label: "What the desk does" },
+                  { value: "who", label: "Who it covers" },
+                ]}
+              />
+            </div>
+            {pKind === "how" ? (
+              <RadioGroup
+                label="What the desk does"
+                value={pTo}
+                onChange={setPTo}
+                options={HOWS.map((h) => ({
+                  value: h,
+                  label: HOW_WORD[h],
+                  note: HOW_NOTE[h],
+                  disabledReason: h === howOf(propR) ? "It does this now" : undefined,
+                }))}
+              />
+            ) : pKind === "who" ? (
+              <>
+                <span className="text-cap text-tk-ink-3">Covers now: {propR.applies}</span>
+                <TextField label="Should cover" value={pScope} onChange={setPScope} />
+              </>
+            ) : (
+              <span className="text-cap text-tk-ink-3">
+                The new wording is written with the {propG?.owner.toLowerCase()} on the real screen;
+                this preview holds none.
+              </span>
+            )}
           </>
         ) : null}
         <TextField
-          label="Why the change"
+          label="Why"
           rows={3}
           value={pWhy}
           onChange={setPWhy}
           placeholder="So the signers can decide"
         />
-        <p className="text-cap text-tk-ink-3 m-0 max-w-[65ch]">
-          The new wording is written and reviewed with the owner on the real screen. This preview
-          holds none, so nothing here can be mistaken for a clinical list or a limit.
-        </p>
+        <Checkbox
+          label="Safety change"
+          note="The signers see it first"
+          checked={pUrgent}
+          onChange={(e) => setPUrgent(e.target.checked)}
+        />
       </FormDialog>
     </>
   );
