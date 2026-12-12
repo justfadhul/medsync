@@ -86,7 +86,7 @@ export const INFO: Record<string, MedInfo> = {
       { name: "Brand D", maker: "Maker one" },
       { name: "Brand E", maker: "Maker four" },
     ],
-    levels: { store: 500, disp: 150 },
+    levels: { store: 500, disp: 150, wardA: 60, wardB: 40 },
     nationalControlled: false,
   },
   c: {
@@ -106,7 +106,7 @@ export const INFO: Record<string, MedInfo> = {
     lastMovedDays: 0,
     reviewedDays: 12,
     brands: [{ name: "Brand F", maker: "Maker two" }],
-    levels: { store: 60, disp: 20 },
+    levels: { store: 60, disp: 20, wardA: 10 },
     nationalControlled: false,
   },
   d: {
@@ -146,7 +146,7 @@ export const INFO: Record<string, MedInfo> = {
     lastMovedDays: 3,
     reviewedDays: 60,
     brands: [],
-    levels: { store: 600 },
+    levels: { store: 600, disp: 100 },
     nationalControlled: false,
   },
   f: {
@@ -166,7 +166,7 @@ export const INFO: Record<string, MedInfo> = {
     lastMovedDays: 6,
     reviewedDays: 20,
     brands: [],
-    levels: { store: 200, wardA: 40 },
+    levels: { store: 200, disp: 20, wardA: 40, wardB: 30 },
     nationalControlled: false,
   },
   x: {
@@ -186,7 +186,7 @@ export const INFO: Record<string, MedInfo> = {
     lastMovedDays: 1,
     reviewedDays: 15,
     brands: [],
-    levels: { store: 50, disp: 10 },
+    levels: { store: 50, disp: 10, wardA: 4 },
     nationalControlled: true,
   },
   y: {
@@ -226,7 +226,7 @@ export const INFO: Record<string, MedInfo> = {
     lastMovedDays: 4,
     reviewedDays: 95,
     brands: [{ name: "Brand G", maker: "Maker five" }],
-    levels: { store: 40 },
+    levels: { store: 40, wardA: 4, wardB: 4 },
     nationalControlled: false,
   },
 };

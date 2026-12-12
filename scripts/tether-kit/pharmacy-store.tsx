@@ -9,7 +9,8 @@ import type { Delivery, PlaceId, Requisition } from "./pharmacy-data";
 import type { CoverBand, MosState, PlaceLine } from "./pharmacy-store-logic";
 import type { Hue } from "@/components/tether-kit";
 import type { ReactNode } from "react";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "lucide-react";
 
 import {
   Button,
@@ -17,6 +18,7 @@ import {
   cx,
   FOCUS,
   HUE_DOT,
+  IconButton,
   Label,
   NUM,
   ProgressBar,
@@ -26,7 +28,7 @@ import { FormDialog, Line, Lines, Panel, PickField, Quiet, TextField, Views } fr
 import { medName, MEDS, NOW, placeName, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { BAND_FLAG, Flag, FLAG_BAR, FLAG_TEXT, MOS_FLAG } from "./pharmacy-flags";
-import { derive, INFO, ugx } from "./pharmacy-med-info";
+import { derive, FLAG_WORD, INFO, ugx } from "./pharmacy-med-info";
 import { MedName, WitnessStep } from "./pharmacy-parts";
 import { ReceiveFlow } from "./pharmacy-receive";
 import { CountDialog, IssueDialog, ReceiveDialog, StartCountDialog } from "./pharmacy-stock";
@@ -319,67 +321,169 @@ function Bar({
   );
 }
 
-/** Lines about to run out, one card each: the place, the medicine, its cover, what is there, and the send. */
+/** How long each card stays in view before the row moves on by one. */
+const STEP_MS = 4000;
+
+/**
+ * Lines about to run out, one card each: the medicine with its route, form, group and handling marks (no
+ * strength), the place, its cover, what is there, and the send. When the cards do not fit, they sit in one row
+ * that moves on by one card at a time; it stops while the pointer or focus is on it, has a pause button, and does
+ * not move at all when the reader asks for reduced motion.
+ */
 function LowCards({
   rows,
   onSend,
-  narrow,
 }: {
   rows: PlaceLine[];
   onSend: (med: string, place: PlaceId) => void;
-  /** In a half-width panel: two columns at most. */
-  narrow?: boolean;
 }) {
   const { s } = usePharm();
+  const track = useRef<HTMLUListElement>(null);
+  const [fits, setFits] = useState(true);
+  const [held, setHeld] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [still, setStill] = useState(false);
+
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => setFits(el.scrollWidth <= el.clientWidth + 2);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const motion = () => setStill(mq.matches);
+    motion();
+    mq.addEventListener("change", motion);
+    return () => {
+      ro.disconnect();
+      mq.removeEventListener("change", motion);
+    };
+  }, [rows.length]);
+
+  const step = (dir: 1 | -1) => {
+    const el = track.current;
+    if (!el) return;
+    const card = el.querySelector("li");
+    const by = card ? card.getBoundingClientRect().width + 8 : el.clientWidth;
+    const behavior = still ? "auto" : "smooth";
+    if (dir === 1 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 4)
+      el.scrollTo({ left: 0, behavior });
+    else if (dir === -1 && el.scrollLeft <= 4) el.scrollTo({ left: el.scrollWidth, behavior });
+    else el.scrollBy({ left: dir * by, behavior });
+  };
+
+  const moving = !fits && !held && !paused && !still;
+  useEffect(() => {
+    if (!moving) return;
+    const id = window.setInterval(() => step(1), STEP_MS);
+    return () => window.clearInterval(id);
+  });
+
   return (
-    <ul
-      aria-label="Lines about to run out"
-      className={cx(
-        "m-0 grid list-none gap-2 p-0 pt-3",
-        narrow ? "grid-cols-2" : "grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-5",
-      )}
-    >
-      {rows.map((l) => {
-        const inStore = have(s, l.med, "store");
-        const filled = l.level ? Math.min(1, (l.have + l.way) / l.level) : 0;
-        return (
-          <li
-            key={l.med + l.place}
-            className="border-tk-line rounded-ctl flex min-w-0 flex-col gap-1.5 border px-2.5 py-2"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <b className="text-ui text-tk-ink truncate font-semibold">{medName(l.med)}</b>
-              <Flag tone={BAND_FLAG[l.band]}>{l.band === "none" ? "Out" : `${l.days ?? 0} d`}</Flag>
-            </div>
-            <span className="text-cap text-tk-ink-3 -mt-1 truncate">{placeName(l.place)}</span>
-            <span
-              role="img"
-              aria-label={`${n0(l.have + l.way)} of ${n0(l.level)} at the place or on the way`}
-              className="bg-tk-sunk rounded-mark block h-1 overflow-hidden"
+    <div className="flex flex-col gap-2 pt-3">
+      <ul
+        ref={track}
+        aria-label="Lines about to run out"
+        onPointerEnter={() => setHeld(true)}
+        onPointerLeave={() => setHeld(false)}
+        onFocus={() => setHeld(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setHeld(false);
+        }}
+        className="m-0 flex snap-x snap-mandatory [scrollbar-width:thin] list-none gap-2 overflow-x-auto p-0 pb-1"
+      >
+        {rows.map((l) => {
+          const inStore = have(s, l.med, "store");
+          const filled = l.level ? Math.min(1, (l.have + l.way) / l.level) : 0;
+          const m = MEDS.find((x) => x.id === l.med);
+          const i = INFO[l.med];
+          const marks = (i?.flags ?? []).filter((f) => f !== "sterile");
+          return (
+            <li
+              key={l.med + l.place}
+              className="border-tk-line rounded-ctl flex w-60 shrink-0 snap-start flex-col gap-1.5 border px-2.5 py-2"
             >
-              <span
-                className={cx("rounded-mark block h-full", FLAG_BAR[BAND_FLAG[l.band]])}
-                style={{ width: `${filled * 100}%` }}
-              />
-            </span>
-            <div className="flex items-center justify-between gap-2">
-              <span className={cx("text-cap text-tk-ink-2 truncate", NUM)}>
-                {n0(l.have)} / {n0(l.level)}
-                {l.way ? ` · ${n0(l.way)} coming` : ""} · store {inStore ? n0(inStore) : "out"}
+              <div className="flex items-center justify-between gap-2">
+                <b className="text-ui text-tk-ink truncate font-semibold">{medName(l.med)}</b>
+                <Flag tone={BAND_FLAG[l.band]}>
+                  {l.band === "none" ? "Out" : `${l.days ?? 0} d`}
+                </Flag>
+              </div>
+              <span className="text-cap text-tk-ink-3 -mt-1 truncate">
+                {i?.group ?? "—"}
+                {m ? ` · ${m.ven}` : ""}
               </span>
-              <Button
-                size="s"
-                tone="ghost"
-                disabledReason={inStore ? undefined : "The store is out: it is on the next order"}
-                onClick={() => onSend(l.med, l.place)}
+              <span className="flex flex-wrap gap-1" aria-label="Route, form and handling">
+                <Label>{i?.route ?? "Supply"}</Label>
+                {m ? <Label>{m.form.charAt(0).toUpperCase() + m.form.slice(1)}</Label> : null}
+                {marks.map((f) => (
+                  <Label key={f}>{FLAG_WORD[f]}</Label>
+                ))}
+              </span>
+              <span className="text-cap text-tk-ink-2 truncate">{placeName(l.place)}</span>
+              <span
+                role="img"
+                aria-label={`${n0(l.have + l.way)} of ${n0(l.level)} at the place or on the way`}
+                className="bg-tk-sunk rounded-mark -mt-0.5 block h-1 overflow-hidden"
               >
-                Send
-              </Button>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+                <span
+                  className={cx("rounded-mark block h-full", FLAG_BAR[BAND_FLAG[l.band]])}
+                  style={{ width: `${filled * 100}%` }}
+                />
+              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className={cx("text-cap text-tk-ink-2 truncate", NUM)}>
+                  {n0(l.have)} / {n0(l.level)}
+                  {l.way ? ` · ${n0(l.way)} coming` : ""} · store {inStore ? n0(inStore) : "out"}
+                </span>
+                <Button
+                  size="s"
+                  tone="ghost"
+                  disabledReason={inStore ? undefined : "The store is out: it is on the next order"}
+                  onClick={() => onSend(l.med, l.place)}
+                >
+                  Send
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {fits ? null : (
+        <div className="flex items-center justify-end gap-1">
+          <span className="text-cap text-tk-ink-3 mr-auto">
+            {still
+              ? "Scroll for more"
+              : paused
+                ? "Paused"
+                : held
+                  ? "Held while you look"
+                  : "Moves on every few seconds"}
+          </span>
+          <IconButton size="s" label="Earlier cards" onClick={() => step(-1)}>
+            <ChevronLeftIcon className="size-3.5" aria-hidden />
+          </IconButton>
+          {still ? null : (
+            <IconButton
+              size="s"
+              label={paused ? "Start moving" : "Stop moving"}
+              aria-pressed={paused}
+              onClick={() => setPaused((p) => !p)}
+            >
+              {paused ? (
+                <PlayIcon className="size-3.5" aria-hidden />
+              ) : (
+                <PauseIcon className="size-3.5" aria-hidden />
+              )}
+            </IconButton>
+          )}
+          <IconButton size="s" label="Later cards" onClick={() => step(1)}>
+            <ChevronRightIcon className="size-3.5" aria-hidden />
+          </IconButton>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1541,7 +1645,10 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
               }
             >
               {low.length ? (
-                <LowCards narrow rows={low.slice(0, 4)} onSend={sendNow} />
+                <LowCards
+                  rows={[...low].sort((x, y) => (x.days ?? 0) - (y.days ?? 0))}
+                  onSend={sendNow}
+                />
               ) : (
                 <Quiet>No place is about to run out.</Quiet>
               )}
