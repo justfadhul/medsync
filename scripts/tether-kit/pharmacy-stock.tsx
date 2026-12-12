@@ -11,74 +11,91 @@ import { FormDialog, Inset, Line, Lines, PickField, Sub, TextField } from "./des
 import { medName, MEDS, NOW, placeName } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { MedName, WitnessStep } from "./pharmacy-parts";
+import { startRecall } from "./pharmacy-recall";
 
 const total = (bs: Batch[]) => bs.reduce((n, b) => n + b.units, 0);
 
 /* ─── Recall (used by the Medicines record) ───── */
 
-export function RecallDialog({ medId, onClose }: { medId: string; onClose: () => void }) {
-  const { s, mut, say, me } = usePharm();
+export function RecallDialog({ medId, onClose }: { medId?: string; onClose: () => void }) {
+  const { s, mut, say, me, go } = usePharm();
+  const can = MEDS.filter(
+    (m) => !m.controlled && s.batches.some((b) => b.med === m.id && !b.recalled && b.units > 0),
+  );
+  const [med, setMed] = useState(medId ?? "");
   const batches = [
-    ...new Set(s.batches.filter((b) => b.med === medId && !b.recalled).map((b) => b.batch)),
+    ...new Set(s.batches.filter((b) => b.med === med && !b.recalled).map((b) => b.batch)),
   ];
-  const [batch, setBatch] = useState(batches[0] ?? "");
+  const [picked, setBatch] = useState("");
+  const batch = batches.includes(picked) ? picked : (batches[0] ?? "");
   const [why, setWhy] = useState("");
-  const held = s.batches.filter((b) => b.med === medId && b.batch === batch);
+  const held = s.batches.filter((b) => b.med === med && b.batch === batch && b.units > 0);
   return (
     <FormDialog
       open
       onClose={onClose}
-      title={`Recall a batch: ${medName(medId)}`}
-      description="Find it, take it off the shelves, tell the patients."
-      submit="Block the batch everywhere"
+      title={medId ? `Recall a batch: ${medName(medId)}` : "Recall a batch"}
+      description="Block it everywhere, then take it off the shelves and tell the patients."
+      submit="Block the batch and open the recall"
       missing={
-        !batch
-          ? "No batch of this medicine can be recalled"
-          : why.trim().length < 3
-            ? "Write the reason first (at least 3 letters)."
-            : undefined
+        !med
+          ? "Choose the medicine"
+          : !batch
+            ? "No batch of this medicine can be recalled"
+            : why.trim().length < 3
+              ? "Write the reason first (at least 3 letters)."
+              : undefined
       }
       onSubmit={() => {
+        /* startRecall names the recall after the next sequence number, so the page can open on it now. */
+        const id = `RC-${String(s.seq + 1).padStart(3, "0")}`;
         mut((d) => {
-          for (const b of d.batches) if (b.med === medId && b.batch === batch) b.recalled = true;
-          d.seq += 1;
-          d.audit.unshift({
-            id: `a${d.seq}`,
-            at: NOW.time,
-            today: true,
-            who: me,
-            cat: "Stock movement",
-            action: "Moved to quarantine",
-            details: `${medName(medId)} · batch ${batch} recalled: ${why.trim()}`,
-            witness: null,
-            tags: [],
-          });
+          startRecall(d, me, med, batch, why.trim());
         });
-        say(`Batch ${batch} is blocked at every place`);
+        say(`Batch ${batch} is blocked at every place. The recall is open.`);
         onClose();
+        go("medicines", `recall:${id}`);
       }}
     >
-      <PickField
-        label="Batch"
-        value={batch}
-        onChange={setBatch}
-        options={batches.map((b) => ({ value: b, label: b }))}
-      />
-      <Sub>Where it is now</Sub>
-      <Lines label="Where the batch is">
-        {held.map((b) => (
-          <Line key={b.id} title={placeName(b.place)} meta={`${b.units} units`} />
-        ))}
-      </Lines>
+      {medId ? null : (
+        <PickField
+          label="Medicine"
+          value={med}
+          onChange={setMed}
+          placeholder="Choose the medicine"
+          options={can.map((m) => ({ value: m.id, label: m.name }))}
+        />
+      )}
+      {med ? (
+        <PickField
+          label="Batch"
+          value={batch}
+          onChange={setBatch}
+          options={batches.map((b) => ({ value: b, label: b }))}
+        />
+      ) : null}
+      {med && batch ? (
+        <>
+          <Sub>Where it is now</Sub>
+          <Lines label="Where the batch is">
+            {held.length ? (
+              held.map((b) => (
+                <Line key={b.id} title={placeName(b.place)} meta={`${b.units} units`} />
+              ))
+            ) : (
+              <Line title="Nothing on any shelf" />
+            )}
+          </Lines>
+        </>
+      ) : null}
       <TextField
         label="Reason"
         value={why}
         onChange={setWhy}
-        placeholder="The recall notice's number"
+        placeholder="The recall notice and its number"
       />
       <p className="text-cap text-tk-ink-3 m-0">
-        The ledger refuses a recalled batch at every hand-over from then on. Patients supplied from
-        it are listed for a call; the list is not drawn in this preview.
+        The ledger refuses a recalled batch at every hand-over from then on.
       </p>
     </FormDialog>
   );

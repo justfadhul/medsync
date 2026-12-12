@@ -247,6 +247,34 @@ export interface Fridge {
   last: string;
   excursion?: { at: string; acted?: string };
 }
+/** A cold-chain reading typed off the thermometer, as on the paper chart. */
+export interface ColdReading {
+  v: number;
+  by: string;
+  at: string;
+}
+export interface ColdAck {
+  actions: string[];
+  by: string;
+  at: string;
+}
+export type RecallOutcome = "Phoned" | "SMS sent" | "Not reachable";
+/** A batch recall: one job, from taking it off the shelves to telling each patient who got it. */
+export interface Recall {
+  id: string;
+  med: string;
+  batch: string;
+  why: string;
+  opened: string;
+  by: string;
+  status: "open" | "closed";
+  closed?: string;
+  /** Ward to the time it was told. */
+  told: Partial<Record<PlaceId, string>>;
+  /** The patients the batch was handed to (sample list in the preview). */
+  patients: { id: string; pt: string; qty: number; at: string; from: PlaceId }[];
+  contacts: Record<string, RecallOutcome>;
+}
 export interface Sms {
   id: string;
   pt: string;
@@ -530,6 +558,10 @@ export interface Report {
   due: string;
   state: "draft" | "checked" | "submitted";
   stops: { id: string; text: string; done: boolean }[];
+  /** The remark chosen for each flagged line, by the issue's key. */
+  remarks?: Record<string, string>;
+  checked?: { by: string; at: string };
+  submitted?: { by: string; at: string };
 }
 export interface Rule {
   id: string;
@@ -611,5 +643,11 @@ export interface PharmState {
   store: StoreState;
   /** Set-up's own records (going live, places, rules, roster, messages); absent until Set-up first changes one. */
   setup?: SetupState;
+  /** Batch recalls, open and closed; absent until the first is started. */
+  recalls?: Recall[];
+  /** Cold chain: what was done about each excursion, typed readings by fridge and day, lines no longer listed. */
+  coldAck?: Record<string, ColdAck>;
+  coldLog?: Record<string, Record<number, { am?: ColdReading; pm?: ColdReading; fi?: "OK" | "X" }>>;
+  coldUnlisted?: Record<string, string[]>;
   sim: number;
 }

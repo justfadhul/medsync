@@ -3,7 +3,8 @@
  * its figures and charts, then one section each for requisitions, top-up runs, dispatches, stock everywhere, place
  * balances, orders, put away, store stock, expiry, stock cards, counts, quarantine and losses, and store
  * conditions. Stock leaves on a voucher and counts at the place only once they confirm it. Status is a word, never
- * a colour alone. No strength, dose or storage limit is shown: room readings are recorded as in or out of range.
+ * a colour alone. No strength or dose is shown: store-room readings are recorded as in or out of range, and the
+ * cold room draws the owner's prototype band (2–8 °C) over a simulated sensor (`pharmacy-cold.tsx`).
  */
 import type { Delivery, PlaceId, Requisition } from "./pharmacy-data";
 import type { CoverBand, MosState, PlaceLine } from "./pharmacy-store-logic";
@@ -39,11 +40,13 @@ import {
   TextField,
   Views,
 } from "./desk-frame";
+import { ColdChain } from "./pharmacy-cold";
 import { medName, MEDS, NOW, placeName, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { BAND_FLAG, Flag, FLAG_BAR, FLAG_TEXT, MOS_FLAG } from "./pharmacy-flags";
 import { derive, FLAG_WORD, INFO, ugx } from "./pharmacy-med-info";
 import { MedName, WitnessStep } from "./pharmacy-parts";
+import { RecallList } from "./pharmacy-recall";
 import { ReceiveFlow } from "./pharmacy-receive";
 import { CountDialog, IssueDialog, ReceiveDialog, StartCountDialog } from "./pharmacy-stock";
 import {
@@ -2432,6 +2435,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       {/* ── Quarantine and losses ── */}
       {sec === "quar" ? (
         <>
+          <RecallList />
           <Panel
             title={`Quarantine · ${ugx(quarOpen.reduce((n, q) => n + q.value, 0))}`}
             count={quarOpen.length}
@@ -2570,7 +2574,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
 
       {/* ── Store conditions ── */}
       {sec === "cond" ? (
-        <div className="grid items-start gap-4 @4xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
           <Panel title="Store room">
             <Lines label="Room readings">
               {X.room.map((r) => (
@@ -2621,21 +2625,9 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
               yesterday.
             </Quiet>
           </Panel>
-          <Panel title="Cold room">
-            <Lines label="Cold room">
-              <Line
-                title="No cold-chain line is kept in the main store"
-                note="When one is added on Set-up, Medicines, its fridge is listed here with its live reading."
-                action={
-                  <Button size="s" onClick={() => go("immunisation")}>
-                    Open the fridges
-                  </Button>
-                }
-              />
-            </Lines>
-          </Panel>
         </div>
       ) : null}
+      {sec === "cond" ? <ColdChain only="f2" /> : null}
 
       {issue ? <IssueDialog key={issue.id} r={issue} onClose={() => setIssue(null)} /> : null}
       {count ? (

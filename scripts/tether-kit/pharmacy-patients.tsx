@@ -1,7 +1,8 @@
 /**
  * Patients (real workspace: /pharmacy/patients/*): Immunisation and Reminders. Inpatients and Outpatients live in
- * `pharmacy-wardpts.tsx`. The real pages carry signed clinical rules (cold-chain limits, the vaccine schedule);
- * none of them is shown or applied here. Counts are in units and vaccines are "BCG vaccine".
+ * `pharmacy-wardpts.tsx`. The real pages carry signed clinical rules (cold-chain limits, the vaccine schedule).
+ * The Fridge tab draws the owner's prototype band (2–8 °C) over a simulated sensor (`pharmacy-cold.tsx`); the
+ * vaccine schedule is not shown or applied. Counts are in units and vaccines are "BCG vaccine".
  */
 import type { Client, SmsRule, Vaccine } from "./pharmacy-data";
 import { useState } from "react";
@@ -32,6 +33,7 @@ import {
   Views,
   Who,
 } from "./desk-frame";
+import { ColdChain, coldFigure, openExcursions } from "./pharmacy-cold";
 import { PTS } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { ptLine } from "./pharmacy-parts";
@@ -48,7 +50,6 @@ export function ImmunisationPage() {
   const [refill, setRefill] = useState(false);
   const [vax, setVax] = useState<Client | null>(null);
   const [reg, setReg] = useState(false);
-  const [acted, setActed] = useState<string | null>(null);
   const today = s.clients.filter((c) => c.due === "today");
   const defaulters = s.clients.filter((c) => c.due === "defaulter");
   const openVials = s.vials.filter((x) => !x.discarded);
@@ -70,8 +71,8 @@ export function ImmunisationPage() {
         <Stat label="Vials open now" value={openVials.length} />
         <Stat
           label="EPI fridge now"
-          value="Reading"
-          note={`${s.fridges[0]!.last} · limits are signed rules, not shown`}
+          value={coldFigure(s.fridges[0]!).value}
+          note={coldFigure(s.fridges[0]!).note}
         />
       </StatRow>
       <Views
@@ -83,7 +84,7 @@ export function ImmunisationPage() {
           {
             value: "cold",
             label: "Fridge",
-            count: s.fridges.filter((f) => f.excursion && !f.excursion.acted).length,
+            count: s.fridges.reduce((n, f) => n + openExcursions(s, f).length, 0),
           },
           { value: "clinic", label: "Clinic", count: today.length },
           { value: "clients", label: "Register" },
@@ -130,41 +131,7 @@ export function ImmunisationPage() {
           />
         </Panel>
       ) : null}
-      {v === "cold" ? (
-        <Panel title="Fridges" count={s.fridges.length}>
-          <Lines label="Fridges">
-            {s.fridges.map((f, i) => (
-              <Line
-                key={f.id}
-                title={f.name}
-                note={`${f.place} · last reading ${f.last} · the reading and its limits are not shown here`}
-                tags={
-                  f.excursion ? (
-                    <Tag state={f.excursion.acted ? "done" : "doing"}>
-                      {f.excursion.acted
-                        ? `Excursion of ${f.excursion.at}: ${f.excursion.acted}`
-                        : `Excursion recorded ${f.excursion.at}: no action recorded`}
-                    </Tag>
-                  ) : (
-                    <Tag>No excursion recorded</Tag>
-                  )
-                }
-                action={
-                  f.excursion && !f.excursion.acted ? (
-                    <Button
-                      size="s"
-                      tone={i ? "secondary" : "primary"}
-                      onClick={() => setActed(f.id)}
-                    >
-                      Record what was done
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
+      {v === "cold" ? <ColdChain /> : null}
       {v === "clinic" ? (
         <>
           <Panel title="Due today" count={today.length}>
@@ -306,7 +273,6 @@ export function ImmunisationPage() {
       </FormDialog>
       {vax ? <VaccinateDialog key={vax.id} c={vax} onClose={() => setVax(null)} /> : null}
       {reg ? <RegisterDialog onClose={() => setReg(false)} /> : null}
-      {acted ? <ExcursionDialog id={acted} onClose={() => setActed(null)} /> : null}
     </>
   );
 }
@@ -408,47 +374,6 @@ function RegisterDialog({ onClose }: { onClose: () => void }) {
           { value: "Child", label: "Child (routine schedule)" },
           { value: "Woman", label: "Woman" },
           { value: "Girl", label: "Girl" },
-        ]}
-      />
-    </FormDialog>
-  );
-}
-
-function ExcursionDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const { s, mut, say } = usePharm();
-  const f = s.fridges.find((x) => x.id === id)!;
-  const [what, setWhat] = useState<string | null>(null);
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title={`Excursion: ${f.name}`}
-      description={`Recorded ${f.excursion?.at ?? "Not recorded"}. What counts as an excursion is a signed rule.`}
-      submit="Record the action"
-      missing={what ? undefined : "Choose what was done"}
-      onSubmit={() => {
-        mut((d) => {
-          d.fridges.find((x) => x.id === id)!.excursion!.acted = what!;
-        });
-        say("Cold-chain action recorded.");
-        onClose();
-      }}
-    >
-      <RadioGroup
-        label="What was done"
-        value={what}
-        onChange={setWhat}
-        options={[
-          { value: "Stock checked and kept", label: "Stock checked and kept" },
-          {
-            value: "Stock moved to another fridge",
-            label: "Stock moved to another fridge",
-          },
-          {
-            value: "Stock discarded, booked as wastage",
-            label: "Stock discarded, booked as wastage",
-            note: "The loss shows in Records, Losses.",
-          },
         ]}
       />
     </FormDialog>

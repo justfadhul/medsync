@@ -876,12 +876,21 @@ export function seed(role: Role = "pharmacist"): PharmState {
         ],
       },
       {
+        id: "epi",
+        title: "HMIS 105, immunisation",
+        month: "November 2026",
+        due: "Due 7 Dec",
+        state: "draft",
+        stops: [],
+      },
+      {
         id: "nda",
         title: "Controlled-drug return (NDA)",
         month: "November 2026",
         due: "Due 10 Dec",
         state: "checked",
         stops: [],
+        checked: { by: "Joan Atim", at: "Thu 10 Dec, 16:05" },
       },
       {
         id: "loss",
@@ -890,6 +899,8 @@ export function seed(role: Role = "pharmacist"): PharmState {
         due: "Due 5 Dec",
         state: "submitted",
         stops: [],
+        checked: { by: "Agnes Namuli", at: "Wed 2 Dec, 15:40" },
+        submitted: { by: "Edward Byaruhanga", at: "Thu 3 Dec, 11:20" },
       },
     ],
     rules: [

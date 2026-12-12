@@ -1,14 +1,14 @@
 /**
- * Records (real workspace: /pharmacy/records/*): Audit trail, Losses (UGX), Paper sheets and Reports; then Team.
- * Money is sample money. Set-up lives in `pharmacy-setup.tsx`.
+ * Records (real workspace: /pharmacy/records/*): Audit trail, Losses (UGX), Paper sheets and Reports; then Team
+ * (duty roster, and workload and quality). Reports and the workload view live in `pharmacy-reports.tsx`. Money is
+ * sample money. Set-up lives in `pharmacy-setup.tsx`.
  */
-import type { Audit, PlaceId, Report, Sheet } from "./pharmacy-data";
+import type { Audit, PlaceId, Sheet } from "./pharmacy-data";
 import { useState } from "react";
 
 import {
   BarChart,
   Button,
-  Checkbox,
   DataTable,
   EmptyState,
   RadioGroup,
@@ -24,21 +24,19 @@ import {
   PickField,
   Stat,
   StatRow,
-  Sub,
   TextField,
   Views,
 } from "./desk-frame";
 import { medName, NOW, placeName, PLACES } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { MedName } from "./pharmacy-parts";
+import { ReportsPanel, TeamWork } from "./pharmacy-reports";
 
 const ugx = (n: number) => `UGX ${n.toLocaleString("en-GB")}`;
 
 /* ─── Records ───────────────────────────────────────────────────────────────────────────────────────── */
 
 type RecView = "audit" | "losses" | "sheets" | "reports";
-const REPORT_WORD = { draft: "Draft", checked: "Checked", submitted: "Submitted" };
-const REPORT_TAG = { draft: "todo", checked: "doing", submitted: "done" } as const;
 
 export function RecordsPage() {
   const { s, mut, say, me, inCharge, view, setView } = usePharm();
@@ -47,14 +45,12 @@ export function RecordsPage() {
   const [cat, setCat] = useState("");
   const [fix, setFix] = useState<Audit | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [report, setReport] = useState<string | null>(null);
   const [act, setAct] = useState<string | null>(null);
   const cats = [...new Set(s.audit.map((a) => a.cat))];
   const rows = s.audit.filter((a) => (when === "all" || a.today) && (!cat || a.cat === cat));
   const total = s.losses.reduce((n, l) => n + l.value, 0);
   const causes = [...new Set(s.losses.map((l) => l.cause))];
   const toEnter = s.sheets.filter((x) => !x.entered);
-  const current = s.reports.find((r) => r.id === report);
   const risk = s.risks.find((r) => r.id === act);
   return (
     <>
@@ -247,29 +243,7 @@ export function RecordsPage() {
           </Lines>
         </Panel>
       ) : null}
-      {v === "reports" ? (
-        <Panel
-          title="Reports"
-          count={s.reports.length}
-          aside="Built from the ledger. A report is checked, then submitted by the in-charge."
-        >
-          <Lines label="Reports">
-            {s.reports.map((r) => (
-              <Line
-                key={r.id}
-                title={r.title}
-                note={`${r.month} · ${r.due}${r.stops.some((x) => !x.done) ? ` · ${r.stops.filter((x) => !x.done).length} to settle first` : ""}`}
-                tags={<Tag state={REPORT_TAG[r.state]}>{REPORT_WORD[r.state]}</Tag>}
-                action={
-                  <Button size="s" aria-label={`Open ${r.title}`} onClick={() => setReport(r.id)}>
-                    Open
-                  </Button>
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
+      {v === "reports" ? <ReportsPanel /> : null}
 
       {fix ? <CorrectDialog entry={fix} onClose={() => setFix(null)} /> : null}
       <FormDialog
@@ -309,7 +283,6 @@ export function RecordsPage() {
           Each row keeps the time written on the paper and is marked late for good.
         </p>
       </FormDialog>
-      {current ? <ReportDialog r={current} onClose={() => setReport(null)} /> : null}
       <FormDialog
         open={!!risk}
         onClose={() => setAct(null)}
@@ -424,88 +397,36 @@ function CorrectDialog({ entry, onClose }: { entry: Audit; onClose: () => void }
   );
 }
 
-function ReportDialog({ r, onClose }: { r: Report; onClose: () => void }) {
-  const { mut, say, inCharge } = usePharm();
-  const open = r.stops.filter((x) => !x.done).length;
-  const set = (fn: (x: Report) => void, words: string) => {
-    mut((d) => fn(d.reports.find((x) => x.id === r.id)!));
-    say(words);
-  };
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title={r.title}
-      description={`${r.month} · ${r.due}`}
-      submit={
-        r.state === "draft" ? "Mark as checked" : r.state === "checked" ? "Submit" : undefined
-      }
-      missing={
-        r.state === "draft"
-          ? open
-            ? `${open} to settle first`
-            : undefined
-          : inCharge
-            ? undefined
-            : IN_CHARGE_ONLY
-      }
-      onSubmit={() => {
-        if (r.state === "draft")
-          set((x) => (x.state = "checked"), "Checked. The in-charge submits it.");
-        else set((x) => (x.state = "submitted"), `${r.title} submitted.`);
-        onClose();
-      }}
-    >
-      <span>
-        <Tag state={REPORT_TAG[r.state]}>{REPORT_WORD[r.state]}</Tag>
-      </span>
-      {r.stops.length ? (
-        <>
-          <Sub>To settle before it can be checked</Sub>
-          {r.stops.map((x) => (
-            <Checkbox
-              key={x.id}
-              label={x.text}
-              note="Settled where it arose; ticked here for the preview."
-              checked={x.done}
-              onChange={(e) =>
-                mut((d) => {
-                  d.reports.find((y) => y.id === r.id)!.stops.find((y) => y.id === x.id)!.done =
-                    e.target.checked;
-                })
-              }
-            />
-          ))}
-        </>
-      ) : (
-        <p className="text-cap text-tk-ink-2 m-0">Nothing is holding this report back.</p>
-      )}
-      <p className="text-cap text-tk-ink-3 m-0">
-        The figures come from the ledger and are not typed here. There are no figures to show yet.
-      </p>
-      <span>
-        <Button
-          size="s"
-          tone="ghost"
-          onClick={() => say("Download: nothing is written in this preview")}
-        >
-          Download the draft
-        </Button>
-      </span>
-    </FormDialog>
-  );
-}
-
 /* ─── Team ──────────────────────────────────────────────────────────────────────────────────────────── */
 
 export function TeamPage() {
-  const { s, mut, say, inCharge } = usePharm();
+  const { s, mut, say, inCharge, view, setView } = usePharm();
+  const tab = view("team", "roster") as "roster" | "work";
   const [who, setWho] = useState<string | null>(null);
   const [place, setPlace] = useState<PlaceId | "">("");
   const [shift, setShift] = useState<string | null>(null);
   const p = s.roster.find((x) => x.name === who);
+  const tabs = (
+    <Views
+      label="Team views"
+      value={tab}
+      onChange={(x) => setView("team", x)}
+      tabs={[
+        { value: "roster", label: "Duty roster" },
+        { value: "work", label: "Workload and quality" },
+      ]}
+    />
+  );
+  if (tab === "work")
+    return (
+      <>
+        {tabs}
+        <TeamWork />
+      </>
+    );
   return (
     <>
+      {tabs}
       <StatRow>
         <Stat label="On the roster today" value={s.roster.length} />
         <Stat label="Signed in now" value={s.roster.filter((x) => x.signedIn).length} />

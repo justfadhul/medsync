@@ -47,6 +47,7 @@ import {
   ugx,
 } from "./pharmacy-med-info";
 import { CatalogueDialog, EditDialog, RulesDialog, RULESETS } from "./pharmacy-medicines-edit";
+import { RecallPage } from "./pharmacy-recall";
 import { RecallDialog } from "./pharmacy-stock";
 
 export type Row = ReturnType<typeof useRows>[number];
@@ -209,7 +210,14 @@ const expDate = (days: number) => {
   });
 };
 
-export const MedicinesPage = () => <MedicinesGrid mode="operate" />;
+/** Medicines and supplies; a recall opens here as a view of this page ("recall:<id>"). */
+export function MedicinesPage() {
+  const { view, setView } = usePharm();
+  const v = view("medicines", "list");
+  if (v.startsWith("recall:"))
+    return <RecallPage id={v.slice(7)} onBack={() => setView("medicines", "list")} />;
+  return <MedicinesGrid mode="operate" />;
+}
 /** Set-up › Medicines and supplies: the same grid, with the list itself editable by the in-charge. */
 export const SetupMedicines = () => <MedicinesGrid mode="edit" />;
 

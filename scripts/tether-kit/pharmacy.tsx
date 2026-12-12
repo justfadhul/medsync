@@ -51,6 +51,7 @@ import { CdPage } from "./pharmacy-cd";
 import { HandoverPage } from "./pharmacy-controls";
 import {
   HOSPITAL,
+  medName,
   MEDS,
   NOW,
   placeName,
@@ -64,9 +65,11 @@ import { DispensePage, waitingRx } from "./pharmacy-dispense";
 import { INFO, ugx } from "./pharmacy-med-info";
 import { MedicinesPage } from "./pharmacy-medicines";
 import { ImmunisationPage, RemindersPage } from "./pharmacy-patients";
+import { recallLeft } from "./pharmacy-recall";
 import { RecordsPage, TeamPage } from "./pharmacy-records";
 import { seed } from "./pharmacy-seed";
 import { SetupPage } from "./pharmacy-setup";
+import { RecallDialog } from "./pharmacy-stock";
 import { StorePage } from "./pharmacy-store";
 import { have, valueAt } from "./pharmacy-store-logic";
 import { InpatientsPage, OutpatientsPage } from "./pharmacy-wardpts";
@@ -144,7 +147,7 @@ const PAGES: Record<Page, DeskPageDef> = {
   },
   team: {
     title: "Team",
-    context: "Who is on duty, where, and who can witness.",
+    context: "Who is on duty, where, who can witness, and the week's workload.",
     hue: "slate",
     icon: UsersIcon,
   },
@@ -203,6 +206,12 @@ const JOBS: { id: string; label: string; note: string; to: [Page, string?] }[] =
   },
   { id: "handover", label: "Hand over the shift", note: "Shift handover", to: ["handover"] },
   { id: "report", label: "Report a discrepancy", note: "Investigations", to: ["cases"] },
+  {
+    id: "recall",
+    label: "Recall a batch",
+    note: "Block it, take it off the shelves, tell the patients",
+    to: ["medicines", "list"],
+  },
 ];
 
 interface Work {
@@ -372,6 +381,16 @@ function work(s: PharmState): Work[] {
       sub: `${c.id} · ${c.lines.length} lines`,
       roles: c.state === "approval" ? I : S,
       to: ["store", "main"],
+    });
+  for (const r of (s.recalls ?? []).filter((x) => x.status === "open"))
+    add({
+      key: r.id,
+      group: "Store",
+      title: `Recall open: ${medName(r.med)}, batch ${r.batch}`,
+      sub: recallLeft(s, r),
+      late: true,
+      roles: [...S, ...I],
+      to: ["medicines", `recall:${r.id}`],
     });
   for (const r of s.reports.filter((x) => x.state !== "submitted"))
     add({
@@ -746,6 +765,7 @@ export function PharmacySite() {
   const [views, setViews] = useState<Partial<Record<Page, string>>>({});
   const [start, setStart] = useState(false);
   const [report, setReport] = useState(false);
+  const [recall, setRecall] = useState(false);
   const [storeAsk, setStoreAsk] = useState<StoreAsk>(null);
   const toasts = useToasts();
   const role = s.role;
@@ -791,6 +811,7 @@ export function PharmacySite() {
     setStart(false);
     desk.go(...j.to);
     if (id === "report") setReport(true);
+    if (id === "recall") setRecall(true);
   };
   const arrive = () => {
     desk.mut((d) => {
@@ -839,7 +860,7 @@ export function PharmacySite() {
         groups={GROUPS}
         counts={counts}
         page={page}
-        onGo={(p) => desk.go(p)}
+        onGo={(p) => desk.go(p, p === "medicines" ? "list" : undefined)}
         clock={`${NOW.day} · ${NOW.time} · ${placeName(s.station)}`}
         footer={{ name: me, role: ROLE_WORD[role], status: s.offline ? "Offline" : "On shift" }}
         find={{
@@ -934,30 +955,33 @@ export function PharmacySite() {
           ) : undefined
         }
         look="attio"
-        notice="Demo desk: the people, patients, wards, batches, money and counts are invented; the medicines are real names. Prescription regimens and patient leaflet text are standard ones assumed signed for the prototype, not CSO-signed; no range or limit is shown, and nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, batches, money and counts are invented; the medicines are real names. Prescription regimens and patient leaflet text are standard ones assumed signed for the prototype, not CSO-signed; no dose range is shown, the cold-chain band (2–8 °C) is the prototype's over a simulated sensor, and nothing here is clinical advice."
         toasts={toasts}
         dialogs={
-          <FormDialog
-            open={start}
-            onClose={() => setStart(false)}
-            title="Start"
-            description="Pick the job. It opens on the page that does it."
-          >
-            <Lines label="Jobs">
-              {JOBS.map((j) => (
-                <Line
-                  key={j.id}
-                  title={j.label}
-                  note={j.note}
-                  action={
-                    <Button size="s" aria-label={j.label} onClick={() => runJob(j.id)}>
-                      Start
-                    </Button>
-                  }
-                />
-              ))}
-            </Lines>
-          </FormDialog>
+          <>
+            {recall ? <RecallDialog onClose={() => setRecall(false)} /> : null}
+            <FormDialog
+              open={start}
+              onClose={() => setStart(false)}
+              title="Start"
+              description="Pick the job. It opens on the page that does it."
+            >
+              <Lines label="Jobs">
+                {JOBS.map((j) => (
+                  <Line
+                    key={j.id}
+                    title={j.label}
+                    note={j.note}
+                    action={
+                      <Button size="s" aria-label={j.label} onClick={() => runJob(j.id)}>
+                        Start
+                      </Button>
+                    }
+                  />
+                ))}
+              </Lines>
+            </FormDialog>
+          </>
         }
       >
         {s.offline ? (
