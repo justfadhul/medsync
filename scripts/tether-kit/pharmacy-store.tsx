@@ -15,22 +15,28 @@ import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "lucide-r
 
 import {
   Button,
+  Checkbox,
   Code,
   cx,
   FOCUS,
   HUE_DOT,
   IconButton,
+  Input,
   Label,
   NUM,
   ProgressBar,
+  RadioGroup,
   RollNumber,
   SearchBox,
+  Segments,
+  Stepper,
   SwapIcon,
   SwapText,
   Tag,
 } from "@/components/tether-kit";
 import {
   FormDialog,
+  Inset,
   Line,
   Lines,
   Panel,
@@ -48,7 +54,17 @@ import { derive, FLAG_WORD, INFO, ugx } from "./pharmacy-med-info";
 import { MedName, WitnessStep } from "./pharmacy-parts";
 import { RecallList } from "./pharmacy-recall";
 import { ReceiveFlow } from "./pharmacy-receive";
-import { CountDialog, IssueDialog, ReceiveDialog, StartCountDialog } from "./pharmacy-stock";
+import {
+  Change,
+  CountDialog,
+  DialogCols,
+  Group,
+  IssueDialog,
+  ReceiveDialog,
+  Related,
+  Side,
+  StartCountDialog,
+} from "./pharmacy-stock";
 import {
   BAND_WORD,
   confirm,
@@ -2642,7 +2658,16 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
         <ReceiveDialog key={counting.id} dl={counting} onClose={() => setCounting(null)} />
       ) : null}
       {receive ? <ReceiveFlow onClose={() => setReceive(false)} /> : null}
-      {adhoc ? <AdhocDialog onClose={() => setAdhoc(false)} /> : null}
+      {adhoc ? (
+        <AdhocDialog
+          onClose={() => setAdhoc(false)}
+          onUseReq={(r) => {
+            setAdhoc(false);
+            setSec("req");
+            setIssue(r);
+          }}
+        />
+      ) : null}
       {loss ? <LossDialog onClose={() => setLoss(false)} /> : null}
     </>
   );
@@ -3216,145 +3241,437 @@ function StockCard({ med, setMed }: { med: string; setMed: (m: string) => void }
 
 /* ─── Issue without a requisition ───────────────────────────────────────────────────────────────────── */
 
-function AdhocDialog({ onClose }: { onClose: () => void }) {
+const ADHOC_WHY = [
+  "Emergency at night",
+  "Patient waiting, the place is out",
+  "Theatre case",
+  "Other",
+] as const;
+interface AdhocLine {
+  key: number;
+  med: string;
+  n: string;
+}
+
+function AdhocDialog({
+  onClose,
+  onUseReq,
+}: {
+  onClose: () => void;
+  /** Close this and issue a requisition the place already raised instead. */
+  onUseReq: (r: Requisition) => void;
+}) {
   const { s, mut, say, me } = usePharm();
   const [to, setTo] = useState<PlaceId | "">("");
-  const [why, setWhy] = useState("");
-  const [med, setMed] = useState("");
-  const [n, setN] = useState("");
+  const [why, setWhy] = useState<(typeof ADHOC_WHY)[number] | null>(null);
+  const [other, setOther] = useState("");
+  const [asked, setAsked] = useState("");
+  const [lines, setLines] = useState<AdhocLine[]>([{ key: 1, med: "", n: "" }]);
   const [witness, setWitness] = useState<string | null>(null);
-  const cd = !!MEDS.find((m) => m.id === med)?.controlled;
-  const inStore = med ? have(s, med, "store") : 0;
-  const parts = med && Number(n) > 0 ? picks(s, med, "store", Number(n)) : [];
+  const [reqAfter, setReqAfter] = useState(true);
+  const setLine = (key: number, patch: Partial<AdhocLine>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const filled = lines.filter((l) => l.med);
+  const cdLines = filled.filter((l) => MEDS.find((m) => m.id === l.med)?.controlled);
+  const noQty = filled.find((l) => !(Number(l.n) > 0));
+  const dup = filled.find((l, i) => filled.findIndex((x) => x.med === l.med) !== i);
+  const over = filled.find((l) => Number(l.n) > have(s, l.med, "store"));
+  const reason = why === "Other" ? other.trim() : (why ?? "");
+  const raised = to
+    ? s.reqs.filter(
+        (r) =>
+          r.from === to &&
+          r.state === "raised" &&
+          (!filled.length || r.lines.some((x) => filled.some((l) => l.med === x.med))),
+      )
+    : [];
+  const onTheWay = to
+    ? s.store.vouchers.filter((v) => v.to === to && v.state === "on_the_way")
+    : [];
+  const n = filled.length;
+  const where = to ? placeName(to) : "the place";
   return (
     <FormDialog
       open
+      wide
       onClose={onClose}
       title="Issue without a requisition"
       description="For an emergency only. It still gets a voucher, and the place is asked to confirm receipt."
-      submit="Issue on a voucher"
+      submit={
+        n
+          ? `Issue ${n} ${n === 1 ? "line" : "lines"}${to ? ` to ${placeName(to)}` : ""}`
+          : "Issue on a voucher"
+      }
       missing={
         !to
           ? "Choose the place"
           : !why
             ? "Say why"
-            : !med
-              ? "Choose a medicine or supply"
-              : !(Number(n) > 0)
-                ? "Type how many"
-                : Number(n) > inStore
-                  ? `Only ${qty(inStore, med)} in the store`
-                  : cd && !witness
-                    ? "A controlled medicine needs a witness"
-                    : undefined
+            : why === "Other" && other.trim().length < 3
+              ? "Say what the other reason is"
+              : !n
+                ? "Choose a medicine or supply"
+                : noQty
+                  ? `Type how many of ${medName(noQty.med)}`
+                  : dup
+                    ? `${medName(dup.med)} is on two lines: put it on one`
+                    : over
+                      ? `Only ${qty(have(s, over.med, "store"), over.med)} of ${medName(over.med)} in the store`
+                      : cdLines.length && !witness
+                        ? "A controlled medicine needs a witness"
+                        : undefined
       }
       onSubmit={() => {
         mut((d) => {
-          send(
+          const v = send(
             d,
             me,
-            { kind: "Without a requisition", from: "store", to: to as PlaceId, why, witness },
-            [{ med, qty: Number(n) }],
+            {
+              kind: "Without a requisition",
+              from: "store",
+              to: to as PlaceId,
+              why: reason,
+              witness,
+            },
+            filled.map((l) => ({ med: l.med, qty: Number(l.n) })),
           );
+          if (v) {
+            v.askedBy = asked.trim() || undefined;
+            v.reqAfter = reqAfter;
+          }
         });
         say(
-          `${qty(Number(n), med)} of ${medName(med)} issued to ${placeName(to)}. They confirm it on arrival.`,
+          n === 1
+            ? `${qty(Number(filled[0]!.n), filled[0]!.med)} of ${medName(filled[0]!.med)} issued to ${placeName(to)}. They confirm it on arrival.`
+            : `${n} lines issued to ${placeName(to)} on one voucher. They confirm it on arrival.`,
         );
         onClose();
       }}
     >
-      <PickField
-        label="To"
-        value={to}
-        onChange={setTo}
-        placeholder="Choose the place"
-        options={SUPPLIED.map((p) => ({ value: p, label: placeName(p) }))}
-      />
-      <PickField
-        label="Why"
-        value={why}
-        onChange={setWhy}
-        placeholder="Choose"
-        options={[
-          "Emergency at night",
-          "Patient waiting, the place is out",
-          "Theatre case",
-          "Other",
-        ].map((x) => ({ value: x, label: x }))}
-      />
-      <PickField
-        label="Medicine or supply"
-        value={med}
-        onChange={(v) => {
-          setMed(v);
-          setWitness(null);
-        }}
-        placeholder="Choose a medicine"
-        options={MEDS.map((m) => ({
-          value: m.id,
-          label: `${m.name} · ${n0(have(s, m.id, "store"))} in the store`,
-        }))}
-      />
-      <TextField
-        label={med ? `How many ${unit(med)}s` : "How many"}
-        value={n}
-        onChange={(v) => setN(v.replace(/\D/g, ""))}
-      />
-      {parts.length ? (
-        <p className="text-cap text-tk-ink-2 m-0">
-          Take from: {parts.map((p) => `${p.batch} (exp ${p.expires}) ${n0(p.qty)}`).join(" · ")}
-        </p>
-      ) : null}
-      {cd ? (
-        <WitnessStep
-          what={`${medName(med)} · to ${to ? placeName(to) : "the place"}`}
-          value={witness}
-          onChange={setWitness}
+      <DialogCols
+        asideLabel="The issue note it will make"
+        aside={
+          <>
+            <Side label="Issue note">
+              <Inset>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Label>Without a requisition</Label>
+                  {cdLines.length ? <Label>Controlled</Label> : null}
+                </span>
+                <span className="font-medium">Main store to {where}</span>
+                {filled.length ? (
+                  filled.map((l) => {
+                    const parts = Number(l.n) > 0 ? picks(s, l.med, "store", Number(l.n)) : [];
+                    return (
+                      <span key={l.key} className="flex flex-col">
+                        <span>
+                          {medName(l.med)} ·{" "}
+                          {Number(l.n) > 0 ? qty(Number(l.n), l.med) : "how many not typed"}
+                        </span>
+                        {parts.length ? (
+                          <span className="text-cap text-tk-ink-3">
+                            From{" "}
+                            {parts
+                              .map((p) => `${p.batch} (exp ${p.expires}) ${n0(p.qty)}`)
+                              .join(", ")}
+                          </span>
+                        ) : null}
+                      </span>
+                    );
+                  })
+                ) : (
+                  <span className="text-cap text-tk-ink-3">No line yet</span>
+                )}
+                <span className="text-cap text-tk-ink-2">
+                  {reason || "Reason not chosen"} · asked by {asked.trim() || "not recorded"}
+                </span>
+                <span className="text-cap text-tk-ink-3">
+                  Issued by {me}, {NOW.time} ·{" "}
+                  {witness
+                    ? `witness ${witness}`
+                    : cdLines.length
+                      ? "witness still needed"
+                      : "no witness needed"}{" "}
+                  · voucher number given on issue
+                </span>
+              </Inset>
+              <span className="text-cap text-tk-ink-3">
+                Batches are taken first to expire, first out.
+              </span>
+            </Side>
+            <Side label={`Already raised or on its way · ${raised.length + onTheWay.length}`}>
+              <Related
+                empty={
+                  to ? `Nothing raised by or on its way to ${where}.` : "Choose the place to check."
+                }
+                rows={[
+                  ...raised.map((r) => ({
+                    key: r.id,
+                    title: `Requisition ${r.id} · ${r.lines.length} ${r.lines.length === 1 ? "line" : "lines"}`,
+                    note: `Raised ${r.raised}${r.urgent ? " · urgent" : ""} · not issued yet`,
+                    action: (
+                      <Button size="s" tone="ghost" onClick={() => onUseReq(r)}>
+                        Issue that
+                      </Button>
+                    ),
+                  })),
+                  ...onTheWay.map((v) => ({
+                    key: v.id,
+                    title: `${v.id} · ${v.kind}`,
+                    note: `On its way since ${v.at} · ${v.lines.map((l) => medName(l.med)).join(", ")}`,
+                  })),
+                ]}
+              />
+              {raised.length ? (
+                <span className="text-cap text-tk-ink-3">
+                  If the place already asked for it, issue their requisition instead.
+                </span>
+              ) : null}
+            </Side>
+            <Side label="Then">
+              <Stepper
+                label="What happens to the issue"
+                steps={[
+                  { id: "i", label: "Issued on a voucher", state: "current" },
+                  { id: "w", label: "On its way", state: "todo" },
+                  {
+                    id: "c",
+                    label: `${to ? placeName(to) : "The place"} confirms receipt`,
+                    state: "todo",
+                  },
+                  ...(reqAfter
+                    ? [
+                        {
+                          id: "r",
+                          label: "They raise the requisition after",
+                          state: "todo" as const,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </Side>
+          </>
+        }
+      >
+        <PickField
+          label="To"
+          value={to}
+          onChange={setTo}
+          placeholder="Choose the place"
+          options={SUPPLIED.map((p) => ({ value: p, label: placeName(p) }))}
         />
-      ) : null}
+        <Group label="Lines">
+          <div className="flex flex-col gap-3">
+            {lines.map((l, i) => {
+              const inStore = l.med ? have(s, l.med, "store") : 0;
+              const atPlace = l.med && to ? have(s, l.med, to) : null;
+              return (
+                <div key={l.key} className="flex flex-col gap-1">
+                  <div className="grid items-end gap-2 @md:grid-cols-[minmax(0,1fr)_10rem_auto]">
+                    <PickField
+                      label={`Line ${i + 1}: medicine or supply`}
+                      value={l.med}
+                      onChange={(v) => {
+                        setLine(l.key, { med: v });
+                        setWitness(null);
+                      }}
+                      placeholder="Choose a medicine"
+                      options={MEDS.map((m) => ({
+                        value: m.id,
+                        label: `${m.name} · ${n0(have(s, m.id, "store"))} in the store`,
+                      }))}
+                    />
+                    <div className="flex flex-col gap-1">
+                      <span className="text-cap text-tk-ink-2 font-medium">How many</span>
+                      <Input
+                        aria-label={`How many, line ${i + 1}`}
+                        inputMode="numeric"
+                        unit={l.med ? `${unit(l.med)}s` : "units"}
+                        value={l.n}
+                        onChange={(e) => setLine(l.key, { n: e.target.value.replace(/\D/g, "") })}
+                        className={NUM}
+                      />
+                    </div>
+                    {lines.length > 1 ? (
+                      <span>
+                        <Button
+                          size="s"
+                          tone="ghost"
+                          onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                        >
+                          Remove
+                        </Button>
+                      </span>
+                    ) : null}
+                  </div>
+                  {l.med ? (
+                    <span className="text-cap text-tk-ink-3">
+                      {n0(inStore)} in the store
+                      {atPlace != null ? ` · ${n0(atPlace)} already at ${placeName(to)}` : ""}
+                      {Number(l.n) > inStore ? ` · only ${qty(inStore, l.med)} can go` : ""}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+            <span>
+              <Button
+                size="s"
+                onClick={() =>
+                  setLines((ls) => [
+                    ...ls,
+                    { key: Math.max(...ls.map((x) => x.key)) + 1, med: "", n: "" },
+                  ])
+                }
+              >
+                Add a line
+              </Button>
+            </span>
+          </div>
+        </Group>
+        <Group label="Why">
+          <RadioGroup
+            label="Why"
+            value={why}
+            onChange={setWhy}
+            options={ADHOC_WHY.map((x) => ({ value: x, label: x }))}
+          />
+        </Group>
+        {why === "Other" ? (
+          <TextField label="The other reason" value={other} onChange={setOther} />
+        ) : null}
+        <TextField
+          label="Who asked"
+          optional
+          value={asked}
+          onChange={setAsked}
+          placeholder="The nurse or doctor who asked, and their ward"
+        />
+        <Checkbox
+          label="Ask the place to raise the requisition after"
+          note="So their books show why the stock came"
+          checked={reqAfter}
+          onChange={(e) => setReqAfter(e.target.checked)}
+        />
+        {cdLines.length ? (
+          <WitnessStep
+            what={`${cdLines.map((l) => medName(l.med)).join(", ")} · to ${where}`}
+            value={witness}
+            onChange={setWitness}
+          />
+        ) : null}
+      </DialogCols>
     </FormDialog>
   );
 }
 
 /* ─── Record a loss ─────────────────────────────────────────────────────────────────────────────────── */
 
+const LOSS_CAUSE = {
+  damaged: "Damaged or broken",
+  spoilt: "Spoilt (heat or damp)",
+  expired: "Expired on the shelf",
+  missing: "Missing",
+} as const;
+type LossCause = keyof typeof LOSS_CAUSE;
+const MISSING = ["Not explained", "Theft suspected"] as const;
+/** Months of stock after a change, by the same sum as `mosState`. */
+function mosAfter(med: string, left: number): MosState {
+  const use = (INFO[med]?.usePerDay ?? 0) * 30;
+  if (left <= 0) return "out";
+  if (use <= 0) return "idle";
+  const m = left / use;
+  return m < 2 ? "short" : m > 6 ? "over" : "ok";
+}
+
 function LossDialog({ onClose }: { onClose: () => void }) {
-  const { s, mut, say, me } = usePharm();
+  const { s, mut, say, me, go } = usePharm();
   const [med, setMed] = useState("");
-  const [batch, setBatch] = useState("");
+  const [picked, setBatch] = useState("");
+  const [cause, setCause] = useState<LossCause | null>(null);
+  const [miss, setMiss] = useState<(typeof MISSING)[number]>(MISSING[0]);
   const [n, setN] = useState("");
-  const [why, setWhy] = useState("");
   const [note, setNote] = useState("");
+  const [witness, setWitness] = useState<string | null>(null);
+  const [inv, setInv] = useState(false);
+  const [take, setTake] = useState(false);
   const batches = med ? live(s, med, "store").filter((b) => b.units > 0) : [];
-  const b = batches.find((x) => x.id === batch);
+  const b = batches.find((x) => x.id === picked) ?? batches[0];
+  const fefo = !!b && b.id === batches[0]?.id;
   const cd = !!MEDS.find((m) => m.id === med)?.controlled;
-  const theft = why.startsWith("Missing");
+  const why =
+    cause === "missing" ? `Missing (${miss.toLowerCase()})` : cause ? LOSS_CAUSE[cause] : "";
+  const unexplained = cause === "missing";
+  const mustCase = unexplained || cd;
+  const investigate = mustCase || inv;
+  const count = Number(n);
+  const price = med ? (INFO[med]?.cost ?? null) : null;
+  const value = count > 0 && price != null ? count * price : 0;
+  const money = count > 0 && price != null ? ugx(value) : null;
+  const onHand = med ? have(s, med, "store") : 0;
+  const caseId = `CS-0${s.seq + 1}`;
+  const before = med ? mosState(s, med) : null;
+  const after = med ? mosAfter(med, onHand - (count > 0 ? count : 0)) : null;
+  const openCases = med
+    ? s.cases.filter((c) => c.status !== "closed" && c.title.includes(medName(med)))
+    : [];
+  const thisMonth = med ? s.losses.filter((l) => l.med === med) : [];
   return (
     <FormDialog
       open
+      wide
       onClose={onClose}
       title="Record a loss"
-      description="Taken off the store's books with its value. Theft, and any controlled medicine, opens a case."
-      submit="Record the loss"
+      description="Taken off the store's books with its value. Anything missing, and any controlled medicine, opens a case."
+      submit={
+        investigate
+          ? money
+            ? `Record ${money} and open a case`
+            : "Record and open a case"
+          : money
+            ? `Write off ${money}`
+            : "Record the loss"
+      }
       missing={
         !med
           ? "Choose a medicine or supply"
           : !b
             ? "Choose the batch"
-            : !(Number(n) > 0)
-              ? "Type how many"
-              : Number(n) > b.units
-                ? `Only ${qty(b.units, med)} in that batch`
-                : !why
-                  ? "Say why"
+            : !cause
+              ? "Say why"
+              : !(count > 0)
+                ? "Type how many"
+                : count > b.units
+                  ? `Only ${qty(b.units, med)} in that batch`
                   : note.trim().length < 4
                     ? "Say what happened"
-                    : undefined
+                    : cd && !witness
+                      ? "A controlled medicine needs a witness"
+                      : undefined
       }
       onSubmit={() => {
-        const value = Number(n) * cost(med);
         mut((d) => {
-          d.batches.find((x) => x.id === batch)!.units -= Number(n);
+          if (investigate) {
+            d.seq += 1;
+            d.cases.unshift({
+              id: caseId,
+              title: `${medName(med)} at Main store: ${qty(count, med)} ${why.toLowerCase()}`,
+              sev: cd ? "high" : "medium",
+              src: `Loss recorded in the Main store · batch ${b!.batch}`,
+              found: `today ${NOW.time}`,
+              by: me,
+              owner: take ? me : null,
+              status: take ? "open" : "new",
+              due: cd ? "Due in 24 h" : "Due in 48 h",
+              fixed: `Number fixed: written off as a loss · ${me}, today ${NOW.time}`,
+              steps: [
+                { at: `today ${NOW.time}`, what: `Case opened: ${note.trim()}`, by: me },
+                ...(take ? [{ at: `today ${NOW.time}`, what: "Case taken on", by: me }] : []),
+              ],
+            });
+          }
+          d.batches.find((x) => x.id === b!.id)!.units -= count;
           d.seq += 1;
           d.losses.unshift({
             id: `ls${d.seq}`,
@@ -3362,9 +3679,13 @@ function LossDialog({ onClose }: { onClose: () => void }) {
             place: "store",
             med,
             cause: why,
-            qty: Number(n),
+            qty: count,
             value,
             by: me,
+            batch: b!.batch,
+            note: note.trim(),
+            witness: cd ? witness : null,
+            caseId: investigate ? caseId : undefined,
           });
           d.seq += 1;
           d.audit.unshift({
@@ -3374,62 +3695,252 @@ function LossDialog({ onClose }: { onClose: () => void }) {
             who: me,
             cat: "Stock movement",
             action: "Loss recorded",
-            details: `${medName(med)} · ${b!.batch} · ${n} · ${why} · ${note.trim()} · ${ugx(value)}`,
-            witness: null,
-            tags: theft || cd ? ["Case"] : [],
+            details: `${medName(med)} · ${b!.batch} · ${count} · ${why} · ${note.trim()} · ${money ?? "no cost recorded"}`,
+            witness: cd ? witness : null,
+            tags: investigate ? ["Case"] : [],
           });
         });
         say(
-          theft || cd
-            ? `Loss recorded: ${ugx(value)}. A case is opened for the in-charge.`
-            : `Loss recorded: ${ugx(value)} written off.`,
+          `${qty(count, med)} of ${medName(med)} (${b!.batch}) written off${money ? `: ${money}` : ""}.${investigate ? ` ${caseId} opened${take ? " and it is yours" : " for the in-charge"}.` : ""}`,
         );
         onClose();
       }}
     >
-      <PickField
-        label="Medicine or supply"
-        value={med}
-        onChange={(v) => {
-          setMed(v);
-          setBatch("");
-        }}
-        placeholder="Choose a medicine"
-        options={MEDS.filter((m) => have(s, m.id, "store") > 0).map((m) => ({
-          value: m.id,
-          label: m.name,
-        }))}
-      />
-      <PickField
-        label="Batch"
-        value={batch}
-        onChange={setBatch}
-        placeholder="Choose"
-        options={batches.map((x) => ({
-          value: x.id,
-          label: `${x.batch} · exp ${x.expires} · ${n0(x.units)}`,
-        }))}
-      />
-      <TextField
-        label={med ? `How many ${unit(med)}s` : "How many"}
-        value={n}
-        onChange={(v) => setN(v.replace(/\D/g, ""))}
-      />
-      <PickField
-        label="Why"
-        value={why}
-        onChange={setWhy}
-        placeholder="Choose"
-        options={["Damaged", "Broken", "Spoilt (heat or damp)", "Missing (theft suspected)"].map(
-          (x) => ({ value: x, label: x }),
-        )}
-      />
-      <TextField label="Note" value={note} onChange={setNote} placeholder="What happened" />
-      {theft || cd ? (
-        <p className="text-cap text-tk-ink-2 m-0">
-          This opens a case on Investigations for the in-charge.
-        </p>
-      ) : null}
+      <DialogCols
+        asideLabel="The ledger line it will write"
+        aside={
+          <>
+            <Side label="Will go on the ledger as">
+              <Inset>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Label>Loss</Label>
+                  {investigate ? <Code>{caseId}</Code> : null}
+                </span>
+                <span className="font-medium">
+                  {med ? medName(med) : "No item chosen"}
+                  {b ? (
+                    <>
+                      {" "}
+                      · batch <Code>{b.batch}</Code>
+                    </>
+                  ) : null}
+                </span>
+                <span className="text-cap text-tk-ink-2">
+                  11 Dec · Main store · {why || "cause not chosen"} ·{" "}
+                  {count > 0 && med ? qty(count, med) : "how many not typed"}
+                </span>
+                <span className="text-cap text-tk-ink-2">
+                  {money
+                    ? `${money} written off (${ugx(price!)} per ${unit(med)}, the last received cost)`
+                    : med && price == null
+                      ? "No cost recorded for this line: the value is not recorded"
+                      : "Value shows once the quantity is typed"}
+                </span>
+                <span className="text-cap text-tk-ink-3">
+                  By {me}, {NOW.time} ·{" "}
+                  {cd
+                    ? witness
+                      ? `witness ${witness}`
+                      : "witness still needed"
+                    : "no witness needed"}
+                </span>
+              </Inset>
+            </Side>
+            <Side label="What it does to stock">
+              {med && b ? (
+                <div className="flex flex-col gap-1">
+                  <Change
+                    label={`Batch ${b.batch}`}
+                    from={n0(b.units)}
+                    to={n0(Math.max(0, b.units - (count > 0 ? count : 0)))}
+                  />
+                  <Change
+                    label="In the Main store"
+                    from={n0(onHand)}
+                    to={n0(Math.max(0, onHand - (count > 0 ? count : 0)))}
+                  />
+                  {before && after ? (
+                    <Change
+                      label="Months of stock"
+                      from={<Flag tone={MOS_FLAG[before]}>{MOS_WORD[before]}</Flag>}
+                      to={<Flag tone={MOS_FLAG[after]}>{MOS_WORD[after]}</Flag>}
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <span className="text-cap text-tk-ink-3">Choose the item and batch to see.</span>
+              )}
+            </Side>
+            <Side label={`Already open here · ${openCases.length}`}>
+              <Related
+                empty={med ? "No open case for this item." : "Choose an item to check."}
+                rows={openCases.slice(0, 3).map((c) => ({
+                  key: c.id,
+                  title: c.title,
+                  note: <Code>{c.id}</Code>,
+                  action: (
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      onClick={() => {
+                        onClose();
+                        go("cases");
+                      }}
+                    >
+                      Open
+                    </Button>
+                  ),
+                }))}
+              />
+              {med ? (
+                <span className="text-cap text-tk-ink-3">
+                  {thisMonth.length
+                    ? `Lost this month already: ${thisMonth.length} ${thisMonth.length === 1 ? "time" : "times"}, ${ugx(thisMonth.reduce((x, l) => x + l.value, 0))}.`
+                    : "No loss of this item recorded this month."}
+                </span>
+              ) : null}
+            </Side>
+            <Side label="Then">
+              <Stepper
+                label="What happens to the loss"
+                steps={[
+                  { id: "o", label: "Taken off the books", state: "current" },
+                  ...(cd
+                    ? [
+                        {
+                          id: "w",
+                          label: "Witness approves",
+                          state: witness ? ("done" as const) : ("todo" as const),
+                        },
+                      ]
+                    : []),
+                  ...(investigate
+                    ? [
+                        { id: "c", label: `Case ${caseId} opened`, state: "todo" as const },
+                        { id: "s", label: "In-charge signs off", state: "todo" as const },
+                      ]
+                    : [{ id: "r", label: "On the monthly losses report", state: "todo" as const }]),
+                ]}
+              />
+            </Side>
+          </>
+        }
+      >
+        <div className="grid gap-4 @md:grid-cols-2">
+          <PickField
+            label="Medicine or supply"
+            value={med}
+            onChange={(v) => {
+              setMed(v);
+              setBatch("");
+              setWitness(null);
+            }}
+            placeholder="Choose a medicine"
+            options={MEDS.filter((m) => have(s, m.id, "store") > 0).map((m) => ({
+              value: m.id,
+              label: `${m.name} · ${n0(have(s, m.id, "store"))} in the store`,
+            }))}
+          />
+          <PickField
+            label="Batch"
+            value={b?.id ?? ""}
+            onChange={setBatch}
+            placeholder={med ? "Choose" : "Choose the item first"}
+            options={batches.map((x, i) => ({
+              value: x.id,
+              label: `${x.batch} · exp ${x.expires} · ${n0(x.units)}${i === 0 ? " · first to expire" : ""}`,
+            }))}
+          />
+        </div>
+        {b && !fefo ? (
+          <span className="text-cap text-tk-ink-2">
+            Not the first batch to expire. Fine if this is the batch that was lost; say so in the
+            note.
+          </span>
+        ) : null}
+        <Group label="Why">
+          <RadioGroup
+            label="Why"
+            value={cause}
+            onChange={setCause}
+            options={(Object.keys(LOSS_CAUSE) as LossCause[]).map((k) => ({
+              value: k,
+              label: LOSS_CAUSE[k],
+              note:
+                k === "missing"
+                  ? "Not on the shelf and no record of where it went. Opens a case."
+                  : k === "expired"
+                    ? "Past its date before it was used"
+                    : undefined,
+            }))}
+          />
+        </Group>
+        {unexplained ? (
+          <Group label="Missing">
+            <Segments
+              label="Missing"
+              value={miss}
+              onChange={setMiss}
+              options={MISSING.map((x) => ({ value: x, label: x }))}
+            />
+          </Group>
+        ) : null}
+        <div className="flex flex-col gap-1">
+          <span className="text-cap text-tk-ink-2 font-medium">How many</span>
+          <Input
+            aria-label="How many"
+            inputMode="numeric"
+            unit={med ? `${unit(med)}s` : "units"}
+            value={n}
+            onChange={(e) => setN(e.target.value.replace(/\D/g, ""))}
+            className={cx("w-40", NUM)}
+          />
+          <span className="text-cap text-tk-ink-3">
+            {b
+              ? count > b.units
+                ? `Only ${qty(b.units, med)} in batch ${b.batch}`
+                : `${qty(b.units, med)} in batch ${b.batch} · ${qty(onHand, med)} in the store`
+              : "Choose the batch to see what is on hand"}
+          </span>
+        </div>
+        <TextField
+          label="What happened"
+          value={note}
+          onChange={setNote}
+          rows={2}
+          placeholder="Where it was found, and anything that may explain it"
+        />
+        <div className="flex flex-col gap-2">
+          <Checkbox
+            label="Open an investigation"
+            note="For a loss that may happen again"
+            checked={investigate}
+            disabledReason={
+              mustCase
+                ? unexplained
+                  ? "Always opened when stock is missing"
+                  : "Always opened for a controlled medicine"
+                : undefined
+            }
+            onChange={(e) => setInv(e.target.checked)}
+          />
+          {investigate ? (
+            <Checkbox
+              label="Take the case myself"
+              note="Otherwise it waits, not assigned, for the in-charge to give it out"
+              checked={take}
+              onChange={(e) => setTake(e.target.checked)}
+            />
+          ) : null}
+        </div>
+        {cd ? (
+          <WitnessStep
+            what={`Loss of ${med ? medName(med) : "the medicine"}${b ? ` · ${b.batch}` : ""}`}
+            value={witness}
+            onChange={setWitness}
+          />
+        ) : null}
+      </DialogCols>
     </FormDialog>
   );
 }

@@ -43,8 +43,10 @@ import {
   RadioGroup,
   RollNumber,
   SearchBox,
+  Segments,
   Select,
   Shake,
+  Stepper,
   SwapText,
   Tag,
 } from "@/components/tether-kit";
@@ -54,6 +56,7 @@ import { med, medName, placeName, PTS, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { Flag, FLAG_TEXT } from "./pharmacy-flags";
 import { WitnessStep } from "./pharmacy-parts";
+import { Change, DialogCols, Group, Related, Side } from "./pharmacy-stock";
 
 /* ─── Words and small helpers ───────────────────────────────────────────────────────────────────────── */
 
@@ -589,8 +592,15 @@ export function CdPage() {
         />
       ) : null}
       {ask?.kind === "receive" ? <ReceiveDialog id={ask.id} onClose={() => setAsk(null)} /> : null}
-      {ask?.kind === "aside" ? <SetAsideDialog onClose={() => setAsk(null)} /> : null}
-      {ask?.kind === "destroy" ? <DestroyDialog id={ask.id} onClose={() => setAsk(null)} /> : null}
+      {ask?.kind === "aside" ? (
+        <SetAsideDialog
+          onClose={() => setAsk(null)}
+          onDestroy={(id) => setAsk({ kind: "destroy", id })}
+        />
+      ) : null}
+      {ask?.kind === "destroy" ? (
+        <DestroyDialog key={ask.id} id={ask.id} onClose={() => setAsk(null)} />
+      ) : null}
     </>
   );
 }
@@ -3313,24 +3323,51 @@ function ReceiveDialog({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 const REASONS = ["Expired", "Damaged", "Returned by a patient, unused", "Recalled"] as const;
+const OTHER_BATCH = "__other";
+/** How a destruction is recorded: the words the register and the store already use. */
+const METHODS = ["Destroyed on site", "Returned to the supplier"] as const;
+type Method = (typeof METHODS)[number];
+const WITNESS_RULE =
+  "Who may witness, and how many must, come from the signed rules (Witness list for controlled medicines).";
 
-function SetAsideDialog({ onClose }: { onClose: () => void }) {
-  const { s, mut, say, me } = usePharm();
+function SetAsideDialog({
+  onClose,
+  onDestroy,
+}: {
+  onClose: () => void;
+  onDestroy: (id: string) => void;
+}) {
+  const { s, mut, say, me, inCharge } = usePharm();
   const cd = useCd();
   const [reg, setReg] = useState("");
   const [qty, setQty] = useState("1");
   const [why, setWhy] = useState<(typeof REASONS)[number] | null>(null);
-  const [batch, setBatch] = useState("");
+  const [pick, setPick] = useState("");
+  const [typed, setTyped] = useState("");
+  const [sealed, setSealed] = useState(false);
   const r = s.registers.find((x) => x.id === reg);
-  const free = r ? r.balance - cd.heldAt(r.med, r.place) : 0;
+  const held = r ? cd.heldAt(r.med, r.place) : 0;
+  const free = r ? r.balance - held : 0;
   const n = Number(qty);
+  const known = r
+    ? [
+        ...new Set([
+          ...s.batches.filter((b) => b.med === r.med && b.place === r.place).map((b) => b.batch),
+          ...r.entries.map((e) => e.batch).filter((b): b is string => !!b),
+        ]),
+      ]
+    : [];
+  const batch = pick === OTHER_BATCH ? typed.trim() : pick;
+  const already = r ? cd.held.filter((x) => x.med === r.med && x.place === r.place) : [];
+  const ok = n > 0 && n <= free;
   return (
     <FormDialog
       open
+      wide
       onClose={onClose}
       title="Set stock aside for destruction"
       description="It stays in the register, kept apart in the cupboard, until it is destroyed with a witness."
-      submit="Set aside"
+      submit={r && ok ? `Set aside ${units(n)}` : "Set aside"}
       missing={
         !r
           ? "Choose the register"
@@ -3340,9 +3377,13 @@ function SetAsideDialog({ onClose }: { onClose: () => void }) {
               ? `Only ${units(free)} not already held`
               : !why
                 ? "Choose why"
-                : batch.trim().length < 3
-                  ? "Type the batch"
-                  : undefined
+                : batch.length < 3
+                  ? pick === OTHER_BATCH
+                    ? "Type the batch"
+                    : "Choose the batch"
+                  : !sealed
+                    ? "Tick that it is sealed, labelled and kept apart"
+                    : undefined
       }
       onSubmit={() => {
         mut((d) => {
@@ -3353,102 +3394,407 @@ function SetAsideDialog({ onClose }: { onClose: () => void }) {
             place: r!.place,
             qty: n,
             reason: why!,
-            batch: batch.trim(),
+            batch,
             since: NOW_AT,
             by: me,
             state: "held",
+            sealed: true,
           });
         });
-        say(`${units(n)} of ${medName(r!.med)} held apart at ${placeName(r!.place)}.`);
+        say(
+          `${units(n)} of ${medName(r!.med)} held apart at ${placeName(r!.place)}. It stays in the register until destroyed.`,
+        );
         onClose();
       }}
     >
-      <PickField
-        label="Register"
-        value={reg}
-        onChange={setReg}
-        placeholder="Choose the register"
-        options={s.registers.map((x) => ({ value: x.id, label: `${regTitle(x)} · ${x.balance}` }))}
-      />
-      <Shake n={r && n > free ? n : 0} className="w-48">
-        <NumberInput label="Units" value={qty} onChange={setQty} unit="units" min={1} max={free} />
-      </Shake>
-      {r && n > free ? (
-        <span className="text-cap text-tk-ink-2">{`Only ${units(free)} not already held`}</span>
-      ) : null}
-      <RadioGroup
-        label="Why"
-        value={why}
-        onChange={setWhy}
-        options={REASONS.map((x) => ({ value: x, label: x }))}
-      />
-      <TextField label="Batch" value={batch} onChange={setBatch} placeholder="e.g. PT-24-118" />
+      <DialogCols
+        asideLabel="What will be held"
+        aside={
+          <>
+            <Side label="Will be held as">
+              <Inset>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Label>Held for destruction</Label>
+                </span>
+                <span className="font-medium">{r ? regTitle(r) : "No register chosen"}</span>
+                <span className="text-cap text-tk-ink-2">
+                  {n > 0 ? units(n) : "Units not typed"} · {why ?? "reason not chosen"} · batch{" "}
+                  {batch ? <Code>{batch}</Code> : "not chosen"}
+                </span>
+                <span className="text-cap text-tk-ink-3">
+                  Set aside {NOW_AT} by {me} · {sealed ? "sealed and labelled" : "not sealed yet"}
+                </span>
+              </Inset>
+            </Side>
+            <Side label="What the register says">
+              {r ? (
+                <div className="flex flex-col gap-1">
+                  <Change label="Balance in the book" from={r.balance} to={r.balance} />
+                  <Change label="Held apart" from={held} to={held + (ok ? n : 0)} />
+                  <Change label="Free to use" from={free} to={free - (ok ? n : 0)} />
+                  <span className="text-cap text-tk-ink-3">
+                    The balance changes only when it is destroyed.
+                  </span>
+                </div>
+              ) : (
+                <span className="text-cap text-tk-ink-3">Choose the register to see.</span>
+              )}
+            </Side>
+            <Side label={`Already held here · ${already.length}`}>
+              <Related
+                empty={
+                  r ? "Nothing of this register is held apart." : "Choose a register to check."
+                }
+                rows={already.map((x) => ({
+                  key: x.id,
+                  title: `${units(x.qty)} · ${x.reason}`,
+                  note: (
+                    <>
+                      Batch <Code>{x.batch}</Code> · since {x.since}
+                    </>
+                  ),
+                  action: (
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      disabledReason={inCharge ? undefined : IN_CHARGE_ONLY}
+                      onClick={() => onDestroy(x.id)}
+                    >
+                      Destroy
+                    </Button>
+                  ),
+                }))}
+              />
+              {already.some((x) => x.batch === batch) ? (
+                <span className="text-cap text-tk-ink-2">
+                  Batch {batch} is already held here. Add to it only if this is more of the same.
+                </span>
+              ) : null}
+            </Side>
+            <Side label="Then">
+              <Stepper
+                label="What happens to it"
+                steps={[
+                  { id: "a", label: "Set aside", state: "current" },
+                  { id: "k", label: "Kept apart in the cupboard", state: "todo" },
+                  {
+                    id: "d",
+                    label: "Destroyed with witnesses (from the signed rules)",
+                    state: "todo",
+                  },
+                  { id: "l", label: "Register line written", state: "todo" },
+                ]}
+              />
+            </Side>
+          </>
+        }
+      >
+        <PickField
+          label="Register"
+          value={reg}
+          onChange={(v) => {
+            setReg(v);
+            setPick("");
+            setTyped("");
+          }}
+          placeholder="Choose the register"
+          options={s.registers.map((x) => ({
+            value: x.id,
+            label: `${regTitle(x)} · ${x.balance} in the book · ${x.balance - cd.heldAt(x.med, x.place)} free`,
+          }))}
+        />
+        <div className="grid gap-4 @md:grid-cols-2">
+          <PickField
+            label="Batch"
+            value={pick}
+            onChange={setPick}
+            placeholder={r ? "Choose the batch" : "Choose the register first"}
+            options={[
+              ...known.map((b) => ({ value: b, label: b })),
+              ...(r ? [{ value: OTHER_BATCH, label: "Another batch: type it" }] : []),
+            ]}
+          />
+          {pick === OTHER_BATCH ? (
+            <TextField
+              label="Batch number"
+              value={typed}
+              onChange={setTyped}
+              placeholder="e.g. PT-24-118"
+            />
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-cap text-tk-ink-2 font-medium">Units</span>
+          <Shake n={r && n > free ? n : 0} className="w-48">
+            <NumberInput
+              label="Units"
+              value={qty}
+              onChange={setQty}
+              unit="units"
+              min={1}
+              max={free}
+            />
+          </Shake>
+          <span className="text-cap text-tk-ink-3">
+            {r
+              ? n > free
+                ? `Only ${units(free)} not already held`
+                : `${units(free)} free of ${r.balance} in the book`
+              : "Choose the register to see what is free"}
+          </span>
+        </div>
+        <Group label="Why">
+          <RadioGroup
+            label="Why"
+            value={why}
+            onChange={setWhy}
+            options={REASONS.map((x) => ({ value: x, label: x }))}
+          />
+        </Group>
+        <Checkbox
+          label="Sealed, labelled and kept apart in the cupboard"
+          note="So it is not given by mistake while it waits"
+          checked={sealed}
+          onChange={(e) => setSealed(e.target.checked)}
+        />
+      </DialogCols>
     </FormDialog>
   );
 }
 
+interface WitnessSlot {
+  key: number;
+  name: string | null;
+}
+
 function DestroyDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me, inCharge } = usePharm();
-  const x = (s.cdDisposals ?? []).find((y) => y.id === id) as CdDisposal;
+  const all = s.cdDisposals ?? [];
+  const x = all.find((y) => y.id === id) as CdDisposal;
+  const lots = all.filter((y) => y.state === "held" && y.place === x.place);
+  const [chosen, setChosen] = useState<string[]>([id]);
+  const [method, setMethod] = useState<Method>(METHODS[0]);
   const [cert, setCert] = useState("");
-  const [witness, setWitness] = useState<string | null>(null);
+  const [wits, setWits] = useState<WitnessSlot[]>([{ key: 1, name: null }]);
+  const picked = lots.filter((y) => chosen.includes(y.id));
+  const total = picked.reduce((n, y) => n + y.qty, 0);
+  const names = wits.map((w) => w.name).filter((w): w is string => !!w);
+  const dupWit = names.some((w, i) => names.indexOf(w) !== i);
+  const certUsed = !!cert.trim() && all.some((y) => y.cert === cert.trim());
+  const certLabel =
+    method === "Destroyed on site"
+      ? "Destruction certificate number"
+      : "Supplier's certificate number";
+  /* The register lines it will write, with running balances when two lots share a register. */
+  const bal = new Map<string, { no: number; balance: number }>();
+  const lines = picked.map((y) => {
+    const r = s.registers.find((z) => z.med === y.med && z.place === y.place);
+    const key = `${y.med}:${y.place}`;
+    const at = bal.get(key) ?? { no: r?.entries.length ?? 0, balance: r?.balance ?? 0 };
+    const next = { no: at.no + 1, balance: at.balance - y.qty };
+    bal.set(key, next);
+    return { y, no: next.no, from: at.balance, to: next.balance };
+  });
+  const recent = all.filter((y) => y.state === "destroyed" && y.place === x.place).slice(0, 3);
+  const summary =
+    picked.length === 1
+      ? `${units(x.qty)} of ${medName(x.med)}`
+      : `${picked.length} lots, ${units(total)}`;
   return (
     <FormDialog
       open
+      wide
       onClose={onClose}
       title="Record destruction"
-      description="Destroyed on site in front of a witness. The register line carries the certificate number."
-      submit="Sign and record"
+      description={`At ${placeName(x.place)}, in front of the witnesses. Each register line carries the certificate number.`}
+      submit={picked.length > 1 ? `Sign and record ${picked.length} lots` : "Sign and record"}
       missing={
         !inCharge
           ? IN_CHARGE_ONLY
-          : cert.trim().length < 3
-            ? "Type the destruction certificate number"
-            : !witness
-              ? "Choose who is witnessing"
-              : undefined
+          : !picked.length
+            ? "Choose what is being destroyed"
+            : cert.trim().length < 3
+              ? `Type the ${certLabel.toLowerCase()}`
+              : certUsed
+                ? "That certificate number is already on a destruction"
+                : !wits[0]?.name
+                  ? "Choose who is witnessing"
+                  : wits.some((w) => !w.name)
+                    ? "Finish or remove the extra witness"
+                    : dupWit
+                      ? "Each witness must be a different person"
+                      : undefined
       }
       onSubmit={() => {
+        const joined = names.join(", ");
         mut((d) => {
-          const y = d.cdDisposals!.find((z) => z.id === id)!;
-          post(d, y.med, y.place, {
-            type: "destroy",
-            what: `${y.reason}: destroyed on site`,
-            qtyIn: 0,
-            qtyOut: y.qty,
-            by: me,
-            witness,
-            ref: cert.trim(),
-            batch: y.batch,
-          });
-          y.state = "destroyed";
-          y.done = `${NOW_AT} by ${me}`;
-          y.cert = cert.trim();
-          y.witness = witness!;
+          for (const p of picked) {
+            const y = d.cdDisposals!.find((z) => z.id === p.id)!;
+            post(d, y.med, y.place, {
+              type: "destroy",
+              what: `${y.reason}: ${method.toLowerCase()}`,
+              qtyIn: 0,
+              qtyOut: y.qty,
+              by: me,
+              witness: joined,
+              ref: cert.trim(),
+              batch: y.batch,
+            });
+            y.state = "destroyed";
+            y.done = `${NOW_AT} by ${me}`;
+            y.cert = cert.trim();
+            y.witness = joined;
+            y.witnesses = names;
+            y.method = method;
+          }
         });
-        say(`Destroyed: ${units(x.qty)} of ${medName(x.med)}. The line is in the register.`);
+        say(
+          `${method}: ${summary}. ${picked.length === 1 ? "The line is" : "The lines are"} in the register, certificate ${cert.trim()}.`,
+        );
         onClose();
       }}
     >
-      <Inset>
-        <span className="font-medium">
-          {medName(x.med)} · {units(x.qty)} · {placeName(x.place)}
-        </span>
-        <span className="text-cap text-tk-ink-3">
-          {x.reason} · batch <Code>{x.batch}</Code> · held since {x.since}
-        </span>
-      </Inset>
-      <TextField
-        label="Destruction certificate number"
-        value={cert}
-        onChange={setCert}
-        placeholder="e.g. DC-2026-015"
-      />
-      <WitnessStep
-        what={`Destroying ${units(x.qty)} of ${medName(x.med)}`}
-        value={witness}
-        onChange={setWitness}
-      />
+      <DialogCols
+        asideLabel="The destruction register entry"
+        aside={
+          <>
+            <Side label="Destruction register entry">
+              <Inset>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Label>{CD_KIND.destroy}</Label>
+                  {cert.trim() ? <Code>{cert.trim()}</Code> : null}
+                </span>
+                {lines.length ? (
+                  lines.map((l) => (
+                    <span key={l.y.id} className="flex flex-col">
+                      <span className="font-medium">
+                        {medName(l.y.med)} · {placeName(l.y.place)} · line {l.no}
+                      </span>
+                      <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                        Out {l.y.qty} · balance {l.from} → {l.to} · batch <Code>{l.y.batch}</Code>
+                      </span>
+                      <span className="text-cap text-tk-ink-3">
+                        {l.y.reason}: {method.toLowerCase()}
+                      </span>
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-cap text-tk-ink-3">Nothing chosen</span>
+                )}
+                <span className="text-cap text-tk-ink-3">
+                  Signed by {me}, {NOW_AT} · witness{names.length === 1 ? "" : "es"}{" "}
+                  {names.length ? names.join(", ") : "not approved yet"}
+                </span>
+              </Inset>
+            </Side>
+            <Side label={`Destroyed here before · ${recent.length}`}>
+              <Related
+                empty="Nothing destroyed at this place yet."
+                rows={recent.map((y) => ({
+                  key: y.id,
+                  title: `${medName(y.med)} · ${units(y.qty)}`,
+                  note: (
+                    <>
+                      <Code>{y.cert}</Code> · {y.done}
+                    </>
+                  ),
+                }))}
+              />
+              {certUsed ? (
+                <span className="text-cap text-tk-ink-2">
+                  {cert.trim()} is already on a destruction. Check the number on the certificate.
+                </span>
+              ) : null}
+            </Side>
+            <Side label="Then">
+              <Stepper
+                label="What happens to the destruction"
+                steps={[
+                  { id: "h", label: "Held apart", state: "done" },
+                  {
+                    id: "w",
+                    label: "Witnesses approve",
+                    state: wits.every((w) => w.name) ? "done" : "current",
+                  },
+                  {
+                    id: "s",
+                    label: "You sign",
+                    state: wits.every((w) => w.name) ? "current" : "todo",
+                  },
+                  { id: "l", label: "Register lines written", state: "todo" },
+                ]}
+              />
+            </Side>
+          </>
+        }
+      >
+        <Group label={`What is being destroyed · held at ${placeName(x.place)}`}>
+          <div className="flex flex-col gap-2">
+            {lots.map((y) => (
+              <Checkbox
+                key={y.id}
+                label={`${medName(y.med)} · ${units(y.qty)} · batch ${y.batch}`}
+                note={`${y.reason} · held since ${y.since} by ${y.by}`}
+                checked={chosen.includes(y.id)}
+                onChange={(e) =>
+                  setChosen((c) => (e.target.checked ? [...c, y.id] : c.filter((v) => v !== y.id)))
+                }
+              />
+            ))}
+          </div>
+        </Group>
+        <Group label="How">
+          <Segments
+            label="How"
+            value={method}
+            onChange={setMethod}
+            options={METHODS.map((m) => ({ value: m, label: m }))}
+          />
+        </Group>
+        <TextField
+          label={certLabel}
+          value={cert}
+          onChange={setCert}
+          placeholder="e.g. DC-2026-015"
+        />
+        <div className="flex flex-col gap-3">
+          <p className="text-cap text-tk-ink-2 m-0 max-w-[65ch]">
+            {WITNESS_RULE} Add each witness who is present.
+          </p>
+          {wits.map((w, i) => (
+            <div key={w.key} className="flex flex-col gap-1">
+              <WitnessStep
+                what={`Destroying ${summary}`}
+                value={w.name}
+                onChange={(name) =>
+                  setWits((ws) => ws.map((v) => (v.key === w.key ? { ...v, name } : v)))
+                }
+              />
+              {i > 0 ? (
+                <span>
+                  <Button
+                    size="s"
+                    tone="ghost"
+                    onClick={() => setWits((ws) => ws.filter((v) => v.key !== w.key))}
+                  >
+                    Remove this witness
+                  </Button>
+                </span>
+              ) : null}
+            </div>
+          ))}
+          <span>
+            <Button
+              size="s"
+              onClick={() =>
+                setWits((ws) => [...ws, { key: Math.max(...ws.map((v) => v.key)) + 1, name: null }])
+              }
+            >
+              Add another witness
+            </Button>
+          </span>
+        </div>
+      </DialogCols>
     </FormDialog>
   );
 }

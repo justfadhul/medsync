@@ -274,6 +274,9 @@ export interface Recall {
   /** The patients the batch was handed to (sample list in the preview). */
   patients: { id: string; pt: string; qty: number; at: string; from: PlaceId }[];
   contacts: Record<string, RecallOutcome>;
+  /** Who issued the recall, and their notice number, when recorded. */
+  source?: string;
+  notice?: string;
 }
 export interface Sms {
   id: string;
@@ -327,6 +330,12 @@ export interface CountSheet {
   label: string;
   state: "counting" | "approval" | "done";
   lines: { med: string; recorded: number; counted: string; reason?: string }[];
+  /** What the count covers, in words ("Everything here", a class, controlled and high-risk). */
+  scope?: string;
+  /** Blind unless set false: the record's figure stays hidden until every line is counted. */
+  blind?: boolean;
+  counter?: string;
+  second?: string;
 }
 /** A voucher: stock that left a place and counts at the other only once they confirm it arrived. */
 export interface Voucher {
@@ -339,6 +348,9 @@ export interface Voucher {
   witness?: string | null;
   state: "on_the_way" | "confirmed";
   note?: string;
+  /** Who asked for an issue without a requisition, and whether the place raises one after. */
+  askedBy?: string;
+  reqAfter?: boolean;
   lines: {
     med: string;
     qty: number;
@@ -441,6 +453,12 @@ export interface CdDisposal {
   done?: string;
   cert?: string;
   witness?: string;
+  /** How it went: "Destroyed on site" or "Returned to the supplier". */
+  method?: string;
+  /** Every witness, when more than one signed; `witness` holds them joined. */
+  witnesses?: string[];
+  /** Sealed, labelled and kept apart in the cupboard when set aside. */
+  sealed?: boolean;
 }
 export interface CdRegister {
   id: string;
@@ -603,6 +621,11 @@ export interface Loss {
   qty: number;
   value: number;
   by: string;
+  batch?: string;
+  note?: string;
+  witness?: string | null;
+  /** The investigation it opened, if any. */
+  caseId?: string;
 }
 export interface Risk {
   id: string;
