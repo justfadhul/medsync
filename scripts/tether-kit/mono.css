@@ -244,3 +244,40 @@
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
+
+/* Checkboxes are drawn as an outline with a tick in ink: no filled box, checked or not. */
+:root[data-tk-look="mono"] input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0;
+  border: 1px solid var(--tk-line-strong);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+:root[data-tk-look="mono"] input[type="checkbox"]::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.3rem;
+  margin-top: -0.12rem;
+  border-left: 1.5px solid var(--tk-ink);
+  border-bottom: 1.5px solid var(--tk-ink);
+  transform: rotate(-45deg) scale(0);
+}
+:root[data-tk-look="mono"] input[type="checkbox"]:checked {
+  border-color: var(--tk-ink-2);
+}
+:root[data-tk-look="mono"] input[type="checkbox"]:checked::after {
+  transform: rotate(-45deg) scale(1);
+}
+:root[data-tk-look="mono"] input[type="checkbox"]:indeterminate::after {
+  width: 0.5rem;
+  height: 0;
+  margin-top: 0;
+  border-left: 0;
+  transform: none;
+}

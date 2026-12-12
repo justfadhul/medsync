@@ -95,9 +95,12 @@ function Tbl({
   right = [],
   rows,
   empty,
+  dense,
 }: {
   label: string;
   head: string[];
+  /** Tighter rows, cells centred on the row: for small summary tables. */
+  dense?: boolean;
   /** Column indexes that are numbers. */
   right?: number[];
   rows: { key: string; cells: ReactNode[] }[];
@@ -114,7 +117,8 @@ function Tbl({
                 key={h || i}
                 scope="col"
                 className={cx(
-                  "text-cap text-tk-ink-3 px-4 py-2 font-medium whitespace-nowrap",
+                  "text-cap text-tk-ink-3 font-medium whitespace-nowrap",
+                  dense ? "px-3 py-1.5" : "px-4 py-2",
                   right.includes(i) ? "text-right" : "text-left",
                 )}
               >
@@ -130,7 +134,8 @@ function Tbl({
                 <td
                   key={i}
                   className={cx(
-                    "text-ui text-tk-ink-2 px-4 py-2.5 align-top",
+                    "text-ui text-tk-ink-2",
+                    dense ? "h-9 px-3 py-1 align-middle" : "px-4 py-2.5 align-top",
                     right.includes(i) && cx("text-right whitespace-nowrap", NUM),
                   )}
                 >
@@ -326,8 +331,8 @@ function LowCards({
     <ul
       aria-label="Lines about to run out"
       className={cx(
-        "m-0 grid list-none gap-3 p-0 pt-3",
-        narrow ? "@xl:grid-cols-2" : "@2xl:grid-cols-2 @5xl:grid-cols-3",
+        "m-0 grid list-none gap-2 p-0 pt-3",
+        narrow ? "grid-cols-2" : "grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-5",
       )}
     >
       {rows.map((l) => {
@@ -336,46 +341,37 @@ function LowCards({
         return (
           <li
             key={l.med + l.place}
-            className="border-tk-line rounded-panel flex min-w-0 flex-col gap-3 border p-3.5"
+            className="border-tk-line rounded-ctl flex min-w-0 flex-col gap-1.5 border px-2.5 py-2"
           >
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex min-w-0 flex-col">
-                <span className="text-cap text-tk-ink-3">{placeName(l.place)}</span>
-                <b className="text-ui text-tk-ink font-semibold">{medName(l.med)}</b>
-              </span>
-              <span className="flex shrink-0 flex-col items-end">
-                <span className={cx("text-head text-tk-ink font-semibold", NUM)}>
-                  {l.days == null ? "0" : l.days}
-                </span>
-                <span className="text-cap text-tk-ink-3">days of cover</span>
+            <div className="flex items-baseline justify-between gap-2">
+              <b className="text-ui text-tk-ink truncate font-semibold">{medName(l.med)}</b>
+              <span className={cx("text-ui text-tk-ink shrink-0 font-semibold", NUM)}>
+                {l.days == null ? 0 : l.days} d
               </span>
             </div>
-            <span className="flex flex-col gap-1">
+            <span className="text-cap text-tk-ink-3 -mt-1 truncate">{placeName(l.place)}</span>
+            <span
+              role="img"
+              aria-label={`${n0(l.have + l.way)} of ${n0(l.level)} at the place or on the way`}
+              className="bg-tk-sunk rounded-mark block h-1 overflow-hidden"
+            >
               <span
-                role="img"
-                aria-label={`${n0(l.have + l.way)} of ${n0(l.level)} at the place or on the way`}
-                className="bg-tk-sunk rounded-mark block h-1.5 overflow-hidden"
-              >
-                <span
-                  className="bg-tk-accent-fill rounded-mark block h-full"
-                  style={{ width: `${filled * 100}%` }}
-                />
-              </span>
-              <span className={cx("text-cap text-tk-ink-2", NUM)}>
-                {qty(l.have, l.med)} there · top up to {n0(l.level)}
-                {l.way ? ` · ${n0(l.way)} on the way` : ""}
-              </span>
+                className="bg-tk-accent-fill rounded-mark block h-full"
+                style={{ width: `${filled * 100}%` }}
+              />
             </span>
-            <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-              <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                {inStore ? `Store has ${n0(inStore)}` : "Store is out"}
+            <div className="flex items-center justify-between gap-2">
+              <span className={cx("text-cap text-tk-ink-2 truncate", NUM)}>
+                {n0(l.have)} / {n0(l.level)}
+                {l.way ? ` · ${n0(l.way)} coming` : ""} · store {inStore ? n0(inStore) : "out"}
               </span>
               <Button
                 size="s"
+                tone="ghost"
                 disabledReason={inStore ? undefined : "The store is out: it is on the next order"}
                 onClick={() => onSend(l.med, l.place)}
               >
-                Send now
+                Send
               </Button>
             </div>
           </li>
@@ -1164,93 +1160,111 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
     );
   const coverTable = (
     <div className="flex flex-col gap-3">
-      <Tbl
-        label="Lines at each place by days of cover"
-        head={[
-          "Place",
-          ...BANDS.map((b) => BAND_WORD[b]),
-          "Lines",
-          "Lowest cover",
-          "Top-up run",
-          "",
-        ]}
-        right={[1, 2, 3, 4, 5]}
-        rows={[
-          ...SUPPLIED.map((p) => {
-            const mine = lines.filter((l) => l.place === p);
-            const lowest = mine.length ? Math.min(...mine.map((l) => l.days ?? 9999)) : null;
-            const lowLine = mine.find((l) => (l.days ?? 9999) === lowest);
-            const rl = runLines(s, p).filter(
-              (l) => l.qty > 0 && !MEDS.find((m) => m.id === l.med)?.controlled,
-            );
-            const sent = X.runsSent.includes(p);
-            return {
-              key: p,
-              cells: [
-                <b key="p" className="text-tk-ink font-medium">
-                  {placeName(p)}
-                </b>,
-                ...BANDS.map((b) => (
-                  <span key={b}>{countCell(p, b, mine.filter((l) => l.band === b).length)}</span>
-                )),
-                <span key="all">{countCell(p, "all", mine.length)}</span>,
-                lowLine ? (
-                  <Two
-                    key="low"
-                    a={lowest === 9999 ? "No use recorded" : `${lowest} days`}
-                    b={medName(lowLine.med)}
-                  />
-                ) : (
-                  "Nothing kept"
-                ),
-                sent ? (
-                  <Tag key="r" state="done">
-                    Sent today
-                  </Tag>
-                ) : (
-                  <span key="r">{RUN_DAY[p]?.due ? "Due today" : "Not due"}</span>
-                ),
-                !sent && rl.length ? (
-                  <Button
-                    key="a"
-                    size="s"
-                    onClick={() => {
-                      mut((d) => {
-                        send(d, me, { kind: "Top-up run", from: "store", to: p }, rl);
-                        d.store.runsSent.push(p);
-                      });
-                      say(
-                        `Top-up run sent to ${placeName(p)}: ${rl.length} ${rl.length === 1 ? "line" : "lines"}.`,
-                      );
-                    }}
-                  >
-                    Send the run
-                  </Button>
-                ) : null,
-              ],
-            };
-          }),
-          {
-            key: "total",
-            cells: [
-              <b key="t" className="text-tk-ink font-semibold">
-                All places
-              </b>,
-              ...BANDS.map((b) => (
-                <b key={b} className="text-tk-ink px-1.5 font-semibold">
-                  {lines.filter((l) => l.band === b).length}
-                </b>
-              )),
-              <b key="all" className="text-tk-ink px-1.5 font-semibold">
-                {lines.length}
-              </b>,
-              "",
-              "",
-              null,
-            ],
-          },
-        ]}
-      />
+      <details className="group min-w-0">
+        <summary className={cx("text-cap text-tk-ink-2 rounded-mark w-fit cursor-pointer", FOCUS)}>
+          <span className="group-open:hidden">Show the numbers</span>
+          <span className="hidden group-open:inline">Hide the numbers</span>
+        </summary>
+        <div className="mt-2">
+          <Tbl
+            dense
+            label="Lines at each place by days of cover"
+            head={[
+              "Place",
+              "None left",
+              "≤ 7 days",
+              "8–30 days",
+              "> 30 days",
+              "Lines",
+              "Lowest cover",
+              "Top-up run",
+            ]}
+            right={[1, 2, 3, 4, 5]}
+            rows={[
+              ...SUPPLIED.map((p) => {
+                const mine = lines.filter((l) => l.place === p);
+                const lowest = mine.length ? Math.min(...mine.map((l) => l.days ?? 9999)) : null;
+                const lowLine = mine.find((l) => (l.days ?? 9999) === lowest);
+                const rl = runLines(s, p).filter(
+                  (l) => l.qty > 0 && !MEDS.find((m) => m.id === l.med)?.controlled,
+                );
+                const sent = X.runsSent.includes(p);
+                return {
+                  key: p,
+                  cells: [
+                    <b key="p" className="text-tk-ink font-medium">
+                      {placeName(p)}
+                    </b>,
+                    ...BANDS.map((b) => (
+                      <span key={b}>
+                        {countCell(p, b, mine.filter((l) => l.band === b).length)}
+                      </span>
+                    )),
+                    <span key="all">{countCell(p, "all", mine.length)}</span>,
+                    lowLine ? (
+                      <span key="low" className="whitespace-nowrap">
+                        <span className={cx("text-tk-ink", NUM)}>
+                          {lowest === 9999 ? "No use" : `${lowest} d`}
+                        </span>
+                        <span className="text-tk-ink-3"> · {medName(lowLine.med)}</span>
+                      </span>
+                    ) : (
+                      "Nothing kept"
+                    ),
+                    sent ? (
+                      <Tag key="r" state="done">
+                        Sent today
+                      </Tag>
+                    ) : !rl.length ? (
+                      <span key="r" className="text-tk-ink-3">
+                        At its levels
+                      </span>
+                    ) : RUN_DAY[p]?.due ? (
+                      <Button
+                        key="r"
+                        size="s"
+                        onClick={() => {
+                          mut((d) => {
+                            send(d, me, { kind: "Top-up run", from: "store", to: p }, rl);
+                            d.store.runsSent.push(p);
+                          });
+                          say(
+                            `Top-up run sent to ${placeName(p)}: ${rl.length} ${rl.length === 1 ? "line" : "lines"}.`,
+                          );
+                        }}
+                      >
+                        Send today&rsquo;s run
+                      </Button>
+                    ) : (
+                      <span key="r" className="text-tk-ink-3 whitespace-nowrap">
+                        Next {RUN_DAY[p]?.when.split("next on ")[1] ?? "run day"}
+                      </span>
+                    ),
+                  ],
+                };
+              }),
+              {
+                key: "total",
+                cells: [
+                  <b key="t" className="text-tk-ink font-semibold">
+                    All places
+                  </b>,
+                  ...BANDS.map((b) => (
+                    <b key={b} className="text-tk-ink px-1.5 font-semibold">
+                      {lines.filter((l) => l.band === b).length}
+                    </b>
+                  )),
+                  <b key="all" className="text-tk-ink px-1.5 font-semibold">
+                    {lines.length}
+                  </b>,
+                  "",
+                  "",
+                ],
+              },
+            ]}
+          />
+        </div>
+      </details>
       {pick ? (
         <div className="bg-tk-sunk rounded-panel flex flex-col gap-1 p-2">
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-1">
@@ -1263,6 +1277,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
             </Button>
           </div>
           <Tbl
+            dense
             label={`Lines at ${placeName(pick.place)}`}
             head={[
               "Medicine",
@@ -1306,11 +1321,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
             empty="No line here."
           />
         </div>
-      ) : (
-        <p className="text-cap text-tk-ink-3 m-0">
-          Click a number, or a block in the chart, to see its lines and send stock.
-        </p>
-      )}
+      ) : null}
     </div>
   );
   const coverChart = (
