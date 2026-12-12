@@ -1,23 +1,21 @@
 /**
- * Dispense (real workspace: /pharmacy/dispense): Waiting, Ready to collect, Owed and Handed over. A prescription is
- * one dialog: give, owe or hold each line, with the checks the prescriber was warned about; then the hand-over,
- * with a witness when a line is controlled. No dose, strength or directions are shown: sample data has none.
+ * Dispense (real workspace: /pharmacy/dispense), after the prototype's Dispense: Waiting, Ready to collect, Owed and
+ * Handed over. The queue sits beside the prescription. A prescription is one screen: answer the checks, give, owe or
+ * hold each line with a batch picked earliest-expiry first and a quantity typed by hand, then check the patient's
+ * identity and hand over, with a witness when a line is controlled. Checks are words from the record (an allergy on
+ * file, a medicine already taken, a high-risk or controlled medicine, a check raised when it was prescribed); no dose,
+ * strength, directions, weight band or kidney cut-off is shown or applied. Quantities are counts of units.
  */
-import type { Decision, Owed, Rx, RxLine } from "./pharmacy-data";
+import type { Decision, Owed, PlaceId, Rx } from "./pharmacy-data";
+import type { Health } from "@/components/tether-kit";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import {
   ArrowLeftIcon,
-  BuildingIcon,
-  ClockIcon,
-  FileTextIcon,
-  FlagIcon,
-  HashIcon,
-  ListOrderedIcon,
-  PackageIcon,
-  ShieldAlertIcon,
-  UserIcon,
-  WalletIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  PrinterIcon,
+  SearchIcon,
 } from "lucide-react";
 
 import {
@@ -27,56 +25,28 @@ import {
   Checkbox,
   Code,
   cx,
-  DataTable,
   EmptyState,
   FOCUS,
   ICON,
   Label,
   NUM,
-  Props,
+  Chip as Pick,
   RadioGroup,
   Segments,
-  StatusTag,
   Tag,
 } from "@/components/tether-kit";
-import {
-  Chip,
-  Details,
-  FormDialog,
-  Inset,
-  Line,
-  Lines,
-  Panel,
-  Quiet,
-  Sub,
-  TextField,
-  Views,
-} from "./desk-frame";
-import { med, medName, NOW, PTS, STAGE_WORD } from "./pharmacy-data";
+import { FormDialog, Inset, Panel, Quiet, Sub, TextField, Views } from "./desk-frame";
+import { med, medName, NOW, PTS, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
-import { MedName, Patient, ptLine, WitnessStep } from "./pharmacy-parts";
+import { Flag } from "./pharmacy-flags";
+import { FLAG_WORD, INFO } from "./pharmacy-med-info";
+import { MedName, ptLine, WitnessStep } from "./pharmacy-parts";
+import { have, live } from "./pharmacy-store-logic";
 
 type View = "waiting" | "ready" | "owed" | "done";
 type Lane = "first" | "standard" | "all";
-type Ask =
-  | { kind: "rx"; id: string }
-  | { kind: "hand"; id: string }
-  | { kind: "close"; id: string }
-  | { kind: "bought"; id: string }
-  | null;
+const HERE: PlaceId = "disp";
 
-const CHECK_REASONS = [
-  "Dose checked against the reference",
-  "Benefit outweighs the risk",
-  "Counselled the patient",
-  "Already discussed on the ward round",
-];
-const CLOSE_REASONS = [
-  "Not collected",
-  "The patient declined",
-  "Filled elsewhere",
-  "Other (with text)",
-];
 const STAGE_TAG = {
   to_review: "todo",
   queried: "doing",
@@ -85,360 +55,1367 @@ const STAGE_TAG = {
   done: "done",
 } as const;
 
-const shelfWords = (rx: Rx) => {
-  const out = rx.lines.filter((l) => l.shelf === "out").length;
-  return out ? `${out} not on the shelf` : "all on the shelf";
+/* ─── Sample record facts and quantities (invented, like every name and batch in this preview) ─────────── */
+
+interface Facts {
+  dob: string;
+  phone: string;
+  allergy?: string;
+  pregnant?: boolean;
+  taking?: string[];
+  takingNote?: string;
+}
+const RECORD: Record<string, Facts> = {
+  p1: { dob: "14/03/1986", phone: "0772 104410", allergy: "Penicillin (rash, 2023)" },
+  p2: {
+    dob: "02/11/1958",
+    phone: "0701 553120",
+    taking: ["b"],
+    takingNote: "Omeprazole from the medical clinic",
+  },
+  p3: { dob: "21/06/2019", phone: "0752 880914" },
+  p4: { dob: "09/09/1977", phone: "0782 310077" },
+  p5: { dob: "30/01/1994", phone: "0703 667205", pregnant: true },
+  p6: { dob: "12/12/2020", phone: "0774 120556" },
+  p7: { dob: "05/05/1969", phone: "0772 905318" },
+  p8: { dob: "18/08/1981", phone: "0756 441902" },
+};
+/** Units prescribed on each line, by medicine. A count to pick, not a dose. */
+const ASKED: Record<string, number> = { a: 12, b: 28, c: 1, d: 10, e: 30, f: 2, x: 2, y: 1, g: 1 };
+const asked = (m: string) => ASKED[m] ?? 1;
+const unitOf = (m: string) => INFO[m]?.unit ?? "unit";
+const units = (n: number, m: string) =>
+  `${n.toLocaleString("en-GB")} ${unitOf(m)}${n === 1 ? "" : "s"}`;
+const digits = (v: string) => v.replace(/\D/g, "");
+
+const HOLD_WHY = ["Query the prescriber", "Patient will come back", "Talk to the in-charge"];
+const LESS_WHY = ["Partial: owe the rest", "Pack size", "Prescriber agreed"];
+const MORE_WHY = ["Pack size", "Prescriber agreed"];
+const COUNSEL = [
+  "How to take it",
+  "Side effects to watch for",
+  "If a dose is missed",
+  "How to store it",
+];
+const LANGS = ["English", "Luganda", "Runyankole", "Swahili", "Other"];
+const ASKS = [
+  "Change to an alternative",
+  "Confirm it should be given",
+  "Confirm the quantity",
+  "Stop it",
+];
+
+/* ─── Checks: words from the record, never a rule's number ─────────────────────────────────────────────── */
+
+type Level = "stop" | "check" | "second" | "info";
+interface Check {
+  id: string;
+  /** The line it is about; none for one about the whole prescription. */
+  line?: string;
+  level: Level;
+  title: string;
+  body: string;
+}
+const LEVEL_WORD: Record<Level, string> = {
+  stop: "Stop",
+  check: "Check",
+  second: "Second check",
+  info: "Note",
+};
+const LEVEL_TONE: Record<Level, Health | null> = {
+  stop: "critical",
+  check: "caution",
+  second: "caution",
+  info: null,
+};
+const OK_WHY: Record<Exclude<Level, "second" | "info">, string[]> = {
+  stop: ["Confirmed by phone", "Confirmed in person", "Confirmed in writing"],
+  check: [
+    "Prescriber aware and confirmed",
+    "Benefit outweighs the risk, documented",
+    "Counselled the patient",
+  ],
 };
 
-const VIEW_WORD: Record<View, string> = {
-  waiting: "Waiting",
-  ready: "Ready to collect",
-  owed: "Owed",
-  done: "Handed over",
-};
+function checksOf(rx: Rx): Check[] {
+  const f = RECORD[rx.pt];
+  const out: Check[] = [];
+  if (f?.allergy)
+    out.push({
+      id: `${rx.id}:allergy`,
+      level: "check",
+      title: `Allergy on record: ${f.allergy}`,
+      body: "Confirm none of the lines you give is affected. This preview has no signed allergy groups.",
+    });
+  for (const l of rx.lines) {
+    const flags = INFO[l.med]?.flags ?? [];
+    if (l.check)
+      out.push({
+        id: `${rx.id}:${l.id}:rx`,
+        line: l.id,
+        level: l.check.level,
+        title: l.check.title,
+        body: `The prescriber saw it and answered: ${l.check.prescriber}.`,
+      });
+    if (f?.taking?.includes(l.med))
+      out.push({
+        id: `${rx.id}:${l.id}:dup`,
+        line: l.id,
+        level: "check",
+        title: "Already taking it",
+        body: `${f.takingNote ?? medName(l.med)}. Make sure the patient does not take both.`,
+      });
+    if (flags.includes("high"))
+      out.push({
+        id: `${rx.id}:${l.id}:high`,
+        line: l.id,
+        level: "second",
+        title: "High-risk medicine",
+        body: "A second pharmacist checks the pick before it is handed over.",
+      });
+    if (med(l.med).controlled)
+      out.push({
+        id: `${rx.id}:${l.id}:cd`,
+        line: l.id,
+        level: "info",
+        title: "Controlled medicine",
+        body: "A witness signs the hand-over, and it goes in the register.",
+      });
+  }
+  return out;
+}
+
+/* ─── What is picked on each line; kept while the patient steps away ─────────────────────────────────── */
+
+interface LinePick {
+  decision?: Decision;
+  batch?: string;
+  qty: string;
+  why?: string;
+  hold?: string;
+  others?: boolean;
+}
+interface Answer {
+  why: string;
+  who?: string;
+}
+const drafts = new Map<string, { picks: Record<string, LinePick>; ack: Record<string, Answer> }>();
+const keepDraft = (id: string, picks: Record<string, LinePick>, ack: Record<string, Answer>) =>
+  drafts.set(id, { picks, ack });
 
 export const waitingRx = (rx: Rx[]) => rx.filter((r) => r.stage !== "ready" && r.stage !== "done");
 
+/* ─── The page ───────────────────────────────────────────────────────────────────────────────────────── */
+
 export function DispensePage() {
-  const { s, view, setView, say } = usePharm();
+  const { s, view, setView } = usePharm();
   const v = view("dispense", "waiting") as View;
   const [lane, setLane] = useState<Lane>("all");
-  const [ask, setAsk] = useState<Ask>(null);
-  const waiting = waitingRx(s.rx);
+  const [sel, setSel] = useState<string | null>(null);
+  const waiting = waitingRx(s.rx)
+    .filter((r) => lane === "all" || r.lane === lane)
+    .sort(
+      (a, b) =>
+        Number(b.stage === "to_review") - Number(a.stage === "to_review") ||
+        Number(b.lane === "first") - Number(a.lane === "first") ||
+        b.waited - a.waited,
+    );
+  const allWaiting = waitingRx(s.rx);
   const ready = s.rx.filter((r) => r.stage === "ready");
   const done = s.rx.filter((r) => r.stage === "done");
   const owed = s.owed.filter((o) => !o.closed);
-  const queue = waiting
-    .filter((r) => lane === "all" || r.lane === lane)
-    .sort((a, b) => Number(b.lane === "first") - Number(a.lane === "first") || b.waited - a.waited);
-  const close = () => setAsk(null);
-  const rxOf = (id: string) => s.rx.find((r) => r.id === id);
-  const openRx = (id: string) => {
-    setAsk({ kind: "rx", id });
-    window.scrollTo(0, 0);
+  const items = v === "ready" ? ready : waiting;
+  const shown = items.find((r) => r.id === sel) ?? null;
+  const first = items[0] ?? null;
+  const next = () => {
+    const n = waitingRx(s.rx).find((r) => r.stage === "to_review" && r.id !== sel);
+    setSel(n ? n.id : null);
   };
 
-  /* A prescription opens as its own record page, the list's place taken until you go back. */
-  if (ask?.kind === "rx" && rxOf(ask.id))
-    return (
-      <RxRecord
-        key={ask.id}
-        rx={rxOf(ask.id)!}
-        back={VIEW_WORD[v]}
-        onClose={close}
-        onHand={() => setAsk({ kind: "hand", id: ask.id })}
-      />
-    );
+  const queue = (
+    <Queue
+      rows={items}
+      current={(shown ?? first)?.id ?? null}
+      onOpen={(id) => {
+        setSel(id);
+        window.scrollTo(0, 0);
+      }}
+      lane={v === "waiting" ? lane : null}
+      onLane={setLane}
+      empty={
+        v === "ready"
+          ? "Nothing waits to be collected. If a patient steps away, their prescription waits here with what you picked."
+          : "Nobody is waiting. New prescriptions from the clinics and wards arrive here."
+      }
+    />
+  );
+  const work = (rx: Rx) => (
+    <RxWork
+      key={rx.id}
+      rx={rx}
+      back={v === "ready" ? "Ready to collect" : "Queue"}
+      onBack={() => setSel(null)}
+      onDone={next}
+    />
+  );
 
   return (
     <>
       <Views
         label="Dispense views"
         value={v}
-        onChange={(x) => setView("dispense", x)}
+        onChange={(x) => {
+          setView("dispense", x);
+          setSel(null);
+        }}
         tabs={[
-          { value: "waiting", label: "Waiting", count: waiting.length },
+          { value: "waiting", label: "Waiting", count: allWaiting.length },
           { value: "ready", label: "Ready to collect", count: ready.length },
           { value: "owed", label: "Owed", count: owed.length },
           { value: "done", label: "Handed over", count: done.length },
         ]}
         end={
-          <span className={`text-cap text-tk-ink-3 ${NUM}`}>
+          <span className={cx("text-cap text-tk-ink-3", NUM)}>
             As of {NOW.time} · Dispensary · Live
           </span>
         }
       />
 
-      {v === "waiting" ? (
+      {v === "waiting" || v === "ready" ? (
         <>
-          <Banner title="What MedSync checks here">
-            This demo has no signed interaction pairs and no signed dose references. No alert does
-            not mean no interaction: check each prescription yourself.
-          </Banner>
-          <Panel
-            title="Queue, oldest first"
-            count={queue.length}
-            actions={
-              <Segments
-                label="Review lane"
-                value={lane}
-                onChange={setLane}
-                options={[
-                  { value: "all", label: "All" },
-                  { value: "first", label: "Review first" },
-                  { value: "standard", label: "Standard" },
-                ]}
-              />
-            }
-          >
-            <DataTable
-              label="Prescriptions waiting"
-              rows={queue}
-              rowKey={(r) => r.id}
-              onRow={(r) => openRx(r.id)}
-              empty={
-                <EmptyState
-                  title="Nothing waits here"
-                  body="Every prescription in scope at Dispensary has an outcome."
-                />
-              }
-              columns={[
-                {
-                  key: "pt",
-                  head: "Patient",
-                  primary: true,
-                  cell: (r) => <Patient id={r.pt} more={r.from} />,
-                },
-                {
-                  key: "meds",
-                  head: "Medicines",
-                  cell: (r) => (
-                    <span className="flex flex-col">
-                      <span>
-                        {r.lines.length} {r.lines.length === 1 ? "line" : "lines"} ·{" "}
-                        <Code>{r.id}</Code>
-                      </span>
-                      <span className="text-cap text-tk-ink-3">{shelfWords(r)}</span>
-                    </span>
-                  ),
-                },
-                {
-                  key: "why",
-                  head: "Why a pharmacist first",
-                  cell: (r) =>
-                    r.why.length ? (
-                      <span className="flex flex-wrap gap-1">
-                        {r.why.map((w) => (
-                          <Label key={w}>{w}</Label>
-                        ))}
-                      </span>
-                    ) : (
-                      <span className="text-cap text-tk-ink-3">Standard lane</span>
-                    ),
-                },
-                {
-                  key: "stage",
-                  head: "Stage",
-                  cell: (r) => <Tag state={STAGE_TAG[r.stage]}>{STAGE_WORD[r.stage]}</Tag>,
-                },
-                {
-                  key: "wait",
-                  head: "Waiting",
-                  align: "right",
-                  sort: (a, b) => b.waited - a.waited,
-                  cell: (r) => `${r.waited} min`,
-                },
-                { key: "pay", head: "Payment", cell: (r) => r.payment },
-                {
-                  key: "act",
-                  head: "Action",
-                  cell: (r) => (
-                    <Button
-                      size="s"
-                      tone={r === queue[0] ? "primary" : "secondary"}
-                      aria-label={`Review ${r.id}, ${PTS[r.pt]!.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openRx(r.id);
-                      }}
-                    >
-                      {r.stage === "to_review" ? "Review" : "Open"}
-                    </Button>
-                  ),
-                },
-              ]}
-            />
-            <Quiet>
-              {queue.length} of {waiting.length} at Dispensary. Waiting starts when the prescription
-              was written. A prescription leaves the queue only with a recorded outcome for every
-              line.
-            </Quiet>
-          </Panel>
+          {/* Wide: the queue beside the prescription. Narrow: one or the other. */}
+          <div className="hidden items-start gap-4 @5xl:grid @5xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+            {queue}
+            {(shown ?? first) ? (
+              work((shown ?? first)!)
+            ) : (
+              <EmptyState title="Choose a prescription" body="It opens here, beside the queue." />
+            )}
+          </div>
+          <div className="flex flex-col gap-4 @5xl:hidden">{shown ? work(shown) : queue}</div>
         </>
       ) : null}
 
-      {v === "ready" ? (
-        <Panel
-          title="Ready to hand over"
-          count={ready.length}
-          aside="Every line has a decision. The patient collects at the window."
-        >
-          {ready.length ? (
-            <Lines label="Ready to hand over">
-              {ready.map((r) => (
-                <Line
-                  key={r.id}
-                  lead={<Avatar name={PTS[r.pt]!.name} size="s" />}
-                  title={<Patient id={r.pt} more={r.from} />}
-                  note={r.lines
-                    .filter((l) => l.decision === "give")
-                    .map((l) => medName(l.med))
-                    .join(" · ")}
-                  tags={
-                    r.lines.some((l) => med(l.med).controlled && l.decision === "give") ? (
-                      <Label>Controlled: needs a witness</Label>
-                    ) : undefined
-                  }
-                  meta={<Code>{r.id}</Code>}
-                  action={
-                    <>
-                      <Button size="s" tone="ghost" onClick={() => openRx(r.id)}>
-                        Open the prescription
-                      </Button>
-                      <Button
-                        size="s"
-                        tone={r === ready[0] ? "primary" : "secondary"}
-                        onClick={() => setAsk({ kind: "hand", id: r.id })}
-                      >
-                        Hand over
-                      </Button>
-                    </>
-                  }
-                />
-              ))}
-            </Lines>
-          ) : (
-            <div className="p-3">
-              <EmptyState
-                title="Nothing is ready to hand over"
-                body="A prescription shows here once every line has a decision."
-              />
-            </div>
-          )}
-        </Panel>
-      ) : null}
-
-      {v === "owed" ? (
-        <>
-          <p className="text-cap text-tk-ink-3 m-0 max-w-[75ch]">
-            A line stays open until the patient has the medicine or someone closes it with a reason.
-            Lines are grouped by what you can do now.
-          </p>
-          {(
-            [
-              [
-                "shelf",
-                "Back on the shelf: supply now",
-                "Owed lines whose medicine is on the shelf at this point now.",
-              ],
-              [
-                "patient",
-                "Waiting for the patient",
-                "The patient is buying these outside. Record what they bought, or close the line.",
-              ],
-              ["out", "Still out", "Owed lines with nothing on the shelf here yet."],
-            ] as const
-          ).map(([g, title, why]) => {
-            const rows = owed.filter((o) => o.group === g);
-            return (
-              <Panel key={g} title={title} count={rows.length} aside={why}>
-                {rows.length ? (
-                  <Lines label={title}>
-                    {rows.map((o) => (
-                      <OwedLine key={o.id} o={o} ask={setAsk} />
-                    ))}
-                  </Lines>
-                ) : (
-                  <Quiet>No open lines here.</Quiet>
-                )}
-              </Panel>
-            );
-          })}
-        </>
-      ) : null}
-
-      {v === "done" ? (
-        <Panel title="Handed over today" count={done.length}>
-          <DataTable
-            label="Handed over today"
-            rows={done}
-            rowKey={(r) => r.id}
-            empty={<EmptyState title="Nothing has been handed over today" />}
-            columns={[
-              { key: "at", head: "When", cell: (r) => r.doneAt ?? "Not recorded" },
-              { key: "pt", head: "Patient", primary: true, cell: (r) => <Patient id={r.pt} /> },
-              {
-                key: "lines",
-                head: "Lines given",
-                cell: (r) =>
-                  r.lines
-                    .filter((l) => l.decision === "give")
-                    .map((l) => medName(l.med))
-                    .join(" · ") || "None given",
-              },
-              { key: "by", head: "By", cell: (r) => r.by ?? "Not recorded" },
-              { key: "wit", head: "Witness", cell: (r) => r.witness ?? "Not needed" },
-              {
-                key: "act",
-                head: "Action",
-                cell: (r) => (
-                  <Button
-                    size="s"
-                    tone="ghost"
-                    onClick={() => say(`Labels for ${r.id}: nothing prints in this preview`)}
-                  >
-                    Print labels
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        </Panel>
-      ) : null}
-
-      {ask?.kind === "hand" && rxOf(ask.id) ? (
-        <HandOverDialog key={ask.id} rx={rxOf(ask.id)!} onClose={close} />
-      ) : null}
-      {ask?.kind === "close" || ask?.kind === "bought" ? (
-        <CloseLineDialog
-          key={ask.id}
-          o={s.owed.find((x) => x.id === ask.id)!}
-          bought={ask.kind === "bought"}
-          onClose={close}
-        />
-      ) : null}
+      {v === "owed" ? <OwedTable rows={owed} /> : null}
+      {v === "done" ? <DoneTable rows={done} /> : null}
     </>
   );
 }
 
-function OwedLine({ o, ask }: { o: Owed; ask: (a: Ask) => void }) {
-  const { mut, say, me } = usePharm();
+/* ─── The queue ──────────────────────────────────────────────────────────────────────────────────────── */
+
+function Queue({
+  rows,
+  current,
+  onOpen,
+  lane,
+  onLane,
+  empty,
+}: {
+  rows: Rx[];
+  current: string | null;
+  onOpen: (id: string) => void;
+  /** The lane filter, on the waiting queue only. */
+  lane: Lane | null;
+  onLane: (l: Lane) => void;
+  empty: string;
+}) {
   return (
-    <Line
-      title={<MedName id={o.med} />}
-      note={`${ptLine(o.pt)} · ${o.group === "patient" ? "buying outside" : "owed"} since ${o.since}`}
-      action={
-        <>
-          {o.group === "shelf" ? (
-            <Button
-              size="s"
-              tone="primary"
-              disabledReason={
-                med(o.med).controlled ? "Controlled: supply from the prescription" : undefined
-              }
-              onClick={() => {
-                mut((d) => {
-                  d.owed.find((x) => x.id === o.id)!.closed = `Supplied ${NOW.time} by ${me}`;
-                });
-                say(`${medName(o.med)} supplied to ${PTS[o.pt]!.name}`);
-              }}
-            >
-              Supply now
-            </Button>
-          ) : null}
-          {o.group === "patient" ? (
-            <Button size="s" onClick={() => ask({ kind: "bought", id: o.id })}>
-              Record what they bought
-            </Button>
-          ) : null}
-          <Button size="s" tone="ghost" onClick={() => ask({ kind: "close", id: o.id })}>
-            Close the line
-          </Button>
-        </>
-      }
-    />
+    <section aria-label="Prescriptions" className="flex min-w-0 flex-col gap-2">
+      {lane ? (
+        <Segments
+          label="Review lane"
+          value={lane}
+          onChange={onLane}
+          options={[
+            { value: "all", label: "All" },
+            { value: "first", label: "Review first" },
+            { value: "standard", label: "Standard" },
+          ]}
+        />
+      ) : null}
+      {rows.length ? (
+        <ul className="border-tk-line rounded-ctl divide-tk-line m-0 flex list-none flex-col divide-y border p-0">
+          {rows.map((r) => {
+            const p = PTS[r.pt]!;
+            const on = r.id === current;
+            return (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  aria-current={on ? "true" : undefined}
+                  onClick={() => onOpen(r.id)}
+                  className={cx(
+                    "ease-tk flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors duration-100 motion-reduce:transition-none",
+                    on ? "bg-tk-sunk" : "hover:bg-tk-hover",
+                    FOCUS,
+                  )}
+                >
+                  <Avatar name={p.name} size="s" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <b className="text-ui text-tk-ink truncate font-semibold">{p.name}</b>
+                      <span className={cx("text-cap text-tk-ink-3 shrink-0", NUM)}>
+                        {r.stage === "ready" ? "Ready" : `${r.waited} min`}
+                      </span>
+                    </span>
+                    <span className="text-cap text-tk-ink-2 truncate">
+                      {p.who} · {r.from} · {r.lines.length}{" "}
+                      {r.lines.length === 1 ? "medicine" : "medicines"}
+                    </span>
+                    {r.lane === "first" || r.stage !== "to_review" ? (
+                      <span className="mt-0.5 flex flex-wrap gap-1">
+                        {r.stage !== "to_review" && r.stage !== "ready" ? (
+                          <Tag state={STAGE_TAG[r.stage]}>{STAGE_WORD[r.stage]}</Tag>
+                        ) : null}
+                        {r.why.map((w) => (
+                          <Label key={w}>{w}</Label>
+                        ))}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Quiet>{empty}</Quiet>
+      )}
+    </section>
   );
 }
+
+/* ─── One prescription ───────────────────────────────────────────────────────────────────────────────── */
+
+function RxWork({
+  rx,
+  back,
+  onBack,
+  onDone,
+}: {
+  rx: Rx;
+  back: string;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const { s, mut, say, me } = usePharm();
+  const p = PTS[rx.pt]!;
+  const facts = RECORD[rx.pt];
+  const kept = drafts.get(rx.id);
+  const [picks, setPicks] = useState<Record<string, LinePick>>(
+    () =>
+      kept?.picks ??
+      Object.fromEntries(
+        rx.lines.map((l) => [
+          l.id,
+          {
+            decision: l.decision,
+            batch: live(s, l.med, HERE).find((b) => b.units > 0)?.id,
+            qty: "",
+          },
+        ]),
+      ),
+  );
+  const [ack, setAck] = useState<Record<string, Answer>>(() => kept?.ack ?? {});
+  const [idMode, setIdMode] = useState<"dob" | "phone">("dob");
+  const [idVal, setIdVal] = useState("");
+  const [idOk, setIdOk] = useState<boolean | null>(null);
+  const [counsel, setCounsel] = useState<string[]>([]);
+  const [lang, setLang] = useState("English");
+  const [labels, setLabels] = useState(true);
+  const [witness, setWitness] = useState<string | null>(null);
+  const [query, setQuery] = useState<Check | null>(null);
+  const upd = (id: string, patch: Partial<LinePick>) =>
+    setPicks((x) => ({ ...x, [id]: { ...x[id]!, ...patch } }));
+
+  const editable = rx.stage === "to_review" || rx.stage === "ready";
+  const checks = checksOf(rx);
+  const giving = rx.lines.filter((l) => picks[l.id]?.decision === "give");
+  const anyGive = giving.length > 0;
+  const isOpen = (c: Check) =>
+    c.level !== "info" && !ack[c.id] && (c.line ? picks[c.line]?.decision === "give" : anyGive);
+  const open = checks.filter(isOpen).length;
+
+  const problem = (lineId: string, m: string): string | null => {
+    const k = picks[lineId]!;
+    if (!k.decision) return null;
+    if (k.decision === "hold") return k.hold ? null : "Say why it is held.";
+    if (k.decision === "owe") return null;
+    const b = s.batches.find((x) => x.id === k.batch);
+    const n = Number(digits(k.qty));
+    if (!b) return "Choose a batch.";
+    if (!n) return "Type or step the quantity you are giving.";
+    if (n > b.units)
+      return `Only ${units(b.units, m)} in batch ${b.batch}. Choose another batch or give less.`;
+    if (n !== asked(m) && !k.why)
+      return `Different from the ${units(asked(m), m)} prescribed: say why.`;
+    return null;
+  };
+  const decided = rx.lines.filter((l) => picks[l.id]?.decision && !problem(l.id, l.med));
+  const allDecided = decided.length === rx.lines.length;
+  const allHeld = rx.lines.every((l) => picks[l.id]?.decision === "hold");
+  const needId = rx.lines.some((l) => {
+    const d = picks[l.id]?.decision;
+    return d === "give" || d === "owe";
+  });
+  const controlled = giving.filter((l) => med(l.med).controlled);
+  const missing = !allDecided
+    ? `${rx.lines.length - decided.length} of ${rx.lines.length} lines still to decide`
+    : open
+      ? `${open} ${open === 1 ? "check" : "checks"} to answer before the hand-over`
+      : allHeld
+        ? null
+        : needId && idOk !== true
+          ? "Check the patient's identity to hand over"
+          : controlled.length && !witness
+            ? "A controlled medicine needs a witness"
+            : null;
+
+  const checkId = () => {
+    const want = digits(idMode === "dob" ? (facts?.dob ?? "") : (facts?.phone ?? ""));
+    const got = digits(idVal);
+    setIdOk(got.length >= 4 && (idMode === "dob" ? got === want : want.endsWith(got)));
+  };
+
+  const handOver = () => {
+    const given: { med: string; qty: number; batch: string }[] = [];
+    mut((d) => {
+      const r = d.rx.find((x) => x.id === rx.id)!;
+      const owe = (m: string, qty: number, held?: string) => {
+        d.seq += 1;
+        d.owed.push({
+          id: `o${d.seq}`,
+          pt: r.pt,
+          med: m,
+          group: have(d, m, HERE) > 0 ? "shelf" : "out",
+          since: "today",
+          qty,
+          held,
+        });
+      };
+      for (const l of r.lines) {
+        const k = picks[l.id]!;
+        l.decision = k.decision;
+        if (k.decision === "give") {
+          const n = Number(digits(k.qty));
+          const b = d.batches.find((x) => x.id === k.batch)!;
+          b.units -= n;
+          given.push({ med: l.med, qty: n, batch: b.batch });
+          if (k.why === LESS_WHY[0] && n < asked(l.med)) owe(l.med, asked(l.med) - n);
+        }
+        if (k.decision === "owe") owe(l.med, asked(l.med));
+        if (k.decision === "hold") owe(l.med, asked(l.med), k.hold);
+      }
+      r.stage = "done";
+      r.doneAt = NOW.time;
+      r.by = me;
+      r.witness = witness ?? undefined;
+      r.given = given;
+      d.seq += 1;
+      d.audit.unshift({
+        id: `a${d.seq}`,
+        at: NOW.time,
+        today: true,
+        who: me,
+        cat: controlled.length ? "Controlled drug" : "Stock movement",
+        action: "Handed over",
+        details: [
+          rx.id,
+          given.map((g) => `${units(g.qty, g.med)} ${medName(g.med)}`).join(", ") ||
+            "Nothing given",
+          p.name,
+          counsel.length
+            ? `counselled: ${counsel.join(", ")} (${lang})`
+            : `no counselling recorded`,
+        ].join(" · "),
+        witness,
+        tags: witness?.endsWith("(paper)") ? ["paper witness"] : [],
+        correctable: true,
+      });
+    });
+    drafts.delete(rx.id);
+    say(
+      `Handed over to ${p.name}${labels && anyGive ? " · labels sent to the Dispensary label printer" : ""}`,
+    );
+    onDone();
+  };
+  const putOnHold = () => {
+    keepDraft(rx.id, picks, ack);
+    mut((d) => {
+      const r = d.rx.find((x) => x.id === rx.id)!;
+      r.stage = "queried";
+      for (const l of r.lines) l.decision = "hold";
+    });
+    say(`${p.name} is on hold: ${picks[rx.lines[0]!.id]?.hold ?? "held"}`);
+    onDone();
+  };
+  const stepAway = () => {
+    keepDraft(rx.id, picks, ack);
+    mut((d) => {
+      d.rx.find((x) => x.id === rx.id)!.stage = "ready";
+    });
+    say(`${p.name} moved to Ready to collect, with what you picked`);
+    onDone();
+  };
+  const advance = (words: string) => {
+    mut((d) => {
+      const r = d.rx.find((x) => x.id === rx.id)!;
+      r.stage = "to_review";
+      for (const l of r.lines) if (l.decision === "hold") l.decision = undefined;
+    });
+    drafts.delete(rx.id);
+    say(words);
+  };
+  const sendQuery = (c: Check, ask: string) => {
+    const lines = c.line ? [c.line] : rx.lines.map((l) => l.id);
+    setPicks((x) => {
+      const n = { ...x };
+      for (const id of lines) n[id] = { ...n[id]!, decision: "hold", hold: HOLD_WHY[0] };
+      return n;
+    });
+    mut((d) => {
+      d.seq += 1;
+      d.audit.unshift({
+        id: `a${d.seq}`,
+        at: NOW.time,
+        today: true,
+        who: me,
+        cat: "Prescription check",
+        action: "Query sent to the prescriber",
+        details: `${rx.id} · ${c.title} · ${ask}`,
+        witness: null,
+        tags: [],
+      });
+    });
+    say(`Sent to the prescriber at ${rx.from}. The ${c.line ? "line is" : "lines are"} held.`);
+    setQuery(null);
+  };
+
+  return (
+    <article aria-label={`Prescription ${rx.id}`} className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2 @5xl:hidden">
+        <Button
+          size="s"
+          tone="ghost"
+          icon={<ArrowLeftIcon {...ICON} className="size-3.5" />}
+          onClick={onBack}
+        >
+          {back}
+        </Button>
+      </div>
+
+      <header className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b pb-3">
+        <Avatar name={p.name} size="l" />
+        <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+          <h2 className="text-head text-tk-ink m-0">{p.name}</h2>
+          <span className="text-cap text-tk-ink-2">
+            {p.who} · <Code>{p.no}</Code> · {rx.from} · <Code>{rx.id}</Code> · waiting {rx.waited}{" "}
+            min · {rx.payment}
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Tag state={STAGE_TAG[rx.stage]}>{STAGE_WORD[rx.stage]}</Tag>
+          {rx.lane === "first" ? <Label>Review first</Label> : null}
+        </span>
+      </header>
+
+      {rx.stage === "queried" ? (
+        <Banner
+          title="Queried: held for the prescriber"
+          action={
+            <Button
+              size="s"
+              onClick={() => advance(`${rx.id}: the prescriber answered; back in the queue`)}
+            >
+              Demo: the prescriber answers
+            </Button>
+          }
+        >
+          The lines open again when the prescriber answers.
+        </Banner>
+      ) : rx.stage === "awaiting_cosign" ? (
+        <Banner
+          title="Awaiting co-sign"
+          action={
+            <Button size="s" onClick={() => advance(`${rx.id}: co-signed; back in the queue`)}>
+              Demo: the senior co-signs
+            </Button>
+          }
+        >
+          The prescriber overrode a stop, so a senior co-signs before this can be supplied.
+        </Banner>
+      ) : null}
+
+      {/* Record facts, then each check with its answer. */}
+      <section aria-label="Checks" className="flex flex-col gap-2">
+        <div className="text-cap flex flex-wrap gap-x-4 gap-y-1">
+          <span className={facts?.allergy ? "text-tk-ink" : "text-tk-ink-2"}>
+            <b className="font-semibold">{facts?.allergy ? "Allergy" : "No allergy"}</b>{" "}
+            {facts?.allergy ?? "recorded"}
+          </span>
+          {facts?.pregnant ? (
+            <span className="text-tk-ink">
+              <b className="font-semibold">Pregnant</b> recorded at the clinic
+            </span>
+          ) : null}
+          <span className="text-tk-ink-2">
+            <b className="text-tk-ink font-semibold">Already taking</b>{" "}
+            {facts?.taking?.length ? facts.taking.map(medName).join(", ") : "nothing recorded"}
+          </span>
+        </div>
+        {checks.length ? (
+          <ul className="border-tk-line rounded-ctl divide-tk-line m-0 flex list-none flex-col divide-y border p-0">
+            {checks.map((c) => (
+              <CheckRow
+                key={c.id}
+                c={c}
+                rx={rx}
+                answer={ack[c.id]}
+                lineDecision={c.line ? picks[c.line]?.decision : undefined}
+                editable={editable}
+                onAnswer={(a) => setAck((x) => ({ ...x, [c.id]: a }))}
+                onQuery={() => setQuery(c)}
+              />
+            ))}
+          </ul>
+        ) : null}
+        <p className="text-cap text-tk-ink-3 m-0">
+          This preview has no signed interaction pairs and no dose references. No flag does not mean
+          no problem: check each line yourself.
+        </p>
+      </section>
+
+      <Step n={1} title="Check and pick each medicine" done={allDecided}>
+        <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+          {rx.lines.map((l) => (
+            <LineWork
+              key={l.id}
+              med={l.med}
+              pick={picks[l.id]!}
+              problem={problem(l.id, l.med)}
+              editable={editable}
+              onChange={(patch) => upd(l.id, patch)}
+            />
+          ))}
+        </ul>
+      </Step>
+
+      {needId && editable ? (
+        <Step n={2} title="Hand over" done={idOk === true && (!controlled.length || !!witness)}>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <Segments
+                label="How to check identity"
+                value={idMode}
+                onChange={(m) => {
+                  setIdMode(m);
+                  setIdOk(null);
+                  setIdVal("");
+                }}
+                options={[
+                  { value: "dob", label: "Ask date of birth" },
+                  { value: "phone", label: "Ask phone number" },
+                ]}
+              />
+              <input
+                className={cx(
+                  "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-44 border px-2",
+                  FOCUS,
+                )}
+                inputMode="numeric"
+                aria-label={
+                  idMode === "dob"
+                    ? "Patient's date of birth"
+                    : "Last digits of the patient's phone"
+                }
+                placeholder={idMode === "dob" ? "DD/MM/YYYY" : "Last 4 digits"}
+                value={idVal}
+                onChange={(e) => {
+                  setIdVal(e.target.value);
+                  setIdOk(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") checkId();
+                }}
+              />
+              <Button
+                size="s"
+                disabledReason={digits(idVal).length < 4 ? "Type at least 4 digits" : undefined}
+                onClick={checkId}
+              >
+                Check
+              </Button>
+              {idOk === true ? (
+                <span className="text-cap text-tk-ink inline-flex items-center gap-1">
+                  <CircleCheckIcon {...ICON} className="size-3.5" /> Matches the record
+                </span>
+              ) : idOk === false ? (
+                <span className="text-cap text-tk-ink inline-flex items-center gap-1">
+                  <CircleAlertIcon {...ICON} className="size-3.5" /> Does not match. Check the name
+                  and ask again.
+                </span>
+              ) : null}
+            </div>
+            <span className="text-cap text-tk-ink-3">
+              Demo hint: the sample record says{" "}
+              {idMode === "dob" ? facts?.dob : `…${digits(facts?.phone ?? "").slice(-4)}`}. It stays
+              typed, so nobody picks it from a list.
+            </span>
+            <div className="grid gap-3 @3xl:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Sub>Counselling given</Sub>
+                <div role="group" aria-label="Counselling given" className="flex flex-wrap gap-1">
+                  {COUNSEL.map((c) => (
+                    <Pick
+                      key={c}
+                      selected={counsel.includes(c)}
+                      onClick={() =>
+                        setCounsel((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))
+                      }
+                    >
+                      {c}
+                    </Pick>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Sub>Language</Sub>
+                <div role="group" aria-label="Language" className="flex flex-wrap gap-1">
+                  {LANGS.map((c) => (
+                    <Pick key={c} selected={lang === c} onClick={() => setLang(c)}>
+                      {c}
+                    </Pick>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Checkbox
+              label="Print labels on the Dispensary label printer"
+              checked={labels}
+              onChange={(e) => setLabels(e.target.checked)}
+            />
+            {controlled.length ? (
+              <WitnessStep
+                what={`${controlled.map((l) => medName(l.med)).join(", ")} · ${p.name}`}
+                value={witness}
+                onChange={setWitness}
+              />
+            ) : null}
+          </div>
+        </Step>
+      ) : null}
+
+      {editable ? (
+        <div className="border-tk-line bg-tk-surface sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t py-3">
+          <span className="text-cap text-tk-ink-2 mr-auto min-w-0 flex-1 basis-56">
+            {missing ?? (allHeld ? "Every line is held." : "Ready to hand over.")}
+          </span>
+          {rx.stage === "to_review" ? (
+            <Button tone="ghost" onClick={stepAway}>
+              Patient stepped away
+            </Button>
+          ) : null}
+          {allHeld && allDecided ? (
+            <Button tone="primary" onClick={putOnHold}>
+              Put on hold
+            </Button>
+          ) : (
+            <Button
+              tone="primary"
+              icon={<CircleCheckIcon {...ICON} className="size-3.5" />}
+              disabledReason={missing ?? undefined}
+              onClick={handOver}
+            >
+              Hand over
+            </Button>
+          )}
+        </div>
+      ) : null}
+
+      {query ? (
+        <QueryDialog
+          rx={rx}
+          c={query}
+          onClose={() => setQuery(null)}
+          onSend={(a) => sendQuery(query, a)}
+        />
+      ) : null}
+    </article>
+  );
+}
+
+function Step({
+  n,
+  title,
+  done,
+  children,
+}: {
+  n: number;
+  title: string;
+  done: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className="border-tk-line flex gap-3 border-t pt-3">
+      <span
+        aria-hidden
+        className={cx(
+          "text-cap flex size-6 shrink-0 items-center justify-center rounded-full border font-semibold",
+          done ? "bg-tk-ink text-tk-surface border-tk-ink" : "border-tk-line-strong text-tk-ink-2",
+        )}
+      >
+        {done ? <CircleCheckIcon {...ICON} className="size-3.5" /> : n}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <h3 className="text-ui text-tk-ink m-0 font-semibold">
+          {title}
+          {done ? <span className="sr-only"> (done)</span> : null}
+        </h3>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function CheckRow({
+  c,
+  rx,
+  answer,
+  lineDecision,
+  editable,
+  onAnswer,
+  onQuery,
+}: {
+  c: Check;
+  rx: Rx;
+  answer?: Answer;
+  lineDecision?: Decision;
+  editable: boolean;
+  onAnswer: (a: Answer) => void;
+  onQuery: () => void;
+}) {
+  const { me } = usePharm();
+  const [open, setOpen] = useState(false);
+  const line = c.line ? rx.lines.find((l) => l.id === c.line) : undefined;
+  const notGiven = lineDecision === "owe" || lineDecision === "hold";
+  const others = STAFF.filter((x) => x.role === "Pharmacist" && x.name !== me);
+  return (
+    <li className="flex flex-col gap-2 px-3 py-2.5">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <span className="shrink-0 pt-0.5">
+          <Flag tone={answer || notGiven ? null : LEVEL_TONE[c.level]}>{LEVEL_WORD[c.level]}</Flag>
+        </span>
+        <span className="flex min-w-0 flex-1 basis-52 flex-col gap-0.5">
+          <b className="text-ui text-tk-ink font-semibold">
+            {line ? `${medName(line.med)}: ` : ""}
+            {c.title}
+          </b>
+          <span className="text-cap text-tk-ink-2">{c.body}</span>
+          {answer ? (
+            <span className="text-cap text-tk-ink inline-flex items-center gap-1">
+              <CircleCheckIcon {...ICON} className="size-3" /> {answer.why}
+              {answer.who ? ` · ${answer.who}` : ""} · {me}
+            </span>
+          ) : notGiven ? (
+            <span className="text-cap text-tk-ink-3">
+              Line {lineDecision === "hold" ? "held" : "owed"}: not given today.
+            </span>
+          ) : null}
+        </span>
+        {editable && !answer && !notGiven && c.level !== "info" ? (
+          <span className="flex shrink-0 flex-wrap gap-1.5">
+            {c.level !== "second" ? (
+              <Button size="s" onClick={onQuery}>
+                Talk to the prescriber
+              </Button>
+            ) : null}
+            <Button size="s" tone="ghost" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+              {c.level === "stop"
+                ? "Prescriber confirmed"
+                : c.level === "second"
+                  ? "Second check done"
+                  : "Checked, give it"}
+            </Button>
+          </span>
+        ) : null}
+      </div>
+      {open && !answer ? (
+        <div
+          role="group"
+          aria-label={`Answer: ${c.title}`}
+          className="flex flex-wrap gap-1 pl-0 @xl:pl-16"
+        >
+          {(c.level === "second"
+            ? others.map((o) => ({ why: "Second check done", who: o.name, label: o.name }))
+            : OK_WHY[c.level as "stop" | "check"].map((w) => ({ why: w, who: undefined, label: w }))
+          ).map((o) => (
+            <Pick
+              key={o.label}
+              selected={false}
+              onClick={() => {
+                onAnswer({ why: o.why, who: o.who });
+                setOpen(false);
+              }}
+            >
+              {o.label}
+            </Pick>
+          ))}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function LineWork({
+  med: m,
+  pick: k,
+  problem,
+  editable,
+  onChange,
+}: {
+  med: string;
+  pick: LinePick;
+  problem: string | null;
+  editable: boolean;
+  onChange: (patch: Partial<LinePick>) => void;
+}) {
+  const { s } = usePharm();
+  const here = have(s, m, HERE);
+  const store = have(s, m, "store");
+  const batches = live(s, m, HERE).filter((b) => b.units > 0);
+  const shownBatches = k.others ? batches : batches.filter((b) => b.id === k.batch);
+  const i = INFO[m];
+  const n = Number(digits(k.qty));
+  const decisionWord =
+    k.decision === "give"
+      ? "Give"
+      : k.decision === "owe"
+        ? "Owe"
+        : k.decision === "hold"
+          ? "Hold"
+          : "No decision yet";
+  return (
+    <li className="flex flex-col gap-2 py-3 first:pt-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <span className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <MedName id={m} />
+            <span className={cx("text-cap text-tk-ink-2", NUM)}>
+              · prescribed {units(asked(m), m)}
+            </span>
+          </span>
+          <span className="flex flex-wrap gap-1">
+            <Label>{i?.route ?? "Supply"}</Label>
+            {(i?.flags ?? [])
+              .filter((f) => f !== "sterile" && f !== "cd")
+              .map((f) => (
+                <Label key={f}>{FLAG_WORD[f]}</Label>
+              ))}
+          </span>
+          <span className={cx("text-cap text-tk-ink-3", NUM)}>
+            {here ? `${units(here, m)} at the Dispensary` : "None at the Dispensary"} ·{" "}
+            {store ? `${units(store, m)} in the main store` : "none in the main store"}
+          </span>
+        </span>
+        {editable ? (
+          <div
+            role="group"
+            aria-label={`Decision for ${medName(m)}`}
+            className="flex flex-wrap gap-1"
+          >
+            <Pick
+              selected={k.decision === "give"}
+              disabledReason={here ? undefined : "None at the Dispensary"}
+              onClick={() => onChange({ decision: "give" })}
+            >
+              Give
+            </Pick>
+            <Pick selected={k.decision === "owe"} onClick={() => onChange({ decision: "owe" })}>
+              {here ? "Owe it" : "Not in stock: owe it"}
+            </Pick>
+            <Pick selected={k.decision === "hold"} onClick={() => onChange({ decision: "hold" })}>
+              Hold
+            </Pick>
+          </div>
+        ) : (
+          <Tag state={k.decision === "give" ? "live" : k.decision ? "doing" : "todo"}>
+            {decisionWord}
+          </Tag>
+        )}
+      </div>
+
+      {editable && k.decision === "hold" ? (
+        <div role="group" aria-label="Why it is held" className="flex flex-wrap gap-1">
+          {HOLD_WHY.map((h) => (
+            <Pick key={h} selected={k.hold === h} onClick={() => onChange({ hold: h })}>
+              {h}
+            </Pick>
+          ))}
+        </div>
+      ) : null}
+
+      {editable && k.decision === "give" ? (
+        <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Sub>Batch</Sub>
+            <div
+              role="group"
+              aria-label={`Batch for ${medName(m)}`}
+              className="flex flex-wrap gap-1"
+            >
+              {shownBatches.map((b) => (
+                <Pick
+                  key={b.id}
+                  selected={b.id === k.batch}
+                  onClick={() => onChange({ batch: b.id, others: false })}
+                >
+                  <span className="font-mono">{b.batch}</span> · expires {b.expires} ·{" "}
+                  {units(b.units, m)}
+                </Pick>
+              ))}
+              {!k.others && batches.length > 1 ? (
+                <Button size="s" tone="ghost" onClick={() => onChange({ others: true })}>
+                  Other batch
+                </Button>
+              ) : null}
+            </div>
+            <span className="text-cap text-tk-ink-3">
+              Earliest expiry first. Scan the box to confirm it.
+            </span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Sub>Giving</Sub>
+            <span className="flex items-center gap-1">
+              <Button
+                size="s"
+                aria-label={`Less ${medName(m)}`}
+                onClick={() => onChange({ qty: String(Math.max(0, n - 1) || "") })}
+              >
+                −
+              </Button>
+              <input
+                className={cx(
+                  "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-16 border px-2 text-right",
+                  NUM,
+                  FOCUS,
+                )}
+                inputMode="numeric"
+                aria-label={`Quantity of ${medName(m)}, in ${unitOf(m)}s`}
+                value={k.qty}
+                onChange={(e) => onChange({ qty: digits(e.target.value) })}
+              />
+              <Button
+                size="s"
+                aria-label={`More ${medName(m)}`}
+                onClick={() => onChange({ qty: String(n + 1) })}
+              >
+                +
+              </Button>
+              <span className="text-cap text-tk-ink-2">{unitOf(m)}s</span>
+            </span>
+            <span className="text-cap text-tk-ink-3">
+              Typed or stepped, never filled in for you.
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {editable && k.decision === "give" && n && n !== asked(m) ? (
+        <div role="group" aria-label="Why the quantity differs" className="flex flex-wrap gap-1">
+          {(n < asked(m) ? LESS_WHY : MORE_WHY).map((w) => (
+            <Pick key={w} selected={k.why === w} onClick={() => onChange({ why: w })}>
+              {w}
+            </Pick>
+          ))}
+        </div>
+      ) : null}
+
+      {editable && problem ? (
+        <span className="text-cap text-tk-ink inline-flex items-center gap-1" role="status">
+          <CircleAlertIcon {...ICON} className="size-3.5 shrink-0" /> {problem}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+function QueryDialog({
+  rx,
+  c,
+  onSend,
+  onClose,
+}: {
+  rx: Rx;
+  c: Check;
+  onSend: (ask: string) => void;
+  onClose: () => void;
+}) {
+  const [ask, setAsk] = useState<string | null>(null);
+  const line = c.line ? rx.lines.find((l) => l.id === c.line) : undefined;
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      title={`Talk to the prescriber: ${PTS[rx.pt]!.name}`}
+      description={`${line ? `${medName(line.med)} · ` : ""}${c.title}`}
+      submit={`Send to ${rx.from}`}
+      missing={ask ? undefined : "Choose what you are asking"}
+      onSubmit={() => onSend(ask!)}
+    >
+      <Sub>What you are asking</Sub>
+      <RadioGroup
+        label="What you are asking"
+        value={ask}
+        onChange={setAsk}
+        options={ASKS.map((a) => ({ value: a, label: a }))}
+      />
+      <Quiet>
+        It goes to the prescriber&rsquo;s queue with the check attached. The{" "}
+        {line ? "line is" : "lines are"} held; the patient waits or comes back.
+      </Quiet>
+    </FormDialog>
+  );
+}
+
+/* ─── Owed ───────────────────────────────────────────────────────────────────────────────────────────── */
+
+type OwedFilter = "all" | "shelf" | "patient" | "out" | "held";
+
+function OwedTable({ rows }: { rows: Owed[] }) {
+  const { s, mut } = usePharm();
+  const [q, setQ] = useState("");
+  const [f, setF] = useState<OwedFilter>("all");
+  const [hand, setHand] = useState<Owed | null>(null);
+  const [close, setClose] = useState<{ o: Owed; bought: boolean } | null>(null);
+  const state = (o: Owed): Exclude<OwedFilter, "all"> =>
+    o.held
+      ? "held"
+      : o.group === "patient"
+        ? "patient"
+        : have(s, o.med, HERE) > 0
+          ? "shelf"
+          : "out";
+  const counts = (k: OwedFilter) =>
+    k === "all" ? rows.length : rows.filter((o) => state(o) === k).length;
+  const shown = rows.filter(
+    (o) =>
+      (f === "all" || state(o) === f) &&
+      `${PTS[o.pt]!.name} ${medName(o.med)}`.toLowerCase().includes(q.trim().toLowerCase()),
+  );
+  const WORD: Record<OwedFilter, string> = {
+    all: "All",
+    shelf: "On the shelf here",
+    patient: "Buying outside",
+    out: "Still out",
+    held: "Held",
+  };
+  return (
+    <Panel title="Owed and held" count={rows.length}>
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+        <label className="border-tk-line-strong rounded-ctl flex h-8 min-w-0 flex-1 basis-48 items-center gap-1.5 border px-2">
+          <SearchIcon {...ICON} className="text-tk-ink-3 size-3.5" />
+          <input
+            className="text-ui text-tk-ink min-w-0 flex-1 bg-transparent outline-none"
+            placeholder="Search patient or medicine"
+            aria-label="Search owed lines"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+        <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
+          {(["all", "shelf", "patient", "out", "held"] as const).map((k) => (
+            <Pick key={k} selected={f === k} onClick={() => setF(k)}>
+              {WORD[k]} <span className={NUM}>{counts(k)}</span>
+            </Pick>
+          ))}
+        </div>
+      </div>
+      {shown.length ? (
+        <div className="overflow-x-auto px-3 pt-2 pb-3">
+          <table className="w-full min-w-[46rem] border-collapse">
+            <caption className="sr-only">Owed and held lines</caption>
+            <thead>
+              <tr className="border-tk-line text-cap text-tk-ink-3 border-b text-left">
+                <th className="px-2 py-1.5 font-medium">Patient</th>
+                <th className="px-2 py-1.5 font-medium">Medicine</th>
+                <th className="px-2 py-1.5 text-right font-medium">Owed</th>
+                <th className="px-2 py-1.5 font-medium">Since</th>
+                <th className="px-2 py-1.5 font-medium">Stock now</th>
+                <th className="px-2 py-1.5 font-medium">Told</th>
+                <th className="px-2 py-1.5 text-right font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((o) => {
+                const st = state(o);
+                return (
+                  <tr key={o.id} className="border-tk-line text-ui border-b align-middle">
+                    <td className="text-tk-ink h-10 px-2 font-semibold">{PTS[o.pt]!.name}</td>
+                    <td className="px-2">
+                      <MedName id={o.med} />
+                    </td>
+                    <td className={cx("text-tk-ink-2 px-2 text-right", NUM)}>
+                      {o.qty ? units(o.qty, o.med) : "Not recorded"}
+                    </td>
+                    <td className="text-tk-ink-2 px-2">{o.since}</td>
+                    <td className="px-2">
+                      {st === "held" ? (
+                        <Flag tone="caution">{`Held: ${o.held}`}</Flag>
+                      ) : st === "shelf" ? (
+                        <Flag tone="ok">On the shelf here</Flag>
+                      ) : st === "patient" ? (
+                        <Flag tone={null}>Buying outside</Flag>
+                      ) : have(s, o.med, "store") ? (
+                        <Flag tone="caution">Main store only</Flag>
+                      ) : (
+                        <Flag tone="critical">Still out</Flag>
+                      )}
+                    </td>
+                    <td className="px-2">
+                      <span
+                        role="group"
+                        aria-label={`Told ${PTS[o.pt]!.name}`}
+                        className="flex gap-1"
+                      >
+                        {(["Phoned", "Not reachable"] as const).map((t) => (
+                          <Pick
+                            key={t}
+                            selected={o.told === t}
+                            onClick={() =>
+                              mut((d) => {
+                                const x = d.owed.find((y) => y.id === o.id)!;
+                                x.told = x.told === t ? undefined : t;
+                              })
+                            }
+                          >
+                            {t}
+                          </Pick>
+                        ))}
+                      </span>
+                    </td>
+                    <td className="px-2 text-right whitespace-nowrap">
+                      {st === "shelf" ? (
+                        <Button
+                          size="s"
+                          tone="primary"
+                          disabledReason={
+                            med(o.med).controlled
+                              ? "Controlled: supply from the prescription"
+                              : undefined
+                          }
+                          onClick={() => setHand(o)}
+                        >
+                          Hand over
+                        </Button>
+                      ) : null}
+                      {st === "patient" ? (
+                        <Button size="s" onClick={() => setClose({ o, bought: true })}>
+                          Record what they bought
+                        </Button>
+                      ) : null}{" "}
+                      <Button size="s" tone="ghost" onClick={() => setClose({ o, bought: false })}>
+                        Close the line
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="p-3">
+          <EmptyState
+            title={rows.length ? "Nothing matches" : "Nobody is owed medicine"}
+            body={
+              rows.length
+                ? "Try another search or filter."
+                : "When a medicine is out at the hand-over, choose Owe it and the patient appears here."
+            }
+          />
+        </div>
+      )}
+      {hand ? <OwedHandDialog o={hand} onClose={() => setHand(null)} /> : null}
+      {close ? (
+        <CloseLineDialog
+          key={close.o.id}
+          o={close.o}
+          bought={close.bought}
+          onClose={() => setClose(null)}
+        />
+      ) : null}
+    </Panel>
+  );
+}
+
+function OwedHandDialog({ o, onClose }: { o: Owed; onClose: () => void }) {
+  const { s, mut, say, me } = usePharm();
+  const batches = live(s, o.med, HERE).filter((b) => b.units > 0);
+  const [batch, setBatch] = useState(batches[0]?.id ?? null);
+  const [qty, setQty] = useState(o.qty ? String(o.qty) : "");
+  const [checked, setChecked] = useState(false);
+  const b = batches.find((x) => x.id === batch);
+  const n = Number(digits(qty));
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      title={`Hand over owed medicine: ${PTS[o.pt]!.name}`}
+      description={`${medName(o.med)} · owed ${o.qty ? units(o.qty, o.med) : ""} since ${o.since}`}
+      submit="Hand over"
+      missing={
+        !b
+          ? "Choose a batch"
+          : !n
+            ? "Type the quantity you are giving"
+            : n > b.units
+              ? `Only ${units(b.units, o.med)} in batch ${b.batch}`
+              : !checked
+                ? "Check the patient's identity first"
+                : undefined
+      }
+      onSubmit={() => {
+        mut((d) => {
+          d.batches.find((x) => x.id === batch)!.units -= n;
+          d.owed.find((x) => x.id === o.id)!.closed = `Supplied ${NOW.time} by ${me}`;
+        });
+        say(`Owed ${medName(o.med)} handed over to ${PTS[o.pt]!.name}`);
+        onClose();
+      }}
+    >
+      <Sub>Batch, earliest expiry first</Sub>
+      <div role="group" aria-label="Batch" className="flex flex-wrap gap-1">
+        {batches.map((x) => (
+          <Pick key={x.id} selected={x.id === batch} onClick={() => setBatch(x.id)}>
+            <span className="font-mono">{x.batch}</span> · expires {x.expires} ·{" "}
+            {units(x.units, o.med)}
+          </Pick>
+        ))}
+      </div>
+      <TextField
+        label={`Giving (${unitOf(o.med)}s)`}
+        value={qty}
+        onChange={(v) => setQty(digits(v))}
+      />
+      <Quiet>
+        The owed quantity was decided at the first visit. Change it only if the prescriber did.
+      </Quiet>
+      <Checkbox
+        label="Identity checked at the window"
+        checked={checked}
+        onChange={(e) => setChecked(e.target.checked)}
+      />
+    </FormDialog>
+  );
+}
+
+const CLOSE_REASONS = [
+  "Not collected",
+  "The patient declined",
+  "Filled elsewhere",
+  "Other (with text)",
+];
 
 function CloseLineDialog({
   o,
@@ -513,490 +1490,88 @@ function CloseLineDialog({
   );
 }
 
-/**
- * The prescription as a record page: who it is for and the lines to decide on the left, its details and what has
- * happened to it on the right. Give, owe or hold each line, and answer the checks on lines being given.
- */
-function RxRecord({
-  rx,
-  back,
-  onClose,
-  onHand,
-}: {
-  rx: Rx;
-  /** The view it was opened from, named on the way back. */
-  back: string;
-  onClose: () => void;
-  onHand: () => void;
-}) {
-  const { mut, say } = usePharm();
-  const p = PTS[rx.pt]!;
-  const [dec, setDec] = useState<Record<string, Decision | undefined>>(() =>
-    Object.fromEntries(rx.lines.map((l) => [l.id, l.decision])),
-  );
-  const [ans, setAns] = useState<Record<string, string | undefined>>(() =>
-    Object.fromEntries(rx.lines.map((l) => [l.id, l.check?.answer])),
-  );
-  const editable = rx.stage === "to_review";
-  const giving = rx.lines.filter((l) => dec[l.id] === "give");
-  const undecided = rx.lines.filter((l) => !dec[l.id]).length;
-  const outGiven = giving.find((l) => l.shelf === "out");
-  const open = giving.filter((l) => l.check && !ans[l.id]).length;
-  const checks = rx.lines.filter((l) => l.check);
-  const missing = undecided
-    ? `Give, owe or hold each line: ${undecided} still to decide`
-    : outGiven
-      ? `${medName(outGiven.med)} is not on the shelf here: owe it or hold it`
-      : open
-        ? `${open} ${open === 1 ? "check" : "checks"} on lines you are giving ${open === 1 ? "is" : "are"} not answered yet`
-        : undefined;
-  const save = () => {
-    const held = rx.lines.some(
-      (l) => dec[l.id] === "hold" || ans[l.id] === "Talk to the prescriber",
-    );
-    mut((d) => {
-      const r = d.rx.find((x) => x.id === rx.id)!;
-      for (const l of r.lines) {
-        l.decision = ans[l.id] === "Talk to the prescriber" ? "hold" : dec[l.id];
-        if (l.check) l.check.answer = ans[l.id];
-        if (l.decision === "owe") {
-          d.seq += 1;
-          d.owed.push({
-            id: `o${d.seq}`,
-            pt: r.pt,
-            med: l.med,
-            group: l.shelf === "out" ? "out" : "shelf",
-            since: "today",
-          });
-        }
-      }
-      r.stage = held ? "queried" : r.lines.some((l) => l.decision === "give") ? "ready" : "done";
-      if (r.stage === "done") {
-        r.doneAt = NOW.time;
-        r.by = "Nothing given: every line owed";
-      }
-    });
-    say(
-      held
-        ? `${rx.id} is held for the prescriber`
-        : giving.length
-          ? `${rx.id} is ready to hand over`
-          : `${rx.id}: every line is owed`,
-    );
-    onClose();
-  };
-  const advance = (words: string) => {
-    mut((d) => {
-      const r = d.rx.find((x) => x.id === rx.id)!;
-      r.stage = "to_review";
-      for (const l of r.lines) if (l.decision === "hold") l.decision = undefined;
-    });
-    say(words);
-    onClose();
-  };
+/* ─── Handed over ────────────────────────────────────────────────────────────────────────────────────── */
 
-  const I = (C: typeof ClockIcon) => <C {...ICON} className="size-3.5" />;
-  const none = (words: string) => ({ value: words, none: true });
-  const details: { icon: ReactNode; label: string; value: ReactNode; none?: boolean }[] = [
-    { icon: I(FileTextIcon), label: "Prescription", value: <Code>{rx.id}</Code> },
-    { icon: I(HashIcon), label: "Hospital no.", value: <Code>{p.no}</Code> },
-    { icon: I(UserIcon), label: "Patient", value: p.who },
-    { icon: I(BuildingIcon), label: "From", value: <Chip>{rx.from}</Chip> },
-    {
-      icon: I(ListOrderedIcon),
-      label: "Lane",
-      value: <Chip>{rx.lane === "first" ? "Review first" : "Standard"}</Chip>,
-    },
-    {
-      icon: I(FlagIcon),
-      label: "Why first",
-      ...(rx.why.length
-        ? { value: rx.why.map((w) => <Chip key={w}>{w}</Chip>) }
-        : none("No reason: standard lane")),
-    },
-    { icon: I(ClockIcon), label: "Waiting", value: `${rx.waited} min` },
-    { icon: I(WalletIcon), label: "Payment", value: rx.payment },
-    { icon: I(ShieldAlertIcon), label: "Allergies", ...none("Not recorded") },
-    { icon: I(PackageIcon), label: "Shelf", value: shelfWords(rx) },
-  ];
-  const activity: { at: string; what: string; who?: string }[] = [
-    {
-      at: rx.waited ? `${rx.waited} min ago` : "Just now",
-      what: `Written in ${rx.from}`,
-      who: "Prescriber",
-    },
-    ...(rx.stage === "queried"
-      ? [{ at: "Today", what: "Queried: held for the prescriber" }]
-      : rx.stage === "awaiting_cosign"
-        ? [{ at: "Today", what: "Waiting for a senior to co-sign" }]
-        : []),
-    ...(rx.stage === "ready"
-      ? [{ at: "Today", what: "Every line decided: ready to collect" }]
-      : []),
-    ...(rx.doneAt
-      ? [
-          {
-            at: rx.doneAt,
-            what: rx.witness ? `Handed over, witnessed by ${rx.witness}` : "Handed over",
-            who: rx.by,
-          },
-        ]
-      : []),
-  ];
-  const [tab, setTab] = useState<"lines" | "activity">("lines");
-  const submit = editable
-    ? "Save the decisions"
-    : rx.stage === "ready"
-      ? "Go to the hand-over"
-      : null;
-
+function DoneTable({ rows }: { rows: Rx[] }) {
+  const { say } = usePharm();
+  const [q, setQ] = useState("");
+  const shown = [...rows]
+    .sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? ""))
+    .filter((r) => PTS[r.pt]!.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const givenWords = (r: Rx) =>
+    r.given?.length
+      ? r.given.map((g) => `${units(g.qty, g.med)} ${medName(g.med)}`).join(" · ")
+      : r.lines
+          .filter((l) => l.decision === "give")
+          .map((l) => medName(l.med))
+          .join(" · ") || "None given";
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <div className="-mt-2 flex flex-wrap items-center gap-2">
-        <Button
-          size="s"
-          tone="ghost"
-          icon={<ArrowLeftIcon {...ICON} className="size-3.5" />}
-          onClick={onClose}
-        >
-          {back}
-        </Button>
-        <span className="text-cap text-tk-ink-3">/</span>
-        <span className="text-cap text-tk-ink-2">
-          <Code>{rx.id}</Code>
-        </span>
+    <Panel title="Handed over today" count={rows.length}>
+      <div className="flex px-3 pt-3">
+        <label className="border-tk-line-strong rounded-ctl flex h-8 min-w-0 flex-1 basis-48 items-center gap-1.5 border px-2 @3xl:max-w-80">
+          <SearchIcon {...ICON} className="text-tk-ink-3 size-3.5" />
+          <input
+            className="text-ui text-tk-ink min-w-0 flex-1 bg-transparent outline-none"
+            placeholder="Search patient"
+            aria-label="Search handed over"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
       </div>
-
-      <header className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-3 border-b pb-5">
-        <Avatar name={p.name} size="l" />
-        <span className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-          <h2 className="text-head text-tk-ink m-0 font-semibold">{p.name}</h2>
-          <span className="text-ui text-tk-ink-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>
-              Prescription <Code>{rx.id}</Code>
-            </span>
-            <span className="text-tk-ink-3">·</span>
-            <span>
-              {rx.lines.length} {rx.lines.length === 1 ? "line" : "lines"}
-            </span>
-            <span className="text-tk-ink-3">·</span>
-            <span>from {rx.from}</span>
-          </span>
-        </span>
-        <span className="flex flex-wrap items-center gap-2">
-          <Tag state={STAGE_TAG[rx.stage]}>{STAGE_WORD[rx.stage]}</Tag>
-          {rx.lane === "first" ? <Label>Review first</Label> : null}
-        </span>
-      </header>
-
-      {rx.stage === "queried" ? (
-        <Banner
-          title="Queried: held for the prescriber"
-          action={
-            <Button
-              size="s"
-              onClick={() => advance(`${rx.id}: the prescriber answered; back in To review`)}
-            >
-              Demo: the prescriber answers
-            </Button>
-          }
-        >
-          The query was sent from the line. The lines open again when the prescriber answers.
-        </Banner>
-      ) : rx.stage === "awaiting_cosign" ? (
-        <Banner
-          title="Awaiting co-sign"
-          action={
-            <Button size="s" onClick={() => advance(`${rx.id}: co-signed; back in To review`)}>
-              Demo: the senior co-signs
-            </Button>
-          }
-        >
-          The prescriber overrode a stop, so a senior co-signs before this can be supplied.
-        </Banner>
-      ) : null}
-
-      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-        <aside
-          aria-label="About this prescription"
-          className="border-tk-line flex min-w-0 flex-col gap-6 @5xl:border-r @5xl:pr-6"
-        >
-          <section className="flex flex-col gap-2">
-            <h3 className="text-ui text-tk-ink m-0 font-semibold">Record details</h3>
-            <Details label="Prescription details" items={details} />
-          </section>
-        </aside>
-        <div className="flex min-w-0 flex-col gap-5">
-          <div
-            role="group"
-            aria-label="Record views"
-            className="border-tk-line -mt-1 flex flex-wrap items-end gap-x-1 border-b"
-          >
-            {(
-              [
-                ["lines", "Lines and checks", rx.lines.length],
-                ["activity", "Activity", activity.length],
-              ] as const
-            ).map(([k, label, n]) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={tab === k}
-                onClick={() => setTab(k)}
-                className={cx(
-                  "text-ui ease-tk -mb-px inline-flex min-h-9 items-center gap-1.5 border-b-2 px-2 transition-colors duration-150 motion-reduce:transition-none",
-                  tab === k
-                    ? "border-tk-ink text-tk-ink font-medium"
-                    : "text-tk-ink-2 hover:text-tk-ink border-transparent",
-                  FOCUS,
-                )}
-              >
-                {label}
-                <span className={cx("text-cap text-tk-ink-3 px-1", NUM)}>{n}</span>
-              </button>
-            ))}
-          </div>
-          {tab === "lines" ? (
-            <>
-              <Panel
-                title="Lines"
-                count={rx.lines.length}
-                aside="Give, owe or hold each one. Directions and dose are not shown in this demo."
-              >
-                <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
-                  {rx.lines.map((l) => (
-                    <LineRow
-                      key={l.id}
-                      l={l}
-                      value={dec[l.id]}
-                      editable={editable}
-                      onChange={(v) => setDec((x) => ({ ...x, [l.id]: v }))}
-                    />
-                  ))}
-                </ul>
-              </Panel>
-
-              <Panel
-                title="Checks before hand-over"
-                count={checks.length}
-                aside="What the prescriber was warned about. Answer each one on a line you are giving."
-              >
-                {checks.length ? (
-                  <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
-                    {checks.map((l) => (
-                      <li key={l.id} className="flex flex-col gap-2 px-3 py-3">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <StatusTag tone="caution">
-                            {l.check!.level === "stop" ? "Stop" : "Check"}
-                          </StatusTag>
-                          <span className="text-ui text-tk-ink font-medium">{medName(l.med)}</span>
-                          <span className="text-cap text-tk-ink-2">{l.check!.title}</span>
-                        </span>
-                        <span className="text-cap text-tk-ink-3">
-                          Prescriber saw it and answered: {l.check!.prescriber}
-                        </span>
-                        {editable ? (
-                          <RadioGroup
-                            label={`Answer the check on ${medName(l.med)}`}
-                            value={ans[l.id] ?? null}
-                            onChange={(v) => setAns((x) => ({ ...x, [l.id]: v }))}
-                            options={[
-                              ...CHECK_REASONS.map((r) => ({
-                                value: `Checked: ${r}`,
-                                label: `Checked, give it: ${r}`,
-                                disabledReason:
-                                  l.check!.level === "stop"
-                                    ? "A stop is given only when the prescriber confirms."
-                                    : undefined,
-                              })),
-                              { value: "Prescriber confirmed", label: "Prescriber confirmed" },
-                              {
-                                value: "Talk to the prescriber",
-                                label: "Talk to the prescriber",
-                                note: "The line is held until they answer.",
-                              },
-                            ]}
-                          />
-                        ) : (
-                          <span className="text-ui text-tk-ink-2">
-                            {ans[l.id] ?? "Not answered yet"}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <Quiet>No checks were raised when this was prescribed.</Quiet>
-                )}
-              </Panel>
-            </>
-          ) : (
-            <section className="flex flex-col gap-2 px-1">
-              <h3 className="sr-only">Activity</h3>
-              <ol className="m-0 flex list-none flex-col p-0">
-                {activity.map((a, i) => (
-                  <li key={i} className="flex gap-3">
-                    <span className="flex flex-col items-center">
-                      <span className="bg-tk-ink-3 mt-1.5 size-1.5 shrink-0 rounded-full" />
-                      {i < activity.length - 1 ? (
-                        <span className="bg-tk-line my-1 w-px flex-1" />
-                      ) : null}
-                    </span>
-                    <span className="flex min-w-0 flex-col pb-3">
-                      <span className="text-ui text-tk-ink">{a.what}</span>
+      {shown.length ? (
+        <div className="overflow-x-auto px-3 pt-2 pb-3">
+          <table className="w-full min-w-[44rem] border-collapse">
+            <caption className="sr-only">Handed over today</caption>
+            <thead>
+              <tr className="border-tk-line text-cap text-tk-ink-3 border-b text-left">
+                <th className="px-2 py-1.5 font-medium">When</th>
+                <th className="px-2 py-1.5 font-medium">Patient</th>
+                <th className="px-2 py-1.5 font-medium">Given</th>
+                <th className="px-2 py-1.5 font-medium">By</th>
+                <th className="px-2 py-1.5 font-medium">Witness</th>
+                <th className="px-2 py-1.5 text-right font-medium">Labels</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.id} className="border-tk-line text-ui border-b align-middle">
+                  <td className={cx("text-tk-ink-2 h-10 px-2", NUM)}>
+                    {r.doneAt ?? "Not recorded"}
+                  </td>
+                  <td className="px-2">
+                    <span className="flex flex-col">
+                      <b className="text-tk-ink font-semibold">{PTS[r.pt]!.name}</b>
                       <span className="text-cap text-tk-ink-3">
-                        {a.who ? `${a.who} · ` : ""}
-                        {a.at}
+                        <Code>{r.id}</Code> · {r.from}
                       </span>
                     </span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-          {submit ? (
-            <div className="border-tk-line bg-tk-surface sticky bottom-0 z-10 -mx-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t px-3 py-3">
-              <span className="text-cap text-tk-ink-2 mr-auto min-w-0 basis-60">
-                {editable
-                  ? (missing ?? "Every line has an outcome. Saving sends it on.")
-                  : "Every line is decided. The patient collects at the window."}
-              </span>
-              <Button onClick={onClose}>Back to {back}</Button>
-              <Button
-                tone="primary"
-                disabledReason={editable ? missing : undefined}
-                onClick={editable ? save : onHand}
-              >
-                {submit}
-              </Button>
-            </div>
-          ) : null}
+                  </td>
+                  <td className={cx("text-tk-ink-2 px-2", NUM)}>{givenWords(r)}</td>
+                  <td className="text-tk-ink-2 px-2">{r.by ?? "Not recorded"}</td>
+                  <td className="text-tk-ink-2 px-2">{r.witness ?? "Not needed"}</td>
+                  <td className="px-2 text-right">
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      icon={<PrinterIcon {...ICON} className="size-3.5" />}
+                      onClick={() => say(`Labels for ${r.id}: nothing prints in this preview`)}
+                    >
+                      Reprint
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function LineRow({
-  l,
-  value,
-  editable,
-  onChange,
-}: {
-  l: RxLine;
-  value: Decision | undefined;
-  editable: boolean;
-  onChange: (v: Decision) => void;
-}) {
-  return (
-    <li className="hover:bg-tk-hover ease-tk flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 transition-colors duration-100 motion-reduce:transition-none">
-      <span className="flex min-w-0 flex-1 basis-48 flex-col">
-        <MedName id={l.med} />
-        <span className="text-cap text-tk-ink-3">
-          {l.shelf === "on" ? "On the shelf here" : "Not on the shelf here"}
-        </span>
-      </span>
-      {editable ? (
-        <Segments
-          label={`Decision for ${medName(l.med)}`}
-          value={value ?? ("" as Decision)}
-          onChange={onChange}
-          options={[
-            { value: "give", label: "Give" },
-            { value: "owe", label: "Owe" },
-            { value: "hold", label: "Hold" },
-          ]}
-        />
       ) : (
-        <Tag state={value === "give" ? "live" : value ? "doing" : "todo"}>
-          {value === "give"
-            ? "Give"
-            : value === "owe"
-              ? "Owed"
-              : value === "hold"
-                ? "Held"
-                : "No decision yet"}
-        </Tag>
+        <div className="p-3">
+          <EmptyState
+            title={rows.length ? "Nothing matches" : "Nothing has been handed over today"}
+          />
+        </div>
       )}
-    </li>
-  );
-}
-
-function HandOverDialog({ rx, onClose }: { rx: Rx; onClose: () => void }) {
-  const { mut, say, me } = usePharm();
-  const p = PTS[rx.pt]!;
-  const giving = rx.lines.filter((l) => l.decision === "give");
-  const controlled = giving.filter((l) => med(l.med).controlled);
-  const [checked, setChecked] = useState(false);
-  const [witness, setWitness] = useState<string | null>(null);
-  return (
-    <FormDialog
-      open
-      onClose={onClose}
-      title={`Hand over to ${p.name}?`}
-      description="The hand-over is recorded against your name. Stock comes off the shelf when you record it."
-      submit="Record the hand-over"
-      missing={
-        !checked
-          ? "Check the patient's identity first"
-          : controlled.length && !witness
-            ? "A controlled medicine needs a witness"
-            : undefined
-      }
-      onSubmit={() => {
-        mut((d) => {
-          const r = d.rx.find((x) => x.id === rx.id)!;
-          r.stage = "done";
-          r.doneAt = NOW.time;
-          r.by = me;
-          r.witness = witness ?? undefined;
-          d.seq += 1;
-          d.audit.unshift({
-            id: `a${d.seq}`,
-            at: NOW.time,
-            today: true,
-            who: me,
-            cat: controlled.length ? "Controlled drug" : "Stock movement",
-            action: "Handed over",
-            details: `${rx.id} · ${giving.map((l) => medName(l.med)).join(", ")} · ${p.name}`,
-            witness,
-            tags: witness?.endsWith("(paper)") ? ["paper witness"] : [],
-            correctable: true,
-          });
-        });
-        say(`Handed over to ${p.name} at ${NOW.time}`);
-        onClose();
-      }}
-    >
-      <Props
-        items={[
-          { label: "Patient", value: `${p.name} · ${p.who}` },
-          { label: "Hospital no.", value: <Code>{p.no}</Code> },
-          { label: "Prescription", value: <Code>{rx.id}</Code> },
-          {
-            label: "Giving",
-            value: (
-              <span className="flex flex-col gap-0.5">
-                {giving.map((l) => (
-                  <MedName key={l.id} id={l.med} />
-                ))}
-              </span>
-            ),
-          },
-        ]}
-      />
-      <Checkbox
-        label="Identity checked: the name and the hospital number match the person at the window"
-        checked={checked}
-        onChange={(e) => setChecked(e.target.checked)}
-      />
-      {controlled.length ? (
-        <WitnessStep
-          what={`${controlled.map((l) => medName(l.med)).join(", ")} · ${p.name}`}
-          value={witness}
-          onChange={setWitness}
-        />
-      ) : null}
-    </FormDialog>
+    </Panel>
   );
 }

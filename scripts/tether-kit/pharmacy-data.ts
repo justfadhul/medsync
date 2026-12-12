@@ -147,6 +147,8 @@ export interface Rx {
   doneAt?: string;
   by?: string;
   witness?: string;
+  /** What left the shelf at the hand-over, in units. */
+  given?: { med: string; qty: number; batch: string }[];
 }
 export interface Owed {
   id: string;
@@ -155,6 +157,12 @@ export interface Owed {
   group: "shelf" | "patient" | "out";
   since: string;
   closed?: string;
+  /** Units still owed, when recorded. */
+  qty?: number;
+  /** Why the line is held, when it is held rather than owed. */
+  held?: string;
+  /** Whether the patient was told it is back. */
+  told?: "Phoned" | "Not reachable";
 }
 
 /* ─── Patients ──────────────────────────────────────────────────────────────────────────────────────── */
