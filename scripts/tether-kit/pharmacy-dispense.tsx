@@ -27,6 +27,7 @@ import {
   NUM,
   Chip as Pick,
   RadioGroup,
+  RollNumber,
   SearchBox,
   Segments,
   Shake,
@@ -757,7 +758,7 @@ function RxWork({
         </Banner>
       ) : null}
 
-      <RxDocument rx={rx} />
+      <RxDocument rx={rx} work={{ picks, problem, editable, onChange: upd }} />
 
       {/* Each check, with its answer. */}
       <section aria-label="Checks" className="flex flex-col gap-2">
@@ -787,23 +788,8 @@ function RxWork({
         </p>
       </section>
 
-      <Step n={1} title="Check and pick each medicine" done={allDecided}>
-        <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
-          {rx.lines.map((l) => (
-            <LineWork
-              key={l.id}
-              med={l.med}
-              pick={picks[l.id]!}
-              problem={problem(l.id, l.med)}
-              editable={editable}
-              onChange={(patch) => upd(l.id, patch)}
-            />
-          ))}
-        </ul>
-      </Step>
-
       {needId && editable ? (
-        <Step n={2} title="Hand over" done={idOk === true && (!controlled.length || !!witness)}>
+        <Step n={1} title="Hand over" done={idOk === true && (!controlled.length || !!witness)}>
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end gap-2">
               <Segments
@@ -965,7 +951,14 @@ function DocField({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function RxDocument({ rx }: { rx: Rx }) {
+type Work = {
+  picks: Record<string, LinePick>;
+  problem: (lineId: string, m: string) => string | null;
+  editable: boolean;
+  onChange: (lineId: string, patch: Partial<LinePick>) => void;
+};
+
+function RxDocument({ rx, work }: { rx: Rx; work: Work }) {
   const p = PTS[rx.pt]!;
   const f = RECORD[rx.pt];
   const by = prescriberOf(rx);
@@ -995,6 +988,9 @@ function RxDocument({ rx }: { rx: Rx }) {
     { label: "Prescriber's signature", ok: !!by.reg },
   ];
   const missing = items.filter((x) => !x.ok).length;
+  const decidedN = rx.lines.filter(
+    (l) => work.picks[l.id]?.decision && !work.problem(l.id, l.med),
+  ).length;
   return (
     <section
       aria-label={`Prescription ${rx.id}`}
@@ -1064,59 +1060,42 @@ function RxDocument({ rx }: { rx: Rx }) {
         </div>
       </dl>
 
-      <div className="border-tk-line overflow-x-auto border-t px-4 py-3">
-        <table className="w-full min-w-[34rem] border-collapse">
-          <caption className="text-cap text-tk-ink-2 pb-1.5 text-left font-semibold">
-            Medicines
-          </caption>
-          <thead>
-            <tr className="border-tk-line text-cap text-tk-ink-3 border-b text-left">
-              <th className="py-1.5 pr-3 font-medium">#</th>
-              <th className="py-1.5 pr-3 font-medium">Generic name</th>
-              <th className="py-1.5 pr-3 font-medium">Form and route</th>
-              <th className="py-1.5 pr-3 font-medium">Directions</th>
-              <th className="py-1.5 text-right font-medium">Total quantity</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rx.lines.map((l, n) => {
-              const q = asked(l.med);
-              const m = med(l.med);
-              return (
-                <tr
-                  key={l.id}
-                  className="border-tk-line text-ui border-b align-top last:border-b-0"
-                >
-                  <td className={cx("text-tk-ink-3 py-2 pr-3", NUM)}>{n + 1}</td>
-                  <td className="py-2 pr-3">
-                    <span className="flex flex-col gap-0.5">
-                      <b className="text-tk-ink font-semibold">{medName(l.med)}</b>
-                      <span className="flex flex-wrap gap-1">
-                        <Label>{m.ven}</Label>
-                        {m.controlled ? <Label>Controlled</Label> : null}
-                        {(INFO[l.med]?.flags ?? []).includes("high") ? (
-                          <Label>High-risk</Label>
-                        ) : null}
-                      </span>
-                    </span>
-                  </td>
-                  <td className="text-tk-ink-2 py-2 pr-3">
-                    {m.form.charAt(0).toUpperCase() + m.form.slice(1)} ·{" "}
-                    {INFO[l.med]?.route ?? "Supply"}
-                  </td>
-                  <td className="text-cap text-tk-ink-3 py-2 pr-3">On the signed record</td>
-                  <td className={cx("text-tk-ink py-2 text-right whitespace-nowrap", NUM)}>
-                    {units(q, l.med)}
-                    {m.controlled ? (
-                      <span className="text-cap text-tk-ink-2 block">({words(q)})</span>
-                    ) : null}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <section aria-label="Medicines" className="border-tk-line border-t">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
+          <span className="text-cap text-tk-ink-2 font-semibold">Medicines</span>
+          {work.editable ? (
+            <span className={cx("text-cap text-tk-ink-3", NUM)}>
+              <RollNumber value={decidedN} /> of {rx.lines.length} decided
+            </span>
+          ) : null}
+          <span className="text-cap text-tk-ink-3 ml-auto">
+            Strength, dose, frequency and duration: on the signed record
+          </span>
+        </div>
+        <div
+          aria-hidden
+          className="text-cap text-tk-ink-3 border-tk-line hidden border-y px-4 py-1.5 @3xl:grid @3xl:grid-cols-[1.5rem_minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1.3fr)] @3xl:gap-x-4"
+        >
+          <span>#</span>
+          <span>Generic name</span>
+          <span>Form and route</span>
+          <span className="text-right">Total quantity</span>
+          <span>Supply</span>
+        </div>
+        <ol className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+          {rx.lines.map((l, n) => (
+            <MedLine
+              key={l.id}
+              n={n + 1}
+              med={l.med}
+              pick={work.picks[l.id]!}
+              problem={work.problem(l.id, l.med)}
+              editable={work.editable}
+              onChange={(patch) => work.onChange(l.id, patch)}
+            />
+          ))}
+        </ol>
+      </section>
 
       <footer className="border-tk-line flex flex-col gap-2 border-t px-4 py-3">
         <span className="text-cap text-tk-ink-2">
@@ -1278,13 +1257,17 @@ function CheckRow({
   );
 }
 
-function LineWork({
+/** One medicine on the prescription, worked where it is read: what was written, then give, owe or hold, and for a
+ * give the batch and the quantity, opened right under the line. */
+function MedLine({
+  n: no,
   med: m,
   pick: k,
   problem,
   editable,
   onChange,
 }: {
+  n: number;
   med: string;
   pick: LinePick;
   problem: string | null;
@@ -1297,7 +1280,10 @@ function LineWork({
   const batches = live(s, m, HERE).filter((b) => b.units > 0);
   const shownBatches = k.others ? batches : batches.filter((b) => b.id === k.batch);
   const i = INFO[m];
+  const mm = med(m);
+  const q = asked(m);
   const n = Number(digits(k.qty));
+  const done = !!k.decision && !problem;
   const decisionWord =
     k.decision === "give"
       ? "Give"
@@ -1306,18 +1292,24 @@ function LineWork({
         : k.decision === "hold"
           ? "Hold"
           : "No decision yet";
+  const open = editable && (k.decision === "give" || k.decision === "hold");
   return (
-    <li className="flex flex-col gap-2 py-3 first:pt-1">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <span className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-          <span className="flex flex-wrap items-center gap-1.5">
-            <MedName id={m} />
-            <span className={cx("text-cap text-tk-ink-2", NUM)}>
-              · prescribed {units(asked(m), m)}
+    <li className="flex flex-col gap-2.5 px-4 py-3">
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 @3xl:grid-cols-[1.5rem_minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1.3fr)] @3xl:gap-x-4">
+        <span className={cx("text-ui text-tk-ink-3 flex h-5 items-center", NUM)}>
+          {editable && done ? (
+            <span className="inline-flex" aria-label={`Line ${no}, decided`}>
+              <DrawCheck ring />
             </span>
-          </span>
+          ) : (
+            no
+          )}
+        </span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <b className="text-ui text-tk-ink font-semibold">{medName(m)}</b>
           <span className="flex flex-wrap gap-1">
-            <Label>{i?.route ?? "Supply"}</Label>
+            <Label>{mm.ven}</Label>
+            {mm.controlled ? <Label>Controlled</Label> : null}
             {(i?.flags ?? [])
               .filter((f) => f !== "sterile" && f !== "cd")
               .map((f) => (
@@ -1325,130 +1317,164 @@ function LineWork({
               ))}
           </span>
           <span className={cx("text-cap text-tk-ink-3", NUM)}>
-            {here ? `${units(here, m)} at the Dispensary` : "None at the Dispensary"} ·{" "}
-            {store ? `${units(store, m)} in the main store` : "none in the main store"}
+            {here ? `${units(here, m)} here` : "None here"} ·{" "}
+            {store ? `${units(store, m)} in the store` : "none in the store"}
           </span>
         </span>
-        {editable ? (
-          <div
-            role="group"
-            aria-label={`Decision for ${medName(m)}`}
-            className="flex flex-wrap gap-1"
-          >
-            <Pick
-              selected={k.decision === "give"}
-              disabledReason={here ? undefined : "None at the Dispensary"}
-              onClick={() => onChange({ decision: "give" })}
-            >
-              Give
-            </Pick>
-            <Pick selected={k.decision === "owe"} onClick={() => onChange({ decision: "owe" })}>
-              {here ? "Owe it" : "Not in stock: owe it"}
-            </Pick>
-            <Pick selected={k.decision === "hold"} onClick={() => onChange({ decision: "hold" })}>
-              Hold
-            </Pick>
-          </div>
-        ) : (
-          <Tag state={k.decision === "give" ? "live" : k.decision ? "doing" : "todo"}>
-            {decisionWord}
-          </Tag>
-        )}
-      </div>
-
-      {editable && k.decision === "hold" ? (
-        <div role="group" aria-label="Why it is held" className="flex flex-wrap gap-1">
-          {HOLD_WHY.map((h) => (
-            <Pick key={h} selected={k.hold === h} onClick={() => onChange({ hold: h })}>
-              {h}
-            </Pick>
-          ))}
-        </div>
-      ) : null}
-
-      {editable && k.decision === "give" ? (
-        <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Sub>Batch</Sub>
-            <div
+        <span className="text-ui text-tk-ink-2 col-start-2 @3xl:col-start-auto">
+          {mm.form.charAt(0).toUpperCase() + mm.form.slice(1)} · {i?.route ?? "Supply"}
+        </span>
+        <span
+          className={cx("text-ui text-tk-ink col-start-2 @3xl:col-start-auto @3xl:text-right", NUM)}
+        >
+          {units(q, m)}
+          {mm.controlled ? (
+            <span className="text-cap text-tk-ink-2 block">({words(q)})</span>
+          ) : null}
+        </span>
+        <span className="col-start-2 @3xl:col-start-auto">
+          {editable ? (
+            <span
               role="group"
-              aria-label={`Batch for ${medName(m)}`}
+              aria-label={`Decision for ${medName(m)}`}
               className="flex flex-wrap gap-1"
             >
-              {shownBatches.map((b) => (
-                <Pick
-                  key={b.id}
-                  selected={b.id === k.batch}
-                  onClick={() => onChange({ batch: b.id, others: false })}
-                >
-                  <span className="font-mono">{b.batch}</span> · expires {b.expires} ·{" "}
-                  {units(b.units, m)}
-                </Pick>
-              ))}
-              {!k.others && batches.length > 1 ? (
-                <Button size="s" tone="ghost" onClick={() => onChange({ others: true })}>
-                  Other batch
-                </Button>
+              <Pick
+                selected={k.decision === "give"}
+                disabledReason={here ? undefined : "None at the Dispensary"}
+                onClick={() => onChange({ decision: "give" })}
+              >
+                Give
+              </Pick>
+              <Pick selected={k.decision === "owe"} onClick={() => onChange({ decision: "owe" })}>
+                {here ? "Owe" : "Out: owe"}
+              </Pick>
+              <Pick selected={k.decision === "hold"} onClick={() => onChange({ decision: "hold" })}>
+                Hold
+              </Pick>
+            </span>
+          ) : (
+            <Tag state={k.decision === "give" ? "live" : k.decision ? "doing" : "todo"}>
+              {decisionWord}
+            </Tag>
+          )}
+        </span>
+      </div>
+
+      <div
+        inert={!open}
+        className={cx(
+          "ease-tk grid transition-[grid-template-rows,opacity] duration-250 motion-reduce:transition-none",
+          open ? "grid-rows-[1fr] opacity-100" : "-mt-2.5 grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {open ? (
+            <div className="bg-tk-sunk rounded-ctl flex flex-col gap-3 px-3 py-2.5 @3xl:ml-[2.25rem]">
+              {k.decision === "hold" ? (
+                <div className="flex flex-col gap-1.5">
+                  <Sub>Why it is held</Sub>
+                  <div role="group" aria-label="Why it is held" className="flex flex-wrap gap-1">
+                    {HOLD_WHY.map((h) => (
+                      <Pick key={h} selected={k.hold === h} onClick={() => onChange({ hold: h })}>
+                        {h}
+                      </Pick>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_auto]">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Sub>Batch, earliest expiry first</Sub>
+                    <div
+                      role="group"
+                      aria-label={`Batch for ${medName(m)}`}
+                      className="flex flex-wrap gap-1"
+                    >
+                      {shownBatches.map((b) => (
+                        <Pick
+                          key={b.id}
+                          selected={b.id === k.batch}
+                          onClick={() => onChange({ batch: b.id, others: false })}
+                        >
+                          <span className="font-mono">{b.batch}</span> · expires {b.expires} ·{" "}
+                          {units(b.units, m)}
+                        </Pick>
+                      ))}
+                      {!k.others && batches.length > 1 ? (
+                        <Button size="s" tone="ghost" onClick={() => onChange({ others: true })}>
+                          Other batch
+                        </Button>
+                      ) : null}
+                    </div>
+                    <span className="text-cap text-tk-ink-3">Scan the box to confirm it.</span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Sub>Giving</Sub>
+                    <span className="flex items-center gap-1">
+                      <Button
+                        size="s"
+                        aria-label={`Less ${medName(m)}`}
+                        onClick={() => onChange({ qty: String(Math.max(0, n - 1) || "") })}
+                      >
+                        −
+                      </Button>
+                      <Shake n={problem?.startsWith("Only") ? n : 0}>
+                        <input
+                          className={cx(
+                            "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-16 border px-2 text-right",
+                            NUM,
+                            FOCUS,
+                          )}
+                          inputMode="numeric"
+                          aria-label={`Quantity of ${medName(m)}, in ${unitOf(m)}s`}
+                          value={k.qty}
+                          onChange={(e) => onChange({ qty: digits(e.target.value) })}
+                        />
+                      </Shake>
+                      <Button
+                        size="s"
+                        aria-label={`More ${medName(m)}`}
+                        onClick={() => onChange({ qty: String(n + 1) })}
+                      >
+                        +
+                      </Button>
+                      <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                        {unitOf(m)}s of {q}
+                      </span>
+                    </span>
+                    <span className="text-cap text-tk-ink-3">
+                      Typed or stepped, never filled in.
+                    </span>
+                  </div>
+                </div>
+              )}
+              {k.decision === "give" && n && n !== q ? (
+                <div className="flex flex-col gap-1.5">
+                  <Sub>Why the quantity differs</Sub>
+                  <div
+                    role="group"
+                    aria-label="Why the quantity differs"
+                    className="flex flex-wrap gap-1"
+                  >
+                    {(n < q ? LESS_WHY : MORE_WHY).map((w) => (
+                      <Pick key={w} selected={k.why === w} onClick={() => onChange({ why: w })}>
+                        {w}
+                      </Pick>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {problem ? (
+                <span className="text-cap text-tk-ink inline-flex items-center gap-1" role="status">
+                  <CircleAlertIcon {...ICON} className="size-3.5 shrink-0" />{" "}
+                  <SwapText>{problem}</SwapText>
+                </span>
               ) : null}
             </div>
-            <span className="text-cap text-tk-ink-3">
-              Earliest expiry first. Scan the box to confirm it.
-            </span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Sub>Giving</Sub>
-            <span className="flex items-center gap-1">
-              <Button
-                size="s"
-                aria-label={`Less ${medName(m)}`}
-                onClick={() => onChange({ qty: String(Math.max(0, n - 1) || "") })}
-              >
-                −
-              </Button>
-              <Shake n={problem?.startsWith("Only") ? n : 0}>
-                <input
-                  className={cx(
-                    "border-tk-line-strong bg-tk-surface text-ui text-tk-ink rounded-ctl h-8 w-16 border px-2 text-right",
-                    NUM,
-                    FOCUS,
-                  )}
-                  inputMode="numeric"
-                  aria-label={`Quantity of ${medName(m)}, in ${unitOf(m)}s`}
-                  value={k.qty}
-                  onChange={(e) => onChange({ qty: digits(e.target.value) })}
-                />
-              </Shake>
-              <Button
-                size="s"
-                aria-label={`More ${medName(m)}`}
-                onClick={() => onChange({ qty: String(n + 1) })}
-              >
-                +
-              </Button>
-              <span className="text-cap text-tk-ink-2">{unitOf(m)}s</span>
-            </span>
-            <span className="text-cap text-tk-ink-3">
-              Typed or stepped, never filled in for you.
-            </span>
-          </div>
+          ) : null}
         </div>
-      ) : null}
-
-      {editable && k.decision === "give" && n && n !== asked(m) ? (
-        <div role="group" aria-label="Why the quantity differs" className="flex flex-wrap gap-1">
-          {(n < asked(m) ? LESS_WHY : MORE_WHY).map((w) => (
-            <Pick key={w} selected={k.why === w} onClick={() => onChange({ why: w })}>
-              {w}
-            </Pick>
-          ))}
-        </div>
-      ) : null}
-
-      {editable && problem ? (
-        <span className="text-cap text-tk-ink inline-flex items-center gap-1" role="status">
-          <CircleAlertIcon {...ICON} className="size-3.5 shrink-0" /> {problem}
-        </span>
-      ) : null}
+      </div>
     </li>
   );
 }
