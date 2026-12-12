@@ -63,7 +63,7 @@ import {
 import { med, medName, NOW, placeName } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { Flag, FLAG_TEXT } from "./pharmacy-flags";
-import { MedName, WitnessStep } from "./pharmacy-parts";
+import { Blurred, MedName, WitnessStep } from "./pharmacy-parts";
 import {
   GOING,
   NOT_WHY,
@@ -593,15 +593,7 @@ function HiddenDx({ dx, who }: { dx: string; who: string }) {
   };
   return (
     <span className="flex items-start justify-between gap-2">
-      {on ? (
-        <span key="dx" className="animate-tk-swap">
-          {dx}
-        </span>
-      ) : (
-        <span key="hid" className="text-tk-ink-3">
-          Hidden
-        </span>
-      )}
+      <Blurred text={dx} shown={on} />
       <button
         type="button"
         aria-pressed={on}

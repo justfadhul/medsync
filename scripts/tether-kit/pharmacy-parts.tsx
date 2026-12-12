@@ -17,6 +17,25 @@ export function useEarned(on: boolean) {
   return on && !fromStart;
 }
 
+/**
+ * Text kept out of sight until asked for, shown blurred so the reader sees something is there. The blur covers a
+ * stand-in of the same shape, never the words themselves, so the hidden text is not in the page to be read.
+ */
+export function Blurred({ text, shown }: { text: string; shown: boolean }) {
+  return shown ? (
+    <span key="on" className="animate-tk-swap motion-reduce:animate-none">
+      {text}
+    </span>
+  ) : (
+    <span key="off">
+      <span aria-hidden className="text-tk-ink-2 blur-[4px] select-none">
+        {text.replace(/[A-Za-z0-9]/g, "x")}
+      </span>
+      <span className="sr-only">Hidden</span>
+    </span>
+  );
+}
+
 /** A tick that draws itself only when the reader's own action just earned it; otherwise it stands drawn and still. */
 export function Tick({
   earned,

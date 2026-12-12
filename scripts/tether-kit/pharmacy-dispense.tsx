@@ -54,7 +54,7 @@ import { usePharm } from "./pharmacy-desk";
 import { Flag, FLAG_TEXT } from "./pharmacy-flags";
 import { LEAFLET, LEAFLET_MARK } from "./pharmacy-leaflet";
 import { FLAG_WORD, INFO } from "./pharmacy-med-info";
-import { MedName, Patient, ptLine, Tick, useEarned, WitnessStep } from "./pharmacy-parts";
+import { Blurred, MedName, Patient, ptLine, Tick, useEarned, WitnessStep } from "./pharmacy-parts";
 import { have, live } from "./pharmacy-store-logic";
 
 type View = "waiting" | "ready" | "owed" | "done";
@@ -1190,15 +1190,9 @@ function PeopleStrip({ rx }: { rx: Rx }) {
         <LockIcon {...ICON} className="text-tk-ink-3 size-3.5 shrink-0" />
         <span className="text-cap text-tk-ink-2 shrink-0 font-semibold">Diagnosis</span>
         <span className="flex min-w-0 flex-1 basis-48 items-center">
-          {dx ? (
-            <span className="text-ui text-tk-ink animate-tk-swap motion-reduce:animate-none">
-              {DIAGNOSIS[rx.pt] ?? "Not on the prescription"}
-            </span>
-          ) : (
-            <span className="text-cap text-tk-ink-3">
-              Hidden. Open it when it helps the check; looking is recorded.
-            </span>
-          )}
+          <span className="text-ui text-tk-ink">
+            <Blurred text={DIAGNOSIS[rx.pt] ?? "Not on the prescription"} shown={dx} />
+          </span>
         </span>
         <Button
           size="s"
