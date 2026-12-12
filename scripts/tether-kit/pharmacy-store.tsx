@@ -6,10 +6,10 @@
  * a colour alone. No strength, dose or storage limit is shown: room readings are recorded as in or out of range.
  */
 import type { Delivery, PlaceId, Requisition } from "./pharmacy-data";
-import type { CoverBand, MosState } from "./pharmacy-store-logic";
+import type { CoverBand, MosState, PlaceLine } from "./pharmacy-store-logic";
 import type { Hue } from "@/components/tether-kit";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import {
   Button,
@@ -78,9 +78,9 @@ const BANDS: CoverBand[] = ["none", "week", "month", "plenty"];
 const MOS_TAG: Record<MosState, ReactNode> = {
   out: <Tag state="doing">Out</Tag>,
   short: <Tag>Short</Tag>,
-  ok: <span>In range</span>,
+  ok: <span className="text-cap text-tk-ink-2">In range</span>,
   over: <Tag>Too much</Tag>,
-  idle: <span className="text-tk-ink-3">Not moving</span>,
+  idle: <span className="text-cap text-tk-ink-3">Not moving</span>,
 };
 const n0 = (n: number) => n.toLocaleString("en-US");
 const unit = (med: string) => INFO[med]?.unit ?? "unit";
@@ -166,14 +166,17 @@ function Chart({
   head,
   legend,
   numbers,
+  table,
   open,
   children,
 }: {
   title: string;
-  sub: string;
+  sub?: string;
   head?: { value: string; note: string };
   legend?: { label: string; hue: Hue }[];
-  numbers: { cols: string[]; rows: (string | number)[][] };
+  numbers?: { cols: string[]; rows: (string | number)[][] };
+  /** A working table in place of the folded figures. */
+  table?: ReactNode;
   open?: { label: string; go: () => void };
   children: ReactNode;
 }) {
@@ -185,7 +188,7 @@ function Chart({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
           <h3 className="text-ui text-tk-ink m-0 font-semibold">{title}</h3>
-          <span className="text-cap text-tk-ink-3 max-w-[60ch]">{sub}</span>
+          {sub ? <span className="text-cap text-tk-ink-3 max-w-[60ch]">{sub}</span> : null}
         </span>
         {head ? (
           <span className="flex flex-col items-end">
@@ -205,49 +208,54 @@ function Chart({
         </div>
       ) : null}
       {children}
+      {table}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <details className="min-w-0">
-          <summary className={cx("text-cap text-tk-ink-2 rounded-mark cursor-pointer", FOCUS)}>
-            Show the numbers
-          </summary>
-          <div className="mt-2 overflow-x-auto">
-            <table className="border-collapse">
-              <thead>
-                <tr>
-                  {numbers.cols.map((c, i) => (
-                    <th
-                      key={c}
-                      scope="col"
-                      className={cx(
-                        "text-cap text-tk-ink-3 py-1 pr-5 font-medium",
-                        i ? "text-right" : "text-left",
-                      )}
-                    >
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {numbers.rows.map((r, i) => (
-                  <tr key={i}>
-                    {r.map((c, j) => (
-                      <td
-                        key={j}
+        {numbers ? (
+          <details className="min-w-0">
+            <summary className={cx("text-cap text-tk-ink-2 rounded-mark cursor-pointer", FOCUS)}>
+              Show the numbers
+            </summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="border-collapse">
+                <thead>
+                  <tr>
+                    {numbers.cols.map((c, i) => (
+                      <th
+                        key={c}
+                        scope="col"
                         className={cx(
-                          "text-cap text-tk-ink-2 py-0.5 pr-5",
-                          j ? cx("text-right", NUM) : undefined,
+                          "text-cap text-tk-ink-3 py-1 pr-5 font-medium",
+                          i ? "text-right" : "text-left",
                         )}
                       >
                         {c}
-                      </td>
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
+                </thead>
+                <tbody>
+                  {numbers.rows.map((r, i) => (
+                    <tr key={i}>
+                      {r.map((c, j) => (
+                        <td
+                          key={j}
+                          className={cx(
+                            "text-cap text-tk-ink-2 py-0.5 pr-5",
+                            j ? cx("text-right", NUM) : undefined,
+                          )}
+                        >
+                          {c}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        ) : (
+          <span />
+        )}
         {open ? (
           <Button size="s" tone="ghost" onClick={open.go}>
             {open.label} →
@@ -302,6 +310,676 @@ function Bar({
   );
 }
 
+/** Lines about to run out, one card each: the place, the medicine, its cover, what is there, and the send. */
+function LowCards({
+  rows,
+  onSend,
+  narrow,
+}: {
+  rows: PlaceLine[];
+  onSend: (med: string, place: PlaceId) => void;
+  /** In a half-width panel: two columns at most. */
+  narrow?: boolean;
+}) {
+  const { s } = usePharm();
+  return (
+    <ul
+      aria-label="Lines about to run out"
+      className={cx(
+        "m-0 grid list-none gap-3 p-0 pt-3",
+        narrow ? "@xl:grid-cols-2" : "@2xl:grid-cols-2 @5xl:grid-cols-3",
+      )}
+    >
+      {rows.map((l) => {
+        const inStore = have(s, l.med, "store");
+        const filled = l.level ? Math.min(1, (l.have + l.way) / l.level) : 0;
+        return (
+          <li
+            key={l.med + l.place}
+            className="border-tk-line rounded-panel flex min-w-0 flex-col gap-3 border p-3.5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span className="flex min-w-0 flex-col">
+                <span className="text-cap text-tk-ink-3">{placeName(l.place)}</span>
+                <b className="text-ui text-tk-ink font-semibold">{medName(l.med)}</b>
+              </span>
+              <span className="flex shrink-0 flex-col items-end">
+                <span className={cx("text-head text-tk-ink font-semibold", NUM)}>
+                  {l.days == null ? "0" : l.days}
+                </span>
+                <span className="text-cap text-tk-ink-3">days of cover</span>
+              </span>
+            </div>
+            <span className="flex flex-col gap-1">
+              <span
+                role="img"
+                aria-label={`${n0(l.have + l.way)} of ${n0(l.level)} at the place or on the way`}
+                className="bg-tk-sunk rounded-mark block h-1.5 overflow-hidden"
+              >
+                <span
+                  className="bg-tk-accent-fill rounded-mark block h-full"
+                  style={{ width: `${filled * 100}%` }}
+                />
+              </span>
+              <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                {qty(l.have, l.med)} there · top up to {n0(l.level)}
+                {l.way ? ` · ${n0(l.way)} on the way` : ""}
+              </span>
+            </span>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+              <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                {inStore ? `Store has ${n0(inStore)}` : "Store is out"}
+              </span>
+              <Button
+                size="s"
+                disabledReason={inStore ? undefined : "The store is out: it is on the next order"}
+                onClick={() => onSend(l.med, l.place)}
+              >
+                Send now
+              </Button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+type GridFilter = "all" | "short" | "storeOut" | "Vital";
+type GridSort = "name" | "cover" | "store";
+
+/**
+ * Every line at every place, as a working grid: search, filters, sort, and a cell per place with what is there
+ * against its top-up level. Selecting lines tops up every short place in one go. A place that does not keep the
+ * line says so in words.
+ */
+function StockGrid({
+  lines,
+  onSend,
+}: {
+  lines: PlaceLine[];
+  onSend: (med: string, place: PlaceId) => void;
+}) {
+  const { s } = usePharm();
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<GridFilter>("all");
+  const [sort, setSort] = useState<GridSort>("cover");
+  const [picked, setPicked] = useState<string[]>([]);
+  const at = (med: string, p: PlaceId) => lines.find((x) => x.med === med && x.place === p);
+  const lowest = (med: string) => {
+    const mine = lines.filter((l) => l.med === med);
+    return mine.length ? Math.min(...mine.map((l) => l.days ?? 0)) : 9999;
+  };
+  const shortAt = (med: string) =>
+    SUPPLIED.filter((p) => {
+      const l = at(med, p);
+      return l && (l.band === "none" || l.band === "week");
+    });
+  const counts: Record<GridFilter, number> = {
+    all: MEDS.length,
+    short: MEDS.filter((m) => shortAt(m.id).length).length,
+    storeOut: MEDS.filter((m) => have(s, m.id, "store") === 0).length,
+    Vital: MEDS.filter((m) => m.ven === "Vital").length,
+  };
+  const rows = MEDS.filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((m) =>
+      filter === "short"
+        ? shortAt(m.id).length > 0
+        : filter === "storeOut"
+          ? have(s, m.id, "store") === 0
+          : filter === "Vital"
+            ? m.ven === "Vital"
+            : true,
+    )
+    .sort((a, b) =>
+      sort === "name"
+        ? a.name.localeCompare(b.name)
+        : sort === "store"
+          ? have(s, a.id, "store") - have(s, b.id, "store")
+          : lowest(a.id) - lowest(b.id),
+    );
+  const allOn = rows.length > 0 && rows.every((m) => picked.includes(m.id));
+  const sendable = picked.flatMap((med) =>
+    SUPPLIED.filter((p) => {
+      const l = at(med, p);
+      return l && l.have + l.way < l.level && have(s, med, "store") > 0;
+    }).map((p) => ({ med, p })),
+  );
+  const TH = "text-cap text-tk-ink-3 px-3 py-2 font-medium whitespace-nowrap";
+  return (
+    <Panel title="Stock by place" count={rows.length}>
+      <div className="flex flex-wrap items-center gap-2 pt-3">
+        <input
+          type="search"
+          aria-label="Find a medicine"
+          placeholder="Find a medicine"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className={cx(
+            "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-8 w-48 border px-2.5",
+            FOCUS,
+          )}
+        />
+        <span role="group" aria-label="Show" className="flex flex-wrap gap-1">
+          {(
+            [
+              ["all", "All"],
+              ["short", "Short somewhere"],
+              ["storeOut", "Store is out"],
+              ["Vital", "Vital"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={filter === v}
+              onClick={() => setFilter(v)}
+              className={cx(
+                "text-ui rounded-ctl inline-flex min-h-7 items-center gap-1.5 px-2.5",
+                filter === v
+                  ? "bg-tk-sunk text-tk-ink font-medium"
+                  : "text-tk-ink-2 hover:bg-tk-hover",
+                FOCUS,
+              )}
+            >
+              {label}
+              <span className={cx("text-cap text-tk-ink-3", NUM)}>{counts[v]}</span>
+            </button>
+          ))}
+        </span>
+        <label className="text-cap text-tk-ink-3 ml-auto inline-flex items-center gap-1.5">
+          Sort
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as GridSort)}
+            className={cx(
+              "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-8 border px-2",
+              FOCUS,
+            )}
+          >
+            <option value="cover">Lowest cover first</option>
+            <option value="store">Least in the store first</option>
+            <option value="name">Name</option>
+          </select>
+        </label>
+      </div>
+      {picked.length ? (
+        <div className="bg-tk-sunk rounded-ctl mt-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+          <span className="text-ui text-tk-ink">
+            {picked.length} selected · {sendable.length} short{" "}
+            {sendable.length === 1 ? "place" : "places"} to top up
+          </span>
+          <span className="flex gap-2">
+            <Button size="s" tone="ghost" onClick={() => setPicked([])}>
+              Clear
+            </Button>
+            <Button
+              size="s"
+              tone="primary"
+              disabledReason={
+                sendable.length ? undefined : "Nothing selected is short, or the store is out"
+              }
+              onClick={() => {
+                for (const x of sendable) onSend(x.med, x.p);
+                setPicked([]);
+              }}
+            >
+              Top up every short place
+            </Button>
+          </span>
+        </div>
+      ) : null}
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-collapse">
+          <caption className="sr-only">Stock of every line at every place</caption>
+          <thead className="border-tk-line border-b">
+            <tr>
+              <th scope="col" className="w-8 pl-3">
+                <input
+                  type="checkbox"
+                  aria-label="Select every line shown"
+                  checked={allOn}
+                  onChange={(e) => setPicked(e.target.checked ? rows.map((m) => m.id) : [])}
+                  className="accent-tk-brand"
+                />
+              </th>
+              <th scope="col" className={cx(TH, "bg-tk-surface sticky left-0 text-left")}>
+                Medicine
+              </th>
+              <th scope="col" className={cx(TH, "text-right")}>
+                Main store
+              </th>
+              {SUPPLIED.map((p) => (
+                <th key={p} scope="col" className={cx(TH, "min-w-36 text-left")}>
+                  {placeName(p)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((m) => {
+              const inStore = have(s, m.id, "store");
+              const mos = monthsOfStock(s, m.id);
+              const on = picked.includes(m.id);
+              return (
+                <tr
+                  key={m.id}
+                  className={cx(
+                    "border-tk-line border-b last:border-b-0",
+                    on && "bg-tk-accent-tint",
+                  )}
+                >
+                  <td className="w-8 pt-3 pl-3 align-top">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${m.name}`}
+                      checked={on}
+                      onChange={(e) =>
+                        setPicked((x) =>
+                          e.target.checked ? [...x, m.id] : x.filter((y) => y !== m.id),
+                        )
+                      }
+                      className="accent-tk-brand"
+                    />
+                  </td>
+                  <th
+                    scope="row"
+                    className={cx(
+                      "sticky left-0 px-3 py-2 text-left align-top font-normal",
+                      on ? "bg-tk-accent-tint" : "bg-tk-surface",
+                    )}
+                  >
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-ui text-tk-ink font-medium">{m.name}</span>
+                        {m.ven === "Vital" ? <Label>Vital</Label> : null}
+                      </span>
+                      <span className="text-cap text-tk-ink-3">
+                        {m.form} · counted per {unit(m.id)}
+                      </span>
+                    </span>
+                  </th>
+                  <td className={cx("px-3 py-2 text-right align-top", NUM)}>
+                    <span className="flex flex-col items-end gap-0.5">
+                      <span className="text-ui text-tk-ink font-medium">
+                        {inStore ? n0(inStore) : <Tag state="doing">Out</Tag>}
+                      </span>
+                      <span className="text-cap text-tk-ink-3 whitespace-nowrap">
+                        {mos == null ? "No use" : `${mos.toFixed(1)} months`}
+                      </span>
+                    </span>
+                  </td>
+                  {SUPPLIED.map((p) => {
+                    const l = at(m.id, p);
+                    if (!l)
+                      return (
+                        <td key={p} className="text-cap text-tk-ink-4 px-3 py-2 align-top">
+                          Not kept here
+                        </td>
+                      );
+                    const fill = l.level ? Math.min(1, (l.have + l.way) / l.level) : 0;
+                    const need = l.have + l.way < l.level;
+                    return (
+                      <td key={p} className="px-3 py-2 align-top">
+                        <span className="flex min-w-32 flex-col gap-1">
+                          <span className="flex items-baseline justify-between gap-2">
+                            <span className={cx("text-ui text-tk-ink font-medium", NUM)}>
+                              {n0(l.have)}
+                              <span className="text-cap text-tk-ink-3 font-normal">
+                                {" "}
+                                / {n0(l.level)}
+                              </span>
+                            </span>
+                            {need ? (
+                              <Button
+                                size="s"
+                                tone="ghost"
+                                disabledReason={inStore ? undefined : "The store is out"}
+                                onClick={() => onSend(m.id, p)}
+                              >
+                                Send
+                              </Button>
+                            ) : null}
+                          </span>
+                          <span
+                            aria-hidden
+                            className="bg-tk-sunk rounded-mark block h-1 overflow-hidden"
+                          >
+                            <span
+                              className={cx("rounded-mark block h-full", HUE_DOT[BAND_HUE[l.band]])}
+                              style={{ width: `${fill * 100}%` }}
+                            />
+                          </span>
+                          <span className="text-cap text-tk-ink-3 whitespace-nowrap">
+                            {l.days == null ? "No use recorded" : `${l.days} days`} ·{" "}
+                            {BAND_WORD[l.band]}
+                            {l.way ? ` · ${n0(l.way)} coming` : ""}
+                          </span>
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={3 + SUPPLIED.length}
+                  className="text-ui text-tk-ink-3 px-3 py-6 text-center"
+                >
+                  No line matches.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+type StockSort = "mos" | "name" | "here" | "value" | "expiry";
+
+/** Everything in the main store: find, filter by state and type, sort, open a line's batches, act on it. */
+function StoreStockTable({ onCard }: { onCard: (id: string) => void }) {
+  const { s, mut, say } = usePharm();
+  const [q, setQ] = useState("");
+  const [state, setState] = useState<MosState | "all">("all");
+  const [type, setType] = useState<"all" | "medicine" | "health_supply">("all");
+  const [sort, setSort] = useState<StockSort>("mos");
+  const [open, setOpen] = useState<string | null>(null);
+  const all = MEDS.filter((m) => INFO[m.id]?.levels.store || have(s, m.id, "store") > 0).map(
+    (m) => {
+      const batches = live(s, m.id, "store").filter((b) => b.units > 0);
+      const first = [...batches].sort((a, b) => a.months - b.months)[0];
+      const here = have(s, m.id, "store");
+      return {
+        m,
+        here,
+        mos: monthsOfStock(s, m.id),
+        st: mosState(s, m.id),
+        value: here * cost(m.id),
+        batches,
+        first,
+        ordered: s.order.lines.some((l) => l.med === m.id && !l.cut),
+      };
+    },
+  );
+  const STATES: MosState[] = ["out", "short", "ok", "over", "idle"];
+  const rows = all
+    .filter((x) => x.m.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((x) => state === "all" || x.st === state)
+    .filter((x) => type === "all" || INFO[x.m.id]?.type === type)
+    .sort((a, b) =>
+      sort === "name"
+        ? a.m.name.localeCompare(b.m.name)
+        : sort === "here"
+          ? a.here - b.here
+          : sort === "value"
+            ? b.value - a.value
+            : sort === "expiry"
+              ? (a.first?.months ?? 999) - (b.first?.months ?? 999)
+              : (a.mos ?? 99) - (b.mos ?? 99),
+    );
+  const total = rows.reduce((n, x) => n + x.value, 0);
+  const TH = "text-cap text-tk-ink-3 px-3 py-2 font-medium whitespace-nowrap";
+  const head: [string, StockSort | null, "left" | "right"][] = [
+    ["Item", "name", "left"],
+    ["VEN", null, "left"],
+    ["Here", "here", "right"],
+    ["Use a month", null, "right"],
+    ["Months of stock", "mos", "left"],
+    ["First expiry", "expiry", "left"],
+    ["Value", "value", "right"],
+    ["", null, "right"],
+  ];
+  return (
+    <Panel
+      title="Store stock"
+      count={rows.length}
+      actions={
+        <Views
+          label="Type"
+          value={type}
+          onChange={setType}
+          tabs={[
+            { value: "all", label: "All" },
+            { value: "medicine", label: "Medicines" },
+            { value: "health_supply", label: "Health supplies" },
+          ]}
+        />
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2 pt-3">
+        <input
+          type="search"
+          aria-label="Find an item"
+          placeholder="Find an item"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className={cx(
+            "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-8 w-48 border px-2.5",
+            FOCUS,
+          )}
+        />
+        <span role="group" aria-label="State" className="flex flex-wrap gap-1">
+          {(["all", ...STATES] as const).map((v) => {
+            const n = v === "all" ? all.length : all.filter((x) => x.st === v).length;
+            return (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={state === v}
+                disabled={!n}
+                onClick={() => setState(v)}
+                className={cx(
+                  "text-ui rounded-ctl inline-flex min-h-7 items-center gap-1.5 px-2.5 disabled:opacity-40",
+                  state === v
+                    ? "bg-tk-sunk text-tk-ink font-medium"
+                    : "text-tk-ink-2 hover:bg-tk-hover",
+                  FOCUS,
+                )}
+              >
+                {v === "all" ? "All" : MOS_WORD[v]}
+                <span className={cx("text-cap text-tk-ink-3", NUM)}>{n}</span>
+              </button>
+            );
+          })}
+        </span>
+        <span className={cx("text-cap text-tk-ink-3 ml-auto", NUM)}>{ugx(total)} shown</span>
+      </div>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-collapse">
+          <caption className="sr-only">Store stock</caption>
+          <thead className="border-tk-line border-b">
+            <tr>
+              {head.map(([h, key, al]) => (
+                <th
+                  key={h || "x"}
+                  scope="col"
+                  aria-sort={key && sort === key ? "ascending" : undefined}
+                  className={cx(TH, al === "right" ? "text-right" : "text-left")}
+                >
+                  {key ? (
+                    <button
+                      type="button"
+                      onClick={() => setSort(key)}
+                      className={cx(
+                        "hover:text-tk-ink rounded-mark",
+                        sort === key && "text-tk-ink",
+                        FOCUS,
+                      )}
+                    >
+                      {h}
+                      {sort === key ? " ↓" : ""}
+                    </button>
+                  ) : (
+                    h || <span className="sr-only">Actions</span>
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((x) => {
+              const use = (INFO[x.m.id]?.usePerDay ?? 0) * 30;
+              const isOpen = open === x.m.id;
+              return (
+                <Fragment key={x.m.id}>
+                  <tr className={cx("border-tk-line border-b", isOpen && "bg-tk-sunk")}>
+                    <td className="px-3 py-2 align-top">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpen(isOpen ? null : x.m.id)}
+                        className={cx(
+                          "rounded-mark flex min-w-0 items-start gap-1.5 text-left",
+                          FOCUS,
+                        )}
+                      >
+                        <span aria-hidden className="text-tk-ink-3 text-cap w-3 pt-0.5">
+                          {isOpen ? "▾" : "▸"}
+                        </span>
+                        <span className="flex flex-col">
+                          <span className="text-ui text-tk-ink font-medium">{x.m.name}</span>
+                          <span className="text-cap text-tk-ink-3">
+                            {x.batches.length} {x.batches.length === 1 ? "batch" : "batches"} · per{" "}
+                            {unit(x.m.id)}
+                          </span>
+                        </span>
+                      </button>
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      <Label>{x.m.ven}</Label>
+                    </td>
+                    <td
+                      className={cx(
+                        "text-ui text-tk-ink px-3 py-2 text-right align-top font-medium",
+                        NUM,
+                      )}
+                    >
+                      {n0(x.here)}
+                    </td>
+                    <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right align-top", NUM)}>
+                      {n0(Math.round(use))}
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      <span className="flex min-w-40 flex-col gap-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className={cx("text-ui text-tk-ink", NUM)}>
+                            {x.mos == null ? "No use" : x.mos.toFixed(1)}
+                          </span>
+                          {MOS_TAG[x.st]}
+                        </span>
+                        <span aria-hidden className="bg-tk-sunk rounded-mark relative block h-1">
+                          <span
+                            className="bg-tk-accent-fill rounded-mark absolute inset-y-0 left-0"
+                            style={{ width: `${(Math.min(12, x.mos ?? 0) / 12) * 100}%` }}
+                          />
+                          <span
+                            className="bg-tk-ink-3 absolute -inset-y-0.5 w-px"
+                            style={{ left: `${(2 / 12) * 100}%` }}
+                          />
+                          <span
+                            className="bg-tk-ink-3 absolute -inset-y-0.5 w-px"
+                            style={{ left: `${(6 / 12) * 100}%` }}
+                          />
+                        </span>
+                      </span>
+                    </td>
+                    <td className="text-ui text-tk-ink-2 px-3 py-2 align-top whitespace-nowrap">
+                      {x.first ? (
+                        <Two
+                          a={x.first.expires}
+                          b={`in ${x.first.months} ${x.first.months === 1 ? "month" : "months"}`}
+                        />
+                      ) : (
+                        <span className="text-tk-ink-3">None here</span>
+                      )}
+                    </td>
+                    <td
+                      className={cx(
+                        "text-ui text-tk-ink-2 px-3 py-2 text-right align-top whitespace-nowrap",
+                        NUM,
+                      )}
+                    >
+                      {ugx(x.value)}
+                    </td>
+                    <td className="px-2 py-1.5 text-right align-top">
+                      <span className="flex justify-end gap-1">
+                        <Button size="s" tone="ghost" onClick={() => onCard(x.m.id)}>
+                          Stock card
+                        </Button>
+                        <Button
+                          size="s"
+                          tone="ghost"
+                          disabledReason={
+                            s.order.sent
+                              ? "The order was sent"
+                              : x.ordered
+                                ? "Already on the next order"
+                                : undefined
+                          }
+                          onClick={() => {
+                            mut((d) => {
+                              const l = d.order.lines.find((y) => y.med === x.m.id);
+                              const p = INFO[x.m.id]?.packs[0] ?? 1;
+                              const want = Math.ceil(Math.max(p, use * 6 - x.here) / p) * p;
+                              if (l) l.cut = false;
+                              else d.order.lines.push({ med: x.m.id, propose: want });
+                            });
+                            say(`${x.m.name} added to the next order.`);
+                          }}
+                        >
+                          {x.ordered ? "On order" : "Order"}
+                        </Button>
+                      </span>
+                    </td>
+                  </tr>
+                  {isOpen ? (
+                    <tr className="border-tk-line bg-tk-sunk border-b">
+                      <td colSpan={head.length} className="px-3 pb-3 pl-8">
+                        {x.batches.length ? (
+                          <Tbl
+                            label={`Batches of ${x.m.name}`}
+                            head={["Batch", "Expires", "Units", "Value"]}
+                            right={[2, 3]}
+                            rows={[...x.batches]
+                              .sort((a, b) => a.months - b.months)
+                              .map((b) => ({
+                                key: b.id,
+                                cells: [
+                                  <Code key="b">{b.batch}</Code>,
+                                  b.expires,
+                                  n0(b.units),
+                                  ugx(b.units * cost(x.m.id)),
+                                ],
+                              }))}
+                          />
+                        ) : (
+                          <span className="text-cap text-tk-ink-3">No batch in the store.</span>
+                        )}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={head.length} className="text-ui text-tk-ink-3 px-3 py-6 text-center">
+                  Nothing matches.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
 /* ─── The page ──────────────────────────────────────────────────────────────────────────────────────── */
 
 export type StoreAsk = "count" | "adhoc" | "receive" | null;
@@ -329,7 +1007,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
   const [quarAct, setQuarAct] = useState<Record<string, string>>({});
   const [quarWit, setQuarWit] = useState<Record<string, string>>({});
   const [shelf, setShelf] = useState<Record<string, string>>({});
-  const [kind, setKind] = useState<"all" | "medicine" | "health_supply">("all");
+  const [pick, setPick] = useState<{ place: PlaceId; band: CoverBand | "all" } | null>(null);
   const X = s.store;
 
   const raised = [...s.reqs.filter((r) => r.state === "raised")].sort(
@@ -362,7 +1040,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
   const NAV: { group: string; items: { v: Section; label: string; n?: number }[] }[] = [
     { group: "Overview", items: [{ v: "home", label: "Overview" }] },
     {
-      group: "Send out",
+      group: "Issuing",
       items: [
         { v: "req", label: "Requisitions", n: raised.length },
         { v: "runs", label: "Top-up runs", n: runsDue.length },
@@ -370,14 +1048,14 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       ],
     },
     {
-      group: "The places",
+      group: "Wards and units",
       items: [
-        { v: "all", label: "Stock everywhere", n: low.length },
-        { v: "books", label: "Place balances" },
+        { v: "all", label: "Stock by place", n: low.length },
+        { v: "books", label: "Reconciliation" },
       ],
     },
     {
-      group: "Bring in",
+      group: "Receiving",
       items: [
         { v: "order", label: "Orders", n: s.order.sent ? 0 : 1 },
         { v: "deliveries", label: "Deliveries", n: toCount.length },
@@ -385,7 +1063,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       ],
     },
     {
-      group: "Look after the stock",
+      group: "Inventory",
       items: [
         { v: "health", label: "Store stock", n: outN + shortN },
         { v: "exp", label: "Expiry", n: atRisk.length },
@@ -456,19 +1134,191 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
     },
   ];
 
+  const togglePick = (place: PlaceId, band: CoverBand | "all") =>
+    setPick((x) => (x && x.place === place && x.band === band ? null : { place, band }));
+  const picked = pick
+    ? lines
+        .filter((l) => l.place === pick.place && (pick.band === "all" || l.band === pick.band))
+        .sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999))
+    : [];
+  const countCell = (place: PlaceId, band: CoverBand | "all", n: number) =>
+    n ? (
+      <button
+        type="button"
+        aria-pressed={pick?.place === place && pick.band === band}
+        aria-label={`${placeName(place)}: ${n} ${n === 1 ? "line" : "lines"}, ${band === "all" ? "all" : BAND_WORD[band]}. Show them.`}
+        onClick={() => togglePick(place, band)}
+        className={cx(
+          "rounded-mark min-w-7 px-1.5 py-0.5 font-medium underline decoration-dotted underline-offset-2",
+          pick?.place === place && pick.band === band
+            ? "bg-tk-sunk text-tk-ink"
+            : "text-tk-ink hover:bg-tk-hover",
+          NUM,
+          FOCUS,
+        )}
+      >
+        {n}
+      </button>
+    ) : (
+      <span className="text-tk-ink-4 px-1.5">0</span>
+    );
+  const coverTable = (
+    <div className="flex flex-col gap-3">
+      <Tbl
+        label="Lines at each place by days of cover"
+        head={[
+          "Place",
+          ...BANDS.map((b) => BAND_WORD[b]),
+          "Lines",
+          "Lowest cover",
+          "Top-up run",
+          "",
+        ]}
+        right={[1, 2, 3, 4, 5]}
+        rows={[
+          ...SUPPLIED.map((p) => {
+            const mine = lines.filter((l) => l.place === p);
+            const lowest = mine.length ? Math.min(...mine.map((l) => l.days ?? 9999)) : null;
+            const lowLine = mine.find((l) => (l.days ?? 9999) === lowest);
+            const rl = runLines(s, p).filter(
+              (l) => l.qty > 0 && !MEDS.find((m) => m.id === l.med)?.controlled,
+            );
+            const sent = X.runsSent.includes(p);
+            return {
+              key: p,
+              cells: [
+                <b key="p" className="text-tk-ink font-medium">
+                  {placeName(p)}
+                </b>,
+                ...BANDS.map((b) => (
+                  <span key={b}>{countCell(p, b, mine.filter((l) => l.band === b).length)}</span>
+                )),
+                <span key="all">{countCell(p, "all", mine.length)}</span>,
+                lowLine ? (
+                  <Two
+                    key="low"
+                    a={lowest === 9999 ? "No use recorded" : `${lowest} days`}
+                    b={medName(lowLine.med)}
+                  />
+                ) : (
+                  "Nothing kept"
+                ),
+                sent ? (
+                  <Tag key="r" state="done">
+                    Sent today
+                  </Tag>
+                ) : (
+                  <span key="r">{RUN_DAY[p]?.due ? "Due today" : "Not due"}</span>
+                ),
+                !sent && rl.length ? (
+                  <Button
+                    key="a"
+                    size="s"
+                    onClick={() => {
+                      mut((d) => {
+                        send(d, me, { kind: "Top-up run", from: "store", to: p }, rl);
+                        d.store.runsSent.push(p);
+                      });
+                      say(
+                        `Top-up run sent to ${placeName(p)}: ${rl.length} ${rl.length === 1 ? "line" : "lines"}.`,
+                      );
+                    }}
+                  >
+                    Send the run
+                  </Button>
+                ) : null,
+              ],
+            };
+          }),
+          {
+            key: "total",
+            cells: [
+              <b key="t" className="text-tk-ink font-semibold">
+                All places
+              </b>,
+              ...BANDS.map((b) => (
+                <b key={b} className="text-tk-ink px-1.5 font-semibold">
+                  {lines.filter((l) => l.band === b).length}
+                </b>
+              )),
+              <b key="all" className="text-tk-ink px-1.5 font-semibold">
+                {lines.length}
+              </b>,
+              "",
+              "",
+              null,
+            ],
+          },
+        ]}
+      />
+      {pick ? (
+        <div className="bg-tk-sunk rounded-panel flex flex-col gap-1 p-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-1">
+            <span className="text-ui text-tk-ink font-medium">
+              {placeName(pick.place)} · {pick.band === "all" ? "all lines" : BAND_WORD[pick.band]} ·{" "}
+              {picked.length}
+            </span>
+            <Button size="s" tone="ghost" onClick={() => setPick(null)}>
+              Hide
+            </Button>
+          </div>
+          <Tbl
+            label={`Lines at ${placeName(pick.place)}`}
+            head={[
+              "Medicine",
+              "There",
+              "On the way",
+              "Top up to",
+              "Days of cover",
+              "In the store",
+              "",
+            ]}
+            right={[1, 2, 3, 4, 5]}
+            rows={picked.map((l) => ({
+              key: l.med,
+              cells: [
+                <MedName key="m" id={l.med} />,
+                n0(l.have),
+                n0(l.way),
+                n0(l.level),
+                l.days == null ? "No use recorded" : `${l.days}`,
+                n0(have(s, l.med, "store")),
+                l.have + l.way < l.level ? (
+                  <Button
+                    key="a"
+                    size="s"
+                    disabledReason={
+                      have(s, l.med, "store")
+                        ? undefined
+                        : "The store is out: it is on the next order"
+                    }
+                    onClick={() => sendNow(l.med, l.place)}
+                  >
+                    Send now
+                  </Button>
+                ) : (
+                  <span key="a" className="text-cap text-tk-ink-3">
+                    At its level
+                  </span>
+                ),
+              ],
+            }))}
+            empty="No line here."
+          />
+        </div>
+      ) : (
+        <p className="text-cap text-tk-ink-3 m-0">
+          Click a number, or a block in the chart, to see its lines and send stock.
+        </p>
+      )}
+    </div>
+  );
   const coverChart = (
     <Chart
       title="Days of cover at each place"
-      sub="Medicine lines at each place, counting what is on the way."
       legend={BANDS.map((b) => ({ label: BAND_WORD[b], hue: BAND_HUE[b] }))}
-      numbers={{
-        cols: ["Place", ...BANDS.map((b) => BAND_WORD[b])],
-        rows: SUPPLIED.map((p) => [
-          placeName(p),
-          ...BANDS.map((b) => lines.filter((l) => l.place === p && l.band === b).length),
-        ]),
-      }}
-      open={sec === "home" ? { label: "Stock everywhere", go: () => setSec("all") } : undefined}
+      table={coverTable}
+      open={sec === "home" ? { label: "Stock by place", go: () => setSec("all") } : undefined}
     >
       <div className="flex flex-col gap-2">
         {SUPPLIED.map((p) => {
@@ -479,27 +1329,27 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
               className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-center gap-3"
             >
               <span className="text-ui text-tk-ink truncate">{placeName(p)}</span>
-              <span
-                role="img"
-                aria-label={`${placeName(p)}: ${BANDS.map((b) => `${mine.filter((l) => l.band === b).length} ${BAND_WORD[b]}`).join(", ")}`}
-                className="flex h-6 gap-0.5"
-              >
+              <span className="flex h-6 gap-0.5">
                 {mine.length ? (
                   BANDS.map((b) => {
                     const n = mine.filter((l) => l.band === b).length;
                     return n ? (
-                      <span
+                      <button
                         key={b}
-                        title={`${n} ${n === 1 ? "line" : "lines"}: ${BAND_WORD[b]}`}
+                        type="button"
+                        aria-pressed={pick?.place === p && pick.band === b}
+                        aria-label={`${placeName(p)}: ${n} ${n === 1 ? "line" : "lines"}, ${BAND_WORD[b]}. Show them.`}
+                        onClick={() => togglePick(p, b)}
                         style={{ flexGrow: n }}
                         className={cx(
                           "text-cap text-tk-surface rounded-mark inline-flex min-w-6 basis-0 items-center justify-center font-medium",
                           NUM,
                           HUE_DOT[BAND_HUE[b]],
+                          FOCUS,
                         )}
                       >
                         {n}
-                      </span>
+                      </button>
                     ) : null;
                   })
                 ) : (
@@ -515,15 +1365,6 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
   const mosChart = (
     <Chart
       title="Months of stock in the store"
-      sub="Here ÷ use per month. Short is under 2, too much is over 6 (Rules, Ordering). Bars stop at 12. Click a line for its stock card."
-      numbers={{
-        cols: ["Medicine", "Months", "State"],
-        rows: states.map((x) => [
-          x.m.name,
-          x.mos == null ? "No use" : x.mos.toFixed(1),
-          MOS_WORD[x.st],
-        ]),
-      }}
       open={sec === "home" ? { label: "Store stock", go: () => setSec("health") } : undefined}
     >
       <div className="flex flex-col">
@@ -645,25 +1486,12 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
               count={low.length}
               actions={
                 <Button size="s" tone="ghost" onClick={() => setSec("all")}>
-                  Stock everywhere →
+                  Stock by place →
                 </Button>
               }
             >
               {low.length ? (
-                <Lines label="Lines about to run out">
-                  {low.slice(0, 3).map((l) => (
-                    <Line
-                      key={l.med + l.place}
-                      title={`${placeName(l.place)} · ${medName(l.med)}`}
-                      note={`${qty(l.have, l.med)} there${l.way ? ` · ${n0(l.way)} on the way` : ""} · ${l.days == null ? "no use recorded" : `${l.days} days of cover`}`}
-                      action={
-                        <Button size="s" onClick={() => sendNow(l.med, l.place)}>
-                          Send now
-                        </Button>
-                      }
-                    />
-                  ))}
-                </Lines>
+                <LowCards narrow rows={low.slice(0, 4)} onSend={sendNow} />
               ) : (
                 <Quiet>No place is about to run out.</Quiet>
               )}
@@ -760,10 +1588,6 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                   <span className="text-cap text-tk-ink-2">Waiting to pick</span>
                 </button>
               ))}
-              <p className="text-cap text-tk-ink-3 m-0">
-                Urgent first, then oldest. Places ask from their own Stock page; the store answers
-                here.
-              </p>
             </div>
             <Panel
               title={`Pick list · ${placeName(sel.from)}`}
@@ -827,10 +1651,6 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                   };
                 })}
               />
-              <Quiet>
-                Controlled lines need a witness, chosen when you issue. The place confirms receipt;
-                until then the stock is on the way and counts nowhere twice.
-              </Quiet>
             </Panel>
           </div>
         ) : (
@@ -842,10 +1662,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
 
       {/* ── Top-up runs ── */}
       {sec === "runs" ? (
-        <Panel
-          title="Top-up runs"
-          aside="On its delivery day, each place is brought back to its top-up level (set on Medicines), less what is already on its way. Requisitions are for anything extra."
-        >
+        <Panel title="Top-up runs">
           <Lines label="Top-up runs">
             {SUPPLIED.map((p) => {
               const rl = runLines(s, p);
@@ -907,20 +1724,12 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
               );
             })}
           </Lines>
-          <Quiet>
-            Controlled medicines are left off a run: they move with a witness. A line the store is
-            out of shows what was wanted and goes on the next order.
-          </Quiet>
         </Panel>
       ) : null}
 
       {/* ── Dispatches ── */}
       {sec === "disp" ? (
-        <Panel
-          title="Dispatches"
-          count={wayReqs.length + wayV.length}
-          aside="Everything that left the store or moved between places. It counts at the place only once they confirm it arrived, so nothing is counted twice while it is on the way."
-        >
+        <Panel title="Dispatches" count={wayReqs.length + wayV.length}>
           <Lines label="Dispatches">
             {wayReqs.map((r) => (
               <Line
@@ -992,127 +1801,19 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       {sec === "all" ? (
         <>
           {coverChart}
-          <Panel
-            title="About to run out"
-            count={low.length}
-            aside="7 days of cover or less, counting what is already on its way."
-          >
+          <Panel title="About to run out" count={low.length}>
             {low.length ? (
-              <Lines label="Lines about to run out">
-                {[...low]
-                  .sort((a, b) => (a.days ?? 0) - (b.days ?? 0))
-                  .map((l) => (
-                    <Line
-                      key={l.med + l.place}
-                      lead={
-                        <span className={cx("text-ui text-tk-ink w-14 font-semibold", NUM)}>
-                          {l.days == null ? "0 d" : `${l.days} d`}
-                        </span>
-                      }
-                      title={`${placeName(l.place)} · ${medName(l.med)}`}
-                      note={`${qty(l.have, l.med)} there · top up to ${n0(l.level)}${l.way ? ` · ${n0(l.way)} on the way` : ""} · the store has ${n0(have(s, l.med, "store"))}`}
-                      action={
-                        <Button
-                          size="s"
-                          disabledReason={
-                            have(s, l.med, "store")
-                              ? undefined
-                              : "The store is out: it is on the next order"
-                          }
-                          onClick={() => sendNow(l.med, l.place)}
-                        >
-                          Send now
-                        </Button>
-                      }
-                    />
-                  ))}
-              </Lines>
+              <LowCards
+                rows={[...low].sort((x, y) => (x.days ?? 0) - (y.days ?? 0))}
+                onSend={sendNow}
+              />
             ) : (
               <Quiet>No place is about to run out.</Quiet>
             )}
           </Panel>
-          <Panel
-            title="Stock everywhere"
-            aside="Click a place's cell to send stock now. The immunisation clinic gets vaccines from the national programme, so it is not supplied from here."
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <caption className="sr-only">Stock of every line at every place</caption>
-                <thead className="border-tk-line border-b">
-                  <tr>
-                    {["Medicine", "Main store", ...SUPPLIED.map(placeName)].map((h, i) => (
-                      <th
-                        key={h}
-                        scope="col"
-                        className={cx(
-                          "text-cap text-tk-ink-3 px-3 py-2 font-medium whitespace-nowrap",
-                          i ? "text-right" : "text-left",
-                        )}
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {MEDS.map((m) => (
-                    <tr key={m.id} className="border-tk-line border-b last:border-b-0">
-                      <th scope="row" className="px-3 py-2 text-left font-normal">
-                        <Two a={m.name} b={`counted per ${unit(m.id)}`} />
-                      </th>
-                      <td className={cx("text-ui text-tk-ink px-3 py-2 text-right", NUM)}>
-                        {n0(have(s, m.id, "store"))}
-                      </td>
-                      {SUPPLIED.map((p) => {
-                        const l = lines.find((x) => x.med === m.id && x.place === p);
-                        if (!l)
-                          return (
-                            <td key={p} className="text-cap text-tk-ink-4 px-3 py-2 text-right">
-                              Not kept
-                            </td>
-                          );
-                        return (
-                          <td key={p} className="px-1.5 py-1 text-right">
-                            <button
-                              type="button"
-                              title={`${placeName(p)}: ${n0(l.have)} of ${n0(l.level)}${l.way ? `, ${n0(l.way)} on the way` : ""}. ${BAND_WORD[l.band]}.`}
-                              onClick={() => sendNow(m.id, p)}
-                              className={cx(
-                                "hover:bg-tk-hover rounded-ctl inline-flex w-full flex-col items-end px-1.5 py-1",
-                                FOCUS,
-                              )}
-                            >
-                              <span
-                                className={cx(
-                                  "text-ui text-tk-ink inline-flex items-center gap-1.5 font-medium",
-                                  NUM,
-                                )}
-                              >
-                                <span
-                                  aria-hidden
-                                  className={cx("rounded-mark size-2", HUE_DOT[BAND_HUE[l.band]])}
-                                />
-                                {n0(l.have)}
-                              </span>
-                              <span className="text-cap text-tk-ink-3 whitespace-nowrap">
-                                {BAND_WORD[l.band]}
-                                {l.way ? ` · ${n0(l.way)} coming` : ""}
-                              </span>
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
+          <StockGrid lines={lines} onSend={sendNow} />
           <div className="grid items-start gap-4 @4xl:grid-cols-2">
-            <Panel
-              title="Move between places"
-              aside="Where one place has much more than it uses and another is short. The store arranges it on a transfer voucher."
-            >
+            <Panel title="Move between places">
               {transfers(s).length || X.xferDone.length ? (
                 <Lines label="Transfers">
                   {transfers(s).map((t) => (
@@ -1150,10 +1851,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                 <Quiet>Nothing to move.</Quiet>
               )}
             </Panel>
-            <Panel
-              title="Coming back to the store"
-              aside="Short-dated or unused stock a place sends back, so it can be used elsewhere or returned for credit."
-            >
+            <Panel title="Coming back to the store">
               <Lines label="Returns">
                 {[
                   {
@@ -1198,12 +1896,9 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
 
       {/* ── Place balances ── */}
       {sec === "books" ? (
-        <Panel
-          title="Do the places' books balance? · December"
-          aside="Stock at the start, plus what the store sent, less what was dispensed or given, should equal what is on the shelf. The rest is unexplained. A large difference, or any controlled medicine, needs a case."
-        >
+        <Panel title="Do the places' books balance? · December">
           <Tbl
-            label="Place balances"
+            label="Reconciliation"
             head={[
               "Place",
               "At the start",
@@ -1297,7 +1992,6 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
         <Panel
           title="Deliveries"
           count={s.deliveries.length}
-          aside="Check the boxes against the delivery note. No stock moves until it is received."
           actions={
             <Button size="s" tone="primary" onClick={() => setReceive(true)}>
               Receive a delivery
@@ -1331,11 +2025,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
 
       {/* ── Put away ── */}
       {sec === "put" ? (
-        <Panel
-          title="Put away"
-          count={toShelve.length}
-          aside="Each batch goes to the shelf where its medicine already is, so a pick list can find it. Cold-chain lines first."
-        >
+        <Panel title="Put away" count={toShelve.length}>
           {X.toShelve.length ? (
             <Lines label="Batches to put away">
               {X.toShelve.map((id) => {
@@ -1396,73 +2086,18 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       {sec === "health" ? (
         <>
           {mosChart}
-          <Panel
-            title="Store stock"
-            count={states.length}
-            aside="Months of stock = here ÷ use per month. Under 2 is short, over 6 is too much (Rules, Ordering)."
-            actions={
-              <Views
-                label="What to show"
-                value={kind}
-                onChange={setKind}
-                tabs={[
-                  { value: "all", label: "All" },
-                  { value: "medicine", label: "Medicines" },
-                  { value: "health_supply", label: "Health supplies" },
-                ]}
-              />
-            }
-          >
-            <Tbl
-              label="Store stock"
-              head={[
-                "Item",
-                "VEN",
-                "Here",
-                "Use a month",
-                "Months of stock",
-                "Last moved",
-                "State",
-              ]}
-              right={[2, 3, 4]}
-              rows={states
-                .filter((x) => kind === "all" || INFO[x.m.id]?.type === kind)
-                .map((x) => ({
-                  key: x.m.id,
-                  cells: [
-                    <Button
-                      key="n"
-                      size="s"
-                      tone="link"
-                      onClick={() => {
-                        setCardMed(x.m.id);
-                        setSec("card");
-                      }}
-                    >
-                      {x.m.name}
-                    </Button>,
-                    <Label key="v">{x.m.ven}</Label>,
-                    qty(have(s, x.m.id, "store"), x.m.id),
-                    n0(Math.round((INFO[x.m.id]?.usePerDay ?? 0) * 30)),
-                    x.mos == null ? "No use" : x.mos.toFixed(1),
-                    INFO[x.m.id]?.lastMovedDays
-                      ? `${INFO[x.m.id]!.lastMovedDays} days ago`
-                      : "Today",
-                    MOS_TAG[x.st],
-                  ],
-                }))}
-            />
-          </Panel>
+          <StoreStockTable
+            onCard={(id) => {
+              setCardMed(id);
+              setSec("card");
+            }}
+          />
         </>
       ) : null}
 
       {/* ── Expiry ── */}
       {sec === "exp" ? (
-        <Panel
-          title="Expiring in the next 6 months"
-          count={expiring.length}
-          aside="Each batch is checked against how fast the store uses it. What won't be used in time can go where it will be, back to the supplier while it can still be credited, or out first."
-        >
+        <Panel title="Expiring in the next 6 months" count={expiring.length}>
           {expiring.length ? (
             <Lines label="Batches expiring">
               {expiring.map((b) => {
@@ -1549,7 +2184,6 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
         <Panel
           title="Shelves and counts"
           count={countsDue}
-          aside="A shelf at a time through the month, so month-end is a check, not a day lost. Counts are blind: the record shows only after you save. A large difference needs the in-charge's sign-off (Rules, Stock)."
           actions={
             <>
               <Button
@@ -1618,7 +2252,6 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
           <Panel
             title={`Quarantine · ${ugx(quarOpen.reduce((n, q) => n + q.value, 0))}`}
             count={quarOpen.length}
-            aside="Expired, recalled and rejected stock, kept apart. Nothing here can be issued. Each batch leaves one of two ways, and both are written off with their value."
           >
             <Lines label="Quarantine">
               {X.quar.map((q) => {
@@ -1755,10 +2388,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       {/* ── Store conditions ── */}
       {sec === "cond" ? (
         <div className="grid items-start gap-4 @4xl:grid-cols-2">
-          <Panel
-            title="Store room"
-            aside="Read twice a day from the room thermometer and hygrometer. The limits are a signed rule; this demo records only whether a reading was in range."
-          >
+          <Panel title="Store room">
             <Lines label="Room readings">
               {X.room.map((r) => (
                 <Line
@@ -1808,10 +2438,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
               yesterday.
             </Quiet>
           </Panel>
-          <Panel
-            title="Cold room"
-            aside="Fridges, their sensors and excursions are on Immunisation, Fridges."
-          >
+          <Panel title="Cold room">
             <Lines label="Cold room">
               <Line
                 title="No cold-chain line is kept in the main store"
@@ -1848,6 +2475,8 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
 
 /* ─── Orders ────────────────────────────────────────────────────────────────────────────────────────── */
 
+const packOf = (med: string) => INFO[med]?.packs[0] ?? 1;
+
 function OrderSection({
   budget,
   setBudget,
@@ -1868,6 +2497,31 @@ function OrderSection({
   const total = rows.reduce((n, r) => n + r.cost, 0);
   const cap = Number(budget) || 0;
   const over = total > cap;
+  const [sortBy, setSortBy] = useState<"name" | "ven" | "mos" | "cost">("ven");
+  const VENS = ["Vital", "Essential", "Necessary"] as const;
+  const VEN_HUE: Record<(typeof VENS)[number], Hue> = {
+    Vital: "violet",
+    Essential: "sky",
+    Necessary: "slate",
+  };
+  const byVen = Object.fromEntries(
+    VENS.map((v) => [v, rows.filter((r) => r.m.ven === v).reduce((n, r) => n + r.cost, 0)]),
+  ) as Record<(typeof VENS)[number], number>;
+  const sorted = [...rows].sort((a, b) =>
+    sortBy === "name"
+      ? a.m.name.localeCompare(b.m.name)
+      : sortBy === "mos"
+        ? (a.mos ?? 99) - (b.mos ?? 99)
+        : sortBy === "cost"
+          ? b.cost - a.cost
+          : VENS.indexOf(a.m.ven) - VENS.indexOf(b.m.ven),
+  );
+  const suggest = (med: string) => {
+    const want = Math.max(0, (INFO[med]?.usePerDay ?? 0) * 30 * 6 - have(s, med, "store"));
+    const p = packOf(med);
+    return Math.ceil(want / p) * p;
+  };
+  const addable = MEDS.filter((m) => !s.order.lines.some((l) => l.med === m.id));
   return (
     <>
       <Panel title="Orders" count={3}>
@@ -1900,133 +2554,347 @@ function OrderSection({
       </Panel>
       <Panel
         title={`Next order to National Medical Stores · ${sent ? "sent" : "draft"}`}
-        aside="Each line is filled up to the top of its range, less what is here and what is already on order. Use per month is the recent average. From Rules, Ordering."
+        count={rows.filter((r) => r.q > 0).length}
         actions={
-          <label className="text-cap text-tk-ink-2 inline-flex items-center gap-2">
-            Budget, UGX
-            <input
-              inputMode="numeric"
-              value={budget}
-              disabled={sent}
-              onChange={(e) => setBudget(e.target.value.replace(/\D/g, ""))}
+          <span className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Add a line to the order"
+              value=""
+              disabled={sent || !addable.length}
+              onChange={(e) =>
+                e.target.value &&
+                mut((d) => {
+                  d.order.lines.push({ med: e.target.value, propose: suggest(e.target.value) });
+                })
+              }
               className={cx(
-                "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-7 w-28 border px-2 text-right",
-                NUM,
+                "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-7 border px-2",
                 FOCUS,
               )}
-            />
-          </label>
-        }
-      >
-        <Tbl
-          label="Order lines"
-          head={[
-            "Medicine",
-            "VEN",
-            "Use a month",
-            "Here",
-            "Months of stock",
-            "Order",
-            "Cost",
-            "Why",
-          ]}
-          right={[2, 3, 4, 6]}
-          rows={rows.map((r) => ({
-            key: r.l.med,
-            cells: [
-              <Two key="n" a={r.m.name} b={`per ${unit(r.l.med)} · ${ugx(cost(r.l.med))} each`} />,
-              <Label key="v">{r.m.ven}</Label>,
-              n0(Math.round((INFO[r.l.med]?.usePerDay ?? 0) * 30)),
-              n0(have(s, r.l.med, "store")),
-              r.mos == null ? "No use" : r.mos.toFixed(1),
+            >
+              <option value="">Add a line</option>
+              {addable.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <label className="text-cap text-tk-ink-2 inline-flex items-center gap-2">
+              Budget, UGX
               <input
-                key="q"
                 inputMode="numeric"
-                aria-label={`Order quantity, ${r.m.name}`}
-                value={String(r.q)}
+                value={budget}
                 disabled={sent}
-                onChange={(e) =>
-                  mut((d) => {
-                    const x = d.order.lines.find((y) => y.med === r.l.med)!;
-                    x.propose = Number(e.target.value.replace(/\D/g, "")) || 0;
-                    x.cut = false;
-                  })
-                }
+                onChange={(e) => setBudget(e.target.value.replace(/\D/g, ""))}
                 className={cx(
-                  "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-7 w-20 border px-2 text-right",
+                  "border-tk-line rounded-ctl text-ui bg-tk-surface text-tk-ink h-7 w-28 border px-2 text-right",
                   NUM,
                   FOCUS,
                 )}
-              />,
-              ugx(r.cost),
-              r.l.cut ? (
-                <Tag key="w">Cut to fit the budget</Tag>
-              ) : have(s, r.l.med, "store") === 0 ? (
-                "Out of stock"
-              ) : r.mos != null && r.mos < 2 ? (
-                "Short"
-              ) : (
-                "Up to its range"
-              ),
-            ],
-          }))}
-        />
-        <div className="border-tk-line flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
-          <span className="flex flex-col">
-            <b className={cx("text-ui text-tk-ink font-semibold", NUM)}>{ugx(total)}</b>
-            <span className="text-cap text-tk-ink-3">
-              {over
-                ? `${ugx(total - cap)} over the budget of ${ugx(cap)}`
-                : `${ugx(cap - total)} under the budget of ${ugx(cap)}`}
+              />
+            </label>
+          </span>
+        }
+      >
+        <div className="flex flex-col gap-1.5 px-4 pt-3">
+          <span className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="flex items-baseline gap-2">
+              <b className={cx("text-head text-tk-ink font-semibold", NUM)}>{ugx(total)}</b>
+              <span className="text-cap text-tk-ink-3">of {ugx(cap)}</span>
+            </span>
+            <span
+              className={cx("text-cap", over ? "text-tk-ink font-medium" : "text-tk-ink-3", NUM)}
+            >
+              {over ? `${ugx(total - cap)} over the budget` : `${ugx(cap - total)} left`}
             </span>
           </span>
-          <span className="flex flex-wrap gap-2">
-            {over && !sent ? (
-              <Button
-                size="s"
-                onClick={() => {
-                  mut((d) => {
-                    let sum = d.order.lines.reduce(
-                      (n, l) => n + (l.cut ? 0 : l.propose) * cost(l.med),
-                      0,
-                    );
-                    for (const ven of ["Necessary", "Essential"] as const)
-                      for (const l of d.order.lines) {
-                        if (sum <= cap) break;
-                        if (l.cut || MEDS.find((m) => m.id === l.med)!.ven !== ven) continue;
-                        sum -= l.propose * cost(l.med);
-                        l.cut = true;
-                      }
-                    d.order.fitted = true;
-                  });
-                  say("Trimmed: Necessary lines first, then Essential. Vital lines are never cut.");
-                }}
+          <span
+            role="img"
+            aria-label={`Order by VEN: ${VENS.map((v) => `${v} ${ugx(byVen[v])}`).join(", ")}`}
+            className="bg-tk-sunk rounded-mark flex h-2 gap-0.5 overflow-hidden"
+          >
+            {VENS.map((v) =>
+              byVen[v] ? (
+                <span
+                  key={v}
+                  className={cx("block h-full", HUE_DOT[VEN_HUE[v]])}
+                  style={{ width: `${(byVen[v] / Math.max(total, cap, 1)) * 100}%` }}
+                />
+              ) : null,
+            )}
+          </span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            {VENS.map((v) => (
+              <span
+                key={v}
+                className={cx("text-cap text-tk-ink-2 inline-flex items-center gap-1.5", NUM)}
               >
-                Trim to the budget
-              </Button>
-            ) : null}
+                <span aria-hidden className={cx("rounded-mark size-2", HUE_DOT[VEN_HUE[v]])} />
+                {v} {ugx(byVen[v])}
+              </span>
+            ))}
+          </span>
+        </div>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full border-collapse">
+            <caption className="sr-only">Order lines</caption>
+            <thead className="border-tk-line border-b">
+              <tr>
+                {(
+                  [
+                    ["Medicine", "left", "name"],
+                    ["VEN", "left", "ven"],
+                    ["Use a month", "right", null],
+                    ["Here", "right", null],
+                    ["Months now", "right", "mos"],
+                    ["Order", "left", null],
+                    ["Months after", "right", null],
+                    ["Cost", "right", "cost"],
+                    ["", "right", null],
+                  ] as const
+                ).map(([h, al, key]) => (
+                  <th
+                    key={h || "x"}
+                    scope="col"
+                    aria-sort={key && sortBy === key ? "ascending" : undefined}
+                    className={cx(
+                      "text-cap text-tk-ink-3 px-3 py-2 font-medium whitespace-nowrap",
+                      al === "right" ? "text-right" : "text-left",
+                    )}
+                  >
+                    {key ? (
+                      <button
+                        type="button"
+                        onClick={() => setSortBy(key)}
+                        className={cx(
+                          "hover:text-tk-ink rounded-mark",
+                          sortBy === key && "text-tk-ink",
+                          FOCUS,
+                        )}
+                      >
+                        {h}
+                        {sortBy === key ? " ↓" : ""}
+                      </button>
+                    ) : (
+                      h || <span className="sr-only">Remove</span>
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((r) => {
+                const use = (INFO[r.l.med]?.usePerDay ?? 0) * 30;
+                const here = have(s, r.l.med, "store");
+                const after = use > 0 ? (here + r.q) / use : null;
+                const sug = suggest(r.l.med);
+                const setQ = (n: number) =>
+                  mut((d) => {
+                    const x = d.order.lines.find((y) => y.med === r.l.med)!;
+                    x.propose = Math.max(0, n);
+                    x.cut = false;
+                  });
+                const step = Math.max(1, packOf(r.l.med));
+                return (
+                  <tr
+                    key={r.l.med}
+                    className={cx(
+                      "border-tk-line border-b last:border-b-0",
+                      r.l.cut && "text-tk-ink-3",
+                    )}
+                  >
+                    <td className="text-ui px-3 py-2 align-top">
+                      <Two
+                        a={r.m.name}
+                        b={`${ugx(cost(r.l.med))} a ${unit(r.l.med)} · packs of ${n0(step)}`}
+                      />
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      <Label>{r.m.ven}</Label>
+                    </td>
+                    <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right align-top", NUM)}>
+                      {n0(Math.round(use))}
+                    </td>
+                    <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right align-top", NUM)}>
+                      {here ? n0(here) : <Tag state="doing">Out</Tag>}
+                    </td>
+                    <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right align-top", NUM)}>
+                      {r.mos == null ? "No use" : r.mos.toFixed(1)}
+                    </td>
+                    <td className="px-3 py-1.5 align-top">
+                      <span className="flex flex-col gap-1">
+                        <span className="border-tk-line rounded-ctl inline-flex h-8 w-fit items-stretch border">
+                          <button
+                            type="button"
+                            aria-label={`One pack less, ${r.m.name}`}
+                            disabled={sent || r.q === 0}
+                            onClick={() => setQ(r.q - step)}
+                            className={cx(
+                              "text-tk-ink-2 hover:bg-tk-hover w-7 disabled:opacity-40",
+                              FOCUS,
+                            )}
+                          >
+                            −
+                          </button>
+                          <input
+                            inputMode="numeric"
+                            aria-label={`Order quantity, ${r.m.name}`}
+                            value={String(r.q)}
+                            disabled={sent}
+                            onChange={(e) => setQ(Number(e.target.value.replace(/\D/g, "")) || 0)}
+                            className={cx(
+                              "border-tk-line text-ui bg-tk-surface text-tk-ink w-20 border-x px-2 text-right",
+                              NUM,
+                              FOCUS,
+                            )}
+                          />
+                          <button
+                            type="button"
+                            aria-label={`One pack more, ${r.m.name}`}
+                            disabled={sent}
+                            onClick={() => setQ(r.q + step)}
+                            className={cx(
+                              "text-tk-ink-2 hover:bg-tk-hover w-7 disabled:opacity-40",
+                              FOCUS,
+                            )}
+                          >
+                            +
+                          </button>
+                        </span>
+                        <span className="text-cap text-tk-ink-3 flex flex-wrap items-center gap-1.5">
+                          {r.l.cut ? (
+                            <Tag>Cut to fit the budget</Tag>
+                          ) : r.q === sug ? (
+                            "Suggested"
+                          ) : (
+                            <>
+                              Suggested {n0(sug)}
+                              {!sent ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setQ(sug)}
+                                  className={cx(
+                                    "text-tk-ink rounded-mark underline underline-offset-2",
+                                    FOCUS,
+                                  )}
+                                >
+                                  Use it
+                                </button>
+                              ) : null}
+                            </>
+                          )}
+                        </span>
+                      </span>
+                    </td>
+                    <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right align-top", NUM)}>
+                      {after == null ? "No use" : after.toFixed(1)}
+                    </td>
+                    <td
+                      className={cx(
+                        "text-ui text-tk-ink px-3 py-2 text-right align-top font-medium",
+                        NUM,
+                      )}
+                    >
+                      {ugx(r.cost)}
+                    </td>
+                    <td className="px-2 py-1.5 text-right align-top">
+                      <Button
+                        size="s"
+                        tone="ghost"
+                        disabledReason={
+                          sent
+                            ? "The order was sent"
+                            : r.m.ven === "Vital"
+                              ? "A Vital line stays on the order"
+                              : undefined
+                        }
+                        onClick={() =>
+                          mut((d) => {
+                            d.order.lines = d.order.lines.filter((y) => y.med !== r.l.med);
+                          })
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="border-tk-line border-t">
+                <td colSpan={7} className="text-ui text-tk-ink px-3 py-2 font-semibold">
+                  {rows.filter((r) => r.q > 0).length} lines
+                </td>
+                <td className={cx("text-ui text-tk-ink px-3 py-2 text-right font-semibold", NUM)}>
+                  {ugx(total)}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3">
+          {!sent ? (
             <Button
               size="s"
-              tone="primary"
-              disabledReason={
-                sent
-                  ? "The order was sent"
-                  : !inCharge
-                    ? IN_CHARGE_ONLY
-                    : over
-                      ? "Over the budget: trim it or raise the budget"
-                      : undefined
+              onClick={() =>
+                mut((d) => {
+                  for (const l of d.order.lines) {
+                    l.propose = suggest(l.med);
+                    l.cut = false;
+                  }
+                })
               }
+            >
+              Reset to suggested
+            </Button>
+          ) : null}
+          {over && !sent ? (
+            <Button
+              size="s"
               onClick={() => {
                 mut((d) => {
-                  d.order.sent = true;
+                  let sum = d.order.lines.reduce(
+                    (n, l) => n + (l.cut ? 0 : l.propose) * cost(l.med),
+                    0,
+                  );
+                  for (const ven of ["Necessary", "Essential"] as const)
+                    for (const l of d.order.lines) {
+                      if (sum <= cap) break;
+                      if (l.cut || MEDS.find((m) => m.id === l.med)!.ven !== ven) continue;
+                      sum -= l.propose * cost(l.med);
+                      l.cut = true;
+                    }
+                  d.order.fitted = true;
                 });
-                say("Order sent. Nothing leaves this preview.");
+                say("Trimmed: Necessary lines first, then Essential. Vital lines are never cut.");
               }}
             >
-              {sent ? "Sent" : "Send the order"}
+              Trim to the budget
             </Button>
-          </span>
+          ) : null}
+          <Button
+            size="s"
+            tone="primary"
+            disabledReason={
+              sent
+                ? "The order was sent"
+                : !inCharge
+                  ? IN_CHARGE_ONLY
+                  : over
+                    ? "Over the budget: trim it or raise the budget"
+                    : undefined
+            }
+            onClick={() => {
+              mut((d) => {
+                d.order.sent = true;
+              });
+              say("Order sent. Nothing leaves this preview.");
+            }}
+          >
+            {sent ? "Sent" : "Send the order"}
+          </Button>
         </div>
       </Panel>
     </>
@@ -2101,7 +2969,6 @@ function StockCard({ med, setMed }: { med: string; setMed: (m: string) => void }
   return (
     <Panel
       title={`Stock card · ${medName(med)}`}
-      aside="Every movement is kept with its voucher, receipt or count number. Nothing is deleted; a mistake is corrected by a new line."
       actions={
         <PickField
           label="Stock card for"
