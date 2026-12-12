@@ -43,21 +43,12 @@ import {
   RadioGroup,
   RollNumber,
   SearchBox,
+  Select,
   Shake,
   SwapText,
   Tag,
 } from "@/components/tether-kit";
-import {
-  Details,
-  FormDialog,
-  Inset,
-  Panel,
-  Person,
-  PickField,
-  Quiet,
-  Sub,
-  TextField,
-} from "./desk-frame";
+import { Details, FormDialog, Inset, Panel, Person, PickField, Sub, TextField } from "./desk-frame";
 import { CD_KIND, CD_NOW, CD_PRESCRIBERS, CD_WARD_STAFF, cdAt } from "./pharmacy-cd-seed";
 import { med, medName, placeName, PTS, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
@@ -189,7 +180,7 @@ function Chips<V extends string>({
           disabled={!it.n && value !== it.value}
           onClick={() => onChange(it.value)}
           className={cx(
-            "text-ui rounded-ctl inline-flex min-h-7 items-center gap-1.5 px-2.5 whitespace-nowrap disabled:opacity-40",
+            "text-ui rounded-ctl inline-flex min-h-8 items-center gap-1.5 px-2.5 whitespace-nowrap disabled:opacity-40",
             value === it.value
               ? "bg-tk-sunk text-tk-ink font-medium"
               : "text-tk-ink-2 hover:bg-tk-hover",
@@ -203,6 +194,33 @@ function Chips<V extends string>({
     </span>
   );
 }
+
+/** Pick one place, or all of them. */
+const PlacePick = ({
+  value,
+  onChange,
+  places = CD_PLACES,
+}: {
+  value: PlaceId | "";
+  onChange: (p: PlaceId | "") => void;
+  places?: PlaceId[];
+}) => (
+  <Select
+    aria-label="Place"
+    value={value}
+    onChange={(e) => onChange(e.target.value as PlaceId | "")}
+    className="h-8 w-44"
+  >
+    <option value="">All places</option>
+    {places.map((p) => (
+      <option key={p} value={p}>
+        {placeName(p)}
+      </option>
+    ))}
+  </Select>
+);
+const has = (word: string, parts: (string | null | undefined)[]) =>
+  !word || parts.filter(Boolean).join(" ").toLowerCase().includes(word);
 
 const Toolbar = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">{children}</div>
@@ -655,7 +673,6 @@ function RegistersTable({
     <Panel
       title="Registers"
       count={rows.length}
-      aside="One register per medicine per place. The register is the ledger itself."
       actions={
         <span role="group" aria-label="Group the registers" className="flex flex-wrap gap-1">
           {(
@@ -1211,11 +1228,6 @@ function Ledger({
           </tbody>
         </table>
       </div>
-      <Quiet>
-        Every line is a movement, so the balance cannot drift from the stock, and nothing can be
-        deleted: a correction is a new signed line. The real register also records each dose and
-        what was discarded from an opened ampoule; the preview counts units only.
-      </Quiet>
     </Panel>
   );
 }
@@ -1233,6 +1245,25 @@ const SPAN_WORD: Record<Span, string> = {
 };
 type WitFilter = "all" | "none" | "paper" | "late";
 
+const WIT_WORD: Record<WitFilter, string> = {
+  all: "Any witness",
+  none: "No witness",
+  paper: "On paper",
+  late: "Added late",
+};
+const LINE_TYPES: CdMove[] = ["receive", "issue", "give", "handout", "return", "destroy", "adjust"];
+const dayOf = (at: string) => at.split(", ")[0]!;
+const TODAY = dayOf(cdAt(CD_NOW));
+const YESTERDAY = dayOf(cdAt(CD_NOW - 1440));
+const dayWord = (d: string) =>
+  d === TODAY ? `Today · ${d}` : d === YESTERDAY ? `Yesterday · ${d}` : d;
+
+type LineRow = { r: CdRegister; e: CdEntry; key: string };
+
+/**
+ * Every register's lines in one list, for a look across the cupboard: by day when read by time, each line opening
+ * to its details. The filters sit in one row; what is filtered is said in words under them and clears in one press.
+ */
 function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
   const { s } = useCd();
   const [q, setQ] = useState("");
@@ -1240,51 +1271,71 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
   const [place, setPlace] = useState<PlaceId | "">("");
   const [wit, setWit] = useState<WitFilter>("all");
   const [span, setSpan] = useState<Span>("all");
+  const [open, setOpen] = useState<string | null>(null);
   const { sort, dir, onSort } = useSort<LineSort>("when", -1);
-  const inSpan = (e: CdEntry) => span === "all" || (e.ts ?? 0) > CD_NOW - SPAN_MIN[span];
-  const everything = s.registers.flatMap((r) => r.entries.map((e) => ({ r, e })));
-  const all = everything.filter((x) => inSpan(x.e));
   const witTest: Record<WitFilter, (e: CdEntry) => boolean> = {
     all: () => true,
     none: (e) => !e.witness && e.type !== "open",
     paper: (e) => !!e.witness?.endsWith("(paper)"),
     late: (e) => !!e.entered || !!e.tags?.includes("Witness added late"),
   };
+  const everything: LineRow[] = s.registers.flatMap((r) =>
+    r.entries.map((e) => ({ r, e, key: `${r.id}-${e.no}` })),
+  );
   const word = q.trim().toLowerCase();
-  const base = all
-    .filter((x) => !place || x.r.place === place)
-    .filter((x) => witTest[wit](x.e))
-    .filter(
-      (x) =>
-        !word ||
-        [x.e.what, x.e.by, x.e.witness ?? "", x.e.ref ?? "", medName(x.r.med)]
-          .join(" ")
-          .toLowerCase()
-          .includes(word),
-    );
-  const rows = base
-    .filter((x) => type === "all" || x.e.type === type)
+  const pass = (x: LineRow, skip?: "type" | "wit" | "span" | "place") =>
+    (skip === "span" || span === "all" || (x.e.ts ?? 0) > CD_NOW - SPAN_MIN[span]) &&
+    (skip === "place" || !place || x.r.place === place) &&
+    (skip === "wit" || witTest[wit](x.e)) &&
+    (skip === "type" || type === "all" || x.e.type === type) &&
+    has(word, [
+      x.e.what,
+      x.e.by,
+      x.e.witness,
+      x.e.ref,
+      x.e.batch,
+      x.e.prescriber,
+      medName(x.r.med),
+    ]);
+  const rows = everything
+    .filter((x) => pass(x))
     .sort((a, b) => {
       const k =
         sort === "med"
-          ? medName(a.r.med).localeCompare(medName(b.r.med))
+          ? medName(a.r.med).localeCompare(medName(b.r.med)) ||
+            CD_PLACES.indexOf(a.r.place) - CD_PLACES.indexOf(b.r.place)
           : sort === "place"
             ? CD_PLACES.indexOf(a.r.place) - CD_PLACES.indexOf(b.r.place)
             : tsOf(a.e) - tsOf(b.e);
       return (k || tsOf(a.e) - tsOf(b.e)) * dir;
     });
-  const TYPES: CdMove[] = ["receive", "issue", "give", "handout", "return", "destroy", "adjust"];
+  const byDay = sort === "when";
+  const days = byDay
+    ? rows.reduce<{ day: string; rows: LineRow[] }[]>((acc, x) => {
+        const d = dayOf(x.e.at);
+        const last = acc[acc.length - 1];
+        if (last && last.day === d) last.rows.push(x);
+        else acc.push({ day: d, rows: [x] });
+        return acc;
+      }, [])
+    : [{ day: "", rows }];
   const cols: Col<LineSort>[] = [
-    { head: "When", sort: "when" },
-    { head: "Medicine", sort: "med" },
-    { head: "Place", sort: "place" },
+    { head: byDay ? "Time" : "When", sort: "when" },
+    { head: "Register", sort: "med" },
     { head: "Line" },
     { head: "In", right: true },
     { head: "Out", right: true },
     { head: "Balance", right: true },
     { head: "Signed" },
     { head: "Witness" },
-    { head: "" },
+  ];
+  /* What is filtered, in words, each one removable on its own. */
+  const active: { label: string; off: () => void }[] = [
+    ...(word ? [{ label: `“${q.trim()}”`, off: () => setQ("") }] : []),
+    ...(place ? [{ label: placeName(place), off: () => setPlace("") }] : []),
+    ...(type !== "all" ? [{ label: CD_KIND[type], off: () => setType("all") }] : []),
+    ...(wit !== "all" ? [{ label: WIT_WORD[wit], off: () => setWit("all") }] : []),
+    ...(span !== "all" ? [{ label: SPAN_WORD[span], off: () => setSpan("all") }] : []),
   ];
   const clear = () => {
     setQ("");
@@ -1293,69 +1344,83 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
     setType("all");
     setSpan("all");
   };
-  const sumIn = rows.reduce((n, x) => n + x.e.qtyIn, 0);
-  const sumOut = rows.reduce((n, x) => n + x.e.qtyOut, 0);
+  const sum = (list: LineRow[], k: "qtyIn" | "qtyOut") => list.reduce((n, x) => n + x.e[k], 0);
   return (
-    <Panel
-      title="All lines"
-      count={rows.length}
-      aside="Every register's lines in one list. Open a line's register to see it in book order."
-    >
+    <Panel title="All lines" count={rows.length}>
       <Toolbar>
-        <Search label="Find a name or reference" value={q} onChange={setQ} />
-        <span className="w-44">
-          <PickField
-            label="Place"
-            value={place}
-            onChange={setPlace}
-            placeholder="All places"
-            options={CD_PLACES.map((p) => ({ value: p, label: placeName(p) }))}
-          />
-        </span>
-        <Chips
-          label="Witness"
-          value={wit}
-          onChange={setWit}
-          items={(
-            [
-              ["all", "Any witness"],
-              ["none", "No witness"],
-              ["paper", "On paper"],
-              ["late", "Late"],
-            ] as const
-          ).map(([value, label]) => ({
-            value,
-            label,
-            n: all.filter((x) => (!place || x.r.place === place) && witTest[value](x.e)).length,
-          }))}
-        />
-      </Toolbar>
-      <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5">
-        <Chips
-          label="When"
-          value={span}
-          onChange={setSpan}
-          items={(["day", "week", "month", "all"] as const).map((k) => ({
-            value: k,
-            label: SPAN_WORD[k],
-            n: everything.filter((x) => k === "all" || (x.e.ts ?? 0) > CD_NOW - SPAN_MIN[k]).length,
-          }))}
-        />
-        <span aria-hidden className="bg-tk-line h-5 w-px" />
-        <Chips
-          label="Kind of line"
+        <Search label="Find a name, batch or reference" value={q} onChange={setQ} />
+        <PlacePick value={place} onChange={setPlace} />
+        <Select
+          aria-label="Kind of line"
           value={type}
-          onChange={setType}
-          items={[
-            { value: "all" as const, label: "All", n: base.length },
-            ...TYPES.map((t) => ({
-              value: t,
-              label: CD_KIND[t],
-              n: base.filter((x) => x.e.type === t).length,
-            })),
-          ]}
-        />
-        <span className="ml-auto flex">
+          onChange={(e) => setType(e.target.value as CdMove | "all")}
+          className="h-8 w-48"
+        >
+          <option value="all">Any kind of line</option>
+          {LINE_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {`${CD_KIND[t]} (${everything.filter((x) => x.e.type === t && pass(x, "type")).length})`}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Witness"
+          value={wit}
+          onChange={(e) => setWit(e.target.value as WitFilter)}
+          className="h-8 w-40"
+        >
+          {(["all", "none", "paper", "late"] as const).map((w) => (
+            <option key={w} value={w}>
+              {w === "all"
+                ? WIT_WORD[w]
+                : `${WIT_WORD[w]} (${everything.filter((x) => witTest[w](x.e) && pass(x, "wit")).length})`}
+            </option>
+          ))}
+        </Select>
+      </Toolbar>
+      <div className="border-tk-line flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-t px-4 py-1.5">
+        <span className={cx("text-cap text-tk-ink-2", NUM)}>
+          {active.length
+            ? `${rows.length} of ${everything.length} lines`
+            : `All ${everything.length} lines`}
+        </span>
+        {active.map((f) => (
+          <button
+            key={f.label}
+            type="button"
+            onClick={f.off}
+            aria-label={`Remove the filter: ${f.label}`}
+            className={cx(
+              "text-cap bg-tk-sunk text-tk-ink hover:bg-tk-hover rounded-mark inline-flex items-center gap-1 px-1.5 py-0.5",
+              FOCUS,
+            )}
+          >
+            {f.label}
+            <span aria-hidden className="text-tk-ink-3">
+              ×
+            </span>
+          </button>
+        ))}
+        {active.length > 1 ? (
+          <Button size="s" tone="ghost" onClick={clear}>
+            Clear all
+          </Button>
+        ) : null}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="flex">
+            <Chips
+              label="When"
+              value={span}
+              onChange={setSpan}
+              items={(["day", "week", "month", "all"] as const).map((k) => ({
+                value: k,
+                label: SPAN_WORD[k],
+                n: everything.filter(
+                  (x) => (k === "all" || (x.e.ts ?? 0) > CD_NOW - SPAN_MIN[k]) && pass(x, "span"),
+                ).length,
+              }))}
+            />
+          </span>
           <Csv
             name="cd-all-lines"
             head={[
@@ -1365,6 +1430,7 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
               "Line",
               "Kind",
               "Reference",
+              "Batch",
               "In",
               "Out",
               "Balance",
@@ -1378,6 +1444,7 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
               e.what,
               e.kind,
               e.ref ?? "",
+              e.batch ?? "",
               e.qtyIn || "",
               e.qtyOut || "",
               e.balance,
@@ -1392,34 +1459,148 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
           <caption className="sr-only">All controlled-drug lines</caption>
           <Head cols={cols} sort={sort} dir={dir} onSort={onSort} />
           <tbody>
-            {rows.map(({ r, e }) => (
-              <tr key={`${r.id}-${e.no}`} className="border-tk-line hover:bg-tk-hover border-b">
-                <td className={cx(TD, "whitespace-nowrap", NUM)}>{e.at}</td>
-                <td className={TD}>{medName(r.med)}</td>
-                <td className={cx(TD, "whitespace-nowrap")}>{placeName(r.place)}</td>
-                <td className={cx(TD, "min-w-56")}>
-                  <Two
-                    a={e.what}
-                    b={[e.kind, e.ref, e.entered ? `typed ${e.entered}` : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  />
-                </td>
-                <td className={TDN}>{e.qtyIn || ""}</td>
-                <td className={TDN}>{e.qtyOut || ""}</td>
-                <td className={cx(TDN, "text-tk-ink font-medium")}>{e.balance}</td>
-                <td className={TD}>
-                  <Person name={e.by} />
-                </td>
-                <td className={TD}>
-                  <WitnessCell e={e} />
-                </td>
-                <td className="px-2 py-1.5 text-right align-top whitespace-nowrap">
-                  <Button size="s" tone="ghost" onClick={() => onOpen(r.id)}>
-                    Open register
-                  </Button>
-                </td>
-              </tr>
+            {days.map((d) => (
+              <Fragment key={d.day || "all"}>
+                {byDay ? (
+                  <tr className="bg-tk-sunk">
+                    <th
+                      scope="colgroup"
+                      colSpan={cols.length}
+                      className="text-cap text-tk-ink-2 px-4 py-1.5 text-left font-medium"
+                    >
+                      <span className="flex flex-wrap items-baseline gap-x-3">
+                        <span className="text-tk-ink">{dayWord(d.day)}</span>
+                        <span className={cx("text-tk-ink-3 font-normal", NUM)}>
+                          {d.rows.length} {d.rows.length === 1 ? "line" : "lines"} ·{" "}
+                          {sum(d.rows, "qtyIn")} in · {sum(d.rows, "qtyOut")} out
+                        </span>
+                      </span>
+                    </th>
+                  </tr>
+                ) : null}
+                {d.rows.map((x) => {
+                  const { r, e } = x;
+                  const on = open === x.key;
+                  const toggle = () => setOpen(on ? null : x.key);
+                  const tags = (e.tags ?? []).filter(
+                    (t) => t !== "Witness added late" && t !== "Paper witness",
+                  );
+                  return (
+                    <Fragment key={x.key}>
+                      <tr
+                        onClick={toggle}
+                        className={cx(
+                          "border-tk-line cursor-pointer border-b",
+                          on ? "bg-tk-sunk" : "hover:bg-tk-hover",
+                        )}
+                      >
+                        <td className={cx(TD, "whitespace-nowrap", NUM)}>
+                          <button
+                            type="button"
+                            aria-expanded={on}
+                            aria-label={`${e.at}, ${medName(r.med)} at ${placeName(r.place)}: ${on ? "hide" : "show"} details`}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              toggle();
+                            }}
+                            className={cx("rounded-mark flex items-start gap-1.5 text-left", FOCUS)}
+                          >
+                            <ChevronRightIcon
+                              {...ICON}
+                              className={cx(
+                                "text-tk-ink-3 ease-tk mt-0.5 size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+                                on && "rotate-90",
+                              )}
+                            />
+                            {byDay ? e.at.split(", ")[1] : e.at}
+                          </button>
+                        </td>
+                        <td className={cx(TD, "whitespace-nowrap")}>
+                          <Two a={medName(r.med)} b={placeName(r.place)} />
+                        </td>
+                        <td className={cx(TD, "min-w-56")}>
+                          <span className="flex flex-col gap-0.5">
+                            <span className="text-tk-ink font-medium">{e.what}</span>
+                            <span className="text-cap text-tk-ink-3 flex flex-wrap items-center gap-1">
+                              {e.kind}
+                              {e.ref ? (
+                                <>
+                                  {" · "}
+                                  <Code>{e.ref}</Code>
+                                </>
+                              ) : null}
+                              {tags.map((t) => (
+                                <Tag key={t}>{t}</Tag>
+                              ))}
+                            </span>
+                          </span>
+                        </td>
+                        <td className={TDN}>{e.qtyIn || ""}</td>
+                        <td className={TDN}>{e.qtyOut || ""}</td>
+                        <td className={cx(TDN, "text-tk-ink font-semibold")}>{e.balance}</td>
+                        <td className={TD}>
+                          <Person name={e.by} />
+                        </td>
+                        <td className={TD}>
+                          <WitnessCell e={e} />
+                        </td>
+                      </tr>
+                      {on ? (
+                        <tr className="border-tk-line bg-tk-sunk border-b">
+                          <td />
+                          <td colSpan={cols.length - 1} className="px-3 pb-3">
+                            <div className="animate-tk-swap flex flex-wrap items-start gap-x-8 gap-y-3">
+                              <div className="max-w-xl min-w-64 flex-1">
+                                <Details
+                                  label={`Line ${e.no} of ${regTitle(r)}`}
+                                  items={[
+                                    {
+                                      icon: null,
+                                      label: "Register",
+                                      value: `${regTitle(r)}, line ${e.no}`,
+                                    },
+                                    {
+                                      icon: null,
+                                      label: "Units",
+                                      value: e.qtyIn ? `${e.qtyIn} in` : `${e.qtyOut} out`,
+                                    },
+                                    {
+                                      icon: null,
+                                      label: "Batch",
+                                      value: e.batch ? <Code>{e.batch}</Code> : "Not recorded",
+                                      none: !e.batch,
+                                    },
+                                    {
+                                      icon: null,
+                                      label: "Prescriber",
+                                      value: e.prescriber ?? "Not a patient line",
+                                      none: !e.prescriber,
+                                    },
+                                    {
+                                      icon: null,
+                                      label: "Typed",
+                                      value: e.entered ?? `At the time, by ${e.by}`,
+                                    },
+                                  ]}
+                                />
+                              </div>
+                              <Button
+                                size="s"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  onOpen(r.id);
+                                }}
+                              >
+                                Open the register
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </Fragment>
             ))}
             {rows.length === 0 ? (
               <Empty cols={cols.length} onClear={clear}>
@@ -1432,14 +1613,16 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
               <tr className="bg-tk-sunk">
                 <th
                   scope="row"
-                  colSpan={4}
+                  colSpan={3}
                   className={cx(TD, "text-cap text-tk-ink-2 text-left font-medium")}
                 >
                   {rows.length} {rows.length === 1 ? "line" : "lines"} shown
                 </th>
-                <td className={cx(TDN, "text-tk-ink font-semibold")}>{sumIn || ""}</td>
-                <td className={cx(TDN, "text-tk-ink font-semibold")}>{sumOut || ""}</td>
-                <td colSpan={4} className={cx(TD, "text-cap text-tk-ink-3")}>
+                <td className={cx(TDN, "text-tk-ink font-semibold")}>{sum(rows, "qtyIn") || ""}</td>
+                <td className={cx(TDN, "text-tk-ink font-semibold")}>
+                  {sum(rows, "qtyOut") || ""}
+                </td>
+                <td colSpan={3} className={cx(TD, "text-cap text-tk-ink-3")}>
                   Units in and out across the lines shown; each register keeps its own balance.
                 </td>
               </tr>
@@ -1453,20 +1636,47 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
 
 /* ─── To fix ────────────────────────────────────────────────────────────────────────────────────────── */
 
+type FixSort = "kind" | "place" | "since";
+
 function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
   const { s } = usePharm();
   const [k, setK] = useState<FlagKind | "all">("all");
   const [closed, setClosed] = useState(false);
-  const pool = s.flags.filter((f) => (closed ? !!f.closed : !f.closed));
+  const [q, setQ] = useState("");
+  const [place, setPlace] = useState<PlaceId | "">("");
+  const { sort, dir, onSort } = useSort<FixSort>("kind");
+  const word = q.trim().toLowerCase();
+  const pool = s.flags
+    .filter((f) => (closed ? !!f.closed : !f.closed))
+    .filter((f) => !place || f.place === place)
+    .filter((f) => has(word, [f.title, f.meta, f.closed, FLAG_WORD[f.kind]]));
   const rows = pool
     .filter((f) => k === "all" || f.kind === k)
-    .sort((a, b) => FLAG_ORDER.indexOf(a.kind) - FLAG_ORDER.indexOf(b.kind));
-  const cols = ["Kind", "What", "Place", "Since", ""];
+    .sort((a, b) => {
+      const n =
+        sort === "kind"
+          ? FLAG_ORDER.indexOf(a.kind) - FLAG_ORDER.indexOf(b.kind)
+          : sort === "place"
+            ? CD_PLACES.indexOf(a.place ?? "store") - CD_PLACES.indexOf(b.place ?? "store")
+            : (a.ts ?? 0) - (b.ts ?? 0);
+      return (n || (a.ts ?? 0) - (b.ts ?? 0)) * dir;
+    });
+  const cols: Col<FixSort>[] = [
+    { head: "Kind", sort: "kind" },
+    { head: "What" },
+    { head: "Place", sort: "place" },
+    { head: "Since", sort: "since" },
+    { head: "" },
+  ];
+  const clear = () => {
+    setQ("");
+    setPlace("");
+    setK("all");
+  };
   return (
     <Panel
       title={closed ? "Closed" : "To fix"}
       count={rows.length}
-      aside="Most serious first. Each one is closed by a signed action, never deleted."
       actions={
         <Button size="s" tone="ghost" onClick={() => setClosed((x) => !x)}>
           {closed ? "Show open" : `Show closed (${s.flags.filter((f) => f.closed).length})`}
@@ -1474,6 +1684,8 @@ function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
       }
     >
       <Toolbar>
+        <Search label="Find a line or name" value={q} onChange={setQ} />
+        <PlacePick value={place} onChange={setPlace} />
         <Chips
           label="Kind"
           value={k}
@@ -1487,19 +1699,25 @@ function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
             })),
           ]}
         />
+        <span className="ml-auto flex">
+          <Csv
+            name={closed ? "cd-closed" : "cd-to-fix"}
+            head={["Kind", "What", "Detail", "Place", "Since", "State"]}
+            rows={rows.map((f) => [
+              FLAG_WORD[f.kind],
+              f.title,
+              f.closed ?? f.meta ?? "",
+              f.place ? placeName(f.place) : "",
+              f.ts != null ? cdAt(f.ts) : "Earlier",
+              f.closed ? "Closed" : "Open",
+            ])}
+          />
+        </span>
       </Toolbar>
       <div className={SCROLL}>
         <table className="w-full border-collapse">
           <caption className="sr-only">Controlled drugs: to fix</caption>
-          <thead>
-            <tr>
-              {cols.map((h, i) => (
-                <th key={h || i} scope="col" className={cx(TH, "text-left")}>
-                  {h || <span className="sr-only">Action</span>}
-                </th>
-              ))}
-            </tr>
-          </thead>
+          <Head cols={cols} sort={sort} dir={dir} onSort={onSort} />
           <tbody>
             {rows.map((f) => (
               <tr key={f.id} className="border-tk-line hover:bg-tk-hover border-b">
@@ -1514,7 +1732,7 @@ function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
                     </Flag>
                   )}
                 </td>
-                <td className={TD}>
+                <td className={cx(TD, "min-w-56")}>
                   <Two a={f.title} b={f.closed ?? f.meta} />
                 </td>
                 <td className={cx(TD, "whitespace-nowrap")}>
@@ -1523,7 +1741,7 @@ function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
                 <td className={cx(TD, "whitespace-nowrap", NUM)}>
                   {f.ts != null ? cdAt(f.ts) : "Earlier"}
                 </td>
-                <td className="px-2 py-1.5 text-right align-top">
+                <td className="px-2 py-1.5 text-right align-top whitespace-nowrap">
                   {f.closed ? null : (
                     <Button
                       size="s"
@@ -1537,10 +1755,12 @@ function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
               </tr>
             ))}
             {rows.length === 0 ? (
-              <Empty cols={cols.length}>
-                {closed
-                  ? "Nothing closed yet."
-                  : "Nothing to fix. Every line is witnessed and every count matches."}
+              <Empty cols={cols.length} onClear={word || place || k !== "all" ? clear : undefined}>
+                {word || place || k !== "all"
+                  ? "Nothing matches."
+                  : closed
+                    ? "Nothing closed yet."
+                    : "Nothing to fix. Every line is witnessed and every count matches."}
               </Empty>
             ) : null}
           </tbody>
@@ -1553,6 +1773,13 @@ function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
 /* ─── Balance checks ────────────────────────────────────────────────────────────────────────────────── */
 
 type CheckFilter = "all" | "ok" | "open" | "resolved";
+type CheckSort = "when" | "place";
+type PlaceState = "due" | "off" | "ok";
+const PLACE_STATE_WORD: Record<PlaceState, string> = {
+  due: "Due",
+  off: "Not matching",
+  ok: "Up to date",
+};
 
 function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
   const cd = useCd();
@@ -1560,15 +1787,71 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
   const [f, setF] = useState<CheckFilter>("all");
   const [p, setP] = useState<PlaceId | "">("");
   const [open, setOpen] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [ps, setPs] = useState<PlaceState | "all">("all");
+  const { sort, dir, onSort } = useSort<CheckSort>("when", -1);
+  const word = q.trim().toLowerCase();
   const hist = [...s.checks]
     .filter((c) => !p || c.place === p)
-    .sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
-  const rows = hist.filter((c) => f === "all" || c.result === f);
+    .filter((c) => has(word, [c.by, c.witness, placeName(c.place), c.resolved]));
+  const rows = hist
+    .filter((c) => f === "all" || c.result === f)
+    .sort((a, b) => {
+      const n =
+        sort === "place"
+          ? CD_PLACES.indexOf(a.place) - CD_PLACES.indexOf(b.place)
+          : (a.ts ?? 0) - (b.ts ?? 0);
+      return (n || (a.ts ?? 0) - (b.ts ?? 0)) * dir;
+    });
   const WORD = { ok: "Matches", open: "Not matching", resolved: "Resolved" };
+  const stateOf = (pl: PlaceId): PlaceState =>
+    cd.due(pl) ? "due" : cd.lastCheck(pl)?.result === "open" ? "off" : "ok";
+  const placeRows = cd.places.filter((pl) => ps === "all" || stateOf(pl) === ps);
+  const clear = () => {
+    setQ("");
+    setP("");
+    setF("all");
+  };
   return (
     <>
-      <Panel title="Places" count={cd.places.length} aside="Always counted with a witness.">
-        <div className={cx(SCROLL, "border-t-0")}>
+      <Panel title="Places" count={placeRows.length}>
+        <Toolbar>
+          <Chips
+            label="State"
+            value={ps}
+            onChange={setPs}
+            items={[
+              { value: "all" as const, label: "All", n: cd.places.length },
+              ...(["due", "off", "ok"] as const).map((x) => ({
+                value: x,
+                label: PLACE_STATE_WORD[x],
+                n: cd.places.filter((pl) => stateOf(pl) === x).length,
+              })),
+            ]}
+          />
+          <span className="ml-auto flex">
+            <Csv
+              name="cd-places"
+              head={["Place", "Holds", "How often", "Last checked", "By", "Witness", "State"]}
+              rows={placeRows.map((pl) => {
+                const last = cd.lastCheck(pl);
+                return [
+                  placeName(pl),
+                  s.registers
+                    .filter((r) => r.place === pl)
+                    .map((r) => `${medName(r.med)} ${r.balance}`)
+                    .join("; "),
+                  CADENCE(pl),
+                  last?.at ?? "Never",
+                  last?.by ?? "",
+                  last?.witness ?? "",
+                  PLACE_STATE_WORD[stateOf(pl)],
+                ];
+              })}
+            />
+          </span>
+        </Toolbar>
+        <div className={SCROLL}>
           <table className="w-full border-collapse">
             <caption className="sr-only">Places holding controlled medicines</caption>
             <thead>
@@ -1581,7 +1864,7 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
               </tr>
             </thead>
             <tbody>
-              {cd.places.map((pl) => {
+              {placeRows.map((pl) => {
                 const last = cd.lastCheck(pl);
                 const due = cd.due(pl);
                 return (
@@ -1627,17 +1910,10 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
           </table>
         </div>
       </Panel>
-      <Panel title="Balance checks" count={rows.length} aside="A blind count, then the register.">
+      <Panel title="Balance checks" count={rows.length}>
         <Toolbar>
-          <span className="w-44">
-            <PickField
-              label="Place"
-              value={p}
-              onChange={setP}
-              placeholder="All places"
-              options={cd.places.map((x) => ({ value: x, label: placeName(x) }))}
-            />
-          </span>
+          <Search label="Find a name" value={q} onChange={setQ} />
+          <PlacePick value={p} onChange={setP} places={cd.places} />
           <Chips
             label="Result"
             value={f}
@@ -1648,19 +1924,38 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
               n: x === "all" ? hist.length : hist.filter((c) => c.result === x).length,
             }))}
           />
+          <span className="ml-auto flex">
+            <Csv
+              name="cd-balance-checks"
+              head={["When", "Place", "Counted", "Result", "Signed", "Witness", "Note"]}
+              rows={rows.map((c) => [
+                c.at,
+                placeName(c.place),
+                c.counted,
+                WORD[c.result],
+                c.by,
+                c.witness,
+                c.resolved ?? "",
+              ])}
+            />
+          </span>
         </Toolbar>
         <div className={SCROLL}>
           <table className="w-full border-collapse">
             <caption className="sr-only">Balance checks</caption>
-            <thead>
-              <tr>
-                {["When", "Place", "Counted", "Result", "Signed", "Witness"].map((h) => (
-                  <th key={h} scope="col" className={cx(TH, "text-left")}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            <Head
+              cols={[
+                { head: "When", sort: "when" },
+                { head: "Place", sort: "place" },
+                { head: "Counted" },
+                { head: "Result" },
+                { head: "Signed" },
+                { head: "Witness" },
+              ]}
+              sort={sort}
+              dir={dir}
+              onSort={onSort}
+            />
             <tbody>
               {rows.map((c) => (
                 <Fragment key={c.id}>
@@ -1742,7 +2037,11 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
                   ) : null}
                 </Fragment>
               ))}
-              {rows.length === 0 ? <Empty cols={6}>No balance check matches.</Empty> : null}
+              {rows.length === 0 ? (
+                <Empty cols={6} onClear={clear}>
+                  No balance check matches.
+                </Empty>
+              ) : null}
             </tbody>
           </table>
         </div>
@@ -1762,23 +2061,25 @@ function ReceiptsView({ onReceive }: { onReceive: (id: string) => void }) {
     all.some((r) => r.state === "on_the_way") ? "on_the_way" : "all",
   );
   const [q, setQ] = useState("");
+  const [into, setInto] = useState<PlaceId | "">("");
+  const [kind, setKind] = useState<CdReceipt["kind"] | "all">("all");
   const word = q.trim().toLowerCase();
   const test = (r: CdReceipt) =>
     f === "all" ? true : f === "on_the_way" ? r.state === "on_the_way" : r.state !== "on_the_way";
-  const rows = all
+  const base = all
     .filter(test)
-    .filter(
-      (r) =>
-        !word ||
-        [r.ref, r.from, placeName(r.to), medName(r.med)].join(" ").toLowerCase().includes(word),
-    );
+    .filter((r) => !into || r.to === into)
+    .filter((r) => has(word, [r.ref, r.from, placeName(r.to), medName(r.med), r.sentBy]));
+  const rows = base.filter((r) => kind === "all" || r.kind === kind);
+  const clear = () => {
+    setQ("");
+    setInto("");
+    setKind("all");
+    setF("all");
+  };
   const cols = ["Sent", "Medicine", "From", "Into", "Kind", "Units", "Reference", "State", ""];
   return (
-    <Panel
-      title="Receipts into a register"
-      count={rows.length}
-      aside="Stock counts at a place only once it is entered there with a witness."
-    >
+    <Panel title="Receipts into a register" count={rows.length}>
       <Toolbar>
         <Search label="Find a reference" value={q} onChange={setQ} />
         <Chips
@@ -1799,6 +2100,55 @@ function ReceiptsView({ onReceive }: { onReceive: (id: string) => void }) {
             { value: "all", label: "All", n: all.length },
           ]}
         />
+        <PlacePick value={into} onChange={setInto} />
+        <Chips
+          label="Kind"
+          value={kind}
+          onChange={setKind}
+          items={[
+            { value: "all" as const, label: "Any kind", n: base.length },
+            ...(Object.keys(RECEIPT_KIND) as CdReceipt["kind"][]).map((x) => ({
+              value: x,
+              label: RECEIPT_KIND[x],
+              n: base.filter((r) => r.kind === x).length,
+            })),
+          ]}
+        />
+        <span className="ml-auto flex">
+          <Csv
+            name="cd-receipts"
+            head={[
+              "Sent",
+              "Sent by",
+              "Medicine",
+              "From",
+              "Into",
+              "Kind",
+              "Units",
+              "Counted",
+              "Reference",
+              "State",
+              "Entered",
+              "By",
+              "Witness",
+            ]}
+            rows={rows.map((r) => [
+              r.sent,
+              r.sentBy,
+              medName(r.med),
+              r.from,
+              placeName(r.to),
+              RECEIPT_KIND[r.kind],
+              r.qty,
+              r.counted ?? "",
+              r.ref,
+              r.state === "on_the_way" ? "To enter" : r.state === "short" ? "Short" : "Entered",
+              r.received ?? "",
+              r.by ?? "",
+              r.witness ?? "",
+            ])}
+          />
+        </span>
       </Toolbar>
       <div className={SCROLL}>
         <table className="w-full border-collapse">
@@ -1857,7 +2207,14 @@ function ReceiptsView({ onReceive }: { onReceive: (id: string) => void }) {
                 </td>
               </tr>
             ))}
-            {rows.length === 0 ? <Empty cols={cols.length}>Nothing on the way.</Empty> : null}
+            {rows.length === 0 ? (
+              <Empty
+                cols={cols.length}
+                onClear={word || into || kind !== "all" || f !== "all" ? clear : undefined}
+              >
+                {word || into || kind !== "all" ? "Nothing matches." : "Nothing on the way."}
+              </Empty>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -1877,14 +2234,24 @@ function DestroyView({
   const { s, inCharge } = usePharm();
   const all = s.cdDisposals ?? [];
   const [f, setF] = useState<"held" | "destroyed">("held");
-  const rows = all.filter((x) => x.state === f);
+  const [q, setQ] = useState("");
+  const [place, setPlace] = useState<PlaceId | "">("");
+  const word = q.trim().toLowerCase();
+  const rows = all
+    .filter((x) => x.state === f)
+    .filter((x) => !place || x.place === place)
+    .filter((x) => has(word, [medName(x.med), x.reason, x.batch, x.by, x.cert, x.witness]));
+  const units = rows.reduce((n, x) => n + x.qty, 0);
+  const clearD = () => {
+    setQ("");
+    setPlace("");
+  };
   const returns = (s.cdReceipts ?? []).filter((r) => r.kind === "return");
   return (
     <>
       <Panel
         title="Held for destruction"
         count={all.filter((x) => x.state === "held").length}
-        aside="Expired, damaged or returned stock is kept apart in the cupboard. It stays in the register until it is destroyed with a witness."
         actions={
           <Button size="s" onClick={onAside}>
             Set stock aside
@@ -1892,6 +2259,8 @@ function DestroyView({
         }
       >
         <Toolbar>
+          <Search label="Find a batch or reason" value={q} onChange={setQ} />
+          <PlacePick value={place} onChange={setPlace} />
           <Chips
             label="State"
             value={f}
@@ -1905,6 +2274,35 @@ function DestroyView({
               },
             ]}
           />
+          <span className="ml-auto flex">
+            <Csv
+              name={f === "held" ? "cd-held-for-destruction" : "cd-destroyed"}
+              head={[
+                "Medicine",
+                "Place",
+                "Units",
+                "Why",
+                "Batch",
+                "Set aside",
+                "By",
+                "Destroyed",
+                "Certificate",
+                "Witness",
+              ]}
+              rows={rows.map((x) => [
+                medName(x.med),
+                placeName(x.place),
+                x.qty,
+                x.reason,
+                x.batch,
+                x.since,
+                x.by,
+                x.done ?? "",
+                x.cert ?? "",
+                x.witness ?? "",
+              ])}
+            />
+          </span>
         </Toolbar>
         <div className={SCROLL}>
           <table className="w-full border-collapse">
@@ -1968,21 +2366,50 @@ function DestroyView({
                 </tr>
               ))}
               {rows.length === 0 ? (
-                <Empty cols={7}>
-                  {f === "held" ? "Nothing held apart." : "Nothing destroyed yet."}
+                <Empty cols={7} onClear={word || place ? clearD : undefined}>
+                  {word || place
+                    ? "Nothing matches."
+                    : f === "held"
+                      ? "Nothing held apart."
+                      : "Nothing destroyed yet."}
                 </Empty>
               ) : null}
             </tbody>
+            {rows.length ? (
+              <tfoot>
+                <tr className="bg-tk-sunk">
+                  <th
+                    scope="row"
+                    colSpan={2}
+                    className={cx(TD, "text-cap text-tk-ink-2 text-left font-medium")}
+                  >
+                    {rows.length} {rows.length === 1 ? "lot" : "lots"} shown
+                  </th>
+                  <td className={cx(TDN, "text-tk-ink font-semibold")}>{units}</td>
+                  <td colSpan={4} className={cx(TD, "text-cap text-tk-ink-3")}>
+                    {f === "held"
+                      ? "Units still in the registers until destroyed."
+                      : "Units destroyed with a witness."}
+                  </td>
+                </tr>
+              </tfoot>
+            ) : null}
           </table>
         </div>
       </Panel>
-      <Panel
-        title="Returns to the store"
-        count={returns.length}
-        aside="Unused stock a ward sends back. It leaves the ward's register when sent and enters the store's when received."
-      >
+      <Panel title="Returns to the store" count={returns.length}>
         <Tblish
           label="Returns to the store"
+          name="cd-returns"
+          group={5}
+          text={returns.map((r) => [
+            r.sent,
+            medName(r.med),
+            r.from,
+            String(r.qty),
+            r.ref,
+            r.state === "on_the_way" ? "On the way" : "Entered",
+          ])}
           head={["Sent", "Medicine", "From", "Units", "Return slip", "State"]}
           rows={returns.map((r) => [
             <Two key="a" a={r.sent} b={`by ${r.sentBy}`} />,
@@ -2008,50 +2435,101 @@ function DestroyView({
   );
 }
 
+/** A plain table with its own search, a filter on one column's words, and a CSV of what it shows. */
 function Tblish({
   label,
+  name,
   head,
   rows,
+  text,
+  group,
   right = [],
   empty,
 }: {
   label: string;
+  /** The CSV's file name. */
+  name: string;
   head: string[];
   rows: ReactNode[][];
+  /** Each row as plain words, column by column: what is searched and what goes in the CSV. */
+  text: string[][];
+  /** The column whose words become the filter chips. */
+  group?: number;
   right?: number[];
   empty: string;
 }) {
+  const [q, setQ] = useState("");
+  const [g, setG] = useState("all");
+  const word = q.trim().toLowerCase();
+  const keep = rows.map((r, i) => ({ r, t: text[i]! })).filter((x) => has(word, x.t));
+  const shown = keep.filter((x) => group == null || g === "all" || x.t[group] === g);
+  const kinds = group == null ? [] : [...new Set(text.map((t) => t[group]!))];
+  const clear = () => {
+    setQ("");
+    setG("all");
+  };
   return (
-    <div className="relative overflow-x-auto">
-      <table className="w-full border-collapse">
-        <caption className="sr-only">{label}</caption>
-        <thead>
-          <tr>
-            {head.map((h, i) => (
-              <th
-                key={h}
-                scope="col"
-                className={cx(TH, right.includes(i) ? "text-right" : "text-left")}
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, j) => (
-            <tr key={j} className="border-tk-line hover:bg-tk-hover border-b last:border-b-0">
-              {r.map((c, i) => (
-                <td key={i} className={right.includes(i) ? TDN : TD}>
-                  {c}
-                </td>
+    <>
+      <Toolbar>
+        <Search label={`Find in ${label.toLowerCase()}`} value={q} onChange={setQ} />
+        {group != null ? (
+          <Chips
+            label={head[group]!}
+            value={g}
+            onChange={setG}
+            items={[
+              { value: "all", label: "All", n: keep.length },
+              ...kinds.map((k) => ({
+                value: k,
+                label: k,
+                n: keep.filter((x) => x.t[group] === k).length,
+              })),
+            ]}
+          />
+        ) : null}
+        <span className="ml-auto flex">
+          <Csv
+            name={name}
+            head={head.filter(Boolean)}
+            rows={shown.map((x) => x.t.slice(0, head.filter(Boolean).length))}
+          />
+        </span>
+      </Toolbar>
+      <div className={SCROLL}>
+        <table className="w-full border-collapse">
+          <caption className="sr-only">{label}</caption>
+          <thead>
+            <tr>
+              {head.map((h, i) => (
+                <th
+                  key={h || i}
+                  scope="col"
+                  className={cx(TH, right.includes(i) ? "text-right" : "text-left")}
+                >
+                  {h || <span className="sr-only">Action</span>}
+                </th>
               ))}
             </tr>
-          ))}
-          {rows.length === 0 ? <Empty cols={head.length}>{empty}</Empty> : null}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {shown.map(({ r }, j) => (
+              <tr key={j} className="border-tk-line hover:bg-tk-hover border-b last:border-b-0">
+                {r.map((c, i) => (
+                  <td key={i} className={right.includes(i) ? TDN : TD}>
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {shown.length === 0 ? (
+              <Empty cols={head.length} onClear={rows.length ? clear : undefined}>
+                {rows.length ? "Nothing matches." : empty}
+              </Empty>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -2064,10 +2542,18 @@ function PaperView({ onCheck }: { onCheck: (f: CdFlag) => void }) {
     <Panel
       title="Witnessed on paper during a network cut"
       count={paper.filter((f) => !f.closed).length}
-      aside="Each one is checked against the paper register by the in-charge, then confirmed here."
     >
       <Tblish
         label="Paper witnesses"
+        name="cd-paper-witnesses"
+        group={3}
+        text={paper.map((f) => [
+          f.title,
+          f.place ? placeName(f.place) : "None",
+          f.ts != null ? cdAt(f.ts) : "Earlier",
+          f.closed ? "Checked" : "For the in-charge",
+          f.closed ?? f.meta ?? "",
+        ])}
         head={["Line", "Place", "When", "State", ""]}
         rows={paper.map((f) => [
           <Two key="a" a={f.title} b={f.closed ?? f.meta} />,
