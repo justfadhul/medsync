@@ -28,12 +28,15 @@ export function AppShell({
   children,
   collapsed = false,
   fill = false,
+  topOnPhone = true,
 }: {
   nav: ReactNode;
   top?: ReactNode;
   children: ReactNode;
   collapsed?: boolean;
   fill?: boolean;
+  /** False when the nav's phone dock carries what the top bar holds: the bar then shows from tablet up. */
+  topOnPhone?: boolean;
 }) {
   return (
     <div className="bg-tk-bg font-tk text-ui text-tk-ink @container flex min-h-0 flex-col">
@@ -43,13 +46,19 @@ export function AppShell({
             "border-tk-line bg-tk-surface ease-tk shrink-0 border-b transition-[width] duration-250 motion-reduce:transition-none @3xl:border-r @3xl:border-b-0",
             collapsed ? "@3xl:w-14" : "@3xl:w-56",
             fill && "@3xl:sticky @3xl:top-0 @3xl:h-dvh @3xl:overflow-x-hidden @3xl:overflow-y-auto",
+            !topOnPhone && "@max-3xl:sticky @max-3xl:top-0 @max-3xl:z-30",
           )}
         >
           {nav}
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           {top ? (
-            <div className="border-tk-line bg-tk-surface flex min-h-10 flex-wrap items-center gap-2 border-b px-3 py-1">
+            <div
+              className={cx(
+                "border-tk-line bg-tk-surface min-h-10 flex-wrap items-center gap-2 border-b px-3 py-1",
+                topOnPhone ? "flex" : "hidden @3xl:flex",
+              )}
+            >
               {top}
             </div>
           ) : null}
@@ -85,6 +94,7 @@ export function SideNav({
   onCollapse,
   search,
   footer,
+  dock,
   words = { collapse: "Collapse the menu", expand: "Expand the menu", menu: "Menu" },
 }: {
   label: string;
@@ -103,13 +113,133 @@ export function SideNav({
   /** Who is signed in, at the foot. */
   footer?: { name: string; role: string; avatar: ReactNode; status?: ReactNode };
   words?: { collapse: string; expand: string; menu: string };
+  /**
+   * On a phone: the search bar alone across the top, and a floating pill at the foot with the home page and a menu
+   * button that opens every other page above it. `end` sits beside the search bar (a demo or account control).
+   */
+  dock?: { home: string; homeLabel: string; homeIcon: ReactNode; end?: ReactNode };
 }) {
   const [menu, setMenu] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!dock || !menu) return;
+    panel.current?.querySelector<HTMLElement>("[aria-current=page], button")?.focus();
+    const on = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [dock, menu]);
   const rail = collapsed && !!onCollapse;
   const hide = rail && "@3xl:hidden";
+  const list = (
+    <>
+      {groups.map((g, i) => (
+        <div
+          key={g.title ?? i}
+          className={cx(
+            "flex flex-col gap-0.5 px-2",
+            g.hue && PLACE[g.hue],
+            rail && "@3xl:items-center @3xl:gap-1",
+            rail && i > 0 && "@3xl:border-tk-line @3xl:border-t @3xl:pt-3",
+          )}
+        >
+          {g.title ? <span className={cx(LABEL, "px-2 py-1", hide)}>{g.title}</span> : null}
+          {g.items.map((it) => (
+            <button
+              key={it.id}
+              type="button"
+              title={rail ? it.label : undefined}
+              aria-current={it.id === current ? "page" : undefined}
+              onClick={() => {
+                onGo(it.id);
+                setMenu(false);
+              }}
+              className={cx(
+                "rounded-ctl text-ui relative flex h-8 items-center gap-2 px-2 text-left",
+                rail && "@3xl:size-10 @3xl:justify-center @3xl:px-0",
+                TOUCH,
+                FOCUS,
+                EASE,
+                it.id === current
+                  ? "bg-tk-accent-tint text-tk-accent font-medium"
+                  : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
+              )}
+            >
+              <span
+                className={cx(
+                  "inline-flex shrink-0 items-center justify-center",
+                  g.hue ? "rounded-ctl bg-tk-place-tint text-tk-place-text size-6" : "size-4",
+                )}
+              >
+                {it.icon}
+              </span>
+              <span className={cx("min-w-0 flex-1", rail && "@3xl:sr-only")}>{it.label}</span>
+              {it.count != null ? (
+                <>
+                  <span className={cx(hide)}>
+                    <Count>{it.count}</Count>
+                  </span>
+                  {rail ? (
+                    <span
+                      aria-hidden
+                      className={cx(
+                        "bg-tk-ink text-tk-surface text-micro rounded-mark absolute top-0.5 right-0.5 hidden h-3.5 min-w-3.5 items-center justify-center px-0.5 font-medium @3xl:inline-flex",
+                        NUM,
+                      )}
+                    >
+                      {it.count}
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ))}
+      {footer ? (
+        <div
+          className={cx(
+            "border-tk-line mt-auto flex items-center gap-2 border-t p-2",
+            rail && "@3xl:flex-col @3xl:py-3",
+          )}
+        >
+          <span title={rail ? `${footer.name} · ${footer.role}` : undefined}>{footer.avatar}</span>
+          <span className={cx("flex min-w-0 flex-1 flex-col", hide)}>
+            <span className="text-ui text-tk-ink font-medium">{footer.name}</span>
+            <span className="text-cap text-tk-ink-3">{footer.role}</span>
+          </span>
+          {footer.status ? <span className={cx(hide)}>{footer.status}</span> : null}
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <nav aria-label={label} className="flex h-full flex-col">
-      <div className={cx("flex items-center gap-2 p-2", rail && "@3xl:flex-col @3xl:pt-3")}>
+      {dock ? (
+        <div className="flex items-center gap-2 p-2 @3xl:hidden">
+          {search ? (
+            <button
+              type="button"
+              onClick={search.onOpen}
+              className={cx(
+                "border-tk-line bg-tk-sunk text-ui text-tk-ink-3 hover:text-tk-ink flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border px-3.5 text-left",
+                FOCUS,
+                EASE,
+              )}
+            >
+              <SearchIcon {...ICON} className="size-4 shrink-0" />
+              <span className={cx("min-w-0 flex-1 overflow-hidden", ONE_LINE)}>{search.label}</span>
+            </button>
+          ) : null}
+          {dock.end}
+        </div>
+      ) : null}
+      <div
+        className={cx(
+          "items-center gap-2 p-2",
+          dock ? "hidden @3xl:flex" : "flex",
+          rail && "@3xl:flex-col @3xl:pt-3",
+        )}
+      >
         {mark ? (
           <span className="rounded-ctl bg-tk-brand text-tk-on-brand text-ui inline-flex size-8 shrink-0 items-center justify-center font-semibold">
             {mark}
@@ -164,7 +294,7 @@ export function SideNav({
       <div
         className={cx(
           "ease-tk grid min-h-0 flex-1 transition-[grid-template-rows] duration-250 motion-reduce:transition-none @3xl:visible @3xl:grid-rows-[1fr]",
-          menu ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]",
+          dock ? "hidden @3xl:grid" : menu ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]",
         )}
       >
         <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
@@ -195,88 +325,84 @@ export function SideNav({
               </button>
             </div>
           ) : null}
-          {groups.map((g, i) => (
-            <div
-              key={g.title ?? i}
-              className={cx(
-                "flex flex-col gap-0.5 px-2",
-                g.hue && PLACE[g.hue],
-                rail && "@3xl:items-center @3xl:gap-1",
-                rail && i > 0 && "@3xl:border-tk-line @3xl:border-t @3xl:pt-3",
-              )}
-            >
-              {g.title ? <span className={cx(LABEL, "px-2 py-1", hide)}>{g.title}</span> : null}
-              {g.items.map((it) => (
-                <button
-                  key={it.id}
-                  type="button"
-                  title={rail ? it.label : undefined}
-                  aria-current={it.id === current ? "page" : undefined}
-                  onClick={() => {
-                    onGo(it.id);
-                    setMenu(false);
-                  }}
-                  className={cx(
-                    "rounded-ctl text-ui relative flex h-8 items-center gap-2 px-2 text-left",
-                    rail && "@3xl:size-10 @3xl:justify-center @3xl:px-0",
-                    TOUCH,
-                    FOCUS,
-                    EASE,
-                    it.id === current
-                      ? "bg-tk-accent-tint text-tk-accent font-medium"
-                      : "text-tk-ink-2 hover:bg-tk-hover hover:text-tk-ink",
-                  )}
-                >
-                  <span
-                    className={cx(
-                      "inline-flex shrink-0 items-center justify-center",
-                      g.hue ? "rounded-ctl bg-tk-place-tint text-tk-place-text size-6" : "size-4",
-                    )}
-                  >
-                    {it.icon}
-                  </span>
-                  <span className={cx("min-w-0 flex-1", rail && "@3xl:sr-only")}>{it.label}</span>
-                  {it.count != null ? (
-                    <>
-                      <span className={cx(hide)}>
-                        <Count>{it.count}</Count>
-                      </span>
-                      {rail ? (
-                        <span
-                          aria-hidden
-                          className={cx(
-                            "bg-tk-ink text-tk-surface text-micro rounded-mark absolute top-0.5 right-0.5 hidden h-3.5 min-w-3.5 items-center justify-center px-0.5 font-medium @3xl:inline-flex",
-                            NUM,
-                          )}
-                        >
-                          {it.count}
-                        </span>
-                      ) : null}
-                    </>
-                  ) : null}
-                </button>
-              ))}
-            </div>
-          ))}
-          {footer ? (
-            <div
-              className={cx(
-                "border-tk-line mt-auto flex items-center gap-2 border-t p-2",
-                rail && "@3xl:flex-col @3xl:py-3",
-              )}
-            >
-              <span title={rail ? `${footer.name} · ${footer.role}` : undefined}>
-                {footer.avatar}
-              </span>
-              <span className={cx("flex min-w-0 flex-1 flex-col", hide)}>
-                <span className="text-ui text-tk-ink font-medium">{footer.name}</span>
-                <span className="text-cap text-tk-ink-3">{footer.role}</span>
-              </span>
-              {footer.status ? <span className={cx(hide)}>{footer.status}</span> : null}
-            </div>
-          ) : null}
+          {list}
         </div>
       </div>
+      {dock ? (
+        <div className="@3xl:hidden">
+          <div
+            aria-hidden
+            onClick={() => setMenu(false)}
+            className={cx(
+              "ease-tk fixed inset-0 z-40 bg-black/30 transition-opacity duration-250 motion-reduce:transition-none",
+              menu ? "opacity-100" : "pointer-events-none opacity-0",
+            )}
+          />
+          <div
+            ref={panel}
+            id="tk-dock-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label={words.menu}
+            inert={!menu}
+            className={cx(
+              "border-tk-line bg-tk-surface shadow-tk-float rounded-panel ease-tk fixed inset-x-3 bottom-20 z-50 flex max-h-[min(70dvh,36rem)] flex-col gap-3 overflow-y-auto border py-2 transition-[opacity,transform,visibility] duration-250 motion-reduce:transition-none",
+              menu ? "visible translate-y-0 opacity-100" : "invisible translate-y-3 opacity-0",
+            )}
+          >
+            {list}
+          </div>
+          <div
+            role="group"
+            aria-label={label}
+            className="border-tk-line bg-tk-surface shadow-tk-float fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border p-1"
+          >
+            {(
+              [
+                {
+                  key: "home",
+                  on: current === dock.home && !menu,
+                  icon: dock.homeIcon,
+                  text: dock.homeLabel,
+                  act: () => {
+                    onGo(dock.home);
+                    setMenu(false);
+                  },
+                },
+                {
+                  key: "menu",
+                  on: menu,
+                  icon: menu ? (
+                    <XIcon {...ICON} className="size-4" />
+                  ) : (
+                    <MenuIcon {...ICON} className="size-4" />
+                  ),
+                  text: words.menu,
+                  act: () => setMenu((m) => !m),
+                },
+              ] as const
+            ).map((b) => (
+              <button
+                key={b.key}
+                type="button"
+                aria-current={b.key === "home" && current === dock.home ? "page" : undefined}
+                aria-expanded={b.key === "menu" ? menu : undefined}
+                aria-controls={b.key === "menu" ? "tk-dock-menu" : undefined}
+                onClick={b.act}
+                className={cx(
+                  "text-ui flex h-10 min-w-24 items-center justify-center gap-2 rounded-full px-4 font-medium",
+                  FOCUS,
+                  EASE,
+                  b.on ? "bg-tk-accent-tint text-tk-accent" : "text-tk-ink-2 hover:bg-tk-hover",
+                )}
+              >
+                {b.icon}
+                {b.text}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </nav>
   );
 }

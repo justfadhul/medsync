@@ -153,12 +153,69 @@ export function DeskFrame<P extends string>({
     return () => window.removeEventListener("keydown", on);
   }, []);
 
+  const demoPop = (
+    <Popover
+      label="Demo controls"
+      align="end"
+      trigger={(t) => (
+        <Button {...t} size="s">
+          {demoLabel}
+        </Button>
+      )}
+    >
+      {(shut) => (
+        <div className="flex w-72 flex-col gap-3 p-2">
+          {demo(shut)}
+          <div className="flex flex-col gap-1">
+            <Label>Theme</Label>
+            <Segments
+              label="Theme"
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { value: "auto", label: "Auto" },
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+            />
+          </div>
+          {look === "attio" ? (
+            <div className="flex flex-col gap-1">
+              <Label>Colours</Label>
+              <Segments
+                label="Colours"
+                value={colours}
+                onChange={setColours}
+                options={[
+                  { value: "harbour", label: "Harbour" },
+                  { value: "slate", label: "Slate" },
+                  { value: "milk", label: "Milk" },
+                ]}
+              />
+            </div>
+          ) : null}
+          <Button
+            size="s"
+            tone="ghost"
+            onClick={() => {
+              onReset();
+              shut();
+            }}
+          >
+            Reset the desk
+          </Button>
+        </div>
+      )}
+    </Popover>
+  );
   const here = pages[page];
+  const homeId = groups[0]?.ids[0] ?? page;
   const HereIcon = here.icon;
   return (
     <div className="bg-tk-bg font-tk text-ui text-tk-ink flex min-h-dvh flex-col antialiased [&>div:first-child]:flex-1">
       <AppShell
         fill
+        topOnPhone={false}
         collapsed={rail}
         nav={
           <SideNav
@@ -169,6 +226,15 @@ export function DeskFrame<P extends string>({
             collapsed={rail}
             onCollapse={setRail}
             search={{ label: find.label, kbd: "Ctrl K", onOpen: () => setPalette(true) }}
+            dock={{
+              home: homeId,
+              homeLabel: pages[homeId].title,
+              homeIcon: (() => {
+                const I = pages[homeId].icon;
+                return <I {...ICON} className="size-4" />;
+              })(),
+              end: demoPop,
+            }}
             footer={{
               name: footer.name,
               role: footer.role,
@@ -196,61 +262,7 @@ export function DeskFrame<P extends string>({
           <>
             <Breadcrumb items={[title, here.title]} />
             <span className={cx("text-cap text-tk-ink-3", NUM)}>{clock}</span>
-            <span className="ml-auto flex flex-wrap items-center gap-2">
-              <Popover
-                label="Demo controls"
-                align="end"
-                trigger={(t) => (
-                  <Button {...t} size="s">
-                    {demoLabel}
-                  </Button>
-                )}
-              >
-                {(shut) => (
-                  <div className="flex w-72 flex-col gap-3 p-2">
-                    {demo(shut)}
-                    <div className="flex flex-col gap-1">
-                      <Label>Theme</Label>
-                      <Segments
-                        label="Theme"
-                        value={theme}
-                        onChange={setTheme}
-                        options={[
-                          { value: "auto", label: "Auto" },
-                          { value: "light", label: "Light" },
-                          { value: "dark", label: "Dark" },
-                        ]}
-                      />
-                    </div>
-                    {look === "attio" ? (
-                      <div className="flex flex-col gap-1">
-                        <Label>Colours</Label>
-                        <Segments
-                          label="Colours"
-                          value={colours}
-                          onChange={setColours}
-                          options={[
-                            { value: "harbour", label: "Harbour" },
-                            { value: "slate", label: "Slate" },
-                            { value: "milk", label: "Milk" },
-                          ]}
-                        />
-                      </div>
-                    ) : null}
-                    <Button
-                      size="s"
-                      tone="ghost"
-                      onClick={() => {
-                        onReset();
-                        shut();
-                      }}
-                    >
-                      Reset the desk
-                    </Button>
-                  </div>
-                )}
-              </Popover>
-            </span>
+            <span className="ml-auto flex flex-wrap items-center gap-2">{demoPop}</span>
           </>
         }
       >
@@ -259,7 +271,7 @@ export function DeskFrame<P extends string>({
             /* One white sheet over the whole page area: the shell's padding is taken back and given again inside. */
             <div
               className={cx(
-                "bg-tk-surface @container -m-3 flex min-h-[calc(100dvh-2.5rem)] flex-col gap-5 px-3 pt-4 pb-6 @3xl:-mx-5 @3xl:-my-4 @3xl:px-6",
+                "bg-tk-surface @container -m-3 flex min-h-[calc(100dvh-2.5rem)] flex-col gap-5 px-3 pt-4 pb-28 @3xl:-mx-5 @3xl:-my-4 @3xl:px-6 @3xl:pb-6",
                 PLACE[here.hue],
               )}
             >
@@ -285,7 +297,7 @@ export function DeskFrame<P extends string>({
               <Notice>{notice}</Notice>
             </div>
           ) : (
-            <div className={cx("@container flex flex-col gap-3", PLACE[here.hue])}>
+            <div className={cx("@container flex flex-col gap-3 pb-24 @3xl:pb-0", PLACE[here.hue])}>
               <PageHeader
                 icon={<HereIcon {...ICON} className="size-5" />}
                 title={here.title}
