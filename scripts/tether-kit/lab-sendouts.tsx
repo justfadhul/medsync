@@ -22,6 +22,7 @@ import {
   Tag,
   Timeline,
 } from "@/components/tether-kit";
+import { ChipPick } from "./desk-fields";
 import { FormDialog, Inset, PickField, TextField, Views } from "./desk-frame";
 import {
   CARD,
@@ -33,9 +34,10 @@ import {
   PeekHead,
   PeekTable,
   Related,
+  Side,
 } from "./desk-parts";
 import { log, NOW, PTS, SO_WORD, STAFF, test, useLab } from "./lab-data";
-import { byLine, Recorded } from "./lab-parts";
+import { byLine, opts, reasonOf, Recorded } from "./lab-parts";
 
 type SoView = "board" | "manifests" | "match" | "partners" | "connections";
 const STAGES: SoStage[] = ["to_refer", "on_manifest", "out", "back"];
@@ -600,6 +602,12 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [cold, setCold] = useState(false);
   const p = s.partners.find((x) => x.id === partner)!;
   const openMf = s.manifests.find((m) => m.partner === partner && m.state === "open");
+  const onMf = openMf
+    ? openMf.items.map((i) => s.sendouts.find((y) => y.id === i)).filter((y) => !!y)
+    : [];
+  const samePt = s.sendouts.filter(
+    (x) => x.id !== id && x.pt === so.pt && x.test === so.test && x.stage !== "back",
+  );
   return (
     <FormDialog
       open
@@ -647,16 +655,41 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
       <DialogCols
         asideLabel="What will be recorded"
         aside={
-          <Recorded
-            head={`${so.spec} · ${t.name}`}
-            lines={[
-              `To ${p.name}`,
-              `Form ${form.trim() || "…"}`,
-              openMf ? `On manifest ${openMf.id}` : "On a new manifest",
-              "The manifest shows the specimen number, never the name",
-              byLine(me),
-            ]}
-          />
+          <>
+            <Recorded
+              head={`${so.spec} · ${t.name}`}
+              lines={[
+                `To ${p.name}`,
+                `Form ${form.trim() || "…"}`,
+                openMf ? `On manifest ${openMf.id}` : "On a new manifest",
+                `Back by ${so.due}, the partner's stated time`,
+                "The manifest shows the specimen number, never the name",
+                byLine(me),
+              ]}
+            />
+            <Side label={openMf ? `Already on ${openMf.id} · ${onMf.length}` : "Manifest"}>
+              <Related
+                empty="No open manifest for this partner: a new one starts."
+                rows={onMf.map((y) => ({
+                  key: y.id,
+                  title: `${y.spec} · ${test(y.test).name}`,
+                  note: `Form ${y.formNo ?? "not written"}`,
+                }))}
+              />
+            </Side>
+            {samePt.length ? (
+              <Side label={`Same patient and test, already referred · ${samePt.length}`}>
+                <Related
+                  empty=""
+                  rows={samePt.map((y) => ({
+                    key: y.id,
+                    title: `${y.spec} · ${SO_WORD[y.stage]}`,
+                    note: partnerName(s.partners, y.partner),
+                  }))}
+                />
+              </Side>
+            ) : null}
+          </>
         }
       >
         <RadioGroup
@@ -703,11 +736,28 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+const COURIER_WORD = {
+  hub: "Hub rider",
+  partner: "Partner's courier",
+  driver: "Hospital driver",
+  other: "Someone else",
+} as const;
+
 function SealDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const m = s.manifests.find((x) => x.id === id)!;
   const [count, setCount] = useState(false);
-  const [courier, setCourier] = useState("");
+  const [via, setVia] = useState<keyof typeof COURIER_WORD | "">("");
+  const [name, setName] = useState("");
+  const courier = !via
+    ? ""
+    : via === "other"
+      ? name.trim()
+      : `${COURIER_WORD[via]}${name.trim() ? `, ${name.trim()}` : ""}`;
+  const lastCourier = s.manifests.find((x) => x.id !== id && x.partner === m.partner && x.courier);
+  const otherOpen = s.manifests.filter(
+    (x) => x.id !== id && x.partner === m.partner && x.state === "open",
+  );
   return (
     <FormDialog
       open
@@ -719,9 +769,11 @@ function SealDialog({ id, onClose }: { id: string; onClose: () => void }) {
       missing={
         !count
           ? "Count the box against the list"
-          : courier.trim().length < 3
-            ? "Name the courier"
-            : undefined
+          : !via
+            ? "Choose who carries it"
+            : name.trim().length < 3
+              ? "Name the person carrying it"
+              : undefined
       }
       onSubmit={() => {
         mut((d) => {
@@ -729,7 +781,7 @@ function SealDialog({ id, onClose }: { id: string; onClose: () => void }) {
           Object.assign(x, {
             state: "sealed" as const,
             prints: 1,
-            courier: `${courier.trim()}, ${NOW.day}`,
+            courier: `${courier}, ${NOW.day}`,
           });
           d.prints.unshift({ at: `today ${NOW.time}`, what: `Manifest ${id}`, by: me });
           log(
@@ -737,7 +789,7 @@ function SealDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Send-outs",
             "Sealed and printed a manifest",
-            `${id} · ${x.items.length} specimens`,
+            `${id} · ${x.items.length} specimens · ${courier}`,
           );
         });
         say(`${m.id} sealed and printed.`);
@@ -747,18 +799,33 @@ function SealDialog({ id, onClose }: { id: string; onClose: () => void }) {
       <DialogCols
         asideLabel="The printed manifest"
         aside={
-          <Recorded
-            title="The printed manifest"
-            head={`${m.id} · ${partnerName(s.partners, m.partner)}`}
-            lines={[
-              ...m.items.map((i) => {
-                const so = s.sendouts.find((y) => y.id === i);
-                return so ? `${so.spec} · ${test(so.test).name} · form ${so.formNo ?? "…"}` : i;
-              }),
-              "No names on it",
-              byLine(me),
-            ]}
-          />
+          <>
+            <Recorded
+              title="The printed manifest"
+              head={`${m.id} · ${partnerName(s.partners, m.partner)}`}
+              lines={[
+                ...m.items.map((i) => {
+                  const so = s.sendouts.find((y) => y.id === i);
+                  return so ? `${so.spec} · ${test(so.test).name} · form ${so.formNo ?? "…"}` : i;
+                }),
+                `Carried by ${courier || "…"}`,
+                "No names on it",
+                byLine(me),
+              ]}
+            />
+            {otherOpen.length ? (
+              <Side label={`Also open for this partner · ${otherOpen.length}`}>
+                <Related
+                  empty=""
+                  rows={otherOpen.map((x) => ({
+                    key: x.id,
+                    title: x.id,
+                    note: `${x.items.length} specimens: send them together`,
+                  }))}
+                />
+              </Side>
+            ) : null}
+          </>
         }
       >
         <Checkbox
@@ -766,11 +833,18 @@ function SealDialog({ id, onClose }: { id: string; onClose: () => void }) {
           checked={count}
           onChange={(e) => setCount(e.target.checked)}
         />
+        <ChipPick<keyof typeof COURIER_WORD>
+          label="Carried by"
+          value={via}
+          onChange={setVia}
+          options={opts(COURIER_WORD)}
+          note={lastCourier ? `Last time: ${lastCourier.courier}` : undefined}
+        />
         <TextField
-          label="Courier"
-          value={courier}
-          onChange={setCourier}
-          placeholder="For example: Hub rider"
+          label="Name"
+          value={name}
+          onChange={setName}
+          placeholder="The person who signs for the box"
         />
       </DialogCols>
     </FormDialog>
@@ -897,6 +971,13 @@ function BackDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+const ASIDE_WORD = {
+  name: "Name or number does not fit",
+  form: "Form number is not ours",
+  test: "Test was not referred",
+  other: "Another reason",
+} as const;
+
 function MatchDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const u = s.unmatched.find((x) => x.id === id)!;
@@ -905,7 +986,9 @@ function MatchDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
   const [pick, setPick] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
-  const [note, setNote] = useState("");
+  const [why, setWhy] = useState<keyof typeof ASIDE_WORD | "">("");
+  const [extra, setExtra] = useState("");
+  const note = reasonOf(ASIDE_WORD, why, extra);
   const aside = pick === "aside";
   return (
     <FormDialog
@@ -919,9 +1002,11 @@ function MatchDialog({ id, onClose }: { id: string; onClose: () => void }) {
         !pick
           ? "Choose a referral, or set it aside"
           : aside
-            ? note.trim().length < 4
-              ? "Say why it is set aside"
-              : undefined
+            ? !why
+              ? "Choose why it is set aside"
+              : why === "other" && extra.trim().length < 4
+                ? "Describe why"
+                : undefined
             : !sure
               ? "Confirm the identity on the report"
               : undefined
@@ -929,7 +1014,7 @@ function MatchDialog({ id, onClose }: { id: string; onClose: () => void }) {
       onSubmit={() => {
         mut((d) => {
           const x = d.unmatched.find((y) => y.id === id)!;
-          if (aside) x.resolved = `Set aside by ${me}: ${note.trim()}`;
+          if (aside) x.resolved = `Set aside by ${me}: ${note}`;
           else {
             const so = d.sendouts.find((y) => y.id === pick)!;
             x.resolved = `Matched to ${so.id} by ${me}`;
@@ -945,7 +1030,7 @@ function MatchDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Send-outs",
             aside ? "Set aside an unmatched result" : "Matched a result",
-            `${u.ref} · ${aside ? note.trim() : pick}`,
+            `${u.ref} · ${aside ? note : pick}`,
           );
         });
         say(
@@ -962,11 +1047,7 @@ function MatchDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <Recorded
             head={`Report ${u.ref} · ${u.nameOnReport}`}
             lines={[
-              aside
-                ? `Set aside: ${note.trim() || "…"}`
-                : pick
-                  ? `Matched to ${pick}`
-                  : "Not matched yet",
+              aside ? `Set aside: ${note || "…"}` : pick ? `Matched to ${pick}` : "Not matched yet",
               byLine(me),
             ]}
           />
@@ -996,7 +1077,23 @@ function MatchDialog({ id, onClose }: { id: string; onClose: () => void }) {
             onChange={(e) => setSure(e.target.checked)}
           />
         ) : null}
-        {aside ? <TextField label="Why" value={note} onChange={setNote} rows={2} /> : null}
+        {aside ? (
+          <>
+            <ChipPick<keyof typeof ASIDE_WORD>
+              label="Why"
+              value={why}
+              onChange={setWhy}
+              options={opts(ASIDE_WORD)}
+            />
+            <TextField
+              label={why === "other" ? "Why" : "Note to the partner"}
+              optional={why !== "other"}
+              value={extra}
+              onChange={setExtra}
+              rows={2}
+            />
+          </>
+        ) : null}
       </DialogCols>
     </FormDialog>
   );

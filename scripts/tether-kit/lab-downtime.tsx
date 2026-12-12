@@ -33,9 +33,9 @@ import {
   TimeTyped,
 } from "./desk-fields";
 import { FormDialog, Inset, PickField, TextField, Views } from "./desk-frame";
-import { CARD, DialogCols, PeekHead, Related } from "./desk-parts";
+import { CARD, Change, DialogCols, PeekHead, Related, Side } from "./desk-parts";
 import { log, NOW, PTS, test, useLab } from "./lab-data";
-import { byLine, Recorded } from "./lab-parts";
+import { byLine, ChipsMulti, opts, Recorded } from "./lab-parts";
 import { partError, partsOf } from "./lab-workspace";
 
 type DtView = "enter" | "record" | "forms" | "drills";
@@ -518,7 +518,18 @@ export function DowntimePage() {
             </Button>
           </span>
           <Related
-            rows={s.drills.map((d) => ({ key: d.id, title: `${d.at} · ${d.by}`, note: d.note }))}
+            rows={s.drills.map((d) => ({
+              key: d.id,
+              title: `${d.at} · ${d.by}`,
+              note: [
+                d.scenario && (d.scenario === "Other" ? "Something else" : `${d.scenario} down`),
+                d.mins && `${d.mins} min on paper`,
+                d.gaps?.length ? `went wrong: ${d.gaps.join(", ")}` : null,
+                d.note,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            }))}
             empty="No drill yet. A drill every quarter keeps the paper routine fresh."
           />
         </>
@@ -543,7 +554,8 @@ function PeriodDialog({ onClose }: { onClose: () => void }) {
     still === "ended" && f && t && minsOf(t)! < minsOf(f)!
       ? `Ends before it started (${f})`
       : undefined;
-  const open = s.downtime.some((p) => p.to === null);
+  const open = s.downtime.find((p) => p.to === null);
+  const blank = s.forms.filter((x) => x.state === "reserved").length;
   return (
     <FormDialog
       open
@@ -554,7 +566,7 @@ function PeriodDialog({ onClose }: { onClose: () => void }) {
       submit={still === "still" ? "Start the downtime" : "Record the downtime"}
       missing={
         open
-          ? "A downtime is already open: end it first"
+          ? `${open.id} is still open: end it first`
           : !f
             ? "Add when it started"
             : still === "ended" && !t
@@ -594,15 +606,28 @@ function PeriodDialog({ onClose }: { onClose: () => void }) {
       <DialogCols
         asideLabel="What will be recorded"
         aside={
-          <Recorded
-            head="Downtime"
-            lines={[
-              `${NOW.day}, ${f ?? "…"} to ${still === "still" ? "now (still down)" : (t ?? "…")}`,
-              cause ? CAUSE_WORD[cause] : "Cause not chosen",
-              why.trim(),
-              byLine(me),
-            ]}
-          />
+          <>
+            <Recorded
+              head="Downtime"
+              lines={[
+                `${NOW.day}, ${f ?? "…"} to ${still === "still" ? "now (still down)" : (t ?? "…")}`,
+                cause ? CAUSE_WORD[cause] : "Cause not chosen",
+                why.trim(),
+                still === "still" && `${blank} blank forms in stock for the bench`,
+                byLine(me),
+              ]}
+            />
+            <Side label="Recent downtimes">
+              <Related
+                empty="None recorded."
+                rows={s.downtime.slice(0, 3).map((p) => ({
+                  key: p.id,
+                  title: `${p.from} to ${p.to ?? "now"}`,
+                  note: `${p.cause ? CAUSE_WORD[p.cause] : "Cause not recorded"} · ${p.why} · ${p.by}`,
+                }))}
+              />
+            </Side>
+          </>
         }
       >
         <TimeTyped
@@ -662,12 +687,16 @@ function FormsDialog({ onClose }: { onClose: () => void }) {
   const [n, setN] = useState(10);
   const last = Math.max(...s.forms.map((f) => Number(f.no.slice(3))));
   const nums = Array.from({ length: n }, (_, i) => `DF-${String(last + 1 + i).padStart(4, "0")}`);
+  const blank = s.forms.filter((f) => f.state === "reserved").length;
+  const toEnter = s.forms.filter((f) => f.state === "to_enter").length;
+  const printed = s.prints.filter((p) => p.what.startsWith("Downtime forms")).slice(0, 3);
   return (
     <FormDialog
       open
+      wide
       onClose={onClose}
       title="Print blank forms"
-      description="Numbered paper forms for the next downtime. Each number is used once and kept in stock until then."
+      description="Numbered paper forms for the next downtime. Each number is used once."
       submit={`Print ${n}`}
       onSubmit={() => {
         mut((d) => {
@@ -683,39 +712,176 @@ function FormsDialog({ onClose }: { onClose: () => void }) {
         onClose();
       }}
     >
-      <div className="flex flex-col gap-1">
-        <span className="text-cap text-tk-ink-2 font-medium">How many forms</span>
-        <CountStepper label="How many forms" value={n} onChange={setN} min={1} max={50} />
-        <span className="text-cap text-tk-ink-3">
-          Numbers {nums[0]} to {nums.at(-1)}
-        </span>
-      </div>
+      <DialogCols
+        asideLabel="What will be recorded"
+        aside={
+          <>
+            <Recorded
+              head={`Printed · ${nums[0]} to ${nums.at(-1)}`}
+              lines={[`${n} numbers, each used once`, "Kept in the downtime box", byLine(me)]}
+            />
+            <Change label="Blank forms in stock" from={blank} to={blank + n} />
+            <Side label="Printed before">
+              <Related
+                empty="No print recorded."
+                rows={printed.map((p, i) => ({
+                  key: `${p.at}-${i}`,
+                  title: p.what,
+                  note: `${p.at} · ${p.by}`,
+                }))}
+              />
+            </Side>
+          </>
+        }
+      >
+        <ChipPick
+          label="Quick pick"
+          value={[10, 25, 50].includes(n) ? (String(n) as "10" | "25" | "50") : ""}
+          onChange={(v) => setN(Number(v))}
+          options={[
+            { value: "10", label: "10 forms" },
+            { value: "25", label: "25 forms" },
+            { value: "50", label: "50 forms" },
+          ]}
+        />
+        <div className="flex flex-col gap-1">
+          <span className="text-cap text-tk-ink-2 font-medium">How many forms</span>
+          <CountStepper label="How many forms" value={n} onChange={setN} min={1} max={50} />
+          <span className="text-cap text-tk-ink-3">
+            Numbers {nums[0]} to {nums.at(-1)}
+          </span>
+        </div>
+        {toEnter ? (
+          <span className="text-cap text-tk-ink-2">
+            {toEnter} filled form{toEnter === 1 ? "" : "s"} still to type in.
+          </span>
+        ) : null}
+      </DialogCols>
     </FormDialog>
   );
 }
 
+const GAP_WORD = {
+  forms: "Forms hard to find",
+  numbers: "Form numbers mixed up",
+  phones: "Phone list out of date",
+  entry: "Slow to type in after",
+  none: "Nothing went wrong",
+} as const;
+type Gap = keyof typeof GAP_WORD;
+const DRILL_MINS = ["30", "45", "60", "90"] as const;
+
 function DrillDialog({ onClose }: { onClose: () => void }) {
-  const { mut, say, me } = useLab();
+  const { s, mut, say, me } = useLab();
+  const [scenario, setScenario] = useState<Cause | "">("");
+  const [mins, setMins] = useState<(typeof DRILL_MINS)[number] | "">("");
+  const [gaps, setGaps] = useState<Gap[]>([]);
   const [note, setNote] = useState("");
+  const pickGaps = (g: Gap[]) =>
+    setGaps(
+      g.includes("none") && !gaps.includes("none")
+        ? ["none"]
+        : g.filter((x) => x !== "none" || g.length === 1),
+    );
+  const gapWords = gaps.map((g) => GAP_WORD[g].toLowerCase());
   return (
     <FormDialog
       open
+      wide
       onClose={onClose}
       title="Record a drill"
-      description="A practice downtime: how long, and what went wrong."
+      description="A practice downtime: what was practised, how long, and what went wrong."
       submit="Record it"
-      missing={note.trim().length < 6 ? "Say how it went" : undefined}
+      missing={
+        !scenario
+          ? "Choose what was practised"
+          : !mins
+            ? "Choose how long the paper routine ran"
+            : !gaps.length
+              ? "Say what went wrong, or that nothing did"
+              : gaps.includes("none") || note.trim().length >= 6
+                ? undefined
+                : "Say what will change"
+      }
       onSubmit={() => {
         mut((d) => {
           d.seq += 1;
-          d.drills.unshift({ id: `DR-${d.seq}`, at: NOW.day, by: me, note: note.trim() });
-          log(d, me, "Downtime", "Recorded a drill", note.trim());
+          d.drills.unshift({
+            id: `DR-${d.seq}`,
+            at: NOW.day,
+            by: me,
+            note: note.trim() || "Nothing went wrong",
+            scenario: CAUSE_WORD[scenario as Cause],
+            mins: Number(mins),
+            gaps: gaps.includes("none") ? [] : gapWords,
+          });
+          log(
+            d,
+            me,
+            "Downtime",
+            "Recorded a drill",
+            `${CAUSE_WORD[scenario as Cause]} · ${mins} min · ${gapWords.join(", ")}`,
+          );
         });
         say("Drill recorded.");
         onClose();
       }}
     >
-      <TextField label="How it went" value={note} onChange={setNote} rows={3} />
+      <DialogCols
+        asideLabel="What will be recorded"
+        aside={
+          <>
+            <Recorded
+              head={`Drill · ${scenario ? (scenario === "other" ? "something else" : `${CAUSE_WORD[scenario]} down`) : "…"}`}
+              lines={[
+                `${NOW.day} · ${mins ? `${mins} min on paper` : "…"}`,
+                `Went wrong: ${gapWords.join(", ") || "…"}`,
+                note.trim() && `Will change: ${note.trim()}`,
+                byLine(me),
+              ]}
+            />
+            <Side label={`Drills before · ${s.drills.length}`}>
+              <Related
+                empty="No drill yet."
+                rows={s.drills.slice(0, 3).map((d) => ({
+                  key: d.id,
+                  title: `${d.at} · ${d.by}`,
+                  note: d.note,
+                }))}
+              />
+            </Side>
+          </>
+        }
+      >
+        <ChipPick<Cause>
+          label="What was practised"
+          value={scenario}
+          onChange={setScenario}
+          options={(Object.keys(CAUSE_WORD) as Cause[]).map((k) => ({
+            value: k,
+            label: k === "other" ? "Something else" : `${CAUSE_WORD[k]} down`,
+          }))}
+        />
+        <ChipPick
+          label="Paper routine ran for"
+          value={mins}
+          onChange={setMins}
+          options={DRILL_MINS.map((m) => ({ value: m, label: `${m} min` }))}
+        />
+        <ChipsMulti<Gap>
+          label="What went wrong"
+          value={gaps}
+          onChange={pickGaps}
+          options={opts(GAP_WORD)}
+        />
+        <TextField
+          label="What will change"
+          optional={gaps.includes("none")}
+          value={note}
+          onChange={setNote}
+          rows={2}
+        />
+      </DialogCols>
     </FormDialog>
   );
 }
