@@ -1280,7 +1280,7 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
               state: "open",
               raised: NOW.time,
               events: [
-                { at: NOW.time, what: "Raised on release; sent to the orderer", by: "MedSync" },
+                { at: NOW.time, what: "Raised on release; sent to the orderer", by: "Tether" },
               ],
               calls: [],
             });

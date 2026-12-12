@@ -361,7 +361,10 @@ export function BarChart({
       <tbody>
         {bars.map((b) => (
           <tr key={b.key}>
-            <th scope="row" className="text-tk-ink-2 h-6 w-px pr-3 text-left font-normal">
+            <th
+              scope="row"
+              className="text-tk-ink-2 h-6 w-px pr-3 text-left font-normal whitespace-nowrap"
+            >
               {b.label}
             </th>
             <td aria-hidden className="w-full">

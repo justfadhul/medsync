@@ -575,11 +575,11 @@ export function seed(role: Role = "tech"): LabState {
         state: "open",
         raised: "08:10",
         events: [
-          { at: "08:10", what: "Raised on release; sent to the orderer", by: "MedSync" },
+          { at: "08:10", what: "Raised on release; sent to the orderer", by: "Tether" },
           {
             at: "08:40",
             what: "Not acknowledged within the signed response time: sent to the department contacts",
-            by: "MedSync",
+            by: "Tether",
           },
           { at: "10:22", what: "Phoned Medical ward 3: no answer", by: "Sarah Nabirye" },
         ],
@@ -603,7 +603,7 @@ export function seed(role: Role = "tech"): LabState {
         level: 0,
         state: "open",
         raised: "08:30",
-        events: [{ at: "08:30", what: "Raised on release; sent to the orderer", by: "MedSync" }],
+        events: [{ at: "08:30", what: "Raised on release; sent to the orderer", by: "Tether" }],
         calls: [],
       },
       {
@@ -616,7 +616,7 @@ export function seed(role: Role = "tech"): LabState {
         state: "acknowledged",
         raised: "Thursday 18:12",
         events: [
-          { at: "Thursday 18:12", what: "Raised on release; sent to the orderer", by: "MedSync" },
+          { at: "Thursday 18:12", what: "Raised on release; sent to the orderer", by: "Tether" },
           {
             at: "Thursday 18:19",
             what: "Phoned Dr Kato Mwesigwa (medical officer), read back",
