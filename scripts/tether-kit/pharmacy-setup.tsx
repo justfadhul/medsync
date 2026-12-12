@@ -18,6 +18,7 @@ import type {
   OutState,
   PlaceKind,
   PlaceRec,
+  Proposal,
   RuleEvent,
   RuleGroup,
   RuleHow,
@@ -2706,6 +2707,344 @@ const monthYear = (iso: string) => {
   });
 };
 
+/* ─── One rule, opened: what the desk shows, who signed, how often it fired, the rest of its group ── */
+
+const GO_ON_WHY = ["Checked with the prescriber", "Confirmed on the chart", "Other, typed"];
+/** Demo counts for the last 30 days, steady per rule name. Invented, and said so on the page. */
+const demoCounts = (name: string) => {
+  let h = 7;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  const shown = 3 + (h % 38);
+  return { shown, onWith: Math.round(shown * (0.2 + (h % 5) / 10)) };
+};
+
+function RulePreview({ r, how }: { r: RuleRec; how: RuleHow }) {
+  const [why, setWhy] = useState<string | null>(null);
+  const [went, setWent] = useState(false);
+  const moment = momentOf(r);
+  if (how === "Records")
+    return (
+      <div className="border-tk-line bg-tk-surface rounded-panel flex items-start gap-3 border px-4 py-3">
+        <FileTextIcon aria-hidden className="text-tk-ink-3 mt-0.5 size-4 shrink-0" />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-ui text-tk-ink">Written to the record: {r.name}</span>
+          <span className="text-cap text-tk-ink-3">
+            {moment} · nothing stops, nobody is interrupted
+          </span>
+        </span>
+      </div>
+    );
+  return (
+    <div className="border-tk-line bg-tk-surface rounded-panel flex flex-col gap-3 border px-4 py-3">
+      <span className="flex items-start gap-3">
+        {how === "Blocks" ? (
+          <BanIcon aria-hidden className="text-tk-ink mt-0.5 size-4 shrink-0" />
+        ) : (
+          <MessageSquareWarningIcon aria-hidden className="text-tk-ink mt-0.5 size-4 shrink-0" />
+        )}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-ui text-tk-ink font-semibold">
+            {how === "Blocks" ? `${r.name}: this cannot go on yet` : `Check: ${r.name}`}
+          </span>
+          <span className="text-cap text-tk-ink-3">{moment}. The signed wording shows here.</span>
+        </span>
+      </span>
+      {how === "Warns" ? (
+        went ? (
+          <span className="text-cap text-tk-ink-2">
+            Gone on · reason “{why}” is written to the record with the person and time.
+          </span>
+        ) : (
+          <>
+            <ChipGroup
+              label="Reason to go on"
+              value={why ? [why] : []}
+              onChange={(v) => setWhy(v.at(-1) ?? null)}
+              options={GO_ON_WHY.map((w) => ({ value: w, label: w }))}
+            />
+            <span className="flex gap-2">
+              <Button size="s" tone="ghost">
+                Stop and change it
+              </Button>
+              <Button
+                size="s"
+                disabledReason={why ? undefined : "Choose a reason first"}
+                onClick={() => setWent(true)}
+              >
+                Go on with this reason
+              </Button>
+            </span>
+          </>
+        )
+      ) : (
+        <span className="flex gap-2">
+          <Button size="s" disabledReason="Stopped until the rule is met">
+            Continue
+          </Button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function RuleDialog({
+  g,
+  r,
+  pending,
+  history,
+  onNav,
+  onPropose,
+  onClose,
+}: {
+  g: RuleGroup;
+  r: RuleRec;
+  pending?: Proposal;
+  history: RuleEvent[];
+  onNav: (rid: string) => void;
+  onPropose?: () => void;
+  onClose: () => void;
+}) {
+  const how = howOf(r);
+  const i = g.rules.findIndex((x) => x.id === r.id);
+  const prev = g.rules[i - 1];
+  const next = g.rules[i + 1];
+  const signed = g.sig.a && g.sig.b;
+  const both = g.owner === g.second || g.id === LISTS;
+  const c = demoCounts(r.name);
+  const [preview, setPreview] = useState(0);
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title={`${g.title} · ${r.name}`}
+      description={`Covers ${r.applies.toLowerCase()} · ${momentOf(r).toLowerCase()}`}
+      extra={
+        onPropose ? (
+          <Button
+            disabledReason={pending ? "A change is already waiting" : undefined}
+            onClick={onPropose}
+          >
+            Propose a change
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <HowTag how={how} />
+          <Tag state={signed ? "done" : "todo"}>{signed ? "Signed" : "Not signed"}</Tag>
+          {g.clinical ? <Label hue="violet">Clinical</Label> : <Label>Operations</Label>}
+          {g.review ? (
+            <span className="text-cap text-tk-ink-3">Review {monthYear(g.review)}</span>
+          ) : null}
+          <span className="ml-auto flex items-center gap-1">
+            <span className={cx("text-cap text-tk-ink-3 mr-1", NUM)}>
+              Rule {i + 1} of {g.rules.length}
+            </span>
+            <IconButton
+              label={prev ? `Previous rule: ${prev.name}` : "First rule"}
+              size="s"
+              disabledReason={prev ? undefined : "This is the first rule"}
+              onClick={() => prev && onNav(prev.id)}
+            >
+              <ChevronLeftIcon aria-hidden className="size-4" />
+            </IconButton>
+            <IconButton
+              label={next ? `Next rule: ${next.name}` : "Last rule"}
+              size="s"
+              disabledReason={next ? undefined : "This is the last rule"}
+              onClick={() => next && onNav(next.id)}
+            >
+              <ChevronRightIcon aria-hidden className="size-4" />
+            </IconButton>
+          </span>
+        </div>
+
+        <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="flex min-w-0 flex-col gap-5">
+            <section className="flex flex-col gap-2" aria-label="What the desk shows">
+              <span className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-ui text-tk-ink font-semibold">What the desk shows</span>
+                <span className="text-cap text-tk-ink-3">{HOW_NOTE[how]}</span>
+              </span>
+              <div className="bg-tk-sunk rounded-panel p-3">
+                <RulePreview key={`${r.id}${preview}`} r={r} how={how} />
+              </div>
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-cap text-tk-ink-3">
+                  A sample: try it. The real screen uses the signed wording.
+                </span>
+                {how === "Warns" ? (
+                  <Button size="s" tone="ghost" onClick={() => setPreview((n) => n + 1)}>
+                    Reset the sample
+                  </Button>
+                ) : null}
+              </span>
+            </section>
+
+            <dl className="m-0 grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-2.5">
+              <dt className="text-cap text-tk-ink-3">Covers</dt>
+              <dd className="text-ui text-tk-ink m-0">{r.applies}</dd>
+              <dt className="text-cap text-tk-ink-3">When it applies</dt>
+              <dd className="text-ui text-tk-ink m-0">{momentOf(r)}</dd>
+              <dt className="text-cap text-tk-ink-3">Shows on</dt>
+              <dd className="m-0 flex flex-wrap gap-1.5">
+                {g.pages.map((pg) => (
+                  <Label key={pg}>{pg}</Label>
+                ))}
+              </dd>
+              <dt className="text-cap text-tk-ink-3">Owner</dt>
+              <dd className="text-ui text-tk-ink m-0">
+                {both ? `${g.owner}, who signs both` : `${g.owner}, with the ${secWord(g)}`}
+              </dd>
+              <dt className="text-cap text-tk-ink-3">What it says</dt>
+              <dd className="text-cap text-tk-ink-3 m-0">
+                Kept with the signed rule on the real screen. Not shown in this preview.
+              </dd>
+            </dl>
+
+            <section className="flex flex-col gap-2" aria-label="Last 30 days">
+              <span className="text-ui text-tk-ink font-semibold">Last 30 days</span>
+              {signed ? (
+                <>
+                  <dl className="border-tk-line rounded-panel divide-tk-line m-0 grid grid-cols-3 divide-x border">
+                    {(how === "Records"
+                      ? [
+                          ["Recorded", c.shown],
+                          ["Stopped", 0],
+                          ["Gone on", 0],
+                        ]
+                      : how === "Blocks"
+                        ? [
+                            ["Showed", c.shown],
+                            ["Stopped", c.shown],
+                            ["Gone on", 0],
+                          ]
+                        : [
+                            ["Showed", c.shown],
+                            ["Gone on with a reason", c.onWith],
+                            ["Changed after it", c.shown - c.onWith],
+                          ]
+                    ).map(([k, v]) => (
+                      <div key={k} className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
+                        <dt className="text-cap text-tk-ink-3">{k}</dt>
+                        <dd className={cx("text-head text-tk-ink m-0 font-semibold", NUM)}>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <span className="text-cap text-tk-ink-3">
+                    Demo figures. On the real desk each one opens the cases behind it.
+                  </span>
+                </>
+              ) : (
+                <span className="text-ui text-tk-ink-3">
+                  Not in force until the group is signed, so nothing to count yet.
+                </span>
+              )}
+            </section>
+          </div>
+
+          <aside
+            className="flex min-w-0 flex-col gap-4"
+            aria-label="Sign-off, changes and the group"
+          >
+            <section className="flex flex-col gap-2">
+              <span className="text-cap text-tk-ink-3 font-medium">Sign-off</span>
+              <Stepper
+                label={`Sign-off for ${g.title}`}
+                steps={[
+                  { id: "a", label: "In-charge", state: g.sig.a ? "done" : "current" },
+                  {
+                    id: "b",
+                    label: both ? "Second signature" : g.second,
+                    state: g.sig.b ? "done" : g.sig.a ? "current" : "todo",
+                  },
+                  { id: "f", label: "In force", state: signed ? "done" : "todo" },
+                ]}
+              />
+              <span className="text-cap text-tk-ink-2">{r.changed}</span>
+            </section>
+
+            {pending ? (
+              <Inset>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">A change is waiting</span>
+                  {pending.urgent ? <Tag state="doing">Safety: look first</Tag> : null}
+                </span>
+                <span className="text-cap text-tk-ink-2">
+                  {pending.kind === "how" && pending.to
+                    ? `${HOW_WORD[how]} → ${HOW_WORD[pending.to]}`
+                    : pending.kind === "who" && pending.scope
+                      ? `Covers → ${pending.scope}`
+                      : "New wording"}{" "}
+                  · proposed by {pending.by}
+                </span>
+                <span className="text-cap text-tk-ink-3">
+                  {pending.a ? "In-charge signed" : "In-charge to sign"} ·{" "}
+                  {pending.b ? `${secWord(g)} signed` : `${secWord(g)} to sign`}
+                </span>
+              </Inset>
+            ) : null}
+
+            <section className="flex flex-col gap-1">
+              <span className="text-cap text-tk-ink-3 font-medium">
+                Rules in {g.title} · {g.rules.length}
+              </span>
+              <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
+                {g.rules.map((x) => (
+                  <li key={x.id}>
+                    <button
+                      type="button"
+                      aria-current={x.id === r.id ? "true" : undefined}
+                      onClick={() => onNav(x.id)}
+                      className={cx(
+                        "text-ui hover:bg-tk-hover flex w-full items-center gap-2 px-1.5 py-1.5 text-left",
+                        x.id === r.id
+                          ? "text-tk-ink bg-tk-accent-tint font-medium"
+                          : "text-tk-ink-2",
+                        FOCUS,
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{x.name}</span>
+                      <span className="text-cap text-tk-ink-3 shrink-0">{HOW_WORD[howOf(x)]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="flex flex-col gap-1">
+              <span className="text-cap text-tk-ink-3 font-medium">History of this rule</span>
+              {history.length ? (
+                <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
+                  {history.map((h, k) => (
+                    <li key={k} className="flex flex-col gap-0.5 py-1.5">
+                      <span className="flex items-center gap-2">
+                        <Tag
+                          state={h.kind === "Rejected" || h.kind === "Withdrawn" ? "todo" : "done"}
+                        >
+                          {h.kind}
+                        </Tag>
+                        <span className={cx("text-cap text-tk-ink-3", NUM)}>{h.when}</span>
+                      </span>
+                      <span className="text-cap text-tk-ink-2">{h.by}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="text-cap text-tk-ink-3">
+                  {signed ? "No change since it was signed." : "Not signed yet, so no history."}
+                </span>
+              )}
+            </section>
+          </aside>
+        </div>
+      </div>
+    </FormDialog>
+  );
+}
+
 function RulesTab({
   sel,
   setSel,
@@ -3357,93 +3696,18 @@ function RulesTab({
         )}
       </Panel>
 
-      <FormDialog
-        open={!!viewed}
-        wide
-        onClose={() => setView(null)}
-        title={viewed ? `${viewedG?.title} · ${viewed.name}` : ""}
-        extra={
-          viewed && viewedG && viewedG.id !== LISTS ? (
-            <Button
-              disabledReason={
-                pendingFor(viewedG.id, viewed.id) ? "A change is already waiting" : undefined
-              }
-              onClick={() => openProp(viewedG.id, viewed.id)}
-            >
-              Propose a change
-            </Button>
-          ) : undefined
-        }
-      >
-        {viewed && viewedG ? (
-          <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <dl className="m-0 grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-2.5">
-              <dt className="text-cap text-tk-ink-3">Covers</dt>
-              <dd className="text-ui text-tk-ink m-0">{viewed.applies}</dd>
-              <dt className="text-cap text-tk-ink-3">When it applies</dt>
-              <dd className="text-ui text-tk-ink m-0">{momentOf(viewed)}</dd>
-              <dt className="text-cap text-tk-ink-3">On the desk</dt>
-              <dd className="m-0 flex flex-col items-start gap-1">
-                <HowTag how={howOf(viewed)} />
-                <span className="text-cap text-tk-ink-2">{HOW_NOTE[howOf(viewed)]}</span>
-              </dd>
-              <dt className="text-cap text-tk-ink-3">Shows on</dt>
-              <dd className="m-0 flex flex-wrap gap-1.5">
-                {viewedG.pages.map((pg) => (
-                  <Label key={pg}>{pg}</Label>
-                ))}
-              </dd>
-              <dt className="text-cap text-tk-ink-3">Owner</dt>
-              <dd className="text-ui text-tk-ink m-0">
-                {viewedG.owner === viewedG.second || viewedG.id === LISTS
-                  ? `${viewedG.owner}, who signs both`
-                  : `${viewedG.owner}, with the ${secWord(viewedG)}`}
-              </dd>
-              <dt className="text-cap text-tk-ink-3">What it says</dt>
-              <dd className="text-cap text-tk-ink-3 m-0">
-                Kept with the signed rule on the real screen. Not shown in this preview.
-              </dd>
-            </dl>
-            <aside className="flex min-w-0 flex-col gap-3" aria-label="Sign-off and history">
-              <Inset>
-                <span className="font-medium">Sign-off</span>
-                <span className="text-cap text-tk-ink-2">{viewed.changed}</span>
-                {pendingFor(viewedG.id, viewed.id) ? (
-                  <span className="pt-1">
-                    <Tag state="doing">Change waiting for signatures</Tag>
-                  </span>
-                ) : null}
-              </Inset>
-              <div className="flex flex-col gap-1">
-                <span className="text-cap text-tk-ink-3 font-medium">History of this rule</span>
-                {X.history.filter((h) => h.gid === viewedG.id && h.rule === viewed.name).length ? (
-                  <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
-                    {X.history
-                      .filter((h) => h.gid === viewedG.id && h.rule === viewed.name)
-                      .map((h, i) => (
-                        <li key={i} className="flex flex-col gap-0.5 py-1.5">
-                          <span className="flex items-center gap-2">
-                            <Tag
-                              state={
-                                h.kind === "Rejected" || h.kind === "Withdrawn" ? "todo" : "done"
-                              }
-                            >
-                              {h.kind}
-                            </Tag>
-                            <span className={cx("text-cap text-tk-ink-3", NUM)}>{h.when}</span>
-                          </span>
-                          <span className="text-cap text-tk-ink-2">{h.by}</span>
-                        </li>
-                      ))}
-                  </ul>
-                ) : (
-                  <span className="text-cap text-tk-ink-3">No change since it was signed.</span>
-                )}
-              </div>
-            </aside>
-          </div>
-        ) : null}
-      </FormDialog>
+      {viewed && viewedG ? (
+        <RuleDialog
+          key={viewedG.id}
+          g={viewedG}
+          r={viewed}
+          pending={pendingFor(viewedG.id, viewed.id)}
+          history={X.history.filter((h) => h.gid === viewedG.id && h.rule === viewed.name)}
+          onNav={(rid) => setView({ gid: viewedG.id, rid })}
+          onPropose={viewedG.id !== LISTS ? () => openProp(viewedG.id, viewed.id) : undefined}
+          onClose={() => setView(null)}
+        />
+      ) : null}
 
       <FormDialog
         open={!!prop}
