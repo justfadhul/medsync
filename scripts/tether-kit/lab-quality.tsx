@@ -24,11 +24,11 @@ import {
   LineChart,
   NUM,
   RadioGroup,
-  Segments,
   Sparkline,
   StatusTag,
   Tag,
 } from "@/components/tether-kit";
+import { ChipPick } from "./desk-fields";
 import { FormDialog, Inset, PickField, TextField, Views } from "./desk-frame";
 import {
   DialogCols,
@@ -53,7 +53,7 @@ import {
   test,
   useLab,
 } from "./lab-data";
-import { byLine, QcTag, Recorded } from "./lab-parts";
+import { byLine, opts, QcTag, Recorded } from "./lab-parts";
 import { QcPlanDialog, QualityToday } from "./lab-quality-today";
 
 type QView = "today" | "iqc" | "eqa" | "nc" | "bedside";
@@ -505,6 +505,7 @@ export function QualityPage() {
                     <span className="text-ui text-tk-ink font-semibold">{e.scheme}</span>
                     <span className="text-cap text-tk-ink-3">
                       {e.round} · due {e.due}
+                      {e.sent ? ` · sent by ${e.sent}` : ""}
                     </span>
                     <span className="flex flex-wrap gap-1">
                       <Tag
@@ -806,6 +807,8 @@ function QcRunDialog({ planId, onClose }: { planId?: string; onClose: () => void
   const plan = s.plans.find((p) => p.id === pid);
   const [vals, setVals] = useState<string[]>(["", ""]);
   const res = useRun(plan, vals);
+  const today = plan ? s.runs.filter((r) => r.plan === plan.id && r.day === 0) : [];
+  const lots = plan ? [...new Set(plan.levels.map((l) => l.lot))].join(", ") : "";
   return (
     <FormDialog
       open
@@ -871,6 +874,7 @@ function QcRunDialog({ planId, onClose }: { planId?: string; onClose: () => void
                 }
                 lines={[
                   `${test(plan.test).name} · ${analyser(plan.analyser).name}`,
+                  `Control lot ${lots}`,
                   res && res.z.map((z, i) => `Level ${i + 1}: ${z2(z)}`).join(" · "),
                   res?.status === "failed" &&
                     "Results for this test are held until it is fixed and rerun",
@@ -880,6 +884,16 @@ function QcRunDialog({ planId, onClose }: { planId?: string; onClose: () => void
                 ]}
               />
               {res ? <Lj plan={{ ...plan }} level={0} /> : null}
+              <Side label={`Runs today on this plan · ${today.length}`}>
+                <Related
+                  empty="No run today yet."
+                  rows={today.map((r) => ({
+                    key: r.id,
+                    title: `${r.at} · ${RUN_WORD[r.status]}${r.rule ? `, ${r.rule}` : ""}`,
+                    note: `${r.by}${r.fixed ? ` · fixed: ${r.fixed.what}` : ""}`,
+                  }))}
+                />
+              </Side>
             </>
           ) : (
             <span className="text-cap text-tk-ink-3">Choose a plan to see its levels.</span>
@@ -1011,12 +1025,18 @@ function QcFixDialog({ runId, onClose }: { runId: string; onClose: () => void })
   );
 }
 
+const SENT_WORD = { portal: "Provider's portal", form: "Paper form", email: "Email" } as const;
+
 function EqaDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const e = s.eqa.find((x) => x.id === id)!;
   const scoring = e.state === "submitted";
-  const [score, setScore] = useState<"acceptable" | "unacceptable" | null>(null);
+  const [score, setScore] = useState<"acceptable" | "unacceptable" | "">("");
   const [sent, setSent] = useState(false);
+  const [how, setHow] = useState<keyof typeof SENT_WORD | "">("");
+  const [ref, setRef] = useState("");
+  const earlier = s.eqa.filter((x) => x.id !== id && x.scheme === e.scheme);
+  const sentWord = how ? `${SENT_WORD[how]} · ${ref.trim() || "…"}` : "";
   return (
     <FormDialog
       open
@@ -1032,14 +1052,18 @@ function EqaDialog({ id, onClose }: { id: string; onClose: () => void }) {
             : undefined
           : !sent
             ? "Confirm the results were sent"
-            : undefined
+            : !how
+              ? "Say how they were sent"
+              : ref.trim().length < 3
+                ? "Type the provider's reference"
+                : undefined
       }
       onSubmit={() => {
         mut((d) => {
           const x = d.eqa.find((y) => y.id === id)!;
           if (scoring) {
             x.state = "scored";
-            x.score = score!;
+            x.score = score || undefined;
             if (score === "unacceptable") {
               d.seq += 1;
               d.ncs.unshift({
@@ -1053,13 +1077,16 @@ function EqaDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 actions: [],
               });
             }
-          } else x.state = "submitted";
+          } else {
+            x.state = "submitted";
+            x.sent = sentWord;
+          }
           log(
             d,
             me,
             "Quality",
             scoring ? `EQA scored ${score}` : "EQA results submitted",
-            `${e.scheme} · ${e.round}`,
+            `${e.scheme} · ${e.round}${scoring ? "" : ` · ${sentWord}`}`,
           );
         });
         say(
@@ -1075,35 +1102,59 @@ function EqaDialog({ id, onClose }: { id: string; onClose: () => void }) {
       <DialogCols
         asideLabel="What will be recorded"
         aside={
-          <Recorded
-            head={scoring ? `Scored · ${score ?? "…"}` : "Submitted to the provider"}
-            lines={[
-              `Tests: ${e.tests.map((t) => test(t).name).join(", ")}`,
-              score === "unacceptable" && "Opens a nonconformity",
-              byLine(me),
-            ]}
-          />
+          <>
+            <Recorded
+              head={scoring ? `Scored · ${score || "…"}` : "Submitted to the provider"}
+              lines={[
+                `Tests: ${e.tests.map((t) => test(t).name).join(", ")}`,
+                scoring ? e.sent && `Sent: ${e.sent}` : `Sent: ${sentWord || "…"}`,
+                !scoring && `Due ${e.due}`,
+                score === "unacceptable" && "Opens a nonconformity for the lead",
+                byLine(me),
+              ]}
+            />
+            <Side label="Earlier rounds">
+              <Related
+                empty="No earlier round in this demo."
+                rows={earlier.map((x) => ({
+                  key: x.id,
+                  title: x.round,
+                  note: x.score
+                    ? `Scored ${x.score}`
+                    : x.state === "submitted"
+                      ? "Submitted"
+                      : "To run",
+                }))}
+              />
+            </Side>
+          </>
         }
       >
         {scoring ? (
-          <Group label="The provider's verdict">
-            <Segments
-              label="The provider's verdict"
-              value={score ?? "acceptable"}
-              onChange={setScore}
-              options={[
-                { value: "acceptable", label: "Acceptable" },
-                { value: "unacceptable", label: "Unacceptable" },
-              ]}
-            />
-          </Group>
-        ) : (
-          <Checkbox
-            label="The panel was run like patient specimens and the results were sent"
-            note="By the provider's portal or form, before the due date"
-            checked={sent}
-            onChange={(x) => setSent(x.target.checked)}
+          <ChipPick
+            label="The provider's verdict"
+            value={score}
+            onChange={setScore}
+            options={[
+              { value: "acceptable", label: "Acceptable" },
+              { value: "unacceptable", label: "Unacceptable" },
+            ]}
           />
+        ) : (
+          <>
+            <Checkbox
+              label="The panel was run like patient specimens and the results were sent"
+              checked={sent}
+              onChange={(x) => setSent(x.target.checked)}
+            />
+            <ChipPick label="Sent by" value={how} onChange={setHow} options={opts(SENT_WORD)} />
+            <TextField
+              label="Provider's reference"
+              value={ref}
+              onChange={setRef}
+              placeholder="Submission or receipt number"
+            />
+          </>
         )}
       </DialogCols>
     </FormDialog>
@@ -1121,6 +1172,13 @@ const SOURCES: NcSource[] = [
   "lost_referral",
 ];
 
+const FIRST_ACT = {
+  hold: "Hold the affected results",
+  quarantine: "Quarantine the affected stock",
+  tell: "Tell the wards affected",
+  maker: "Call the maker",
+} as const;
+
 function NcDialog({
   source,
   title,
@@ -1135,6 +1193,9 @@ function NcDialog({
   const [what, setWhat] = useState(title ?? "");
   const [act, setAct] = useState("");
   const [take, setTake] = useState(false);
+  const actQuick = (Object.keys(FIRST_ACT) as (keyof typeof FIRST_ACT)[]).find(
+    (k) => FIRST_ACT[k] === act,
+  );
   const id = `NC-00${s.seq + 1}`;
   const like = s.ncs.filter(
     (n) =>
@@ -1177,7 +1238,12 @@ function NcDialog({
           <>
             <Recorded
               head={`${id} · ${what.trim() || "…"}`}
-              lines={[NC_SOURCE_WORD[src], take ? `Owner: ${me}` : "Not given out", byLine(me)]}
+              lines={[
+                NC_SOURCE_WORD[src],
+                act.trim() && `First action: ${act.trim()}`,
+                take ? `Owner: ${me}` : "Not given out: the lead gives it an owner",
+                byLine(me),
+              ]}
             />
             <Side label={`Already open like this · ${like.length}`}>
               <Related
@@ -1197,8 +1263,14 @@ function NcDialog({
           options={SOURCES.map((k) => ({ value: k, label: NC_SOURCE_WORD[k] }))}
         />
         <TextField label="What went wrong" value={what} onChange={setWhat} rows={3} />
-        <TextField
+        <ChipPick<keyof typeof FIRST_ACT>
           label="First action"
+          value={actQuick ?? ""}
+          onChange={(k) => setAct(FIRST_ACT[k])}
+          options={opts(FIRST_ACT)}
+        />
+        <TextField
+          label="Or in your words"
           optional
           value={act}
           onChange={setAct}
@@ -1256,17 +1328,20 @@ function LookbackDialog({ id, onClose }: { id: string; onClose: () => void }) {
             head={`Look-back · ${nc.id}`}
             lines={[
               nc.title,
+              `Stands ${Object.values(dec).filter((v) => v === "stands").length} · repeat ${Object.values(dec).filter((v) => v === "repeat").length} · amend ${Object.values(dec).filter((v) => v === "amend").length} · to decide ${left}`,
               "A repeat goes back to the bench; an amendment tells the ward",
               byLine(me),
             ]}
           />
         }
       >
-        {(nc.lookback ?? []).map((l) => (
-          <Group key={l.id} label={l.spec}>
-            <Segments
-              label={`Decision for ${l.spec}`}
-              value={dec[l.id] ?? "stands"}
+        {(nc.lookback ?? []).map((l) => {
+          const sp = s.specs.find((x) => x.id === l.spec);
+          return (
+            <ChipPick
+              key={l.id}
+              label={sp ? `${l.spec} · ${test(sp.test).name} · ${sp.from}` : l.spec}
+              value={dec[l.id] ?? ""}
               onChange={(v) => setDec((x) => ({ ...x, [l.id]: v }))}
               options={[
                 { value: "stands", label: "Stands" },
@@ -1274,8 +1349,8 @@ function LookbackDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 { value: "amend", label: "Amend" },
               ]}
             />
-          </Group>
-        ))}
+          );
+        })}
         <Inset>
           <span className="text-cap text-tk-ink-2">
             Sorted the way the live look-back sorts: where the flag might change first, then near a

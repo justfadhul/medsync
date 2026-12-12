@@ -456,6 +456,8 @@ export interface Eqa {
   due: string;
   state: "to_run" | "submitted" | "scored";
   score?: "acceptable" | "unacceptable";
+  /** How the results went to the provider, and its reference. */
+  sent?: string;
 }
 export type NcSource =
   | "qc_reject"
