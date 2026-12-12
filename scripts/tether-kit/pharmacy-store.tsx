@@ -28,7 +28,17 @@ import {
   SwapText,
   Tag,
 } from "@/components/tether-kit";
-import { FormDialog, Line, Lines, Panel, PickField, Quiet, TextField, Views } from "./desk-frame";
+import {
+  FormDialog,
+  Line,
+  Lines,
+  Panel,
+  Person,
+  PickField,
+  Quiet,
+  TextField,
+  Views,
+} from "./desk-frame";
 import { medName, MEDS, NOW, placeName, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { BAND_FLAG, Flag, FLAG_BAR, FLAG_TEXT, MOS_FLAG } from "./pharmacy-flags";
@@ -323,6 +333,11 @@ function Bar({
   ) : (
     <div className={grid}>{body}</div>
   );
+}
+
+/** A "By" cell: a member of staff with their picture; a team or system ("Store", "Count") in words. */
+function By({ name }: { name: string }) {
+  return STAFF.some((x) => x.name === name) ? <Person name={name} /> : <>{name}</>;
 }
 
 /** How long each card stays in view before the row moves on by one. */
@@ -2545,7 +2560,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                   l.cause,
                   n0(l.qty),
                   ugx(l.value),
-                  l.by,
+                  <By key="b" name={l.by} />,
                 ],
               }))}
               empty="No loss recorded this month."
@@ -3187,7 +3202,7 @@ function StockCard({ med, setMed }: { med: string; setMed: (m: string) => void }
               r.inQ ? n0(r.inQ) : "",
               r.outQ ? n0(r.outQ) : "",
               n0(r.bal),
-              r.by,
+              <By key="b" name={r.by} />,
             ],
           })),
           {

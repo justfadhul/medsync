@@ -434,13 +434,30 @@ export function Views<V extends string>({
 }
 
 /** A person in a row: the name, and a second identifier under it (rule K7). */
+/** A person in a list or table: their picture (initials when there is none on file), name and one line. */
 export function Who({ name, id, more }: { name: string; id: string; more?: string }) {
   return (
-    <span className="flex min-w-0 flex-col">
-      <span className="text-tk-ink font-medium">{name}</span>
-      <span className="text-cap text-tk-ink-3">
-        <Code>{id}</Code>
-        {more ? ` · ${more}` : null}
+    <span className="flex min-w-0 items-center gap-2">
+      <Avatar name={name} size="s" />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-tk-ink truncate font-medium">{name}</span>
+        <span className="text-cap text-tk-ink-3 truncate">
+          <Code>{id}</Code>
+          {more ? ` · ${more}` : null}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** A member of staff named in a table cell ("By", "Witness"): picture and name on one line. */
+export function Person({ name, more }: { name: string; more?: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5 align-middle">
+      <Avatar name={name} size="s" />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-tk-ink truncate">{name}</span>
+        {more ? <span className="text-cap text-tk-ink-3 truncate">{more}</span> : null}
       </span>
     </span>
   );

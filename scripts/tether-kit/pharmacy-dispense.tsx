@@ -33,12 +33,12 @@ import {
   SwapText,
   Tag,
 } from "@/components/tether-kit";
-import { FormDialog, Inset, Panel, Quiet, Sub, TextField, Views } from "./desk-frame";
+import { FormDialog, Inset, Panel, Person, Quiet, Sub, TextField, Views } from "./desk-frame";
 import { med, medName, NOW, PTS, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { Flag } from "./pharmacy-flags";
 import { FLAG_WORD, INFO } from "./pharmacy-med-info";
-import { MedName, ptLine, WitnessStep } from "./pharmacy-parts";
+import { MedName, Patient, ptLine, WitnessStep } from "./pharmacy-parts";
 import { have, live } from "./pharmacy-store-logic";
 
 type View = "waiting" | "ready" | "owed" | "done";
@@ -58,26 +58,128 @@ const STAGE_TAG = {
 interface Facts {
   dob: string;
   phone: string;
+  sex: "Female" | "Male";
+  /** Village or parish, and district. */
+  address: string;
+  /** For a child, whether the weight is on the prescription. Never shown as a number in this preview. */
+  weight?: "recorded" | "missing";
   allergy?: string;
   pregnant?: boolean;
   taking?: string[];
   takingNote?: string;
 }
 const RECORD: Record<string, Facts> = {
-  p1: { dob: "14/03/1986", phone: "0772 104410", allergy: "Penicillin (rash, 2023)" },
+  p1: {
+    dob: "14/03/1986",
+    phone: "0772 104410",
+    sex: "Female",
+    address: "Kawempe, Kampala",
+    allergy: "Penicillin (rash, 2023)",
+  },
   p2: {
     dob: "02/11/1958",
     phone: "0701 553120",
+    sex: "Male",
+    address: "Nansana, Wakiso",
     taking: ["b"],
     takingNote: "Omeprazole from the medical clinic",
   },
-  p3: { dob: "21/06/2019", phone: "0752 880914" },
-  p4: { dob: "09/09/1977", phone: "0782 310077" },
-  p5: { dob: "30/01/1994", phone: "0703 667205", pregnant: true },
-  p6: { dob: "12/12/2020", phone: "0774 120556" },
-  p7: { dob: "05/05/1969", phone: "0772 905318" },
-  p8: { dob: "18/08/1981", phone: "0756 441902" },
+  p3: {
+    dob: "21/06/2019",
+    phone: "0752 880914",
+    sex: "Female",
+    address: "Mukono town, Mukono",
+    weight: "missing",
+  },
+  p4: { dob: "09/09/1977", phone: "0782 310077", sex: "Male", address: "Ntinda, Kampala" },
+  p5: {
+    dob: "30/01/1994",
+    phone: "0703 667205",
+    sex: "Female",
+    address: "Entebbe, Wakiso",
+    pregnant: true,
+  },
+  p6: {
+    dob: "12/12/2020",
+    phone: "0774 120556",
+    sex: "Male",
+    address: "Kira, Wakiso",
+    weight: "recorded",
+  },
+  p7: { dob: "05/05/1969", phone: "0772 905318", sex: "Female", address: "Lugazi, Buikwe" },
+  p8: { dob: "18/08/1981", phone: "0756 441902", sex: "Male", address: "Bweyogerere, Wakiso" },
 };
+/** Who wrote each prescription (invented). The real record carries the prescriber's signed identity. */
+const PRESCRIBER: Record<string, { name: string; cadre: string; reg: string; ext: string }> = {
+  "Medical outpatients": {
+    name: "Dr Sarah Nakato",
+    cadre: "Medical officer",
+    reg: "REG-04471",
+    ext: "ext. 214",
+  },
+  "Ward 4B Medical": {
+    name: "Dr Daniel Ochieng",
+    cadre: "Senior house officer",
+    reg: "REG-05120",
+    ext: "ext. 330",
+  },
+  "Children's outpatients": {
+    name: "Dr Ruth Apio",
+    cadre: "Medical officer",
+    reg: "REG-04892",
+    ext: "ext. 118",
+  },
+  "Ward 6 Surgical": {
+    name: "Dr Isaac Kasozi",
+    cadre: "Registrar",
+    reg: "REG-03307",
+    ext: "ext. 402",
+  },
+};
+const prescriberOf = (rx: Rx) =>
+  PRESCRIBER[rx.from] ?? { name: "Not recorded", cadre: "", reg: "", ext: "" };
+/** The time it was written: "now" (10:40) less the minutes it has waited. */
+const writtenAt = (waited: number) => {
+  const m = 10 * 60 + 40 - waited;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+const ageOf = (dob: string) => {
+  const [d, mo, y] = dob.split("/").map(Number);
+  let a = 2026 - y!;
+  if (mo! > 12 || (mo === 12 && d! > 11)) a -= 1;
+  return a;
+};
+const SMALL = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+/** A quantity in words, as a controlled-drug prescription writes it: 28 → "twenty-eight". */
+const words = (n: number): string =>
+  n < 20
+    ? SMALL[n]!
+    : n < 100
+      ? TENS[Math.floor(n / 10)]! + (n % 10 ? `-${SMALL[n % 10]}` : "")
+      : `${SMALL[Math.floor(n / 100)]} hundred${n % 100 ? ` and ${words(n % 100)}` : ""}`;
+
 /** Units prescribed on each line, by medicine. A count to pick, not a dose. */
 const ASKED: Record<string, number> = { a: 12, b: 28, c: 1, d: 10, e: 30, f: 2, x: 2, y: 1, g: 1 };
 const asked = (m: string) => ASKED[m] ?? 1;
@@ -144,6 +246,13 @@ function checksOf(rx: Rx): Check[] {
       level: "check",
       title: `Allergy on record: ${f.allergy}`,
       body: "Confirm none of the lines you give is affected. This preview has no signed allergy groups.",
+    });
+  if (f?.weight === "missing")
+    out.push({
+      id: `${rx.id}:weight`,
+      level: "check",
+      title: "Prescription incomplete: no weight for a child",
+      body: "A child's prescription carries the weight. Ask the prescriber to add it before supplying.",
     });
   for (const l of rx.lines) {
     const flags = INFO[l.med]?.flags ?? [];
@@ -648,23 +757,14 @@ function RxWork({
         </Banner>
       ) : null}
 
-      {/* Record facts, then each check with its answer. */}
+      <RxDocument rx={rx} />
+
+      {/* Each check, with its answer. */}
       <section aria-label="Checks" className="flex flex-col gap-2">
-        <div className="text-cap flex flex-wrap gap-x-4 gap-y-1">
-          <span className={facts?.allergy ? "text-tk-ink" : "text-tk-ink-2"}>
-            <b className="font-semibold">{facts?.allergy ? "Allergy" : "No allergy"}</b>{" "}
-            {facts?.allergy ?? "recorded"}
-          </span>
-          {facts?.pregnant ? (
-            <span className="text-tk-ink">
-              <b className="font-semibold">Pregnant</b> recorded at the clinic
-            </span>
-          ) : null}
-          <span className="text-tk-ink-2">
-            <b className="text-tk-ink font-semibold">Already taking</b>{" "}
-            {facts?.taking?.length ? facts.taking.map(medName).join(", ") : "nothing recorded"}
-          </span>
-        </div>
+        <h3 className="text-ui text-tk-ink m-0 font-semibold">
+          Checks before supply{" "}
+          <span className={cx("text-cap text-tk-ink-3", NUM)}>{checks.length}</span>
+        </h3>
         {checks.length ? (
           <ul className="border-tk-line rounded-ctl divide-tk-line m-0 flex list-none flex-col divide-y border p-0">
             {checks.map((c) => (
@@ -847,6 +947,212 @@ function RxWork({
         />
       ) : null}
     </article>
+  );
+}
+
+/**
+ * The prescription as the pharmacist reads it, laid out by what a complete prescription holds (WHO Guide to Good
+ * Prescribing; a controlled medicine's quantity also in words): who wrote it and when, who it is for, each medicine
+ * by generic name with form, route and total quantity, and the signature. Then a completeness check, one mark per
+ * element. Strength, dose, frequency and duration are on the signed record and not shown in this preview.
+ */
+function DocField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col">
+      <dt className="text-cap text-tk-ink-3">{label}</dt>
+      <dd className="text-ui text-tk-ink m-0 min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+function RxDocument({ rx }: { rx: Rx }) {
+  const p = PTS[rx.pt]!;
+  const f = RECORD[rx.pt];
+  const by = prescriberOf(rx);
+  const child = p.who === "Child";
+  const age = f ? ageOf(f.dob) : null;
+  const items: { label: string; ok: boolean; note?: string }[] = [
+    { label: "Prescriber, cadre and registration", ok: !!by.reg },
+    { label: "Date and time", ok: true },
+    { label: "Patient name, age, sex and address", ok: !!f },
+    ...(child
+      ? [
+          {
+            label: "Weight, for a child",
+            ok: f?.weight === "recorded",
+            note: f?.weight === "recorded" ? undefined : "Missing",
+          },
+        ]
+      : []),
+    { label: "Generic name, form and route", ok: true },
+    { label: "Strength, dose, frequency and duration", ok: true, note: "On the signed record" },
+    {
+      label: rx.lines.some((l) => med(l.med).controlled)
+        ? "Total quantity, in figures and words"
+        : "Total quantity",
+      ok: true,
+    },
+    { label: "Prescriber's signature", ok: !!by.reg },
+  ];
+  const missing = items.filter((x) => !x.ok).length;
+  return (
+    <section
+      aria-label={`Prescription ${rx.id}`}
+      className="border-tk-line rounded-card bg-tk-surface flex flex-col border"
+    >
+      <header className="border-tk-line flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-4 py-2.5">
+        <span className="text-head text-tk-ink font-display font-semibold" aria-hidden>
+          Rx
+        </span>
+        <span className="text-ui text-tk-ink font-semibold">
+          Prescription <Code>{rx.id}</Code>
+        </span>
+        <span className={cx("text-cap text-tk-ink-2", NUM)}>
+          Written Friday 11 December 2026, {writtenAt(rx.waited)} · {rx.from}
+        </span>
+        <span className="ml-auto">
+          {missing ? (
+            <Flag tone="caution">{`${missing} missing`}</Flag>
+          ) : (
+            <span className="text-cap text-tk-ink inline-flex items-center gap-1">
+              <DrawCheck ring /> Complete
+            </span>
+          )}
+        </span>
+      </header>
+
+      <dl className="divide-tk-line m-0 grid gap-0 divide-y @3xl:grid-cols-2 @3xl:divide-x @3xl:divide-y-0">
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <span className="text-cap text-tk-ink-2 font-semibold">Prescriber</span>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <DocField label="Name">
+              <Person name={by.name} />
+            </DocField>
+            <DocField label="Cadre">{by.cadre || "Not recorded"}</DocField>
+            <DocField label="Registration">
+              <Code>{by.reg || "Not recorded"}</Code>
+            </DocField>
+            <DocField label="Contact">{by.ext || "Not recorded"}</DocField>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <span className="text-cap text-tk-ink-2 font-semibold">Patient</span>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <DocField label="Name">
+              <Person name={p.name} />
+            </DocField>
+            <DocField label="Hospital no.">
+              <Code>{p.no}</Code>
+            </DocField>
+            <DocField label="Age and sex">
+              {age != null ? `${age} y` : "Not recorded"} · {f?.sex ?? "Not recorded"}
+            </DocField>
+            <DocField label="Address">{f?.address ?? "Not recorded"}</DocField>
+            {child ? (
+              <DocField label="Weight">
+                {f?.weight === "recorded" ? "On the prescription" : "Not recorded"}
+              </DocField>
+            ) : null}
+            <DocField label="Allergies">{f?.allergy ?? "None recorded"}</DocField>
+            {f?.pregnant ? (
+              <DocField label="Pregnancy">Pregnant, recorded at the clinic</DocField>
+            ) : null}
+            <DocField label="Already taking">
+              {f?.taking?.length ? f.taking.map(medName).join(", ") : "Nothing recorded"}
+            </DocField>
+          </div>
+        </div>
+      </dl>
+
+      <div className="border-tk-line overflow-x-auto border-t px-4 py-3">
+        <table className="w-full min-w-[34rem] border-collapse">
+          <caption className="text-cap text-tk-ink-2 pb-1.5 text-left font-semibold">
+            Medicines
+          </caption>
+          <thead>
+            <tr className="border-tk-line text-cap text-tk-ink-3 border-b text-left">
+              <th className="py-1.5 pr-3 font-medium">#</th>
+              <th className="py-1.5 pr-3 font-medium">Generic name</th>
+              <th className="py-1.5 pr-3 font-medium">Form and route</th>
+              <th className="py-1.5 pr-3 font-medium">Directions</th>
+              <th className="py-1.5 text-right font-medium">Total quantity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rx.lines.map((l, n) => {
+              const q = asked(l.med);
+              const m = med(l.med);
+              return (
+                <tr
+                  key={l.id}
+                  className="border-tk-line text-ui border-b align-top last:border-b-0"
+                >
+                  <td className={cx("text-tk-ink-3 py-2 pr-3", NUM)}>{n + 1}</td>
+                  <td className="py-2 pr-3">
+                    <span className="flex flex-col gap-0.5">
+                      <b className="text-tk-ink font-semibold">{medName(l.med)}</b>
+                      <span className="flex flex-wrap gap-1">
+                        <Label>{m.ven}</Label>
+                        {m.controlled ? <Label>Controlled</Label> : null}
+                        {(INFO[l.med]?.flags ?? []).includes("high") ? (
+                          <Label>High-risk</Label>
+                        ) : null}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="text-tk-ink-2 py-2 pr-3">
+                    {m.form.charAt(0).toUpperCase() + m.form.slice(1)} ·{" "}
+                    {INFO[l.med]?.route ?? "Supply"}
+                  </td>
+                  <td className="text-cap text-tk-ink-3 py-2 pr-3">On the signed record</td>
+                  <td className={cx("text-tk-ink py-2 text-right whitespace-nowrap", NUM)}>
+                    {units(q, l.med)}
+                    {m.controlled ? (
+                      <span className="text-cap text-tk-ink-2 block">({words(q)})</span>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <footer className="border-tk-line flex flex-col gap-2 border-t px-4 py-3">
+        <span className="text-cap text-tk-ink-2">
+          Signed electronically by <b className="text-tk-ink font-semibold">{by.name}</b>
+          {by.reg ? (
+            <>
+              {" "}
+              (<Code>{by.reg}</Code>)
+            </>
+          ) : null}{" "}
+          at {writtenAt(rx.waited)}
+          {rx.lines.some((l) => med(l.med).controlled)
+            ? " · controlled lines also on the paper register copy"
+            : ""}
+        </span>
+        <ul
+          aria-label="What a complete prescription holds"
+          className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0"
+        >
+          {items.map((x) => (
+            <li key={x.label} className="text-cap inline-flex items-center gap-1">
+              {x.ok ? (
+                <CircleCheckIcon {...ICON} className="text-tk-ink-3 size-3" />
+              ) : (
+                <CircleAlertIcon {...ICON} className="text-tk-ink size-3" />
+              )}
+              <span className={x.ok ? "text-tk-ink-2" : "text-tk-ink font-semibold"}>
+                {x.label}
+                {x.note ? ` · ${x.note}` : ""}
+                <span className="sr-only">{x.ok ? ": present" : ": missing"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </footer>
+    </section>
   );
 }
 
@@ -1219,7 +1525,7 @@ function OwedTable({ rows }: { rows: Owed[] }) {
   };
   return (
     <Panel title="Owed and held" count={rows.length}>
-      <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
         <SearchBox
           label="Search owed lines"
           placeholder="Search patient or medicine"
@@ -1236,34 +1542,43 @@ function OwedTable({ rows }: { rows: Owed[] }) {
         </div>
       </div>
       {shown.length ? (
-        <div className="overflow-x-auto px-3 pt-2 pb-3">
-          <table className="w-full min-w-[46rem] border-collapse">
+        <div className="relative overflow-x-auto pt-2">
+          <table className="w-full min-w-[60rem] border-collapse">
             <caption className="sr-only">Owed and held lines</caption>
             <thead>
               <tr className="border-tk-line text-cap text-tk-ink-3 border-b text-left">
-                <th className="px-2 py-1.5 font-medium">Patient</th>
-                <th className="px-2 py-1.5 font-medium">Medicine</th>
-                <th className="px-2 py-1.5 text-right font-medium">Owed</th>
-                <th className="px-2 py-1.5 font-medium">Since</th>
-                <th className="px-2 py-1.5 font-medium">Stock now</th>
-                <th className="px-2 py-1.5 font-medium">Told</th>
-                <th className="px-2 py-1.5 text-right font-medium">Action</th>
+                <th className="px-4 py-2 font-medium">Patient</th>
+                <th className="px-4 py-2 font-medium">Medicine</th>
+                <th className="px-4 py-2 text-right font-medium">Owed</th>
+                <th className="px-4 py-2 font-medium">Since</th>
+                <th className="px-4 py-2 font-medium">Stock now</th>
+                <th className="px-4 py-2 font-medium">Told</th>
+                <th className="px-4 py-2 text-right font-medium">Action</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((o) => {
                 const st = state(o);
                 return (
-                  <tr key={o.id} className="border-tk-line text-ui border-b align-middle">
-                    <td className="text-tk-ink h-10 px-2 font-semibold">{PTS[o.pt]!.name}</td>
-                    <td className="px-2">
+                  <tr
+                    key={o.id}
+                    className="border-tk-line text-ui border-b align-middle last:border-b-0 [&>td]:px-4 [&>td]:py-2"
+                  >
+                    <td>
+                      <Patient id={o.pt} />
+                    </td>
+                    <td className="">
                       <MedName id={o.med} />
                     </td>
-                    <td className={cx("text-tk-ink-2 px-2 text-right", NUM)}>
-                      {o.qty ? units(o.qty, o.med) : "Not recorded"}
+                    <td className={cx("text-tk-ink-2 text-right whitespace-nowrap", NUM)}>
+                      {o.qty ? (
+                        units(o.qty, o.med)
+                      ) : (
+                        <span className="text-tk-ink-3">Not recorded</span>
+                      )}
                     </td>
-                    <td className="text-tk-ink-2 px-2">{o.since}</td>
-                    <td className="px-2">
+                    <td className="text-tk-ink-2 whitespace-nowrap">{o.since}</td>
+                    <td className="">
                       {st === "held" ? (
                         <Flag tone="caution">{`Held: ${o.held}`}</Flag>
                       ) : st === "shelf" ? (
@@ -1276,11 +1591,11 @@ function OwedTable({ rows }: { rows: Owed[] }) {
                         <Flag tone="critical">Still out</Flag>
                       )}
                     </td>
-                    <td className="px-2">
+                    <td className="">
                       <span
                         role="group"
                         aria-label={`Told ${PTS[o.pt]!.name}`}
-                        className="flex gap-1"
+                        className="flex gap-1 [&>button]:whitespace-nowrap"
                       >
                         {(["Phoned", "Not reachable"] as const).map((t) => (
                           <Pick
@@ -1298,7 +1613,7 @@ function OwedTable({ rows }: { rows: Owed[] }) {
                         ))}
                       </span>
                     </td>
-                    <td className="px-2 text-right whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap">
                       {st === "shelf" ? (
                         <Button
                           size="s"
@@ -1511,7 +1826,7 @@ function DoneTable({ rows }: { rows: Rx[] }) {
           .join(" · ") || "None given";
   return (
     <Panel title="Handed over today" count={rows.length}>
-      <div className="flex px-3 pt-3">
+      <div className="flex px-4 pt-3">
         <SearchBox
           label="Search handed over"
           placeholder="Search patient"
@@ -1521,37 +1836,42 @@ function DoneTable({ rows }: { rows: Rx[] }) {
         />
       </div>
       {shown.length ? (
-        <div className="overflow-x-auto px-3 pt-2 pb-3">
+        <div className="relative overflow-x-auto pt-2">
           <table className="w-full min-w-[44rem] border-collapse">
             <caption className="sr-only">Handed over today</caption>
             <thead>
               <tr className="border-tk-line text-cap text-tk-ink-3 border-b text-left">
-                <th className="px-2 py-1.5 font-medium">When</th>
-                <th className="px-2 py-1.5 font-medium">Patient</th>
-                <th className="px-2 py-1.5 font-medium">Given</th>
-                <th className="px-2 py-1.5 font-medium">By</th>
-                <th className="px-2 py-1.5 font-medium">Witness</th>
-                <th className="px-2 py-1.5 text-right font-medium">Labels</th>
+                <th className="px-4 py-2 font-medium">When</th>
+                <th className="px-4 py-2 font-medium">Patient</th>
+                <th className="px-4 py-2 font-medium">Given</th>
+                <th className="px-4 py-2 font-medium">By</th>
+                <th className="px-4 py-2 font-medium">Witness</th>
+                <th className="px-4 py-2 text-right font-medium">Labels</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
-                <tr key={r.id} className="border-tk-line text-ui border-b align-middle">
-                  <td className={cx("text-tk-ink-2 h-10 px-2", NUM)}>
-                    {r.doneAt ?? "Not recorded"}
+                <tr
+                  key={r.id}
+                  className="border-tk-line text-ui border-b align-middle last:border-b-0 [&>td]:px-4 [&>td]:py-2"
+                >
+                  <td className={cx("text-tk-ink-2", NUM)}>{r.doneAt ?? "Not recorded"}</td>
+                  <td className="">
+                    <Patient id={r.pt} more={`${r.id} · ${r.from}`} />
                   </td>
-                  <td className="px-2">
-                    <span className="flex flex-col">
-                      <b className="text-tk-ink font-semibold">{PTS[r.pt]!.name}</b>
-                      <span className="text-cap text-tk-ink-3">
-                        <Code>{r.id}</Code> · {r.from}
-                      </span>
-                    </span>
+                  <td className={cx("text-tk-ink-2", NUM)}>{givenWords(r)}</td>
+                  <td>{r.by ? <Person name={r.by} /> : "Not recorded"}</td>
+                  <td>
+                    {r.witness ? (
+                      <Person
+                        name={r.witness.replace(" (paper)", "")}
+                        more={r.witness.endsWith("(paper)") ? "On paper" : undefined}
+                      />
+                    ) : (
+                      <span className="text-tk-ink-3">Not needed</span>
+                    )}
                   </td>
-                  <td className={cx("text-tk-ink-2 px-2", NUM)}>{givenWords(r)}</td>
-                  <td className="text-tk-ink-2 px-2">{r.by ?? "Not recorded"}</td>
-                  <td className="text-tk-ink-2 px-2">{r.witness ?? "Not needed"}</td>
-                  <td className="px-2 text-right">
+                  <td className="text-right">
                     <Button
                       size="s"
                       tone="ghost"
