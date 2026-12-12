@@ -8,6 +8,8 @@
  *                    will expire before it is used, an unexplained gap in a place's books
  *   ok (green)       in range: more than 7 days at a place, 2 to 6 months in the store
  *
+ * The owner also asked for green on the parts a complete prescription holds that are present (the Rx footer).
+ *
  * Anything without a judgement (not moving, no use recorded) stays in plain ink.
  */
 import type { CoverBand, MosState } from "./pharmacy-store-logic";

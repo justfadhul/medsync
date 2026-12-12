@@ -14,6 +14,7 @@ import { useState } from "react";
 import {
   ArrowLeftIcon,
   CheckIcon,
+  ChevronDownIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   HourglassIcon,
@@ -50,7 +51,7 @@ import {
 import { FormDialog, Inset, Panel, Person, Quiet, Sub, TextField, Views } from "./desk-frame";
 import { HOSPITAL, med, medName, NOW, PTS, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
-import { Flag } from "./pharmacy-flags";
+import { Flag, FLAG_TEXT } from "./pharmacy-flags";
 import { FLAG_WORD, INFO } from "./pharmacy-med-info";
 import { MedName, Patient, ptLine, Tick, useEarned, WitnessStep } from "./pharmacy-parts";
 import { have, live } from "./pharmacy-store-logic";
@@ -1332,11 +1333,11 @@ function RxDocument({ rx, work }: { rx: Rx; work: Work }) {
           {items.map((x) => (
             <li key={x.label} className="text-cap inline-flex items-center gap-1">
               {x.ok ? (
-                <CircleCheckIcon {...ICON} className="text-tk-ink-3 size-3" />
+                <CircleCheckIcon {...ICON} className={cx(FLAG_TEXT.ok, "size-3")} />
               ) : (
                 <CircleAlertIcon {...ICON} className="text-tk-ink size-3" />
               )}
-              <span className={x.ok ? "text-tk-ink-2" : "text-tk-ink font-semibold"}>
+              <span className={x.ok ? FLAG_TEXT.ok : "text-tk-ink font-semibold"}>
                 {x.label}
                 {x.note ? ` · ${x.note}` : ""}
                 <span className="sr-only">{x.ok ? ": present" : ": missing"}</span>
@@ -1461,21 +1462,62 @@ function ChecksCard({
           )}
         </span>
       </header>
+      {todo.length ? (
+        <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-b p-0">
+          {todo.map(row)}
+        </ul>
+      ) : null}
       {groups
-        .filter(([, list]) => list.length)
-        .map(([title, list]) => (
-          <div key={title} className="border-tk-line flex flex-col border-b last:border-b-0">
-            <span className="text-cap text-tk-ink-3 px-4 pt-2.5 pb-1">{title}</span>
-            <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
-              {list.map(row)}
-            </ul>
-          </div>
-        ))}
-      <p className="text-cap text-tk-ink-3 border-tk-line m-0 border-t px-4 py-2.5">
-        This preview has no signed interaction pairs, and no dose is checked against a reference. No
-        flag does not mean no problem: check each line yourself.
+        .slice(1)
+        .map(([title, list]) =>
+          list.length ? <Folded key={title} title={title} rows={list.map(row)} /> : null,
+        )}
+      <p className="text-cap text-tk-ink-3 m-0 px-4 py-2">
+        No signed interaction pairs or dose checks in this preview: no flag does not mean no
+        problem.
       </p>
     </section>
+  );
+}
+
+/** A group of settled checks, folded to one line until asked for. */
+function Folded({ title, rows }: { title: string; rows: ReactNode[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-tk-line flex flex-col border-b">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((x) => !x)}
+        className={cx(
+          "text-cap text-tk-ink-2 hover:text-tk-ink flex items-center gap-1.5 px-4 py-2 text-left",
+          FOCUS,
+        )}
+      >
+        <ChevronDownIcon
+          {...ICON}
+          className={cx(
+            "ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
+            open ? "rotate-0" : "-rotate-90",
+          )}
+        />
+        {title}
+        <span className={cx("text-tk-ink-3", NUM)}>{rows.length}</span>
+      </button>
+      <div
+        inert={!open}
+        className={cx(
+          "ease-tk grid transition-[grid-template-rows,opacity] duration-250 motion-reduce:transition-none",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-t p-0">
+            {rows}
+          </ul>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1517,8 +1559,51 @@ function CheckRow({
       : c.level === "info"
         ? []
         : OK_WHY[c.level].map((w) => ({ why: w, who: undefined, label: w }));
+  const actions = (
+    <>
+      <Button size="s" tone="ghost" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+        {c.level === "stop"
+          ? "Prescriber confirmed"
+          : c.level === "second"
+            ? "Second check done"
+            : "Checked, give it"}
+      </Button>
+      {c.level !== "second" ? (
+        <Button size="s" onClick={onQuery}>
+          Talk to the prescriber
+        </Button>
+      ) : null}
+    </>
+  );
+  if (!query && (answer || notGiven || c.level === "info")) {
+    return (
+      <li className="text-cap flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1.5">
+        {answer ? <Tick earned={earned} className="size-3" /> : null}
+        <Label>{line ? medName(line.med) : "Whole prescription"}</Label>
+        <b className="text-tk-ink font-semibold">{c.title}</b>
+        {answer ? (
+          <>
+            <span className="text-tk-ink">{answer.why}</span>
+            {answer.who ? <Person name={answer.who} /> : null}
+            <span className="text-tk-ink-3">by {me}</span>
+            {editable ? (
+              <Button size="s" tone="ghost" onClick={onReopen} className="ml-auto">
+                Undo
+              </Button>
+            ) : null}
+          </>
+        ) : notGiven ? (
+          <span className="text-tk-ink-3">
+            Line {lineDecision === "hold" ? "held" : "owed"}: nothing to answer today
+          </span>
+        ) : (
+          <span className="text-tk-ink-3">{c.body}</span>
+        )}
+      </li>
+    );
+  }
   return (
-    <li className="grid grid-cols-1 gap-x-4 gap-y-2 px-4 py-2.5 @xl:grid-cols-[7rem_minmax(0,1fr)]">
+    <li className="grid grid-cols-1 gap-x-4 gap-y-1.5 px-4 py-2 @xl:grid-cols-[6rem_minmax(0,1fr)] @3xl:grid-cols-[6rem_minmax(0,1fr)_auto]">
       <span className="flex items-start pt-0.5">
         <Flag tone={answer || notGiven || c.level === "info" ? null : LEVEL_TONE[c.level]}>
           {LEVEL_WORD[c.level]}
@@ -1582,22 +1667,7 @@ function CheckRow({
           </span>
         ) : null}
 
-        {canAnswer ? (
-          <span className="flex flex-wrap gap-1.5">
-            <Button size="s" tone="ghost" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
-              {c.level === "stop"
-                ? "Prescriber confirmed"
-                : c.level === "second"
-                  ? "Second check done"
-                  : "Checked, give it"}
-            </Button>
-            {c.level !== "second" ? (
-              <Button size="s" onClick={onQuery}>
-                Talk to the prescriber
-              </Button>
-            ) : null}
-          </span>
-        ) : null}
+        {canAnswer ? <span className="flex flex-wrap gap-1.5 @3xl:hidden">{actions}</span> : null}
         <div
           inert={!(open && canAnswer)}
           className={cx(
@@ -1632,6 +1702,7 @@ function CheckRow({
           </div>
         </div>
       </div>
+      {canAnswer ? <span className="hidden items-start gap-1.5 @3xl:flex">{actions}</span> : null}
     </li>
   );
 }
