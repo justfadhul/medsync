@@ -32,6 +32,7 @@ import {
   PlayIcon,
   PrinterIcon,
   StethoscopeIcon,
+  TriangleAlertIcon,
   UserIcon,
 } from "lucide-react";
 
@@ -4652,86 +4653,125 @@ function OpGlance({
     { k: "later", n: n("later"), word: "later", bar: "bg-tk-line-strong" },
     { k: "done", n: n("done"), word: "refilled today", bar: FLAG_BAR.ok },
   ];
-  const total = Math.max(1, w.chronic.length);
-  const chip = (on: boolean) =>
-    cx(
-      "rounded-ctl text-ui ease-tk inline-flex items-center gap-1.5 border px-2 py-1 transition-colors duration-150 motion-reduce:transition-none",
-      "focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:outline-offset-2",
-      on ? "border-tk-ink bg-tk-sunk" : "border-tk-line hover:bg-tk-hover",
-    );
-  const act = (num: number, title: string, note: string, onClick: () => void) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cx(chip(false), "w-full justify-between gap-3 px-3 py-2 text-left")}
-    >
-      <span className="flex min-w-0 flex-col">
-        <span className="text-ui text-tk-ink font-medium">{title}</span>
-        <span className="text-cap text-tk-ink-3">{note}</span>
-      </span>
-      <span className={cx("text-head text-tk-ink shrink-0 font-semibold", NUM)}>{num}</span>
-    </button>
-  );
+  const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
+  const who = (k: RState) =>
+    w.chronic
+      .filter((c) => rstate(c) === k)
+      .sort((a, b) => a.daysLeft - b.daysLeft)
+      .map((c) => `${pt(c.pt).name.split(" ")[0]} · ${OP_MEDS[c.med]!.name}`);
+  const follow = [
+    { n: orders, t: "with the doctor", note: "Refill orders waiting", on: onOrders },
+    {
+      n: checkIns,
+      t: "check-ins due",
+      note: `${plural(running, "course")} running`,
+      on: onCourses,
+    },
+    { n: fx, t: "side effects open", note: "Not yet settled", on: onFx },
+    { n: missing, t: "missing doses", note: "At the last count", on: onCounts },
+  ];
   const due = n("out") + n("today") + n("week");
   return (
     <section
       aria-label="Outpatients at a glance"
-      className="border-tk-line rounded-ctl grid gap-x-6 gap-y-4 border p-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+      className="border-tk-line rounded-ctl flex flex-col overflow-hidden border"
     >
-      <div className="flex min-w-0 flex-col gap-2.5">
-        <h2 className="text-cap text-tk-ink-3 m-0 font-medium">
-          Chronic refills · by when they run out
-        </h2>
-        <p className={cx("m-0 flex items-baseline gap-2", NUM)}>
-          <span className="text-title text-tk-ink font-semibold">{due}</span>
-          <span className="text-ui text-tk-ink-3">{`of ${plural(w.chronic.length, "refill")} due within 7 days`}</span>
+      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pt-3.5 pb-3">
+        <h2 className="text-ui text-tk-ink m-0 font-semibold">Chronic refills by run-out</h2>
+        <p className={cx("text-ui text-tk-ink-3 m-0", NUM)}>
+          <b className="text-tk-ink font-semibold">{due}</b>
+          {` of ${plural(w.chronic.length, "refill")} due within 7 days · pick a column to filter`}
         </p>
-        <span aria-hidden className="flex h-2 w-full gap-0.5">
-          {parts
-            .filter((x) => x.n > 0)
-            .map((x) => (
-              <span
-                key={x.k}
-                className={cx(
-                  "rounded-mark ease-tk block h-full transition-opacity duration-150 motion-reduce:transition-none",
-                  x.bar,
-                  rf && rf !== "all" && rf !== x.k && "opacity-30",
-                )}
-                style={{ width: `${(x.n / total) * 100}%` }}
-              />
-            ))}
-        </span>
-        <ul
-          aria-label="Refills by when they run out"
-          className="m-0 flex list-none flex-wrap gap-1.5 p-0"
-        >
-          {parts.map((x) => (
-            <li key={x.k}>
+      </header>
+      <ul
+        aria-label="Refills by when they run out"
+        className="border-tk-line bg-tk-line m-0 grid list-none grid-cols-2 gap-px border-t p-0 @2xl:grid-cols-5"
+      >
+        {parts.map((x) => {
+          const names = who(x.k);
+          const on = rf === x.k;
+          const dim = rf && rf !== "all" && !on;
+          return (
+            <li key={x.k} className="bg-tk-surface flex last:col-span-2 @2xl:last:col-span-1">
               <button
                 type="button"
-                aria-pressed={rf === x.k}
+                aria-pressed={on}
                 disabled={!x.n}
                 title="Show these refills"
                 onClick={() => onRefills(x.k)}
                 className={cx(
-                  chip(rf === x.k),
-                  "disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent",
+                  "ease-tk relative flex w-full min-w-0 flex-col gap-1 px-3 pt-3 pb-2.5 text-left transition-[background-color,opacity] duration-150 motion-reduce:transition-none",
+                  "focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:-outline-offset-2",
+                  "disabled:cursor-default",
+                  on ? "bg-tk-sunk" : "hover:bg-tk-hover",
+                  dim && "opacity-50",
                 )}
               >
-                <span aria-hidden className={cx("rounded-mark size-2.5 shrink-0", x.bar)} />
-                <b className={cx("text-tk-ink font-semibold", NUM)}>{x.n}</b>
-                <span className="text-tk-ink-2">{x.word}</span>
+                <span
+                  aria-hidden
+                  className={cx("absolute inset-x-0 top-0 h-1", x.n ? x.bar : "bg-tk-line")}
+                />
+                <span className="text-cap text-tk-ink-2 flex items-center gap-1">
+                  {x.flag && x.n ? <TriangleAlertIcon {...ICON} className="size-3" /> : null}
+                  {x.word[0]!.toUpperCase() + x.word.slice(1)}
+                </span>
+                <span
+                  className={cx(
+                    "text-title font-semibold",
+                    x.n ? "text-tk-ink" : "text-tk-ink-3",
+                    NUM,
+                  )}
+                >
+                  {x.n}
+                </span>
+                <span className="text-cap text-tk-ink-3 flex min-h-8 min-w-0 flex-col">
+                  {names.length ? (
+                    <>
+                      {names.slice(0, 2).map((t) => (
+                        <span key={t} className="truncate">
+                          {t}
+                        </span>
+                      ))}
+                      {names.length > 2 ? <span>{`and ${names.length - 2} more`}</span> : null}
+                    </>
+                  ) : (
+                    <span>None</span>
+                  )}
+                </span>
+                {on ? <span className="sr-only">Showing these</span> : null}
               </button>
             </li>
-          ))}
-        </ul>
-      </div>
-      <div className="flex min-w-0 flex-col justify-center gap-2">
-        {act(orders, "Refill orders with the doctor", "Waiting for approval", onOrders)}
-        {act(checkIns, "Course check-ins due", `${plural(running, "course")} running`, onCourses)}
-        {act(fx, "Side effects open", "Reported, not yet settled", onFx)}
-        {act(missing, "Missing doses at the last count", "As read by the pharmacist", onCounts)}
-      </div>
+          );
+        })}
+      </ul>
+      <ul
+        aria-label="Follow-ups"
+        className="border-tk-line bg-tk-line m-0 grid list-none grid-cols-2 gap-px border-t p-0 @2xl:grid-cols-4"
+      >
+        {follow.map((x) => (
+          <li key={x.t} className="bg-tk-sunk flex">
+            <button
+              type="button"
+              onClick={x.on}
+              className={cx(
+                "ease-tk flex w-full min-w-0 items-baseline gap-1.5 px-3 py-2 text-left transition-colors duration-150 motion-reduce:transition-none",
+                "hover:bg-tk-hover focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:-outline-offset-2",
+              )}
+            >
+              <b className={cx("text-ui text-tk-ink font-semibold", NUM)}>{x.n}</b>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-ui text-tk-ink truncate">{x.t}</span>
+                <span className="text-cap text-tk-ink-3 truncate">{x.note}</span>
+              </span>
+              <ChevronRightIcon
+                {...ICON}
+                aria-hidden
+                className="text-tk-ink-3 ml-auto size-3.5 shrink-0 self-center"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -5407,29 +5447,45 @@ const refillBlock = (c: Chronic) => {
         ? `${c.order!.dr} changed the plan: ${c.order!.note ?? "see the note"}`
         : undefined;
 };
-/** The prescription in a tag and a line under it. */
+/** The prescription as one small pill: the Rx mark, then refills left or where the order is. */
 function RxCell({ c }: { c: Chronic }) {
   const r = rxState(c);
+  const word =
+    r === "ok"
+      ? `${c.rx.left} left`
+      : r === "approved"
+        ? "Approved"
+        : r === "doctor"
+          ? "With doctor"
+          : r === "changed"
+            ? "Changed"
+            : "0 left";
+  const who = r === "ok" || r === "none" ? c.rx.by : c.order!.dr;
+  const when = r === "ok" || r === "none" ? c.rx.at : (c.order!.decided ?? c.order!.at);
   return (
-    <span className="flex flex-col items-start gap-0.5">
-      {r === "ok" ? (
-        <Tag state="done">{`${plural(c.rx.left, "refill")} left`}</Tag>
-      ) : r === "approved" ? (
-        <Tag state="done">Approved</Tag>
-      ) : r === "doctor" ? (
-        <Tag state="doing">With the doctor</Tag>
-      ) : r === "changed" ? (
-        <Tag state="todo">Changed by the doctor</Tag>
-      ) : (
-        <Tag state="todo">No refills left</Tag>
-      )}
-      <span className="text-cap text-tk-ink-3 whitespace-nowrap">
-        {r === "ok"
-          ? `${c.rx.by} · ${c.rx.at}`
-          : r === "none"
-            ? `Last signed ${c.rx.at} · ${c.rx.by}`
-            : `${c.order!.dr} · ${c.order!.decided ?? `since ${c.order!.at}`}`}
+    <span
+      className="flex flex-col items-start gap-0.5"
+      title={`${refillBlock(c) ?? (r === "approved" ? "Refill approved" : `${plural(c.rx.left, "refill")} left`)} · ${who} · ${when}`}
+    >
+      <span
+        className={cx(
+          "rounded-mark text-cap inline-flex items-stretch overflow-hidden border whitespace-nowrap",
+          r === "ok" || r === "approved" ? "border-tk-line" : "border-tk-ink",
+        )}
+      >
+        <span
+          className={cx(
+            "px-1 font-semibold",
+            r === "ok" || r === "approved"
+              ? "bg-tk-sunk text-tk-ink-2"
+              : "bg-tk-ink text-tk-surface",
+          )}
+        >
+          Rx
+        </span>
+        <span className={cx("text-tk-ink px-1.5 font-medium", NUM)}>{word}</span>
       </span>
+      <span className="text-cap text-tk-ink-3 max-w-32 truncate">{`${who.replace(/^Dr /, "")} · ${when.replace(/^since /, "")}`}</span>
     </span>
   );
 }
@@ -5442,12 +5498,9 @@ const READ_TONE: Record<Reading, Health | null> = {
   "Didn't bring them": null,
 };
 
-/** The pill counts as a row of marks, oldest first, with the last one in words. */
-function CountTrend({ c, dates }: { c: Chronic; dates?: boolean }) {
-  const vs = c.visits.filter((v) => v.reading);
-  if (!vs.length) return <span className="text-tk-ink-3">Not counted yet</span>;
-  const last = vs.at(-1)!;
-  const mark = (r: Reading) => (
+/** One pill count as a small mark: a tick, one or two bangs, or a question mark. Words sit beside it. */
+function CountMark({ r }: { r: Reading }) {
+  return (
     <span
       aria-hidden
       className={cx(
@@ -5466,6 +5519,62 @@ function CountTrend({ c, dates }: { c: Chronic; dates?: boolean }) {
       )}
     </span>
   );
+}
+
+/** Every refill of one medicine as a row of small tiles, oldest first: one line instead of a table. */
+function RefillStrip({ c }: { c: Chronic }) {
+  return (
+    <div className="flex flex-col gap-1.5 px-3 py-2.5">
+      <span className="text-cap text-tk-ink-3">
+        {`Every refill of ${OP_MEDS[c.med]!.name}, oldest first · brought back / handed over`}
+      </span>
+      <ol
+        aria-label={`Refills of ${OP_MEDS[c.med]!.name}`}
+        className="m-0 flex list-none gap-1.5 overflow-x-auto p-0 pb-1"
+      >
+        {c.visits.map((v, i) => (
+          <li
+            key={v.date}
+            className="border-tk-line bg-tk-surface rounded-ctl flex w-44 shrink-0 flex-col gap-1 border px-2.5 py-2"
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-ui text-tk-ink font-semibold whitespace-nowrap">{v.date}</span>
+              <span className={cx("text-cap text-tk-ink-2 whitespace-nowrap", NUM)}>
+                {v.back == null ? `— / ${v.units}` : `${v.back} / ${v.units}`}
+              </span>
+            </span>
+            {v.reading ? (
+              <span className="flex items-center gap-1.5">
+                <CountMark r={v.reading} />
+                <span className="text-cap text-tk-ink truncate font-medium">{v.reading}</span>
+              </span>
+            ) : (
+              <span className="text-cap text-tk-ink-3 flex h-5 items-center">
+                {i === 0 ? "First supply" : "Not counted"}
+              </span>
+            )}
+            <span className="text-cap text-tk-ink-3 truncate">
+              {v.reading ? (v.late ? `${plural(v.late, "day")} late` : "On time") : "No count"}
+              {v.by ? ` · ${v.by}` : ""}
+            </span>
+            {v.why?.length ? (
+              <span className="text-cap text-tk-ink-2 truncate" title={v.why.join(", ")}>
+                {`Why: ${v.why.join(", ").toLowerCase()}`}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** The pill counts as a row of marks, oldest first, with the last one in words. */
+function CountTrend({ c, dates }: { c: Chronic; dates?: boolean }) {
+  const vs = c.visits.filter((v) => v.reading);
+  if (!vs.length) return <span className="text-tk-ink-3">Not counted yet</span>;
+  const last = vs.at(-1)!;
+  const mark = (r: Reading) => <CountMark r={r} />;
   return (
     <span className="flex flex-col items-start gap-1">
       <span className="flex items-end gap-1">
@@ -5632,7 +5741,7 @@ function RefillsTab({
             onChange: setSel,
             name: (c) => `${pt(c.pt).name}, ${OP_MEDS[c.med]!.name}`,
           }}
-          expand={(c) => <VisitsTable c={c} />}
+          expand={(c) => <RefillStrip c={c} />}
           cols={[
             {
               key: "pt",
@@ -6034,7 +6143,7 @@ function CountsTab({ onOpen }: { onOpen: (id: string) => void }) {
           label="Pill counts"
           rows={rows}
           rowKey={(c) => c.id}
-          expand={(c) => <VisitsTable c={c} />}
+          expand={(c) => <RefillStrip c={c} />}
           cols={[
             {
               key: "pt",
