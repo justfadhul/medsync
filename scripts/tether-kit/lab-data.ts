@@ -305,6 +305,9 @@ export interface Spec {
   /** An amber high-risk block from collection: the procedure must be followed (HR-1/2). */
   highRisk?: boolean;
   collected: string;
+  /** The requesting clinician and the person who took the sample, when the seed names them. */
+  orderedBy?: string;
+  collectedBy?: string;
   received?: string;
   receivedBy?: string;
   loaded?: string;
@@ -335,6 +338,30 @@ export interface Spec {
   amended?: { from: string; why: string; by: string; at: string };
   /** Minutes the specimen has waited since receipt (or collection, before receipt), at the desk's clock. */
   waited: number;
+}
+
+/**
+ * Who asked for a specimen and who took it, by where it came from (invented demo staff). A specimen's own
+ * `orderedBy` or `collectedBy` wins.
+ */
+const WARD_STAFF: Record<string, { orderer: string; collector: string; role: string }> = {
+  "Children's ward": { orderer: "Dr Ruth Achieng", collector: "Nurse Agnes Nakato", role: "Nurse" },
+  "Emergency unit": { orderer: "Dr Paul Kizza", collector: "Nurse Ivan Lubega", role: "Nurse" },
+  "Medical outpatients": {
+    orderer: "Dr Hellen Auma",
+    collector: "Rose Namata",
+    role: "Phlebotomist",
+  },
+  "Medical ward 3": { orderer: "Dr Joseph Mukasa", collector: "Nurse Mary Akot", role: "Nurse" },
+  "Surgical ward 1": { orderer: "Dr Simon Ojok", collector: "Nurse Betty Apio", role: "Nurse" },
+};
+export function specPeople(sp: Spec): { orderedBy: string; collectedBy: string; role: string } {
+  const w = WARD_STAFF[sp.from] ?? { orderer: "Not recorded", collector: "Not recorded", role: "" };
+  return {
+    orderedBy: sp.orderedBy ?? w.orderer,
+    collectedBy: sp.collectedBy ?? w.collector,
+    role: sp.collectedBy ? "" : w.role,
+  };
 }
 
 /* ─── Critical alerts ────────────────────────────────────────────────────────────────────────────── */
@@ -810,6 +837,7 @@ export type Ask =
   | { kind: "order" }
   | { kind: "sign"; id: string }
   | { kind: "return"; id: string }
+  | { kind: "setting"; id: string }
   | { kind: "propose"; rule: string }
   | { kind: "menu_test"; id: string }
   | { kind: "menu_start" }

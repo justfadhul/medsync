@@ -7,6 +7,7 @@
  * columns stack. No range, limit or flag is computed: none is signed in the sample.
  */
 import type { LabState, Spec, Stage, Test } from "./lab-data";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { EyeIcon, LockIcon, MessageSquareIcon } from "lucide-react";
 
@@ -26,6 +27,7 @@ import {
   qcHeld,
   REJECT_WORD,
   SECTION_WORD,
+  specPeople,
   STAGE_WORD,
   test,
   useLab,
@@ -265,27 +267,54 @@ function Queue({
 /* ─── The middle: patient band, question, result grid ─────────────────────────────────────────────── */
 
 function Band({ sp }: { sp: Spec }) {
+  const { mut, me } = useLab();
+  const [shown, setShown] = useState(false);
   const p = PTS[sp.pt]!;
+  const who = specPeople(sp);
+  const rows: (readonly [string, ReactNode, ReactNode?])[] = [
+    ["Hospital no.", p.no],
+    ["Age, sex", `${p.age} · ${p.sex}`],
+    ["Lab no.", <Code key="c">{sp.id}</Code>],
+    ["From", sp.from],
+    ["Requested by", who.orderedBy],
+    ["Collected", sp.collected, `by ${who.collectedBy}${who.role ? ` · ${who.role}` : ""}`],
+    ["Received", sp.received ?? "Not yet", sp.receivedBy ? `by ${sp.receivedBy}` : undefined],
+    [
+      "Diagnosis",
+      !sp.diagnosis ? (
+        <span className="text-tk-ink-3">Not on the request</span>
+      ) : shown ? (
+        sp.diagnosis
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setShown(true);
+            mut((d) => log(d, me, "Bench", "Viewed the working diagnosis", sp.id));
+          }}
+          className={cx(
+            "rounded-ctl text-tk-accent inline-flex items-center gap-1 underline-offset-2 hover:underline",
+            FOCUS,
+          )}
+        >
+          <EyeIcon {...ICON} className="size-3.5" /> Show
+        </button>
+      ),
+      sp.diagnosis ? (shown ? "Your view is logged" : "Viewing is logged") : undefined,
+    ],
+  ];
   return (
-    <div className="border-tk-line flex flex-col gap-2 border-b px-4 py-3">
+    <div className="border-tk-line flex flex-col gap-2.5 border-b px-4 py-3">
       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-head text-tk-ink font-semibold">{p.name}</span>
         <SpecTags sp={sp} />
       </span>
-      <dl className="text-cap m-0 grid grid-cols-2 gap-x-4 gap-y-1 @lg:grid-cols-3 @3xl:grid-cols-6">
-        {(
-          [
-            ["Hospital no.", p.no],
-            ["Age, sex", `${p.age} · ${p.sex}`],
-            ["Lab no.", <Code key="c">{sp.id}</Code>],
-            ["From", sp.from],
-            ["Collected", sp.collected],
-            ["Received", sp.received ?? "Not yet"],
-          ] as const
-        ).map(([k, v]) => (
+      <dl className="text-cap m-0 grid grid-cols-2 gap-x-4 gap-y-2 @lg:grid-cols-4">
+        {rows.map(([k, v, sub]) => (
           <div key={k} className="flex min-w-0 flex-col">
             <dt className="text-tk-ink-3">{k}</dt>
             <dd className={cx("text-tk-ink m-0", NUM)}>{v}</dd>
+            {sub ? <dd className="text-tk-ink-3 m-0">{sub}</dd> : null}
           </div>
         ))}
       </dl>
@@ -294,34 +323,12 @@ function Band({ sp }: { sp: Spec }) {
 }
 
 function Question({ sp }: { sp: Spec }) {
-  const { mut, me } = useLab();
-  const [shown, setShown] = useState(false);
   return (
-    <div className="border-tk-line text-ui flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2">
+    <div className="border-tk-line text-ui border-b px-4 py-2">
       <span className="text-tk-ink-2">
         Clinical question:{" "}
         <span className="text-tk-ink">{sp.question ?? "None written on the request"}</span>
       </span>
-      {sp.diagnosis ? (
-        shown ? (
-          <span className="text-tk-ink-2">
-            Working diagnosis: <span className="text-tk-ink">{sp.diagnosis}</span>{" "}
-            <span className="text-cap text-tk-ink-3">(your view is logged)</span>
-          </span>
-        ) : (
-          <Button
-            size="s"
-            tone="ghost"
-            icon={<EyeIcon {...ICON} className="size-4" />}
-            onClick={() => {
-              setShown(true);
-              mut((d) => log(d, me, "Bench", "Viewed the working diagnosis", sp.id));
-            }}
-          >
-            Show working diagnosis (logged)
-          </Button>
-        )
-      ) : null}
     </div>
   );
 }

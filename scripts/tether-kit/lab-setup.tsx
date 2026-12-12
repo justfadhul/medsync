@@ -3,13 +3,14 @@
  * draft, a signature needs a fresh second factor, and clinical rules wait for the CSO after the lead. Then the
  * lab's settings by group. Values are "from the signed catalogue" and the demo shows no number for any of them.
  */
-import type { Page, SignItem } from "./lab-data";
+import type { LabState, Page, SignItem } from "./lab-data";
 import { useState } from "react";
-import { CheckIcon, PenLineIcon, Undo2Icon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, PenLineIcon, Undo2Icon } from "lucide-react";
 
-import { Button, cx, ICON, Input, NUM, Tag } from "@/components/tether-kit";
+import { Button, cx, ICON, Input, NUM, SearchField, Tag } from "@/components/tether-kit";
+import { ChipPick } from "./desk-fields";
 import { FormDialog, TextField, Views } from "./desk-frame";
-import { CARD, DialogCols, FilterChip } from "./desk-parts";
+import { CARD, DialogCols, FilterChip, PeekFacts, Related, Side } from "./desk-parts";
 import { LEAD_ONLY, log, NOW, useLab } from "./lab-data";
 import { byLine, Recorded } from "./lab-parts";
 
@@ -163,26 +164,35 @@ const RULES: Rule[] = [
   },
 ];
 
-export function SetupPage() {
-  const { s, setAsk, view, setView, go } = useLab();
+/** Words that tie a draft or an audit line to a setting, when its title alone does not. */
+const KEYS: Record<string, string[]> = {
+  limits: ["Critical limits"],
+  delta: ["Delta rule"],
+  qc: ["QC plan"],
+  partners: ["Partner tests", "Partner laborator"],
+  ranges: ["Reference range"],
+};
+const keysOf = (r: Rule) => [r.title, ...(KEYS[r.id] ?? [])].map((k) => k.toLowerCase());
+const about = (r: Rule, text: string) => keysOf(r).some((k) => text.toLowerCase().includes(k));
+
+function ruleStatus(s: LabState, r: Rule): { word: string; draft?: boolean } {
   const onMenu = Object.keys(s.menu.entries).length;
-  const status = (r: Rule): { word: string; draft?: boolean } => {
-    const waiting = s.signs.filter(
-      (g) => !g.signed && (g.group === r.group || g.title.startsWith(r.title)),
-    );
-    if (r.id === "menu") return { word: onMenu ? `${onMenu} tests` : "No tests yet" };
-    if (r.id === "profiles") return { word: `${s.menu.profiles.length} profiles` };
-    if (r.id === "lots") return { word: "Expiry window not set", draft: true };
-    if (r.id === "partners") return { word: `${s.partners.length} partners` };
-    if (r.id === "connections")
-      return { word: `${s.connections.filter((c) => c.state === "connected").length} live` };
-    if (r.id === "research") return { word: "Not simulated" };
-    if (waiting.some((g) => g.title.startsWith(r.title)))
-      return { word: "Draft waiting", draft: true };
-    if (r.id === "qc" && s.plans.some((p) => !p.signed))
-      return { word: "Draft to sign", draft: true };
-    return { word: "Signed (sample)" };
-  };
+  if (r.id === "menu") return { word: onMenu ? `${onMenu} tests` : "No tests yet" };
+  if (r.id === "profiles") return { word: `${s.menu.profiles.length} profiles` };
+  if (r.id === "lots") return { word: "Expiry window not set", draft: true };
+  if (r.id === "partners") return { word: `${s.partners.length} partners` };
+  if (r.id === "connections")
+    return { word: `${s.connections.filter((c) => c.state === "connected").length} live` };
+  if (r.id === "research") return { word: "Not simulated" };
+  if (s.signs.some((g) => !g.done && about(r, g.title)))
+    return { word: "Draft waiting", draft: true };
+  if (r.id === "qc" && s.plans.some((p) => !p.signed))
+    return { word: "Draft to sign", draft: true };
+  return { word: "Signed (sample)" };
+}
+
+export function SetupPage() {
+  const { s, view, setView } = useLab();
   const v = view("setup", "sign") as "sign" | "settings";
   return (
     <>
@@ -199,53 +209,221 @@ export function SetupPage() {
           { value: "settings", label: "Settings" },
         ]}
       />
-      {v === "sign" ? (
-        <SignQueue />
-      ) : (
-        <div className="flex flex-col gap-5">
-          <div className="grid items-start gap-4 @3xl:grid-cols-2">
-            {[...new Set(RULES.map((r) => r.group))].map((grp) => (
-              <section key={grp} aria-label={grp} className={cx(CARD, "flex flex-col")}>
-                <span className="border-tk-line flex flex-wrap items-baseline gap-x-2 border-b px-4 py-2.5">
-                  <h2 className="text-ui text-tk-ink m-0 font-semibold">{grp}</h2>
-                  <span className="text-cap text-tk-ink-3">{GROUP_NOTE[grp]}</span>
-                </span>
-                <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
-                  {RULES.filter((r) => r.group === grp).map((r) => (
-                    <li
-                      key={r.id}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-ui text-tk-ink flex flex-wrap items-center gap-2">
-                          {r.title}
-                          <Tag state={status(r).draft ? "doing" : undefined}>{status(r).word}</Tag>
-                        </span>
-                        <span className="text-cap text-tk-ink-3">{r.note}</span>
-                      </span>
-                      {r.to ? (
-                        <Button size="s" tone="ghost" onClick={() => go(...r.to!)}>
-                          Open
-                        </Button>
-                      ) : (
-                        <Button
-                          size="s"
-                          tone="ghost"
-                          aria-label={`Propose a change to ${r.title}`}
-                          onClick={() => setAsk({ kind: "propose", rule: r.id })}
-                        >
-                          Propose a change
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </div>
-      )}
+      {v === "sign" ? <SignQueue /> : <SettingsView />}
     </>
+  );
+}
+
+/* ─── Settings ────────────────────────────────────────────────────────────────────────────────────── */
+
+const GROUPS = [...new Set(RULES.map((r) => r.group))];
+
+function SettingsView() {
+  const { s, setAsk } = useLab();
+  const [grp, setGrp] = useState<string>("all");
+  const [q, setQ] = useState("");
+  const [attention, setAttention] = useState(false);
+  const k = q.trim().toLowerCase();
+  const keep = (r: Rule) =>
+    (grp === "all" || r.group === grp) &&
+    (!attention || !!ruleStatus(s, r).draft) &&
+    (!k || `${r.title} ${r.note} ${r.group}`.toLowerCase().includes(k));
+  const flagged = (g?: string) =>
+    RULES.filter((r) => (!g || r.group === g) && ruleStatus(s, r).draft).length;
+  const shown = GROUPS.filter((g) => RULES.some((r) => r.group === g && keep(r)));
+  return (
+    <div className="grid items-start gap-4 @3xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <nav aria-label="Setting groups" className="flex flex-col gap-0.5 @max-3xl:hidden">
+        {[["all", "Every setting"] as const, ...GROUPS.map((g) => [g, g] as const)].map(
+          ([id, label]) => {
+            const on = grp === id;
+            const n = id === "all" ? RULES.length : RULES.filter((r) => r.group === id).length;
+            const f = flagged(id === "all" ? undefined : id);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={on || undefined}
+                onClick={() => setGrp(id)}
+                className={cx(
+                  "rounded-ctl text-ui ease-tk flex items-center gap-2 px-3 py-1.5 text-left transition-colors duration-100 motion-reduce:transition-none",
+                  on ? "bg-tk-sunk text-tk-ink font-medium" : "text-tk-ink-2 hover:bg-tk-hover",
+                  "focus-visible:ring-tk-accent outline-none focus-visible:ring-2",
+                )}
+              >
+                <span className="min-w-0 flex-1">{label}</span>
+                {f ? (
+                  <span className={cx("text-cap text-tk-accent", NUM)} title="Drafts or not set">
+                    {f} open
+                  </span>
+                ) : null}
+                <span className={cx("text-cap text-tk-ink-4", NUM)}>{n}</span>
+              </button>
+            );
+          },
+        )}
+      </nav>
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchField
+            label="Search settings"
+            placeholder="Search settings"
+            value={q}
+            onChange={setQ}
+            className="max-w-sm min-w-48 flex-1"
+          />
+          <FilterChip
+            label="Drafts and not set"
+            n={flagged(grp === "all" ? undefined : grp)}
+            on={attention}
+            onClick={() => setAttention(!attention)}
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5 @3xl:hidden" role="group" aria-label="Group">
+          <FilterChip label="All" on={grp === "all"} onClick={() => setGrp("all")} />
+          {GROUPS.map((g) => (
+            <FilterChip key={g} label={g} on={grp === g} onClick={() => setGrp(g)} />
+          ))}
+        </div>
+        {shown.length ? (
+          shown.map((g) => (
+            <section key={g} aria-label={g} className={cx(CARD, "flex flex-col")}>
+              <header className="border-tk-line flex flex-wrap items-baseline gap-x-2 border-b px-4 py-2.5">
+                <h2 className="text-ui text-tk-ink m-0 font-semibold">{g}</h2>
+                <span className="text-cap text-tk-ink-3">{GROUP_NOTE[g]}</span>
+              </header>
+              <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                {RULES.filter((r) => r.group === g && keep(r)).map((r) => {
+                  const st = ruleStatus(s, r);
+                  return (
+                    <li key={r.id}>
+                      <button
+                        type="button"
+                        onClick={() => setAsk({ kind: "setting", id: r.id })}
+                        className={cx(
+                          "ease-tk grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left transition-colors duration-100 motion-reduce:transition-none @3xl:grid-cols-[minmax(0,1fr)_12rem_1rem]",
+                          "hover:bg-tk-hover focus-visible:ring-tk-accent outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                        )}
+                      >
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-ui text-tk-ink font-medium">{r.title}</span>
+                          <span className="text-cap text-tk-ink-3">{r.note}</span>
+                        </span>
+                        <span className="flex justify-end @3xl:justify-start">
+                          <Tag state={st.draft ? "doing" : undefined}>{st.word}</Tag>
+                        </span>
+                        <ChevronRightIcon
+                          {...ICON}
+                          aria-hidden
+                          className="text-tk-ink-4 size-4 @max-3xl:hidden"
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))
+        ) : (
+          <span className={cx(CARD, "text-ui text-tk-ink-3 px-4 py-6 text-center")}>
+            No setting matches.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SettingDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { s, setAsk, go, setView } = useLab();
+  const r = RULES.find((x) => x.id === id)!;
+  const st = ruleStatus(s, r);
+  const drafts = s.signs.filter((g) => !g.done && about(r, g.title));
+  const history = s.audit.filter((a) => a.cat === "Set-up" && about(r, a.details)).slice(0, 6);
+  const dayWord = (d: number) => (d === 0 ? "Today" : d === 1 ? "Yesterday" : `${d} days ago`);
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title={r.title}
+      description={r.note}
+      extra={
+        r.to ? (
+          <Button
+            onClick={() => {
+              onClose();
+              go(...r.to!);
+            }}
+          >
+            Open the page
+          </Button>
+        ) : (
+          <Button tone="primary" onClick={() => setAsk({ kind: "propose", rule: r.id })}>
+            Propose a change
+          </Button>
+        )
+      }
+    >
+      <DialogCols
+        asideLabel="History"
+        aside={
+          <Side label="Recent changes">
+            <Related
+              empty="No change recorded in this demo."
+              rows={history.map((a) => ({
+                key: a.id,
+                title: a.action,
+                note: `${a.who} · ${dayWord(a.day)} ${a.at}`,
+              }))}
+            />
+          </Side>
+        }
+      >
+        <PeekFacts
+          items={[
+            ["Group", r.group],
+            [
+              "Now",
+              <Tag key="t" state={st.draft ? "doing" : undefined}>
+                {st.word}
+              </Tag>,
+            ],
+            [
+              "Signed by",
+              ["ranges", "limits", "delta", "release", "contacts"].includes(r.id)
+                ? "The lead, then the CSO"
+                : "The lead, then a second lead",
+            ],
+            ["Values", "From the signed catalogue"],
+          ]}
+        />
+        <Side label={`Drafts waiting · ${drafts.length}`}>
+          <Related
+            empty="No draft waits for this setting."
+            rows={drafts.map((g) => ({
+              key: g.id,
+              title: g.title,
+              note: g.returned
+                ? `Returned to ${g.author}`
+                : `Waits for the ${g.signed ? g.second : "lead"}`,
+              action: (
+                <Button
+                  size="s"
+                  tone="ghost"
+                  onClick={() => {
+                    onClose();
+                    setView("setup", "sign");
+                  }}
+                >
+                  Open
+                </Button>
+              ),
+            }))}
+          />
+        </Side>
+      </DialogCols>
+    </FormDialog>
   );
 }
 
@@ -584,37 +762,68 @@ function SignDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+type ChangeKind = "value" | "add" | "remove" | "wording";
+const CHANGE_WORD: Record<ChangeKind, string> = {
+  value: "Change a value",
+  add: "Add something",
+  remove: "Remove something",
+  wording: "Correct the wording",
+};
+type Source = "insert" | "cso" | "guideline" | "eqa" | "other";
+const SOURCE_WORD: Record<Source, string> = {
+  insert: "Maker's insert",
+  cso: "CSO decision",
+  guideline: "National guideline",
+  eqa: "EQA or audit finding",
+  other: "Other",
+};
+type When = "signed" | "date";
+const CLINICAL = ["ranges", "limits", "delta", "release", "contacts"];
+
 function ProposeDialog({ rule, onClose }: { rule: string; onClose: () => void }) {
-  const { mut, say, me } = useLab();
+  const { s, mut, say, me } = useLab();
   const r = RULES.find((x) => x.id === rule)!;
+  const [kind, setKind] = useState<ChangeKind | "">("");
   const [what, setWhat] = useState("");
-  const [why, setWhy] = useState("");
-  const clinical = ["ranges", "limits", "delta", "release", "contacts"].includes(r.id);
+  const [source, setSource] = useState<Source | "">("");
+  const [ref, setRef] = useState("");
+  const [when, setWhen] = useState<When>("signed");
+  const [date, setDate] = useState("");
+  const clinical = CLINICAL.includes(r.id);
+  const second = clinical ? "CSO" : "Second lead";
+  const open = s.signs.filter((g) => !g.done && about(r, g.title));
+  const whenWord =
+    when === "date" && date ? `From ${date}, once signed` : "As soon as it is signed";
+  const missing = !kind
+    ? "Choose what kind of change"
+    : what.trim().length < 6
+      ? "Say what should change"
+      : !source
+        ? "Choose the source"
+        : ref.trim().length < 3
+          ? "Name the source: document, version or decision"
+          : when === "date" && !date
+            ? "Choose the date"
+            : undefined;
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
       title={`Propose a change · ${r.title}`}
-      description="A proposal is a draft. It changes nothing until it is signed by someone other than you."
+      description={r.note}
       submit="Save the draft"
-      missing={
-        what.trim().length < 6
-          ? "Say what should change"
-          : why.trim().length < 6
-            ? "Say why, with the source"
-            : undefined
-      }
+      missing={missing}
       onSubmit={() => {
         mut((d) => {
           d.seq += 1;
           d.signs.unshift({
             id: `sg${d.seq}`,
             group: r.group,
-            title: `${r.title}, proposed change`,
+            title: `${r.title}: ${CHANGE_WORD[kind as ChangeKind].toLowerCase()}`,
             author: me,
-            second: clinical ? "CSO" : "Second lead",
-            effect: what.trim(),
+            second,
+            effect: `${what.trim()} (${SOURCE_WORD[source as Source]}: ${ref.trim()}). ${whenWord}.`,
           });
           log(d, me, "Set-up", "Proposed a change", `${r.title} · ${what.trim()}`);
         });
@@ -625,28 +834,91 @@ function ProposeDialog({ rule, onClose }: { rule: string; onClose: () => void })
       <DialogCols
         asideLabel="What will be recorded"
         aside={
-          <Recorded
-            head={`Draft · ${r.title}`}
-            lines={[
-              what.trim() || "…",
-              `Why: ${why.trim() || "…"}`,
-              "You cannot sign it yourself",
-              clinical ? "The lead signs, then the CSO" : "The lead signs, then a second lead",
-              byLine(me),
-            ]}
-            after="Clinical values are never typed into the demo; the signed catalogue holds them."
-          />
+          <>
+            <Side label="Who signs">
+              <SignPath
+                g={{ id: "new", group: r.group, title: r.title, author: me, second, effect: "" }}
+              />
+            </Side>
+            <Recorded
+              head={`Draft · ${r.title}`}
+              lines={[
+                kind ? CHANGE_WORD[kind] : "Kind of change …",
+                what.trim() || "…",
+                `Source: ${source ? SOURCE_WORD[source] : "…"}${ref.trim() ? `, ${ref.trim()}` : ""}`,
+                whenWord,
+                byLine(me),
+              ]}
+            />
+            {open.length ? (
+              <Side label={`Already waiting · ${open.length}`}>
+                <Related
+                  empty=""
+                  rows={open.map((g) => ({
+                    key: g.id,
+                    title: g.title,
+                    note: `By ${g.author}`,
+                  }))}
+                />
+              </Side>
+            ) : null}
+          </>
         }
       >
-        <span className="text-cap text-tk-ink-3">{r.note}</span>
-        <TextField label="What should change" value={what} onChange={setWhat} rows={3} />
-        <TextField
-          label="Why, and the source"
-          value={why}
-          onChange={setWhy}
-          rows={2}
-          placeholder="For example: the maker's new insert, or a CSO decision"
+        <ChipPick<ChangeKind>
+          label="Kind of change"
+          value={kind}
+          onChange={setKind}
+          options={(Object.keys(CHANGE_WORD) as ChangeKind[]).map((k) => ({
+            value: k,
+            label: CHANGE_WORD[k],
+          }))}
         />
+        <TextField
+          label="What should change"
+          value={what}
+          onChange={setWhat}
+          rows={3}
+          hint={
+            clinical ? "Describe it; the values themselves go in the signed catalogue." : undefined
+          }
+        />
+        <ChipPick<Source>
+          label="Source"
+          value={source}
+          onChange={setSource}
+          options={(Object.keys(SOURCE_WORD) as Source[]).map((k) => ({
+            value: k,
+            label: SOURCE_WORD[k],
+          }))}
+        />
+        <TextField
+          label="Document, version or decision"
+          value={ref}
+          onChange={setRef}
+          placeholder="For example: insert version 4, March 2026"
+        />
+        <ChipPick<When>
+          label="Takes effect"
+          value={when}
+          onChange={setWhen}
+          options={[
+            { value: "signed", label: "When signed" },
+            { value: "date", label: "On a date" },
+          ]}
+        />
+        {when === "date" ? (
+          <div className="flex flex-col gap-1">
+            <span className="text-cap text-tk-ink-2 font-medium">From</span>
+            <Input
+              aria-label="Takes effect from"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-44"
+            />
+          </div>
+        ) : null}
       </DialogCols>
     </FormDialog>
   );
@@ -656,6 +928,7 @@ export function SetupDialogs() {
   const { ask, setAsk } = useLab();
   const close = () => setAsk(null);
   if (ask?.kind === "sign") return <SignDialog id={ask.id} onClose={close} />;
+  if (ask?.kind === "setting") return <SettingDialog id={ask.id} onClose={close} />;
   if (ask?.kind === "return") return <ReturnDialog id={ask.id} onClose={close} />;
   if (ask?.kind === "propose") return <ProposeDialog rule={ask.rule} onClose={close} />;
   return null;
