@@ -490,6 +490,53 @@ export interface Handover {
   items: number;
   result: "ok" | "open" | "pending" | "missed";
   explained?: string;
+  /** What was counted, handed over and signed, line by line; absent on the oldest records and on a missed slot. */
+  detail?: HandoverDetail;
+}
+/** One handover's record as both shifts signed it. */
+export interface HandoverDetail {
+  lines: {
+    med: string;
+    expected: number;
+    counted: number;
+    recount?: number;
+    reason?: string;
+    note?: string;
+    caseId?: string;
+  }[];
+  items: { group: string; title: string }[];
+  notes?: string;
+  seal?: string;
+  signedOut: string;
+  signedIn?: string;
+  late?: string;
+}
+/** The handover being prepared at the signed-in station, kept while the reader moves between pages. */
+export interface HandoverDraft {
+  step: number;
+  to: string;
+  keys: boolean;
+  tray: string | null;
+  sealNo: string;
+  notes: string;
+  extra: string[];
+  counts: Record<
+    string,
+    {
+      typed: string;
+      first?: number;
+      retyped?: string;
+      recount?: number;
+      reason?: string;
+      note?: string;
+      caseId?: string;
+    }
+  >;
+  seen: string[];
+  readNotes: boolean;
+  late?: boolean;
+  lateWhy?: string;
+  signedOut?: string;
 }
 export type Severity = "high" | "medium" | "low";
 export interface Case {
@@ -640,6 +687,8 @@ export interface PharmState {
   cdDisposals?: CdDisposal[];
   handovers: Handover[];
   handoverSent: string | null;
+  /** The handover being prepared at this station; absent until someone starts one. */
+  handoverDraft?: HandoverDraft;
   cases: Case[];
   audit: Audit[];
   /** Audit-trail views saved by whoever is signed in (the preview keeps them for the session). */

@@ -618,6 +618,14 @@ export function seed(role: Role = "pharmacist"): PharmState {
         keys: "Keys handed over · Seal 0412",
         items: 1,
         result: "ok",
+        detail: {
+          lines: [{ med: "x", expected: 7, counted: 7 }],
+          items: [{ group: "Owed to patients", title: "Peter Okello · SH-0104 · Paracetamol" }],
+          notes: "Paracetamol syrup is out here; the owed list is started.",
+          seal: "Seal intact · 0412",
+          signedOut: "Fri 11 Dec, 07:58",
+          signedIn: "Fri 11 Dec, 08:03",
+        },
       },
       {
         id: "h2",
@@ -629,6 +637,23 @@ export function seed(role: Role = "pharmacist"): PharmState {
         keys: "Keys handed over",
         items: 1,
         result: "open",
+        detail: {
+          lines: [
+            {
+              med: "y",
+              expected: 5,
+              counted: 4,
+              recount: 4,
+              reason: "Not known",
+              note: "Reported to the in-charge at 08:10",
+            },
+          ],
+          items: [
+            { group: "Controlled drugs to fix", title: "Pethidine register: one line to witness" },
+          ],
+          signedOut: "Fri 11 Dec, 07:55",
+          signedIn: "Fri 11 Dec, 08:06",
+        },
       },
       {
         id: "h3",
