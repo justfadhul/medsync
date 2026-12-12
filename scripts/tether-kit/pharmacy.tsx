@@ -46,7 +46,8 @@ import {
 } from "@/components/tether-kit";
 import { DeskFrame, FormDialog, Line, Lines } from "./desk-frame";
 import { CasesPage } from "./pharmacy-cases";
-import { CdPage, HandoverPage } from "./pharmacy-controls";
+import { CdPage } from "./pharmacy-cd";
+import { HandoverPage } from "./pharmacy-controls";
 import {
   HOSPITAL,
   MEDS,
