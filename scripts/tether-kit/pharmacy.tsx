@@ -68,8 +68,9 @@ import {
   OutpatientsPage,
   RemindersPage,
 } from "./pharmacy-patients";
-import { RecordsPage, SetupPage, TeamPage } from "./pharmacy-records";
+import { RecordsPage, TeamPage } from "./pharmacy-records";
 import { seed } from "./pharmacy-seed";
+import { SetupPage } from "./pharmacy-setup";
 import { StorePage } from "./pharmacy-store";
 import { have, valueAt } from "./pharmacy-store-logic";
 

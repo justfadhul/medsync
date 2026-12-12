@@ -1,22 +1,16 @@
 /**
- * Records (real workspace: /pharmacy/records/*): Audit trail, Losses (UGX), Paper sheets and Reports; then Team and
- * Set-up. Money is sample money. The signed rules in Set-up are named, never shown: the real ones hold clinical
- * lists and limits that only the Clinical Safety Officer signs.
+ * Records (real workspace: /pharmacy/records/*): Audit trail, Losses (UGX), Paper sheets and Reports; then Team.
+ * Money is sample money. Set-up lives in `pharmacy-setup.tsx`.
  */
-import type { Audit, PlaceId, Report, Rule, Sheet } from "./pharmacy-data";
+import type { Audit, PlaceId, Report, Sheet } from "./pharmacy-data";
 import { useState } from "react";
 
 import {
   BarChart,
   Button,
   Checkbox,
-  Code,
-  cx,
   DataTable,
   EmptyState,
-  Label,
-  NUM,
-  ProgressBar,
   RadioGroup,
   Segments,
   Tag,
@@ -28,7 +22,6 @@ import {
   Lines,
   Panel,
   PickField,
-  Quiet,
   Stat,
   StatRow,
   Sub,
@@ -37,7 +30,6 @@ import {
 } from "./desk-frame";
 import { medName, NOW, placeName, PLACES } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
-import { SetupMedicines } from "./pharmacy-medicines";
 import { MedName } from "./pharmacy-parts";
 
 const ugx = (n: number) => `UGX ${n.toLocaleString("en-GB")}`;
@@ -595,297 +587,6 @@ export function TeamPage() {
           onChange={setShift}
           options={["Day", "Night", "On call", "Off"].map((x) => ({ value: x, label: x }))}
         />
-      </FormDialog>
-    </>
-  );
-}
-
-/* ─── Set-up ────────────────────────────────────────────────────────────────────────────────────────── */
-
-type SetView = "live" | "places" | "items" | "rules" | "people" | "messages";
-const RULE_WORD = { signed: "Signed", draft: "One signature", none: "Not written" };
-const RULE_TAG = { signed: "done", draft: "doing", none: "todo" } as const;
-
-export function SetupPage() {
-  const { s, mut, say, go, inCharge, me, view, setView } = usePharm();
-  const v = view("setup", "live") as SetView;
-  const [addPlace, setAddPlace] = useState(false);
-  const [rule, setRule] = useState<Rule | null>(null);
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<string | null>(null);
-  const steps = [
-    { id: "places", text: "Places named and switched on", done: true, to: "places" as SetView },
-    { id: "items", text: "Medicines and supplies listed", done: true, to: "items" as SetView },
-    {
-      id: "counts",
-      text: "Opening counts entered and signed",
-      done: s.counts.every((c) => c.state === "done"),
-      to: null,
-    },
-    {
-      id: "rules",
-      text: "Rules signed twice",
-      done: s.rules.every((r) => r.state === "signed"),
-      to: "rules" as SetView,
-    },
-    { id: "people", text: "People and roster", done: true, to: "people" as SetView },
-    {
-      id: "msg",
-      text: "Messages worded and switched on",
-      done: s.smsRules.every((r) => r.on),
-      to: "messages" as SetView,
-    },
-  ];
-  const close = () => {
-    setAddPlace(false);
-    setName("");
-    setKind(null);
-  };
-  return (
-    <>
-      {inCharge ? null : (
-        <Panel title="Read only" pad>
-          <p className="text-ui text-tk-ink-2 m-0 max-w-[65ch]">
-            Set-up is the in-charge&rsquo;s. You can read it; every change is off. Change who is
-            signed in under Demo to try it.
-          </p>
-        </Panel>
-      )}
-      <Views
-        label="Set-up views"
-        value={v}
-        onChange={(x) => setView("setup", x)}
-        tabs={[
-          { value: "live", label: "Going live", count: steps.filter((x) => !x.done).length },
-          { value: "places", label: "Places" },
-          { value: "items", label: "Medicines and supplies" },
-          {
-            value: "rules",
-            label: "Rules",
-            count: s.rules.filter((r) => r.state !== "signed").length,
-          },
-          { value: "people", label: "People and roster" },
-          { value: "messages", label: "Messages" },
-        ]}
-      />
-      {v === "live" ? (
-        <Panel
-          title="Going live"
-          aside="Each step switches on the pages that need it."
-          actions={
-            <ProgressBar
-              done={steps.filter((x) => x.done).length}
-              total={steps.length}
-              label={`${steps.filter((x) => x.done).length} of ${steps.length} steps done`}
-            />
-          }
-        >
-          <Lines label="Going live">
-            {steps.map((x, i) => (
-              <Line
-                key={x.id}
-                title={`${i + 1}. ${x.text}`}
-                tags={<Tag state={x.done ? "done" : "todo"}>{x.done ? "Done" : "To do"}</Tag>}
-                action={
-                  x.to ? (
-                    <Button size="s" tone="ghost" onClick={() => setView("setup", x.to!)}>
-                      Open
-                    </Button>
-                  ) : (
-                    <Button size="s" tone="ghost" onClick={() => go("store")}>
-                      Open the store
-                    </Button>
-                  )
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
-      {v === "places" ? (
-        <Panel
-          title="Places"
-          count={PLACES.length + s.extraPlaces.length}
-          aside="Where stock is held. Every unit is always at exactly one place."
-          actions={
-            <Button
-              size="s"
-              disabledReason={inCharge ? undefined : IN_CHARGE_ONLY}
-              onClick={() => setAddPlace(true)}
-            >
-              Add a place
-            </Button>
-          }
-        >
-          <DataTable
-            label="Places"
-            rows={[
-              ...PLACES.map((p) => ({
-                name: p.name as string,
-                kind: p.kind as string,
-                live: p.live as boolean,
-              })),
-              ...s.extraPlaces.map((p) => ({ ...p, live: false })),
-            ]}
-            rowKey={(p) => p.name}
-            columns={[
-              { key: "name", head: "Place", primary: true, cell: (p) => p.name },
-              { key: "kind", head: "Kind", cell: (p) => p.kind },
-              {
-                key: "live",
-                head: "State",
-                cell: (p) => (
-                  <Tag state={p.live ? "live" : "todo"}>
-                    {p.live ? "In use" : "Not switched on"}
-                  </Tag>
-                ),
-              },
-            ]}
-          />
-        </Panel>
-      ) : null}
-      {v === "items" ? <SetupMedicines /> : null}
-      {v === "rules" ? (
-        <Panel
-          title="Rules"
-          count={s.rules.length}
-          aside="Each rule is signed twice before it takes effect. Until then the page that needs it says so."
-        >
-          <Lines label="Rules">
-            {s.rules.map((r) => (
-              <Line
-                key={r.id}
-                title={r.title}
-                note={`Needed by: ${r.blocks} · ${r.first ? `first signature ${r.first}` : "no signature yet"}${r.second ? ` · second ${r.second}` : ""}`}
-                tags={<Tag state={RULE_TAG[r.state]}>{RULE_WORD[r.state]}</Tag>}
-                action={
-                  r.state === "signed" ? undefined : (
-                    <Button size="s" onClick={() => setRule(r)}>
-                      {r.state === "none" ? "Write and sign" : "Open"}
-                    </Button>
-                  )
-                }
-              />
-            ))}
-          </Lines>
-          <Quiet>
-            The content of each rule is not shown in this preview: the real ones hold medicine lists
-            and limits that only the Clinical Safety Officer signs.
-          </Quiet>
-        </Panel>
-      ) : null}
-      {v === "people" ? (
-        <Panel
-          title="People and roster"
-          count={s.roster.length}
-          aside="Who works where, and who may witness."
-        >
-          <Lines label="People">
-            {s.roster.map((x) => (
-              <Line
-                key={x.name}
-                title={x.name}
-                note={`${x.role} · ${placeName(x.place)} · ${x.shift}`}
-                tags={<Label>May witness</Label>}
-              />
-            ))}
-          </Lines>
-          <div className="p-3 pt-0">
-            <Button size="s" onClick={() => go("team")}>
-              Open the duty roster
-            </Button>
-          </div>
-        </Panel>
-      ) : null}
-      {v === "messages" ? (
-        <Panel
-          title="Messages"
-          count={s.smsRules.length}
-          aside="The reminders sent to patients, and whether each is on."
-        >
-          <Lines label="Messages">
-            {s.smsRules.map((r) => (
-              <Line
-                key={r.id}
-                title={r.title}
-                note={r.when}
-                tags={<Tag state={r.on ? "live" : "todo"}>{r.on ? "On" : "Off"}</Tag>}
-              />
-            ))}
-          </Lines>
-          <div className="p-3 pt-0">
-            <Button size="s" onClick={() => go("reminders", "rules")}>
-              Open the reminder rules
-            </Button>
-          </div>
-        </Panel>
-      ) : null}
-
-      <FormDialog
-        open={addPlace}
-        onClose={close}
-        title="Add a place"
-        description="A new place starts switched off, with no stock."
-        submit="Add the place"
-        missing={name.trim().length < 3 ? "Name the place" : !kind ? "Choose its kind" : undefined}
-        onSubmit={() => {
-          mut((d) => {
-            d.extraPlaces.push({ name: name.trim(), kind: kind! });
-          });
-          say("Place added, not switched on.");
-          close();
-        }}
-      >
-        <TextField label="Name" value={name} onChange={setName} placeholder="Ward 2A Paediatrics" />
-        <RadioGroup
-          label="Kind"
-          value={kind}
-          onChange={setKind}
-          options={["Ward", "Dispensing point", "Clinic", "Store"].map((x) => ({
-            value: x,
-            label: x,
-          }))}
-        />
-      </FormDialog>
-      <FormDialog
-        open={!!rule}
-        onClose={() => setRule(null)}
-        title={rule?.title ?? ""}
-        description={rule ? `Needed by: ${rule.blocks}` : undefined}
-        submit={rule?.state === "none" ? "Sign as the in-charge" : "Demo: the second signature"}
-        missing={inCharge ? undefined : IN_CHARGE_ONLY}
-        onSubmit={() => {
-          mut((d) => {
-            const x = d.rules.find((y) => y.id === rule!.id)!;
-            if (x.state === "none") {
-              x.state = "draft";
-              x.first = me;
-            } else {
-              x.state = "signed";
-              x.second = "Clinical Safety Officer";
-            }
-          });
-          say(
-            rule!.state === "none"
-              ? "Signed once. It waits for the second signature."
-              : "Signed twice. The rule is in effect.",
-          );
-          setRule(null);
-        }}
-      >
-        <Inset>
-          <span className={cx("font-medium", NUM)}>
-            {rule?.first ? `First signature: ${rule.first}` : "No signature yet"}
-          </span>
-          <span className="text-cap text-tk-ink-2">
-            Second signature: {rule?.second ?? "waiting for the Clinical Safety Officer"}
-          </span>
-        </Inset>
-        <p className="text-cap text-tk-ink-3 m-0 max-w-[65ch]">
-          The rule&rsquo;s content is written and reviewed on the real screen. This preview holds
-          none, so nothing here can be mistaken for a clinical list or a limit. Reference{" "}
-          <Code>{rule?.id ?? ""}</Code>.
-        </p>
       </FormDialog>
     </>
   );
