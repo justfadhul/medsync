@@ -11,7 +11,12 @@ import type { ColdAck, Fridge, PharmState, Vaccine } from "./pharmacy-data";
 import type { Health } from "@/components/tether-kit";
 import type { PointerEvent } from "react";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { PrinterIcon, ThermometerSnowflakeIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PrinterIcon,
+  ThermometerSnowflakeIcon,
+} from "lucide-react";
 
 import {
   Banner,
@@ -1321,7 +1326,14 @@ export function ColdChain({ only }: { only?: string }) {
         </Panel>
       </div>
 
-      <div className="grid items-start gap-4 @4xl:grid-cols-2">
+      <FridgeStrip
+        title={`In this ${fr.id === "f2" ? "cold room" : "fridge"}`}
+        where={fr.name}
+        items={kept.map((x) => ({ v: x, doses: x[sens.stock] }))}
+        onTake={setOut}
+      />
+
+      <div className="grid items-start gap-4">
         <Panel
           title="Excursions, last 30 days"
           count={open.length}
@@ -1368,35 +1380,6 @@ export function ColdChain({ only }: { only?: string }) {
             <Quiet>None. It stayed in range.</Quiet>
           )}
         </Panel>
-        <Panel
-          title={`In this ${fr.id === "f2" ? "cold room" : "fridge"}`}
-          count={kept.filter((x) => x[sens.stock] > 0).length}
-        >
-          <Lines label={`Kept in ${fr.name}`}>
-            {kept.map((x) => (
-              <Line
-                key={x.id}
-                title={x.name}
-                note={
-                  <>
-                    Batch <Code>{x.batch}</Code>
-                  </>
-                }
-                meta={x[sens.stock] ? `${x[sens.stock]} doses` : "None here"}
-                action={
-                  <Button
-                    size="s"
-                    tone="ghost"
-                    aria-label={`Take ${x.name} out`}
-                    onClick={() => setOut(x)}
-                  >
-                    Take out
-                  </Button>
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
       </div>
 
       <Panel
@@ -1422,6 +1405,125 @@ export function ColdChain({ only }: { only?: string }) {
       {act ? <ActDialog fr={fr} e={act} onClose={() => setAct(null)} /> : null}
       {out ? <TakeOutDialog fr={fr} v={out} onClose={() => setOut(null)} /> : null}
     </div>
+  );
+}
+
+/**
+ * What a fridge holds, as small cards in one row. The row drifts sideways by itself so every
+ * line passes in view; it stops while a pointer or the keyboard is in it, and never moves when
+ * the viewer asks for reduced motion. It can always be scrolled by hand or with the arrows.
+ */
+function FridgeStrip({
+  title,
+  where,
+  items,
+  onTake,
+}: {
+  title: string;
+  where: string;
+  items: { v: Vaccine; doses: number }[];
+  onTake: (v: Vaccine) => void;
+}) {
+  const ref = useRef<HTMLUListElement>(null);
+  const held = useRef(false);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || paused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    let last = performance.now();
+    let wait = 0;
+    let pos = el.scrollLeft;
+    const tick = (t: number) => {
+      const dt = Math.min(64, t - last);
+      last = t;
+      const end = el.scrollWidth - el.clientWidth;
+      if (end > 1 && !held.current) {
+        if (wait > 0) wait -= dt;
+        else if (pos >= end - 0.5) {
+          wait = 1600;
+          pos = 0;
+          el.scrollTo({ left: 0, behavior: "smooth" });
+        } else {
+          if (Math.abs(el.scrollLeft - pos) > 2 && el.scrollLeft > 0) pos = el.scrollLeft;
+          pos = Math.min(end, pos + dt * 0.03);
+          el.scrollLeft = pos;
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [paused, items.length]);
+  const step = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * 176 * 2, behavior: "smooth" });
+  const n = items.filter((x) => x.doses > 0).length;
+  return (
+    <Panel
+      title={title}
+      count={n}
+      actions={
+        <div className="flex items-center gap-1">
+          <Button size="s" tone="ghost" onClick={() => setPaused((p) => !p)}>
+            {paused ? "Play" : "Pause"}
+          </Button>
+          <Button
+            size="s"
+            tone="ghost"
+            aria-label="Scroll back"
+            onClick={() => step(-1)}
+            icon={<ChevronLeftIcon {...ICON} className="size-4" />}
+          />
+          <Button
+            size="s"
+            tone="ghost"
+            aria-label="Scroll on"
+            onClick={() => step(1)}
+            icon={<ChevronRightIcon {...ICON} className="size-4" />}
+          />
+        </div>
+      }
+    >
+      <ul
+        ref={ref}
+        aria-label={`Kept in ${where}`}
+        onPointerEnter={() => (held.current = true)}
+        onPointerLeave={() => (held.current = false)}
+        onFocus={() => (held.current = true)}
+        onBlur={() => (held.current = false)}
+        className="flex snap-x [scrollbar-width:thin] gap-2 overflow-x-auto p-3"
+      >
+        {items.map(({ v, doses }) => (
+          <li
+            key={v.id}
+            className="border-tk-line bg-tk-surface flex w-44 shrink-0 flex-col gap-1 rounded-md border p-2.5"
+          >
+            <span
+              className="text-ui text-tk-ink line-clamp-2 min-h-10 font-semibold"
+              title={v.name}
+            >
+              {v.name}
+            </span>
+            <span className="text-cap text-tk-ink-3 truncate">
+              Batch <Code>{v.batch}</Code>
+            </span>
+            <span className="flex items-center justify-between gap-2">
+              <span className={cx("text-cap", doses ? "text-tk-ink" : "text-tk-ink-3", NUM)}>
+                {doses ? `${doses} doses` : "None here"}
+              </span>
+              <Button
+                size="s"
+                tone="ghost"
+                aria-label={`Take ${v.name} out`}
+                onClick={() => onTake(v)}
+              >
+                Take out
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
