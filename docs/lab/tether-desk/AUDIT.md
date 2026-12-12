@@ -61,10 +61,13 @@ usable, or only some of it is there. **Missing**: it is not there.
    rows open a panel underneath (`PeekTable`).
 2. Rebuild `lab-data.ts`: the full state (specimens by stage with TAT, criticals with events, QC plans and runs in
    SD units, EQA, nonconformities, equipment with logs, stock items and lots, send-outs, downtime, register,
-   HMIS, sign-offs, audit) and a `log()` that writes every act to the audit trail.
+   HMIS, sign-offs, audit) and a `log()` that writes every act to the audit trail. The sample start lives in
+   `lab-seed.ts`; the lab's own small parts (the "will be recorded as" aside, specimen cells, state tags) in
+   `lab-parts.tsx`.
 3. Pages: `lab-today.tsx` (Today, Needs you), `lab-bench.tsx` (Bench, Results, Criticals and their dialogs),
-   `lab-quality.tsx` (Quality, Equipment, Stock), `lab-sendouts.tsx` (Send-outs, Downtime), `lab-records.tsx`
-   (Register, Reports, HMIS 105, Audit trail), `lab-setup.tsx` (Set-up).
+   `lab-quality.tsx` (Quality: IQC, EQA, nonconformities, bedside), `lab-stock.tsx` (Equipment, Reagents and
+   stock), `lab-sendouts.tsx` (Send-outs, Downtime), `lab-records.tsx` (Register, Reports, HMIS 105, Audit
+   trail), `lab-setup.tsx` (Set-up).
 4. Check: the scoped typecheck, lint and prettier, then build the lab and the pharmacy previews and walk every
    page and dialog in Playwright at 1440 × 900 (light) and 390 × 844 (dark).
 
