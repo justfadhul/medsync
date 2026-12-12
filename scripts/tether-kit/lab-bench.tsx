@@ -24,7 +24,7 @@ import {
   StatusTag,
   Timeline,
 } from "@/components/tether-kit";
-import { LockedUnit } from "./desk-fields";
+import { ChipPick, LockedUnit } from "./desk-fields";
 import { FormDialog, Inset, PickField, TextField, Views } from "./desk-frame";
 import {
   DialogCols,
@@ -55,11 +55,21 @@ import {
   qcHeld,
   REJECT_WORD,
   SECTION_WORD,
+  specPeople,
   STAGE_WORD,
   test,
   useLab,
 } from "./lab-data";
-import { byLine, Recorded, SpecCell, SpecTags, Value } from "./lab-parts";
+import {
+  byLine,
+  ChipsMulti,
+  opts,
+  reasonOf,
+  Recorded,
+  SpecCell,
+  SpecTags,
+  Value,
+} from "./lab-parts";
 import { Gates, partError, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
 
 /* ─── Bench ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -524,15 +534,35 @@ function Who({ sp }: { sp: Spec }) {
   );
 }
 
+const LATE_WORD = {
+  ward: "Held at the ward",
+  round: "Came with the next round",
+  porter: "Waited for a porter",
+  other: "Another reason",
+} as const;
+type LateWhy = keyof typeof LATE_WORD;
+
 function ReceiveDialog({ id, onClose }: { id?: string; onClose: () => void }) {
   const { s, mut, say, me, setAsk } = useLab();
   const waiting = s.specs.filter((x) => x.stage === "to_receive");
   const [pick, setPick] = useState(id ?? "");
   const [match, setMatch] = useState(false);
   const [proc, setProc] = useState(false);
+  const [late, setLate] = useState<LateWhy | "">("");
   const [why, setWhy] = useState("");
   const sp = s.specs.find((x) => x.id === pick);
   const old = !!sp && sp.waited > 60;
+  const lateWord = reasonOf(LATE_WORD, late, why);
+  const twins = sp
+    ? s.specs.filter(
+        (x) =>
+          x.id !== sp.id &&
+          x.pt === sp.pt &&
+          x.test === sp.test &&
+          x.stage !== "rejected" &&
+          x.stage !== "to_receive",
+      )
+    : [];
   return (
     <FormDialog
       open
@@ -548,9 +578,11 @@ function ReceiveDialog({ id, onClose }: { id?: string; onClose: () => void }) {
             ? "Check the label against the request"
             : sp.highRisk && !proc
               ? "Confirm the high-risk procedure"
-              : old && why.trim().length < 4
+              : old && !late
                 ? "Say why it is received late"
-                : undefined
+                : old && late === "other" && why.trim().length < 4
+                  ? "Describe the other reason"
+                  : undefined
       }
       extra={
         sp ? (
@@ -570,7 +602,7 @@ function ReceiveDialog({ id, onClose }: { id?: string; onClose: () => void }) {
             me,
             "Bench",
             old ? "Received anyway" : "Received a specimen",
-            `${x.id} · ${test(x.test).name}${old ? ` · ${why.trim()}` : ""}`,
+            `${x.id} · ${test(x.test).name}${old ? ` · late: ${lateWord}` : ""}`,
           );
         });
         say(`${sp!.id} received. Undo is open for 5 minutes.`);
@@ -589,11 +621,23 @@ function ReceiveDialog({ id, onClose }: { id?: string; onClose: () => void }) {
                   `Turnaround clock starts at ${NOW.time} (server time)`,
                   `Goes to Received in ${SECTION_WORD[test(sp.test).section]}`,
                   sp.highRisk && "High-risk procedure followed",
-                  old && `Late: collected ${sp.waited} min ago · ${why.trim() || "reason to come"}`,
+                  old && `Late: collected ${sp.waited} min ago · ${lateWord || "reason to come"}`,
                   byLine(me),
                 ]}
                 after="You can undo a receipt for 5 minutes."
               />
+              {twins.length ? (
+                <Side label={`Same patient and test on the bench · ${twins.length}`}>
+                  <Related
+                    empty=""
+                    rows={twins.map((x) => ({
+                      key: x.id,
+                      title: x.id,
+                      note: `${STAGE_WORD[x.stage]} · collected ${x.collected}`,
+                    }))}
+                  />
+                </Side>
+              ) : null}
             </>
           ) : (
             <span className="text-cap text-tk-ink-3">
@@ -639,14 +683,22 @@ function ReceiveDialog({ id, onClose }: { id?: string; onClose: () => void }) {
               </>
             ) : null}
             {old ? (
-              <TextField
-                label="Why it is received late"
-                hint={`Collected ${sp.waited} min ago`}
-                value={why}
-                onChange={setWhy}
-                rows={2}
-                placeholder="For example: held at the ward, came with the next round"
-              />
+              <>
+                <ChipPick<LateWhy>
+                  label="Why it is received late"
+                  value={late}
+                  onChange={setLate}
+                  options={opts(LATE_WORD)}
+                  note={`Collected ${sp.waited} min ago`}
+                />
+                <TextField
+                  label={late === "other" ? "The reason" : "Note"}
+                  optional={late !== "other"}
+                  value={why}
+                  onChange={setWhy}
+                  rows={2}
+                />
+              </>
             ) : null}
           </>
         ) : null}
@@ -655,11 +707,21 @@ function ReceiveDialog({ id, onClose }: { id?: string; onClose: () => void }) {
   );
 }
 
+const RECOLLECT_WORD = { urgent: "Urgent", routine: "With the next round" } as const;
+
 function RejectDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const sp = s.specs.find((x) => x.id === id)!;
-  const [why, setWhy] = useState<RejectReason | null>(null);
+  const who = specPeople(sp);
+  const [why, setWhy] = useState<RejectReason | "">("");
+  const [again, setAgain] = useState<keyof typeof RECOLLECT_WORD>(sp.urgent ? "urgent" : "routine");
   const [note, setNote] = useState("");
+  const fromWard = s.specs.filter(
+    (x) => x.id !== id && x.from === sp.from && x.stage === "rejected" && x.rejected,
+  );
+  const samePt = s.specs.filter(
+    (x) => x.id !== id && x.pt === sp.pt && x.stage !== "released" && x.stage !== "rejected",
+  );
   return (
     <FormDialog
       open
@@ -668,18 +730,30 @@ function RejectDialog({ id, onClose }: { id: string; onClose: () => void }) {
       title="Reject a specimen"
       description="The ward sees the reason and is asked for a new sample."
       submit="Reject the specimen"
-      missing={!why ? "Choose the reason" : undefined}
+      missing={
+        !why
+          ? "Choose the reason"
+          : why === "unlabelled_or_mislabelled" && note.trim().length < 4
+            ? "Say what was wrong with the label"
+            : undefined
+      }
       onSubmit={() => {
         mut((d) => {
           const x = d.specs.find((y) => y.id === id)!;
           x.stage = "rejected";
-          x.rejected = { reason: why!, note: note.trim() || undefined, by: me, at: NOW.time };
+          x.rejected = {
+            reason: why as RejectReason,
+            note: note.trim() || undefined,
+            by: me,
+            at: NOW.time,
+            recollect: again,
+          };
           log(
             d,
             me,
             "Bench",
             "Rejected a specimen",
-            `${x.id} · ${REJECT_WORD[why!].toLowerCase()}`,
+            `${x.id} · ${REJECT_WORD[why as RejectReason].toLowerCase()} · new sample: ${RECOLLECT_WORD[again].toLowerCase()}`,
           );
         });
         say(`${id} rejected. ${sp.from} sees the reason.`);
@@ -696,26 +770,60 @@ function RejectDialog({ id, onClose }: { id: string; onClose: () => void }) {
               head={`Specimen rejected${why ? `: ${REJECT_WORD[why].toLowerCase()}` : ""}`}
               lines={[
                 note.trim() && `“${note.trim()}”`,
-                "A new sample is asked for on the same order",
+                `New sample on the same order: ${RECOLLECT_WORD[again].toLowerCase()}`,
+                `Told: ${who.orderedBy}, and ${who.collectedBy} who took it`,
                 byLine(me),
               ]}
             />
+            {fromWard.length ? (
+              <Side label={`Rejected from ${sp.from} today · ${fromWard.length}`}>
+                <Related
+                  empty=""
+                  rows={fromWard.map((x) => ({
+                    key: x.id,
+                    title: `${x.id} · ${REJECT_WORD[x.rejected!.reason]}`,
+                    note: `${test(x.test).name} · ${x.rejected!.at}`,
+                  }))}
+                />
+              </Side>
+            ) : null}
+            {samePt.length ? (
+              <Side label={`Same patient, still open · ${samePt.length}`}>
+                <Related
+                  empty=""
+                  rows={samePt.map((x) => ({
+                    key: x.id,
+                    title: `${x.id} · ${test(x.test).name}`,
+                    note: STAGE_WORD[x.stage],
+                  }))}
+                />
+              </Side>
+            ) : null}
           </>
         }
       >
-        <Group label="Why">
-          <RadioGroup
-            label="Why"
-            value={why}
-            onChange={setWhy}
-            options={(Object.keys(REJECT_WORD) as RejectReason[])
-              .filter((k) => k !== "possible_wrong_sample")
-              .map((k) => ({ value: k, label: REJECT_WORD[k] }))}
-          />
-        </Group>
+        <ChipPick<RejectReason>
+          label="Why"
+          value={why}
+          onChange={setWhy}
+          options={opts(REJECT_WORD).filter((o) => o.value !== "possible_wrong_sample")}
+          note={
+            why === "delayed" ? `Collected ${sp.collected}; waited ${sp.waited} min` : undefined
+          }
+        />
+        <ChipPick
+          label="New sample"
+          value={again}
+          onChange={setAgain}
+          options={opts(RECOLLECT_WORD)}
+        />
         <TextField
-          label="Note to the ward"
-          optional
+          label={
+            why === "unlabelled_or_mislabelled"
+              ? "What was wrong with the label"
+              : "Note to the ward"
+          }
+          optional={why !== "unlabelled_or_mislabelled"}
           value={note}
           onChange={setNote}
           rows={2}
@@ -949,13 +1057,27 @@ function ResultDialog({
   );
 }
 
+const BACK_WORD = {
+  typing: "Typing error",
+  decimals: "Decimals not as printed",
+  wrong_line: "Wrong specimen or line",
+  print: "Print unclear: rerun",
+  other: "Another reason",
+} as const;
+type BackWhy = keyof typeof BACK_WORD;
+
 function VerifyDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const sp = s.specs.find((x) => x.id === id)!;
   const t = test(sp.test);
   const [how, setHow] = useState<"ok" | "back">("ok");
+  const [back, setBack] = useState<BackWhy | "">("");
   const [why, setWhy] = useState("");
   const own = sp.enteredBy === me;
+  const backWord = reasonOf(BACK_WORD, back, why);
+  const before = s.audit.filter(
+    (a) => a.cat === "Bench" && a.action === "Sent a result back" && a.details.startsWith(sp.id),
+  );
   return (
     <FormDialog
       open
@@ -967,9 +1089,11 @@ function VerifyDialog({ id, onClose }: { id: string; onClose: () => void }) {
       missing={
         own
           ? "You typed this result: a second person verifies it. Change who is signed in under Demo."
-          : how === "back" && why.trim().length < 4
-            ? "Say what is wrong"
-            : undefined
+          : how === "back" && !back
+            ? "Choose what is wrong"
+            : how === "back" && back === "other" && why.trim().length < 4
+              ? "Describe what is wrong"
+              : undefined
       }
       onSubmit={() => {
         mut((d) => {
@@ -986,13 +1110,13 @@ function VerifyDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Bench",
             how === "ok" ? "Verified a result" : "Sent a result back",
-            `${x.id} · ${t.name}${how === "back" ? ` · ${why.trim()}` : ""}`,
+            `${x.id} · ${t.name}${how === "back" ? ` · ${backWord}` : ""}`,
           );
         });
         say(
           how === "ok"
             ? `${t.name} verified. It is at the release gates.`
-            : `${t.name} sent back to be entered again.`,
+            : `${t.name} sent back to ${sp.enteredBy} to be entered again.`,
         );
         onClose();
       }}
@@ -1008,10 +1132,23 @@ function VerifyDialog({ id, onClose }: { id: string; onClose: () => void }) {
               }
               lines={[
                 `Entered by ${sp.enteredBy} at ${sp.entered}`,
-                how === "back" && why.trim(),
+                how === "back" && `Why: ${backWord || "…"}`,
+                how === "back" ? `${sp.enteredBy} enters it again` : "Next: the release gates",
                 byLine(me),
               ]}
             />
+            {before.length ? (
+              <Side label={`Sent back before · ${before.length}`}>
+                <Related
+                  empty=""
+                  rows={before.map((a) => ({
+                    key: a.id,
+                    title: a.details.split(" · ").slice(2).join(" · ") || a.action,
+                    note: `${a.who} · ${a.at}`,
+                  }))}
+                />
+              </Side>
+            ) : null}
           </>
         }
       >
@@ -1038,7 +1175,21 @@ function VerifyDialog({ id, onClose }: { id: string; onClose: () => void }) {
           />
         </Group>
         {how === "back" ? (
-          <TextField label="What is wrong" value={why} onChange={setWhy} rows={2} />
+          <>
+            <ChipPick<BackWhy>
+              label="What is wrong"
+              value={back}
+              onChange={setBack}
+              options={opts(BACK_WORD)}
+            />
+            <TextField
+              label={back === "other" ? "What is wrong" : "Note"}
+              optional={back !== "other"}
+              value={why}
+              onChange={setWhy}
+              rows={2}
+            />
+          </>
         ) : null}
         <Gates sp={sp} />
       </DialogCols>
@@ -1134,6 +1285,14 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+const WITH_WORD = {
+  ward: "The ward",
+  orderer: "The orderer",
+  earlier: "Earlier results",
+  repeat: "A repeat on this specimen",
+} as const;
+type With = keyof typeof WITH_WORD;
+
 function DeltaDialog({
   id,
   out: first,
@@ -1147,7 +1306,10 @@ function DeltaDialog({
   const sp = s.specs.find((x) => x.id === id)!;
   const t = test(sp.test);
   const [out, setOut] = useState<DeltaOutcome | null>(first ?? null);
+  const [withs, setWiths] = useState<With[]>([]);
   const [note, setNote] = useState("");
+  const withWord = withs.map((w) => WITH_WORD[w].toLowerCase()).join(", ");
+  const full = withWord ? `${note.trim()} (checked with ${withWord})` : note.trim();
   const effect = (o: DeltaOutcome | null) =>
     o === "recollect"
       ? "The specimen is rejected as a possible wrong sample and a new one is asked for"
@@ -1164,16 +1326,24 @@ function DeltaDialog({
       title={`Delta check · ${t.name}`}
       description="The signed delta rule for this test fired. Release waits until someone decides, with a note."
       submit="Record the decision"
-      missing={!out ? "Choose a decision" : note.trim().length < 4 ? "Add a note" : undefined}
+      missing={
+        !out
+          ? "Choose a decision"
+          : !withs.length
+            ? "Say what you checked it against"
+            : note.trim().length < 4
+              ? "Add a note"
+              : undefined
+      }
       onSubmit={() => {
         mut((d) => {
           const x = d.specs.find((y) => y.id === id)!;
-          x.delta = { ...x.delta!, outcome: out!, note: note.trim(), by: me };
+          x.delta = { ...x.delta!, outcome: out!, note: full, by: me };
           if (out === "recollect" || out === "mislabel_confirmed") {
             x.stage = "rejected";
             x.rejected = {
               reason: "possible_wrong_sample",
-              note: note.trim(),
+              note: full,
               by: me,
               at: NOW.time,
             };
@@ -1210,7 +1380,12 @@ function DeltaDialog({
             <Who sp={sp} />
             <Recorded
               head={out ? DELTA_WORD[out] : "No decision yet"}
-              lines={[effect(out), note.trim() && `“${note.trim()}”`, byLine(me)]}
+              lines={[
+                effect(out),
+                `Checked with: ${withWord || "…"}`,
+                note.trim() && `“${note.trim()}”`,
+                byLine(me),
+              ]}
             />
           </>
         }
@@ -1244,35 +1419,72 @@ function DeltaDialog({
             }))}
           />
         </Group>
+        <ChipsMulti<With>
+          label="Checked with"
+          value={withs}
+          onChange={setWiths}
+          options={opts(WITH_WORD)}
+        />
         <TextField
           label="Note"
           value={note}
           onChange={setNote}
           rows={2}
-          placeholder="What you checked, and with whom"
+          placeholder="What you found, and with whom"
         />
       </DialogCols>
     </FormDialog>
   );
 }
 
+const OVERRIDE_WORD = {
+  second: "Repeated on an analyser that passed QC",
+  urgent: "Urgent, agreed with the orderer",
+  other: "Another reason",
+} as const;
+type OverrideWhy = keyof typeof OVERRIDE_WORD;
+const OVERRIDE_REF: Record<OverrideWhy, string> = {
+  second: "Which analyser and run",
+  urgent: "Agreed with",
+  other: "The reason",
+};
+
 function OverrideDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me, lead } = useLab();
   const sp = s.specs.find((x) => x.id === id)!;
-  const [why, setWhy] = useState("");
+  const t = test(sp.test);
+  const [kind, setKind] = useState<OverrideWhy | "">("");
+  const [ref, setRef] = useState("");
+  const why = kind ? (kind === "other" ? ref.trim() : `${OVERRIDE_WORD[kind]}: ${ref.trim()}`) : "";
+  const nc = s.ncs.find(
+    (n) => n.status !== "closed" && n.source === "qc_reject" && n.title.startsWith(t.name),
+  );
+  const others = s.specs.filter((x) => x.id !== id && x.test === sp.test && x.qcOverride);
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
-      title="Override the QC hold"
+      title={`Override the QC hold · ${t.name}`}
       description="Release this one result while QC for its test is failed. The lead's, with a recorded reason."
       submit="Override for this result"
-      missing={!lead ? LEAD_ONLY : why.trim().length < 8 ? "Give the reason" : undefined}
+      missing={
+        !lead
+          ? LEAD_ONLY
+          : !kind
+            ? "Choose the reason"
+            : ref.trim().length < 3
+              ? kind === "urgent"
+                ? "Name who agreed"
+                : kind === "second"
+                  ? "Name the analyser and run"
+                  : "Give the reason"
+              : undefined
+      }
       onSubmit={() => {
         mut((d) => {
-          d.specs.find((y) => y.id === id)!.qcOverride = { why: why.trim(), by: me };
-          log(d, me, "Quality", "Overrode a QC hold", `${id} · ${why.trim()}`);
+          d.specs.find((y) => y.id === id)!.qcOverride = { why, by: me };
+          log(d, me, "Quality", "Overrode a QC hold", `${id} · ${why}`);
         });
         say("Override recorded. The QC gate is clear for this result only.");
         onClose();
@@ -1286,32 +1498,95 @@ function OverrideDialog({ id, onClose }: { id: string; onClose: () => void }) {
             <Recorded
               head="QC hold overridden"
               lines={[
+                `Why: ${why || "…"}`,
                 "This result only; the test stays held",
-                "Listed on the nonconformity's look-back",
+                nc ? `Listed on ${nc.id}'s look-back` : "Listed on the look-back",
                 byLine(me),
               ]}
             />
+            <Side label="The hold">
+              <Related
+                empty="No nonconformity open for this hold."
+                rows={
+                  nc
+                    ? [
+                        {
+                          key: nc.id,
+                          title: nc.title,
+                          note: `${nc.id} · ${nc.owner ? `owner ${nc.owner}` : "not given out"}`,
+                        },
+                      ]
+                    : []
+                }
+              />
+            </Side>
+            {others.length ? (
+              <Side label={`Already overridden on this test · ${others.length}`}>
+                <Related
+                  empty=""
+                  rows={others.map((x) => ({
+                    key: x.id,
+                    title: x.id,
+                    note: `${x.qcOverride!.by} · ${x.qcOverride!.why}`,
+                  }))}
+                />
+              </Side>
+            ) : null}
           </>
         }
       >
-        <TextField
+        <ChipPick<OverrideWhy>
           label="Reason"
-          value={why}
-          onChange={setWhy}
-          rows={3}
-          placeholder="For example: repeated on the second analyser, which passed QC"
+          value={kind}
+          onChange={setKind}
+          options={opts(OVERRIDE_WORD)}
         />
+        {kind ? (
+          <TextField
+            label={OVERRIDE_REF[kind]}
+            value={ref}
+            onChange={setRef}
+            rows={kind === "other" ? 3 : undefined}
+            placeholder={
+              kind === "second"
+                ? "For example: Chemistry analyser 2, run at 10:15"
+                : kind === "urgent"
+                  ? "Name and role"
+                  : undefined
+            }
+          />
+        ) : null}
       </DialogCols>
     </FormDialog>
   );
 }
 
+const AMEND_WORD = {
+  typing: "Typing error found on review",
+  wrong_spec: "Entered against the wrong specimen",
+  rerun: "Repeated on the same specimen",
+  other: "Another reason",
+} as const;
+type AmendWhy = keyof typeof AMEND_WORD;
+
 function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const sp = s.specs.find((x) => x.id === id)!;
   const t = test(sp.test);
+  const orderer = specPeople(sp).orderedBy;
   const [value, setValue] = useState("");
-  const [why, setWhy] = useState("");
+  const [kind, setKind] = useState<AmendWhy | "">("");
+  const [note, setNote] = useState("");
+  const [told, setTold] = useState<"orderer" | "ward" | "app" | "">("");
+  const why = reasonOf(AMEND_WORD, kind, note);
+  const toldWord =
+    told === "orderer"
+      ? `${orderer}, by phone`
+      : told === "ward"
+        ? `${sp.from} desk, by phone`
+        : told === "app"
+          ? "Through Tether only"
+          : "";
   const pattern = t.dp ? new RegExp(`^\\d+\\.\\d{${t.dp}}$`) : /^\d+$/;
   return (
     <FormDialog
@@ -1326,14 +1601,18 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
           ? `Type the new value with ${t.dp} decimals`
           : value.trim() === sp.value
             ? "The value is the same"
-            : why.trim().length < 6
-              ? "Say why"
-              : undefined
+            : !kind
+              ? "Choose why"
+              : kind === "other" && note.trim().length < 6
+                ? "Describe why"
+                : !told
+                  ? "Say who is told"
+                  : undefined
       }
       onSubmit={() => {
         mut((d) => {
           const x = d.specs.find((y) => y.id === id)!;
-          x.amended = { from: x.value!, why: why.trim(), by: me, at: NOW.time };
+          x.amended = { from: x.value!, why, by: me, at: NOW.time, told: toldWord };
           x.value = value.trim();
           const a = d.alerts.find((y) => y.spec === id);
           if (a) {
@@ -1346,7 +1625,7 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Bench",
             "Amended a result",
-            `${x.id} · ${x.amended.from} → ${x.value} ${t.unit} · ${why.trim()}`,
+            `${x.id} · ${x.amended.from} → ${x.value} ${t.unit} · ${why} · told ${toldWord}`,
           );
         });
         say(`${t.name} amended. ${sp.from} is told.`);
@@ -1362,11 +1641,26 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
               head={`Amended · ${sp.value} → ${value.trim() || "…"} ${t.unit}`}
               lines={[
                 "The first value stays, struck through",
+                `Why: ${why || "…"}`,
+                `Told: ${toldWord || "…"}`,
                 sp.critical && "The critical alert reopens",
-                why.trim() && `“${why.trim()}”`,
                 byLine(me),
               ]}
             />
+            {sp.amended ? (
+              <Side label="Amended before">
+                <Related
+                  empty=""
+                  rows={[
+                    {
+                      key: "a",
+                      title: `${sp.amended.from} → ${sp.value} ${t.unit}`,
+                      note: `${sp.amended.by} · ${sp.amended.at} · ${sp.amended.why}`,
+                    },
+                  ]}
+                />
+              </Side>
+            ) : null}
           </>
         }
       >
@@ -1385,12 +1679,29 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
             className={cx("w-48", NUM)}
           />
         </div>
-        <TextField
+        <ChipPick<AmendWhy>
           label="Why"
-          value={why}
-          onChange={setWhy}
+          value={kind}
+          onChange={setKind}
+          options={opts(AMEND_WORD)}
+        />
+        <TextField
+          label={kind === "other" ? "Why" : "Note"}
+          optional={kind !== "other"}
+          value={note}
+          onChange={setNote}
           rows={2}
-          placeholder="For example: typing error found on review"
+        />
+        <ChipPick
+          label="Who is told"
+          value={told}
+          onChange={setTold}
+          options={[
+            { value: "orderer", label: `The orderer, ${orderer}` },
+            { value: "ward", label: `${sp.from} desk` },
+            { value: "app", label: "Through Tether only" },
+          ]}
+          note={sp.critical ? "A critical result is phoned again with read-back." : undefined}
         />
       </DialogCols>
     </FormDialog>
@@ -1416,11 +1727,16 @@ function CallDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const a = s.alerts.find((x) => x.id === id)!;
   const t = test(a.test);
+  const sp = s.specs.find((x) => x.id === a.spec);
+  const orderer = sp ? specPeople(sp).orderedBy : "";
+  const desk = sp ? `${sp.from} desk` : "";
   const [to, setTo] = useState("");
   const [role, setRole] = useState<(typeof ROLES)[number] | "">("");
   const [out, setOut] = useState<"reached" | "no_answer">("reached");
   const [rb, setRb] = useState(false);
   const acks = out === "reached" && rb && !!role && MAY_ACK.has(role);
+  const quick = to === orderer && orderer ? "orderer" : to === desk && desk ? "desk" : "";
+  const nextLevel = LEVEL_WORD[Math.min(2, a.level + 1)]!;
   return (
     <FormDialog
       open
@@ -1486,13 +1802,41 @@ function CallDialog({ id, onClose }: { id: string; onClose: () => void }) {
                   role &&
                   !MAY_ACK.has(role) &&
                   "Nurses and ward phones never acknowledge: keep trying a clinician",
+                !acks && `Next: keep trying; then ${nextLevel.toLowerCase()}`,
                 byLine(me),
               ]}
               after="A phone acknowledgement can be disputed by the doctor named."
             />
+            <Side label={`Calls so far · ${a.calls.length}`}>
+              <Related
+                empty="No call logged yet."
+                rows={a.calls.map((c, i) => ({
+                  key: `${c.at}-${i}`,
+                  title: `${c.to}, ${c.role.toLowerCase()}`,
+                  note: `${c.at} · ${c.outcome === "reached" ? (c.readBack ? "read back" : "not read back") : "no answer"} · ${c.by}`,
+                }))}
+              />
+            </Side>
           </>
         }
       >
+        {sp ? (
+          <ChipPick
+            label="Quick pick"
+            value={quick}
+            onChange={(v) => {
+              if (v === "orderer") setTo(orderer);
+              else {
+                setTo(desk);
+                setRole("Ward phone");
+              }
+            }}
+            options={[
+              { value: "orderer", label: `The orderer, ${orderer}` },
+              { value: "desk", label: desk },
+            ]}
+          />
+        ) : null}
         <TextField
           label="Who you spoke to"
           value={to}
@@ -1529,11 +1873,23 @@ function CallDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+const TRIED_WORD = {
+  orderer: "The orderer",
+  desk: "The ward desk",
+  dept: "Department contact",
+  other: "Someone else",
+} as const;
+type Tried = keyof typeof TRIED_WORD;
+
 function UnreachedDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const a = s.alerts.find((x) => x.id === id)!;
+  const [tried, setTried] = useState<Tried[]>([]);
   const [note, setNote] = useState("");
   const next = Math.min(2, a.level + 1) as 0 | 1 | 2;
+  const triedWord = [...tried.map((x) => TRIED_WORD[x].toLowerCase()), note.trim()]
+    .filter(Boolean)
+    .join(", ");
   return (
     <FormDialog
       open
@@ -1544,14 +1900,20 @@ function UnreachedDialog({ id, onClose }: { id: string; onClose: () => void }) {
       submit={
         a.level < 2 ? `Escalate to ${LEVEL_WORD[next].toLowerCase()}` : "Record and keep trying"
       }
-      missing={note.trim().length < 4 ? "Say who you tried" : undefined}
+      missing={
+        !tried.length && note.trim().length < 4
+          ? "Choose who you tried"
+          : tried.includes("other") && note.trim().length < 4
+            ? "Name the other person or number"
+            : undefined
+      }
       onSubmit={() => {
         mut((d) => {
           const x = d.alerts.find((y) => y.id === id)!;
           x.level = next;
           x.events.push({
             at: NOW.time,
-            what: `Could not reach anyone (${note.trim()}); sent to ${LEVEL_WORD[next].toLowerCase()}`,
+            what: `Could not reach anyone (${triedWord}); sent to ${LEVEL_WORD[next].toLowerCase()}`,
             by: me,
           });
           log(
@@ -1559,7 +1921,7 @@ function UnreachedDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Criticals",
             "Could not reach anyone",
-            `${x.spec} · escalated to ${LEVEL_WORD[next].toLowerCase()}`,
+            `${x.spec} · tried ${triedWord} · escalated to ${LEVEL_WORD[next].toLowerCase()}`,
           );
         });
         say(`Escalated to ${LEVEL_WORD[next].toLowerCase()}.`);
@@ -1569,22 +1931,44 @@ function UnreachedDialog({ id, onClose }: { id: string; onClose: () => void }) {
       <DialogCols
         asideLabel="What will be recorded"
         aside={
-          <Recorded
-            head={`Escalated · ${LEVEL_WORD[next]}`}
-            lines={[
-              `Alert ${a.id} · ${ptLine(a.pt)}`,
-              `Calls so far: ${a.calls.length}`,
-              byLine(me),
-            ]}
-          />
+          <>
+            <Recorded
+              head={a.level < 2 ? `Escalated · ${LEVEL_WORD[next]}` : "Recorded; still trying"}
+              lines={[
+                `Alert ${a.id} · ${ptLine(a.pt)}`,
+                `Tried: ${triedWord || "…"}`,
+                a.level < 2
+                  ? `${LEVEL_WORD[next]} are sent the alert now`
+                  : "Already at the hospital contacts: keep calling",
+                byLine(me),
+              ]}
+            />
+            <Side label={`Calls logged · ${a.calls.length}`}>
+              <Related
+                empty="No call logged yet. Log each call as you make it."
+                rows={a.calls.map((c, i) => ({
+                  key: `${c.at}-${i}`,
+                  title: `${c.to}, ${c.role.toLowerCase()}`,
+                  note: `${c.at} · ${c.outcome === "reached" ? "reached" : "no answer"}`,
+                }))}
+              />
+            </Side>
+          </>
         }
       >
-        <TextField
+        <ChipsMulti<Tried>
           label="Who you tried"
+          value={tried}
+          onChange={setTried}
+          options={opts(TRIED_WORD)}
+        />
+        <TextField
+          label={tried.includes("other") ? "Who else" : "Note"}
+          optional={!tried.includes("other")}
           value={note}
           onChange={setNote}
-          rows={3}
-          placeholder="For example: ward desk twice, the orderer's phone off"
+          rows={2}
+          placeholder="For example: the orderer's phone off"
         />
       </DialogCols>
     </FormDialog>

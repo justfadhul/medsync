@@ -333,9 +333,16 @@ export interface Spec {
   qcOverride?: { why: string; by: string };
   released?: string;
   releasedBy?: string;
-  rejected?: { reason: RejectReason; note?: string; by: string; at: string };
+  rejected?: {
+    reason: RejectReason;
+    note?: string;
+    by: string;
+    at: string;
+    /** How soon the ward is asked for a new sample. */
+    recollect?: "urgent" | "routine";
+  };
   downtimeForm?: string;
-  amended?: { from: string; why: string; by: string; at: string };
+  amended?: { from: string; why: string; by: string; at: string; told?: string };
   /** Minutes the specimen has waited since receipt (or collection, before receipt), at the desk's clock. */
   waited: number;
 }
@@ -554,6 +561,8 @@ export interface Lot {
   qty: number;
   state: LotState;
   note?: string;
+  /** Where it came from and the delivery note, as received. */
+  from?: string;
 }
 
 /* ─── Send-outs, downtime, sign-offs, audit ──────────────────────────────────────────────────────── */
@@ -631,6 +640,16 @@ export interface PaperForm {
   written?: { no: string; collected: string; received: string; released: string };
   spec?: string;
 }
+/** A practice downtime: what was practised, how long the paper routine ran, and what went wrong. */
+export interface Drill {
+  id: string;
+  at: string;
+  by: string;
+  note: string;
+  scenario?: string;
+  mins?: number;
+  gaps?: string[];
+}
 export interface SignItem {
   id: string;
   group: string;
@@ -686,7 +705,7 @@ export interface LabState {
   connections: Connection[];
   downtime: DowntimePeriod[];
   forms: PaperForm[];
-  drills: { id: string; at: string; by: string; note: string }[];
+  drills: Drill[];
   signs: SignItem[];
   hmis: {
     month: string;

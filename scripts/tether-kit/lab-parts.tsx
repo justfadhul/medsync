@@ -6,7 +6,7 @@
 import type { QcStatus, Spec } from "./lab-data";
 import type { ReactNode } from "react";
 
-import { Code, cx, NUM, StatusTag, Tag } from "@/components/tether-kit";
+import { ChipGroup, Code, cx, NUM, StatusTag, Tag } from "@/components/tether-kit";
 import { Inset } from "./desk-frame";
 import { Side } from "./desk-parts";
 import { lateBy, NOW, PTS, QC_WORD, STAGE_WORD, test } from "./lab-data";
@@ -36,6 +36,41 @@ export function Recorded({
       {after ? <span className="text-cap text-tk-ink-3">{after}</span> : null}
     </Side>
   );
+}
+
+/** Several choices at once, as chips under a visible label (who was tried, what went wrong). */
+export function ChipsMulti<V extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  note,
+}: {
+  label: string;
+  value: readonly V[];
+  onChange: (v: V[]) => void;
+  options: readonly { value: V; label: string }[];
+  note?: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-cap text-tk-ink-2 font-medium">{label}</span>
+      <ChipGroup label={label} options={options} value={value} onChange={onChange} />
+      {note ? <span className="text-cap text-tk-ink-3">{note}</span> : null}
+    </div>
+  );
+}
+
+/** The chips of a word map, in its order: `opts(REASON_WORD)`. */
+export const opts = <V extends string>(words: Record<V, string>) =>
+  (Object.keys(words) as V[]).map((v) => ({ value: v, label: words[v] }));
+
+/** A chosen reason in words, with the typed note when it is "other" or adds to it. */
+export function reasonOf<V extends string>(words: Record<V, string>, v: V | "", note: string) {
+  const n = note.trim();
+  if (!v) return n;
+  if (v === "other") return n;
+  return n ? `${words[v]}: ${n}` : words[v];
 }
 
 /** "by Sarah Nabirye at 10:40": the last line of every record. */
