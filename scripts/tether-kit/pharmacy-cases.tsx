@@ -7,10 +7,15 @@ import { useState } from "react";
 
 import {
   Button,
+  Checkbox,
   Code,
+  cx,
   EmptyState,
+  Input,
   Label,
+  NUM,
   RadioGroup,
+  Segments,
   StatusTabs,
   Stepper,
   Tag,
@@ -29,8 +34,9 @@ import {
   Sub,
   TextField,
 } from "./desk-frame";
-import { NOW, placeName, PLACES } from "./pharmacy-data";
+import { MEDS, NOW, placeName, PLACES } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
+import { INFO } from "./pharmacy-med-info";
 
 /* ─── Investigations ────────────────────────────────────────────────────────────────────────────────── */
 
@@ -47,11 +53,9 @@ const CAUSES = [
 ];
 
 export function CasesPage({ report, onReported }: { report: boolean; onReported: () => void }) {
-  const { s, mut, say, me } = usePharm();
+  const { s, me } = usePharm();
   const [f, setF] = useState<CaseFilter>("open");
   const [open, setOpen] = useState<string | null>(null);
-  const [what, setWhat] = useState("");
-  const [where, setWhere] = useState<PlaceId | "">("");
   const is: Record<CaseFilter, (c: Case) => boolean> = {
     open: (c) => c.status !== "closed",
     new: (c) => c.status === "new",
@@ -136,57 +140,306 @@ export function CasesPage({ report, onReported }: { report: boolean; onReported:
         </Quiet>
       </Panel>
       {current ? <CaseDialog key={current.id} c={current} onClose={() => setOpen(null)} /> : null}
-      <FormDialog
-        open={report}
-        onClose={onReported}
-        title="Report a discrepancy"
-        description="For something that did not come from a count, a check or a handover."
-        submit="Open a case"
-        missing={
-          !where
-            ? "Choose the place"
-            : what.trim().length < 3
-              ? "Say what does not match"
-              : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
-            d.seq += 1;
-            d.cases.unshift({
-              id: `CS-0${d.seq}`,
-              title: `${what.trim()} at ${placeName(where)}`,
-              sev: "medium",
-              src: "Reported by hand",
-              found: `today ${NOW.time}`,
-              by: me,
-              owner: null,
-              status: "new",
-              due: "Due in 48 h",
-              steps: [{ at: `today ${NOW.time}`, what: "Case opened", by: me }],
-            });
-          });
-          say("Case opened. It is not assigned to anyone yet.");
-          setWhat("");
-          setWhere("");
-          onReported();
-        }}
-      >
-        <PickField
-          label="Place"
-          value={where}
-          onChange={setWhere}
-          placeholder="Choose the place"
-          options={PLACES.map((p) => ({ value: p.id, label: p.name }))}
-        />
-        <TextField
-          label="What does not match"
-          value={what}
-          onChange={setWhat}
-          rows={2}
-          placeholder="Omeprazole: 3 short"
-        />
-      </FormDialog>
+      <ReportDialog open={report} onClose={onReported} onOpened={(id) => setOpen(id)} />
     </>
+  );
+}
+
+/* ─── Report a discrepancy: what, where, how much, how serious; checks for a case already open ───── */
+
+type Kind = "short" | "over" | "damaged" | "other";
+const KIND_WORD: Record<Kind, string> = {
+  short: "Count is short",
+  over: "Count is over",
+  damaged: "Damaged or expired",
+  other: "Something else",
+};
+const WHEN = ["Just now", "Earlier this shift", "Before this shift"] as const;
+/** Demo deadlines; on the real desk they come from the signed Investigations rules. */
+const DUE: Record<Case["sev"], string> = {
+  high: "Due in 24 h",
+  medium: "Due in 48 h",
+  low: "Due in 5 days",
+};
+
+function ReportDialog({
+  open,
+  onClose,
+  onOpened,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpened: (id: string) => void;
+}) {
+  const { s, mut, say, me } = usePharm();
+  const [kind, setKind] = useState<Kind>("short");
+  const [where, setWhere] = useState<PlaceId | "">("");
+  const [med, setMed] = useState("");
+  const [qty, setQty] = useState("");
+  const [when, setWhen] = useState<(typeof WHEN)[number]>(WHEN[0]);
+  const [what, setWhat] = useState("");
+  const [sev, setSev] = useState<Case["sev"] | null>(null);
+  const [take, setTake] = useState(false);
+  const [openAfter, setOpenAfter] = useState(true);
+  const reset = () => {
+    setKind("short");
+    setWhere("");
+    setMed("");
+    setQty("");
+    setWhen(WHEN[0]);
+    setWhat("");
+    setSev(null);
+    setTake(false);
+    setOpenAfter(true);
+  };
+  const m = MEDS.find((x) => x.id === med);
+  const counted = kind === "short" || kind === "over";
+  const risky = !!m && (m.controlled || INFO[m.id]?.flags.some((f) => f === "cd" || f === "high"));
+  const suggested: Case["sev"] = risky ? "high" : counted && Number(qty) > 10 ? "medium" : "low";
+  const level = sev ?? suggested;
+  const title = [
+    m ? m.name : null,
+    counted && qty
+      ? `${qty} ${kind === "short" ? "short" : "over"}`
+      : kind === "damaged"
+        ? "damaged or expired"
+        : null,
+    what.trim() && !counted ? what.trim() : null,
+  ]
+    .filter(Boolean)
+    .join(": ");
+  const fullTitle = `${title || what.trim() || "Discrepancy"}${where ? ` at ${placeName(where)}` : ""}`;
+  const already = s.cases.filter(
+    (c) =>
+      c.status !== "closed" &&
+      ((m && c.title.includes(m.name)) || (where && c.title.includes(placeName(where)))),
+  );
+  const nextId = `CS-0${s.seq + 1}`;
+  const close = () => {
+    reset();
+    onClose();
+  };
+  return (
+    <FormDialog
+      open={open}
+      wide
+      onClose={close}
+      title="Report a discrepancy"
+      description="For something that did not come from a count, a check or a handover."
+      submit={take ? "Open the case and take it" : "Open a case"}
+      missing={
+        !where
+          ? "Choose the place"
+          : counted && !m
+            ? "Choose the medicine"
+            : counted && !(Number(qty) > 0)
+              ? "Say how many"
+              : what.trim().length < 3
+                ? "Say what happened"
+                : undefined
+      }
+      onSubmit={() => {
+        const id = nextId;
+        mut((d) => {
+          d.seq += 1;
+          d.cases.unshift({
+            id,
+            title: fullTitle,
+            sev: level,
+            src: `Reported by hand · ${KIND_WORD[kind].toLowerCase()} · noticed ${when.toLowerCase()}`,
+            found: `today ${NOW.time}`,
+            by: me,
+            owner: take ? me : null,
+            status: take ? "open" : "new",
+            due: DUE[level],
+            steps: [
+              { at: `today ${NOW.time}`, what: `Case opened: ${what.trim()}`, by: me },
+              ...(take ? [{ at: `today ${NOW.time}`, what: "Case taken on", by: me }] : []),
+            ],
+          });
+        });
+        say(
+          take
+            ? `${id} opened and it is yours.`
+            : `${id} opened. It is not assigned to anyone yet.`,
+        );
+        close();
+        if (openAfter) onOpened(id);
+      }}
+    >
+      <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-2 font-medium">What kind</span>
+            <Segments
+              label="What kind"
+              value={kind}
+              onChange={setKind}
+              options={(Object.keys(KIND_WORD) as Kind[]).map((k) => ({
+                value: k,
+                label: KIND_WORD[k],
+              }))}
+            />
+          </div>
+          <div className="grid gap-4 @md:grid-cols-2">
+            <PickField
+              label="Place"
+              value={where}
+              onChange={setWhere}
+              placeholder="Choose the place"
+              options={PLACES.map((p) => ({ value: p.id, label: p.name }))}
+            />
+            <PickField
+              label={counted ? "Medicine" : "Medicine (if any)"}
+              value={med}
+              onChange={setMed}
+              placeholder="Choose the medicine"
+              options={MEDS.map((x) => ({ value: x.id, label: x.name }))}
+            />
+          </div>
+          {counted ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-cap text-tk-ink-2 font-medium">
+                How many {kind === "short" ? "short" : "over"}
+              </span>
+              <Input
+                aria-label={`How many ${kind === "short" ? "short" : "over"}`}
+                inputMode="numeric"
+                unit={m ? `${m.form}s` : "units"}
+                value={qty}
+                onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}
+                className={cx("w-40", NUM)}
+              />
+            </div>
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-2 font-medium">Noticed</span>
+            <Segments
+              label="Noticed"
+              value={when}
+              onChange={setWhen}
+              options={WHEN.map((w) => ({ value: w, label: w }))}
+            />
+          </div>
+          <TextField
+            label="What happened"
+            value={what}
+            onChange={setWhat}
+            rows={3}
+            placeholder="What you found, and anything that may explain it"
+          />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-2 font-medium">How serious</span>
+            <RadioGroup
+              label="How serious"
+              value={level}
+              onChange={setSev}
+              options={(["high", "medium", "low"] as const).map((v) => ({
+                value: v,
+                label: `${SEV_WORD[v]}${v === suggested && !sev ? " · suggested" : ""}`,
+                note:
+                  v === "high"
+                    ? `${DUE.high}. Controlled and high-risk medicines start here.`
+                    : v === "medium"
+                      ? `${DUE.medium}.`
+                      : `${DUE.low}.`,
+              }))}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Checkbox
+              label="Take the case myself"
+              note="Otherwise it waits, not assigned, for the in-charge to give it out"
+              checked={take}
+              onChange={(e) => setTake(e.target.checked)}
+            />
+            <Checkbox
+              label="Open the case when it is made"
+              checked={openAfter}
+              onChange={(e) => setOpenAfter(e.target.checked)}
+            />
+          </div>
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-4" aria-label="The case it will open">
+          <section className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-3 font-medium">Will open as</span>
+            <Inset>
+              <span className="flex flex-wrap items-center gap-2">
+                <Code>{nextId}</Code>
+                <Label>Severity: {SEV_WORD[level]}</Label>
+              </span>
+              <span className="font-medium">{fullTitle}</span>
+              <span className="text-cap text-tk-ink-2">
+                {KIND_WORD[kind]} · noticed {when.toLowerCase()} · {DUE[level].toLowerCase()}
+              </span>
+              <span className="text-cap text-tk-ink-3">
+                {take ? `Owner: ${me}` : "Not assigned"} · reported by {me}, {NOW.time}
+              </span>
+            </Inset>
+            {risky ? (
+              <span className="text-cap text-tk-ink-2">
+                {m!.name} is controlled or high-risk, so the case starts as high.
+              </span>
+            ) : null}
+          </section>
+
+          <section className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-3 font-medium">
+              Already open here · {already.length}
+            </span>
+            {already.length ? (
+              <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
+                {already.slice(0, 4).map((c) => (
+                  <li key={c.id} className="flex items-center gap-2 py-1.5">
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-ui text-tk-ink truncate">{c.title}</span>
+                      <span className="text-cap text-tk-ink-3">
+                        <Code>{c.id}</Code> · {CASE_WORD[c.status]}
+                      </span>
+                    </span>
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      onClick={() => {
+                        close();
+                        onOpened(c.id);
+                      }}
+                    >
+                      Open
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="text-cap text-tk-ink-3">
+                {where || m
+                  ? "No open case for this place or medicine."
+                  : "Choose a place or medicine to check."}
+              </span>
+            )}
+            {already.length ? (
+              <span className="text-cap text-tk-ink-3">
+                If it is the same thing, add to that case instead of opening a second.
+              </span>
+            ) : null}
+          </section>
+
+          <section className="flex flex-col gap-1.5">
+            <span className="text-cap text-tk-ink-3 font-medium">Then</span>
+            <Stepper
+              label="What happens to the case"
+              steps={[
+                { id: "o", label: "Opened", state: "current" },
+                { id: "t", label: "Owner takes it", state: take ? "done" : "todo" },
+                { id: "f", label: "Number fixed", state: "todo" },
+                { id: "s", label: "In-charge signs off", state: "todo" },
+              ]}
+            />
+          </section>
+        </aside>
+      </div>
+    </FormDialog>
   );
 }
 
