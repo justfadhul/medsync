@@ -26,11 +26,14 @@ import {
   cx,
   FOCUS,
   ICON,
+  Input,
   Label,
   NUM,
   Popover,
   RollNumber,
   SearchField,
+  Segments,
+  Switch,
   Tag,
 } from "@/components/tether-kit";
 import { Chip, Details, FormDialog, Views } from "./desk-frame";
@@ -838,6 +841,7 @@ function MedicinesGrid({ mode }: { mode: Mode }) {
 
 /* ─── Set-up: a line's properties, opened under its row (as in the set-up prototype) ───────────────── */
 
+const FLAG_ORDER: Flag[] = ["cd", "high", "cold", "freeze", "sterile"];
 const FLAG_HINT: Record<Flag, string> = {
   cd: "A register at every place that holds it; every movement out needs a witness on duty.",
   high: "Counted blind at every shift handover with the controlled medicines.",
@@ -853,16 +857,6 @@ function H({ children }: { children: ReactNode }) {
 function Peek({ row: r, onOpen }: { row: Row; onOpen: () => void }) {
   const { s, say, mut, me, inCharge } = usePharm();
   const locked = inCharge ? undefined : IN_CHARGE_ONLY;
-  const [editing, setEditing] = useState(false);
-  const save = (e: LineEdit) => {
-    mut((d) => {
-      d.lines.ven[r.m.id] = e.ven;
-      d.lines.edits[r.m.id] = { ...d.lines.edits[r.m.id], ...e.info, reviewedDays: 0 };
-      log(d, me, "Line changed", `${r.m.name} · class, VEN, handling, packs, levels or price`);
-    });
-    say(`${r.m.name} saved.`);
-    setEditing(false);
-  };
   /* The row's table scrolls sideways; the panel keeps to the visible width and stays put. */
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState<number>();
@@ -873,25 +867,87 @@ function Peek({ row: r, onOpen }: { row: Row; onOpen: () => void }) {
     ro.observe(scroller);
     return () => ro.disconnect();
   }, []);
+
+  const patch = (p: Partial<MedInfo>, action: string, what = r.m.name) =>
+    mut((d) => {
+      d.lines.edits[r.m.id] = { ...d.lines.edits[r.m.id], ...p };
+      log(d, me, action, what);
+    });
+
+  const [draft, setDraft] = useState<Partial<Record<PlaceId, string>>>({});
+  const [price, setPrice] = useState<string | null>(null);
+  const [brand, setBrand] = useState("");
+  const [maker, setMaker] = useState("");
+  const [openSet, setOpenSet] = useState<string | null>(null);
+
+  const commitLevel = (place: PlaceId) => {
+    const raw = draft[place];
+    if (raw == null) return;
+    const now = r.i.levels[place];
+    const next = raw.trim() === "" ? undefined : Number(raw);
+    setDraft((x) => {
+      const n = { ...x };
+      delete n[place];
+      return n;
+    });
+    if (next === now || (next != null && !(next > 0))) return;
+    const levels = { ...r.i.levels };
+    if (next == null) delete levels[place];
+    else levels[place] = next;
+    patch(
+      { levels },
+      next == null
+        ? `No longer kept at ${placeName(place)}`
+        : `Top-up level set to ${next} at ${placeName(place)}`,
+    );
+    say(
+      next == null
+        ? `${r.m.name} is no longer kept at ${placeName(place)}.`
+        : `${r.m.name}: top up to ${next} at ${placeName(place)}.`,
+    );
+  };
+  const commitPrice = () => {
+    if (price == null) return;
+    const n = price.trim() === "" ? null : Number(price);
+    setPrice(null);
+    if (n === r.i.price || (n != null && !(n >= 0))) return;
+    patch({ price: n }, n == null ? "Cash price cleared" : `Cash price set to ${ugx(n)}`);
+    say(n == null ? "Cash price cleared." : `${r.m.name}: ${ugx(n)} per ${r.i.unit}.`);
+  };
+
   const sets = RULESETS.filter((x) => !x.flag || r.i.flags.includes(x.flag));
-  const history = s.audit.filter((a) => a.details.includes(r.m.name)).slice(0, 3);
-  const levels = PLACES.map((p) => ({
-    p,
-    level: r.i.levels[p.id],
-    have: r.d.byPlace.find((b) => b.place === p.id)?.have ?? 0,
-    st: r.d.byPlace.find((b) => b.place === p.id)?.status ?? null,
-  }));
-  const spec: [string, ReactNode][] = [
-    ["Form", r.m.form],
-    ["Route", r.i.route ?? "None"],
-    ["Type", TYPE_WORD[r.i.type]],
-    ["Class", r.i.cls],
-    ["Group", r.i.group],
-    ["Sale category", SALE_WORD[r.i.sale]],
-    ["VEN", r.m.ven ?? "Not set"],
-    ["Issued per", r.i.unit],
-    ["Packs", `${r.i.packs.join(" · ")}${r.i.loose ? " · loose" : ""}`],
+  const history = s.audit.filter((a) => a.details.includes(r.m.name)).slice(0, 5);
+  const batches = s.batches.filter((b) => b.med === r.m.id).sort((a, b) => a.months - b.months);
+  const firstLive = batches.find((b) => !b.recalled && b.units > 0);
+  const places = PLACES.map((p) => {
+    const b = r.d.byPlace.find((x) => x.place === p.id);
+    return { p, level: r.i.levels[p.id], have: b?.have ?? 0, st: b?.status ?? null };
+  });
+  const kept = places.filter((x) => x.level != null).length;
+  const figures = [
+    {
+      k: "On hand",
+      v: units(r.d.have, r.i.unit),
+      n: r.d.pct != null ? `${r.d.pct}% of the top-up total` : "No top-up set",
+    },
+    {
+      k: "Cover",
+      v: r.d.cover == null ? "No use" : `${r.d.cover} days`,
+      n: `${r.i.usePerDay} a day, last 90 days`,
+    },
+    {
+      k: "Nearest expiry",
+      v: r.d.exp == null ? "No stock" : expDate(r.d.exp),
+      n: r.d.exp == null ? "Nothing received" : `in ${r.d.exp} days`,
+    },
+    {
+      k: "Checks",
+      v: r.d.checks.length ? `${r.d.checks.length} to fix` : "Ready",
+      n: r.i.reviewedDays ? `Reviewed ${r.i.reviewedDays} days ago` : "Reviewed today",
+    },
   ];
+  const CARD = "bg-tk-surface border-tk-line rounded-panel flex min-w-0 flex-col gap-3 border p-4";
+
   return (
     <div
       ref={box}
@@ -901,30 +957,19 @@ function Peek({ row: r, onOpen }: { row: Row; onOpen: () => void }) {
       className="sticky left-0 flex flex-col gap-4 px-4 py-4 whitespace-normal"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-ui text-tk-ink-2">
-          {[
-            r.m.ven ?? "VEN not set",
-            `levels at ${Object.keys(r.i.levels).length} ${Object.keys(r.i.levels).length === 1 ? "place" : "places"}`,
-            r.i.free
-              ? "free"
-              : r.i.price == null
-                ? "no price yet"
-                : `${ugx(r.i.price)} per ${r.i.unit}`,
-            r.i.reviewedDays ? `reviewed ${r.i.reviewedDays} days ago` : "reviewed today",
-          ].join(" · ")}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-ui text-tk-ink font-semibold">{r.m.name}</span>
+          <span className="text-cap text-tk-ink-3">
+            {[r.m.form, r.i.route, `issued per ${r.i.unit}`, r.i.cls].filter(Boolean).join(" · ")}
+            {locked ? " · changes are the in-charge's" : " · changes save as you make them"}
+          </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          <Button size="s" tone="primary" disabledReason={locked} onClick={() => setEditing(true)}>
-            Edit this line
-          </Button>
           <Button
             size="s"
             disabledReason={locked}
             onClick={() => {
-              mut((d) => {
-                d.lines.edits[r.m.id] = { ...d.lines.edits[r.m.id], reviewedDays: 0 };
-                log(d, me, "Line reviewed", r.m.name);
-              });
+              patch({ reviewedDays: 0 }, "Line reviewed");
               say(`${r.m.name} marked reviewed.`);
             }}
           >
@@ -936,11 +981,18 @@ function Peek({ row: r, onOpen }: { row: Row; onOpen: () => void }) {
         </span>
       </div>
 
+      <dl className="bg-tk-surface border-tk-line rounded-panel divide-tk-line m-0 grid grid-cols-2 divide-y border @3xl:grid-cols-4 @3xl:divide-x @3xl:divide-y-0">
+        {figures.map((f) => (
+          <div key={f.k} className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
+            <dt className="text-cap text-tk-ink-3">{f.k}</dt>
+            <dd className={cx("text-head text-tk-ink m-0 font-semibold", NUM)}>{f.v}</dd>
+            <dd className="text-cap text-tk-ink-3 m-0">{f.n}</dd>
+          </div>
+        ))}
+      </dl>
+
       {r.d.checks.length ? (
-        <div
-          role="note"
-          className="bg-tk-surface border-tk-line rounded-panel flex flex-col gap-1 border px-4 py-3"
-        >
+        <div role="note" className={cx(CARD, "gap-1.5 py-3")}>
           <span className="text-ui text-tk-ink font-semibold">Checks to fix</span>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {r.d.checks.map((c) => (
@@ -953,167 +1005,415 @@ function Peek({ row: r, onOpen }: { row: Row; onOpen: () => void }) {
         </div>
       ) : null}
 
-      <div className="grid items-start gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
-        <section className="bg-tk-surface border-tk-line rounded-panel flex flex-col gap-3 border p-4">
-          <H>About</H>
-          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2.5">
-            {spec.map(([k, v]) => (
-              <div key={k} className="flex min-w-0 flex-col gap-0.5">
-                <dt className="text-cap text-tk-ink-3">{k}</dt>
-                <dd className="text-ui text-tk-ink m-0">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-cap text-tk-ink-3 m-0">
-            A different strength, form or route is its own line, with its own stock and price.
-          </p>
-        </section>
+      <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className={CARD}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <H>Stock and top-up levels</H>
+              <span className="text-cap text-tk-ink-3">
+                Kept at {kept} of {places.length} · low below half · blank = not kept
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[30rem] border-collapse">
+                <caption className="sr-only">Stock and top-up levels for {r.m.name}</caption>
+                <thead>
+                  <tr>
+                    {["Place", "On hand", "", "Top up to", "Low below"].map((h, i) => (
+                      <th
+                        key={h || i}
+                        scope="col"
+                        className={cx(
+                          "text-cap text-tk-ink-3 pb-1.5 font-medium",
+                          i === 0 || i === 2 ? "text-left" : "text-right",
+                        )}
+                      >
+                        {h ? h : <span className="sr-only">State</span>}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {places.map(({ p, level, have, st }) => {
+                    const pct = level ? Math.round((have / level) * 100) : null;
+                    return (
+                      <tr key={p.id} className="border-tk-line border-t">
+                        <th
+                          scope="row"
+                          className="text-ui text-tk-ink py-1.5 pr-3 text-left font-normal"
+                        >
+                          {p.name}
+                        </th>
+                        <td className={cx("text-ui text-tk-ink py-1.5 text-right", NUM)}>
+                          {level == null && !have ? <span className="text-tk-ink-4">—</span> : have}
+                        </td>
+                        <td className="py-1.5 pl-3">
+                          {level == null ? (
+                            <span className="text-cap text-tk-ink-4">Not kept</span>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              <span
+                                aria-hidden
+                                className="bg-tk-sunk rounded-mark block h-1 w-16 overflow-hidden"
+                              >
+                                <span
+                                  className="bg-tk-accent-fill block h-full"
+                                  style={{ width: `${Math.min(100, pct ?? 0)}%` }}
+                                />
+                              </span>
+                              {st === "out" ? (
+                                <Tag state="doing">Out</Tag>
+                              ) : st === "low" ? (
+                                <Tag>Low</Tag>
+                              ) : (
+                                <span className="text-cap text-tk-ink-3">
+                                  {st ? STATUS_WORD[st] : ""}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-1 text-right">
+                          <Input
+                            aria-label={`Top up to at ${p.name}`}
+                            inputMode="numeric"
+                            placeholder="Not kept"
+                            disabledReason={locked}
+                            value={draft[p.id] ?? (level == null ? "" : String(level))}
+                            onChange={(e) =>
+                              setDraft((x) => ({ ...x, [p.id]: e.target.value.replace(/\D/g, "") }))
+                            }
+                            onBlur={() => commitLevel(p.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") commitLevel(p.id);
+                            }}
+                            className={cx("ml-auto w-24", NUM)}
+                          />
+                        </td>
+                        <td className={cx("text-ui text-tk-ink-3 py-1.5 text-right", NUM)}>
+                          {level == null ? "—" : Math.ceil(level / 2)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-        <section className="bg-tk-surface border-tk-line rounded-panel flex flex-col gap-3 border p-4">
-          <H>Handling</H>
-          {r.i.flags.length ? (
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-              {r.i.flags.map((f) => (
-                <li key={f} className="flex flex-col gap-0.5">
-                  <span className="text-ui text-tk-ink font-medium">{FLAG_WORD[f]}</span>
-                  <span className="text-cap text-tk-ink-3">{FLAG_HINT[f]}</span>
-                </li>
+          <section className={CARD}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <H>Batches · first to expire, first out</H>
+              {firstLive ? (
+                <span className="text-cap text-tk-ink-3">
+                  Use first: <Code>{firstLive.batch}</Code> at {placeName(firstLive.place)}
+                </span>
+              ) : null}
+            </div>
+            {batches.length ? (
+              <ul className="m-0 flex list-none flex-col p-0">
+                {batches.map((b) => (
+                  <li
+                    key={b.id}
+                    className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-1.5 first:border-t-0"
+                  >
+                    <Code>{b.batch}</Code>
+                    <span className="text-ui text-tk-ink-2">{placeName(b.place)}</span>
+                    <span className={cx("text-ui text-tk-ink-2", NUM)}>expires {b.expires}</span>
+                    <span className="ml-auto flex items-center gap-2">
+                      <span className={cx("text-ui text-tk-ink", NUM)}>
+                        {units(b.units, r.i.unit)}
+                      </span>
+                      {b.recalled ? (
+                        <Tag state="doing">Recalled</Tag>
+                      ) : b === firstLive ? (
+                        <Tag>Use first</Tag>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-ui text-tk-ink-3 m-0">No stock received yet.</p>
+            )}
+          </section>
+          <div className="grid items-start gap-4 @3xl:grid-cols-2">
+            <section className={CARD}>
+              <H>Price, per {r.i.unit} issued</H>
+              <Switch
+                label="Free for every payer"
+                checked={r.i.free}
+                disabledReason={locked}
+                onChange={(on) => {
+                  patch({ free: on }, on ? "Marked free for every payer" : "No longer free");
+                  say(
+                    on ? `${r.m.name} is free for every payer.` : `${r.m.name} is charged again.`,
+                  );
+                }}
+              />
+              {r.i.free ? null : (
+                <Input
+                  aria-label={`Cash price per ${r.i.unit}`}
+                  inputMode="numeric"
+                  lead="UGX"
+                  unit={`per ${r.i.unit}`}
+                  placeholder="Not set"
+                  disabledReason={locked}
+                  value={price ?? (r.i.price == null ? "" : String(r.i.price))}
+                  onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+                  onBlur={commitPrice}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitPrice();
+                  }}
+                  className={cx("w-full", NUM)}
+                />
+              )}
+              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2">
+                {(
+                  [
+                    ["Last cost", r.i.cost == null ? "Not received yet" : ugx(r.i.cost)],
+                    [
+                      "Margin",
+                      r.i.cost && r.i.price && !r.i.free
+                        ? `${Math.round(((r.i.price - r.i.cost) / r.i.cost) * 100)}%`
+                        : "—",
+                    ],
+                    ...(r.i.price && !r.i.free
+                      ? r.i.packs.map((n) => [`A pack of ${n}`, ugx(r.i.price! * n)])
+                      : []),
+                    ["Insurers", "Same as cash unless set"],
+                  ] as [string, string][]
+                ).map(([k, v]) => (
+                  <div key={k} className="flex min-w-0 flex-col gap-0.5">
+                    <dt className="text-cap text-tk-ink-3">{k}</dt>
+                    <dd className={cx("text-ui text-tk-ink m-0", NUM)}>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section className={CARD}>
+              <H>Brands · {r.i.brands.length}</H>
+              {r.i.brands.length ? (
+                <ul className="m-0 flex list-none flex-col p-0">
+                  {r.i.brands.map((b) => (
+                    <li
+                      key={b.name}
+                      className="border-tk-line flex items-center gap-2 border-t py-1.5 first:border-t-0"
+                    >
+                      <span className="text-ui text-tk-ink">{b.name}</span>
+                      <span className="text-cap text-tk-ink-3">{b.maker}</span>
+                      <Button
+                        size="s"
+                        tone="ghost"
+                        className="ml-auto"
+                        disabledReason={locked}
+                        onClick={() => {
+                          patch(
+                            { brands: r.i.brands.filter((x) => x.name !== b.name) },
+                            "Brand removed",
+                            `${r.m.name} · ${b.name}`,
+                          );
+                          say(`${b.name} removed.`);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-ui text-tk-ink-3 m-0">
+                  No brands mapped. Dispensing records the generic name only.
+                </p>
+              )}
+              {locked ? null : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    aria-label="Brand name"
+                    placeholder="Brand name"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    className="min-w-0 flex-1 basis-32"
+                  />
+                  <Input
+                    aria-label="Maker"
+                    placeholder="Maker"
+                    value={maker}
+                    onChange={(e) => setMaker(e.target.value)}
+                    className="min-w-0 flex-1 basis-28"
+                  />
+                  <Button
+                    size="s"
+                    disabledReason={
+                      !brand.trim()
+                        ? "Type the brand name"
+                        : r.i.brands.some(
+                              (x) => x.name.toLowerCase() === brand.trim().toLowerCase(),
+                            )
+                          ? "Already mapped"
+                          : undefined
+                    }
+                    onClick={() => {
+                      const b = { name: brand.trim(), maker: maker.trim() || "Maker not given" };
+                      patch(
+                        { brands: [...r.i.brands, b] },
+                        "Brand added",
+                        `${r.m.name} · ${b.name}`,
+                      );
+                      say(`${b.name} added. Check it is on the NDA register before stocking it.`);
+                      setBrand("");
+                      setMaker("");
+                    }}
+                  >
+                    Add brand
+                  </Button>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className={CARD}>
+            <H>Classification</H>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-cap text-tk-ink-2 font-medium">VEN class</span>
+              {locked ? (
+                <span className="text-ui text-tk-ink">{r.m.ven ?? "Not set"}</span>
+              ) : (
+                <Segments
+                  label="VEN class"
+                  value={(r.m.ven ?? "") as Ven}
+                  options={(["Vital", "Essential", "Necessary"] as Ven[]).map((v) => ({
+                    value: v,
+                    label: v,
+                  }))}
+                  onChange={(v) => {
+                    mut((d) => {
+                      d.lines.ven[r.m.id] = v;
+                      log(d, me, `VEN set to ${v}`, r.m.name);
+                    });
+                    say(`${r.m.name} is ${v}.`);
+                  }}
+                />
+              )}
+              <span className="text-cap text-tk-ink-3">Budget cuts never touch a Vital line.</span>
+            </div>
+            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2.5">
+              {(
+                [
+                  ["Class", r.i.cls],
+                  ["Group", r.i.group],
+                  ["Type", TYPE_WORD[r.i.type]],
+                  ["Sale category", SALE_WORD[r.i.sale]],
+                  ["Form and route", [r.m.form, r.i.route].filter(Boolean).join(" · ")],
+                  ["Packs", `${r.i.packs.join(" · ")}${r.i.loose ? " · loose" : ""}`],
+                ] as [string, string][]
+              ).map(([k, v]) => (
+                <div key={k} className="flex min-w-0 flex-col gap-0.5">
+                  <dt className="text-cap text-tk-ink-3">{k}</dt>
+                  <dd className="text-ui text-tk-ink m-0">{v}</dd>
+                </div>
               ))}
-            </ul>
-          ) : (
-            <p className="text-ui text-tk-ink-3 m-0">No special handling.</p>
-          )}
-          <H>Rules that apply</H>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {sets.map((x) => (
-              <li key={x.id} className="text-ui text-tk-ink-2">
-                <span className="text-tk-ink font-medium">{x.scope}</span>
-                <span className={cx("text-tk-ink-3", NUM)}> · {x.rules.length} rules</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+            </dl>
+            <p className="text-cap text-tk-ink-3 m-0">
+              Strength, form and route make the line: a different one is added from the catalogue.
+            </p>
+          </section>
 
-        <section className="bg-tk-surface border-tk-line rounded-panel flex flex-col gap-3 border p-4 @3xl:col-span-2 @6xl:col-span-1">
-          <H>Stock per place · top up to</H>
-          <table className="w-full border-collapse">
-            <caption className="sr-only">Top-up levels for {r.m.name}</caption>
-            <thead>
-              <tr>
-                {["Place", "On hand", "Top up to", "Low below"].map((h, i) => (
-                  <th
-                    key={h}
-                    scope="col"
+          <section className={CARD}>
+            <H>Handling</H>
+            <div className="flex flex-col gap-2">
+              {FLAG_ORDER.map((f) => (
+                <Checkbox
+                  key={f}
+                  label={FLAG_WORD[f] === "CD" ? "Controlled drug" : FLAG_WORD[f]}
+                  note={FLAG_HINT[f]}
+                  checked={r.i.flags.includes(f)}
+                  disabledReason={
+                    locked ??
+                    (f === "cd" && r.i.nationalControlled
+                      ? "On the national controlled list: it cannot be taken off here"
+                      : undefined)
+                  }
+                  onChange={() => {
+                    const on = r.i.flags.includes(f);
+                    patch(
+                      { flags: on ? r.i.flags.filter((x) => x !== f) : [...r.i.flags, f] },
+                      `${FLAG_WORD[f]} ${on ? "removed" : "added"}`,
+                    );
+                    say(`${r.m.name}: ${FLAG_WORD[f]} ${on ? "removed" : "added"}.`);
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className={CARD}>
+            <H>Rules that apply · {sets.length}</H>
+            <ul className="m-0 flex list-none flex-col p-0">
+              {sets.map((x) => (
+                <li key={x.id} className="border-tk-line border-t first:border-t-0">
+                  <button
+                    type="button"
+                    aria-expanded={openSet === x.id}
+                    onClick={() => setOpenSet((o) => (o === x.id ? null : x.id))}
                     className={cx(
-                      "text-cap text-tk-ink-3 pb-1.5 font-medium",
-                      i ? "text-right" : "text-left",
+                      "text-ui hover:bg-tk-hover rounded-ctl -mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-2 px-1.5 py-2 text-left",
+                      FOCUS,
                     )}
                   >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {levels.map(({ p, level, have, st }) => (
-                <tr key={p.id} className="border-tk-line border-t">
-                  <th scope="row" className="text-ui text-tk-ink py-1.5 text-left font-normal">
-                    {p.name}
-                  </th>
-                  <td className={cx("text-ui text-tk-ink py-1.5 text-right", NUM)}>
-                    {level == null ? (
-                      <span className="text-tk-ink-4">Not kept</span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5">
-                        {st === "out" ? (
-                          <Tag state="doing">Out</Tag>
-                        ) : st === "low" ? (
-                          <Tag>Low</Tag>
-                        ) : null}
-                        {have}
-                      </span>
-                    )}
-                  </td>
-                  <td className={cx("text-ui text-tk-ink py-1.5 text-right", NUM)}>
-                    {level ?? "—"}
-                  </td>
-                  <td className={cx("text-ui text-tk-ink-3 py-1.5 text-right", NUM)}>
-                    {level == null ? "—" : Math.ceil(level / 2)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-cap text-tk-ink-3 m-0">
-            Low below half the level. Counted in {r.i.unit}s.
-          </p>
-        </section>
-
-        <section className="bg-tk-surface border-tk-line rounded-panel flex flex-col gap-3 border p-4">
-          <H>Prices</H>
-          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2.5">
-            {(
-              [
-                [
-                  `Cash, per ${r.i.unit}`,
-                  r.i.free
-                    ? "Free for every payer"
-                    : r.i.price == null
-                      ? "Not set"
-                      : ugx(r.i.price),
-                ],
-                ["Last cost", r.i.cost == null ? "Not received yet" : ugx(r.i.cost)],
-                ["Insurers", "Same as cash unless set"],
-                ...(r.i.price && !r.i.free
-                  ? [[`A pack of ${r.i.packs[0]}`, ugx(r.i.price * r.i.packs[0]!)]]
-                  : []),
-              ] as [string, string][]
-            ).map(([k, v]) => (
-              <div key={k} className="flex min-w-0 flex-col gap-0.5">
-                <dt className="text-cap text-tk-ink-3">{k}</dt>
-                <dd className={cx("text-ui text-tk-ink m-0", NUM)}>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className="bg-tk-surface border-tk-line rounded-panel flex flex-col gap-3 border p-4">
-          <H>Brands · {r.i.brands.length}</H>
-          {r.i.brands.length ? (
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {r.i.brands.map((b) => (
-                <li key={b.name} className="flex items-baseline justify-between gap-2">
-                  <span className="text-ui text-tk-ink">{b.name}</span>
-                  <span className="text-cap text-tk-ink-3">{b.maker}</span>
+                    <ChevronRightIcon
+                      {...ICON}
+                      className={cx(
+                        "text-tk-ink-3 ease-tk size-3.5 transition-transform duration-150 motion-reduce:transition-none",
+                        openSet === x.id && "rotate-90",
+                      )}
+                    />
+                    <span className="text-tk-ink font-medium">{x.scope}</span>
+                    <span className={cx("text-cap text-tk-ink-3 ml-auto", NUM)}>
+                      {x.rules.length} rules
+                    </span>
+                  </button>
+                  {openSet === x.id ? (
+                    <ul className="m-0 flex list-disc flex-col gap-1 pb-2 pl-9">
+                      {x.rules.map((t) => (
+                        <li key={t} className="text-ui text-tk-ink-2">
+                          {t}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-ui text-tk-ink-3 m-0">
-              No brands mapped. Dispensing records the generic name only.
+            <p className="text-cap text-tk-ink-3 m-0">
+              A rule changes in Set-up, Rules, once two people sign.
             </p>
-          )}
-        </section>
-
-        <section className="bg-tk-surface border-tk-line rounded-panel flex flex-col gap-3 border p-4">
-          <H>History</H>
-          {history.length ? (
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {history.map((h) => (
-                <li key={h.id} className="flex flex-col gap-0.5">
-                  <span className="text-ui text-tk-ink">{h.action}</span>
-                  <span className="text-cap text-tk-ink-3">
-                    {h.who} · {h.at}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-ui text-tk-ink-3 m-0">No changes recorded today.</p>
-          )}
-        </section>
+          </section>
+          <section className={CARD}>
+            <H>History</H>
+            {history.length ? (
+              <ol className="m-0 flex list-none flex-col p-0">
+                {history.map((h) => (
+                  <li
+                    key={h.id}
+                    className="border-tk-line flex flex-col gap-0.5 border-t py-1.5 first:border-t-0"
+                  >
+                    <span className="text-ui text-tk-ink">{h.action}</span>
+                    <span className="text-cap text-tk-ink-3">
+                      {h.who} · {h.at}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-ui text-tk-ink-3 m-0">No changes recorded today.</p>
+            )}
+          </section>
+        </div>
       </div>
-      {editing ? <EditDialog row={r} onSave={save} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
