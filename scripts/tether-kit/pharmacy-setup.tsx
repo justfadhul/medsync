@@ -28,7 +28,7 @@ import type {
 } from "./pharmacy-setup-seed";
 import type { ReactNode } from "react";
 import { Fragment, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PlusIcon } from "lucide-react";
 
 import {
   Avatar,
@@ -39,6 +39,7 @@ import {
   IconButton,
   Input,
   Label,
+  Menu,
   NUM,
   ProgressBar,
   RadioGroup,
@@ -426,6 +427,7 @@ function RuleChips({ ids, openRules }: { ids: string[]; openRules: (gid: string)
 
 export function SetupPage() {
   const { s, X, inCharge, view, setView } = useSetup();
+  const { mut } = usePharm();
   const v = view("setup", "live") as SetupTab;
   const [ruleSel, setRuleSel] = useState("cd");
   const toTab = (t: SetupTab) => setView("setup", t);
@@ -444,12 +446,24 @@ export function SetupPage() {
   return (
     <>
       {inCharge ? null : (
-        <Panel title="Read only" pad>
-          <p className="text-ui text-tk-ink-2 m-0 max-w-[65ch]">
-            Set-up is the in-charge&rsquo;s. You can read it, ask for a swap or leave and propose a
-            rule change; everything else is off. Change who is signed in under Demo to try it.
-          </p>
-        </Panel>
+        <div className="border-tk-line bg-tk-sunk rounded-ctl flex flex-wrap items-center gap-x-3 gap-y-2 border px-3 py-2">
+          <LockIcon aria-hidden className="text-tk-ink-3 size-4 shrink-0" />
+          <span className="text-ui text-tk-ink-2 min-w-0 flex-1">
+            <b className="text-tk-ink font-medium">Read only.</b> You can ask for a swap or leave
+            and propose a rule change.
+          </span>
+          <Button
+            size="s"
+            onClick={() =>
+              mut((d) => {
+                d.role = "incharge";
+                d.station = "store";
+              })
+            }
+          >
+            Sign in as the in-charge
+          </Button>
+        </div>
       )}
       <Views
         label="Set-up views"
@@ -707,12 +721,7 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
                 ? "Switched on by the in-charge and the medical superintendent."
                 : canGo
                   ? "Needs two signatures: the in-charge and the medical superintendent."
-                  : `Opens when nothing blocks. Left: ${blockLeft
-                      .slice(0, 3)
-                      .map((it) => it.name.split(",")[0]!.toLowerCase())
-                      .join(
-                        "; ",
-                      )}${blockLeft.length > 3 ? `; and ${blockLeft.length - 3} more` : ""}.`}
+                  : "Opens when the blockers are done. Then the in-charge and the medical superintendent sign."}
             </span>
           </div>
         </div>
@@ -819,6 +828,16 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
           />
         }
       >
+        <div
+          aria-hidden
+          className="text-cap text-tk-ink-3 border-tk-line hidden grid-cols-[1.25rem_minmax(0,1fr)_9rem_8rem_15rem] gap-x-3 border-b px-3 py-1.5 font-medium @3xl:grid"
+        >
+          <span />
+          <span>Item</span>
+          <span>Owner</span>
+          <span>Due</span>
+          <span className="text-right">Status</span>
+        </div>
         {GO_GROUPS.map((title, gi) => {
           const list = all.filter((it) => it.g === gi);
           const vis = list.filter(show);
@@ -869,9 +888,18 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
                         : state !== "done" && !derived(it)
                           ? "Check again"
                           : null;
+                  const primary = label === "Record answer" || label === "Mark done";
+                  const dueWord =
+                    state === "done"
+                      ? "done"
+                      : isLate
+                        ? `${plural(-dueIn, "day")} late`
+                        : `${dueIn === 0 ? "today" : `in ${plural(dueIn, "day")}`}${
+                            it.blocks && it.due > G.target ? " · after go-live" : ""
+                          }`;
                   return (
-                    <li key={it.id} className="hover:bg-tk-hover flex flex-col gap-2 px-3 py-2.5">
-                      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                    <li key={it.id} className="hover:bg-tk-hover flex flex-col gap-2 px-3 py-2">
+                      <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 @3xl:grid-cols-[1.25rem_minmax(0,1fr)_9rem_8rem_15rem]">
                         <span
                           aria-hidden
                           className={cx(
@@ -890,7 +918,7 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
                               ? Math.round(frac(it) * 100)
                               : ""}
                         </span>
-                        <span className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
+                        <span className="flex min-w-0 flex-col gap-0.5">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="text-ui text-tk-ink font-medium">{it.name}</span>
                             {it.blocks && state !== "done" ? <Label>Blocks go-live</Label> : null}
@@ -907,65 +935,72 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
                                 {p[0]} of {p[1]} {p[2]}
                               </span>
                               <span className="text-cap text-tk-ink-3">
-                                · checked automatically
+                                · counted automatically
                               </span>
                             </span>
                           ) : null}
                           {it.kind === "record" && it.answer ? (
                             <span className="text-ui text-tk-ink">&ldquo;{it.answer}&rdquo;</span>
                           ) : null}
-                          <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                            {state === "done" && it.by
-                              ? `Done by ${it.by}${it.at ? ` · ${it.at}` : ""} · `
-                              : ""}
-                            Owner: {it.owner} ·{" "}
+                          {state === "done" && it.by ? (
+                            <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                              Done by {it.by}
+                              {it.at ? ` · ${it.at}` : ""}
+                            </span>
+                          ) : null}
+                          <span className={cx("text-cap text-tk-ink-3 @3xl:hidden", NUM)}>
+                            {it.owner} ·{" "}
                             {state === "done"
                               ? `was due ${fmtD(it.due)}`
-                              : isLate
-                                ? `was due ${fmtD(it.due)} (${plural(-dueIn, "day")} late)`
-                                : `due ${fmtD(it.due)} (${dueIn === 0 ? "today" : `in ${plural(dueIn, "day")}`})`}
-                            {it.blocks && it.due > G.target && state !== "done"
-                              ? " · due after the go-live date"
-                              : ""}
+                              : `due ${fmtD(it.due)} · ${dueWord}`}
                           </span>
                         </span>
-                        <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-cap text-tk-ink-2 hidden pt-0.5 @3xl:block">
+                          {it.owner}
+                        </span>
+                        <span className={cx("hidden flex-col pt-0.5 @3xl:flex", NUM)}>
+                          <span className="text-cap text-tk-ink-2">{fmtD(it.due)}</span>
+                          <span className="text-cap text-tk-ink-3">{dueWord}</span>
+                        </span>
+                        <span className="col-start-2 flex flex-wrap items-center gap-1.5 @3xl:col-start-auto @3xl:justify-end">
                           <Tag
                             state={state === "done" ? "done" : state === "doing" ? "doing" : "todo"}
                           >
                             {word}
                           </Tag>
-                          {it.link ? (
-                            <Button size="s" tone="ghost" onClick={() => toTab(it.link!)}>
-                              Open {TAB_WORD[it.link]}
-                            </Button>
-                          ) : null}
-                          {label && !live ? (
+                          {label && primary && !live ? (
                             <Button
                               size="s"
-                              tone={
-                                label === "Undo" ||
-                                label === "Change answer" ||
-                                label === "Check again"
-                                  ? "secondary"
-                                  : "primary"
-                              }
+                              tone="primary"
                               disabledReason={lock}
                               onClick={() => act(it)}
                             >
                               {label}
                             </Button>
                           ) : null}
-                          <Button
-                            size="s"
-                            tone="ghost"
-                            aria-expanded={editing === it.id}
-                            aria-label={`Change the owner and due date of: ${it.name}`}
-                            disabledReason={lock}
-                            onClick={() => setEditing(editing === it.id ? null : it.id)}
-                          >
-                            Owner and date
-                          </Button>
+                          <Menu
+                            label={`More for: ${it.name}`}
+                            items={[
+                              ...(it.link
+                                ? [{ id: "open", label: `Open ${TAB_WORD[it.link]}` }]
+                                : []),
+                              ...(label && !primary && !live
+                                ? [{ id: "act", label, disabledReason: lock }]
+                                : []),
+                              {
+                                id: "owner",
+                                label: "Change owner and due date",
+                                disabledReason: lock,
+                              },
+                            ]}
+                            onSelect={(id) =>
+                              id === "open"
+                                ? toTab(it.link!)
+                                : id === "act"
+                                  ? act(it)
+                                  : setEditing(editing === it.id ? null : it.id)
+                            }
+                          />
                         </span>
                       </div>
                       {editing === it.id ? (
@@ -1297,7 +1332,6 @@ function PlacesTab({
       <Panel
         title="Places that hold stock"
         count={openPlaces.length}
-        aside="Each place has its own stock, counts and handover. People hand over only the place they are working at."
         actions={
           <Button
             size="s"
@@ -1647,7 +1681,7 @@ function PlacesTab({
         <Panel
           title="Cold chain"
           count={X.fridges.length}
-          aside="Sensors report every 15 minutes; a fridge without one is typed at 08:00 and 17:00. The range is a signed rule, on the fridge label, not in this preview."
+          aside="Sensors every 15 minutes; no sensor, typed at 08:00 and 17:00"
           actions={
             <Button
               size="s"
@@ -1741,7 +1775,6 @@ function PlacesTab({
         <Panel
           title="Suppliers"
           count={X.suppliers.length}
-          aside="The order builder uses the cycle, the lead time and the budget."
           actions={
             <Button
               size="s"
@@ -2401,7 +2434,7 @@ function RulesTab({
       <Panel
         title="Every rule MedSync enforces"
         count={total}
-        aside="The same rules show as chips on Places, People and Messages. A change applies once the in-charge and a second signer have both signed."
+        aside="A change applies once both signers have signed"
         actions={<Find label="Search rules, e.g. witness" value={q} onChange={setQ} />}
       >
         <div className="py-3">
@@ -2955,6 +2988,7 @@ function PeopleTab({
 }) {
   const { s, X, up, lock, me, say, inCharge } = useSetup();
   const [dept, setDept] = useState<Dept>("pharmacy");
+  const [sub, setSub] = useState<"roster" | "requests" | "people" | "reminders">("roster");
   const [wk, setWk] = useState(0);
   const [day, setDay] = useState(TODAY_D);
   const [placeF, setPlaceF] = useState<string>("all");
@@ -3097,6 +3131,7 @@ function PeopleTab({
     .filter((r) => r.total || dept === "pharmacy");
 
   const openRq = X.swaps.filter((r) => r.status === "colleague" || r.status === "incharge");
+  const pendLeave = X.leaves.filter((l) => l.status === "pending").length;
   const rqList = X.swaps.filter((r) =>
     rqF === "open" ? openRq.includes(r) : rqF === "closed" ? !openRq.includes(r) : true,
   );
@@ -3221,487 +3256,676 @@ function PeopleTab({
         </ul>
       </Panel>
 
-      <Panel
-        title="Roster"
-        aside={
-          dept === "wards"
-            ? "View only. Doctors' and nurses' rosters are made by each ward's in-charge."
-            : "Witness pickers and handover only offer people on duty."
-        }
-        actions={
-          <Segments
-            label="Department"
-            value={dept}
-            onChange={(v) => {
-              setDept(v);
-              setPlaceF("all");
-            }}
-            options={[
-              { value: "pharmacy", label: "Pharmacy" },
-              { value: "wards", label: "Wards" },
-            ]}
-          />
-        }
-      >
-        <div className="flex flex-col gap-2 py-2">
-          <div className="flex flex-wrap items-center gap-2 px-3">
-            <IconButton
-              label="Previous week"
-              size="s"
-              disabledReason={wk <= -1 ? "No earlier week in the preview" : undefined}
-              onClick={() => setWk(wk - 1)}
-            >
-              <ChevronLeftIcon className="size-4" aria-hidden />
-            </IconButton>
-            <span className={cx("text-ui text-tk-ink font-medium", NUM)}>{weekLabel}</span>
-            <IconButton
-              label="Next week"
-              size="s"
-              disabledReason={wk >= 1 ? "No later week in the preview" : undefined}
-              onClick={() => setWk(wk + 1)}
-            >
-              <ChevronRightIcon className="size-4" aria-hidden />
-            </IconButton>
-            <Button
-              size="s"
-              tone="ghost"
-              onClick={() => {
-                setWk(0);
-                setDay(TODAY_D);
-              }}
-            >
-              Today
-            </Button>
-            <Select
-              aria-label="Show place"
-              value={placeF}
-              onChange={(e) => setPlaceF(e.target.value)}
-              className="w-44"
-            >
-              <option value="all">All places</option>
-              {ROSTER_PLACES.filter((p) => p.dept === dept).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {pname(X, p.id)}
-                </option>
-              ))}
-            </Select>
-            {dept === "pharmacy" ? (
-              <span className="ml-auto flex flex-wrap items-center gap-1.5">
-                <Tag state={published ? "done" : "todo"}>{published ? "Published" : "Draft"}</Tag>
-                <Button
+      <Chips
+        label="People and roster views"
+        value={sub}
+        onChange={setSub}
+        items={[
+          { value: "roster", label: "Roster" },
+          { value: "requests", label: "Requests", n: openRq.length + pendLeave || undefined },
+          { value: "people", label: "People and prescribers" },
+          { value: "reminders", label: "Reminders" },
+        ]}
+      />
+
+      {sub === "roster" ? (
+        <>
+          <Panel
+            title="Roster"
+            aside={
+              dept === "wards"
+                ? "View only. Doctors' and nurses' rosters are made by each ward's in-charge."
+                : "Witness pickers and handover only offer people on duty."
+            }
+            actions={
+              <Segments
+                label="Department"
+                value={dept}
+                onChange={(v) => {
+                  setDept(v);
+                  setPlaceF("all");
+                }}
+                options={[
+                  { value: "pharmacy", label: "Pharmacy" },
+                  { value: "wards", label: "Wards" },
+                ]}
+              />
+            }
+          >
+            <div className="flex flex-col gap-2 py-2">
+              <div className="flex flex-wrap items-center gap-2 px-3">
+                <IconButton
+                  label="Previous week"
                   size="s"
-                  disabledReason={published || wk < 0 ? "Only a draft week takes copies" : lock}
-                  onClick={() => {
-                    let n = 0;
-                    up((x) => {
-                      n = fill(x, wk, wk - 1);
-                    });
-                    say(`Copied last week: ${plural(n, "shift")} placed where the rules allow.`);
-                  }}
+                  disabledReason={wk <= -1 ? "No earlier week in the preview" : undefined}
+                  onClick={() => setWk(wk - 1)}
                 >
-                  Copy last week
-                </Button>
-                <Button
+                  <ChevronLeftIcon className="size-4" aria-hidden />
+                </IconButton>
+                <span className={cx("text-ui text-tk-ink font-medium", NUM)}>{weekLabel}</span>
+                <IconButton
+                  label="Next week"
                   size="s"
-                  disabledReason={published || wk < 0 ? "Only a draft week can be filled" : lock}
-                  onClick={() => {
-                    up((x) => {
-                      fill(x, wk);
-                    });
-                    say("Gaps filled with the best fit, following the rules.");
-                  }}
+                  disabledReason={wk >= 1 ? "No later week in the preview" : undefined}
+                  onClick={() => setWk(wk + 1)}
                 >
-                  Fill gaps
-                </Button>
-                <Button
-                  size="s"
-                  tone={published ? "secondary" : "primary"}
-                  disabledReason={wk < 0 ? "A past week stays published" : lock}
-                  onClick={() => {
-                    up((x) => {
-                      x.published[wk] = !published;
-                    });
-                    say(
-                      published
-                        ? "Week unlocked for changes. The unlock is logged."
-                        : "Week published. Everyone rostered gets an SMS the evening before.",
-                    );
-                  }}
-                >
-                  {published ? "Unpublish" : "Publish the week"}
-                </Button>
-              </span>
-            ) : null}
-          </div>
-          {dept === "pharmacy" ? (
-            <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-3 pt-2">
-              <span className="text-cap text-tk-ink-3">Made by</span>
-              <span className="text-ui text-tk-ink flex items-center gap-1.5">
-                <Person name="Edward Byaruhanga" more="Pharmacy in-charge" />
-              </span>
-              {X.delegs.map((dg) => (
-                <span
-                  key={dg.id}
-                  className="text-ui text-tk-ink flex flex-wrap items-center gap-1.5"
-                >
-                  <span className="text-cap text-tk-ink-3">handed to</span>
-                  <Person name={nm(dg.to)} />
-                  <span className="text-cap text-tk-ink-3">
-                    · {dg.places.map((p) => pname(X, p)).join(", ")} until {fmtD(dg.until)},{" "}
-                    {dg.publish ? "with publishing" : "without publishing"}
-                  </span>
-                  <Button
-                    size="s"
-                    tone="link"
-                    disabledReason={lock}
-                    onClick={() => {
-                      up((x) => {
-                        x.delegs = x.delegs.filter((z) => z.id !== dg.id);
-                        x.delegLog.unshift(
-                          `11 Dec 2026 · ${me} took the duty back from ${nm(dg.to)}`,
-                        );
-                      });
-                      say("Duty taken back.");
-                    }}
-                  >
-                    Take back
-                  </Button>
-                </span>
-              ))}
-              <span className="ml-auto">
+                  <ChevronRightIcon className="size-4" aria-hidden />
+                </IconButton>
                 <Button
                   size="s"
                   tone="ghost"
-                  disabledReason={lock}
-                  onClick={() =>
-                    setDeleg({ to: "", places: ["disp"], until: "2026-12-31", publish: false })
-                  }
+                  onClick={() => {
+                    setWk(0);
+                    setDay(TODAY_D);
+                  }}
                 >
-                  Hand over this duty
+                  Today
                 </Button>
-              </span>
-            </div>
-          ) : null}
-          <div className="border-tk-line flex flex-wrap items-center gap-2 border-t px-3 pt-2">
-            <RuleChips ids={["roster", "swap", "cd"]} openRules={openRules} />
-          </div>
-          <p role="status" className="text-cap text-tk-ink-2 m-0 px-3">
-            {gaps.length || breaks.length || clashes.length
-              ? [
-                  gaps.length ? `${plural(gaps.length, "shift")} with nobody` : "",
-                  breaks.length
-                    ? `${plural(breaks.length, "rest-rule break")}: ${breaks.map((b) => `${nm(b.pid)} on ${DOW[(b.d + 1) % 7]}`).join(", ")}`
-                    : "",
-                  clashes.length ? `${plural(clashes.length, "shift")} on approved leave` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : "Every shift this week is covered and the rest rules hold."}
-          </p>
-        </div>
-
-        {/* Week grid: wide containers. */}
-        <div className="hidden overflow-x-auto @3xl:block">
-          <table className="w-full min-w-[56rem] table-fixed border-collapse">
-            <caption className="sr-only">Roster, {weekLabel}</caption>
-            <thead className="border-tk-line border-y">
-              <tr>
-                <th scope="col" className={cx(TH, "w-32 text-left")}>
-                  <span className="sr-only">Shift</span>
-                </th>
-                {days.map((d) => {
-                  const date = dateOf(wk, d);
-                  const g = gaps.filter((x) => x.d === d).length;
-                  return (
-                    <th
-                      key={d}
-                      scope="col"
-                      className={cx(TH, "text-left", date === TODAY && "bg-tk-sunk")}
-                    >
-                      <span className="flex flex-col">
-                        <span
-                          className={cx(
-                            "text-ui",
-                            date === TODAY ? "text-tk-ink font-semibold" : "text-tk-ink-2",
-                          )}
-                        >
-                          {DOW[(d + 1) % 7]} {dOf(date).getUTCDate()}
-                        </span>
-                        <span className="text-micro text-tk-ink-3">
-                          {g ? `${g} empty` : date === TODAY ? "Today" : " "}
-                        </span>
-                      </span>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-tk-line border-b">
-                <th
-                  scope="row"
-                  className="text-cap text-tk-ink-3 px-3 py-1.5 text-left font-medium"
+                <Select
+                  aria-label="Show place"
+                  value={placeF}
+                  onChange={(e) => setPlaceF(e.target.value)}
+                  className="w-44"
                 >
-                  Leave and off
-                </th>
-                {days.map((d) => {
-                  const date = dateOf(wk, d);
-                  const on = X.leaves.filter(
-                    (l) =>
-                      l.status !== "declined" &&
-                      l.from <= date &&
-                      l.to >= date &&
-                      byId(l.pid)?.dept === dept,
-                  );
-                  return (
-                    <td
-                      key={d}
-                      className={cx("px-1.5 py-1 align-top", date === TODAY && "bg-tk-sunk")}
+                  <option value="all">All places</option>
+                  {ROSTER_PLACES.filter((p) => p.dept === dept).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {pname(X, p.id)}
+                    </option>
+                  ))}
+                </Select>
+                {dept === "pharmacy" ? (
+                  <span className="ml-auto flex flex-wrap items-center gap-1.5">
+                    <Tag state={published ? "done" : "todo"}>
+                      {published ? "Published" : "Draft"}
+                    </Tag>
+                    <Button
+                      size="s"
+                      disabledReason={published || wk < 0 ? "Only a draft week takes copies" : lock}
+                      onClick={() => {
+                        let n = 0;
+                        up((x) => {
+                          n = fill(x, wk, wk - 1);
+                        });
+                        say(
+                          `Copied last week: ${plural(n, "shift")} placed where the rules allow.`,
+                        );
+                      }}
                     >
-                      <span className="flex flex-wrap gap-1">
-                        {on.map((l) => (
-                          <Tag key={l.id} state={l.status === "approved" ? "done" : "todo"}>
-                            {nm(l.pid).split(" ")[0]} · {l.status === "approved" ? "off" : "asked"}
-                          </Tag>
-                        ))}
+                      Copy last week
+                    </Button>
+                    <Button
+                      size="s"
+                      disabledReason={
+                        published || wk < 0 ? "Only a draft week can be filled" : lock
+                      }
+                      onClick={() => {
+                        up((x) => {
+                          fill(x, wk);
+                        });
+                        say("Gaps filled with the best fit, following the rules.");
+                      }}
+                    >
+                      Fill gaps
+                    </Button>
+                    <Button
+                      size="s"
+                      tone={published ? "secondary" : "primary"}
+                      disabledReason={wk < 0 ? "A past week stays published" : lock}
+                      onClick={() => {
+                        up((x) => {
+                          x.published[wk] = !published;
+                        });
+                        say(
+                          published
+                            ? "Week unlocked for changes. The unlock is logged."
+                            : "Week published. Everyone rostered gets an SMS the evening before.",
+                        );
+                      }}
+                    >
+                      {published ? "Unpublish" : "Publish the week"}
+                    </Button>
+                  </span>
+                ) : null}
+              </div>
+              {dept === "pharmacy" ? (
+                <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-3 pt-2">
+                  <span className="text-cap text-tk-ink-3">Made by</span>
+                  <span className="text-ui text-tk-ink flex items-center gap-1.5">
+                    <Person name="Edward Byaruhanga" more="Pharmacy in-charge" />
+                  </span>
+                  {X.delegs.map((dg) => (
+                    <span
+                      key={dg.id}
+                      className="text-ui text-tk-ink flex flex-wrap items-center gap-1.5"
+                    >
+                      <span className="text-cap text-tk-ink-3">handed to</span>
+                      <Person name={nm(dg.to)} />
+                      <span className="text-cap text-tk-ink-3">
+                        · {dg.places.map((p) => pname(X, p)).join(", ")} until {fmtD(dg.until)},{" "}
+                        {dg.publish ? "with publishing" : "without publishing"}
                       </span>
-                    </td>
-                  );
-                })}
-              </tr>
-              {places.map((pl) => (
-                <Fragment key={pl.id}>
-                  <tr className="border-tk-line border-b">
-                    <th
-                      scope="colgroup"
-                      colSpan={8}
-                      className="text-ui text-tk-ink bg-tk-sunk px-3 py-1 text-left font-semibold"
+                      <Button
+                        size="s"
+                        tone="link"
+                        disabledReason={lock}
+                        onClick={() => {
+                          up((x) => {
+                            x.delegs = x.delegs.filter((z) => z.id !== dg.id);
+                            x.delegLog.unshift(
+                              `11 Dec 2026 · ${me} took the duty back from ${nm(dg.to)}`,
+                            );
+                          });
+                          say("Duty taken back.");
+                        }}
+                      >
+                        Take back
+                      </Button>
+                    </span>
+                  ))}
+                  <span className="ml-auto">
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      disabledReason={lock}
+                      onClick={() =>
+                        setDeleg({ to: "", places: ["disp"], until: "2026-12-31", publish: false })
+                      }
                     >
-                      {pname(X, pl.id)}
+                      Hand over this duty
+                    </Button>
+                  </span>
+                </div>
+              ) : null}
+              <div className="border-tk-line flex flex-wrap items-center gap-2 border-t px-3 pt-2">
+                <RuleChips ids={["roster", "swap", "cd"]} openRules={openRules} />
+              </div>
+              <p role="status" className="text-cap text-tk-ink-2 m-0 px-3">
+                {gaps.length || breaks.length || clashes.length
+                  ? [
+                      gaps.length ? `${plural(gaps.length, "shift")} with nobody` : "",
+                      breaks.length
+                        ? `${plural(breaks.length, "rest-rule break")}: ${breaks.map((b) => `${nm(b.pid)} on ${DOW[(b.d + 1) % 7]}`).join(", ")}`
+                        : "",
+                      clashes.length ? `${plural(clashes.length, "shift")} on approved leave` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "Every shift this week is covered and the rest rules hold."}
+              </p>
+            </div>
+
+            {/* Week grid: wide containers. */}
+            <div className="hidden overflow-x-auto @3xl:block">
+              <table className="w-full min-w-[56rem] table-fixed border-collapse">
+                <caption className="sr-only">Roster, {weekLabel}</caption>
+                <thead className="border-tk-line border-y">
+                  <tr>
+                    <th scope="col" className={cx(TH, "w-32 text-left")}>
+                      <span className="sr-only">Shift</span>
                     </th>
-                  </tr>
-                  {pl.shifts.map((sh) => {
-                    const info = SHIFTS.find((x) => x.id === sh)!;
-                    return (
-                      <tr key={sh} className="border-tk-line border-b">
-                        <th scope="row" className="px-3 py-1.5 text-left align-top">
+                    {days.map((d) => {
+                      const date = dateOf(wk, d);
+                      const g = gaps.filter((x) => x.d === d).length;
+                      return (
+                        <th
+                          key={d}
+                          scope="col"
+                          className={cx(TH, "text-left", date === TODAY && "bg-tk-sunk")}
+                        >
                           <span className="flex flex-col">
-                            <span className="text-ui text-tk-ink font-medium">{info.label}</span>
-                            <span className={cx("text-micro text-tk-ink-3", NUM)}>{info.time}</span>
-                          </span>
-                        </th>
-                        {days.map((d) => {
-                          const sl = { wk, d, place: pl.id, sh };
-                          const c = cell(sl);
-                          const date = dateOf(wk, d);
-                          return (
-                            <td
-                              key={d}
+                            <span
                               className={cx(
-                                "px-1.5 py-1 align-top",
-                                date === TODAY && "bg-tk-sunk",
+                                "text-ui",
+                                date === TODAY ? "text-tk-ink font-semibold" : "text-tk-ink-2",
                               )}
                             >
-                              <span className="flex flex-col gap-1">
-                                {c.map((pid) => personChip(pid, sl))}
-                                {!c.length && date >= TODAY ? (
-                                  <span className="text-micro text-tk-ink-2 font-medium">
-                                    Nobody yet
-                                  </span>
-                                ) : null}
-                                {addBtn(sl, c.length >= wantOf(pl.id, sh))}
-                              </span>
-                            </td>
-                          );
-                        })}
+                              {DOW[(d + 1) % 7]} {dOf(date).getUTCDate()}
+                            </span>
+                            <span className="text-micro text-tk-ink-3">
+                              {g ? `${g} empty` : date === TODAY ? "Today" : " "}
+                            </span>
+                          </span>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-tk-line border-b">
+                    <th
+                      scope="row"
+                      className="text-cap text-tk-ink-3 px-3 py-1.5 text-left font-medium"
+                    >
+                      Leave and off
+                    </th>
+                    {days.map((d) => {
+                      const date = dateOf(wk, d);
+                      const on = X.leaves.filter(
+                        (l) =>
+                          l.status !== "declined" &&
+                          l.from <= date &&
+                          l.to >= date &&
+                          byId(l.pid)?.dept === dept,
+                      );
+                      return (
+                        <td
+                          key={d}
+                          className={cx("px-1.5 py-1 align-top", date === TODAY && "bg-tk-sunk")}
+                        >
+                          <span className="flex flex-wrap gap-1">
+                            {on.map((l) => (
+                              <Tag key={l.id} state={l.status === "approved" ? "done" : "todo"}>
+                                {nm(l.pid).split(" ")[0]} ·{" "}
+                                {l.status === "approved" ? "off" : "asked"}
+                              </Tag>
+                            ))}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  {places.map((pl) => (
+                    <Fragment key={pl.id}>
+                      <tr className="border-tk-line border-b">
+                        <th
+                          scope="colgroup"
+                          colSpan={8}
+                          className="text-ui text-tk-ink bg-tk-sunk px-3 py-1 text-left font-semibold"
+                        >
+                          {pname(X, pl.id)}
+                        </th>
                       </tr>
+                      {pl.shifts.map((sh) => {
+                        const info = SHIFTS.find((x) => x.id === sh)!;
+                        return (
+                          <tr key={sh} className="border-tk-line border-b">
+                            <th scope="row" className="px-3 py-1.5 text-left align-top">
+                              <span className="flex flex-col">
+                                <span className="text-ui text-tk-ink font-medium">
+                                  {info.label}
+                                </span>
+                                <span className={cx("text-micro text-tk-ink-3", NUM)}>
+                                  {info.time}
+                                </span>
+                              </span>
+                            </th>
+                            {days.map((d) => {
+                              const sl = { wk, d, place: pl.id, sh };
+                              const c = cell(sl);
+                              const date = dateOf(wk, d);
+                              return (
+                                <td
+                                  key={d}
+                                  className={cx(
+                                    "px-1.5 py-1 align-top",
+                                    date === TODAY && "bg-tk-sunk",
+                                  )}
+                                >
+                                  <span className="flex flex-col gap-1">
+                                    {c.map((pid) => personChip(pid, sl))}
+                                    {!c.length && date >= TODAY ? (
+                                      <span className="text-micro text-tk-ink-2 font-medium">
+                                        Nobody yet
+                                      </span>
+                                    ) : null}
+                                    {addBtn(sl, c.length >= wantOf(pl.id, sh))}
+                                  </span>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Day list: narrow containers. */}
+            <div className="flex flex-col gap-2 pb-2 @3xl:hidden">
+              <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1 px-3">
+                {days.map((d) => {
+                  const date = dateOf(wk, d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={day === d}
+                      onClick={() => setDay(d)}
+                      className={cx(
+                        "rounded-ctl flex flex-col items-center py-1",
+                        day === d
+                          ? "bg-tk-sunk text-tk-ink font-medium"
+                          : "text-tk-ink-2 hover:bg-tk-hover",
+                        FOCUS,
+                      )}
+                    >
+                      <span className="text-micro">{DOW[(d + 1) % 7]}</span>
+                      <span className={cx("text-ui", NUM)}>{dOf(date).getUTCDate()}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {places.map((pl) => (
+                <section
+                  key={pl.id}
+                  aria-label={pname(X, pl.id)}
+                  className="border-tk-line border-t"
+                >
+                  <h3 className="text-ui text-tk-ink bg-tk-sunk m-0 px-3 py-1 font-semibold">
+                    {pname(X, pl.id)}
+                  </h3>
+                  {pl.shifts.map((sh) => {
+                    const sl = { wk, d: day, place: pl.id, sh };
+                    const c = cell(sl);
+                    return (
+                      <div
+                        key={sh}
+                        className="border-tk-line flex flex-col gap-1 border-b px-3 py-1.5 last:border-b-0"
+                      >
+                        <span className="text-cap text-tk-ink-2 font-medium">
+                          {SHIFT_WORD[sh]}{" "}
+                          <span className={cx("text-tk-ink-3 font-normal", NUM)}>
+                            {SHIFTS.find((x) => x.id === sh)!.time}
+                          </span>
+                        </span>
+                        <span className="grid gap-1 @md:grid-cols-2">
+                          {c.map((pid) => personChip(pid, sl))}
+                          {!c.length ? (
+                            <span className="text-cap text-tk-ink-2">Nobody yet</span>
+                          ) : null}
+                          {addBtn(sl, c.length >= wantOf(pl.id, sh))}
+                        </span>
+                      </div>
                     );
                   })}
-                </Fragment>
+                </section>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </Panel>
+          <Panel
+            title="Who carries the load"
+            aside={`${weekLabel}, ${dept === "pharmacy" ? "pharmacy" : "wards"}`}
+          >
+            <Tbl
+              label="Shifts per person this week"
+              head={["Person", "Day", "Night", "On call", "Weekend", "Total"]}
+              right={[1, 2, 3, 4, 5]}
+              rows={loadRows
+                .sort((a, b) => b.total - a.total)
+                .map((r) => ({
+                  key: r.p.id,
+                  cells: [
+                    <Person key="n" name={r.p.name} more={r.p.cadre} />,
+                    r.day,
+                    r.night,
+                    r.call,
+                    r.wkend,
+                    <span key="t" className="flex items-center justify-end gap-2">
+                      <Bar part={r.total / 7} label={`${r.total} shifts`} />
+                      <b className="text-tk-ink font-medium">{r.total}</b>
+                    </span>,
+                  ],
+                }))}
+            />
+          </Panel>
+          {X.delegLog.length ? (
+            <Panel title="Roster duty log" count={X.delegLog.length}>
+              <Lines label="Roster duty log">
+                {X.delegLog.map((l) => (
+                  <Line key={l} title={l} />
+                ))}
+              </Lines>
+            </Panel>
+          ) : null}
+        </>
+      ) : null}
 
-        {/* Day list: narrow containers. */}
-        <div className="flex flex-col gap-2 pb-2 @3xl:hidden">
-          <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1 px-3">
-            {days.map((d) => {
-              const date = dateOf(wk, d);
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={day === d}
-                  onClick={() => setDay(d)}
-                  className={cx(
-                    "rounded-ctl flex flex-col items-center py-1",
-                    day === d
-                      ? "bg-tk-sunk text-tk-ink font-medium"
-                      : "text-tk-ink-2 hover:bg-tk-hover",
-                    FOCUS,
-                  )}
+      {sub === "requests" ? (
+        <div className="grid items-start gap-4 @5xl:grid-cols-2">
+          <Panel
+            title="Swap requests"
+            count={openRq.length || undefined}
+            aside="Colleague accepts, then the in-charge approves"
+            actions={
+              <>
+                <Chips
+                  label="Show requests"
+                  value={rqF}
+                  onChange={setRqF}
+                  items={[
+                    { value: "open", label: "Open", n: openRq.length },
+                    { value: "closed", label: "Closed", n: X.swaps.length - openRq.length },
+                    { value: "all", label: "All", n: X.swaps.length },
+                  ]}
+                />
+                <Button
+                  size="s"
+                  onClick={() =>
+                    setSwap({
+                      from: meP?.dept === "pharmacy" ? meP.id : "",
+                      give: "",
+                      to: "",
+                      kind: "cover",
+                      take: "",
+                      reason: "",
+                    })
+                  }
                 >
-                  <span className="text-micro">{DOW[(d + 1) % 7]}</span>
-                  <span className={cx("text-ui", NUM)}>{dOf(date).getUTCDate()}</span>
-                </button>
-              );
-            })}
-          </div>
-          {places.map((pl) => (
-            <section key={pl.id} aria-label={pname(X, pl.id)} className="border-tk-line border-t">
-              <h3 className="text-ui text-tk-ink bg-tk-sunk m-0 px-3 py-1 font-semibold">
-                {pname(X, pl.id)}
-              </h3>
-              {pl.shifts.map((sh) => {
-                const sl = { wk, d: day, place: pl.id, sh };
-                const c = cell(sl);
-                return (
-                  <div
-                    key={sh}
-                    className="border-tk-line flex flex-col gap-1 border-b px-3 py-1.5 last:border-b-0"
-                  >
-                    <span className="text-cap text-tk-ink-2 font-medium">
-                      {SHIFT_WORD[sh]}{" "}
-                      <span className={cx("text-tk-ink-3 font-normal", NUM)}>
-                        {SHIFTS.find((x) => x.id === sh)!.time}
-                      </span>
-                    </span>
-                    <span className="grid gap-1 @md:grid-cols-2">
-                      {c.map((pid) => personChip(pid, sl))}
-                      {!c.length ? (
-                        <span className="text-cap text-tk-ink-2">Nobody yet</span>
-                      ) : null}
-                      {addBtn(sl, c.length >= wantOf(pl.id, sh))}
-                    </span>
-                  </div>
-                );
-              })}
-            </section>
-          ))}
-        </div>
-      </Panel>
-
-      <div className="grid items-start gap-4 @5xl:grid-cols-2">
-        <Panel
-          title="Swap requests"
-          count={openRq.length || undefined}
-          aside="The colleague accepts first, then the in-charge approves. The roster changes only once it is approved."
-          actions={
-            <>
-              <Chips
-                label="Show requests"
-                value={rqF}
-                onChange={setRqF}
-                items={[
-                  { value: "open", label: "Open", n: openRq.length },
-                  { value: "closed", label: "Closed", n: X.swaps.length - openRq.length },
-                  { value: "all", label: "All", n: X.swaps.length },
-                ]}
-              />
+                  Ask for a swap
+                </Button>
+              </>
+            }
+          >
+            {rqList.length ? (
+              <Lines label="Swap requests">
+                {rqList.map((r) => {
+                  const clash =
+                    r.status === "incharge" ? blockOf(X, r.to, r.give, r.take) : undefined;
+                  const st = r.status;
+                  return (
+                    <Line
+                      key={r.id}
+                      lead={<Avatar name={nm(r.from)} size="m" />}
+                      title={`${nm(r.from)} asks ${nm(r.to)} to ${r.kind === "swap" ? "swap" : "cover"}`}
+                      note={
+                        <span className="flex flex-col gap-0.5">
+                          <span>
+                            {slotWords(X, r.give)}
+                            {r.take ? ` ⇄ ${slotWords(X, r.take)}` : ""}
+                          </span>
+                          {r.reason ? <span>&ldquo;{r.reason}&rdquo;</span> : null}
+                          {r.note ? <span>Answer: &ldquo;{r.note}&rdquo;</span> : null}
+                          {clash ? (
+                            <span className="text-tk-ink font-medium">
+                              Before approving: {nm(r.to)} · {clash.toLowerCase()}
+                            </span>
+                          ) : null}
+                          <span>{r.log.join(" · ")}</span>
+                        </span>
+                      }
+                      tags={
+                        <>
+                          <Tag state="done">Asked</Tag>
+                          <Tag
+                            state={
+                              st === "colleague" ? "todo" : st === "declined" ? "todo" : "done"
+                            }
+                          >
+                            {st === "declined"
+                              ? "Colleague declined"
+                              : st === "colleague"
+                                ? "Colleague to answer"
+                                : "Colleague accepted"}
+                          </Tag>
+                          <Tag
+                            state={
+                              st === "approved" ? "done" : st === "incharge" ? "doing" : "todo"
+                            }
+                          >
+                            {st === "approved"
+                              ? "Approved"
+                              : st === "turned_down"
+                                ? "Turned down"
+                                : st === "withdrawn"
+                                  ? "Withdrawn"
+                                  : "In-charge to approve"}
+                          </Tag>
+                        </>
+                      }
+                      action={
+                        st === "colleague" ? (
+                          <>
+                            <Button
+                              size="s"
+                              tone="primary"
+                              onClick={() => {
+                                decide(r, "incharge", `${nm(r.to)} accepted`);
+                                say("Accepted. It goes to the in-charge.");
+                              }}
+                            >
+                              Accept as {nm(r.to).split(" ")[0]}
+                            </Button>
+                            <Button
+                              size="s"
+                              tone="ghost"
+                              onClick={() => {
+                                decide(r, "declined", `${nm(r.to)} declined`);
+                                say("Declined.");
+                              }}
+                            >
+                              Decline
+                            </Button>
+                          </>
+                        ) : st === "incharge" ? (
+                          <>
+                            <Button
+                              size="s"
+                              tone="primary"
+                              disabledReason={lock ?? (clash ? `${nm(r.to)}: ${clash}` : undefined)}
+                              onClick={() => {
+                                decide(r, "approved", `${me} approved`);
+                                say("Approved. The roster changed and both get an SMS.");
+                              }}
+                            >
+                              Approve
+                            </Button>
+                            <Button
+                              size="s"
+                              tone="ghost"
+                              disabledReason={lock}
+                              onClick={() => {
+                                decide(r, "turned_down", `${me} turned it down`);
+                                say("Turned down.");
+                              }}
+                            >
+                              Turn down
+                            </Button>
+                          </>
+                        ) : undefined
+                      }
+                    />
+                  );
+                })}
+              </Lines>
+            ) : (
+              <Quiet>{rqF === "open" ? "No open requests." : "Nothing here."}</Quiet>
+            )}
+          </Panel>
+          <Panel
+            title="Leave and days off"
+            count={X.leaves.filter((l) => l.status === "pending").length || undefined}
+            aside="The in-charge approves; those shifts are freed"
+            actions={
               <Button
                 size="s"
                 onClick={() =>
-                  setSwap({
-                    from: meP?.dept === "pharmacy" ? meP.id : "",
-                    give: "",
-                    to: "",
-                    kind: "cover",
-                    take: "",
+                  setLeave({
+                    pid: meP?.dept === "pharmacy" ? meP.id : "",
+                    type: "Annual leave",
+                    from: addDays(TODAY, 7),
+                    to: addDays(TODAY, 7),
                     reason: "",
                   })
                 }
               >
-                Ask for a swap
+                Ask for leave or a day off
               </Button>
-            </>
-          }
-        >
-          {rqList.length ? (
-            <Lines label="Swap requests">
-              {rqList.map((r) => {
-                const clash =
-                  r.status === "incharge" ? blockOf(X, r.to, r.give, r.take) : undefined;
-                const st = r.status;
+            }
+          >
+            <Lines label="Leave">
+              {X.leaves.map((l) => {
+                const onShifts: Slot[] = [];
+                for (const w of [-1, 0, 1])
+                  for (let d = 0; d < 7; d++) {
+                    const date = dateOf(w, d);
+                    if (date < l.from || date > l.to) continue;
+                    for (const pl of ROSTER_PLACES)
+                      for (const sh of pl.shifts)
+                        if ((X.roster[slotKey(w, d, pl.id, sh)] ?? []).includes(l.pid))
+                          onShifts.push({ wk: w, d, place: pl.id, sh });
+                  }
                 return (
                   <Line
-                    key={r.id}
-                    lead={<Avatar name={nm(r.from)} size="m" />}
-                    title={`${nm(r.from)} asks ${nm(r.to)} to ${r.kind === "swap" ? "swap" : "cover"}`}
+                    key={l.id}
+                    lead={<Avatar name={nm(l.pid)} size="m" />}
+                    title={`${nm(l.pid)} · ${l.type}`}
                     note={
                       <span className="flex flex-col gap-0.5">
                         <span>
-                          {slotWords(X, r.give)}
-                          {r.take ? ` ⇄ ${slotWords(X, r.take)}` : ""}
+                          {l.from === l.to ? fmtD(l.from) : `${fmtD(l.from)} to ${fmtD(l.to)}`}
                         </span>
-                        {r.reason ? <span>&ldquo;{r.reason}&rdquo;</span> : null}
-                        {r.note ? <span>Answer: &ldquo;{r.note}&rdquo;</span> : null}
-                        {clash ? (
+                        {l.reason ? <span>&ldquo;{l.reason}&rdquo;</span> : null}
+                        {l.status === "pending" && onShifts.length ? (
                           <span className="text-tk-ink font-medium">
-                            Before approving: {nm(r.to)} · {clash.toLowerCase()}
+                            Rostered on {plural(onShifts.length, "shift")} then; approving frees
+                            them.
                           </span>
                         ) : null}
-                        <span>{r.log.join(" · ")}</span>
+                        <span>{l.log.join(" · ")}</span>
                       </span>
                     }
                     tags={
-                      <>
-                        <Tag state="done">Asked</Tag>
-                        <Tag
-                          state={st === "colleague" ? "todo" : st === "declined" ? "todo" : "done"}
-                        >
-                          {st === "declined"
-                            ? "Colleague declined"
-                            : st === "colleague"
-                              ? "Colleague to answer"
-                              : "Colleague accepted"}
-                        </Tag>
-                        <Tag
-                          state={st === "approved" ? "done" : st === "incharge" ? "doing" : "todo"}
-                        >
-                          {st === "approved"
-                            ? "Approved"
-                            : st === "turned_down"
-                              ? "Turned down"
-                              : st === "withdrawn"
-                                ? "Withdrawn"
-                                : "In-charge to approve"}
-                        </Tag>
-                      </>
+                      <Tag
+                        state={
+                          l.status === "approved"
+                            ? "done"
+                            : l.status === "pending"
+                              ? "doing"
+                              : "todo"
+                        }
+                      >
+                        {l.status === "approved"
+                          ? "Approved"
+                          : l.status === "pending"
+                            ? "Waiting"
+                            : "Declined"}
+                      </Tag>
                     }
                     action={
-                      st === "colleague" ? (
+                      l.status === "pending" ? (
                         <>
                           <Button
                             size="s"
                             tone="primary"
+                            disabledReason={lock}
                             onClick={() => {
-                              decide(r, "incharge", `${nm(r.to)} accepted`);
-                              say("Accepted. It goes to the in-charge.");
-                            }}
-                          >
-                            Accept as {nm(r.to).split(" ")[0]}
-                          </Button>
-                          <Button
-                            size="s"
-                            tone="ghost"
-                            onClick={() => {
-                              decide(r, "declined", `${nm(r.to)} declined`);
-                              say("Declined.");
-                            }}
-                          >
-                            Decline
-                          </Button>
-                        </>
-                      ) : st === "incharge" ? (
-                        <>
-                          <Button
-                            size="s"
-                            tone="primary"
-                            disabledReason={lock ?? (clash ? `${nm(r.to)}: ${clash}` : undefined)}
-                            onClick={() => {
-                              decide(r, "approved", `${me} approved`);
-                              say("Approved. The roster changed and both get an SMS.");
+                              up((x) => {
+                                const y = x.leaves.find((z) => z.id === l.id)!;
+                                y.status = "approved";
+                                y.log.push(`${me} approved ${STAMP}`);
+                                for (const sl of onShifts) {
+                                  const k = encode(sl);
+                                  x.roster[k] = (x.roster[k] ?? []).filter((id) => id !== l.pid);
+                                }
+                              });
+                              say(
+                                onShifts.length
+                                  ? `Approved. ${plural(onShifts.length, "shift")} freed: fill them on the roster.`
+                                  : "Approved.",
+                              );
                             }}
                           >
                             Approve
@@ -3711,11 +3935,15 @@ function PeopleTab({
                             tone="ghost"
                             disabledReason={lock}
                             onClick={() => {
-                              decide(r, "turned_down", `${me} turned it down`);
-                              say("Turned down.");
+                              up((x) => {
+                                const y = x.leaves.find((z) => z.id === l.id)!;
+                                y.status = "declined";
+                                y.log.push(`${me} declined ${STAMP}`);
+                              });
+                              say("Declined.");
                             }}
                           >
-                            Turn down
+                            Decline
                           </Button>
                         </>
                       ) : undefined
@@ -3724,153 +3952,184 @@ function PeopleTab({
                 );
               })}
             </Lines>
-          ) : (
-            <Quiet>{rqF === "open" ? "No open requests." : "Nothing here."}</Quiet>
-          )}
-        </Panel>
+          </Panel>
+        </div>
+      ) : null}
 
-        <Panel
-          title="Leave and days off"
-          count={X.leaves.filter((l) => l.status === "pending").length || undefined}
-          aside="The in-charge approves. Once approved, the person's shifts on those days are freed and nobody can be rostered on them."
-          actions={
-            <Button
-              size="s"
-              onClick={() =>
-                setLeave({
-                  pid: meP?.dept === "pharmacy" ? meP.id : "",
-                  type: "Annual leave",
-                  from: addDays(TODAY, 7),
-                  to: addDays(TODAY, 7),
-                  reason: "",
-                })
-              }
-            >
-              Ask for leave or a day off
-            </Button>
-          }
-        >
-          <Lines label="Leave">
-            {X.leaves.map((l) => {
-              const onShifts: Slot[] = [];
-              for (const w of [-1, 0, 1])
-                for (let d = 0; d < 7; d++) {
-                  const date = dateOf(w, d);
-                  if (date < l.from || date > l.to) continue;
-                  for (const pl of ROSTER_PLACES)
-                    for (const sh of pl.shifts)
-                      if ((X.roster[slotKey(w, d, pl.id, sh)] ?? []).includes(l.pid))
-                        onShifts.push({ wk: w, d, place: pl.id, sh });
-                }
-              return (
-                <Line
-                  key={l.id}
-                  lead={<Avatar name={nm(l.pid)} size="m" />}
-                  title={`${nm(l.pid)} · ${l.type}`}
-                  note={
-                    <span className="flex flex-col gap-0.5">
-                      <span>
-                        {l.from === l.to ? fmtD(l.from) : `${fmtD(l.from)} to ${fmtD(l.to)}`}
-                      </span>
-                      {l.reason ? <span>&ldquo;{l.reason}&rdquo;</span> : null}
-                      {l.status === "pending" && onShifts.length ? (
-                        <span className="text-tk-ink font-medium">
-                          Rostered on {plural(onShifts.length, "shift")} then; approving frees them.
+      {sub === "people" ? (
+        <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Panel
+            title="People"
+            count={deptPeople.length}
+            aside={
+              dept === "pharmacy"
+                ? "Pharmacy staff who can be rostered, and where."
+                : "Ward staff, from each ward's roster."
+            }
+            actions={
+              <Button
+                size="s"
+                disabledReason={dept === "wards" ? "Ward staff are added by each ward" : lock}
+                onClick={() => setPerson({ name: "", cadre: null, places: [], no: "", exp: "" })}
+              >
+                Add a person
+              </Button>
+            }
+          >
+            <Lines label="People">
+              {deptPeople.map((p) => {
+                const exp = p.lic?.exp;
+                const left = exp ? between(TODAY, exp) : null;
+                return (
+                  <Line
+                    key={p.id}
+                    lead={<Avatar name={p.name} size="m" />}
+                    title={p.name}
+                    note={
+                      <span className="flex flex-col gap-0.5">
+                        <span>
+                          {p.cadre} · {p.places.map((x) => pname(X, x)).join(", ")}
                         </span>
-                      ) : null}
-                      <span>{l.log.join(" · ")}</span>
-                    </span>
-                  }
-                  tags={
-                    <Tag
-                      state={
-                        l.status === "approved" ? "done" : l.status === "pending" ? "doing" : "todo"
-                      }
-                    >
-                      {l.status === "approved"
-                        ? "Approved"
-                        : l.status === "pending"
-                          ? "Waiting"
-                          : "Declined"}
-                    </Tag>
-                  }
-                  action={
-                    l.status === "pending" ? (
-                      <>
-                        <Button
-                          size="s"
-                          tone="primary"
-                          disabledReason={lock}
-                          onClick={() => {
-                            up((x) => {
-                              const y = x.leaves.find((z) => z.id === l.id)!;
-                              y.status = "approved";
-                              y.log.push(`${me} approved ${STAMP}`);
-                              for (const sl of onShifts) {
-                                const k = encode(sl);
-                                x.roster[k] = (x.roster[k] ?? []).filter((id) => id !== l.pid);
+                        {p.lic ? (
+                          <span className={NUM}>
+                            {p.lic.no} · {p.lic.body} · {left! < 0 ? "expired" : "expires"}{" "}
+                            {fmtD(p.lic.exp)} {p.lic.exp.slice(0, 4)}
+                          </span>
+                        ) : null}
+                        {renew?.pid === p.id ? (
+                          <span className="flex flex-wrap items-end gap-2 pt-1">
+                            <label className="text-cap text-tk-ink-2 flex flex-col gap-1 font-medium">
+                              New expiry
+                              <Input
+                                type="date"
+                                value={renew.val}
+                                onChange={(e) => setRenew({ pid: p.id, val: e.target.value })}
+                              />
+                            </label>
+                            <Button
+                              size="s"
+                              tone="primary"
+                              disabledReason={
+                                renew.val > TODAY ? undefined : "Choose a date after today"
                               }
-                            });
-                            say(
-                              onShifts.length
-                                ? `Approved. ${plural(onShifts.length, "shift")} freed: fill them on the roster.`
-                                : "Approved.",
-                            );
-                          }}
-                        >
-                          Approve
-                        </Button>
+                              onClick={() => {
+                                up((x) => {
+                                  x.people.find((z) => z.id === p.id)!.lic!.exp = renew.val;
+                                });
+                                say(`Renewal recorded for ${p.name}.`);
+                                setRenew(null);
+                              }}
+                            >
+                              Save
+                            </Button>
+                            <Button size="s" tone="ghost" onClick={() => setRenew(null)}>
+                              Cancel
+                            </Button>
+                          </span>
+                        ) : null}
+                      </span>
+                    }
+                    tags={
+                      <>
+                        {left != null ? (
+                          <Tag state={left < 0 ? "todo" : left <= 30 ? "doing" : "done"}>
+                            {left < 0
+                              ? "Licence expired"
+                              : left <= 30
+                                ? `Licence: ${plural(left, "day")} left`
+                                : "Licence current"}
+                          </Tag>
+                        ) : null}
+                        <Label>{p.witness ? "May witness" : "Cannot witness"}</Label>
+                      </>
+                    }
+                    action={
+                      p.lic && left! <= 30 && renew?.pid !== p.id ? (
                         <Button
                           size="s"
-                          tone="ghost"
                           disabledReason={lock}
+                          onClick={() => setRenew({ pid: p.id, val: addDays(p.lic!.exp, 365) })}
+                        >
+                          Record renewal
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </Lines>
+          </Panel>
+          <Panel
+            title="Prescribers"
+            count={X.prescribers.length}
+            aside="Changes are confirmed by the medical superintendent"
+          >
+            <Lines label="Prescribers">
+              {X.prescribers.map((p, i) => (
+                <li key={p.name} className="flex flex-col gap-2 px-3 py-2.5">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="flex w-0 min-w-0 flex-1">
+                      <Person name={p.name} more={p.cadre} />
+                    </span>
+                    {p.pending ? (
+                      <>
+                        <Tag state="doing">Waiting for the medical superintendent</Tag>
+                        <Button
+                          size="s"
                           onClick={() => {
-                            up((x) => {
-                              const y = x.leaves.find((z) => z.id === l.id)!;
-                              y.status = "declined";
-                              y.log.push(`${me} declined ${STAMP}`);
-                            });
-                            say("Declined.");
+                            up((x) => void (x.prescribers[i]!.pending = false));
+                            say("Confirmed by the medical superintendent.");
                           }}
                         >
-                          Decline
+                          Demo: confirm
                         </Button>
                       </>
-                    ) : undefined
-                  }
-                />
-              );
-            })}
-          </Lines>
-        </Panel>
+                    ) : null}
+                  </span>
+                  <Checkbox
+                    label="May prescribe controlled drugs"
+                    checked={p.cd}
+                    disabledReason={lock}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      up((x) => {
+                        const y = x.prescribers[i]!;
+                        y.cd = on;
+                        y.pending = true;
+                      });
+                    }}
+                  />
+                  {p.cd ? (
+                    <TextField
+                      label="Limited to"
+                      hint="Blank means every controlled drug."
+                      value={p.limit}
+                      onChange={(v) =>
+                        up((x) => {
+                          const y = x.prescribers[i]!;
+                          y.limit = v;
+                          y.pending = true;
+                        })
+                      }
+                      placeholder="All controlled drugs"
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </Lines>
+            <div className="border-tk-line flex flex-col gap-1 border-t px-3 py-2">
+              <span className="text-cap text-tk-ink-2 font-medium">Who may witness</span>
+              <span className="text-cap text-tk-ink-3">
+                From the signed rules Controlled drugs › Witness on a ward and Witness in the
+                pharmacy. The witness approves on their own device. The list itself is not shown in
+                this preview.
+              </span>
+            </div>
+          </Panel>
+        </div>
+      ) : null}
 
-        <Panel
-          title="Who carries the load"
-          aside={`${weekLabel}, ${dept === "pharmacy" ? "pharmacy" : "wards"}`}
-        >
-          <Tbl
-            label="Shifts per person this week"
-            head={["Person", "Day", "Night", "On call", "Weekend", "Total"]}
-            right={[1, 2, 3, 4, 5]}
-            rows={loadRows
-              .sort((a, b) => b.total - a.total)
-              .map((r) => ({
-                key: r.p.id,
-                cells: [
-                  <Person key="n" name={r.p.name} more={r.p.cadre} />,
-                  r.day,
-                  r.night,
-                  r.call,
-                  r.wkend,
-                  <span key="t" className="flex items-center justify-end gap-2">
-                    <Bar part={r.total / 7} label={`${r.total} shifts`} />
-                    <b className="text-tk-ink font-medium">{r.total}</b>
-                  </span>,
-                ],
-              }))}
-          />
-        </Panel>
-
+      {sub === "reminders" ? (
         <Panel
           title="Reminders"
           aside="Sent by SMS through Messages."
@@ -3929,188 +4188,6 @@ function PeopleTab({
               </span>
             </li>
           </ul>
-        </Panel>
-      </div>
-
-      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel
-          title="People"
-          count={deptPeople.length}
-          aside={
-            dept === "pharmacy"
-              ? "Pharmacy staff who can be rostered, and where."
-              : "Ward staff, from each ward's roster."
-          }
-          actions={
-            <Button
-              size="s"
-              disabledReason={dept === "wards" ? "Ward staff are added by each ward" : lock}
-              onClick={() => setPerson({ name: "", cadre: null, places: [], no: "", exp: "" })}
-            >
-              Add a person
-            </Button>
-          }
-        >
-          <Lines label="People">
-            {deptPeople.map((p) => {
-              const exp = p.lic?.exp;
-              const left = exp ? between(TODAY, exp) : null;
-              return (
-                <Line
-                  key={p.id}
-                  lead={<Avatar name={p.name} size="m" />}
-                  title={p.name}
-                  note={
-                    <span className="flex flex-col gap-0.5">
-                      <span>
-                        {p.cadre} · {p.places.map((x) => pname(X, x)).join(", ")}
-                      </span>
-                      {p.lic ? (
-                        <span className={NUM}>
-                          {p.lic.no} · {p.lic.body} · {left! < 0 ? "expired" : "expires"}{" "}
-                          {fmtD(p.lic.exp)} {p.lic.exp.slice(0, 4)}
-                        </span>
-                      ) : null}
-                      {renew?.pid === p.id ? (
-                        <span className="flex flex-wrap items-end gap-2 pt-1">
-                          <label className="text-cap text-tk-ink-2 flex flex-col gap-1 font-medium">
-                            New expiry
-                            <Input
-                              type="date"
-                              value={renew.val}
-                              onChange={(e) => setRenew({ pid: p.id, val: e.target.value })}
-                            />
-                          </label>
-                          <Button
-                            size="s"
-                            tone="primary"
-                            disabledReason={
-                              renew.val > TODAY ? undefined : "Choose a date after today"
-                            }
-                            onClick={() => {
-                              up((x) => {
-                                x.people.find((z) => z.id === p.id)!.lic!.exp = renew.val;
-                              });
-                              say(`Renewal recorded for ${p.name}.`);
-                              setRenew(null);
-                            }}
-                          >
-                            Save
-                          </Button>
-                          <Button size="s" tone="ghost" onClick={() => setRenew(null)}>
-                            Cancel
-                          </Button>
-                        </span>
-                      ) : null}
-                    </span>
-                  }
-                  tags={
-                    <>
-                      {left != null ? (
-                        <Tag state={left < 0 ? "todo" : left <= 30 ? "doing" : "done"}>
-                          {left < 0
-                            ? "Licence expired"
-                            : left <= 30
-                              ? `Licence: ${plural(left, "day")} left`
-                              : "Licence current"}
-                        </Tag>
-                      ) : null}
-                      <Label>{p.witness ? "May witness" : "Cannot witness"}</Label>
-                    </>
-                  }
-                  action={
-                    p.lic && left! <= 30 && renew?.pid !== p.id ? (
-                      <Button
-                        size="s"
-                        disabledReason={lock}
-                        onClick={() => setRenew({ pid: p.id, val: addDays(p.lic!.exp, 365) })}
-                      >
-                        Record renewal
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              );
-            })}
-          </Lines>
-        </Panel>
-
-        <Panel
-          title="Prescribers"
-          count={X.prescribers.length}
-          aside="Controlled entries pick the prescriber from this list. Changes here are confirmed by the medical superintendent."
-        >
-          <Lines label="Prescribers">
-            {X.prescribers.map((p, i) => (
-              <li key={p.name} className="flex flex-col gap-2 px-3 py-2.5">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="flex w-0 min-w-0 flex-1">
-                    <Person name={p.name} more={p.cadre} />
-                  </span>
-                  {p.pending ? (
-                    <>
-                      <Tag state="doing">Waiting for the medical superintendent</Tag>
-                      <Button
-                        size="s"
-                        onClick={() => {
-                          up((x) => void (x.prescribers[i]!.pending = false));
-                          say("Confirmed by the medical superintendent.");
-                        }}
-                      >
-                        Demo: confirm
-                      </Button>
-                    </>
-                  ) : null}
-                </span>
-                <Checkbox
-                  label="May prescribe controlled drugs"
-                  checked={p.cd}
-                  disabledReason={lock}
-                  onChange={(e) => {
-                    const on = e.target.checked;
-                    up((x) => {
-                      const y = x.prescribers[i]!;
-                      y.cd = on;
-                      y.pending = true;
-                    });
-                  }}
-                />
-                {p.cd ? (
-                  <TextField
-                    label="Limited to"
-                    hint="Blank means every controlled drug."
-                    value={p.limit}
-                    onChange={(v) =>
-                      up((x) => {
-                        const y = x.prescribers[i]!;
-                        y.limit = v;
-                        y.pending = true;
-                      })
-                    }
-                    placeholder="All controlled drugs"
-                  />
-                ) : null}
-              </li>
-            ))}
-          </Lines>
-          <div className="border-tk-line flex flex-col gap-1 border-t px-3 py-2">
-            <span className="text-cap text-tk-ink-2 font-medium">Who may witness</span>
-            <span className="text-cap text-tk-ink-3">
-              From the signed rules Controlled drugs › Witness on a ward and Witness in the
-              pharmacy. The witness approves on their own device. The list itself is not shown in
-              this preview.
-            </span>
-          </div>
-        </Panel>
-      </div>
-
-      {X.delegLog.length ? (
-        <Panel title="Roster duty log" count={X.delegLog.length}>
-          <Lines label="Roster duty log">
-            {X.delegLog.map((l) => (
-              <Line key={l} title={l} />
-            ))}
-          </Lines>
         </Panel>
       ) : null}
 
