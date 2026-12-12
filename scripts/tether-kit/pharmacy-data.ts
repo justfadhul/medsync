@@ -222,6 +222,22 @@ export interface Vaccine {
   max: number;
   usedToday: number;
   coldRoom: number;
+  /** The antigen's short key (`BCG`, `OPV`, `Penta`, …): which schedule doses this line gives. */
+  antigen?: string;
+  /** Doses in one vial; 1 for a single-dose presentation. Demo figures. */
+  dosesPerVial?: number;
+  /** The open-vial marker the signed rule sets: kept between sessions, or discarded when the session ends. */
+  openVial?: "keep" | "session";
+  /** Batches at the clinic, each with its expiry (YYYY-MM) and doses; first to expire is used first. */
+  batches?: EpiBatch[];
+  /** This month so far, before today: doses given and doses wasted. Demo figures. */
+  givenMonth?: number;
+  wastedMonth?: number;
+}
+export interface EpiBatch {
+  no: string;
+  expiry: string;
+  doses: number;
 }
 export interface Vial {
   id: string;
@@ -230,6 +246,26 @@ export interface Vial {
   used: number;
   total: number;
   discarded?: boolean;
+  batch?: string;
+}
+/** A dose on a client's card: the antigen, which dose of it, and when it was given. */
+export interface EpiDose {
+  antigen: string;
+  n: number;
+  given?: { on: string; batch: string; site: string; by: string };
+}
+/** A visit on a client's card. Its date and doses come from the signed schedule; in the demo, from the seed. */
+export interface EpiVisit {
+  n: number;
+  due: string;
+  doses: EpiDose[];
+}
+/** One attempt to trace a defaulter. */
+export interface EpiTrace {
+  at: string;
+  how: "SMS" | "Call";
+  outcome: string;
+  by: string;
 }
 export interface Client {
   id: string;
@@ -239,6 +275,18 @@ export interface Client {
   due: "today" | "week" | "defaulter" | "done";
   vaccine: string;
   note: string;
+  /** Date of birth, YYYY-MM-DD. */
+  dob?: string;
+  sex?: "Female" | "Male";
+  carer?: string;
+  phone?: string;
+  village?: string;
+  visits?: EpiVisit[];
+  /** The time the client was checked in to today's session. */
+  checkedIn?: string;
+  /** The next visit given at today's session, YYYY-MM-DD. */
+  nextVisit?: string;
+  traced?: EpiTrace[];
 }
 export interface Fridge {
   id: string;
@@ -284,6 +332,8 @@ export interface Sms {
   rule: string;
   status: "scheduled" | "sent" | "held" | "opted_out";
   note?: string;
+  /** Who it goes to when that is not a patient on the list (an immunisation client's carer). */
+  who?: string;
 }
 export interface SmsRule {
   id: string;

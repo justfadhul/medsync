@@ -1,5 +1,14 @@
 /* The pharmacy desk's sample start: every list the pages read. All invented; see pharmacy-data.ts. */
-import type { PharmState, Role, RxCheck, RxLine } from "./pharmacy-data";
+import type {
+  Client,
+  EpiBatch,
+  EpiVisit,
+  PharmState,
+  Role,
+  RxCheck,
+  RxLine,
+  Vaccine,
+} from "./pharmacy-data";
 
 import { cdSeed } from "./pharmacy-cd-seed";
 
@@ -19,6 +28,300 @@ const CHECK_STOP: RxCheck = {
   title: "Stop raised by a signed rule when this was prescribed",
   prescriber: "A senior or specialist advised it",
 };
+
+/* ─── Immunisation sample: invented children, cards and stock. Which doses fall at which visit, and every date,
+ * stand in for the signed schedule; they are demo data, not a schedule. ─────────────────────────────────────── */
+type Plan = [string, number][][];
+const CHILD: Plan = [
+  [
+    ["BCG", 1],
+    ["OPV", 0],
+  ],
+  [
+    ["OPV", 1],
+    ["Penta", 1],
+    ["PCV", 1],
+    ["Rota", 1],
+  ],
+  [
+    ["OPV", 2],
+    ["Penta", 2],
+    ["PCV", 2],
+    ["Rota", 2],
+  ],
+  [
+    ["OPV", 3],
+    ["Penta", 3],
+    ["PCV", 3],
+    ["IPV", 1],
+  ],
+  [
+    ["MR", 1],
+    ["YF", 1],
+  ],
+  [["MR", 2]],
+];
+const TD: Plan = [[["Td", 1]], [["Td", 2]], [["Td", 3]]];
+const HPV: Plan = [[["HPV", 1]]];
+const EPI_BATCH: Record<string, string> = {
+  BCG: "VA-118",
+  OPV: "VB-072",
+  MR: "VC-009",
+  Penta: "VD-310",
+  PCV: "VE-044",
+  Rota: "VF-205",
+  IPV: "VG-061",
+  YF: "VH-017",
+  HPV: "VI-003",
+  Td: "VJ-090",
+};
+/** A client's card: the visits on their dates, given up to `through` (doses in `missed` were not given). */
+function card(plan: Plan, dates: string[], through: number, missed: string[] = []): EpiVisit[] {
+  return dates.map((due, i) => ({
+    n: i + 1,
+    due,
+    doses: plan[i]!.map(([antigen, n]) =>
+      i < through && !missed.includes(`${antigen} ${n}`)
+        ? {
+            antigen,
+            n,
+            given: {
+              on: due,
+              batch: EPI_BATCH[antigen]!,
+              site: due === "2026-12-11" ? "On the session sheet" : "On the paper card",
+              by: "Harriet Achieng",
+            },
+          }
+        : { antigen, n },
+    ),
+  }));
+}
+const vax = (
+  id: string,
+  name: string,
+  antigen: string,
+  [atEpi, min, max, usedToday, coldRoom]: number[],
+  dosesPerVial: number,
+  openVial: Vaccine["openVial"],
+  batches: EpiBatch[],
+  [givenMonth, wastedMonth]: number[],
+): Vaccine => ({
+  id,
+  name,
+  batch: batches[0]!.no,
+  atEpi: atEpi!,
+  min: min!,
+  max: max!,
+  usedToday: usedToday!,
+  coldRoom: coldRoom!,
+  antigen,
+  dosesPerVial,
+  openVial,
+  batches,
+  givenMonth,
+  wastedMonth,
+});
+const EPI_VACCINES: Vaccine[] = [
+  vax(
+    "vd",
+    "Pentavalent vaccine (DTP-HepB-Hib)",
+    "Penta",
+    [26, 15, 40, 1, 120],
+    10,
+    "keep",
+    [
+      { no: "VD-310", expiry: "2027-04", doses: 10 },
+      { no: "VD-322", expiry: "2027-09", doses: 16 },
+    ],
+    [121, 4],
+  ),
+  vax(
+    "ve",
+    "Pneumococcal vaccine (PCV)",
+    "PCV",
+    [12, 12, 32, 1, 64],
+    4,
+    "keep",
+    [{ no: "VE-044", expiry: "2027-02", doses: 12 }],
+    [120, 3],
+  ),
+  vax(
+    "vf",
+    "Rotavirus vaccine",
+    "Rota",
+    [22, 10, 30, 1, 40],
+    1,
+    undefined,
+    [{ no: "VF-205", expiry: "2027-06", doses: 22 }],
+    [84, 0],
+  ),
+  vax(
+    "vg",
+    "Polio vaccine (IPV)",
+    "IPV",
+    [15, 8, 20, 0, 30],
+    5,
+    "keep",
+    [{ no: "VG-061", expiry: "2027-03", doses: 15 }],
+    [36, 3],
+  ),
+  vax(
+    "vh",
+    "Yellow fever vaccine",
+    "YF",
+    [10, 5, 20, 0, 20],
+    10,
+    "session",
+    [{ no: "VH-017", expiry: "2027-10", doses: 10 }],
+    [22, 9],
+  ),
+  vax(
+    "vi",
+    "HPV vaccine",
+    "HPV",
+    [12, 5, 20, 0, 30],
+    1,
+    undefined,
+    [{ no: "VI-003", expiry: "2027-11", doses: 12 }],
+    [9, 0],
+  ),
+  vax(
+    "vj",
+    "Td vaccine",
+    "Td",
+    [20, 10, 30, 2, 60],
+    10,
+    "keep",
+    [{ no: "VJ-090", expiry: "2027-05", doses: 20 }],
+    [41, 6],
+  ),
+];
+const kid = (
+  id: string,
+  n: string,
+  no: string,
+  due: Client["due"],
+  note: string,
+  dob: string,
+  sex: Client["sex"],
+  village: string,
+  visits: EpiVisit[],
+  more: Partial<Client> = {},
+): Client => ({
+  id,
+  name: `Client ${n}`,
+  no,
+  kind: "Child",
+  due,
+  vaccine: "vd",
+  note,
+  dob,
+  sex,
+  carer: `Parent ${n}`,
+  phone: `0700 000 ${no.slice(-3)}`,
+  village,
+  visits,
+  ...more,
+});
+const EPI_CLIENTS: Client[] = [
+  kid(
+    "k5",
+    "Five-5",
+    "EPI-0036",
+    "today",
+    "Fourth visit · Rota 2 to catch up",
+    "2026-08-14",
+    "Female",
+    "Kawempe",
+    card(
+      CHILD,
+      ["2026-08-14", "2026-09-25", "2026-10-23", "2026-12-11", "2027-05-14", "2028-02-14"],
+      3,
+      ["Rota 2"],
+    ),
+    { checkedIn: "10:05" },
+  ),
+  kid(
+    "k6",
+    "Six-6",
+    "EPI-0012",
+    "today",
+    "Fifth visit",
+    "2026-03-10",
+    "Male",
+    "Kyebando",
+    card(
+      CHILD,
+      ["2026-03-10", "2026-04-21", "2026-05-19", "2026-06-16", "2026-12-11", "2027-09-10"],
+      4,
+    ),
+    { checkedIn: "09:50" },
+  ),
+  kid(
+    "k7",
+    "Seven-7",
+    "EPI-0039",
+    "done",
+    "Second visit",
+    "2026-10-27",
+    "Female",
+    "Mulago",
+    card(
+      CHILD,
+      ["2026-10-27", "2026-12-11", "2027-01-08", "2027-02-05", "2027-07-27", "2028-04-27"],
+      2,
+    ),
+    { checkedIn: "09:15", nextVisit: "2027-01-08" },
+  ),
+  {
+    id: "k8",
+    name: "Client Eight-8",
+    no: "EPI-0044",
+    kind: "Girl",
+    due: "today",
+    vaccine: "vi",
+    note: "First visit",
+    dob: "2016-05-02",
+    sex: "Female",
+    carer: "Parent Eight-8",
+    phone: "0700 000 044",
+    village: "Kamwokya",
+    visits: card(HPV, ["2026-12-11"], 0),
+  },
+  kid(
+    "k9",
+    "Nine-9",
+    "EPI-0021",
+    "defaulter",
+    "Missed the visit of 20 Nov",
+    "2026-07-02",
+    "Male",
+    "Bwaise",
+    card(
+      CHILD,
+      ["2026-07-02", "2026-08-13", "2026-09-10", "2026-11-20", "2027-04-02", "2028-01-02"],
+      3,
+    ),
+    {
+      traced: [{ at: "Fri 4 Dec, 11:20", how: "SMS", outcome: "Sent; no reply", by: "Joan Atim" }],
+    },
+  ),
+  kid(
+    "k10",
+    "Ten-10",
+    "EPI-0033",
+    "week",
+    "Due Wed 16 Dec",
+    "2026-10-05",
+    "Female",
+    "Kyebando",
+    card(
+      CHILD,
+      ["2026-10-05", "2026-11-16", "2026-12-16", "2027-01-13", "2027-07-05", "2028-04-05"],
+      2,
+    ),
+  ),
+];
 
 export function seed(role: Role = "pharmacist"): PharmState {
   return {
@@ -211,6 +514,15 @@ export function seed(role: Role = "pharmacist"): PharmState {
         max: 40,
         usedToday: 6,
         coldRoom: 200,
+        antigen: "BCG",
+        dosesPerVial: 10,
+        openVial: "session",
+        batches: [
+          { no: "VA-118", expiry: "2027-03", doses: 8 },
+          { no: "VA-121", expiry: "2027-08", doses: 6 },
+        ],
+        givenMonth: 52,
+        wastedMonth: 31,
       },
       {
         id: "vb",
@@ -221,6 +533,15 @@ export function seed(role: Role = "pharmacist"): PharmState {
         max: 30,
         usedToday: 3,
         coldRoom: 90,
+        antigen: "OPV",
+        dosesPerVial: 5,
+        openVial: "keep",
+        batches: [
+          { no: "VB-072", expiry: "2027-01", doses: 12 },
+          { no: "VB-080", expiry: "2027-05", doses: 20 },
+        ],
+        givenMonth: 165,
+        wastedMonth: 9,
       },
       {
         id: "vc",
@@ -231,11 +552,20 @@ export function seed(role: Role = "pharmacist"): PharmState {
         max: 20,
         usedToday: 0,
         coldRoom: 0,
+        antigen: "MR",
+        dosesPerVial: 10,
+        openVial: "session",
+        batches: [{ no: "VC-009", expiry: "2026-12", doses: 18 }],
+        givenMonth: 49,
+        wastedMonth: 12,
       },
+      ...EPI_VACCINES,
     ],
     vials: [
-      { id: "v1", vaccine: "va", opened: "09:10", used: 6, total: 10 },
-      { id: "v2", vaccine: "vb", opened: "09:25", used: 3, total: 5 },
+      { id: "v1", vaccine: "va", opened: "09:10", used: 6, total: 10, batch: "VA-118" },
+      { id: "v2", vaccine: "vb", opened: "09:25", used: 3, total: 5, batch: "VB-072" },
+      { id: "v3", vaccine: "vd", opened: "09:15", used: 1, total: 10, batch: "VD-310" },
+      { id: "v4", vaccine: "ve", opened: "09:15", used: 1, total: 4, batch: "VE-044" },
     ],
     clients: [
       {
@@ -246,6 +576,16 @@ export function seed(role: Role = "pharmacist"): PharmState {
         due: "today",
         vaccine: "va",
         note: "Second visit",
+        dob: "2026-10-29",
+        sex: "Female",
+        carer: "Parent One-1",
+        phone: "0700 000 041",
+        village: "Kawempe",
+        visits: card(
+          CHILD,
+          ["2026-10-29", "2026-12-11", "2027-01-08", "2027-02-05", "2027-07-29", "2028-04-29"],
+          1,
+        ),
       },
       {
         id: "k2",
@@ -255,6 +595,16 @@ export function seed(role: Role = "pharmacist"): PharmState {
         due: "today",
         vaccine: "vb",
         note: "First visit",
+        dob: "2026-12-08",
+        sex: "Male",
+        carer: "Parent Two-2",
+        phone: "0700 000 042",
+        village: "Mulago",
+        visits: card(
+          CHILD,
+          ["2026-12-11", "2027-01-19", "2027-02-16", "2027-03-16", "2027-09-08", "2028-06-08"],
+          0,
+        ),
       },
       {
         id: "k3",
@@ -264,6 +614,11 @@ export function seed(role: Role = "pharmacist"): PharmState {
         due: "week",
         vaccine: "vc",
         note: "Due Tue 15 Dec",
+        dob: "2001-04-12",
+        sex: "Female",
+        phone: "0700 000 029",
+        village: "Kamwokya",
+        visits: card(TD, ["2026-11-17", "2026-12-15", "2027-06-15"], 1),
       },
       {
         id: "k4",
@@ -273,7 +628,18 @@ export function seed(role: Role = "pharmacist"): PharmState {
         due: "defaulter",
         vaccine: "va",
         note: "Missed the visit of 1 Dec",
+        dob: "2026-09-09",
+        sex: "Male",
+        carer: "Parent Four-4",
+        phone: "0700 000 017",
+        village: "Bwaise",
+        visits: card(
+          CHILD,
+          ["2026-09-09", "2026-10-20", "2026-12-01", "2027-01-12", "2027-06-08", "2028-03-08"],
+          2,
+        ),
       },
+      ...EPI_CLIENTS,
     ],
     fridges: [
       { id: "f1", name: "EPI fridge", place: "Immunisation clinic", last: "10:35" },

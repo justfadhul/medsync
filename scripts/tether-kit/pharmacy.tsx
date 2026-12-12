@@ -62,9 +62,10 @@ import {
 } from "./pharmacy-data";
 import { PharmContext, usePharm } from "./pharmacy-desk";
 import { DispensePage, waitingRx } from "./pharmacy-dispense";
+import { ImmunisationPage } from "./pharmacy-immunisation";
 import { INFO, ugx } from "./pharmacy-med-info";
 import { MedicinesPage } from "./pharmacy-medicines";
-import { ImmunisationPage, RemindersPage } from "./pharmacy-patients";
+import { RemindersPage } from "./pharmacy-patients";
 import { recallLeft } from "./pharmacy-recall";
 import { RecordsPage, TeamPage } from "./pharmacy-records";
 import { seed } from "./pharmacy-seed";
