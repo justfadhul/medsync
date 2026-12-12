@@ -75,6 +75,8 @@ interface Facts {
   pregnant?: boolean;
   taking?: string[];
   takingNote?: string;
+  /** Whether the patient (or a child's carer) uses the Tether app; otherwise instructions go by SMS or on paper. */
+  app?: boolean;
 }
 const RECORD: Record<string, Facts> = {
   p1: {
@@ -83,6 +85,7 @@ const RECORD: Record<string, Facts> = {
     sex: "Female",
     address: "Kawempe, Kampala",
     allergy: "Penicillin (rash, 2023)",
+    app: true,
   },
   p2: {
     dob: "02/11/1958",
@@ -98,14 +101,22 @@ const RECORD: Record<string, Facts> = {
     sex: "Female",
     address: "Mukono town, Mukono",
     weight: "missing",
+    app: true,
   },
-  p4: { dob: "09/09/1977", phone: "0782 310077", sex: "Male", address: "Ntinda, Kampala" },
+  p4: {
+    dob: "09/09/1977",
+    phone: "0782 310077",
+    sex: "Male",
+    address: "Ntinda, Kampala",
+    app: true,
+  },
   p5: {
     dob: "30/01/1994",
     phone: "0703 667205",
     sex: "Female",
     address: "Entebbe, Wakiso",
     pregnant: true,
+    app: true,
   },
   p6: {
     dob: "12/12/2020",
@@ -199,12 +210,51 @@ const digits = (v: string) => v.replace(/\D/g, "");
 const HOLD_WHY = ["Query the prescriber", "Patient will come back", "Talk to the in-charge"];
 const LESS_WHY = ["Partial: owe the rest", "Pack size", "Prescriber agreed"];
 const MORE_WHY = ["Pack size", "Prescriber agreed"];
+/** What the pharmacist talks through. "How to take it" is written from the line's regimen; the rest come from the
+ * signed patient leaflet for the medicine, which this preview does not hold. */
 const COUNSEL = [
   "How to take it",
   "Side effects to watch for",
   "If a dose is missed",
   "How to store it",
-];
+] as const;
+type Topic = (typeof COUNSEL)[number];
+type Channel = "app" | "sms" | "print";
+const CHANNEL_WORD: Record<Channel, string> = {
+  app: "Tether app",
+  sms: "SMS",
+  print: "Printed sheet",
+};
+type CounselState = {
+  told: Topic[];
+  send: Topic[];
+  channel: Channel;
+  remind: boolean;
+  lang: string;
+};
+const OFTEN_WORDS: Record<string, string> = {
+  OD: "once a day",
+  BD: "twice a day",
+  TDS: "three times a day",
+  QDS: "four times a day",
+  "12-hourly": "every 12 hours",
+  "4-hourly PRN": "every 4 hours, only when needed",
+};
+/** The regimen in the patient's words. A dose by weight never becomes a number here: the label carries it. */
+function howToTake(m: string): string {
+  const rg = REGIMEN[m];
+  if (!rg) return "Use it as the pharmacist showed you.";
+  const often = OFTEN_WORDS[rg.often] ?? rg.often;
+  if (rg.route && rg.route !== "PO")
+    return `Given by a nurse or doctor, ${often}, for ${rg.long}. Nothing to take at home.`;
+  const amount = rg.dose.includes("/kg") ? "The amount on the label" : rg.dose;
+  return `${amount} by mouth, ${often}, for ${rg.long}.`;
+}
+/** Whether dose-time reminders make sense: by mouth, at fixed times. */
+const remindable = (m: string) => {
+  const rg = REGIMEN[m];
+  return !!rg && (!rg.route || rg.route === "PO") && !rg.often.includes("PRN");
+};
 const LANGS = ["English", "Luganda", "Runyankole", "Swahili", "Other"];
 const ASKS = [
   "Change to an alternative",
@@ -313,6 +363,16 @@ interface LinePick {
 interface Answer {
   why: string;
   who?: string;
+}
+/** A question put to the prescriber about one check: by message to their Tether queue, or by phone now. */
+interface Query {
+  ask: string;
+  how: "queue" | "phone";
+  text: string;
+  /** For a call: what the prescriber said. */
+  outcome?: "confirmed" | "will_change" | "no_answer";
+  waiting: "waits" | "comes_back";
+  at: string;
 }
 const drafts = new Map<string, { picks: Record<string, LinePick>; ack: Record<string, Answer> }>();
 const keepDraft = (id: string, picks: Record<string, LinePick>, ack: Record<string, Answer>) =>
@@ -537,11 +597,17 @@ function RxWork({
   const [idVal, setIdVal] = useState("");
   const [idOk, setIdOk] = useState<boolean | null>(null);
   const [misses, setMisses] = useState(0);
-  const [counsel, setCounsel] = useState<string[]>([]);
-  const [lang, setLang] = useState("English");
+  const [cs, setCs] = useState<CounselState>(() => ({
+    told: [],
+    send: facts?.app ? ["How to take it"] : [],
+    channel: facts?.app ? "app" : "sms",
+    remind: false,
+    lang: "English",
+  }));
   const [labels, setLabels] = useState(true);
   const [witness, setWitness] = useState<string | null>(null);
   const [query, setQuery] = useState<Check | null>(null);
+  const [queries, setQueries] = useState<Record<string, Query>>({});
   const upd = (id: string, patch: Partial<LinePick>) =>
     setPicks((x) => ({ ...x, [id]: { ...x[id]!, ...patch } }));
 
@@ -643,9 +709,12 @@ function RxWork({
           given.map((g) => `${units(g.qty, g.med)} ${medName(g.med)}`).join(", ") ||
             "Nothing given",
           p.name,
-          counsel.length
-            ? `counselled: ${counsel.join(", ")} (${lang})`
+          cs.told.length
+            ? `counselled: ${cs.told.join(", ")} (${cs.lang})`
             : `no counselling recorded`,
+          cs.send.length && anyGive
+            ? `sent by ${CHANNEL_WORD[cs.channel]}: ${cs.send.join(", ")}${cs.remind ? ", dose reminders" : ""}`
+            : "no instructions sent",
         ].join(" · "),
         witness,
         tags: witness?.endsWith("(paper)") ? ["paper witness"] : [],
@@ -654,7 +723,13 @@ function RxWork({
     });
     drafts.delete(rx.id);
     say(
-      `Handed over to ${p.name}${labels && anyGive ? " · labels sent to the Dispensary label printer" : ""}`,
+      `Handed over to ${p.name}${labels && anyGive ? " · labels sent to the Dispensary label printer" : ""}${
+        cs.send.length && anyGive
+          ? cs.channel === "print"
+            ? " · instruction sheet printed"
+            : ` · instructions sent by ${CHANNEL_WORD[cs.channel]}`
+          : ""
+      }`,
     );
     onDone();
   };
@@ -685,13 +760,19 @@ function RxWork({
     drafts.delete(rx.id);
     say(words);
   };
-  const sendQuery = (c: Check, ask: string) => {
+  const by = prescriberOf(rx);
+  const holdLines = (c: Check, why: string | undefined) => {
     const lines = c.line ? [c.line] : rx.lines.map((l) => l.id);
     setPicks((x) => {
       const n = { ...x };
-      for (const id of lines) n[id] = { ...n[id]!, decision: "hold", hold: HOLD_WHY[0] };
+      for (const id of lines)
+        n[id] = why
+          ? { ...n[id]!, decision: "hold", hold: why }
+          : { ...n[id]!, decision: undefined };
       return n;
     });
+  };
+  const logCheck = (action: string, details: string) =>
     mut((d) => {
       d.seq += 1;
       d.audit.unshift({
@@ -700,15 +781,55 @@ function RxWork({
         today: true,
         who: me,
         cat: "Prescription check",
-        action: "Query sent to the prescriber",
-        details: `${rx.id} · ${c.title} · ${ask}`,
+        action,
+        details: `${rx.id} · ${details}`,
         witness: null,
         tags: [],
       });
     });
-    say(`Sent to the prescriber at ${rx.from}. The ${c.line ? "line is" : "lines are"} held.`);
+  const sendQuery = (c: Check, q: Query) => {
     setQuery(null);
+    if (q.how === "phone" && q.outcome === "confirmed") {
+      setAck((x) => ({ ...x, [c.id]: { why: "Confirmed by phone", who: by.name } }));
+      logCheck("Prescriber confirmed by phone", `${c.title} · ${q.ask}`);
+      say(`${by.name} confirmed by phone. The check is answered.`);
+      return;
+    }
+    setQueries((x) => ({ ...x, [c.id]: q }));
+    holdLines(c, q.waiting === "waits" ? HOLD_WHY[0] : HOLD_WHY[1]);
+    logCheck(
+      q.how === "phone" ? "Prescriber phoned" : "Query sent to the prescriber",
+      `${c.title} · ${q.ask}${q.outcome ? ` · ${q.outcome === "will_change" ? "will change it" : "no answer"}` : ""}`,
+    );
+    say(
+      q.how === "queue"
+        ? `Sent to ${by.name}'s queue. The ${c.line ? "line is" : "lines are"} held until they answer.`
+        : q.outcome === "will_change"
+          ? `${by.name} will change it. The ${c.line ? "line is" : "lines are"} held for the new prescription.`
+          : `No answer from ${by.name}. Held; try again or send to their queue.`,
+    );
   };
+  const replied = (c: Check) => {
+    const q = queries[c.id];
+    setQueries((x) => {
+      const n = { ...x };
+      delete n[c.id];
+      return n;
+    });
+    setAck((x) => ({
+      ...x,
+      [c.id]: { why: `Prescriber answered: ${q?.ask ?? "confirmed"}`, who: by.name },
+    }));
+    holdLines(c, undefined);
+    logCheck("Prescriber answered", `${c.title} · ${q?.ask ?? ""}`);
+    say(`${by.name} answered. The ${c.line ? "line is" : "lines are"} open again.`);
+  };
+  const reopen = (c: Check) =>
+    setAck((x) => {
+      const n = { ...x };
+      delete n[c.id];
+      return n;
+    });
 
   return (
     <article aria-label={`Prescription ${rx.id}`} className="flex min-w-0 flex-col gap-4">
@@ -768,32 +889,18 @@ function RxWork({
       <RxDocument rx={rx} work={{ picks, problem, editable, onChange: upd }} />
 
       {/* Each check, with its answer. */}
-      <section aria-label="Checks" className="flex flex-col gap-2">
-        <h3 className="text-ui text-tk-ink m-0 font-semibold">
-          Checks before supply{" "}
-          <span className={cx("text-cap text-tk-ink-3", NUM)}>{checks.length}</span>
-        </h3>
-        {checks.length ? (
-          <ul className="border-tk-line rounded-ctl divide-tk-line m-0 flex list-none flex-col divide-y border p-0">
-            {checks.map((c) => (
-              <CheckRow
-                key={c.id}
-                c={c}
-                rx={rx}
-                answer={ack[c.id]}
-                lineDecision={c.line ? picks[c.line]?.decision : undefined}
-                editable={editable}
-                onAnswer={(a) => setAck((x) => ({ ...x, [c.id]: a }))}
-                onQuery={() => setQuery(c)}
-              />
-            ))}
-          </ul>
-        ) : null}
-        <p className="text-cap text-tk-ink-3 m-0">
-          This preview has no signed interaction pairs, and no dose is checked against a reference.
-          No flag does not mean no problem: check each line yourself.
-        </p>
-      </section>
+      <ChecksCard
+        checks={checks}
+        rx={rx}
+        picks={picks}
+        ack={ack}
+        queries={queries}
+        editable={editable}
+        onAnswer={(c, a) => setAck((x) => ({ ...x, [c.id]: a }))}
+        onReopen={reopen}
+        onQuery={setQuery}
+        onReplied={replied}
+      />
 
       {needId && editable ? (
         <Step n={1} title="Hand over" done={idOk === true && (!controlled.length || !!witness)}>
@@ -858,34 +965,15 @@ function RxWork({
               {idMode === "dob" ? facts?.dob : `…${digits(facts?.phone ?? "").slice(-4)}`}. It stays
               typed, so nobody picks it from a list.
             </span>
-            <div className="grid gap-3 @3xl:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Sub>Counselling given</Sub>
-                <div role="group" aria-label="Counselling given" className="flex flex-wrap gap-1">
-                  {COUNSEL.map((c) => (
-                    <Pick
-                      key={c}
-                      selected={counsel.includes(c)}
-                      onClick={() =>
-                        setCounsel((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))
-                      }
-                    >
-                      {c}
-                    </Pick>
-                  ))}
-                </div>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Sub>Language</Sub>
-                <div role="group" aria-label="Language" className="flex flex-wrap gap-1">
-                  {LANGS.map((c) => (
-                    <Pick key={c} selected={lang === c} onClick={() => setLang(c)}>
-                      {c}
-                    </Pick>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <Counsel
+              name={p.name}
+              phone={facts?.phone}
+              app={!!facts?.app}
+              child={p.who === "Child"}
+              meds={giving.map((l) => l.med)}
+              value={cs}
+              onChange={(patch) => setCs((x) => ({ ...x, ...patch }))}
+            />
             <Checkbox
               label="Print labels on the Dispensary label printer"
               checked={labels}
@@ -936,7 +1024,7 @@ function RxWork({
           rx={rx}
           c={query}
           onClose={() => setQuery(null)}
-          onSend={(a) => sendQuery(query, a)}
+          onSend={(q) => sendQuery(query, q)}
         />
       ) : null}
     </article>
@@ -1178,58 +1266,206 @@ function Step({
   );
 }
 
+/**
+ * Every check on the prescription in one card, sorted by what still needs doing: to answer (including those waiting
+ * on the prescriber), then answered or not given today, then notes. A row's answer opens under it.
+ */
+function ChecksCard({
+  checks,
+  rx,
+  picks,
+  ack,
+  queries,
+  editable,
+  onAnswer,
+  onReopen,
+  onQuery,
+  onReplied,
+}: {
+  checks: Check[];
+  rx: Rx;
+  picks: Record<string, LinePick>;
+  ack: Record<string, Answer>;
+  queries: Record<string, Query>;
+  editable: boolean;
+  onAnswer: (c: Check, a: Answer) => void;
+  onReopen: (c: Check) => void;
+  onQuery: (c: Check) => void;
+  onReplied: (c: Check) => void;
+}) {
+  const notGiven = (c: Check) => {
+    const d = c.line ? picks[c.line]?.decision : undefined;
+    return d === "owe" || d === "hold";
+  };
+  const notes = checks.filter((c) => c.level === "info");
+  const real = checks.filter((c) => c.level !== "info");
+  const todo = real.filter((c) => !ack[c.id] && (!notGiven(c) || queries[c.id]));
+  const done = real.filter((c) => !todo.includes(c));
+  const groups: [string, Check[]][] = [
+    ["To answer", todo],
+    ["Answered, or not given today", done],
+    ["For your information", notes],
+  ];
+  const row = (c: Check) => (
+    <CheckRow
+      key={c.id}
+      c={c}
+      rx={rx}
+      answer={ack[c.id]}
+      query={queries[c.id]}
+      lineDecision={c.line ? picks[c.line]?.decision : undefined}
+      editable={editable}
+      onAnswer={(a) => onAnswer(c, a)}
+      onReopen={() => onReopen(c)}
+      onQuery={() => onQuery(c)}
+      onReplied={() => onReplied(c)}
+    />
+  );
+  return (
+    <section
+      aria-label="Checks before supply"
+      className="border-tk-line rounded-card bg-tk-surface flex flex-col border"
+    >
+      <header className="border-tk-line flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-4 py-2.5">
+        <h3 className="text-ui text-tk-ink m-0 font-semibold">Checks before supply</h3>
+        {real.length ? (
+          <span className={cx("text-cap text-tk-ink-3", NUM)}>
+            <RollNumber value={real.length - todo.length} /> of {real.length} answered
+          </span>
+        ) : null}
+        <span className="text-cap ml-auto">
+          {!real.length ? (
+            <span className="text-tk-ink-3">Nothing raised</span>
+          ) : todo.length ? (
+            <Flag tone="caution">{`${todo.length} to answer`}</Flag>
+          ) : (
+            <span className="text-tk-ink inline-flex items-center gap-1">
+              <CircleCheckIcon {...ICON} className="size-3.5" /> All answered
+            </span>
+          )}
+        </span>
+      </header>
+      {groups
+        .filter(([, list]) => list.length)
+        .map(([title, list]) => (
+          <div key={title} className="border-tk-line flex flex-col border-b last:border-b-0">
+            <span className="text-cap text-tk-ink-3 px-4 pt-2.5 pb-1">{title}</span>
+            <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+              {list.map(row)}
+            </ul>
+          </div>
+        ))}
+      <p className="text-cap text-tk-ink-3 border-tk-line m-0 border-t px-4 py-2.5">
+        This preview has no signed interaction pairs, and no dose is checked against a reference. No
+        flag does not mean no problem: check each line yourself.
+      </p>
+    </section>
+  );
+}
+
 function CheckRow({
   c,
   rx,
   answer,
+  query,
   lineDecision,
   editable,
   onAnswer,
+  onReopen,
   onQuery,
+  onReplied,
 }: {
   c: Check;
   rx: Rx;
   answer?: Answer;
+  query?: Query;
   lineDecision?: Decision;
   editable: boolean;
   onAnswer: (a: Answer) => void;
+  onReopen: () => void;
   onQuery: () => void;
+  onReplied: () => void;
 }) {
   const { me } = usePharm();
   const [open, setOpen] = useState(false);
   const line = c.line ? rx.lines.find((l) => l.id === c.line) : undefined;
-  const notGiven = lineDecision === "owe" || lineDecision === "hold";
+  const notGiven = (lineDecision === "owe" || lineDecision === "hold") && !query;
   const others = STAFF.filter((x) => x.role === "Pharmacist" && x.name !== me);
+  const by = prescriberOf(rx);
+  const canAnswer = editable && !answer && !notGiven && !query && c.level !== "info";
+  const options =
+    c.level === "second"
+      ? others.map((o) => ({ why: "Second check done", who: o.name, label: o.name }))
+      : c.level === "info"
+        ? []
+        : OK_WHY[c.level].map((w) => ({ why: w, who: undefined, label: w }));
   return (
-    <li className="flex flex-col gap-2 px-3 py-2.5">
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <span className="shrink-0 pt-0.5">
-          <Flag tone={answer || notGiven ? null : LEVEL_TONE[c.level]}>{LEVEL_WORD[c.level]}</Flag>
+    <li className="grid grid-cols-1 gap-x-4 gap-y-2 px-4 py-2.5 @xl:grid-cols-[7rem_minmax(0,1fr)]">
+      <span className="flex items-start pt-0.5">
+        <Flag tone={answer || notGiven || c.level === "info" ? null : LEVEL_TONE[c.level]}>
+          {LEVEL_WORD[c.level]}
+        </Flag>
+      </span>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="flex flex-wrap items-center gap-1.5">
+          {line ? <Label>{medName(line.med)}</Label> : <Label>Whole prescription</Label>}
+          <b className="text-ui text-tk-ink font-semibold">{c.title}</b>
         </span>
-        <span className="flex min-w-0 flex-1 basis-52 flex-col gap-0.5">
-          <b className="text-ui text-tk-ink font-semibold">
-            {line ? `${medName(line.med)}: ` : ""}
-            {c.title}
-          </b>
-          <span className="text-cap text-tk-ink-2">{c.body}</span>
-          {answer ? (
-            <span className="text-cap text-tk-ink inline-flex items-center gap-1">
+        <span className="text-cap text-tk-ink-2">{c.body}</span>
+
+        {answer ? (
+          <span className="text-cap text-tk-ink flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="inline-flex items-center gap-1">
               <DrawCheck className="size-3" /> {answer.why}
-              {answer.who ? ` · ${answer.who}` : ""} · {me}
             </span>
-          ) : notGiven ? (
-            <span className="text-cap text-tk-ink-3">
-              Line {lineDecision === "hold" ? "held" : "owed"}: not given today.
-            </span>
-          ) : null}
-        </span>
-        {editable && !answer && !notGiven && c.level !== "info" ? (
-          <span className="flex shrink-0 flex-wrap gap-1.5">
-            {c.level !== "second" ? (
-              <Button size="s" onClick={onQuery}>
-                Talk to the prescriber
+            {answer.who ? <Person name={answer.who} /> : null}
+            <span className="text-tk-ink-3">recorded by {me}</span>
+            {editable ? (
+              <Button size="s" tone="ghost" onClick={onReopen}>
+                Undo
               </Button>
             ) : null}
+          </span>
+        ) : query ? (
+          <div className="bg-tk-sunk rounded-ctl flex flex-col gap-1.5 px-3 py-2">
+            <span className="text-cap text-tk-ink-2 flex flex-wrap items-center gap-1.5">
+              <Tag state="doing">Waiting for the prescriber</Tag>
+              {query.how === "queue" ? "Sent to the queue of" : "Phoned"}
+              <Person name={by.name} />
+              <span className={NUM}>at {query.at}</span>
+            </span>
+            <span className="text-cap text-tk-ink">&ldquo;{query.text}&rdquo;</span>
+            <span className="text-cap text-tk-ink-3">
+              {query.how === "phone"
+                ? query.outcome === "will_change"
+                  ? "They will change the prescription."
+                  : "No answer yet."
+                : "Not read yet."}{" "}
+              {query.waiting === "waits"
+                ? "The patient is waiting."
+                : "The patient will come back."}{" "}
+              The {line ? "line is" : "lines are"} held.
+            </span>
+            {editable ? (
+              <span className="flex flex-wrap gap-1.5">
+                <Button size="s" onClick={onReplied}>
+                  Demo: the prescriber answers
+                </Button>
+                <Button size="s" tone="ghost" onClick={onQuery}>
+                  {query.how === "queue" ? "Phone instead" : "Try again"}
+                </Button>
+              </span>
+            ) : null}
+          </div>
+        ) : notGiven ? (
+          <span className="text-cap text-tk-ink-3">
+            Line {lineDecision === "hold" ? "held" : "owed"}: not given today, so nothing to answer
+            now.
+          </span>
+        ) : null}
+
+        {canAnswer ? (
+          <span className="flex flex-wrap gap-1.5">
             <Button size="s" tone="ghost" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
               {c.level === "stop"
                 ? "Prescriber confirmed"
@@ -1237,33 +1473,221 @@ function CheckRow({
                   ? "Second check done"
                   : "Checked, give it"}
             </Button>
+            {c.level !== "second" ? (
+              <Button size="s" onClick={onQuery}>
+                Talk to the prescriber
+              </Button>
+            ) : null}
           </span>
         ) : null}
-      </div>
-      {open && !answer ? (
         <div
-          role="group"
-          aria-label={`Answer: ${c.title}`}
-          className="flex flex-wrap gap-1 pl-0 @xl:pl-16"
+          inert={!(open && canAnswer)}
+          className={cx(
+            "ease-tk grid transition-[grid-template-rows,opacity] duration-250 motion-reduce:transition-none",
+            open && canAnswer ? "grid-rows-[1fr] opacity-100" : "-mt-1.5 grid-rows-[0fr] opacity-0",
+          )}
         >
-          {(c.level === "second"
-            ? others.map((o) => ({ why: "Second check done", who: o.name, label: o.name }))
-            : OK_WHY[c.level as "stop" | "check"].map((w) => ({ why: w, who: undefined, label: w }))
-          ).map((o) => (
-            <Pick
-              key={o.label}
-              selected={false}
-              onClick={() => {
-                onAnswer({ why: o.why, who: o.who });
-                setOpen(false);
-              }}
+          <div className="min-h-0 overflow-hidden">
+            <div
+              role="group"
+              aria-label={`Answer: ${c.title}`}
+              className="bg-tk-sunk rounded-ctl flex flex-col gap-1.5 px-3 py-2"
             >
-              {o.label}
+              <span className="text-cap text-tk-ink-2">
+                {c.level === "second" ? "Who checked the pick" : "Why it is safe to give"}
+              </span>
+              <span className="flex flex-wrap gap-1">
+                {options.map((o) => (
+                  <Pick
+                    key={o.label}
+                    selected={false}
+                    onClick={() => {
+                      onAnswer({ why: o.why, who: o.who });
+                      setOpen(false);
+                    }}
+                  >
+                    {o.label}
+                  </Pick>
+                ))}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Counselling, and what goes home with the patient. Each topic is ticked when it is talked through and, separately,
+ * when it is sent: to the Tether app, by SMS, or on a printed sheet. "How to take it" is written from the regimen in
+ * plain words; the other topics come from the signed patient leaflet, which this preview does not hold.
+ */
+function Counsel({
+  name,
+  phone,
+  app,
+  child,
+  meds,
+  value: v,
+  onChange,
+}: {
+  name: string;
+  phone?: string;
+  app: boolean;
+  child: boolean;
+  meds: string[];
+  value: CounselState;
+  onChange: (patch: Partial<CounselState>) => void;
+}) {
+  const flip = (k: "told" | "send", t: Topic) =>
+    onChange({ [k]: v[k].includes(t) ? v[k].filter((x) => x !== t) : [...v[k], t] });
+  const canRemind = v.channel === "app" && meds.some(remindable);
+  const to =
+    v.channel === "print"
+      ? "Printed now, handed over with the medicines"
+      : `${child ? "Carer's" : `${name.split(" ")[0]}'s`} ${v.channel === "app" ? "Tether app" : "phone"}${
+          phone ? ` · …${digits(phone).slice(-3)}` : ""
+        }`;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <Sub>Counselling and instructions</Sub>
+        <div role="group" aria-label="Send instructions by" className="flex flex-wrap gap-1">
+          {(["app", "sms", "print"] as const).map((c) => (
+            <Pick
+              key={c}
+              selected={v.channel === c}
+              disabledReason={
+                c === "app" && !app ? "Not on the Tether app: send by SMS" : undefined
+              }
+              onClick={() => onChange({ channel: c, remind: c === "app" ? v.remind : false })}
+            >
+              {CHANNEL_WORD[c]}
             </Pick>
           ))}
         </div>
-      ) : null}
-    </li>
+      </div>
+
+      <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="border-tk-line rounded-ctl flex flex-col border">
+          <div
+            aria-hidden
+            className="text-cap text-tk-ink-3 border-tk-line grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-x-2 border-b px-3 py-1.5"
+          >
+            <span>Topic</span>
+            <span className="text-center">Told</span>
+            <span className="text-center">Send</span>
+          </div>
+          <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+            {COUNSEL.map((t) => (
+              <li
+                key={t}
+                className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] items-center gap-x-2 px-3 py-2"
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-ui text-tk-ink">{t}</span>
+                  <span className="text-cap text-tk-ink-3">
+                    {t === "How to take it" ? "From the regimen" : "From the signed leaflet"}
+                  </span>
+                </span>
+                <span className="flex justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label={`${t}: told in person`}
+                    checked={v.told.includes(t)}
+                    onChange={() => flip("told", t)}
+                    className={cx("size-4", FOCUS)}
+                  />
+                </span>
+                <span className="flex justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label={`${t}: send by ${CHANNEL_WORD[v.channel]}`}
+                    checked={v.send.includes(t)}
+                    onChange={() => flip("send", t)}
+                    className={cx("size-4", FOCUS)}
+                  />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="border-tk-line flex flex-col gap-2 border-t px-3 py-2.5">
+            <Checkbox
+              label="Dose reminders in the app at each dose time"
+              checked={v.remind}
+              disabled={!canRemind}
+              onChange={(e) => onChange({ remind: e.target.checked })}
+            />
+            {!canRemind ? (
+              <span className="text-cap text-tk-ink-3">
+                {v.channel !== "app"
+                  ? "Reminders need the Tether app."
+                  : "Only for medicines by mouth at fixed times."}
+              </span>
+            ) : null}
+            <div role="group" aria-label="Language" className="flex flex-wrap items-center gap-1">
+              <span className="text-cap text-tk-ink-2 mr-1">Language</span>
+              {LANGS.map((c) => (
+                <Pick key={c} selected={v.lang === c} onClick={() => onChange({ lang: c })}>
+                  {c}
+                </Pick>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <section
+          aria-label="What the patient receives"
+          className="border-tk-line rounded-ctl bg-tk-sunk flex min-w-0 flex-col gap-2 border px-3 py-2.5"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="text-cap text-tk-ink-2 font-semibold">What they receive</span>
+            <span className="text-cap text-tk-ink-3">{to}</span>
+          </div>
+          {!meds.length ? (
+            <p className="text-cap text-tk-ink-3 m-0">Nothing given yet: decide the lines above.</p>
+          ) : !v.send.length ? (
+            <p className="text-cap text-tk-ink-3 m-0">Nothing ticked to send.</p>
+          ) : (
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
+              {meds.map((m) => (
+                <li
+                  key={m}
+                  className="border-tk-line rounded-ctl bg-tk-surface flex flex-col gap-1 border px-3 py-2"
+                >
+                  <b className="text-ui text-tk-ink font-semibold">{medName(m)}</b>
+                  {COUNSEL.filter((t) => v.send.includes(t)).map((t) => (
+                    <p key={t} className="text-cap m-0 flex flex-col">
+                      <span className="text-tk-ink-3">{t}</span>
+                      {t === "How to take it" ? (
+                        <span className="text-ui text-tk-ink">{howToTake(m)}</span>
+                      ) : (
+                        <span className="text-tk-ink-3 inline-flex items-center gap-1">
+                          <Slot>Signed leaflet text</Slot>
+                        </span>
+                      )}
+                    </p>
+                  ))}
+                  {v.remind && remindable(m) ? (
+                    <span className="text-cap text-tk-ink-2">
+                      Reminder at each dose time, {OFTEN_WORDS[REGIMEN[m]!.often]}, for{" "}
+                      {REGIMEN[m]!.long}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          )}
+          {v.lang !== "English" && v.send.length ? (
+            <span className="text-cap text-tk-ink-3">
+              Sent in {v.lang === "Other" ? "the language they choose" : v.lang} from the signed
+              translation; shown here in English.
+            </span>
+          ) : null}
+        </section>
+      </div>
+    </div>
   );
 }
 
@@ -1566,6 +1990,11 @@ function MedLine({
   );
 }
 
+/**
+ * Talking to the prescriber about one check: a message to their Tether queue, or a call now with what they said.
+ * The message is written for you from the check and stays editable; the check, the line and the patient's
+ * allergies travel with it. A confirmed call answers the check; anything else holds the line until they answer.
+ */
 function QueryDialog({
   rx,
   c,
@@ -1574,32 +2003,144 @@ function QueryDialog({
 }: {
   rx: Rx;
   c: Check;
-  onSend: (ask: string) => void;
+  onSend: (q: Query) => void;
   onClose: () => void;
 }) {
-  const [ask, setAsk] = useState<string | null>(null);
+  const p = PTS[rx.pt]!;
+  const f = RECORD[rx.pt];
+  const by = prescriberOf(rx);
   const line = c.line ? rx.lines.find((l) => l.id === c.line) : undefined;
+  const [how, setHow] = useState<"queue" | "phone">("queue");
+  const [ask, setAsk] = useState<string | null>(null);
+  const [edited, setEdited] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<Query["waiting"]>("waits");
+  const written = `${ask ?? "Please advise"}: ${line ? `${medName(line.med)}, ` : ""}${c.title.toLowerCase()}. ${p.name} (${p.no}), ${rx.id}.`;
+  const text = edited ?? written;
+  const rg = line ? REGIMEN[line.med] : undefined;
   return (
     <FormDialog
       open
+      wide
       onClose={onClose}
-      title={`Talk to the prescriber: ${PTS[rx.pt]!.name}`}
+      title={`Talk to the prescriber: ${p.name}`}
       description={`${line ? `${medName(line.med)} · ` : ""}${c.title}`}
-      submit={`Send to ${rx.from}`}
-      missing={ask ? undefined : "Choose what you are asking"}
-      onSubmit={() => onSend(ask!)}
+      submit={how === "queue" ? `Send to ${by.name}` : "Record the call"}
+      missing={
+        !ask
+          ? "Choose what you are asking"
+          : how === "phone" && !outcome
+            ? "Say what the prescriber said"
+            : !text.trim()
+              ? "Write the message"
+              : undefined
+      }
+      onSubmit={() =>
+        onSend({
+          ask: ask!,
+          how,
+          text: text.trim(),
+          outcome: how === "phone" ? ((outcome ?? undefined) as Query["outcome"]) : undefined,
+          waiting,
+          at: NOW.time,
+        })
+      }
     >
-      <Sub>What you are asking</Sub>
-      <RadioGroup
-        label="What you are asking"
-        value={ask}
-        onChange={setAsk}
-        options={ASKS.map((a) => ({ value: a, label: a }))}
-      />
-      <Quiet>
-        It goes to the prescriber&rsquo;s queue with the check attached. The{" "}
-        {line ? "line is" : "lines are"} held; the patient waits or comes back.
-      </Quiet>
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Person name={by.name} more={`${by.cadre} · ${rx.from}`} />
+            <span className="text-cap text-tk-ink-3 ml-auto">Phone {by.ext}</span>
+          </span>
+          <Segments
+            label="How"
+            value={how}
+            onChange={(v) => {
+              setHow(v);
+              setOutcome(null);
+            }}
+            options={[
+              { value: "queue", label: "Message to their queue" },
+              { value: "phone", label: "Phone now" },
+            ]}
+          />
+          <Sub>What you are asking</Sub>
+          <RadioGroup
+            label="What you are asking"
+            value={ask}
+            onChange={setAsk}
+            options={ASKS.map((a) => ({ value: a, label: a }))}
+          />
+          <TextField
+            label={how === "queue" ? "Message" : "Note of the call"}
+            hint={edited == null ? "Written from the check; change it as you need." : undefined}
+            rows={3}
+            value={text}
+            onChange={setEdited}
+          />
+          {how === "phone" ? (
+            <>
+              <Sub>What the prescriber said</Sub>
+              <RadioGroup
+                label="What the prescriber said"
+                value={outcome}
+                onChange={setOutcome}
+                options={[
+                  { value: "confirmed", label: "Confirmed: give it as written" },
+                  { value: "will_change", label: "Will change the prescription" },
+                  { value: "no_answer", label: "No answer" },
+                ]}
+              />
+            </>
+          ) : null}
+          {how === "queue" || outcome !== "confirmed" ? (
+            <>
+              <Sub>Meanwhile, the patient</Sub>
+              <RadioGroup
+                label="Meanwhile, the patient"
+                value={waiting}
+                onChange={(v) => setWaiting(v as Query["waiting"])}
+                options={[
+                  { value: "waits", label: "Waits at the Dispensary" },
+                  { value: "comes_back", label: "Comes back later" },
+                ]}
+              />
+            </>
+          ) : null}
+        </div>
+        <section
+          aria-label="Sent with it"
+          className="border-tk-line rounded-ctl bg-tk-sunk flex flex-col gap-2 self-start border px-3 py-2.5"
+        >
+          <span className="text-cap text-tk-ink-2 font-semibold">Sent with it</span>
+          <dl className="m-0 flex flex-col gap-2">
+            <DocField label="The check">
+              {LEVEL_WORD[c.level]}: {c.title}
+            </DocField>
+            {line ? (
+              <DocField label="The line">
+                {medName(line.med)}
+                {rg ? ` · ${rg.dose} ${rg.often} × ${rg.long}` : ""} ·{" "}
+                {units(asked(line.med), line.med)}
+              </DocField>
+            ) : null}
+            <DocField label="Patient">
+              <Person name={p.name} more={`${p.no} · ${p.who}`} />
+            </DocField>
+            <DocField label="Allergies">{f?.allergy ?? "None recorded"}</DocField>
+            <DocField label="Prescription">
+              <Code>{rx.id}</Code> · written {writtenAt(rx.waited)}
+            </DocField>
+          </dl>
+          <span className="text-cap text-tk-ink-3">
+            {how === "queue"
+              ? "Their answer comes back to this check."
+              : outcome === "confirmed"
+                ? "The check is answered as confirmed by phone, with the prescriber's name."
+                : "The line is held until they answer."}
+          </span>
+        </section>
+      </div>
     </FormDialog>
   );
 }
