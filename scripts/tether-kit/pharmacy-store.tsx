@@ -25,6 +25,7 @@ import {
 import { FormDialog, Line, Lines, Panel, PickField, Quiet, TextField, Views } from "./desk-frame";
 import { medName, MEDS, NOW, placeName, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
+import { BAND_FLAG, Flag, FLAG_BAR, FLAG_TEXT, MOS_FLAG } from "./pharmacy-flags";
 import { derive, INFO, ugx } from "./pharmacy-med-info";
 import { MedName, WitnessStep } from "./pharmacy-parts";
 import { ReceiveFlow } from "./pharmacy-receive";
@@ -68,19 +69,13 @@ type Section =
   | "cond";
 
 const COUNT_WORD = { counting: "Counting", approval: "Waiting for approval", done: "Approved" };
-const BAND_HUE: Record<CoverBand, Hue> = {
-  none: "plum",
-  week: "violet",
-  month: "sky",
-  plenty: "cyan",
-};
 const BANDS: CoverBand[] = ["none", "week", "month", "plenty"];
 const MOS_TAG: Record<MosState, ReactNode> = {
-  out: <Tag state="doing">Out</Tag>,
-  short: <Tag>Short</Tag>,
-  ok: <span className="text-cap text-tk-ink-2">In range</span>,
-  over: <Tag>Too much</Tag>,
-  idle: <span className="text-cap text-tk-ink-3">Not moving</span>,
+  out: <Flag tone="critical">Out</Flag>,
+  short: <Flag tone="caution">Short</Flag>,
+  ok: <Flag tone="ok">In range</Flag>,
+  over: <Flag tone="caution">Too much</Flag>,
+  idle: <Flag tone={null}>Not moving</Flag>,
 };
 const n0 = (n: number) => n.toLocaleString("en-US");
 const unit = (med: string) => INFO[med]?.unit ?? "unit";
@@ -178,7 +173,7 @@ function Chart({
   title: string;
   sub?: string;
   head?: { value: string; note: string };
-  legend?: { label: string; hue: Hue }[];
+  legend?: { label: string; hue?: Hue; bar?: string }[];
   numbers?: { cols: string[]; rows: (string | number)[][] };
   /** A working table in place of the folded figures. */
   table?: ReactNode;
@@ -206,7 +201,10 @@ function Chart({
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {legend.map((l) => (
             <span key={l.label} className="text-cap text-tk-ink-2 inline-flex items-center gap-1.5">
-              <span aria-hidden className={cx("rounded-mark size-2", HUE_DOT[l.hue])} />
+              <span
+                aria-hidden
+                className={cx("rounded-mark size-2", l.bar ?? HUE_DOT[l.hue ?? "slate"])}
+              />
               {l.label}
             </span>
           ))}
@@ -278,6 +276,7 @@ function Bar({
   value,
   chip,
   onClick,
+  bar,
 }: {
   label: string;
   /** 0 to 1 of the scale. */
@@ -285,6 +284,8 @@ function Bar({
   value: string;
   chip?: ReactNode;
   onClick?: () => void;
+  /** The bar's fill; the accent when not given. */
+  bar?: string;
 }) {
   const body = (
     <>
@@ -292,16 +293,19 @@ function Bar({
       <span className="flex items-center gap-2">
         <span aria-hidden className="bg-tk-sunk rounded-mark block h-2 flex-1 overflow-hidden">
           <span
-            className="bg-tk-accent-fill rounded-mark block h-full"
+            className={cx("rounded-mark block h-full", bar ?? "bg-tk-accent-fill")}
             style={{ width: `${Math.max(share > 0 ? 2 : 0, Math.min(100, share * 100))}%` }}
           />
         </span>
-        <span className={cx("text-cap text-tk-ink-2 w-24 shrink-0 text-right", NUM)}>{value}</span>
+        <span className={cx("text-cap text-tk-ink-2 shrink-0 text-right @xl:w-24", NUM)}>
+          {value}
+        </span>
       </span>
       <span className="flex justify-end">{chip}</span>
     </>
   );
-  const grid = "grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5.5rem] items-center gap-3 px-1 py-1";
+  const grid =
+    "grid grid-cols-[minmax(0,7rem)_minmax(3rem,1fr)_auto] items-center gap-2 @xl:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_6.5rem] @xl:gap-3 px-1 py-1";
   return onClick ? (
     <button
       type="button"
@@ -343,11 +347,9 @@ function LowCards({
             key={l.med + l.place}
             className="border-tk-line rounded-ctl flex min-w-0 flex-col gap-1.5 border px-2.5 py-2"
           >
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <b className="text-ui text-tk-ink truncate font-semibold">{medName(l.med)}</b>
-              <span className={cx("text-ui text-tk-ink shrink-0 font-semibold", NUM)}>
-                {l.days == null ? 0 : l.days} d
-              </span>
+              <Flag tone={BAND_FLAG[l.band]}>{l.band === "none" ? "Out" : `${l.days ?? 0} d`}</Flag>
             </div>
             <span className="text-cap text-tk-ink-3 -mt-1 truncate">{placeName(l.place)}</span>
             <span
@@ -356,7 +358,7 @@ function LowCards({
               className="bg-tk-sunk rounded-mark block h-1 overflow-hidden"
             >
               <span
-                className="bg-tk-accent-fill rounded-mark block h-full"
+                className={cx("rounded-mark block h-full", FLAG_BAR[BAND_FLAG[l.band]])}
                 style={{ width: `${filled * 100}%` }}
               />
             </span>
@@ -598,7 +600,7 @@ function StockGrid({
                   <td className={cx("px-3 py-2 text-right align-top", NUM)}>
                     <span className="flex flex-col items-end gap-0.5">
                       <span className="text-ui text-tk-ink font-medium">
-                        {inStore ? n0(inStore) : <Tag state="doing">Out</Tag>}
+                        {inStore ? n0(inStore) : <Flag tone="critical">Out</Flag>}
                       </span>
                       <span className="text-cap text-tk-ink-3 whitespace-nowrap">
                         {mos == null ? "No use" : `${mos.toFixed(1)} months`}
@@ -642,11 +644,21 @@ function StockGrid({
                             className="bg-tk-sunk rounded-mark block h-1 overflow-hidden"
                           >
                             <span
-                              className={cx("rounded-mark block h-full", HUE_DOT[BAND_HUE[l.band]])}
+                              className={cx(
+                                "rounded-mark block h-full",
+                                FLAG_BAR[BAND_FLAG[l.band]],
+                              )}
                               style={{ width: `${fill * 100}%` }}
                             />
                           </span>
-                          <span className="text-cap text-tk-ink-3 whitespace-nowrap">
+                          <span
+                            className={cx(
+                              "text-cap whitespace-nowrap",
+                              BAND_FLAG[l.band] === "ok"
+                                ? "text-tk-ink-3"
+                                : FLAG_TEXT[BAND_FLAG[l.band]],
+                            )}
+                          >
                             {l.days == null ? "No use recorded" : `${l.days} days`} ·{" "}
                             {BAND_WORD[l.band]}
                             {l.way ? ` · ${n0(l.way)} coming` : ""}
@@ -870,7 +882,10 @@ function StoreStockTable({ onCard }: { onCard: (id: string) => void }) {
                         </span>
                         <span aria-hidden className="bg-tk-sunk rounded-mark relative block h-1">
                           <span
-                            className="bg-tk-accent-fill rounded-mark absolute inset-y-0 left-0"
+                            className={cx(
+                              "rounded-mark absolute inset-y-0 left-0",
+                              MOS_FLAG[x.st] ? FLAG_BAR[MOS_FLAG[x.st]!] : "bg-tk-ink-4",
+                            )}
                             style={{ width: `${(Math.min(12, x.mos ?? 0) / 12) * 100}%` }}
                           />
                           <span
@@ -1094,7 +1109,13 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
   };
 
   const sel = raised.find((r) => r.id === reqId) ?? raised[0] ?? null;
-  const tiles: { label: string; value: string; note: string; to: Section }[] = [
+  const tiles: {
+    label: string;
+    value: string;
+    note: string;
+    to: Section;
+    flag?: { tone: "critical" | "caution"; word: string } | null;
+  }[] = [
     {
       label: "Waiting to pick",
       value: String(raised.length),
@@ -1108,6 +1129,11 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       value: String(low.length),
       note: "Lines at the places, 7 days or less",
       to: "all",
+      flag: low.some((l) => l.band === "none")
+        ? { tone: "critical", word: `${low.filter((l) => l.band === "none").length} out` }
+        : low.length
+          ? { tone: "caution", word: "Act soon" }
+          : null,
     },
     {
       label: "On the way",
@@ -1120,6 +1146,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       value: `${vital.length - vitalOut.length} of ${vital.length}`,
       note: vitalOut.length ? `${vitalOut.map((m) => m.name).join(", ")} out` : "All in stock",
       to: "health",
+      flag: vitalOut.length ? { tone: "critical", word: "Stock-out" } : null,
     },
     { label: "Store value", value: ugx(storeValue), note: "At the last cost", to: "health" },
     {
@@ -1127,6 +1154,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
       value: String(atRisk.length),
       note: "Batches that won't be used in time",
       to: "exp",
+      flag: atRisk.length ? { tone: "caution", word: "At risk" } : null,
     },
   ];
 
@@ -1146,9 +1174,8 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
         onClick={() => togglePick(place, band)}
         className={cx(
           "rounded-mark min-w-7 px-1.5 py-0.5 font-medium underline decoration-dotted underline-offset-2",
-          pick?.place === place && pick.band === band
-            ? "bg-tk-sunk text-tk-ink"
-            : "text-tk-ink hover:bg-tk-hover",
+          pick?.place === place && pick.band === band ? "bg-tk-sunk" : "hover:bg-tk-hover",
+          band === "none" || band === "week" ? FLAG_TEXT[BAND_FLAG[band]] : "text-tk-ink",
           NUM,
           FOCUS,
         )}
@@ -1327,7 +1354,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
   const coverChart = (
     <Chart
       title="Days of cover at each place"
-      legend={BANDS.map((b) => ({ label: BAND_WORD[b], hue: BAND_HUE[b] }))}
+      legend={BANDS.map((b) => ({ label: BAND_WORD[b], bar: FLAG_BAR[BAND_FLAG[b]] }))}
       table={coverTable}
       open={sec === "home" ? { label: "Stock by place", go: () => setSec("all") } : undefined}
     >
@@ -1355,7 +1382,7 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                         className={cx(
                           "text-cap text-tk-surface rounded-mark inline-flex min-w-6 basis-0 items-center justify-center font-medium",
                           NUM,
-                          HUE_DOT[BAND_HUE[b]],
+                          FLAG_BAR[BAND_FLAG[b]],
                           FOCUS,
                         )}
                       >
@@ -1387,7 +1414,8 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
               label={x.m.name}
               share={Math.min(12, x.mos ?? 12) / 12}
               value={x.mos == null ? "No use" : `${x.mos.toFixed(1)} months`}
-              chip={x.st === "ok" ? null : MOS_TAG[x.st]}
+              chip={MOS_TAG[x.st]}
+              bar={MOS_FLAG[x.st] ? FLAG_BAR[MOS_FLAG[x.st]!] : "bg-tk-ink-4"}
               onClick={() => {
                 setCardMed(x.m.id);
                 setSec("card");
@@ -1452,7 +1480,18 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                 )}
               >
                 <span className="text-cap text-tk-ink-3">{t.label}</span>
-                <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{t.value}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={cx(
+                      "text-head font-semibold",
+                      t.flag ? FLAG_TEXT[t.flag.tone] : "text-tk-ink",
+                      NUM,
+                    )}
+                  >
+                    {t.value}
+                  </span>
+                  {t.flag ? <Flag tone={t.flag.tone}>{t.flag.word}</Flag> : null}
+                </span>
                 <span className="text-cap text-tk-ink-3">{t.note}</span>
               </button>
             ))}
@@ -1953,7 +1992,15 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                   ugx(recv),
                   ugx(used),
                   ugx(shelfV),
-                  gap > 0 ? <Tag key="g">{ugx(gap)}</Tag> : "UGX 0",
+                  gap > 0 ? (
+                    <Flag key="g" tone="caution">
+                      {ugx(gap)} unexplained
+                    </Flag>
+                  ) : (
+                    <Flag key="g" tone="ok">
+                      Balances
+                    </Flag>
+                  ),
                   gap > 0 ? (
                     hasCase ? (
                       <Tag key="c" state="doing">
@@ -2128,7 +2175,11 @@ export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) 
                       </>
                     }
                     tags={
-                      done ? <Tag state="done">{done}</Tag> : w > 0 ? <Tag>At risk</Tag> : undefined
+                      done ? (
+                        <Tag state="done">{done}</Tag>
+                      ) : w > 0 ? (
+                        <Flag tone="caution">At risk</Flag>
+                      ) : undefined
                     }
                     action={
                       done ? undefined : (
@@ -2727,7 +2778,7 @@ function OrderSection({
                       {n0(Math.round(use))}
                     </td>
                     <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right align-top", NUM)}>
-                      {here ? n0(here) : <Tag state="doing">Out</Tag>}
+                      {here ? n0(here) : <Flag tone="critical">Out</Flag>}
                     </td>
                     <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right align-top", NUM)}>
                       {r.mos == null ? "No use" : r.mos.toFixed(1)}
