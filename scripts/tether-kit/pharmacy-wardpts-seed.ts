@@ -114,6 +114,8 @@ export interface OutPt {
    * clinic that would name it stay hidden, and showing them asks for a reason that goes in the audit log.
    */
   sensitive?: boolean;
+  /** Why the patient gets no SMS; none means they agreed to reminders. */
+  noSms?: string;
 }
 /** Why doses were missed, as the patient said at the window. */
 export const MISS_WHY = [
@@ -226,6 +228,71 @@ export interface CourseLine {
   ended?: string;
 }
 
+/** Why a reminder goes out. Messages never name a medicine, a clinic or a diagnosis. */
+export const SMS_KIND = [
+  "Refill due",
+  "Missed refill",
+  "Course check-in",
+  "Ready to collect",
+] as const;
+export type SmsKind = (typeof SMS_KIND)[number];
+export interface OpSms {
+  id: string;
+  pt: string;
+  kind: SmsKind;
+  /** The refills or course it is about, for the pharmacy only: never in the message. */
+  about: string[];
+  at: string;
+  state: "scheduled" | "sent" | "delivered" | "replied" | "failed";
+  reply?: "1" | "2";
+  failed?: string;
+  done?: string;
+}
+/** A medicine the patient takes that this pharmacy did not hand over, as they told us. */
+export interface OtherMed {
+  key: string;
+  name: string;
+  from: string;
+  at: string;
+  by: string;
+}
+/**
+ * Pairs the interaction check looks for, by medicine id or other-medicine key. Sample entries for the preview:
+ * the real list, its wording and what to advise come from a signed interaction source.
+ */
+export const IX: { a: string; b: string; kind: string; word: string }[] = [
+  {
+    a: "m2",
+    b: "m6",
+    kind: "Same class",
+    word: "Two calcium-channel blockers on one record: amlodipine and nifedipine",
+  },
+  {
+    a: "m7",
+    b: "antacid",
+    kind: "Absorption",
+    word: "Antacids reduce how much ciprofloxacin is absorbed",
+  },
+  {
+    a: "m7",
+    b: "m4",
+    kind: "Absorption",
+    word: "Iron reduces how much ciprofloxacin is absorbed",
+  },
+];
+export interface IxAck {
+  by: string;
+  at: string;
+  how: string;
+}
+/** A request to the main store for outpatient stock. */
+export interface OpRequest {
+  med: string;
+  units: number;
+  at: string;
+  by: string;
+}
+
 export interface WardptsState {
   seq: number;
   inpts: InPt[];
@@ -237,6 +304,11 @@ export interface WardptsState {
   courses: CourseLine[];
   opNotes: Record<string, Note[]>;
   sideFx: SideFx[];
+  opSms: OpSms[];
+  otherMeds: Record<string, OtherMed[]>;
+  /** Interaction flags reviewed, by patient and pair. */
+  ixAck: Record<string, IxAck>;
+  opRequests: OpRequest[];
   /** Units of each outpatient medicine at the Dispensary. */
   opStock: Record<string, number>;
 }
@@ -971,6 +1043,7 @@ export const WP_SEED: WardptsState = {
       age: 63,
       clinic: "Chronic care clinic",
       phone: "0757 ··· 747",
+      noSms: "Asked not to get SMS: shares the phone",
       conds: ["Type 2 diabetes"],
     },
     {
@@ -1266,6 +1339,81 @@ export const WP_SEED: WardptsState = {
     ],
     o8: [{ t: "Treatment supporter named: her daughter", at: "16 Nov", by: PH }],
   },
+  opSms: [
+    {
+      id: "s1",
+      pt: "o2",
+      kind: "Missed refill",
+      about: ["q3"],
+      at: "Today 08:00",
+      state: "delivered",
+    },
+    {
+      id: "s2",
+      pt: "o6",
+      kind: "Refill due",
+      about: ["q5"],
+      at: "Today 08:00",
+      state: "replied",
+      reply: "1",
+    },
+    {
+      id: "s3",
+      pt: "o8",
+      kind: "Refill due",
+      about: ["q7", "q8"],
+      at: "Today 14:00",
+      state: "scheduled",
+    },
+    {
+      id: "s4",
+      pt: "o5",
+      kind: "Course check-in",
+      about: ["k2"],
+      at: "Today 09:00",
+      state: "failed",
+      failed: "Number not reachable",
+    },
+    {
+      id: "s5",
+      pt: "o3",
+      kind: "Refill due",
+      about: ["q4"],
+      at: "31 Dec 08:00",
+      state: "scheduled",
+    },
+    {
+      id: "s6",
+      pt: "o1",
+      kind: "Refill due",
+      about: ["q1", "q2"],
+      at: "28 Nov 08:00",
+      state: "replied",
+      reply: "2",
+    },
+  ],
+  otherMeds: {
+    o5: [
+      {
+        key: "antacid",
+        name: "Antacid tablets",
+        from: "Bought at a drug shop",
+        at: "Tue 8 Dec",
+        by: "Ivan Kizza",
+      },
+    ],
+    o8: [
+      {
+        key: "paracetamol",
+        name: "Paracetamol, when needed",
+        from: "At home",
+        at: "16 Nov",
+        by: PH,
+      },
+    ],
+  },
+  ixAck: {},
+  opRequests: [],
   sideFx: [
     {
       id: "fx1",

@@ -69,6 +69,7 @@ import { Blurred, MedName, WitnessStep } from "./pharmacy-parts";
 import {
   FX_HOW,
   GOING,
+  IX,
   LINE_REGIMEN,
   LONG_STAY,
   MISS_WHY,
@@ -90,6 +91,8 @@ type CourseLine = WardptsState["courses"][number];
 type OutPt = WardptsState["outpts"][number];
 type SideFx = WardptsState["sideFx"][number];
 type MissWhy = (typeof MISS_WHY)[number];
+type OpSms = WardptsState["opSms"][number];
+type SmsKind = OpSms["kind"];
 
 const TODAY = `Today ${NOW.time}`;
 const TODAY_DATE = "11 Dec";
@@ -4551,7 +4554,15 @@ const timing = (c: Chronic) => {
 const courseWord = (k: CourseLine) =>
   k.ended ? `Ended ${k.ended}` : k.due ? "Check-in due" : `Day ${k.day} of ${k.total}`;
 
-type OpView = "refills" | "orders" | "courses" | "adherence" | "fx" | "patients";
+type OpView =
+  | "refills"
+  | "orders"
+  | "courses"
+  | "adherence"
+  | "fx"
+  | "sms"
+  | "forecast"
+  | "patients";
 
 export function OutpatientsPage() {
   const { w, view, setView } = useWp();
@@ -4605,10 +4616,17 @@ export function OutpatientsPage() {
             label: "Side effects",
             count: w.sideFx.filter((x) => x.state === "open").length,
           },
+          {
+            value: "sms",
+            label: "SMS",
+            count: w.opSms.filter((m) => m.state === "failed" || (m.reply === "2" && !m.done))
+              .length,
+          },
+          { value: "forecast", label: "Forecast" },
           { value: "patients", label: "Patients", count: w.outpts.length },
         ]}
       />
-      {v !== "adherence" ? (
+      {v !== "adherence" && v !== "sms" && v !== "forecast" ? (
         <OpGlance
           rf={v === "refills" ? rf : null}
           onRefills={(f) => {
@@ -4639,11 +4657,752 @@ export function OutpatientsPage() {
         <OrdersTab onOpen={setOpen} onRefill={setRefill} />
       ) : v === "fx" ? (
         <SideFxTab onOpen={setOpen} />
+      ) : v === "sms" ? (
+        <SmsTab onOpen={setOpen} />
+      ) : v === "forecast" ? (
+        <ForecastTab onOpen={setOpen} />
       ) : (
         <PatientsTab onOpen={setOpen} />
       )}
       {dialogs}
     </>
+  );
+}
+
+/* ─── SMS reminders ─────────────────────────────────────────────────────────────────────────────────── */
+
+/** Sample wording: first name only, and never a medicine, a clinic or a diagnosis. The signed wording is in Reminders. */
+const smsText = (kind: SmsKind, name: string) => {
+  const first = name.split(" ")[0];
+  return kind === "Refill due"
+    ? `Hello ${first}, this is the pharmacy at ${HOSPITAL}. Your medicines are due for collection. Reply 1 if you are coming, 2 if you need help.`
+    : kind === "Missed refill"
+      ? `Hello ${first}, the pharmacy at ${HOSPITAL} has your medicines ready for you. Reply 1 if you are coming, 2 if you need help.`
+      : kind === "Course check-in"
+        ? `Hello ${first}, the pharmacy at ${HOSPITAL} is checking in. Reply 1 if you are taking every dose, 2 if you need help.`
+        : `Hello ${first}, your medicines are ready at the pharmacy, ${HOSPITAL}. Reply 2 if you need help.`;
+};
+const SMS_STATE: Record<OpSms["state"], string> = {
+  scheduled: "Scheduled",
+  sent: "Sent",
+  delivered: "Delivered",
+  replied: "Replied",
+  failed: "Not delivered",
+};
+/** What a refill or course on an SMS is, for the pharmacy's eyes only. */
+const aboutWord = (w: WardptsState, ids: string[]) =>
+  ids
+    .map((id) => {
+      const m = w.chronic.find((c) => c.id === id)?.med ?? w.courses.find((k) => k.id === id)?.med;
+      return m ? OP_MEDS[m]!.name : "";
+    })
+    .filter(Boolean)
+    .join(", ");
+
+/** Queues or sends one reminder, unless the patient asked for none. */
+function useSms() {
+  const { w, change, say } = useWp();
+  return (pt: string, kind: SmsKind, about: string[], now = false) => {
+    const p = w.outpts.find((x) => x.id === pt)!;
+    if (p.noSms) return say(`${p.name} gets no SMS: ${p.noSms}.`);
+    change((x) => {
+      x.opSms.unshift({
+        id: `s${x.seq++}`,
+        pt,
+        kind,
+        about,
+        at: now ? `Today ${NOW.time}` : "Today 14:00",
+        state: now ? "sent" : "scheduled",
+      });
+    });
+    say(now ? `SMS sent to ${p.name} (sample).` : `SMS scheduled for ${p.name} at 14:00 (sample).`);
+  };
+}
+
+/** Reminders as a table, for the list or one patient. */
+function SmsGrid({ rows, onOpen }: { rows: OpSms[]; onOpen?: (id: string) => void }) {
+  const { w, change, say } = useWp();
+  const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
+  const set = (id: string, f: (m: OpSms) => void, word: string) => {
+    change((x) => f(x.opSms.find((m) => m.id === id)!));
+    say(word);
+  };
+  return (
+    <Grid
+      label="SMS reminders"
+      rows={rows}
+      rowKey={(m) => m.id}
+      empty="No messages."
+      expand={(m) => (
+        <div className="flex flex-col gap-1 px-4 py-3">
+          <span className="text-cap text-tk-ink-3">The message, as the patient reads it</span>
+          <p className="text-ui text-tk-ink bg-tk-sunk rounded-ctl m-0 max-w-xl px-3 py-2">
+            {smsText(m.kind, pt(m.pt).name)}
+          </p>
+          <span className="text-cap text-tk-ink-3">
+            Sample wording. It never names a medicine, a clinic or a diagnosis; the signed wording
+            and send times are set in Reminders.
+          </span>
+        </div>
+      )}
+      cols={[
+        ...(onOpen
+          ? [
+              {
+                key: "pt",
+                head: "Patient",
+                cell: (m: OpSms) => (
+                  <PtLink
+                    name={pt(m.pt).name}
+                    no={pt(m.pt).no}
+                    more={pt(m.pt).phone}
+                    onOpen={() => onOpen(m.pt)}
+                  />
+                ),
+              },
+            ]
+          : []),
+        {
+          key: "kind",
+          head: "Reminder",
+          cell: (m: OpSms) => (
+            <span className="flex flex-col">
+              <span className="text-tk-ink font-medium">{m.kind}</span>
+              <span className="text-cap text-tk-ink-3">{aboutWord(w, m.about)}</span>
+            </span>
+          ),
+        },
+        {
+          key: "at",
+          head: "When",
+          cell: (m: OpSms) => <span className="whitespace-nowrap">{m.at}</span>,
+        },
+        {
+          key: "state",
+          head: "State",
+          cell: (m: OpSms) => (
+            <span className="flex flex-col items-start gap-0.5">
+              <Tag
+                state={
+                  m.state === "scheduled"
+                    ? "todo"
+                    : m.state === "failed"
+                      ? "doing"
+                      : m.state === "replied" && m.reply === "2" && !m.done
+                        ? "doing"
+                        : "done"
+                }
+              >
+                {SMS_STATE[m.state]}
+              </Tag>
+              {m.failed ? <span className="text-cap text-tk-ink-3">{m.failed}</span> : null}
+            </span>
+          ),
+        },
+        {
+          key: "reply",
+          head: "Reply",
+          cell: (m: OpSms) =>
+            m.reply ? (
+              <span className="flex flex-col">
+                <span className="text-tk-ink">
+                  {m.reply === "1"
+                    ? m.kind === "Course check-in"
+                      ? "1 · Taking every dose"
+                      : "1 · Coming"
+                    : "2 · Needs help"}
+                </span>
+                {m.done ? <span className="text-cap text-tk-ink-3">{m.done}</span> : null}
+              </span>
+            ) : (
+              <span className="text-tk-ink-3">None</span>
+            ),
+        },
+        {
+          key: "act",
+          head: "",
+          cell: (m: OpSms) => (
+            <span className="flex justify-end gap-1">
+              {m.state === "scheduled" ? (
+                <>
+                  <Button
+                    size="s"
+                    tone="ghost"
+                    onClick={() => {
+                      change((x) => {
+                        x.opSms = x.opSms.filter((y) => y.id !== m.id);
+                      });
+                      say("Message cancelled.");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="s"
+                    onClick={() =>
+                      set(
+                        m.id,
+                        (y) => {
+                          y.state = "sent";
+                          y.at = `Today ${NOW.time}`;
+                        },
+                        "SMS sent (sample).",
+                      )
+                    }
+                  >
+                    Send now
+                  </Button>
+                </>
+              ) : m.state === "failed" ? (
+                <>
+                  {onOpen ? (
+                    <Button size="s" tone="ghost" onClick={() => onOpen(m.pt)}>
+                      Call instead
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="s"
+                    onClick={() =>
+                      set(
+                        m.id,
+                        (y) => {
+                          y.state = "sent";
+                          y.at = `Today ${NOW.time}`;
+                          delete y.failed;
+                        },
+                        "SMS sent again (sample).",
+                      )
+                    }
+                  >
+                    Try again
+                  </Button>
+                </>
+              ) : m.reply === "2" && !m.done ? (
+                <Button
+                  size="s"
+                  tone="primary"
+                  icon={<PhoneIcon {...ICON} className="size-3.5" />}
+                  onClick={() =>
+                    set(m.id, (y) => (y.done = `Called back ${NOW.time}`), "Marked as called back.")
+                  }
+                >
+                  Called back
+                </Button>
+              ) : null}
+            </span>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+/** SMS reminders for outpatients: what is scheduled, what was delivered, and who replied asking for help. */
+function SmsTab({ onOpen }: { onOpen: (id: string) => void }) {
+  const { w, change, say } = useWp();
+  const [f, setF] = useState<"act" | "scheduled" | "sent" | "all">("act");
+  const act = (m: OpSms) => m.state === "failed" || (m.reply === "2" && !m.done);
+  const sent = (m: OpSms) => m.state !== "scheduled";
+  const test = { act, scheduled: (m: OpSms) => m.state === "scheduled", sent, all: () => true }[f];
+  const rows = w.opSms.filter(test);
+  /** Refills due this week with no reminder today, grouped by patient, skipping those who asked for none. */
+  const want = w.outpts
+    .filter((p) => !p.noSms)
+    .map((p) => ({
+      p,
+      cs: w.chronic.filter(
+        (c) =>
+          c.pt === p.id &&
+          !c.handed &&
+          ["out", "today", "week"].includes(rstate(c)) &&
+          !w.opSms.some((m) => m.about.includes(c.id) && /^Today/.test(m.at)),
+      ),
+    }))
+    .filter((x) => x.cs.length);
+  const off = w.outpts.filter((p) => p.noSms);
+  return (
+    <>
+      <section
+        aria-label="SMS today"
+        className="border-tk-line rounded-ctl bg-tk-line grid grid-cols-2 gap-px overflow-hidden border @2xl:grid-cols-4"
+      >
+        {[
+          ["Scheduled", w.opSms.filter((m) => m.state === "scheduled").length, "To go out"],
+          [
+            "Delivered or replied",
+            w.opSms.filter((m) => m.state === "delivered" || m.state === "replied").length,
+            "Reached the phone",
+          ],
+          ["Not delivered", w.opSms.filter((m) => m.state === "failed").length, "Call instead"],
+          [
+            "Asked for help",
+            w.opSms.filter((m) => m.reply === "2" && !m.done).length,
+            "Replied 2: call back",
+          ],
+        ].map(([k, n, note]) => (
+          <div key={k as string} className="bg-tk-surface flex flex-col gap-0.5 px-4 py-3">
+            <span className="text-cap text-tk-ink-3">{k}</span>
+            <span className={cx("text-title text-tk-ink font-semibold", NUM)}>{n}</span>
+            <span className="text-cap text-tk-ink-3">{note}</span>
+          </div>
+        ))}
+      </section>
+      <Panel
+        title="SMS reminders"
+        count={rows.length}
+        actions={
+          <Button
+            size="s"
+            tone="primary"
+            disabledReason={want.length ? undefined : "Every refill due this week has a reminder"}
+            onClick={() => {
+              change((x) => {
+                for (const { p, cs } of want)
+                  x.opSms.unshift({
+                    id: `s${x.seq++}`,
+                    pt: p.id,
+                    kind: cs.some((c) => rstate(c) === "out") ? "Missed refill" : "Refill due",
+                    about: cs.map((c) => c.id),
+                    at: "Today 14:00",
+                    state: "scheduled",
+                  });
+              });
+              say(`${plural(want.length, "reminder")} scheduled for 14:00 (sample).`);
+              setF("scheduled");
+            }}
+          >
+            {`Schedule reminders for refills due (${want.length})`}
+          </Button>
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+          <Filters
+            label="Show"
+            value={f}
+            onChange={setF}
+            options={[
+              { value: "act", label: "To act on", n: w.opSms.filter(act).length },
+              {
+                value: "scheduled",
+                label: "Scheduled",
+                n: w.opSms.filter((m) => m.state === "scheduled").length,
+              },
+              { value: "sent", label: "Sent", n: w.opSms.filter(sent).length },
+              { value: "all", label: "All", n: w.opSms.length },
+            ]}
+          />
+        </div>
+        <div className="mt-2">
+          <SmsGrid rows={rows} onOpen={onOpen} />
+        </div>
+        {off.length ? (
+          <p className="text-cap text-tk-ink-2 border-tk-line m-0 border-t px-4 py-2.5">
+            {`No SMS: ${off.map((p) => `${p.name} (${p.noSms})`).join("; ")}. Call them instead.`}
+          </p>
+        ) : null}
+        <Quiet>
+          Messages use the first name only and never name a medicine, a clinic or a diagnosis, so a
+          shared phone gives nothing away. Nothing is sent from this preview.
+        </Quiet>
+      </Panel>
+    </>
+  );
+}
+
+/* ─── Interaction checks ────────────────────────────────────────────────────────────────────────────── */
+
+const IX_HOW = [
+  "Checked with the patient: carry on",
+  "Asked the prescriber",
+  "The prescriber already knows",
+] as const;
+type IxHit = (typeof IX)[number] & { key: string; an: string; bn: string };
+/** The pairs found on one patient's medicines: refills, running courses and what they take from elsewhere. */
+const ixFor = (w: WardptsState, pt: string): { hits: IxHit[]; checked: string[] } => {
+  const other = w.otherMeds[pt] ?? [];
+  const meds = [
+    ...w.chronic.filter((c) => c.pt === pt).map((c) => c.med),
+    ...w.courses.filter((k) => k.pt === pt && !k.ended).map((k) => k.med),
+  ];
+  const keys = new Set([...meds, ...other.map((o) => o.key)]);
+  const name = (k: string) => OP_MEDS[k]?.name ?? other.find((o) => o.key === k)?.name ?? k;
+  return {
+    hits: IX.filter((x) => keys.has(x.a) && keys.has(x.b)).map((x) => ({
+      ...x,
+      key: `${pt}:${x.a}:${x.b}`,
+      an: name(x.a),
+      bn: name(x.b),
+    })),
+    checked: [...new Set([...meds.map((m) => OP_MEDS[m]!.name), ...other.map((o) => o.name)])],
+  };
+};
+
+/** One flag: the pair, the kind, the sentence, and whether someone has reviewed it. */
+function IxRow({ x, ack }: { x: IxHit; ack?: WardptsState["ixAck"][string] }) {
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex flex-wrap items-center gap-1.5">
+        <StatusTag tone={ack ? "info" : "caution"}>{ack ? "Reviewed" : "To review"}</StatusTag>
+        <Tag>{x.kind}</Tag>
+        <span className="text-ui text-tk-ink font-medium">{`${x.an} + ${x.bn}`}</span>
+      </span>
+      <span className="text-cap text-tk-ink-2">{x.word}</span>
+      {ack ? (
+        <span className="text-cap text-tk-ink-3">{`${ack.how} · ${ack.by} · ${ack.at}`}</span>
+      ) : null}
+    </span>
+  );
+}
+
+const OTHER_KINDS = [
+  { value: "antacid", label: "Antacid" },
+  { value: "m4", label: "Iron tablets" },
+  { value: "painkiller", label: "Painkiller" },
+  { value: "herbal", label: "Herbal medicine" },
+  { value: "other", label: "Something else" },
+] as const;
+
+/** The interaction check on a record, with the medicines the patient takes from elsewhere. */
+function IxPanel({ pt }: { pt: string }) {
+  const { w, change, say, me } = useWp();
+  const { hits, checked } = ixFor(w, pt);
+  const other = w.otherMeds[pt] ?? [];
+  const [review, setReview] = useState<IxHit | null>(null);
+  const [how, setHow] = useState<(typeof IX_HOW)[number] | null>(null);
+  const [add, setAdd] = useState(false);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<string>("other");
+  const [from, setFrom] = useState("Bought at a drug shop");
+  const open = hits.filter((x) => !w.ixAck[x.key]);
+  return (
+    <Panel
+      title="Interaction check"
+      count={open.length}
+      aside={`${checked.length} medicines checked`}
+      actions={
+        <Button size="s" onClick={() => setAdd(true)}>
+          Add a medicine they take
+        </Button>
+      }
+    >
+      <div className="grid gap-x-6 gap-y-3 px-4 py-3 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-2.5">
+          {hits.length ? (
+            hits.map((x) => (
+              <div key={x.key} className="flex flex-wrap items-start justify-between gap-2">
+                <IxRow x={x} ack={w.ixAck[x.key]} />
+                {!w.ixAck[x.key] ? (
+                  <Button
+                    size="s"
+                    onClick={() => {
+                      setHow(null);
+                      setReview(x);
+                    }}
+                  >
+                    Review
+                  </Button>
+                ) : null}
+              </div>
+            ))
+          ) : (
+            <span className="text-ui text-tk-ink-2 inline-flex items-center gap-1.5">
+              <CheckIcon {...ICON} className="size-3.5" />
+              No pair found among the medicines checked.
+            </span>
+          )}
+          <span className="text-cap text-tk-ink-3">{`Checked: ${checked.join(", ")}`}</span>
+        </div>
+        <div className="border-tk-line flex min-w-0 flex-col gap-1.5 @3xl:border-l @3xl:pl-6">
+          <span className="text-cap text-tk-ink-3">From elsewhere, as they told us</span>
+          {other.length ? (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {other.map((o) => (
+                <li key={o.name} className="flex flex-col">
+                  <span className="text-ui text-tk-ink">{o.name}</span>
+                  <span className="text-cap text-tk-ink-3">{`${o.from} · ${o.at} · ${o.by}`}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="text-ui text-tk-ink-3">None recorded. Ask at the next refill.</span>
+          )}
+        </div>
+      </div>
+      <Quiet>
+        Sample pairs for the preview. The real check reads a signed interaction source, and what to
+        advise for each pair is signed wording, not shown here.
+      </Quiet>
+      {review ? (
+        <FormDialog
+          open
+          onClose={() => setReview(null)}
+          title={`Review: ${review.an} + ${review.bn}`}
+          description={review.word}
+          submit="Record the review"
+          missing={how ? undefined : "Say what you did"}
+          onSubmit={() => {
+            change((x) => {
+              x.ixAck[review.key] = { by: me, at: TODAY, how: how! };
+            });
+            say("Interaction review recorded.");
+            setReview(null);
+          }}
+        >
+          <Sub>What did you do?</Sub>
+          <RadioGroup
+            label="What did you do?"
+            value={how}
+            onChange={setHow}
+            options={IX_HOW.map((x) => ({ value: x, label: x }))}
+          />
+        </FormDialog>
+      ) : null}
+      {add ? (
+        <FormDialog
+          open
+          onClose={() => setAdd(false)}
+          title="Add a medicine they take"
+          description="Medicines from a drug shop, another clinic or at home, as the patient says."
+          submit="Add and check"
+          missing={name.trim() ? undefined : "Type the medicine"}
+          onSubmit={() => {
+            change((x) => {
+              (x.otherMeds[pt] ??= []).push({
+                key: kind,
+                name: name.trim(),
+                from,
+                at: TODAY_DATE,
+                by: me,
+              });
+            });
+            say(`${name.trim()} added; the check ran again.`);
+            setAdd(false);
+            setName("");
+          }}
+        >
+          <TextField label="Medicine" value={name} onChange={setName} />
+          <Segments
+            label="Kind"
+            value={kind}
+            onChange={setKind}
+            options={OTHER_KINDS.map((x) => ({ value: x.value, label: x.label }))}
+          />
+          <Segments
+            label="From"
+            value={from}
+            onChange={setFrom}
+            options={["Bought at a drug shop", "Another clinic", "At home"].map((x) => ({
+              value: x,
+              label: x,
+            }))}
+          />
+        </FormDialog>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** The interaction check inside a refill: every flag not yet reviewed needs an answer before handing over. */
+function IxCheck({
+  pt,
+  value,
+  onChange,
+}: {
+  pt: string;
+  value: Record<string, (typeof IX_HOW)[number]>;
+  onChange: (v: Record<string, (typeof IX_HOW)[number]>) => void;
+}) {
+  const { w } = useWp();
+  const { hits, checked } = ixFor(w, pt);
+  return (
+    <div className="flex flex-col gap-2">
+      <Sub aside={`${checked.length} medicines`}>Interaction check</Sub>
+      {hits.length ? (
+        hits.map((x) => (
+          <div key={x.key} className="border-tk-line rounded-ctl flex flex-col gap-2 border p-3">
+            <IxRow x={x} ack={w.ixAck[x.key]} />
+            {!w.ixAck[x.key] ? (
+              <RadioGroup
+                label={`What did you do about ${x.an} and ${x.bn}?`}
+                value={value[x.key] ?? null}
+                onChange={(v) => onChange({ ...value, [x.key]: v })}
+                options={IX_HOW.map((h) => ({ value: h, label: h }))}
+              />
+            ) : null}
+          </div>
+        ))
+      ) : (
+        <span className="text-cap text-tk-ink-2 inline-flex items-center gap-1.5">
+          <CheckIcon {...ICON} className="size-3.5" />
+          {`No pair found: ${checked.join(", ")}`}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/* ─── Refill forecast ───────────────────────────────────────────────────────────────────────────────── */
+
+const WEEKS = ["11–17 Dec", "18–24 Dec", "25–31 Dec", "1–7 Jan"];
+type Due = { c: Chronic; wk: number; units: number; off: number };
+/** Refills due in the next four weeks: each prescription's next run-out, then every supply after it. */
+const forecast = (w: WardptsState): Due[] =>
+  w.chronic.flatMap((c) => {
+    const out: Due[] = [];
+    const size = c.visits.at(-1)!.units;
+    for (let off = c.handed ? c.sig.days : Math.max(0, c.daysLeft); off < 28; off += c.sig.days)
+      out.push({ c, wk: Math.floor(off / 7), units: size, off });
+    return out;
+  });
+
+/** Units the Dispensary will hand over in the next four weeks, by medicine and week, against what it holds. */
+function ForecastTab({ onOpen }: { onOpen: (id: string) => void }) {
+  const { w, change, say, me } = useWp();
+  const due = forecast(w);
+  const meds = Object.keys(OP_MEDS).filter((m) => w.chronic.some((c) => c.med === m));
+  const rows = meds.map((m) => {
+    const ds = due.filter((d) => d.c.med === m);
+    const weeks = WEEKS.map((_, i) => ds.filter((d) => d.wk === i));
+    const need = ds.reduce((a, d) => a + d.units, 0);
+    const have = w.opStock[m] ?? 0;
+    let run = 0;
+    const shortWk = weeks.findIndex((wk) => (run += wk.reduce((a, d) => a + d.units, 0)) > have);
+    return { m, ds, weeks, need, have, shortWk, short: Math.max(0, need - have) };
+  });
+  const peak = Math.max(
+    1,
+    ...rows.flatMap((r) => r.weeks.map((wk) => wk.reduce((a, d) => a + d.units, 0))),
+  );
+  const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
+  const asked = (m: string) => w.opRequests.find((r) => r.med === m);
+  return (
+    <Panel
+      title="Refill forecast · next 4 weeks"
+      count={rows.length}
+      aside={`${plural(due.length, "refill")} · ${rows.filter((r) => r.short).length} short`}
+    >
+      <Grid
+        label="Refill forecast"
+        rows={rows}
+        rowKey={(r) => r.m}
+        expand={(r) => (
+          <ul className="divide-tk-line m-0 flex list-none flex-col divide-y px-4 py-1">
+            {r.ds
+              .sort((a, b) => a.off - b.off)
+              .map((d, i) => (
+                <li
+                  key={i}
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5"
+                >
+                  <PtLink name={pt(d.c.pt).name} no={pt(d.c.pt).no} onOpen={() => onOpen(d.c.pt)} />
+                  <span className={cx("text-cap text-tk-ink-2", NUM)}>
+                    {`${d.off === 0 ? (rstate(d.c) === "out" ? "Ran out" : "Today") : `In ${plural(d.off, "day")}`} · week of ${WEEKS[d.wk]} · ${units(d.units)}`}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        )}
+        cols={[
+          {
+            key: "med",
+            head: "Medicine",
+            cell: (r) => (
+              <span className="flex flex-col">
+                <OpMed id={r.m} />
+                <span className="text-cap text-tk-ink-3">{plural(r.ds.length, "refill")}</span>
+              </span>
+            ),
+          },
+          ...WEEKS.map((wl, i) => ({
+            key: `w${i}`,
+            head: wl,
+            cell: (r: (typeof rows)[number]) => {
+              const u = r.weeks[i]!.reduce((a, d) => a + d.units, 0);
+              return (
+                <span className="flex min-w-16 flex-col gap-1">
+                  <span className={cx(u ? "text-tk-ink font-medium" : "text-tk-ink-3", NUM)}>
+                    {u || "–"}
+                  </span>
+                  <span aria-hidden className="bg-tk-sunk rounded-mark block h-1.5 w-full">
+                    {u ? (
+                      <span
+                        className={cx(
+                          "rounded-mark block h-full",
+                          r.shortWk !== -1 && i >= r.shortWk ? FLAG_BAR.caution : "bg-tk-ink-2",
+                        )}
+                        style={{ width: `${(u / peak) * 100}%` }}
+                      />
+                    ) : null}
+                  </span>
+                </span>
+              );
+            },
+          })),
+          {
+            key: "need",
+            head: "Need",
+            right: true,
+            cell: (r) => <span className={cx("text-tk-ink font-semibold", NUM)}>{r.need}</span>,
+          },
+          {
+            key: "have",
+            head: "At the Dispensary",
+            right: true,
+            cell: (r) => <span className={NUM}>{r.have}</span>,
+          },
+          {
+            key: "state",
+            head: "Cover",
+            cell: (r) => (
+              <span className="flex flex-col items-start gap-0.5">
+                <Flag tone={r.have === 0 && r.need ? "critical" : r.short ? "caution" : "ok"}>
+                  {r.have === 0 && r.need
+                    ? "None in stock"
+                    : r.short
+                      ? `Short ${units(r.short)}`
+                      : "Enough for 4 weeks"}
+                </Flag>
+                {r.shortWk !== -1 ? (
+                  <span className="text-cap text-tk-ink-3">{`Runs short in the week of ${WEEKS[r.shortWk]}`}</span>
+                ) : null}
+              </span>
+            ),
+          },
+          {
+            key: "act",
+            head: "",
+            cell: (r) =>
+              asked(r.m) ? (
+                <span className="flex flex-col items-end">
+                  <Tag state="doing">Asked the main store</Tag>
+                  <span className="text-cap text-tk-ink-3">{`${units(asked(r.m)!.units)} · ${asked(r.m)!.at}`}</span>
+                </span>
+              ) : (
+                <span className="flex justify-end">
+                  <Button
+                    size="s"
+                    tone={r.short ? "primary" : "secondary"}
+                    disabledReason={r.short ? undefined : "Enough for the next 4 weeks"}
+                    onClick={() => {
+                      change((x) => {
+                        x.opRequests.push({ med: r.m, units: r.short, at: TODAY, by: me });
+                      });
+                      say(`Asked the main store for ${units(r.short)} of ${OP_MEDS[r.m]!.name}.`);
+                    }}
+                  >
+                    {r.short ? `Ask for ${r.short}` : "Ask the main store"}
+                  </Button>
+                </span>
+              ),
+          },
+        ]}
+      />
+      <Quiet>
+        Worked out from each prescription&apos;s run-out date and supply size; short courses are
+        one-off and not forecast. How much to keep in reserve is a signed stock rule, not shown
+        here.
+      </Quiet>
+    </Panel>
   );
 }
 
@@ -6670,7 +7429,7 @@ function RxCard({
   );
 }
 
-type RecView = "history" | "fx" | "notes" | "activity";
+type RecView = "history" | "fx" | "sms" | "notes" | "activity";
 
 function OutpatientRecord({
   id,
@@ -6681,7 +7440,7 @@ function OutpatientRecord({
   onRefill: (id: string) => void;
   onCheck: (id: string) => void;
 }) {
-  const { w, change, say, me } = useWp();
+  const { w, change, me } = useWp();
   const p = w.outpts.find((x) => x.id === id)!;
   const chronic = [...w.chronic.filter((c) => c.pt === id)].sort((a, b) => a.daysLeft - b.daysLeft);
   const courses = w.courses.filter((k) => k.pt === id);
@@ -6690,6 +7449,8 @@ function OutpatientRecord({
   const [fxOpen, setFxOpen] = useState(false);
   const [rx, setRx] = useState<string | null>(null);
   const [tab, setTab] = useState<RecView>("history");
+  const sms = useSms();
+  const smsRows = w.opSms.filter((m) => m.pt === id);
   const next =
     chronic.find(
       (c) => !c.handed && (rstate(c) === "out" || rstate(c) === "today") && !refillBlock(c),
@@ -6757,8 +7518,8 @@ function OutpatientRecord({
     [<PhoneIcon key="i" {...ICON} className="size-3.5" />, "Phone", p.phone],
     [
       <UserIcon key="i" {...ICON} className="size-3.5" />,
-      "Multi-month",
-      p.stable ? "Recorded as stable" : "Not recorded",
+      "Multi-month · SMS",
+      `${p.stable ? "Stable" : "Not recorded"} · ${p.noSms ? "No SMS" : "SMS reminders on"}`,
     ],
   ];
   const openRx = rx ? (chronic.find((c) => c.id === rx) ?? courses.find((k) => k.id === rx)) : null;
@@ -6785,15 +7546,25 @@ function OutpatientRecord({
             <Button
               size="s"
               tone="ghost"
-              disabledReason={chronic.length ? undefined : "No chronic refills"}
-              onClick={() => {
-                change((x) =>
-                  x.chronic.filter((c) => c.pt === id).forEach((c) => (c.reminded = true)),
-                );
-                say(
-                  `Reminder SMS queued for ${p.name} (sample). Wording and timing are signed in Reminders.`,
-                );
-              }}
+              disabledReason={
+                p.noSms
+                  ? `No SMS: ${p.noSms}`
+                  : chronic.length || courses.length
+                    ? undefined
+                    : "Nothing to remind about"
+              }
+              onClick={() =>
+                sms(
+                  id,
+                  chronic[0]
+                    ? rstate(chronic[0]) === "out"
+                      ? "Missed refill"
+                      : "Refill due"
+                    : "Course check-in",
+                  chronic[0] ? chronic.map((c) => c.id) : courses.map((k) => k.id),
+                  true,
+                )
+              }
             >
               Send a reminder
             </Button>
@@ -6858,6 +7629,7 @@ function OutpatientRecord({
           ))}
         </ul>
       </section>
+      <IxPanel pt={id} />
       <Views
         label="Record views"
         value={tab}
@@ -6865,6 +7637,7 @@ function OutpatientRecord({
         tabs={[
           { value: "history", label: "Refills and counts" },
           { value: "fx", label: "Side effects", count: fxRows.length },
+          { value: "sms", label: "SMS", count: smsRows.length },
           { value: "notes", label: "Counselling", count: notes.length },
           { value: "activity", label: "Activity", count: events.length },
         ]}
@@ -6898,6 +7671,14 @@ function OutpatientRecord({
           }
         >
           <SideFxGrid rows={fxRows} />
+        </Panel>
+      ) : tab === "sms" ? (
+        <Panel
+          title="SMS reminders"
+          count={smsRows.length}
+          aside={p.noSms ? `No SMS: ${p.noSms}` : undefined}
+        >
+          <SmsGrid rows={smsRows} />
         </Panel>
       ) : tab === "notes" ? (
         <NotesPanel
@@ -6967,9 +7748,12 @@ function RefillDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [why, setWhy] = useState<MissWhy[]>([]);
   const [fx, setFx] = useState("");
   const [fxHow, setFxHow] = useState<(typeof FX_HOW)[number] | null>(null);
+  const [ix, setIx] = useState<Record<string, (typeof IX_HOW)[number]>>({});
+  const ixOpen = ixFor(w, c.pt).hits.filter((x) => !w.ixAck[x.key] && !ix[x.key]);
   const missed = reading === "Missing some" || reading === "Missing many";
-  const missing =
-    !none && back.trim() === ""
+  const missing = ixOpen.length
+    ? "Review the interaction flag first"
+    : !none && back.trim() === ""
       ? "Type the count, or tick that they didn't bring them"
       : !none && !reading
         ? "Record how the count reads"
@@ -7002,6 +7786,7 @@ function RefillDialog({ id, onClose }: { id: string; onClose: () => void }) {
           });
           y.handed = true;
           y.prepacked = false;
+          for (const [key, how] of Object.entries(ix)) x.ixAck[key] = { by: me, at: TODAY, how };
           if (y.order?.stage === "approved") {
             y.rx = { by: y.order.dr, at: TODAY_DATE, left: 0 };
             delete y.order;
@@ -7032,6 +7817,7 @@ function RefillDialog({ id, onClose }: { id: string; onClose: () => void }) {
           {supplyWord(c)} · runs out {c.runsOut} · {timing(c)}
         </span>
       </Inset>
+      <IxCheck pt={c.pt} value={ix} onChange={setIx} />
       <Sub>Pill count: how many did they bring back?</Sub>
       <Field label="Brought back">
         {(ids) => (
