@@ -61,16 +61,12 @@ import { PharmContext, usePharm } from "./pharmacy-desk";
 import { DispensePage, waitingRx } from "./pharmacy-dispense";
 import { INFO, ugx } from "./pharmacy-med-info";
 import { MedicinesPage } from "./pharmacy-medicines";
-import {
-  ImmunisationPage,
-  InpatientsPage,
-  OutpatientsPage,
-  RemindersPage,
-} from "./pharmacy-patients";
+import { ImmunisationPage, RemindersPage } from "./pharmacy-patients";
 import { RecordsPage, SetupPage, TeamPage } from "./pharmacy-records";
 import { seed } from "./pharmacy-seed";
 import { StorePage } from "./pharmacy-store";
 import { have, valueAt } from "./pharmacy-store-logic";
+import { InpatientsPage, OutpatientsPage } from "./pharmacy-wardpts";
 
 const PAGES: Record<Page, DeskPageDef> = {
   today: {
