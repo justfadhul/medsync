@@ -7,6 +7,7 @@
  */
 
 import type { MedInfo } from "./pharmacy-med-info";
+import type { SetupState } from "./pharmacy-setup-seed";
 
 export type Page =
   | "today"
@@ -608,5 +609,7 @@ export interface PharmState {
   };
   witnessAsks: WitnessAsk[];
   store: StoreState;
+  /** Set-up's own records (going live, places, rules, roster, messages); absent until Set-up first changes one. */
+  setup?: SetupState;
   sim: number;
 }
