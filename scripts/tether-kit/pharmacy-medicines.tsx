@@ -948,6 +948,61 @@ function Peek({ row: r, edit, onOpen }: { row: Row; edit: boolean; onOpen: () =>
       n: r.i.reviewedDays ? `Reviewed ${r.i.reviewedDays} days ago` : "Reviewed today",
     },
   ];
+
+  /* Outside Set-up the row only needs the essentials; the full record has the rest. */
+  if (!edit) {
+    const facts: [string, React.ReactNode][] = [
+      ["On hand", units(r.d.have, r.i.unit)],
+      ["Cover", r.d.cover == null ? "No use" : `${r.d.cover} days`],
+      [
+        "Use first",
+        firstLive ? (
+          <>
+            <Code>{firstLive.batch}</Code>
+            {r.d.exp != null ? ` · ${expDate(r.d.exp)}` : ""}
+          </>
+        ) : (
+          "No stock"
+        ),
+      ],
+      [
+        "Price",
+        r.i.free ? "Free" : r.i.price == null ? "Not set" : `${ugx(r.i.price)} per ${r.i.unit}`,
+      ],
+    ];
+    return (
+      <div
+        ref={box}
+        style={w ? { width: w } : undefined}
+        role="region"
+        aria-label={`${r.m.name}: properties`}
+        className="sticky left-0 flex flex-col gap-3 px-4 py-3 whitespace-normal @3xl:pl-12"
+      >
+        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-2 @3xl:grid-cols-4">
+          {facts.map(([k, v]) => (
+            <div key={k} className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-cap text-tk-ink-3">{k}</dt>
+              <dd className={cx("text-ui text-tk-ink m-0 font-medium", NUM)}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <span className={cx("text-cap text-tk-ink-2 flex flex-wrap gap-x-3 gap-y-1", NUM)}>
+            {places
+              .filter((x) => x.level != null || x.have > 0)
+              .map((x) => (
+                <span key={x.p.id}>
+                  {placeName(x.p.id)} <span className="text-tk-ink font-medium">{x.have}</span>
+                </span>
+              ))}
+          </span>
+          <Button size="s" tone="ghost" onClick={onOpen}>
+            Open the full record
+          </Button>
+        </div>
+      </div>
+    );
+  }
   const CARD = "bg-tk-surface border-tk-line rounded-panel flex min-w-0 flex-col gap-3 border p-4";
 
   return (

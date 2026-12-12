@@ -217,7 +217,7 @@ const deg = (v: number, dp = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.ab
 const dur = (m: number) =>
   m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 type ColdState = "ok" | "high" | "low" | "freeze";
-const coldState = (v: number): ColdState =>
+export const coldState = (v: number): ColdState =>
   v > HIGH ? "high" : v < FREEZE ? "freeze" : v < LOW ? "low" : "ok";
 const STATE_WORD: Record<ColdState, string> = {
   ok: "In range 2–8 °C",
@@ -225,7 +225,7 @@ const STATE_WORD: Record<ColdState, string> = {
   low: "Too cold",
   freeze: "Freezing",
 };
-function TempTag({ v }: { v: number }) {
+export function TempTag({ v }: { v: number }) {
   const st = coldState(v);
   return <StatusTag tone={st === "ok" ? "ok" : "critical"}>{STATE_WORD[st]}</StatusTag>;
 }
@@ -1526,6 +1526,9 @@ function FridgeStrip({
     </Panel>
   );
 }
+
+/** Today's am or pm chart reading for a fridge, or null while it is not yet due or typed. */
+export const todayReading = (s: PharmState, id: string, slot: Slot) => reading(s, id, TODAY, slot);
 
 /** The reading for a page's figure strip: value and its time, never a limit. */
 export function coldFigure(fr: Fridge) {
