@@ -27,6 +27,7 @@ import {
   HospitalIcon,
   PauseIcon,
   PhoneIcon,
+  PillIcon,
   PlayIcon,
   PrinterIcon,
   StethoscopeIcon,
@@ -50,7 +51,6 @@ import {
   NUM,
   NumberInput,
   RadioGroup,
-  RollNumber,
   SearchBox,
   Segments,
   StatusTag,
@@ -58,17 +58,7 @@ import {
   SwapText,
   Tag,
 } from "@/components/tether-kit";
-import {
-  Chip,
-  Details,
-  FormDialog,
-  Inset,
-  Panel,
-  Quiet,
-  Sub,
-  TextField,
-  Views,
-} from "./desk-frame";
+import { Chip, FormDialog, Inset, Panel, Quiet, Sub, TextField, Views } from "./desk-frame";
 import { Csv } from "./pharmacy-cd";
 import { med, medName, NOW, placeName } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
@@ -512,57 +502,6 @@ function Search({
   );
 }
 
-/** A strip of figures; each opens what it counts. */
-function Tiles({
-  label,
-  tiles,
-}: {
-  label: string;
-  tiles: {
-    label: string;
-    value: string;
-    note: string;
-    go?: () => void;
-    flag?: { tone: "critical" | "caution"; word: string } | null;
-  }[];
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="divide-tk-line grid grid-cols-2 gap-y-2 @3xl:grid-cols-3 @5xl:auto-cols-fr @5xl:grid-flow-col @5xl:grid-cols-none @5xl:divide-x"
-    >
-      {tiles.map((t) => (
-        <button
-          key={t.label}
-          type="button"
-          onClick={t.go}
-          disabled={!t.go}
-          className={cx(
-            "enabled:hover:bg-tk-hover rounded-ctl flex min-w-0 flex-col gap-1 px-3 py-1.5 text-left",
-            FOCUS,
-          )}
-        >
-          <span className="text-cap text-tk-ink-3">{t.label}</span>
-          <span className="flex flex-wrap items-center gap-2">
-            <span
-              className={cx(
-                "text-head font-semibold",
-                t.flag ? FLAG_TEXT[t.flag.tone] : "text-tk-ink",
-                NUM,
-              )}
-            >
-              <RollNumber value={t.value} />
-            </span>
-            {t.flag ? <Flag tone={t.flag.tone}>{t.flag.word}</Flag> : null}
-          </span>
-          <span className="text-cap text-tk-ink-3">{t.note}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function Back({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <span>
@@ -962,8 +901,10 @@ function Glance({
 /** Where a to-do card points: the bed, the ward and the patient. */
 interface Who {
   bed?: string;
-  ward: WardId;
+  ward?: WardId;
   name?: string;
+  /** A short tag in place of the bed, such as a clinic or a phone. */
+  chip?: string;
 }
 
 /** How long each card stays in view before the row moves on by one. */
@@ -1097,16 +1038,17 @@ function TodoCards({
               {t.title}
             </b>
             <span className="flex min-w-0 items-center gap-1.5">
-              {t.who.bed ? (
+              {t.who.bed || t.who.chip ? (
                 <span className="rounded-mark border-tk-line text-cap text-tk-ink shrink-0 border px-1.5 font-semibold whitespace-nowrap">
-                  {`${t.who.bed} · ${placeName(t.who.ward).split(" ")[1] ?? ""}`}
+                  {t.who.chip ??
+                    `${t.who.bed} · ${t.who.ward ? (placeName(t.who.ward).split(" ")[1] ?? "") : ""}`}
                 </span>
               ) : null}
               <span
                 className="text-cap text-tk-ink-2 truncate"
-                title={t.who.name ?? placeName(t.who.ward)}
+                title={t.who.name ?? (t.who.ward ? placeName(t.who.ward) : "")}
               >
-                {t.who.name ?? placeName(t.who.ward)}
+                {t.who.name ?? (t.who.ward ? placeName(t.who.ward) : "")}
               </span>
             </span>
             <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">
@@ -4503,6 +4445,7 @@ export function OutpatientsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [refill, setRefill] = useState<string | null>(null);
   const [check, setCheck] = useState<string | null>(null);
+  const [rf, setRf] = useState<RFilter>("all");
   const dialogs = (
     <>
       {refill ? <RefillDialog key={refill} id={refill} onClose={() => setRefill(null)} /> : null}
@@ -4541,45 +4484,24 @@ export function OutpatientsPage() {
         ]}
       />
       {v !== "adherence" ? (
-        <Tiles
-          label="Outpatients at a glance"
-          tiles={[
-            {
-              label: "Ran out: missed refill",
-              value: String(st.filter((x) => x === "out").length),
-              note: "Call them",
-              go: () => setView("outpatients", "refills"),
-              flag: st.includes("out") ? { tone: "caution", word: "Follow up" } : null,
-            },
-            {
-              label: "Runs out today",
-              value: String(st.filter((x) => x === "today").length),
-              note: "Pre-pack so they only wait for the count",
-              go: () => setView("outpatients", "refills"),
-            },
-            {
-              label: "Due this week",
-              value: String(st.filter((x) => x === "week").length),
-              note: "Refills in the next 7 days",
-              go: () => setView("outpatients", "refills"),
-            },
-            {
-              label: "Courses running",
-              value: String(running.length),
-              note: `${running.filter((k) => k.due).length} need a check-in`,
-              go: () => setView("outpatients", "courses"),
-            },
-            {
-              label: "Missing doses at the last count",
-              value: String(missing),
-              note: "As read by the pharmacist",
-              go: () => setView("outpatients", "adherence"),
-            },
-          ]}
+        <OpGlance
+          rf={v === "refills" ? rf : null}
+          onRefills={(f) => {
+            setView("outpatients", "refills");
+            setRf(rf === f && v === "refills" ? "all" : f);
+          }}
+          checkIns={running.filter((k) => k.due).length}
+          running={running.length}
+          missing={missing}
+          onCourses={() => setView("outpatients", "courses")}
+          onCounts={() => setView("outpatients", "adherence")}
         />
       ) : null}
+      {v === "refills" || v === "courses" ? (
+        <OpToday onOpen={setOpen} onRefill={setRefill} onCheck={setCheck} />
+      ) : null}
       {v === "refills" ? (
-        <RefillsTab onOpen={setOpen} onRefill={setRefill} />
+        <RefillsTab onOpen={setOpen} onRefill={setRefill} f={rf} setF={setRf} />
       ) : v === "courses" ? (
         <CoursesTab onOpen={setOpen} onCheck={setCheck} />
       ) : v === "adherence" ? (
@@ -4589,6 +4511,231 @@ export function OutpatientsPage() {
       )}
       {dialogs}
     </>
+  );
+}
+
+/** Outpatients at a glance: every chronic refill by how soon it runs out, each part a filter, and the two follow-ups. */
+function OpGlance({
+  rf,
+  onRefills,
+  checkIns,
+  running,
+  missing,
+  onCourses,
+  onCounts,
+}: {
+  rf: RFilter | null;
+  onRefills: (f: RFilter) => void;
+  checkIns: number;
+  running: number;
+  missing: number;
+  onCourses: () => void;
+  onCounts: () => void;
+}) {
+  const { w } = useWp();
+  const n = (k: RState) => w.chronic.filter((c) => rstate(c) === k).length;
+  const parts: { k: RState; n: number; word: string; bar: string; flag?: boolean }[] = [
+    { k: "out", n: n("out"), word: "ran out", bar: FLAG_BAR.caution, flag: true },
+    { k: "today", n: n("today"), word: "run out today", bar: cx(FLAG_BAR.caution, "opacity-50") },
+    { k: "week", n: n("week"), word: "due this week", bar: "bg-tk-ink-2" },
+    { k: "later", n: n("later"), word: "later", bar: "bg-tk-line-strong" },
+    { k: "done", n: n("done"), word: "refilled today", bar: FLAG_BAR.ok },
+  ];
+  const total = Math.max(1, w.chronic.length);
+  const chip = (on: boolean) =>
+    cx(
+      "rounded-ctl text-ui ease-tk inline-flex items-center gap-1.5 border px-2 py-1 transition-colors duration-150 motion-reduce:transition-none",
+      "focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:outline-offset-2",
+      on ? "border-tk-ink bg-tk-sunk" : "border-tk-line hover:bg-tk-hover",
+    );
+  const act = (num: number, title: string, note: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(chip(false), "w-full justify-between gap-3 px-3 py-2 text-left")}
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="text-ui text-tk-ink font-medium">{title}</span>
+        <span className="text-cap text-tk-ink-3">{note}</span>
+      </span>
+      <span className={cx("text-head text-tk-ink shrink-0 font-semibold", NUM)}>{num}</span>
+    </button>
+  );
+  const due = n("out") + n("today") + n("week");
+  return (
+    <section
+      aria-label="Outpatients at a glance"
+      className="border-tk-line rounded-ctl grid gap-x-6 gap-y-4 border p-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+    >
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <h2 className="text-cap text-tk-ink-3 m-0 font-medium">
+          Chronic refills · by when they run out
+        </h2>
+        <p className={cx("m-0 flex items-baseline gap-2", NUM)}>
+          <span className="text-title text-tk-ink font-semibold">{due}</span>
+          <span className="text-ui text-tk-ink-3">{`of ${plural(w.chronic.length, "refill")} due within 7 days`}</span>
+        </p>
+        <span aria-hidden className="flex h-2 w-full gap-0.5">
+          {parts
+            .filter((x) => x.n > 0)
+            .map((x) => (
+              <span
+                key={x.k}
+                className={cx(
+                  "rounded-mark ease-tk block h-full transition-opacity duration-150 motion-reduce:transition-none",
+                  x.bar,
+                  rf && rf !== "all" && rf !== x.k && "opacity-30",
+                )}
+                style={{ width: `${(x.n / total) * 100}%` }}
+              />
+            ))}
+        </span>
+        <ul
+          aria-label="Refills by when they run out"
+          className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+        >
+          {parts.map((x) => (
+            <li key={x.k}>
+              <button
+                type="button"
+                aria-pressed={rf === x.k}
+                disabled={!x.n}
+                title="Show these refills"
+                onClick={() => onRefills(x.k)}
+                className={cx(
+                  chip(rf === x.k),
+                  "disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent",
+                )}
+              >
+                <span aria-hidden className={cx("rounded-mark size-2.5 shrink-0", x.bar)} />
+                <b className={cx("text-tk-ink font-semibold", NUM)}>{x.n}</b>
+                <span className="text-tk-ink-2">{x.word}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex min-w-0 flex-col justify-center gap-2">
+        {act(checkIns, "Course check-ins due", `${plural(running, "course")} running`, onCourses)}
+        {act(missing, "Missing doses at the last count", "As read by the pharmacist", onCounts)}
+      </div>
+    </section>
+  );
+}
+
+/** Today's outpatient work as cards: who to call, what to pre-pack, which course to check in on. */
+function OpToday({
+  onOpen,
+  onRefill,
+  onCheck,
+}: {
+  onOpen: (id: string) => void;
+  onRefill: (id: string) => void;
+  onCheck: (id: string) => void;
+}) {
+  const { w, change, say } = useWp();
+  const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
+  const items: {
+    key: string;
+    rank: number;
+    title: string;
+    who: Who;
+    facts: [string, string][];
+    tag: ReactNode;
+    act: ReactNode;
+  }[] = [];
+  for (const c of w.chronic) {
+    const st = rstate(c);
+    const p = pt(c.pt);
+    const med = OP_MEDS[c.med]!.name;
+    const last = lastCount(c);
+    if (st === "out")
+      items.push({
+        key: `${c.id}o`,
+        rank: 3,
+        title: `Call ${p.name.split(" ")[0]}: ${med} ran out`,
+        who: { name: p.name, chip: p.phone },
+        facts: [
+          ["Ran out", `${plural(-c.daysLeft, "day")} ago`],
+          ["Last count", last?.reading ?? "None"],
+        ],
+        tag: <Flag tone="caution">Ran out</Flag>,
+        act: (
+          <>
+            <Button size="s" tone="ghost" onClick={() => onOpen(c.pt)}>
+              Open
+            </Button>
+            <Button size="s" tone="primary" onClick={() => onRefill(c.id)}>
+              Refill
+            </Button>
+          </>
+        ),
+      });
+    else if (st === "today")
+      items.push({
+        key: `${c.id}t`,
+        rank: 2,
+        title: c.prepacked ? `${med} pre-packed for ${p.name.split(" ")[0]}` : `Pre-pack ${med}`,
+        who: { name: p.name, chip: p.clinic.split(" ")[0] },
+        facts: [
+          ["Runs out", "Today"],
+          ["Last count", last?.reading ?? "None"],
+        ],
+        tag: c.prepacked ? (
+          <Tag state="done">Pre-packed</Tag>
+        ) : (
+          <Tag state="doing">To pre-pack</Tag>
+        ),
+        act: c.prepacked ? (
+          <Button size="s" onClick={() => onRefill(c.id)}>
+            Refill
+          </Button>
+        ) : (
+          <Button
+            size="s"
+            tone="primary"
+            onClick={() => {
+              change((x) => {
+                x.chronic.find((y) => y.id === c.id)!.prepacked = true;
+              });
+              say(`${med} for ${p.name} marked as pre-packed.`);
+            }}
+          >
+            Pre-pack
+          </Button>
+        ),
+      });
+  }
+  for (const k of w.courses.filter((x) => x.due && !x.ended)) {
+    const p = pt(k.pt);
+    items.push({
+      key: `${k.id}c`,
+      rank: 1,
+      title: `Check in: ${OP_MEDS[k.med]!.name} course`,
+      who: { name: p.name, chip: p.phone },
+      facts: [
+        ["Course", `Day ${k.day} of ${k.total}`],
+        ["Last", k.checks.at(-1)?.going ?? "No check-in yet"],
+      ],
+      tag: <Tag state="doing">Check-in due</Tag>,
+      act: (
+        <Button
+          size="s"
+          tone="primary"
+          icon={<PhoneIcon {...ICON} className="size-3.5" />}
+          onClick={() => onCheck(k.id)}
+        >
+          Check in
+        </Button>
+      ),
+    });
+  }
+  items.sort((a, b) => b.rank - a.rank);
+  if (!items.length) return null;
+  return (
+    <Panel title="Today" count={items.length}>
+      <TodoCards items={items} />
+    </Panel>
   );
 }
 
@@ -4630,18 +4777,109 @@ function VisitsTable({ c }: { c: Chronic }) {
   );
 }
 
+/** How a pill count reads, as a patient state: well is green, missing amber, not brought has none. */
+const READ_TONE: Record<Reading, Health | null> = {
+  "Taking it well": "ok",
+  "Missing some": "caution",
+  "Missing many": "caution",
+  "Didn't bring them": null,
+};
+
+/** The pill counts as a row of marks, oldest first, with the last one in words. */
+function CountTrend({ c, dates }: { c: Chronic; dates?: boolean }) {
+  const vs = c.visits.filter((v) => v.reading);
+  if (!vs.length) return <span className="text-tk-ink-3">Not counted yet</span>;
+  const last = vs.at(-1)!;
+  const mark = (r: Reading) => (
+    <span
+      aria-hidden
+      className={cx(
+        "rounded-mark flex size-5 shrink-0 items-center justify-center",
+        READ_TONE[r] ? HEALTH_FILL[READ_TONE[r]!] : "border-tk-line border border-dashed",
+      )}
+    >
+      {r === "Taking it well" ? (
+        <CheckIcon className="size-3" />
+      ) : r === "Didn't bring them" ? (
+        <span className="text-cap text-tk-ink-3 leading-none font-semibold">?</span>
+      ) : (
+        <span className="text-cap leading-none font-semibold">
+          {r === "Missing many" ? "!!" : "!"}
+        </span>
+      )}
+    </span>
+  );
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <span className="flex items-end gap-1">
+        {vs.map((v) => (
+          <span
+            key={v.date}
+            title={`${v.date} · ${v.reading}`}
+            className="flex flex-col items-center gap-0.5"
+          >
+            {mark(v.reading!)}
+            {dates ? (
+              <span className="text-cap text-tk-ink-3 whitespace-nowrap">{v.date}</span>
+            ) : null}
+          </span>
+        ))}
+      </span>
+      <span className="text-cap whitespace-nowrap">
+        <span className="text-tk-ink font-medium">{last.reading}</span>
+        {dates ? null : <span className="text-tk-ink-3">{` · ${last.date}`}</span>}
+      </span>
+      <span className="sr-only">{`Counts, oldest first: ${vs.map((v) => `${v.date} ${v.reading}`).join("; ")}.`}</span>
+    </span>
+  );
+}
+
+/** Days of medicine left as a short bar against a month's supply, with the run-out date. */
+function SupplyBar({ c }: { c: Chronic }) {
+  const st = rstate(c);
+  const left = Math.max(0, Math.min(30, c.daysLeft));
+  return (
+    <span className="flex min-w-32 flex-col gap-1 whitespace-nowrap">
+      <span className="flex items-center gap-1.5">
+        {st === "out" ? (
+          <Flag tone="caution">{supplyWord(c)}</Flag>
+        ) : (
+          <span className="text-tk-ink">{supplyWord(c)}</span>
+        )}
+      </span>
+      {c.handed ? null : (
+        <span aria-hidden className="bg-tk-sunk rounded-mark flex h-1.5 w-28 overflow-hidden">
+          <span
+            className={cx(
+              "rounded-mark block h-full",
+              st === "today" ? FLAG_BAR.caution : "bg-tk-ink-3",
+            )}
+            style={{ width: `${Math.max(st === "today" ? 4 : 0, (left / 30) * 100)}%` }}
+          />
+        </span>
+      )}
+      <span className="text-cap text-tk-ink-3">
+        {c.handed ? "Next date from the prescription" : `Runs out ${c.runsOut}`}
+      </span>
+    </span>
+  );
+}
+
 type RFilter = "all" | RState | "packed";
 
 function RefillsTab({
   onOpen,
   onRefill,
+  f,
+  setF,
 }: {
   onOpen: (id: string) => void;
   onRefill: (id: string) => void;
+  f: RFilter;
+  setF: (f: RFilter) => void;
 }) {
   const { w, change, say } = useWp();
   const [q, setQ] = useState("");
-  const [f, setF] = useState<RFilter>("all");
   const [sel, setSel] = useState<string[]>([]);
   const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
   const FILTERS: { value: RFilter; label: string; test: (c: Chronic) => boolean }[] = [
@@ -4674,7 +4912,6 @@ function RefillsTab({
     <Panel
       title="Chronic refills"
       count={rows.length}
-      aside="Soonest to run out first. Pre-pack the ones due, so the patient only waits for the pill count."
       actions={
         <Button
           size="s"
@@ -4767,29 +5004,12 @@ function RefillsTab({
               key: "left",
               head: "Supply",
               sort: (a, b) => a.daysLeft - b.daysLeft,
-              cell: (c) => (
-                <span className="flex flex-col whitespace-nowrap">
-                  <span className="text-tk-ink">{supplyWord(c)}</span>
-                  <span className="text-cap text-tk-ink-3">
-                    {c.handed ? "Next date from the prescription" : `Runs out ${c.runsOut}`}
-                  </span>
-                </span>
-              ),
+              cell: (c) => <SupplyBar c={c} />,
             },
             {
               key: "count",
-              head: "Last pill count",
-              cell: (c) => {
-                const v = lastCount(c);
-                return v ? (
-                  <span className="flex flex-col items-start gap-0.5">
-                    <Reading>{v.reading}</Reading>
-                    <span className="text-cap text-tk-ink-3">{v.date}</span>
-                  </span>
-                ) : (
-                  <span className="text-tk-ink-3">Not counted yet</span>
-                );
-              },
+              head: "Pill counts",
+              cell: (c) => <CountTrend c={c} />,
             },
             {
               key: "timing",
@@ -4920,11 +5140,7 @@ function CoursesTab({
   ];
   const rows = w.courses.filter(FILTERS.find((x) => x.value === f)!.test);
   return (
-    <Panel
-      title="Short courses"
-      count={rows.length}
-      aside="A check-in while the course runs, by call or SMS: missed doses and side effects show here."
-    >
+    <Panel title="Short courses" count={rows.length}>
       <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
         <Filters
           label="Show"
@@ -5003,6 +5219,7 @@ function CoursesTab({
                   tone={k.due && !k.ended ? "primary" : "secondary"}
                   icon={<PhoneIcon {...ICON} className="size-3.5" />}
                   disabledReason={k.ended ? "The course has ended" : undefined}
+                  className="whitespace-nowrap"
                   onClick={() => onCheck(k.id)}
                 >
                   Check in
@@ -5030,19 +5247,77 @@ function CountsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const rows = w.chronic.filter((c) => test(c, f));
   return (
     <>
-      <Tiles
-        label="Pill counts at the last refill"
-        tiles={words.map((x) => ({
-          label: x === "none" ? "Not counted yet" : x,
-          value: String(w.chronic.filter((c) => test(c, x)).length),
-          note: "At the last refill",
-          go: () => setF(x),
-        }))}
-      />
+      <section
+        aria-label="Pill counts at the last refill"
+        className="border-tk-line rounded-ctl flex flex-col gap-2.5 border p-4"
+      >
+        <h2 className="text-cap text-tk-ink-3 m-0 font-medium">
+          Pill counts · at the last refill · as read by the pharmacist
+        </h2>
+        <p className={cx("m-0 flex items-baseline gap-2", NUM)}>
+          <span className="text-title text-tk-ink font-semibold">
+            {w.chronic.filter((c) => test(c, "Taking it well")).length}
+          </span>
+          <span className="text-ui text-tk-ink-3">{`of ${plural(w.chronic.length, "refill")} read as taking it well`}</span>
+        </p>
+        <span aria-hidden className="flex h-2 w-full gap-0.5">
+          {words.map((x) => {
+            const n = w.chronic.filter((c) => test(c, x)).length;
+            const tone = x === "none" ? null : READ_TONE[x];
+            return n ? (
+              <span
+                key={x}
+                className={cx(
+                  "rounded-mark ease-tk block h-full transition-opacity duration-150 motion-reduce:transition-none",
+                  tone ? FLAG_BAR[tone] : "bg-tk-line-strong",
+                  x === "Missing many" && "opacity-100",
+                  x === "Missing some" && "opacity-60",
+                  f !== "all" && f !== x && "opacity-30",
+                )}
+                style={{ width: `${(n / Math.max(1, w.chronic.length)) * 100}%` }}
+              />
+            ) : null;
+          })}
+        </span>
+        <ul aria-label="Readings" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+          {words.map((x) => {
+            const n = w.chronic.filter((c) => test(c, x)).length;
+            const tone = x === "none" ? null : READ_TONE[x];
+            return (
+              <li key={x}>
+                <button
+                  type="button"
+                  aria-pressed={f === x}
+                  disabled={!n}
+                  onClick={() => setF(f === x ? "all" : x)}
+                  className={cx(
+                    "rounded-ctl text-ui ease-tk inline-flex items-center gap-1.5 border px-2 py-1 transition-colors duration-150 motion-reduce:transition-none",
+                    "focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:outline-offset-2",
+                    "disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent",
+                    f === x ? "border-tk-ink bg-tk-sunk" : "border-tk-line hover:bg-tk-hover",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cx(
+                      "rounded-mark size-2.5 shrink-0",
+                      tone ? FLAG_BAR[tone] : "bg-tk-line-strong",
+                      x === "Missing some" && "opacity-60",
+                    )}
+                  />
+                  <b className={cx("text-tk-ink font-semibold", NUM)}>{n}</b>
+                  <span className="text-tk-ink-2">
+                    {x === "none" ? "not counted yet" : x.toLowerCase()}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
       <Panel
         title="Pill counts"
         count={rows.length}
-        aside="Each count as the pharmacist read it at the window, oldest first"
         actions={
           f !== "all" ? (
             <Button size="s" tone="ghost" onClick={() => setF("all")}>
@@ -5074,21 +5349,7 @@ function CountsTab({ onOpen }: { onOpen: (id: string) => void }) {
             {
               key: "counts",
               head: "Counts, oldest first",
-              cell: (c) => (
-                <span className="flex flex-wrap gap-1">
-                  {c.visits
-                    .filter((v) => v.reading)
-                    .map((v) => (
-                      <span key={v.date} className="flex flex-col items-start">
-                        <Reading>{v.reading}</Reading>
-                        <span className="text-cap text-tk-ink-3 pl-1.5">{v.date}</span>
-                      </span>
-                    ))}
-                  {c.visits.some((v) => v.reading) ? null : (
-                    <span className="text-tk-ink-3">Not counted yet</span>
-                  )}
-                </span>
-              ),
+              cell: (c) => <CountTrend c={c} dates />,
             },
             {
               key: "timing",
@@ -5240,45 +5501,80 @@ function OutpatientRecord({
   const courses = w.courses.filter((k) => k.pt === id);
   return (
     <>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1">
-        <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
-          <h2 className="text-title text-tk-ink m-0 font-semibold">{p.name}</h2>
-          <span className="text-ui text-tk-ink-2">
-            <Code>{p.no}</Code> · {p.sex} · {p.age} y · {p.clinic}
+      <section
+        aria-label={`${p.name}: summary`}
+        className="border-tk-line rounded-ctl flex flex-col border"
+      >
+        <header className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3">
+          <Avatar name={p.name} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <h2 className="text-title text-tk-ink m-0 font-semibold">{p.name}</h2>
+            <span className="text-ui text-tk-ink-2">
+              <Code>{p.no}</Code> · {p.sex} · {p.age} y
+            </span>
           </span>
+          <span className="flex flex-wrap gap-1">
+            {p.conds.map((c) => (
+              <Chip key={c}>{c}</Chip>
+            ))}
+            {p.stable ? <Label>Stable: multi-month refills</Label> : null}
+          </span>
+        </header>
+        <div className="grid gap-x-6 gap-y-4 p-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+          <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 @2xl:grid-cols-2">
+            {(
+              [
+                [<HospitalIcon key="i" {...ICON} className="size-3.5" />, "Clinic", p.clinic],
+                [<PhoneIcon key="i" {...ICON} className="size-3.5" />, "Phone", p.phone],
+                [
+                  <UserIcon key="i" {...ICON} className="size-3.5" />,
+                  "Multi-month",
+                  p.stable ? "Recorded as stable" : "Not recorded",
+                ],
+                [
+                  <PillIcon key="i" {...ICON} className="size-3.5" />,
+                  "On the record",
+                  `${plural(chronic.length, "chronic refill")}${courses.length ? ` · ${plural(courses.length, "course")}` : ""}`,
+                ],
+              ] as const
+            ).map(([icon, k, v]) => (
+              <div key={k} className="flex min-w-0 items-start gap-2">
+                <span className="text-tk-ink-3 mt-0.5 flex shrink-0">{icon}</span>
+                <span className="flex min-w-0 flex-col">
+                  <dt className="text-cap text-tk-ink-3">{k}</dt>
+                  <dd className="text-ui text-tk-ink m-0">{v}</dd>
+                </span>
+              </div>
+            ))}
+          </dl>
+          <div className="border-tk-line flex min-w-0 flex-col gap-2 @4xl:border-l @4xl:pl-6">
+            <h3 className="text-cap text-tk-ink-3 m-0 font-medium">Refills · soonest first</h3>
+            {chronic.length ? (
+              <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                {[...chronic]
+                  .sort((a, b) => a.daysLeft - b.daysLeft)
+                  .map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex flex-wrap items-start gap-x-4 gap-y-2 py-2 first:pt-0"
+                    >
+                      <span className="flex min-w-28 flex-1 flex-col">
+                        <OpMed id={c.med} />
+                        <span className="text-cap text-tk-ink-3">{timing(c)}</span>
+                      </span>
+                      <SupplyBar c={c} />
+                      <CountTrend c={c} />
+                    </li>
+                  ))}
+              </ul>
+            ) : (
+              <p className="text-ui text-tk-ink-3 m-0">No chronic refills.</p>
+            )}
+          </div>
         </div>
-        <span className="flex flex-wrap gap-1">
-          {p.conds.map((c) => (
-            <Chip key={c}>{c}</Chip>
-          ))}
-          {p.stable ? <Label>Stable: multi-month refills</Label> : null}
-        </span>
-      </div>
+      </section>
       <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Panel title="Details" pad>
-            <Details
-              label="Patient details"
-              items={[
-                {
-                  icon: <HospitalIcon {...ICON} className="size-3.5" />,
-                  label: "Clinic",
-                  value: p.clinic,
-                },
-                {
-                  icon: <PhoneIcon {...ICON} className="size-3.5" />,
-                  label: "Phone",
-                  value: p.phone,
-                },
-                {
-                  icon: <UserIcon {...ICON} className="size-3.5" />,
-                  label: "Multi-month",
-                  value: p.stable ? "Recorded as stable" : "Not recorded",
-                  none: !p.stable,
-                },
-              ]}
-            />
-          </Panel>
           <NotesPanel
             title="Counselling and follow-up"
             quick={[
@@ -5359,6 +5655,7 @@ function OutpatientRecord({
                   tone={k.due && !k.ended ? "primary" : "secondary"}
                   icon={<PhoneIcon {...ICON} className="size-3.5" />}
                   disabledReason={k.ended ? "The course has ended" : undefined}
+                  className="whitespace-nowrap"
                   onClick={() => onCheck(k.id)}
                 >
                   Check in

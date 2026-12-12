@@ -91,7 +91,6 @@ const PAGES: Record<Page, DeskPageDef> = {
   },
   outpatients: {
     title: "Outpatients",
-    context: "Refills coming due and antibiotic courses being followed up.",
     hue: "sky",
     icon: UserIcon,
   },
