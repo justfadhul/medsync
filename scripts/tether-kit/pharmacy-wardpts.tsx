@@ -25,6 +25,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   HospitalIcon,
+  LockIcon,
   PauseIcon,
   PhoneIcon,
   PillIcon,
@@ -65,9 +66,11 @@ import { usePharm } from "./pharmacy-desk";
 import { Flag, FLAG_BAR, FLAG_TEXT } from "./pharmacy-flags";
 import { Blurred, MedName, WitnessStep } from "./pharmacy-parts";
 import {
+  FX_HOW,
   GOING,
   LINE_REGIMEN,
   LONG_STAY,
+  MISS_WHY,
   NOT_WHY,
   OP_MEDS,
   READINGS,
@@ -83,6 +86,9 @@ type ChartLine = WardptsState["lines"][number];
 type InPt = WardptsState["inpts"][number];
 type Chronic = WardptsState["chronic"][number];
 type CourseLine = WardptsState["courses"][number];
+type OutPt = WardptsState["outpts"][number];
+type SideFx = WardptsState["sideFx"][number];
+type MissWhy = (typeof MISS_WHY)[number];
 
 const TODAY = `Today ${NOW.time}`;
 const TODAY_DATE = "11 Dec";
@@ -522,11 +528,43 @@ function Back({ label, onClick }: { label: string; onClick: () => void }) {
  * The diagnosis, kept hidden until asked for: the eye shows it, and each showing is written to the audit as a
  * record viewed, as on the prescription.
  */
-function HiddenDx({ dx, who }: { dx: string; who: string }) {
+/** Why a sensitive diagnosis is being opened; the reason goes in the audit log with the name. */
+const SENSITIVE_WHY = [
+  "Dispensing this patient's medicine",
+  "Counselling the patient",
+  "Checking an interaction",
+  "The clinician asked",
+] as const;
+/** How long a sensitive diagnosis stays shown before it hides again. */
+const SENSITIVE_MS = 60_000;
+
+/**
+ * A diagnosis blurred until asked for; showing it is logged. A sensitive one (HIV care, mental health and the
+ * like) asks for a reason first, says that it is sensitive, and hides again after a minute.
+ */
+function HiddenDx({
+  dx,
+  who,
+  sensitive,
+  where = "Inpatients",
+  what = "diagnosis",
+}: {
+  dx: string;
+  who: string;
+  sensitive?: boolean;
+  where?: string;
+  what?: string;
+}) {
   const { mut, me } = usePharm();
   const [on, setOn] = useState(false);
-  const show = () => {
-    setOn(true);
+  const [ask, setAsk] = useState(false);
+  const [why, setWhy] = useState<(typeof SENSITIVE_WHY)[number] | null>(null);
+  useEffect(() => {
+    if (!on || !sensitive) return;
+    const t = window.setTimeout(() => setOn(false), SENSITIVE_MS);
+    return () => window.clearTimeout(t);
+  }, [on, sensitive]);
+  const log = (reason?: string) =>
     mut((d) => {
       d.seq += 1;
       d.audit.unshift({
@@ -535,21 +573,45 @@ function HiddenDx({ dx, who }: { dx: string; who: string }) {
         today: true,
         who: me,
         cat: "Record viewed",
-        action: "Diagnosis viewed",
-        details: `Inpatients · ${who}`,
+        action: sensitive
+          ? `Sensitive ${what} viewed`
+          : `${what[0]!.toUpperCase()}${what.slice(1)} viewed`,
+        details: `${where} · ${who}${reason ? ` · ${reason}` : ""}`,
         witness: null,
-        tags: [],
+        tags: sensitive ? ["Sensitive"] : [],
       });
     });
+  const show = () => {
+    if (sensitive) {
+      setWhy(null);
+      setAsk(true);
+      return;
+    }
+    setOn(true);
+    log();
   };
   return (
     <span className="flex items-start justify-between gap-2">
-      <Blurred text={dx} shown={on} />
+      <span className="flex min-w-0 flex-col items-start gap-0.5">
+        {sensitive && !on ? (
+          <span className="text-ui text-tk-ink-2 inline-flex items-center gap-1.5">
+            <LockIcon {...ICON} className="size-3.5" />
+            {`Sensitive ${what}`}
+          </span>
+        ) : (
+          <Blurred text={dx} shown={on} />
+        )}
+        {sensitive && on ? (
+          <span className="text-cap text-tk-ink-3">Shown to you · logged · hides in a minute</span>
+        ) : null}
+      </span>
       <button
         type="button"
         aria-pressed={on}
-        aria-label={on ? "Hide the diagnosis" : "Show the diagnosis"}
-        title={on ? "Hide the diagnosis" : "Show the diagnosis"}
+        aria-label={on ? `Hide the ${what}` : `Show the ${what}`}
+        title={
+          on ? `Hide the ${what}` : sensitive ? `Show the ${what}: asks why` : `Show the ${what}`
+        }
         onClick={() => (on ? setOn(false) : show())}
         className={cx(
           "text-tk-ink-3 hover:text-tk-ink hover:bg-tk-hover rounded-ctl -my-1 inline-flex size-7 shrink-0 items-center justify-center",
@@ -562,6 +624,28 @@ function HiddenDx({ dx, who }: { dx: string; who: string }) {
           <EyeIcon {...ICON} className="size-3.5" />
         )}
       </button>
+      {ask ? (
+        <FormDialog
+          open
+          onClose={() => setAsk(false)}
+          title={`Show a sensitive ${what}`}
+          description={`${who}. Only you will see it, for a minute. The reason and your name go in the audit log.`}
+          submit={`Show the ${what}`}
+          missing={why ? undefined : "Choose why you need it"}
+          onSubmit={() => {
+            setAsk(false);
+            setOn(true);
+            log(why!);
+          }}
+        >
+          <RadioGroup
+            label="Why do you need it?"
+            value={why}
+            onChange={setWhy}
+            options={SENSITIVE_WHY.map((x) => ({ value: x, label: x }))}
+          />
+        </FormDialog>
+      ) : null}
     </span>
   );
 }
@@ -4437,7 +4521,7 @@ const timing = (c: Chronic) => {
 const courseWord = (k: CourseLine) =>
   k.ended ? `Ended ${k.ended}` : k.due ? "Check-in due" : `Day ${k.day} of ${k.total}`;
 
-type OpView = "refills" | "courses" | "adherence" | "patients";
+type OpView = "refills" | "orders" | "courses" | "adherence" | "fx" | "patients";
 
 export function OutpatientsPage() {
   const { w, view, setView } = useWp();
@@ -4478,8 +4562,19 @@ export function OutpatientsPage() {
             label: "Refills",
             count: st.filter((x) => x === "out" || x === "today" || x === "week").length,
           },
+          {
+            value: "orders",
+            label: "Refill orders",
+            count: w.chronic.filter((c) => ["doctor", "approved", "none"].includes(rxState(c)))
+              .length,
+          },
           { value: "courses", label: "Courses", count: running.filter((k) => k.due).length },
-          { value: "adherence", label: "Pill counts" },
+          { value: "adherence", label: "Adherence" },
+          {
+            value: "fx",
+            label: "Side effects",
+            count: w.sideFx.filter((x) => x.state === "open").length,
+          },
           { value: "patients", label: "Patients", count: w.outpts.length },
         ]}
       />
@@ -4492,8 +4587,12 @@ export function OutpatientsPage() {
           }}
           checkIns={running.filter((k) => k.due).length}
           running={running.length}
+          orders={w.chronic.filter((c) => rxState(c) === "doctor").length}
+          fx={w.sideFx.filter((x) => x.state === "open").length}
           missing={missing}
           onCourses={() => setView("outpatients", "courses")}
+          onOrders={() => setView("outpatients", "orders")}
+          onFx={() => setView("outpatients", "fx")}
           onCounts={() => setView("outpatients", "adherence")}
         />
       ) : null}
@@ -4506,6 +4605,10 @@ export function OutpatientsPage() {
         <CoursesTab onOpen={setOpen} onCheck={setCheck} />
       ) : v === "adherence" ? (
         <CountsTab onOpen={setOpen} />
+      ) : v === "orders" ? (
+        <OrdersTab onOpen={setOpen} onRefill={setRefill} />
+      ) : v === "fx" ? (
+        <SideFxTab onOpen={setOpen} />
       ) : (
         <PatientsTab onOpen={setOpen} />
       )}
@@ -4520,16 +4623,24 @@ function OpGlance({
   onRefills,
   checkIns,
   running,
+  orders,
+  fx,
   missing,
   onCourses,
+  onOrders,
+  onFx,
   onCounts,
 }: {
   rf: RFilter | null;
   onRefills: (f: RFilter) => void;
   checkIns: number;
   running: number;
+  orders: number;
+  fx: number;
   missing: number;
   onCourses: () => void;
+  onOrders: () => void;
+  onFx: () => void;
   onCounts: () => void;
 }) {
   const { w } = useWp();
@@ -4616,7 +4727,9 @@ function OpGlance({
         </ul>
       </div>
       <div className="flex min-w-0 flex-col justify-center gap-2">
+        {act(orders, "Refill orders with the doctor", "Waiting for approval", onOrders)}
         {act(checkIns, "Course check-ins due", `${plural(running, "course")} running`, onCourses)}
+        {act(fx, "Side effects open", "Reported, not yet settled", onFx)}
         {act(missing, "Missing doses at the last count", "As read by the pharmacist", onCounts)}
       </div>
     </section>
@@ -4634,6 +4747,7 @@ function OpToday({
   onCheck: (id: string) => void;
 }) {
   const { w, change, say } = useWp();
+  const sendOrder = useSendOrder();
   const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
   const items: {
     key: string;
@@ -4676,7 +4790,7 @@ function OpToday({
         key: `${c.id}t`,
         rank: 2,
         title: c.prepacked ? `${med} pre-packed for ${p.name.split(" ")[0]}` : `Pre-pack ${med}`,
-        who: { name: p.name, chip: p.clinic.split(" ")[0] },
+        who: { name: p.name, chip: clinicOf(p).split(" ")[0] },
         facts: [
           ["Runs out", "Today"],
           ["Last count", last?.reading ?? "None"],
@@ -4702,6 +4816,45 @@ function OpToday({
             }}
           >
             Pre-pack
+          </Button>
+        ),
+      });
+  }
+  for (const c of w.chronic) {
+    const r = rxState(c);
+    const p = pt(c.pt);
+    const med = OP_MEDS[c.med]!.name;
+    if (r === "approved" && !c.handed)
+      items.push({
+        key: `${c.id}a`,
+        rank: 2,
+        title: `Approved: refill ${med}`,
+        who: { name: p.name, chip: p.phone },
+        facts: [
+          ["Approved by", c.order!.dr],
+          ["When", c.order!.decided ?? ""],
+        ],
+        tag: <Tag state="done">Approved</Tag>,
+        act: (
+          <Button size="s" tone="primary" onClick={() => onRefill(c.id)}>
+            Refill
+          </Button>
+        ),
+      });
+    else if (r === "none" && rstate(c) !== "later")
+      items.push({
+        key: `${c.id}n`,
+        rank: 2,
+        title: `Order a new prescription: ${med}`,
+        who: { name: p.name, chip: p.phone },
+        facts: [
+          ["Refills left", "None"],
+          ["Runs out", c.runsOut],
+        ],
+        tag: <Tag state="todo">No refills left</Tag>,
+        act: (
+          <Button size="s" tone="primary" onClick={() => sendOrder(c.id)}>
+            Send to the doctor
           </Button>
         ),
       });
@@ -4739,6 +4892,443 @@ function OpToday({
   );
 }
 
+/** Sends a refill order to the prescriber who signed the last prescription. */
+function useSendOrder() {
+  const { w, change, say } = useWp();
+  return (id: string) => {
+    const c = w.chronic.find((x) => x.id === id)!;
+    change((x) => {
+      x.chronic.find((y) => y.id === id)!.order = {
+        via: "Pharmacy",
+        at: "Today",
+        dr: c.rx.by,
+        stage: "doctor",
+      };
+    });
+    say(`Refill order for ${OP_MEDS[c.med]!.name} sent to ${c.rx.by} (sample).`);
+  };
+}
+
+const ORDER_STEPS = ["Ordered", "With the doctor", "Approved", "Handed over"] as const;
+/** Where an order is, as four small steps. */
+function OrderRail({ c }: { c: Chronic }) {
+  const r = rxState(c);
+  // Steps done: ordered (1), the doctor answered (2), approved (3), handed over (4).
+  const at =
+    c.handed && !c.order ? 4 : r === "approved" ? 3 : r === "changed" ? 2 : r === "doctor" ? 1 : 0;
+  const word =
+    c.handed && !c.order
+      ? "Handed over"
+      : r === "approved"
+        ? "Approved · ready to hand over"
+        : r === "changed"
+          ? "Changed by the doctor"
+          : r === "doctor"
+            ? "With the doctor"
+            : "Not ordered";
+  return (
+    <span className="flex flex-col gap-1">
+      <ol aria-label="Order progress" className="m-0 flex list-none items-center gap-1 p-0">
+        {ORDER_STEPS.map((x, i) => (
+          <li key={x} className="flex items-center gap-1">
+            <span
+              title={x}
+              className={cx(
+                "flex size-4 items-center justify-center rounded-full",
+                i < at
+                  ? "bg-tk-ink text-tk-surface"
+                  : i === at
+                    ? "border-tk-ink border-2"
+                    : "border-tk-line border border-dashed",
+              )}
+            >
+              {i < at ? <CheckIcon aria-hidden className="size-2.5" /> : null}
+              <span className="sr-only">{`${x}: ${i < at ? "done" : i === at ? "now" : "to come"}`}</span>
+            </span>
+            {i < ORDER_STEPS.length - 1 ? (
+              <span
+                aria-hidden
+                className={cx("h-px w-3", i < at - 1 ? "bg-tk-ink" : "bg-tk-line")}
+              />
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      <span className="text-cap text-tk-ink-2 whitespace-nowrap">{word}</span>
+    </span>
+  );
+}
+
+/** Refill orders: refills that need the doctor, from ordering to the doctor's answer. */
+function OrdersTab({
+  onOpen,
+  onRefill,
+}: {
+  onOpen: (id: string) => void;
+  onRefill: (id: string) => void;
+}) {
+  const { w, change, say } = useWp();
+  const sendOrder = useSendOrder();
+  const [f, setF] = useState<"all" | "none" | "doctor" | "approved" | "changed">("all");
+  const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
+  const inOrders = (c: Chronic) => rxState(c) !== "ok";
+  const rows = w.chronic.filter((c) => inOrders(c) && (f === "all" || rxState(c) === f));
+  const decide = (id: string, stage: "approved" | "changed") => {
+    const c = w.chronic.find((x) => x.id === id)!;
+    change((x) => {
+      const o = x.chronic.find((y) => y.id === id)!.order!;
+      o.stage = stage;
+      o.decided = `Today ${NOW.time}`;
+      if (stage === "changed") o.note = "See the doctor before the next refill";
+    });
+    say(
+      stage === "approved"
+        ? `${c.order!.dr} approved the refill (demo).`
+        : `${c.order!.dr} asked to see the patient first (demo).`,
+    );
+  };
+  return (
+    <Panel title="Refill orders" count={rows.length}>
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+        <Filters
+          label="Show"
+          value={f}
+          onChange={setF}
+          options={[
+            { value: "all", label: "All", n: w.chronic.filter(inOrders).length },
+            {
+              value: "none",
+              label: "To order",
+              n: w.chronic.filter((c) => rxState(c) === "none").length,
+            },
+            {
+              value: "doctor",
+              label: "With the doctor",
+              n: w.chronic.filter((c) => rxState(c) === "doctor").length,
+            },
+            {
+              value: "approved",
+              label: "Approved",
+              n: w.chronic.filter((c) => rxState(c) === "approved").length,
+            },
+            {
+              value: "changed",
+              label: "Changed",
+              n: w.chronic.filter((c) => rxState(c) === "changed").length,
+            },
+          ]}
+        />
+      </div>
+      <div className="mt-2">
+        <Grid
+          label="Refill orders"
+          rows={rows}
+          rowKey={(c) => c.id}
+          empty="No refill needs the doctor."
+          cols={[
+            {
+              key: "pt",
+              head: "Patient",
+              cell: (c) => (
+                <PtLink
+                  name={pt(c.pt).name}
+                  no={pt(c.pt).no}
+                  more={pt(c.pt).phone}
+                  onOpen={() => onOpen(c.pt)}
+                />
+              ),
+            },
+            {
+              key: "med",
+              head: "Medicine",
+              cell: (c) => (
+                <span className="flex flex-col">
+                  <OpMed id={c.med} />
+                  <span className="text-cap text-tk-ink-3 whitespace-nowrap">{supplyWord(c)}</span>
+                </span>
+              ),
+            },
+            {
+              key: "order",
+              head: "Order",
+              cell: (c) =>
+                c.order ? (
+                  <span className="flex flex-col">
+                    <span className="text-tk-ink">{`${c.order.via} · ${c.order.at}`}</span>
+                    <span className="text-cap text-tk-ink-3">{`To ${c.order.dr}`}</span>
+                  </span>
+                ) : (
+                  <span className="flex flex-col">
+                    <span className="text-tk-ink-3">Not sent</span>
+                    <span className="text-cap text-tk-ink-3">{`Last signed ${c.rx.at} · ${c.rx.by}`}</span>
+                  </span>
+                ),
+            },
+            { key: "rail", head: "Progress", cell: (c) => <OrderRail c={c} /> },
+            {
+              key: "note",
+              head: "Doctor's note",
+              cell: (c) =>
+                c.order?.note ? (
+                  <span className="text-tk-ink">{c.order.note}</span>
+                ) : (
+                  <span className="text-tk-ink-3">None</span>
+                ),
+            },
+            {
+              key: "act",
+              head: "",
+              cell: (c) => {
+                const r = rxState(c);
+                return (
+                  <span className="flex justify-end gap-1">
+                    {r === "none" ? (
+                      <Button size="s" tone="primary" onClick={() => sendOrder(c.id)}>
+                        Send to the doctor
+                      </Button>
+                    ) : r === "doctor" ? (
+                      <>
+                        <Button size="s" tone="ghost" onClick={() => decide(c.id, "changed")}>
+                          Demo: asks to see them
+                        </Button>
+                        <Button size="s" tone="ghost" onClick={() => decide(c.id, "approved")}>
+                          Demo: approves
+                        </Button>
+                      </>
+                    ) : r === "approved" ? (
+                      <Button
+                        size="s"
+                        tone="primary"
+                        disabledReason={c.handed ? "Refilled today" : undefined}
+                        onClick={() => onRefill(c.id)}
+                      >
+                        Refill
+                      </Button>
+                    ) : (
+                      <Button size="s" onClick={() => onOpen(c.pt)}>
+                        Open the record
+                      </Button>
+                    )}
+                  </span>
+                );
+              },
+            },
+          ]}
+        />
+      </div>
+      <Quiet>
+        The doctor approves on the prescribing side; the real page shows the order there and the
+        answer here. The demo buttons stand in for the doctor.
+      </Quiet>
+    </Panel>
+  );
+}
+
+const FX_STATE: Record<SideFx["state"], string> = {
+  open: "Open",
+  doctor: "With the doctor",
+  settled: "Settled",
+};
+
+/** A dialog to record a side effect a patient reports. */
+function SideFxDialog({ pt, onClose }: { pt: string; onClose: () => void }) {
+  const { w, change, say, me } = useWp();
+  const p = w.outpts.find((x) => x.id === pt)!;
+  const meds = [
+    ...new Set([
+      ...w.chronic.filter((c) => c.pt === pt).map((c) => c.med),
+      ...w.courses.filter((k) => k.pt === pt).map((k) => k.med),
+    ]),
+  ];
+  const [m, setM] = useState<string>(meds[0] ?? "");
+  const [what, setWhat] = useState("");
+  const [how, setHow] = useState<(typeof FX_HOW)[number] | null>(null);
+  const [via, setVia] = useState<"At the window" | "Call" | "SMS reply">("At the window");
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      title={`Record a side effect: ${p.name}`}
+      description="As the patient describes it. What to advise is signed wording on the real page."
+      submit="Record"
+      missing={
+        !what.trim() ? "Say what the side effect is" : !how ? "Say how it affects them" : undefined
+      }
+      onSubmit={() => {
+        change((x) => {
+          x.sideFx.unshift({
+            id: `fx${x.seq++}`,
+            pt,
+            med: m,
+            what: what.trim(),
+            how: how!,
+            at: TODAY_DATE,
+            by: me,
+            via,
+            state: "open",
+          });
+        });
+        say(`Side effect recorded for ${p.name}.`);
+        onClose();
+      }}
+    >
+      <Segments
+        label="Medicine"
+        value={m}
+        onChange={setM}
+        options={meds.map((x) => ({ value: x, label: OP_MEDS[x]!.name }))}
+      />
+      <TextField label="What they describe" value={what} onChange={setWhat} />
+      <RadioGroup
+        label="How it affects them"
+        value={how}
+        onChange={setHow}
+        options={FX_HOW.map((x) => ({ value: x, label: x }))}
+      />
+      <Segments
+        label="How they told you"
+        value={via}
+        onChange={setVia}
+        options={[
+          { value: "At the window", label: "At the window" },
+          { value: "Call", label: "Call" },
+          { value: "SMS reply", label: "SMS reply" },
+        ]}
+      />
+    </FormDialog>
+  );
+}
+
+/** Side effects as a table, for the list or one patient. */
+function SideFxGrid({ rows, onOpen }: { rows: SideFx[]; onOpen?: (id: string) => void }) {
+  const { w, change, say } = useWp();
+  const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
+  const move = (id: string, state: SideFx["state"]) => {
+    change((x) => {
+      const y = x.sideFx.find((z) => z.id === id)!;
+      y.state = state;
+      y.note = state === "doctor" ? "Told the doctor" : "Settled";
+    });
+    say(state === "doctor" ? "Marked as told to the doctor." : "Marked as settled.");
+  };
+  return (
+    <Grid
+      label="Side effects"
+      rows={rows}
+      rowKey={(x) => x.id}
+      empty="No side effects recorded."
+      cols={[
+        ...(onOpen
+          ? [
+              {
+                key: "pt",
+                head: "Patient",
+                cell: (x: SideFx) => (
+                  <PtLink
+                    name={pt(x.pt).name}
+                    no={pt(x.pt).no}
+                    more={pt(x.pt).phone}
+                    onOpen={() => onOpen(x.pt)}
+                  />
+                ),
+              },
+            ]
+          : []),
+        { key: "med", head: "Medicine", cell: (x: SideFx) => <OpMed id={x.med} /> },
+        {
+          key: "what",
+          head: "Side effect",
+          cell: (x: SideFx) => (
+            <span className="flex flex-col items-start gap-1">
+              <span className="text-tk-ink font-medium">{x.what}</span>
+              <Tag>{x.how}</Tag>
+            </span>
+          ),
+        },
+        {
+          key: "when",
+          head: "Reported",
+          cell: (x: SideFx) => (
+            <span className="flex flex-col">
+              <span className="text-tk-ink whitespace-nowrap">{x.at}</span>
+              <span className="text-cap text-tk-ink-3 whitespace-nowrap">{`${x.via} · ${x.by}`}</span>
+            </span>
+          ),
+        },
+        {
+          key: "state",
+          head: "State",
+          cell: (x: SideFx) => (
+            <span className="flex flex-col items-start gap-0.5">
+              <Tag state={x.state === "settled" ? "done" : x.state === "doctor" ? "doing" : "todo"}>
+                {FX_STATE[x.state]}
+              </Tag>
+              {x.note ? <span className="text-cap text-tk-ink-3">{x.note}</span> : null}
+            </span>
+          ),
+        },
+        {
+          key: "act",
+          head: "",
+          cell: (x: SideFx) => (
+            <span className="flex justify-end gap-1">
+              {x.state === "open" ? (
+                <Button size="s" onClick={() => move(x.id, "doctor")}>
+                  Tell the doctor
+                </Button>
+              ) : null}
+              {x.state !== "settled" ? (
+                <Button size="s" tone="ghost" onClick={() => move(x.id, "settled")}>
+                  Settled
+                </Button>
+              ) : null}
+            </span>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+/** Side effects across outpatients: what was reported, how it affects them, and who knows. */
+function SideFxTab({ onOpen }: { onOpen: (id: string) => void }) {
+  const { w } = useWp();
+  const [f, setF] = useState<"all" | SideFx["state"]>("open");
+  const rows = w.sideFx.filter((x) => f === "all" || x.state === f);
+  return (
+    <Panel title="Side effects" count={rows.length}>
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+        <Filters
+          label="Show"
+          value={f}
+          onChange={setF}
+          options={[
+            { value: "open", label: "Open", n: w.sideFx.filter((x) => x.state === "open").length },
+            {
+              value: "doctor",
+              label: "With the doctor",
+              n: w.sideFx.filter((x) => x.state === "doctor").length,
+            },
+            {
+              value: "settled",
+              label: "Settled",
+              n: w.sideFx.filter((x) => x.state === "settled").length,
+            },
+            { value: "all", label: "All", n: w.sideFx.length },
+          ]}
+        />
+      </div>
+      <div className="mt-2">
+        <SideFxGrid rows={rows} onOpen={onOpen} />
+      </div>
+      <Quiet>
+        Recorded in the patient&apos;s words, from refills, course check-ins and calls. No grading
+        or advice is shown in the preview: both are signed content on the real page.
+      </Quiet>
+    </Panel>
+  );
+}
+
 function VisitsTable({ c }: { c: Chronic }) {
   return (
     <Grid
@@ -4771,9 +5361,76 @@ function VisitsTable({ c }: { c: Chronic }) {
           cell: (v) =>
             v.reading ? (v.late ? `${plural(v.late, "day")} after it ran out` : "On time") : "",
         },
+        {
+          key: "why",
+          head: "Why doses were missed",
+          cell: (v) =>
+            v.why?.length ? (
+              <span className="flex flex-wrap gap-1">
+                {v.why.map((x) => (
+                  <Chip key={x}>{x}</Chip>
+                ))}
+              </span>
+            ) : (
+              ""
+            ),
+        },
         { key: "by", head: "By", cell: (v) => v.by ?? "" },
       ]}
     />
+  );
+}
+
+/** The clinic as it may be shown in a list: a clinic that would name a sensitive diagnosis is not shown. */
+const clinicOf = (p: OutPt) => (p.sensitive ? "Clinic not shown" : p.clinic);
+
+type RxState = "ok" | "doctor" | "approved" | "changed" | "none";
+/** Where a refill stands with its prescription: allowed, with the doctor, approved, changed, or out of refills. */
+const rxState = (c: Chronic): RxState =>
+  c.order?.stage === "doctor"
+    ? "doctor"
+    : c.order?.stage === "approved"
+      ? "approved"
+      : c.order?.stage === "changed"
+        ? "changed"
+        : c.rx.left > 0
+          ? "ok"
+          : "none";
+/** Why the refill cannot be handed over yet; none when it can. */
+const refillBlock = (c: Chronic) => {
+  const r = rxState(c);
+  return r === "doctor"
+    ? `Waiting for ${c.order!.dr} to approve`
+    : r === "none"
+      ? "No refills left on the prescription: send an order to the doctor"
+      : r === "changed"
+        ? `${c.order!.dr} changed the plan: ${c.order!.note ?? "see the note"}`
+        : undefined;
+};
+/** The prescription in a tag and a line under it. */
+function RxCell({ c }: { c: Chronic }) {
+  const r = rxState(c);
+  return (
+    <span className="flex flex-col items-start gap-0.5">
+      {r === "ok" ? (
+        <Tag state="done">{`${plural(c.rx.left, "refill")} left`}</Tag>
+      ) : r === "approved" ? (
+        <Tag state="done">Approved</Tag>
+      ) : r === "doctor" ? (
+        <Tag state="doing">With the doctor</Tag>
+      ) : r === "changed" ? (
+        <Tag state="todo">Changed by the doctor</Tag>
+      ) : (
+        <Tag state="todo">No refills left</Tag>
+      )}
+      <span className="text-cap text-tk-ink-3 whitespace-nowrap">
+        {r === "ok"
+          ? `${c.rx.by} · ${c.rx.at}`
+          : r === "none"
+            ? `Last signed ${c.rx.at} · ${c.rx.by}`
+            : `${c.order!.dr} · ${c.order!.decided ?? `since ${c.order!.at}`}`}
+      </span>
+    </span>
   );
 }
 
@@ -4879,6 +5536,7 @@ function RefillsTab({
   setF: (f: RFilter) => void;
 }) {
   const { w, change, say } = useWp();
+  const sendOrder = useSendOrder();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
@@ -4986,7 +5644,7 @@ function RefillsTab({
                   no={pt(c.pt).no}
                   more={
                     <>
-                      {pt(c.pt).clinic} ·{" "}
+                      {clinicOf(pt(c.pt))} ·{" "}
                       <span className="whitespace-nowrap">{pt(c.pt).phone}</span>
                     </>
                   }
@@ -5012,9 +5670,9 @@ function RefillsTab({
               cell: (c) => <CountTrend c={c} />,
             },
             {
-              key: "timing",
-              head: "Refills",
-              cell: (c) => <span className="whitespace-nowrap">{timing(c)}</span>,
+              key: "rx",
+              head: "Prescription",
+              cell: (c) => <RxCell c={c} />,
             },
             {
               key: "state",
@@ -5048,15 +5706,21 @@ function RefillsTab({
                       {c.prepacked ? "Unpack" : "Pre-pack"}
                     </Button>
                   ) : null}
-                  <Button
-                    size="s"
-                    tone={rstate(c) === "out" || rstate(c) === "today" ? "primary" : "secondary"}
-                    disabledReason={c.handed ? "Refilled today" : undefined}
-                    aria-label={`Refill ${OP_MEDS[c.med]!.name} for ${pt(c.pt).name}`}
-                    onClick={() => onRefill(c.id)}
-                  >
-                    Refill
-                  </Button>
+                  {rxState(c) === "none" && !c.handed ? (
+                    <Button size="s" onClick={() => sendOrder(c.id)}>
+                      Send to the doctor
+                    </Button>
+                  ) : (
+                    <Button
+                      size="s"
+                      tone={rstate(c) === "out" || rstate(c) === "today" ? "primary" : "secondary"}
+                      disabledReason={c.handed ? "Refilled today" : refillBlock(c)}
+                      aria-label={`Refill ${OP_MEDS[c.med]!.name} for ${pt(c.pt).name}`}
+                      onClick={() => onRefill(c.id)}
+                    >
+                      Refill
+                    </Button>
+                  )}
                 </span>
               ),
             },
@@ -5164,7 +5828,7 @@ function CoursesTab({
                 <PtLink
                   name={pt(k.pt).name}
                   no={pt(k.pt).no}
-                  more={pt(k.pt).conds[0]}
+                  more={clinicOf(pt(k.pt))}
                   onOpen={() => onOpen(k.pt)}
                 />
               ),
@@ -5240,11 +5904,18 @@ function CoursesTab({
 function CountsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const { w } = useWp();
   const [f, setF] = useState<"all" | Reading | "none">("all");
+  const [why, setWhy] = useState<MissWhy | null>(null);
   const pt = (id: string) => w.outpts.find((p) => p.id === id)!;
   const words: (Reading | "none")[] = [...READINGS, "Didn't bring them", "none"];
   const test = (c: Chronic, x: Reading | "none" | "all") =>
     x === "all" || (x === "none" ? !lastCount(c) : lastCount(c)?.reading === x);
-  const rows = w.chronic.filter((c) => test(c, f));
+  /** Every reason given at any count, so a pattern shows across refills. */
+  const whys = (c: Chronic) => [...new Set(c.visits.flatMap((v) => v.why ?? []))];
+  const rows = w.chronic.filter((c) => test(c, f) && (!why || whys(c).includes(why)));
+  const reasons = MISS_WHY.map((r) => ({
+    r,
+    n: w.chronic.filter((c) => whys(c).includes(r)).length,
+  })).filter((x) => x.n);
   return (
     <>
       <section
@@ -5314,13 +5985,46 @@ function CountsTab({ onOpen }: { onOpen: (id: string) => void }) {
             );
           })}
         </ul>
+        {reasons.length ? (
+          <div className="border-tk-line flex flex-col gap-1.5 border-t pt-2.5">
+            <h3 className="text-cap text-tk-ink-3 m-0 font-medium">
+              Why doses were missed · as the patient said
+            </h3>
+            <ul aria-label="Reasons" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+              {reasons.map(({ r, n }) => (
+                <li key={r}>
+                  <button
+                    type="button"
+                    aria-pressed={why === r}
+                    onClick={() => setWhy(why === r ? null : r)}
+                    className={cx(
+                      "rounded-ctl text-ui ease-tk inline-flex items-center gap-1.5 border px-2 py-1 transition-colors duration-150 motion-reduce:transition-none",
+                      "focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:outline-offset-2",
+                      why === r ? "border-tk-ink bg-tk-sunk" : "border-tk-line hover:bg-tk-hover",
+                    )}
+                  >
+                    <b className={cx("text-tk-ink font-semibold", NUM)}>{n}</b>
+                    <span className="text-tk-ink-2">{r.toLowerCase()}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </section>
       <Panel
-        title="Pill counts"
+        title="Adherence"
         count={rows.length}
         actions={
-          f !== "all" ? (
-            <Button size="s" tone="ghost" onClick={() => setF("all")}>
+          f !== "all" || why ? (
+            <Button
+              size="s"
+              tone="ghost"
+              onClick={() => {
+                setF("all");
+                setWhy(null);
+              }}
+            >
               Show all
             </Button>
           ) : undefined
@@ -5340,7 +6044,7 @@ function CountsTab({ onOpen }: { onOpen: (id: string) => void }) {
                 <PtLink
                   name={pt(c.pt).name}
                   no={pt(c.pt).no}
-                  more={pt(c.pt).conds.join(", ")}
+                  more={clinicOf(pt(c.pt))}
                   onOpen={() => onOpen(c.pt)}
                 />
               ),
@@ -5355,6 +6059,20 @@ function CountsTab({ onOpen }: { onOpen: (id: string) => void }) {
               key: "timing",
               head: "Refills",
               cell: (c) => <span className="whitespace-nowrap">{timing(c)}</span>,
+            },
+            {
+              key: "why",
+              head: "Why missed",
+              cell: (c) =>
+                whys(c).length ? (
+                  <span className="flex flex-wrap gap-1">
+                    {whys(c).map((r) => (
+                      <Tag key={r}>{r}</Tag>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="text-tk-ink-3">None given</span>
+                ),
             },
             {
               key: "note",
@@ -5407,7 +6125,7 @@ function PatientsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const rows = w.outpts
     .filter((p) => f === "all" || stateOf(p.id) === f)
     .filter((p) =>
-      `${p.name} ${p.no} ${p.conds.join(" ")} ${p.phone} ${p.clinic}`
+      `${p.name} ${p.no} ${p.phone} ${p.sensitive ? "" : `${p.conds.join(" ")} ${p.clinic}`}`
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
     );
@@ -5454,9 +6172,20 @@ function PatientsTab({ onOpen }: { onOpen: (id: string) => void }) {
               key: "clinic",
               head: "Clinic",
               sort: (a, b) => a.clinic.localeCompare(b.clinic),
-              cell: (p) => p.clinic,
+              cell: (p) => clinicOf(p),
             },
-            { key: "conds", head: "Conditions", cell: (p) => p.conds.join(", ") },
+            {
+              key: "conds",
+              head: "Diagnosis",
+              cell: (p) => (
+                <HiddenDx
+                  dx={p.conds.join(", ")}
+                  who={p.name}
+                  sensitive={p.sensitive}
+                  where="Outpatients"
+                />
+              ),
+            },
             { key: "meds", head: "Medicines", cell: (p) => medsOf(p.id).join(", ") },
             {
               key: "phone",
@@ -5499,6 +6228,7 @@ function OutpatientRecord({
   const p = w.outpts.find((x) => x.id === id)!;
   const chronic = w.chronic.filter((c) => c.pt === id);
   const courses = w.courses.filter((k) => k.pt === id);
+  const [fxOpen, setFxOpen] = useState(false);
   return (
     <>
       <section
@@ -5514,9 +6244,7 @@ function OutpatientRecord({
             </span>
           </span>
           <span className="flex flex-wrap gap-1">
-            {p.conds.map((c) => (
-              <Chip key={c}>{c}</Chip>
-            ))}
+            {p.sensitive ? <Label>Sensitive record</Label> : null}
             {p.stable ? <Label>Stable: multi-month refills</Label> : null}
           </span>
         </header>
@@ -5524,7 +6252,33 @@ function OutpatientRecord({
           <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 @2xl:grid-cols-2">
             {(
               [
-                [<HospitalIcon key="i" {...ICON} className="size-3.5" />, "Clinic", p.clinic],
+                [
+                  <StethoscopeIcon key="i" {...ICON} className="size-3.5" />,
+                  "Diagnosis",
+                  <HiddenDx
+                    key="d"
+                    dx={p.conds.join(", ")}
+                    who={p.name}
+                    sensitive={p.sensitive}
+                    where="Outpatients"
+                  />,
+                ],
+                [
+                  <HospitalIcon key="i" {...ICON} className="size-3.5" />,
+                  "Clinic",
+                  p.sensitive ? (
+                    <HiddenDx
+                      key="c"
+                      dx={p.clinic}
+                      who={p.name}
+                      sensitive
+                      where="Outpatients"
+                      what="clinic"
+                    />
+                  ) : (
+                    p.clinic
+                  ),
+                ],
                 [<PhoneIcon key="i" {...ICON} className="size-3.5" />, "Phone", p.phone],
                 [
                   <UserIcon key="i" {...ICON} className="size-3.5" />,
@@ -5670,6 +6424,18 @@ function OutpatientRecord({
               <ChecksList k={k} />
             </Panel>
           ))}
+          <Panel
+            title="Side effects"
+            count={w.sideFx.filter((x) => x.pt === id).length}
+            actions={
+              <Button size="s" onClick={() => setFxOpen(true)}>
+                Record a side effect
+              </Button>
+            }
+          >
+            <SideFxGrid rows={w.sideFx.filter((x) => x.pt === id)} />
+          </Panel>
+          {fxOpen ? <SideFxDialog pt={id} onClose={() => setFxOpen(false)} /> : null}
         </div>
       </div>
     </>
@@ -5686,14 +6452,22 @@ function RefillDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [none, setNone] = useState(false);
   const [reading, setReading] = useState<Reading | null>(null);
   const [n, setN] = useState(last.units);
+  const [why, setWhy] = useState<MissWhy[]>([]);
+  const [fx, setFx] = useState("");
+  const [fxHow, setFxHow] = useState<(typeof FX_HOW)[number] | null>(null);
+  const missed = reading === "Missing some" || reading === "Missing many";
   const missing =
     !none && back.trim() === ""
       ? "Type the count, or tick that they didn't bring them"
       : !none && !reading
         ? "Record how the count reads"
-        : n > have
-          ? `Only ${units(have)} at the Dispensary: issue from the main store first`
-          : undefined;
+        : missed && !why.length
+          ? "Record why doses were missed"
+          : why.includes("Side effects") && (!fx.trim() || !fxHow)
+            ? "Say which side effect, and how it affects them"
+            : n > have
+              ? `Only ${units(have)} at the Dispensary: issue from the main store first`
+              : undefined;
   return (
     <FormDialog
       open
@@ -5712,9 +6486,26 @@ function RefillDialog({ id, onClose }: { id: string; onClose: () => void }) {
             reading: none ? "Didn't bring them" : reading!,
             late: Math.max(0, -y.daysLeft),
             by: me,
+            ...(missed ? { why } : {}),
           });
           y.handed = true;
           y.prepacked = false;
+          if (y.order?.stage === "approved") {
+            y.rx = { by: y.order.dr, at: TODAY_DATE, left: 0 };
+            delete y.order;
+          } else y.rx.left = Math.max(0, y.rx.left - 1);
+          if (missed && why.includes("Side effects"))
+            x.sideFx.unshift({
+              id: `fx${x.seq++}`,
+              pt: y.pt,
+              med: y.med,
+              what: fx.trim(),
+              how: fxHow!,
+              at: TODAY_DATE,
+              by: me,
+              via: "At the window",
+              state: "open",
+            });
           x.opStock[y.med] = (x.opStock[y.med] ?? 0) - n;
         });
         say(
@@ -5760,6 +6551,28 @@ function RefillDialog({ id, onClose }: { id: string; onClose: () => void }) {
             onChange={setReading}
             options={READINGS.map((r) => ({ value: r, label: r }))}
           />
+          {missed ? (
+            <>
+              <Sub aside="What they told you">Why were doses missed?</Sub>
+              <ChipGroup
+                label="Why were doses missed?"
+                value={why}
+                onChange={setWhy}
+                options={MISS_WHY.map((x) => ({ value: x, label: x }))}
+              />
+              {why.includes("Side effects") ? (
+                <div className="flex flex-col gap-2">
+                  <TextField label="Which side effect" value={fx} onChange={setFx} />
+                  <RadioGroup
+                    label="How it affects them"
+                    value={fxHow}
+                    onChange={setFxHow}
+                    options={FX_HOW.map((x) => ({ value: x, label: x }))}
+                  />
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
@@ -5819,6 +6632,18 @@ function CheckInDialog({ id, onClose }: { id: string; onClose: () => void }) {
             by: me,
           });
           y.due = false;
+          for (const e of se.filter((v) => v !== "None"))
+            x.sideFx.unshift({
+              id: `fx${x.seq++}`,
+              pt: y.pt,
+              med: y.med,
+              what: e,
+              how: going === "Stopped early" ? "Stopped the medicine" : "Mild, carrying on",
+              at: TODAY_DATE,
+              by: me,
+              via: how,
+              state: "open",
+            });
           if (note.trim()) (x.opNotes[k.pt] ??= []).push({ t: note.trim(), at: TODAY, by: me });
         });
         say(`Check-in recorded for ${p.name}.`);

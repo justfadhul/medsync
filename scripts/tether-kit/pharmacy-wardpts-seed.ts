@@ -109,6 +109,52 @@ export interface OutPt {
   conds: string[];
   /** Recorded on the record as stable, for multi-month refills. */
   stable?: boolean;
+  /**
+   * A diagnosis the hospital treats as sensitive (HIV care, mental health and the like): the diagnosis and the
+   * clinic that would name it stay hidden, and showing them asks for a reason that goes in the audit log.
+   */
+  sensitive?: boolean;
+}
+/** Why doses were missed, as the patient said at the window. */
+export const MISS_WHY = [
+  "Forgot",
+  "Transport cost",
+  "Side effects",
+  "Felt better",
+  "Ran out early",
+  "Away from home",
+  "Could not afford",
+] as const;
+export type MissWhy = (typeof MISS_WHY)[number];
+/** The prescription a refill is given against: who signed it and how many refills it still allows. */
+export interface RefillRx {
+  by: string;
+  at: string;
+  /** Refills the prescription still allows; at none, the doctor must approve a new one. */
+  left: number;
+}
+/** A refill order waiting on, or decided by, the doctor. */
+export interface RefillOrder {
+  via: "SMS" | "Phone" | "At the window" | "Pharmacy";
+  at: string;
+  dr: string;
+  stage: "doctor" | "approved" | "changed";
+  decided?: string;
+  note?: string;
+}
+/** How a side effect affects the patient, in their words; not a clinical grade. */
+export const FX_HOW = ["Mild, carrying on", "Bothering them", "Stopped the medicine"] as const;
+export interface SideFx {
+  id: string;
+  pt: string;
+  med: string;
+  what: string;
+  how: (typeof FX_HOW)[number];
+  at: string;
+  by: string;
+  via: string;
+  state: "open" | "doctor" | "settled";
+  note?: string;
 }
 export const READINGS = ["Taking it well", "Missing some", "Missing many"] as const;
 export type Reading = (typeof READINGS)[number] | "Didn't bring them";
@@ -121,6 +167,8 @@ export interface Visit {
   /** Days after the last supply ran out that they came, as recorded. */
   late?: number;
   by?: string;
+  /** Why doses were missed, as the patient said. */
+  why?: MissWhy[];
 }
 export interface Chronic {
   id: string;
@@ -134,6 +182,8 @@ export interface Chronic {
   handed?: boolean;
   prepacked?: boolean;
   reminded?: boolean;
+  rx: RefillRx;
+  order?: RefillOrder;
 }
 export const GOING = ["Taking as prescribed", "Missed some doses", "Stopped early", "Not started"];
 export interface CheckIn {
@@ -168,6 +218,7 @@ export interface WardptsState {
   chronic: Chronic[];
   courses: CourseLine[];
   opNotes: Record<string, Note[]>;
+  sideFx: SideFx[];
   /** Units of each outpatient medicine at the Dispensary. */
   opStock: Record<string, number>;
 }
@@ -861,6 +912,7 @@ export const WP_SEED: WardptsState = {
       clinic: "ART clinic",
       phone: "0752 ··· 343",
       conds: ["HIV care: prophylaxis"],
+      sensitive: true,
       stable: true,
     },
     {
@@ -925,6 +977,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "28 Feb",
       daysLeft: 79,
+      rx: { by: "Dr Mukasa", at: "1 Dec", left: 2 },
     },
     {
       id: "q2",
@@ -936,6 +989,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "28 Feb",
       daysLeft: 79,
+      rx: { by: "Dr Mukasa", at: "1 Dec", left: 2 },
     },
     {
       id: "q3",
@@ -951,11 +1005,29 @@ export const WP_SEED: WardptsState = {
           late: 0,
           by: "Ivan Kizza",
         },
-        { date: "13 Oct", units: 60, back: 18, reading: "Missing some", late: 2, by: PH },
-        { date: "10 Nov", units: 60, back: 26, reading: "Missing many", late: 0, by: PH },
+        {
+          date: "13 Oct",
+          units: 60,
+          back: 18,
+          reading: "Missing some",
+          late: 2,
+          by: PH,
+          why: ["Transport cost"],
+        },
+        {
+          date: "10 Nov",
+          units: 60,
+          back: 26,
+          reading: "Missing many",
+          late: 0,
+          by: PH,
+          why: ["Forgot", "Transport cost"],
+        },
       ],
       runsOut: "9 Dec",
       daysLeft: -2,
+      rx: { by: "Dr Mukasa", at: "12 Aug", left: 0 },
+      order: { via: "SMS", at: "Thu 10 Dec", dr: "Dr Mukasa", stage: "doctor" },
     },
     {
       id: "q4",
@@ -975,6 +1047,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "3 Jan",
       daysLeft: 23,
+      rx: { by: "Dr Okello", at: "5 Oct", left: 1 },
     },
     {
       id: "q5",
@@ -982,10 +1055,26 @@ export const WP_SEED: WardptsState = {
       med: "m4",
       visits: [
         { date: "11 Oct", units: 30, back: null },
-        { date: "11 Nov", units: 30, back: 9, reading: "Missing some", late: 1, by: PH },
+        {
+          date: "11 Nov",
+          units: 30,
+          back: 9,
+          reading: "Missing some",
+          late: 1,
+          by: PH,
+          why: ["Side effects"],
+        },
       ],
       runsOut: "11 Dec",
       daysLeft: 0,
+      rx: { by: "Dr Nabirye", at: "11 Nov", left: 0 },
+      order: {
+        via: "Pharmacy",
+        at: "Thu 10 Dec",
+        dr: "Dr Nabirye",
+        stage: "approved",
+        decided: "Today 09:15",
+      },
     },
     {
       id: "q6",
@@ -1005,6 +1094,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "14 Dec",
       daysLeft: 3,
+      rx: { by: "Dr Mukasa", at: "15 Oct", left: 1 },
     },
     {
       id: "q7",
@@ -1017,6 +1107,7 @@ export const WP_SEED: WardptsState = {
       ],
       runsOut: "16 Dec",
       daysLeft: 5,
+      rx: { by: "Dr Mukasa", at: "18 Oct", left: 1 },
     },
     {
       id: "q8",
@@ -1024,11 +1115,36 @@ export const WP_SEED: WardptsState = {
       med: "m6",
       visits: [
         { date: "18 Sep", units: 60, back: null },
-        { date: "18 Oct", units: 60, back: 10, reading: "Missing some", late: 0, by: PH },
-        { date: "16 Nov", units: 60, back: 12, reading: "Missing some", late: 0, by: PH },
+        {
+          date: "18 Oct",
+          units: 60,
+          back: 10,
+          reading: "Missing some",
+          late: 0,
+          by: PH,
+          why: ["Forgot"],
+        },
+        {
+          date: "16 Nov",
+          units: 60,
+          back: 12,
+          reading: "Missing some",
+          late: 0,
+          by: PH,
+          why: ["Side effects"],
+        },
       ],
       runsOut: "16 Dec",
       daysLeft: 5,
+      rx: { by: "Dr Mukasa", at: "18 Oct", left: 1 },
+      order: {
+        via: "At the window",
+        at: "16 Nov",
+        dr: "Dr Mukasa",
+        stage: "changed",
+        decided: "Wed 9 Dec",
+        note: "Review at the clinic before the next refill",
+      },
     },
   ],
   courses: [
@@ -1109,6 +1225,43 @@ export const WP_SEED: WardptsState = {
     ],
     o8: [{ t: "Treatment supporter named: her daughter", at: "16 Nov", by: PH }],
   },
+  sideFx: [
+    {
+      id: "fx1",
+      pt: "o8",
+      med: "m6",
+      what: "Swollen ankles",
+      how: "Bothering them",
+      at: "16 Nov",
+      by: PH,
+      via: "At the window",
+      state: "doctor",
+      note: "Told Dr Mukasa",
+    },
+    {
+      id: "fx2",
+      pt: "o6",
+      med: "m4",
+      what: "Constipation",
+      how: "Mild, carrying on",
+      at: "11 Nov",
+      by: PH,
+      via: "At the window",
+      state: "open",
+    },
+    {
+      id: "fx3",
+      pt: "o7",
+      med: "m1",
+      what: "Stomach upset",
+      how: "Mild, carrying on",
+      at: "15 Oct",
+      by: PH,
+      via: "At the window",
+      state: "settled",
+      note: "Gone by the next refill",
+    },
+  ],
   opStock: { m1: 480, m2: 300, m3: 1200, m4: 0, m5: 200, m6: 90, m7: 60 },
 };
 
