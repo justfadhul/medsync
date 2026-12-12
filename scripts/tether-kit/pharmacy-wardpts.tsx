@@ -2062,8 +2062,14 @@ const dayNo = (date: string) => {
 };
 const dayDate = (n: number) => (n <= 25 ? `${n + 5} Nov` : `${n - 25} Dec`);
 const dayName = (n: number) => `${WEEKDAYS[(n - 1) % 7]} ${dayDate(n)}`;
-const rangeDays = (r: Range) =>
-  Array.from({ length: r === "week" ? 7 : 30 }, (_, i) => TODAY_N - (r === "week" ? 6 : 29) + i);
+/** The days a range shows, ending on `end` (today unless paged back). */
+const rangeDays = (r: Range, end = TODAY_N) => {
+  const len = Math.min(r === "week" ? 7 : 30, end);
+  return Array.from({ length: len }, (_, i) => end - len + 1 + i);
+};
+/** The last day to show so that `day` sits well inside the range. */
+const endFor = (r: Range, day: number) =>
+  Math.min(TODAY_N, Math.max(r === "week" ? 7 : 30, day + (r === "week" ? 3 : 15)));
 
 /** A patient's orders as treatment chains: the long-stay record where there is one, else one order per line. */
 function chainsFor(pt: string, w: WardptsState): LongOrder[][] {
@@ -2125,8 +2131,19 @@ const ORDER_END: Record<NonNullable<LongOrder["end"]>, string> = {
 };
 
 /** Every change in the admission, in date order: started, switched, dose changed, stopped, course complete. */
+interface Change {
+  day: number;
+  key: string;
+  word: string;
+  what: string;
+  before?: LongOrder;
+  after?: LongOrder;
+}
+/** The orders one change touched. */
+const changeKeys = (c: Change) => [c.before?.key, c.after?.key].filter(Boolean) as string[];
+
 function changesOf(chains: LongOrder[][], admitted: number) {
-  const out: { day: number; key: string; word: string; what: string }[] = [];
+  const out: Change[] = [];
   for (const ch of chains)
     ch.forEach((o, i) => {
       const next = ch[i + 1];
@@ -2136,6 +2153,7 @@ function changesOf(chains: LongOrder[][], admitted: number) {
           key: `${o.key}s`,
           word: "Started",
           what: `${medName(o.med)} ${o.r.dose} ${o.r.often}`,
+          after: o,
         });
       if (o.end && next)
         out.push({
@@ -2146,34 +2164,117 @@ function changesOf(chains: LongOrder[][], admitted: number) {
             o.med === next.med
               ? `${medName(o.med)} ${o.r.dose} ${o.r.often} → ${next.r.dose} ${next.r.often}`
               : `${medName(o.med)} ${o.r.route} → ${medName(next.med)} ${next.r.route}`,
+          before: o,
+          after: next,
         });
       else if (o.end && o.to)
-        out.push({ day: o.to, key: `${o.key}e`, word: o.end, what: medName(o.med) });
+        out.push({ day: o.to, key: `${o.key}e`, word: o.end, what: medName(o.med), before: o });
     });
   return out.sort((a, b) => a.day - b.day);
 }
 
-/** The changes as a strip of chips over the chart or the table. */
-function ChangesStrip({ chains, admitted }: { chains: LongOrder[][]; admitted: number }) {
+/** The changes as a strip of chips; a chip opens what changed and narrows the chart to those orders. */
+function ChangesStrip({
+  chains,
+  admitted,
+  range,
+  end,
+  value,
+  onChange,
+  onJump,
+}: {
+  chains: LongOrder[][];
+  admitted: number;
+  range: Range;
+  end: number;
+  value: string | null;
+  onChange: (key: string | null) => void;
+  onJump: (day: number) => void;
+}) {
   const ch = changesOf(chains, admitted);
   if (!ch.length) return null;
-  return (
-    <div className="border-tk-line flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b px-4 py-2.5">
-      <span className="text-cap text-tk-ink-3 pr-1">
-        Changes · day {TODAY_N - admitted + 1} of the stay
+  const on = ch.find((c) => c.key === value);
+  const days = rangeDays(range, end);
+  const side = (o: LongOrder | undefined, word: string) =>
+    o ? (
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        <span className="text-cap text-tk-ink-3">{word}</span>
+        <span className="text-ui text-tk-ink font-medium">{medName(o.med)}</span>
+        <OrderPill o={o} tint />
+        <span className={cx("text-cap text-tk-ink-3", NUM)}>{`${spanWord(o)} · ${o.by}`}</span>
       </span>
-      <ol aria-label="Treatment changes" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-        {ch.map((c) => (
-          <li
-            key={c.key}
-            className="border-tk-line rounded-ctl text-cap inline-flex items-center gap-1.5 border px-2 py-1"
-          >
-            <span className={cx("text-tk-ink-3 whitespace-nowrap", NUM)}>{dayDate(c.day)}</span>
-            <Tag>{c.word}</Tag>
-            <span className="text-tk-ink">{c.what}</span>
-          </li>
-        ))}
-      </ol>
+    ) : null;
+  return (
+    <div className="border-tk-line flex flex-col gap-2 border-b px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span className="text-cap text-tk-ink-3 pr-1">
+          Changes · day {TODAY_N - admitted + 1} of the stay
+        </span>
+        <ol aria-label="Treatment changes" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+          {ch.map((c) => (
+            <li key={c.key}>
+              <button
+                type="button"
+                aria-pressed={c.key === value}
+                onClick={() => {
+                  const next = c.key === value ? null : c.key;
+                  onChange(next);
+                  if (next && !days.includes(c.day)) onJump(c.day);
+                }}
+                className={cx(
+                  "rounded-ctl text-cap ease-tk inline-flex items-center gap-1.5 border px-2 py-1 transition-colors duration-150 motion-reduce:transition-none",
+                  "focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:outline-offset-2",
+                  c.key === value ? "border-tk-ink bg-tk-sunk" : "border-tk-line hover:bg-tk-hover",
+                )}
+              >
+                <span className={cx("text-tk-ink-3 whitespace-nowrap", NUM)}>{dayDate(c.day)}</span>
+                <Tag>{c.word}</Tag>
+                <span className="text-tk-ink text-left">{c.what}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      {on ? (
+        <section
+          key={on.key}
+          aria-label={`${on.word} on ${dayDate(on.day)}`}
+          className="border-tk-line rounded-ctl bg-tk-surface animate-tk-swap flex flex-col gap-3 border p-3 motion-reduce:animate-none"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag>{on.word}</Tag>
+            <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
+              {`${dayName(on.day)} · day ${on.day - admitted + 1} of the stay`}
+            </span>
+            <span className="ml-auto flex gap-1.5">
+              {!days.includes(on.day) ? (
+                <Button size="s" tone="ghost" onClick={() => onJump(on.day)}>
+                  Go to {dayDate(on.day)}
+                </Button>
+              ) : null}
+              <Button size="s" tone="ghost" onClick={() => onChange(null)}>
+                Show all orders
+              </Button>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+            {side(on.before, on.after ? "Before" : "Order")}
+            {on.before && on.after ? (
+              <ChevronRightIcon aria-hidden className="text-tk-ink-3 mt-8 size-4 shrink-0" />
+            ) : null}
+            {side(on.after, on.before ? "After" : "Order")}
+          </div>
+          {on.before?.why ? (
+            <p className="text-ui text-tk-ink-2 m-0">
+              <span className="text-tk-ink-3">Reason: </span>
+              {on.before.why}
+            </p>
+          ) : null}
+          <p className="text-cap text-tk-ink-3 m-0">
+            The chart below shows only these orders, with the day of the change marked.
+          </p>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -2251,9 +2352,14 @@ const spanWord = (o: LongOrder) =>
     : `Since ${dayDate(o.from)} · day ${TODAY_N - o.from + 1}`;
 
 /** An order's regimen as the one-line pill. */
-function OrderPill({ o }: { o: LongOrder }) {
+function OrderPill({ o, tint }: { o: LongOrder; tint?: boolean }) {
   return (
-    <p className="text-ui text-tk-ink-2 border-tk-line bg-tk-surface m-0 flex w-fit shrink-0 flex-nowrap items-baseline gap-x-1.5 rounded-full border px-3 py-1 whitespace-nowrap">
+    <p
+      className={cx(
+        "text-ui text-tk-ink-2 border-tk-line m-0 flex w-fit shrink-0 flex-nowrap items-baseline gap-x-1.5 rounded-full border px-3 py-1 whitespace-nowrap",
+        tint ? "bg-tk-sunk" : "bg-tk-surface",
+      )}
+    >
       <span className="sr-only">Directions: </span>
       <b className="text-tk-ink font-semibold">{o.r.route}</b>
       <span className="text-cap text-tk-ink-3">{o.r.strength}</span>
@@ -2270,19 +2376,34 @@ function RangeChart({
   p,
   chains,
   range,
+  end,
   stopped,
+  focus,
 }: {
   p: InPt;
   chains: LongOrder[][];
   range: Range;
+  end: number;
   stopped: boolean;
+  focus?: Change;
 }) {
   const { w } = useWp();
-  const days = rangeDays(range);
+  const days = rangeDays(range, end);
+  const keys = focus ? changeKeys(focus) : null;
   const rows = chains
-    .map((ch) => ch.filter((o) => days.some((d) => runs(o, d)) && (stopped || !o.to)))
+    .map((ch) =>
+      ch.filter((o) =>
+        keys ? keys.includes(o.key) : days.some((d) => runs(o, d)) && (stopped || !o.to),
+      ),
+    )
     .filter((ch) => ch.length);
-  const monthStart = (d: number, i: number) => i === 0 || d === 26;
+  /** The months the range crosses, as header bands. */
+  const bands = [
+    { name: "November", n: days.filter((d) => d <= 25).length },
+    { name: "December", n: days.filter((d) => d > 25).length },
+  ].filter((b) => b.n);
+  /** Weeks start on a Monday; a thin rule marks each one in a month. */
+  const weekRule = (d: number) => range === "month" && d !== days[0] && (d - 1) % 7 === 3;
   return (
     <div className="overflow-x-auto overscroll-x-contain">
       <table className="text-ui w-full border-collapse">
@@ -2291,38 +2412,57 @@ function RangeChart({
           <tr>
             <th
               scope="col"
+              rowSpan={2}
               className={cx(
                 MAR_TH,
-                "bg-tk-surface border-tk-line min-w-72 border-r @3xl:sticky @3xl:left-0 @3xl:z-[1]",
+                "bg-tk-surface border-tk-line min-w-72 border-r align-bottom @3xl:sticky @3xl:left-0 @3xl:z-[1]",
               )}
             >
               Medicine
             </th>
-            {days.map((d, i) => (
+            {bands.map((b, i) => (
+              <th
+                key={b.name}
+                scope="colgroup"
+                colSpan={b.n}
+                className={cx(
+                  "text-cap text-tk-ink-2 border-tk-line px-2 pt-2 pb-1 text-left font-medium",
+                  i > 0 && "border-l",
+                )}
+              >
+                {b.name}
+              </th>
+            ))}
+          </tr>
+          <tr>
+            {days.map((d) => (
               <th
                 key={d}
                 scope="col"
+                aria-label={d === TODAY_N ? `${dayName(d)}, today` : dayName(d)}
                 className={cx(
-                  "text-cap border-tk-line border-b px-0.5 py-1.5 text-center font-medium",
-                  range === "week" ? "min-w-16" : "min-w-6",
-                  d === TODAY_N ? "bg-tk-sunk text-tk-ink" : "text-tk-ink-3",
+                  "text-cap border-tk-line border-b px-0.5 pt-0.5 pb-1.5 text-center font-normal",
+                  range === "week" ? "min-w-16" : "min-w-7",
+                  d === TODAY_N ? "bg-tk-sunk" : "",
+                  d === 26 && "border-l",
+                  weekRule(d) && "border-l",
+                  d === focus?.day && "shadow-[inset_0_-2px_0_var(--color-tk-ink)]",
                   NUM,
                 )}
               >
-                {range === "week" ? (
-                  <>
-                    <span className="block">{WEEKDAYS[(d - 1) % 7]}</span>
-                    <span className="block font-normal">{dayDate(d)}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="block font-normal">
-                      {monthStart(d, i) ? (d <= 25 ? "Nov" : "Dec") : " "}
-                    </span>
-                    <span className="block">{d <= 25 ? d + 5 : d - 25}</span>
-                    <span className="block font-normal">{WEEKDAYS[(d - 1) % 7]![0]}</span>
-                  </>
-                )}
+                <span aria-hidden className="flex flex-col items-center gap-0.5">
+                  <span className="text-tk-ink-3">
+                    {range === "week" ? WEEKDAYS[(d - 1) % 7] : WEEKDAYS[(d - 1) % 7]!.slice(0, 2)}
+                  </span>
+                  <span
+                    className={cx(
+                      "flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-semibold",
+                      d === TODAY_N ? "bg-tk-ink text-tk-surface" : "text-tk-ink",
+                    )}
+                  >
+                    {d <= 25 ? d + 5 : d - 25}
+                  </span>
+                </span>
               </th>
             ))}
           </tr>
@@ -2358,7 +2498,7 @@ function RangeChart({
                         </span>
                         {o.to ? <Tag>{o.end ? ORDER_END[o.end] : "Ended"}</Tag> : null}
                       </span>
-                      <OrderPill o={o} />
+                      <OrderPill o={o} tint />
                       <span className="text-cap text-tk-ink-3">{`${spanWord(o)} · ${o.by}`}</span>
                     </span>
                   </th>
@@ -2367,7 +2507,8 @@ function RangeChart({
                       key={d}
                       className={cx(
                         "border-tk-line border-b px-0.5 py-2 align-middle",
-                        d === TODAY_N && "bg-tk-sunk",
+                        (d === TODAY_N || d === focus?.day) && "bg-tk-sunk",
+                        (d === 26 || weekRule(d)) && "border-l",
                         d === o.from && prev ? "shadow-[inset_2px_0_0_var(--color-tk-ink-2)]" : "",
                       )}
                     >
@@ -2404,24 +2545,32 @@ function rangeGiven(o: LongOrder, days: number[], w: WardptsState) {
 function RangeTable({
   chains,
   range,
+  end,
   stopped,
+  focus,
   onTrack,
   onRecord,
 }: {
   chains: LongOrder[][];
   range: Range;
+  end: number;
   stopped: boolean;
+  focus?: Change;
   onTrack: (id: string) => void;
   onRecord: (id: string) => void;
 }) {
   const { s, w } = useWp();
-  const days = rangeDays(range);
+  const days = rangeDays(range, end);
+  const span = `${dayDate(days[0]!)} – ${dayDate(days.at(-1)!)}`;
+  const keys = focus ? changeKeys(focus) : null;
   const rows = chains
     .flatMap((ch) => ch.map((o, i) => ({ o, prev: ch[i - 1] })))
-    .filter(({ o }) => days.some((d) => runs(o, d)) && (stopped || !o.to));
+    .filter(({ o }) =>
+      keys ? keys.includes(o.key) : days.some((d) => runs(o, d)) && (stopped || !o.to),
+    );
   return (
     <Grid
-      label={`Medicine chart, ${range === "week" ? "last 7 days" : "last 30 days"}`}
+      label={`Medicine chart, ${span}`}
       rows={rows}
       rowKey={(x) => x.o.key}
       empty="Nothing on the chart in this range."
@@ -2452,7 +2601,7 @@ function RangeTable({
         },
         {
           key: "days",
-          head: range === "week" ? "Last 7 days" : "Last 30 days",
+          head: span,
           cell: ({ o }) => (
             <span className={cx("flex", range === "week" ? "gap-2" : "gap-0.5")}>
               {days.map((d) => (
@@ -2543,9 +2692,19 @@ function InpatientRecord({
   const [filter, setFilter] = useState<ChartFilter>("all");
   const [range, setRange] = useState<Range>("3d");
   const [stopped, setStopped] = useState<"current" | "all">("all");
+  const [pick, setPick] = useState<string | null>(null);
+  const [end, setEnd] = useState(TODAY_N);
+  const shownDays = rangeDays(range, end);
+  const stepBy = range === "week" ? 7 : 30;
+  const pickRange = (r: Range) => {
+    setRange(r);
+    setEnd((e) => (r === "3d" ? TODAY_N : Math.max(r === "week" ? 7 : 30, e)));
+  };
   const chains = chainsFor(id, w);
   const admitted = LONG_STAY[id]?.admitted ?? dayNo(p.admitted);
   const ended = chains.flat().filter((o) => o.to).length;
+  const first = Math.min(admitted, TODAY_N - 29);
+  const focused = pick ? changesOf(chains, admitted).find((c) => c.key === pick) : undefined;
   const shown = ps.rows.filter((x) =>
     filter === "regular"
       ? !x.l.prn
@@ -2732,13 +2891,55 @@ function InpatientRecord({
           <Segments
             label="Days shown"
             value={range}
-            onChange={setRange}
+            onChange={pickRange}
             options={[
               { value: "3d", label: "3 days" },
               { value: "week", label: "Week" },
               { value: "month", label: "Month" },
             ]}
           />
+          {range !== "3d" ? (
+            <span
+              role="group"
+              aria-label={range === "week" ? "Which week" : "Which 30 days"}
+              className="flex items-center gap-1"
+            >
+              <IconButton
+                size="s"
+                tone="secondary"
+                label={range === "week" ? "Week before" : "30 days before"}
+                disabledReason={
+                  shownDays[0]! <= first ? "This is the start of the stay" : undefined
+                }
+                onClick={() => setEnd((e) => Math.max(range === "week" ? 7 : 30, e - stepBy))}
+              >
+                <ChevronLeftIcon className="size-3.5" aria-hidden />
+              </IconButton>
+              <span
+                aria-live="polite"
+                className={cx(
+                  "text-ui text-tk-ink min-w-32 text-center font-medium whitespace-nowrap",
+                  NUM,
+                )}
+              >
+                {`${dayDate(shownDays[0]!)} – ${dayDate(shownDays.at(-1)!)}`}
+              </span>
+              <IconButton
+                size="s"
+                tone="secondary"
+                label={range === "week" ? "Week after" : "30 days after"}
+                disabledReason={end >= TODAY_N ? "This is today" : undefined}
+                onClick={() => setEnd((e) => Math.min(TODAY_N, e + stepBy))}
+              >
+                <ChevronRightIcon className="size-3.5" aria-hidden />
+              </IconButton>
+              {end < TODAY_N ? (
+                <Button size="s" tone="ghost" onClick={() => setEnd(TODAY_N)}>
+                  Today
+                </Button>
+              ) : null}
+            </span>
+          ) : null}
           {range !== "3d" ? (
             <Filters
               label="Show"
@@ -2815,14 +3016,31 @@ function InpatientRecord({
         </div>
         {range !== "3d" ? (
           <div key={`${range}-${view}`} className="animate-tk-swap motion-reduce:animate-none">
-            <ChangesStrip chains={chains} admitted={admitted} />
+            <ChangesStrip
+              chains={chains}
+              admitted={admitted}
+              range={range}
+              end={end}
+              value={pick}
+              onChange={setPick}
+              onJump={(d) => setEnd(endFor(range, d))}
+            />
             {view === "chart" ? (
-              <RangeChart p={p} chains={chains} range={range} stopped={stopped === "all"} />
+              <RangeChart
+                p={p}
+                chains={chains}
+                range={range}
+                end={end}
+                stopped={stopped === "all"}
+                focus={focused}
+              />
             ) : (
               <RangeTable
                 chains={chains}
                 range={range}
+                end={end}
                 stopped={stopped === "all"}
+                focus={focused}
                 onTrack={onTrack}
                 onRecord={onRecord}
               />
@@ -2843,7 +3061,7 @@ function InpatientRecord({
                 <span>
                   {`Day ${TODAY_N - admitted + 1} of the stay · ${plural(ended, "earlier order")} stopped, switched or changed.`}
                 </span>
-                <Button size="s" tone="ghost" onClick={() => setRange("month")}>
+                <Button size="s" tone="ghost" onClick={() => pickRange("month")}>
                   See the month
                 </Button>
               </p>
