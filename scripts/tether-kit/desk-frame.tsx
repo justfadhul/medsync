@@ -4,7 +4,8 @@
  * icon tile, the page body in its place hue, the command palette on Ctrl K, toasts, and the closing sample-data
  * notice. Also the few small frames both desks compose from kit parts. Nothing here knows about pharmacy or the lab.
  */
-import type { Command, Hue, Toast } from "@/components/tether-kit";
+import type { DeskCommand } from "./desk-fields";
+import type { Hue, Toast } from "@/components/tether-kit";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -41,6 +42,7 @@ import {
   Textarea,
   ToastRegion,
 } from "@/components/tether-kit";
+import { DeskPalette } from "./desk-fields";
 
 type Theme = "auto" | "light" | "dark";
 
@@ -78,8 +80,10 @@ export interface DeskFrameProps<P extends string> {
   clock: string;
   footer: { name: string; role: string; status: string };
   find: { label: string; placeholder: string; empty: string };
-  commands: readonly Command[];
+  commands: readonly DeskCommand[];
   onRun: (id: string) => void;
+  /** Use the scan-or-search palette: a whole scanned label opens its record, Ctrl Enter runs a row's second act. */
+  scan?: { match: (q: string) => string | null; foot: string };
   /** The words on the Demo button and what it opens, above the theme switch. */
   demoLabel: string;
   demo: (shut: () => void) => ReactNode;
@@ -112,6 +116,7 @@ export function DeskFrame<P extends string>({
   find,
   commands,
   onRun,
+  scan,
   demoLabel,
   demo,
   onReset,
@@ -312,17 +317,33 @@ export function DeskFrame<P extends string>({
         </LookContext.Provider>
       </AppShell>
       {dialogs}
-      <CommandPalette
-        open={palette}
-        onClose={() => setPalette(false)}
-        placeholder={find.placeholder}
-        empty={find.empty}
-        onRun={(id) => {
-          setPalette(false);
-          onRun(id);
-        }}
-        commands={commands}
-      />
+      {scan ? (
+        <DeskPalette
+          open={palette}
+          onClose={() => setPalette(false)}
+          placeholder={find.placeholder}
+          empty={find.empty}
+          onRun={(id) => {
+            setPalette(false);
+            onRun(id);
+          }}
+          commands={commands}
+          match={scan.match}
+          foot={scan.foot}
+        />
+      ) : (
+        <CommandPalette
+          open={palette}
+          onClose={() => setPalette(false)}
+          placeholder={find.placeholder}
+          empty={find.empty}
+          onRun={(id) => {
+            setPalette(false);
+            onRun(id);
+          }}
+          commands={commands}
+        />
+      )}
       <ToastRegion items={toasts.items} onDismiss={toasts.dismiss} />
     </div>
   );
