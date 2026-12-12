@@ -1923,7 +1923,7 @@ function MedLine({
             <span className="text-cap text-tk-ink-2 block">({words(q)})</span>
           ) : null}
         </span>
-        <p className="text-ui text-tk-ink-2 col-start-2 m-0 flex flex-wrap items-baseline gap-x-1.5 @3xl:col-span-3 @3xl:col-start-2 @3xl:row-start-2">
+        <p className="text-ui text-tk-ink-2 border-tk-line bg-tk-sunk col-start-2 m-0 flex w-fit max-w-full flex-wrap items-baseline gap-x-1.5 justify-self-start rounded-full border px-3 py-1 @3xl:col-span-3 @3xl:col-start-2 @3xl:row-start-2">
           <span className="sr-only">Directions: </span>
           <b className="text-tk-ink font-semibold">
             {rg?.route ?? SIG_ROUTE[i?.route ?? ""] ?? "Supply"}
