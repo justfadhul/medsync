@@ -21,6 +21,14 @@ import type {
 } from "./pharmacy-data";
 import type { ReactNode } from "react";
 import { Fragment, useState } from "react";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  SearchXIcon,
+} from "lucide-react";
 
 import {
   Button,
@@ -28,6 +36,7 @@ import {
   Code,
   cx,
   FOCUS,
+  ICON,
   Label,
   NUM,
   NumberInput,
@@ -48,7 +57,6 @@ import {
   Quiet,
   Sub,
   TextField,
-  Views,
 } from "./desk-frame";
 import { CD_KIND, CD_NOW, CD_PRESCRIBERS, CD_WARD_STAFF, cdAt } from "./pharmacy-cd-seed";
 import { med, medName, placeName, PTS, STAFF } from "./pharmacy-data";
@@ -200,8 +208,12 @@ const Toolbar = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">{children}</div>
 );
 
-const TH = "text-cap text-tk-ink-3 px-4 py-2 font-medium whitespace-nowrap";
-const TD = "text-ui text-tk-ink-2 px-4 py-2 align-top";
+/** Heads stay in view while the rows scroll under them; the rule under them is drawn, so it sticks too. */
+const TH =
+  "text-cap text-tk-ink-3 bg-tk-surface sticky top-0 z-[1] px-4 py-2 font-medium whitespace-nowrap shadow-[inset_0_-1px_0_var(--color-tk-line)]";
+const TD = "text-ui text-tk-ink-2 px-4 py-2.5 align-top";
+/** Every table scrolls in its own box, so a long book never pushes the page's tools out of reach. */
+const SCROLL = "border-tk-line relative max-h-[36rem] overflow-auto overscroll-x-contain border-t";
 const TDN = cx(TD, "text-right whitespace-nowrap", NUM);
 
 interface Col<K extends string> {
@@ -222,7 +234,7 @@ function Head<K extends string>({
   onSort: (k: K) => void;
 }) {
   return (
-    <thead className="border-tk-line border-b">
+    <thead>
       <tr>
         {cols.map((c, i) => (
           <th
@@ -238,13 +250,25 @@ function Head<K extends string>({
                 type="button"
                 onClick={() => onSort(c.sort!)}
                 className={cx(
-                  "hover:text-tk-ink rounded-mark",
+                  "group/sort hover:text-tk-ink rounded-mark inline-flex items-center gap-1",
+                  c.right && "flex-row-reverse",
                   sort === c.sort && "text-tk-ink",
                   FOCUS,
                 )}
               >
                 {c.head}
-                {sort === c.sort ? (dir === 1 ? " ↑" : " ↓") : ""}
+                {sort === c.sort ? (
+                  dir === 1 ? (
+                    <ArrowUpIcon {...ICON} className="size-3" />
+                  ) : (
+                    <ArrowDownIcon {...ICON} className="size-3" />
+                  )
+                ) : (
+                  <ArrowUpDownIcon
+                    {...ICON}
+                    className="size-3 opacity-0 transition-opacity duration-100 group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60"
+                  />
+                )}
               </button>
             ) : (
               c.head || <span className="sr-only">Actions</span>
@@ -267,13 +291,58 @@ function useSort<K extends string>(first: K, firstDir: 1 | -1 = 1) {
   };
   return { sort, dir, onSort };
 }
-const Empty = ({ cols, children }: { cols: number; children: ReactNode }) => (
+const Empty = ({
+  cols,
+  children,
+  onClear,
+}: {
+  cols: number;
+  children: ReactNode;
+  onClear?: () => void;
+}) => (
   <tr>
-    <td colSpan={cols} className="text-ui text-tk-ink-3 px-4 py-6 text-center">
-      {children}
+    <td colSpan={cols} className="text-ui text-tk-ink-3 px-4 py-8 text-center">
+      <span className="flex flex-col items-center gap-2">
+        <SearchXIcon {...ICON} className="size-5" />
+        {children}
+        {onClear ? (
+          <Button size="s" tone="ghost" onClick={onClear}>
+            Clear the search and filters
+          </Button>
+        ) : null}
+      </span>
     </td>
   </tr>
 );
+
+/** Downloads what the table shows, as the rows are filtered and sorted, for a report or an inspector. */
+function Csv({ name, head, rows }: { name: string; head: string[]; rows: (string | number)[][] }) {
+  const { say } = usePharm();
+  const cell = (v: string | number) => {
+    const t = String(v);
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  return (
+    <Button
+      size="s"
+      tone="ghost"
+      disabledReason={rows.length ? undefined : "Nothing to download"}
+      icon={<DownloadIcon {...ICON} className="size-3.5" />}
+      onClick={() => {
+        const text = [head, ...rows].map((r) => r.map(cell).join(",")).join("\n");
+        const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${name}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        say(`${rows.length} ${rows.length === 1 ? "row" : "rows"} downloaded as ${name}.csv.`);
+      }}
+    >
+      Download CSV
+    </Button>
+  );
+}
 
 /** Who witnessed a line, said in words; a missing witness is a flag, never a blank. */
 function WitnessCell({ e }: { e: CdEntry }) {
@@ -347,30 +416,26 @@ export function CdPage() {
           ? setAsk({ kind: "check", place: f.place ?? "store", flag: f.id })
           : setAsk({ kind: "paper", flag: f });
 
-  const tiles: {
+  /* One row of views, each carrying its figure: the figures were the tabs' counts said twice. */
+  const tabs: {
+    value: View;
     label: string;
-    value: string;
+    figure: number;
     note: string;
-    to: View;
     flag?: { tone: "critical" | "caution"; word: string } | null;
   }[] = [
     {
+      value: "register",
       label: "Registers",
-      value: String(s.registers.length),
+      figure: s.registers.length,
       note: `${meds} medicines in ${cd.places.length} places`,
-      to: "register",
     },
+    { value: "entries", label: "All lines", figure: day, note: "Lines in the last 24 h" },
     {
-      label: "Lines, last 24 h",
-      value: String(day),
-      note: "In, given, handed over, returned",
-      to: "entries",
-    },
-    {
-      label: "Entries to fix",
-      value: String(toFix.length),
+      value: "flags",
+      label: "To fix",
+      figure: toFix.length,
       note: toFix.length ? "Count or witness missing" : "Every line signed twice",
-      to: "flags",
       flag: toFix.some((f) => f.kind === "disc")
         ? { tone: "critical", word: "Count off" }
         : toFix.length
@@ -378,23 +443,29 @@ export function CdPage() {
           : null,
     },
     {
-      label: "Balance checks due",
-      value: String(dueN),
-      note: "Wards and dispensary daily, store weekly",
-      to: "checks",
+      value: "checks",
+      label: "Balance checks",
+      figure: dueN,
+      note: dueN ? "Due now" : "None due",
       flag: dueN ? { tone: "caution", word: "Due" } : null,
     },
     {
-      label: "On the way in",
-      value: String(onWay.length),
-      note: `${onWay.reduce((n, r) => n + r.qty, 0)} units to enter in a register`,
-      to: "receipts",
+      value: "receipts",
+      label: "Receipts",
+      figure: onWay.length,
+      note: `${onWay.reduce((n, r) => n + r.qty, 0)} units on the way in`,
     },
     {
-      label: "Held for destruction",
-      value: String(held.reduce((n, x) => n + x.qty, 0)),
-      note: `units in ${held.length} ${held.length === 1 ? "lot" : "lots"}, still in the register`,
-      to: "destroy",
+      value: "destroy",
+      label: "Returns and destruction",
+      figure: held.reduce((n, x) => n + x.qty, 0),
+      note: `units held in ${held.length} ${held.length === 1 ? "lot" : "lots"}`,
+    },
+    {
+      value: "paper",
+      label: "Paper",
+      figure: paperN,
+      note: paperN ? "Witnessed on paper, to check" : "Nothing on paper",
     },
   ];
 
@@ -402,59 +473,57 @@ export function CdPage() {
     <>
       <div
         role="group"
-        aria-label="Controlled drugs at a glance"
-        className="divide-tk-line grid grid-cols-2 gap-y-2 @3xl:grid-cols-3 @6xl:grid-cols-6 @6xl:divide-x"
+        aria-label="Controlled drugs views"
+        className="border-tk-line grid grid-cols-2 gap-1 border-b pb-2 @3xl:grid-cols-4 @6xl:grid-cols-7"
       >
-        {tiles.map((t) => (
-          <button
-            key={t.label}
-            type="button"
-            onClick={() => go(t.to)}
-            className={cx(
-              "hover:bg-tk-hover rounded-ctl flex min-w-0 flex-col gap-1 px-3 py-1.5 text-left",
-              FOCUS,
-            )}
-          >
-            <span className="text-cap text-tk-ink-3">{t.label}</span>
-            <span className="flex flex-wrap items-center gap-2">
-              <span
-                className={cx(
-                  "text-head font-semibold",
-                  t.flag ? FLAG_TEXT[t.flag.tone] : "text-tk-ink",
-                  NUM,
-                )}
-              >
-                <RollNumber value={t.value} />
+        {tabs.map((t) => {
+          const on = v === t.value;
+          return (
+            <button
+              key={t.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => go(t.value)}
+              className={cx(
+                "rounded-ctl ease-tk flex min-w-0 flex-col gap-0.5 px-3 py-2 text-left transition-colors duration-150",
+                on ? "bg-tk-surface ring-tk-line-strong shadow-xs ring-1" : "hover:bg-tk-hover",
+                FOCUS,
+              )}
+            >
+              <span className={cx("text-cap", on ? "text-tk-ink font-semibold" : "text-tk-ink-2")}>
+                {t.label}
               </span>
-              {t.flag ? <Flag tone={t.flag.tone}>{t.flag.word}</Flag> : null}
-            </span>
-            <span className="text-cap text-tk-ink-3">{t.note}</span>
-          </button>
-        ))}
+              <span className="flex flex-wrap items-center gap-2">
+                <span
+                  className={cx(
+                    "text-head font-semibold",
+                    t.flag ? FLAG_TEXT[t.flag.tone] : "text-tk-ink",
+                    NUM,
+                  )}
+                >
+                  <RollNumber value={String(t.figure)} />
+                </span>
+                {t.flag ? <Flag tone={t.flag.tone}>{t.flag.word}</Flag> : null}
+              </span>
+              <span className="text-cap text-tk-ink-3 truncate">{t.note}</span>
+            </button>
+          );
+        })}
       </div>
-      <Views
-        label="Controlled drugs views"
-        value={v}
-        onChange={go}
-        tabs={[
-          { value: "register", label: "Registers", count: s.registers.length },
-          { value: "entries", label: "All lines" },
-          { value: "flags", label: "To fix", count: toFix.length + dueN || undefined },
-          { value: "checks", label: "Balance checks", count: dueN || undefined },
-          { value: "receipts", label: "Receipts", count: onWay.length || undefined },
-          { value: "destroy", label: "Returns and destruction", count: held.length || undefined },
-          { value: "paper", label: "Paper", count: paperN || undefined },
-        ]}
-      />
 
       {v === "register" ? (
         <>
-          <RegistersTable sel={reg} onSel={setReg} />
-          <Ledger
-            reg={reg}
-            onEntry={() => setAsk({ kind: "entry", reg })}
-            onCheck={(p) => setAsk({ kind: "check", place: p })}
-            onFlag={act}
+          <RegistersTable
+            sel={reg}
+            onSel={setReg}
+            ledger={(id) => (
+              <Ledger
+                reg={id}
+                onEntry={() => setAsk({ kind: "entry", reg: id })}
+                onCheck={(p) => setAsk({ kind: "check", place: p })}
+                onFlag={act}
+              />
+            )}
           />
         </>
       ) : null}
@@ -505,7 +574,16 @@ export function CdPage() {
 type RegSort = "med" | "place" | "bal" | "last" | "checked";
 type RegFilter = "all" | "fix" | "due" | "held";
 
-function RegistersTable({ sel, onSel }: { sel: string; onSel: (id: string) => void }) {
+function RegistersTable({
+  sel,
+  onSel,
+  ledger,
+}: {
+  sel: string;
+  onSel: (id: string) => void;
+  /** The register's book, opened in place under its row. */
+  ledger: (id: string) => ReactNode;
+}) {
   const cd = useCd();
   const { s } = cd;
   const [by, setBy] = useState<"place" | "med">("place");
@@ -521,6 +599,7 @@ function RegistersTable({ sel, onSel }: { sel: string; onSel: (id: string) => vo
       ck,
       due: cd.due(r.place),
       fix: cd.flagsOf(r).filter((x) => x.kind !== "due").length,
+      off: cd.flagsOf(r).some((x) => x.kind === "disc"),
       held: cd.heldAt(r.med, r.place),
     };
   });
@@ -567,8 +646,11 @@ function RegistersTable({ sel, onSel }: { sel: string; onSel: (id: string) => vo
     { head: "Last line", sort: "last" },
     { head: "Last balance check", sort: "checked" },
     { head: "To fix" },
-    { head: "" },
   ];
+  const clear = () => {
+    setQ("");
+    setF("all");
+  };
   return (
     <Panel
       title="Registers"
@@ -601,6 +683,7 @@ function RegistersTable({ sel, onSel }: { sel: string; onSel: (id: string) => vo
     >
       <Toolbar>
         <Search label="Find a register" value={q} onChange={setQ} />
+
         <Chips
           label="Show"
           value={f}
@@ -616,6 +699,29 @@ function RegistersTable({ sel, onSel }: { sel: string; onSel: (id: string) => vo
             },
           ]}
         />
+        <span className="ml-auto flex">
+          <Csv
+            name="cd-registers"
+            head={[
+              "Medicine",
+              "Place",
+              "Balance",
+              "Held apart",
+              "Last line",
+              "Last balance check",
+              "To fix",
+            ]}
+            rows={rows.map((x) => [
+              medName(x.r.med),
+              placeName(x.r.place),
+              x.r.balance,
+              x.held,
+              x.last?.at ?? "",
+              x.ck?.at ?? "Never",
+              x.fix,
+            ])}
+          />
+        </span>
       </Toolbar>
       <div className="border-tk-line relative overflow-x-auto border-t">
         <table className="w-full border-collapse">
@@ -640,62 +746,92 @@ function RegistersTable({ sel, onSel }: { sel: string; onSel: (id: string) => vo
                   </tr>
                   {g.rows.map((x) => {
                     const on = sel === x.r.id;
+                    const toggle = () => onSel(on ? "" : x.r.id);
                     return (
-                      <tr
-                        key={x.r.id}
-                        className={cx(
-                          "border-tk-line hover:bg-tk-hover border-b",
-                          on && "bg-tk-sunk",
-                        )}
-                      >
-                        <td className={TD}>
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => onSel(x.r.id)}
-                            className={cx("rounded-mark text-left", FOCUS)}
-                          >
-                            {by === "place" ? (
-                              <MedCell id={x.r.med} />
-                            ) : (
-                              <Two a={placeName(x.r.place)} />
-                            )}
-                          </button>
-                        </td>
-                        <td className={TD}>
-                          {by === "place" ? placeName(x.r.place) : medName(x.r.med)}
-                        </td>
-                        <td className={cx(TDN, "text-tk-ink font-medium")}>{x.r.balance}</td>
-                        <td className={TDN}>
-                          {x.held ? x.held : <span className="text-tk-ink-4">0</span>}
-                        </td>
-                        <td className={cx(TD, "whitespace-nowrap")}>
-                          {x.last ? <Two a={x.last.at} b={x.last.kind} /> : "No line yet"}
-                        </td>
-                        <td className={cx(TD, "whitespace-nowrap")}>
-                          <span className="flex flex-col items-start gap-1">
-                            <span className={NUM}>{x.ck ? x.ck.at : "Never checked"}</span>
-                            {x.due ? <Flag tone="caution">Due</Flag> : null}
-                          </span>
-                        </td>
-                        <td className={TD}>
-                          {x.fix ? (
-                            <Tag state="doing">{x.fix} to fix</Tag>
-                          ) : (
-                            <span className="text-tk-ink-3">None</span>
+                      <Fragment key={x.r.id}>
+                        <tr
+                          onClick={toggle}
+                          className={cx(
+                            "border-tk-line cursor-pointer border-b",
+                            on ? "bg-tk-sunk" : "hover:bg-tk-hover",
                           )}
-                        </td>
-                        <td className="px-2 py-1.5 text-right align-top">
-                          <Button size="s" tone="ghost" onClick={() => onSel(x.r.id)}>
-                            {on ? "Open below" : "Open"}
-                          </Button>
-                        </td>
-                      </tr>
+                        >
+                          <td className={TD}>
+                            <button
+                              type="button"
+                              aria-expanded={on}
+                              aria-label={`${regTitle(x.r)}: ${on ? "close" : "open"} the register`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggle();
+                              }}
+                              className={cx(
+                                "rounded-mark flex items-start gap-1.5 text-left",
+                                FOCUS,
+                              )}
+                            >
+                              <ChevronRightIcon
+                                {...ICON}
+                                className={cx(
+                                  "text-tk-ink-3 ease-tk mt-0.5 size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+                                  on && "rotate-90",
+                                )}
+                              />
+                              {by === "place" ? (
+                                <MedCell id={x.r.med} />
+                              ) : (
+                                <Two a={placeName(x.r.place)} />
+                              )}
+                            </button>
+                          </td>
+                          <td className={TD}>
+                            {by === "place" ? placeName(x.r.place) : medName(x.r.med)}
+                          </td>
+                          <td className={cx(TDN, "text-tk-ink font-semibold")}>{x.r.balance}</td>
+                          <td className={TDN}>
+                            {x.held ? x.held : <span className="text-tk-ink-4">0</span>}
+                          </td>
+                          <td className={cx(TD, "whitespace-nowrap")}>
+                            {x.last ? <Two a={x.last.at} b={x.last.kind} /> : "No line yet"}
+                          </td>
+                          <td className={cx(TD, "whitespace-nowrap")}>
+                            <span className="flex flex-col items-start gap-1">
+                              <span className={NUM}>{x.ck ? x.ck.at : "Never checked"}</span>
+                              {x.due ? <Flag tone="caution">Due</Flag> : null}
+                            </span>
+                          </td>
+                          <td className={cx(TD, "whitespace-nowrap")}>
+                            {x.fix ? (
+                              <Flag tone={x.off ? "critical" : "caution"}>
+                                {x.off ? `Count off · ${x.fix} to fix` : `${x.fix} to fix`}
+                              </Flag>
+                            ) : (
+                              <span className="text-tk-ink-3">None</span>
+                            )}
+                          </td>
+                        </tr>
+                        {on ? (
+                          <tr className="border-tk-line bg-tk-sunk border-b">
+                            <td colSpan={cols.length} className="p-0">
+                              {/* Takes no width of its own, so the book scrolls inside the row, not the table. */}
+                              <div className="animate-tk-swap w-0 min-w-full p-3">
+                                <div className="border-tk-line bg-tk-surface rounded-card border">
+                                  {ledger(x.r.id)}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
                     );
                   })}
                 </Fragment>
               ))}
-            {rows.length === 0 ? <Empty cols={cols.length}>No register matches.</Empty> : null}
+            {rows.length === 0 ? (
+              <Empty cols={cols.length} onClear={clear}>
+                No register matches.
+              </Empty>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -851,14 +987,60 @@ function Ledger({
             ] as const
           ).map(([value, label]) => ({ value, label, n: all.filter(test[value]).length }))}
         />
-        <Button size="s" tone="ghost" onClick={() => setNewest((x) => !x)}>
-          <SwapText>{newest ? "Newest first" : "Book order"}</SwapText>
-        </Button>
+        <span className="ml-auto flex gap-1">
+          <Button size="s" tone="ghost" onClick={() => setNewest((x) => !x)}>
+            <SwapText>{newest ? "Newest first" : "Book order"}</SwapText>
+          </Button>
+          <Csv
+            name={`cd-register-${medName(r.med)}-${placeName(r.place)}`
+              .toLowerCase()
+              .replace(/\s+/g, "-")}
+            head={[
+              "No.",
+              "Date",
+              "Line",
+              "Kind",
+              "Prescriber or reference",
+              "In",
+              "Out",
+              "Balance",
+              "Signed",
+              "Witness",
+            ]}
+            rows={rows.map((x) =>
+              x.t === "line"
+                ? [
+                    x.e.no,
+                    x.e.at,
+                    x.e.what,
+                    x.e.kind,
+                    x.e.prescriber ?? x.e.ref ?? "",
+                    x.e.qtyIn || "",
+                    x.e.qtyOut || "",
+                    x.e.balance,
+                    x.e.by,
+                    x.e.type === "open" ? "Not needed" : (x.e.witness ?? "None"),
+                  ]
+                : [
+                    "",
+                    x.c.at,
+                    `Balance check: counted ${x.l.counted}, register ${x.l.expected}`,
+                    "Balance check",
+                    "",
+                    "",
+                    "",
+                    "",
+                    x.c.by,
+                    x.c.witness,
+                  ],
+            )}
+          />
+        </span>
       </Toolbar>
-      <div className="border-tk-line relative overflow-x-auto border-t">
+      <div className={SCROLL}>
         <table className="w-full border-collapse">
           <caption className="sr-only">{`Register: ${regTitle(r)}`}</caption>
-          <thead className="border-tk-line border-b">
+          <thead>
             <tr>
               {cols.map((h, i) => (
                 <th
@@ -1015,7 +1197,17 @@ function Ledger({
                 </Fragment>
               ),
             )}
-            {rows.length === 0 ? <Empty cols={cols.length}>No line matches.</Empty> : null}
+            {rows.length === 0 ? (
+              <Empty
+                cols={cols.length}
+                onClear={() => {
+                  setQ("");
+                  setF("all");
+                }}
+              >
+                No line matches.
+              </Empty>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -1031,6 +1223,14 @@ function Ledger({
 /* ─── All lines, across every register ──────────────────────────────────────────────────────────────── */
 
 type LineSort = "when" | "med" | "place";
+type Span = "day" | "week" | "month" | "all";
+const SPAN_MIN: Record<Span, number> = { day: 1440, week: 7 * 1440, month: 30 * 1440, all: 0 };
+const SPAN_WORD: Record<Span, string> = {
+  day: "Last 24 h",
+  week: "7 days",
+  month: "30 days",
+  all: "Whole book",
+};
 type WitFilter = "all" | "none" | "paper" | "late";
 
 function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
@@ -1039,8 +1239,11 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
   const [type, setType] = useState<CdMove | "all">("all");
   const [place, setPlace] = useState<PlaceId | "">("");
   const [wit, setWit] = useState<WitFilter>("all");
+  const [span, setSpan] = useState<Span>("all");
   const { sort, dir, onSort } = useSort<LineSort>("when", -1);
-  const all = s.registers.flatMap((r) => r.entries.map((e) => ({ r, e })));
+  const inSpan = (e: CdEntry) => span === "all" || (e.ts ?? 0) > CD_NOW - SPAN_MIN[span];
+  const everything = s.registers.flatMap((r) => r.entries.map((e) => ({ r, e })));
+  const all = everything.filter((x) => inSpan(x.e));
   const witTest: Record<WitFilter, (e: CdEntry) => boolean> = {
     all: () => true,
     none: (e) => !e.witness && e.type !== "open",
@@ -1083,6 +1286,15 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
     { head: "Witness" },
     { head: "" },
   ];
+  const clear = () => {
+    setQ("");
+    setPlace("");
+    setWit("all");
+    setType("all");
+    setSpan("all");
+  };
+  const sumIn = rows.reduce((n, x) => n + x.e.qtyIn, 0);
+  const sumOut = rows.reduce((n, x) => n + x.e.qtyOut, 0);
   return (
     <Panel
       title="All lines"
@@ -1118,7 +1330,18 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
           }))}
         />
       </Toolbar>
-      <div className="px-4 pb-2.5">
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5">
+        <Chips
+          label="When"
+          value={span}
+          onChange={setSpan}
+          items={(["day", "week", "month", "all"] as const).map((k) => ({
+            value: k,
+            label: SPAN_WORD[k],
+            n: everything.filter((x) => k === "all" || (x.e.ts ?? 0) > CD_NOW - SPAN_MIN[k]).length,
+          }))}
+        />
+        <span aria-hidden className="bg-tk-line h-5 w-px" />
         <Chips
           label="Kind of line"
           value={type}
@@ -1132,8 +1355,39 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
             })),
           ]}
         />
+        <span className="ml-auto flex">
+          <Csv
+            name="cd-all-lines"
+            head={[
+              "When",
+              "Medicine",
+              "Place",
+              "Line",
+              "Kind",
+              "Reference",
+              "In",
+              "Out",
+              "Balance",
+              "Signed",
+              "Witness",
+            ]}
+            rows={rows.map(({ r, e }) => [
+              e.at,
+              medName(r.med),
+              placeName(r.place),
+              e.what,
+              e.kind,
+              e.ref ?? "",
+              e.qtyIn || "",
+              e.qtyOut || "",
+              e.balance,
+              e.by,
+              e.type === "open" ? "Not needed" : (e.witness ?? "None"),
+            ])}
+          />
+        </span>
       </div>
-      <div className="border-tk-line relative overflow-x-auto border-t">
+      <div className={SCROLL}>
         <table className="w-full border-collapse">
           <caption className="sr-only">All controlled-drug lines</caption>
           <Head cols={cols} sort={sort} dir={dir} onSort={onSort} />
@@ -1143,7 +1397,7 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
                 <td className={cx(TD, "whitespace-nowrap", NUM)}>{e.at}</td>
                 <td className={TD}>{medName(r.med)}</td>
                 <td className={cx(TD, "whitespace-nowrap")}>{placeName(r.place)}</td>
-                <td className={TD}>
+                <td className={cx(TD, "min-w-56")}>
                   <Two
                     a={e.what}
                     b={[e.kind, e.ref, e.entered ? `typed ${e.entered}` : null]
@@ -1160,15 +1414,37 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
                 <td className={TD}>
                   <WitnessCell e={e} />
                 </td>
-                <td className="px-2 py-1.5 text-right align-top">
+                <td className="px-2 py-1.5 text-right align-top whitespace-nowrap">
                   <Button size="s" tone="ghost" onClick={() => onOpen(r.id)}>
-                    Register
+                    Open register
                   </Button>
                 </td>
               </tr>
             ))}
-            {rows.length === 0 ? <Empty cols={cols.length}>No line matches.</Empty> : null}
+            {rows.length === 0 ? (
+              <Empty cols={cols.length} onClear={clear}>
+                No line matches.
+              </Empty>
+            ) : null}
           </tbody>
+          {rows.length ? (
+            <tfoot>
+              <tr className="bg-tk-sunk">
+                <th
+                  scope="row"
+                  colSpan={4}
+                  className={cx(TD, "text-cap text-tk-ink-2 text-left font-medium")}
+                >
+                  {rows.length} {rows.length === 1 ? "line" : "lines"} shown
+                </th>
+                <td className={cx(TDN, "text-tk-ink font-semibold")}>{sumIn || ""}</td>
+                <td className={cx(TDN, "text-tk-ink font-semibold")}>{sumOut || ""}</td>
+                <td colSpan={4} className={cx(TD, "text-cap text-tk-ink-3")}>
+                  Units in and out across the lines shown; each register keeps its own balance.
+                </td>
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
     </Panel>
@@ -1212,10 +1488,10 @@ function FixTable({ onAct }: { onAct: (f: CdFlag) => void }) {
           ]}
         />
       </Toolbar>
-      <div className="border-tk-line relative overflow-x-auto border-t">
+      <div className={SCROLL}>
         <table className="w-full border-collapse">
           <caption className="sr-only">Controlled drugs: to fix</caption>
-          <thead className="border-tk-line border-b">
+          <thead>
             <tr>
               {cols.map((h, i) => (
                 <th key={h || i} scope="col" className={cx(TH, "text-left")}>
@@ -1292,10 +1568,10 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
   return (
     <>
       <Panel title="Places" count={cd.places.length} aside="Always counted with a witness.">
-        <div className="relative overflow-x-auto">
+        <div className={cx(SCROLL, "border-t-0")}>
           <table className="w-full border-collapse">
             <caption className="sr-only">Places holding controlled medicines</caption>
-            <thead className="border-tk-line border-b">
+            <thead>
               <tr>
                 {["Place", "Holds", "How often", "Last checked", "State", ""].map((h, i) => (
                   <th key={h || i} scope="col" className={cx(TH, "text-left")}>
@@ -1309,7 +1585,10 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
                 const last = cd.lastCheck(pl);
                 const due = cd.due(pl);
                 return (
-                  <tr key={pl} className="border-tk-line border-b last:border-b-0">
+                  <tr
+                    key={pl}
+                    className="border-tk-line hover:bg-tk-hover border-b last:border-b-0"
+                  >
                     <td className={cx(TD, "text-tk-ink font-medium whitespace-nowrap")}>
                       {placeName(pl)}
                     </td>
@@ -1370,10 +1649,10 @@ function ChecksView({ onCheck }: { onCheck: (p: PlaceId) => void }) {
             }))}
           />
         </Toolbar>
-        <div className="border-tk-line relative overflow-x-auto border-t">
+        <div className={SCROLL}>
           <table className="w-full border-collapse">
             <caption className="sr-only">Balance checks</caption>
-            <thead className="border-tk-line border-b">
+            <thead>
               <tr>
                 {["When", "Place", "Counted", "Result", "Signed", "Witness"].map((h) => (
                   <th key={h} scope="col" className={cx(TH, "text-left")}>
@@ -1521,10 +1800,10 @@ function ReceiptsView({ onReceive }: { onReceive: (id: string) => void }) {
           ]}
         />
       </Toolbar>
-      <div className="border-tk-line relative overflow-x-auto border-t">
+      <div className={SCROLL}>
         <table className="w-full border-collapse">
           <caption className="sr-only">Receipts into a register</caption>
-          <thead className="border-tk-line border-b">
+          <thead>
             <tr>
               {cols.map((h, i) => (
                 <th
@@ -1627,10 +1906,10 @@ function DestroyView({
             ]}
           />
         </Toolbar>
-        <div className="border-tk-line relative overflow-x-auto border-t">
+        <div className={SCROLL}>
           <table className="w-full border-collapse">
             <caption className="sr-only">Controlled stock held for destruction</caption>
-            <thead className="border-tk-line border-b">
+            <thead>
               <tr>
                 {[
                   "Medicine",
@@ -1746,7 +2025,7 @@ function Tblish({
     <div className="relative overflow-x-auto">
       <table className="w-full border-collapse">
         <caption className="sr-only">{label}</caption>
-        <thead className="border-tk-line border-b">
+        <thead>
           <tr>
             {head.map((h, i) => (
               <th
@@ -1761,7 +2040,7 @@ function Tblish({
         </thead>
         <tbody>
           {rows.map((r, j) => (
-            <tr key={j} className="border-tk-line border-b last:border-b-0">
+            <tr key={j} className="border-tk-line hover:bg-tk-hover border-b last:border-b-0">
               {r.map((c, i) => (
                 <td key={i} className={right.includes(i) ? TDN : TD}>
                   {c}
