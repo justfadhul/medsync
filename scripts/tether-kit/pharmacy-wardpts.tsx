@@ -17,6 +17,8 @@ import {
   BedIcon,
   CalendarIcon,
   CheckIcon,
+  EyeIcon,
+  EyeOffIcon,
   HospitalIcon,
   PhoneIcon,
   StethoscopeIcon,
@@ -565,6 +567,62 @@ function Back({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /** A person as a link that opens their record. */
+/**
+ * The diagnosis, kept hidden until asked for: the eye shows it, and each showing is written to the audit as a
+ * record viewed, as on the prescription.
+ */
+function HiddenDx({ dx, who }: { dx: string; who: string }) {
+  const { mut, me } = usePharm();
+  const [on, setOn] = useState(false);
+  const show = () => {
+    setOn(true);
+    mut((d) => {
+      d.seq += 1;
+      d.audit.unshift({
+        id: `a${d.seq}`,
+        at: NOW.time,
+        today: true,
+        who: me,
+        cat: "Record viewed",
+        action: "Diagnosis viewed",
+        details: `Inpatients · ${who}`,
+        witness: null,
+        tags: [],
+      });
+    });
+  };
+  return (
+    <span className="flex items-start justify-between gap-2">
+      {on ? (
+        <span key="dx" className="animate-tk-swap">
+          {dx}
+        </span>
+      ) : (
+        <span key="hid" className="text-tk-ink-3">
+          Hidden
+        </span>
+      )}
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={on ? "Hide the diagnosis" : "Show the diagnosis"}
+        title={on ? "Hide the diagnosis" : "Show the diagnosis"}
+        onClick={() => (on ? setOn(false) : show())}
+        className={cx(
+          "text-tk-ink-3 hover:text-tk-ink hover:bg-tk-hover rounded-ctl -my-1 inline-flex size-7 shrink-0 items-center justify-center",
+          FOCUS,
+        )}
+      >
+        {on ? (
+          <EyeOffIcon {...ICON} className="size-3.5" />
+        ) : (
+          <EyeIcon {...ICON} className="size-3.5" />
+        )}
+      </button>
+    </span>
+  );
+}
+
 function PtLink({
   name,
   no,
@@ -859,7 +917,7 @@ function WardsOverview({
   const rows = all
     .filter(test)
     .filter((x) =>
-      `${x.p.name} ${x.p.no} ${x.p.bed} ${x.p.dx}`.toLowerCase().includes(q.trim().toLowerCase()),
+      `${x.p.name} ${x.p.no} ${x.p.bed}`.toLowerCase().includes(q.trim().toLowerCase()),
     );
 
   return (
@@ -901,7 +959,7 @@ function WardsOverview({
         ]}
       />
 
-      <Panel title="For the pharmacy" count={todo.length} aside="Most urgent first">
+      <Panel title="For the pharmacy" count={todo.length}>
         {todo.length ? (
           <Lines label="For the pharmacy">
             {todo.map((t, i) => (
@@ -949,11 +1007,7 @@ function WardsOverview({
         )}
       </Panel>
 
-      <Panel
-        title="Patients"
-        count={rows.length}
-        aside="What the wards have given, not given or not yet recorded, in counts"
-      >
+      <Panel title="Patients" count={rows.length}>
         <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
           <Search label="Find a patient, bed or number" value={q} onChange={setQ} />
           <Filters
@@ -981,9 +1035,7 @@ function WardsOverview({
                 key: "pt",
                 head: "Patient",
                 sort: (a, b) => a.p.name.localeCompare(b.p.name),
-                cell: (x) => (
-                  <PtLink name={x.p.name} no={x.p.no} more={x.p.dx} onOpen={() => onOpen(x.p.id)} />
-                ),
+                cell: (x) => <PtLink name={x.p.name} no={x.p.no} onOpen={() => onOpen(x.p.id)} />,
               },
               {
                 key: "meds",
@@ -1065,11 +1117,6 @@ function WardsOverview({
             ]}
           />
         </div>
-        <Quiet>
-          Sample patients. Nurses chart each dose on the ward; the pharmacy sees the counts here and
-          on Today. Dose times and doses live on the chart, under signed rules, and are not shown in
-          the preview.
-        </Quiet>
       </Panel>
     </>
   );
@@ -1252,7 +1299,7 @@ function InpatientRecord({
               {
                 icon: <StethoscopeIcon {...ICON} className="size-3.5" />,
                 label: "Admitted for",
-                value: p.dx,
+                value: <HiddenDx dx={p.dx} who={p.name} />,
               },
               {
                 icon: <CalendarIcon {...ICON} className="size-3.5" />,
@@ -1268,7 +1315,7 @@ function InpatientRecord({
             ]}
           />
         </Panel>
-        <Panel title="Doses charted" aside="Yesterday and today, in counts" pad>
+        <Panel title="Doses charted" pad>
           <div className="divide-tk-line grid grid-cols-2 gap-y-3 @2xl:grid-cols-4 @2xl:divide-x">
             {[
               { k: "Given", v: `${ps.given} of ${ps.charted}`, n: "Regular medicines" },
@@ -1318,11 +1365,7 @@ function InpatientRecord({
           </Lines>
         </Panel>
       ) : null}
-      <Panel
-        title="Medicine chart"
-        count={ps.rows.length}
-        aside="Counts of doses the ward charted. Tap a line's track to follow it from prescribing to the ledger."
-      >
+      <Panel title="Medicine chart" count={ps.rows.length}>
         <Grid
           label={`Medicine chart for ${p.name}`}
           rows={ps.rows}
@@ -1406,11 +1449,6 @@ function InpatientRecord({
             },
           ]}
         />
-        <Quiet>
-          Record a dose stands in for the ward tablet, so you can see the pharmacy&apos;s side
-          change. Each dose&apos;s time and amount are on the signed chart and not shown in the
-          preview.
-        </Quiet>
       </Panel>
       <NotesPanel
         title="Pharmacy review"
@@ -1924,11 +1962,6 @@ function RoundLists() {
       {WARD_IDS.map((x, i) => (
         <WardRound key={x + win} ward={x} lines={all[i]!} />
       ))}
-      <p className="text-cap text-tk-ink-3 m-0 max-w-[70ch] px-1">
-        Worked out from the medicine charts: units due in the window, minus what was picked for each
-        patient and is still on the ward or on the way. Sending makes one hand-over per ward; each
-        patient&apos;s track shows it, and the ward confirms on receipt.
-      </p>
     </>
   );
 }
