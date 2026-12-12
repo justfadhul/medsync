@@ -1549,8 +1549,8 @@ function AllLines({ onOpen }: { onOpen: (reg: string) => void }) {
                         <tr className="border-tk-line bg-tk-sunk border-b">
                           <td />
                           <td colSpan={cols.length - 1} className="px-3 pb-3">
-                            <div className="animate-tk-swap flex flex-wrap items-start gap-x-8 gap-y-3">
-                              <div className="max-w-xl min-w-64 flex-1">
+                            <div className="animate-tk-swap flex max-w-xl flex-col items-start gap-3 pt-1">
+                              <div className="w-full">
                                 <Details
                                   label={`Line ${e.no} of ${regTitle(r)}`}
                                   items={[
