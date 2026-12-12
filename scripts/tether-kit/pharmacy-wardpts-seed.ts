@@ -1,7 +1,8 @@
 /**
  * Sample records for Patients › Inpatients and Outpatients in the pharmacy desk preview. Patients, nurses and
- * notes are invented. Medicine charts are held as counts of doses (given, not given and why, not yet recorded,
- * still to come), never as dose times or doses; supplies are units. Outpatient pill counts carry the word the
+ * notes are invented. Charted doses are held in order per day (given, not given and why, not yet recorded, still
+ * to come); each line's regimen and ward times are standard ones the owner asked the prototype to assume are
+ * signed (not CSO-signed); supplies are units. Outpatient pill counts carry the word the
  * pharmacist recorded at the window, never a percentage from a signed band. Course lengths are the prescription's.
  */
 import type { PlaceId } from "./pharmacy-data";
@@ -308,9 +309,11 @@ export const WP_SEED: WardptsState = {
       by: "Dr Mukasa",
       doses: [
         g("y", NA),
+        g("y", NO),
         not("y", "No stock at the pharmacy", NO),
         not("t", "No stock at the pharmacy", NO),
         due,
+        todo,
       ],
       need: [2, 3, 6],
       rest: 6,
@@ -403,7 +406,7 @@ export const WP_SEED: WardptsState = {
       med: "c",
       started: "Tue 8 Dec",
       by: "Dr Nabirye",
-      doses: [g("y", NA), g("y", NO), g("t", NO), due, todo],
+      doses: [g("y", NA), g("y", NO), g("y", NO), g("t", NO), due, todo],
       need: [2, 3, 6],
       rest: 6,
       supplies: [
@@ -496,7 +499,7 @@ export const WP_SEED: WardptsState = {
       med: "c",
       started: "Thu 10 Dec",
       by: "Dr Kiggundu",
-      doses: [g("y", NS), g("y", NS), g("t", NS), todo],
+      doses: [g("y", NS), g("y", NS), g("y", NS), g("t", NS), g("t", NS), todo],
       need: [2, 3, 6],
       rest: 6,
       supplies: [
@@ -917,4 +920,82 @@ export const WP_SEED: WardptsState = {
     o8: [{ t: "Treatment supporter named: her daughter", at: "16 Nov", by: PH }],
   },
   opStock: { m1: 480, m2: 300, m3: 1200, m4: 0, m5: 200, m6: 90, m7: 60 },
+};
+
+/**
+ * Each chart line's regimen as the prescriber wrote it, with the ward's administration times. Standard regimens
+ * the owner asked the prototype to assume are signed (not CSO-signed). "Until review" where the prescription
+ * gives no end; no maximum is given for when-needed lines, the real chart takes it from the signed record.
+ */
+export interface LineRegimen {
+  route: string;
+  strength: string;
+  dose: string;
+  often: string;
+  /** Ward administration times, 24-hour; empty for when-needed lines. */
+  times: string[];
+  long: string;
+}
+const PARA = { route: "PO", strength: "120 mg/5 mL syrup", dose: "15 mg/kg" };
+const GENT = { route: "IV", strength: "40 mg/mL, 2 mL vial", dose: "5 mg/kg", often: "OD" };
+const VITB = { route: "PO", strength: "tablet", dose: "1 tablet", often: "OD", times: ["08:00"] };
+export const LINE_REGIMEN: Record<string, LineRegimen> = {
+  L1: {
+    route: "PO",
+    strength: "20/120 mg tablet",
+    dose: "4 tablets",
+    often: "BD",
+    times: ["08:00", "20:00"],
+    long: "3 days",
+  },
+  L2: {
+    route: "IV",
+    strength: "0.9%, 1 L bag",
+    dose: "1 L",
+    often: "8-hourly",
+    times: ["02:00", "10:00", "18:00"],
+    long: "Until review",
+  },
+  L3: { ...PARA, often: "PRN", times: [], long: "Until review" },
+  L4: {
+    route: "PO",
+    strength: "20 mg capsule",
+    dose: "20 mg",
+    often: "BD",
+    times: ["08:00", "20:00"],
+    long: "Until review",
+  },
+  L5: {
+    route: "IM",
+    strength: "50 mg/mL ampoule",
+    dose: "50 mg",
+    often: "4-hourly PRN",
+    times: [],
+    long: "Until review",
+  },
+  L6: { ...GENT, times: ["12:00"], long: "Until review" },
+  L7: { ...PARA, often: "8-hourly", times: ["02:00", "10:00", "18:00"], long: "Until review" },
+  L8: { ...VITB, long: "Until review" },
+  L9: { ...GENT, times: ["08:00"], long: "Until review" },
+  L10: { ...GENT, times: ["08:00"], long: "Until review" },
+  L11: { ...PARA, often: "8-hourly", times: ["02:00", "10:00", "18:00"], long: "Until review" },
+  L12: {
+    route: "IV",
+    strength: "10 mg/mL ampoule",
+    dose: "5 mg",
+    often: "4-hourly PRN",
+    times: [],
+    long: "Until review",
+  },
+  L13: { ...GENT, times: ["08:00"], long: "Until review" },
+  L14: { ...VITB, long: "Until review" },
+  L15: {
+    route: "PO",
+    strength: "20 mg capsule",
+    dose: "20 mg",
+    often: "OD",
+    times: ["08:00"],
+    long: "Until review",
+  },
+  L16: { ...PARA, often: "PRN", times: [], long: "Until review" },
 };

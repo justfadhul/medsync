@@ -5,8 +5,9 @@
  * chart and each prescription's track from prescribing to the ledger, and the round pick lists. Outpatients:
  * chronic refills, short courses with their check-ins, pill counts read in words, and the follow-up register.
  *
- * No dose, dose time, strength, directions or adherence band is shown: the real pages apply signed rules for
- * those, and the preview says so in words. Counts are units; names, batches and phones are invented.
+ * Inpatient regimens and ward times are standard ones the owner asked the prototype to assume are signed (not
+ * CSO-signed), and the chart says so; no adherence band is shown. Counts are units; names, batches and phones
+ * are invented.
  */
 import type { PharmState } from "./pharmacy-data";
 import type { NotWhy, Reading, WardId, WardptsState } from "./pharmacy-wardpts-seed";
@@ -17,6 +18,7 @@ import {
   BedIcon,
   CalendarIcon,
   CheckIcon,
+  Clock3Icon,
   EyeIcon,
   EyeOffIcon,
   HospitalIcon,
@@ -36,6 +38,7 @@ import {
   cx,
   Field,
   FOCUS,
+  HEALTH_FILL,
   ICON,
   Label,
   NUM,
@@ -60,12 +63,14 @@ import {
   TextField,
   Views,
 } from "./desk-frame";
+import { Csv } from "./pharmacy-cd";
 import { med, medName, NOW, placeName } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { Flag, FLAG_TEXT } from "./pharmacy-flags";
 import { Blurred, MedName, WitnessStep } from "./pharmacy-parts";
 import {
   GOING,
+  LINE_REGIMEN,
   NOT_WHY,
   OP_MEDS,
   READINGS,
@@ -1116,12 +1121,118 @@ function WardsOverview({
 
 /* ─── One patient's chart ───────────────────────────────────────────────────────────────────────────── */
 
+type Dose = ChartLine["doses"][number];
+
+/** A not-given reason as the chart codes it: a letter for the cell and a short word for the legend. */
+const NOT_CODE: Record<NotWhy, [string, string]> = {
+  "No stock on the ward": ["W", "No ward stock"],
+  "No stock at the pharmacy": ["P", "No pharmacy stock"],
+  "Patient refused": ["R", "Refused"],
+  "Patient vomited": ["V", "Vomited"],
+  "Patient away from the ward": ["A", "Away from the ward"],
+  "Nil by mouth": ["N", "Nil by mouth"],
+  "Withheld by the prescriber": ["H", "Withheld"],
+  "Cannula not working": ["C", "Cannula not working"],
+};
+const surname = (by?: string) => (by ?? "").split(" ").at(-1) ?? "";
+
+/** One administration time on one day, with the dose charted there, if any. */
+interface Slot {
+  time: string;
+  d?: Dose;
+  /** Before the line started: nothing was due. */
+  before?: boolean;
+}
+/** Lays a day's charted doses on the ward's times, in order; a start part-way through a day leaves the first empty. */
+function slotsOf(l: ChartLine, day: "y" | "t"): Slot[] {
+  const times = LINE_REGIMEN[l.id]?.times ?? [];
+  const ds = l.doses.filter((x) => x.day === day);
+  const pad = day === "y" ? Math.max(0, times.length - ds.length) : 0;
+  return times.map((time, i) =>
+    i < pad ? { time, before: true } : { time, d: ds[i - pad] ?? { day, state: "todo" } },
+  );
+}
+const slotWord = (x: Slot) =>
+  x.before
+    ? "Not yet started"
+    : x.d!.state === "given"
+      ? `Given by ${x.d!.by}`
+      : x.d!.state === "not"
+        ? `Not given: ${x.d!.why!.toLowerCase()}${x.d!.by ? `, ${x.d!.by}` : ""}`
+        : x.d!.state === "due"
+          ? "Due, not recorded"
+          : "Still to come";
+
+/** The prescription as one line, the way the dispense desk writes it; the medicine's name sits just above. */
+function RxPill({ l }: { l: ChartLine }) {
+  const r = LINE_REGIMEN[l.id];
+  if (!r) return null;
+  return (
+    <p className="text-ui text-tk-ink-2 border-tk-line bg-tk-sunk m-0 flex w-fit max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border px-3 py-1">
+      <span className="sr-only">Directions: </span>
+      <b className="text-tk-ink font-semibold">{r.route}</b>
+      <span className="text-cap text-tk-ink-3">{r.strength}</span>
+      <b className={cx("text-tk-ink font-semibold", NUM)}>{r.dose}</b>
+      <b className="text-tk-ink font-semibold">{r.often}</b>
+      <span aria-label="for">×</span>
+      <b className={cx("text-tk-ink font-semibold", NUM)}>{r.long}</b>
+    </p>
+  );
+}
+
+/** One dose as a small mark: a tick when given, the reason's letter when not, a clock when due, a ring to come. */
+function DoseMark({ x }: { x: Slot }) {
+  const d = x.d;
+  const box = "rounded-ctl flex size-7 shrink-0 items-center justify-center";
+  const ic = { ...ICON, className: "size-3.5" };
+  const mark = x.before ? (
+    <span className={cx(box, "text-tk-ink-4")}>–</span>
+  ) : d!.state === "given" ? (
+    <span className={cx(box, "bg-tk-sunk text-tk-ink")}>
+      <CheckIcon {...ic} />
+    </span>
+  ) : d!.state === "not" ? (
+    <span
+      className={cx(
+        box,
+        "text-cap font-semibold",
+        isStock(d!.why) ? HEALTH_FILL.critical : "border-tk-line text-tk-ink-2 border",
+      )}
+    >
+      {NOT_CODE[d!.why!][0]}
+    </span>
+  ) : d!.state === "due" ? (
+    <span className={cx(box, "border-tk-ink text-tk-ink border")}>
+      <Clock3Icon {...ic} />
+    </span>
+  ) : (
+    <span className={cx(box, "border-tk-line border border-dashed")} />
+  );
+  return (
+    <span className="flex flex-col items-center gap-0.5" title={`${x.time} · ${slotWord(x)}`}>
+      <span aria-hidden>{mark}</span>
+      <span aria-hidden className={cx("text-cap text-tk-ink-3", NUM)}>
+        {x.time}
+      </span>
+      <span className="sr-only">{`${x.time}: ${slotWord(x)}.`}</span>
+    </span>
+  );
+}
+
 function DayCell({ l, day }: { l: ChartLine; day: "y" | "t" }) {
   const c = dayCounts(l, day);
   if (l.prn)
     return c.prn.length ? (
-      <span className="flex flex-col gap-0.5">
-        <span className="text-tk-ink">Given {plural(c.prn.length, "time")}</span>
+      <span className="flex flex-col gap-1">
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="bg-tk-sunk text-tk-ink rounded-ctl flex size-6 items-center justify-center"
+          >
+            <CheckIcon {...ICON} className="size-3.5" />
+          </span>
+          <span className="text-tk-ink">Given {plural(c.prn.length, "time")}</span>
+        </span>
         <span className="text-cap text-tk-ink-3">
           {[...new Set(c.prn.map((x) => x.why))].join(" · ")}
         </span>
@@ -1129,24 +1240,32 @@ function DayCell({ l, day }: { l: ChartLine; day: "y" | "t" }) {
     ) : (
       <span className="text-tk-ink-3">Not needed</span>
     );
-  if (!c.n) return <span className="text-tk-ink-3">None charted</span>;
+  const slots = slotsOf(l, day);
+  if (!slots.length) return <span className="text-tk-ink-3">None charted</span>;
   return (
-    <span className="flex min-w-40 flex-wrap items-center gap-1">
-      {c.given ? <Tag state="done">{`${c.given} given`}</Tag> : null}
+    <span className="flex flex-col items-start gap-1.5">
+      <span className="flex flex-wrap gap-1.5">
+        {slots.map((x) => (
+          <DoseMark key={x.time} x={x} />
+        ))}
+      </span>
       {c.why.map(([why, n]) =>
         isStock(why) ? (
-          <Flag key={why} tone="critical">{`${n} not given: ${why.toLowerCase()}`}</Flag>
+          <Flag key={why} tone="critical">{`${n > 1 ? `${n} × ` : ""}${NOT_CODE[why][1]}`}</Flag>
         ) : (
-          <Tag key={why}>{`${n} not given: ${why.toLowerCase()}`}</Tag>
+          <span key={why} className="text-cap text-tk-ink-2">
+            {`Not given: ${NOT_CODE[why][1].toLowerCase()}${n > 1 ? ` (${n})` : ""}`}
+          </span>
         ),
       )}
-      {c.due ? <Tag state="doing">{`${c.due} not recorded`}</Tag> : null}
-      {c.todo ? <span className="text-cap text-tk-ink-3">{c.todo} still to come</span> : null}
+      {c.due ? (
+        <span className="text-cap text-tk-ink">{`${plural(c.due, "dose")} due, not recorded`}</span>
+      ) : null}
     </span>
   );
 }
 
-/** The prescription's path in five words, from prescribing to the patient. */
+/** The prescription's path in five steps, from prescribing to the patient, as a small stepper. */
 function Journey({ l, st, onTrack }: { l: ChartLine; st: LS; onTrack: () => void }) {
   const pickWord = l.prn
     ? "ward stock"
@@ -1162,30 +1281,355 @@ function Journey({ l, st, onTrack }: { l: ChartLine; st: LS; onTrack: () => void
     [st.onWay ? "On the way" : "On the ward", st.onWay === 0 && (l.prn || st.received > 0)],
     [`Given ${st.given}`, st.given > 0],
   ];
+  const next = steps.find((x) => !x[1]);
   return (
     <button
       type="button"
       onClick={onTrack}
-      aria-label={`Track ${medName(l.med)}: ${steps.map((x) => x[0]).join(", ")}`}
+      aria-label={`Track ${medName(l.med)}: ${steps.map((x) => `${x[0]}${x[1] ? "" : " (not yet)"}`).join(", ")}`}
       className={cx(
-        "rounded-ctl hover:bg-tk-hover text-cap -mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 py-0.5 text-left",
+        "group rounded-ctl hover:bg-tk-hover text-cap -mx-1.5 flex w-fit items-center gap-2 px-1.5 py-1 text-left",
         FOCUS,
       )}
     >
-      {steps.map(([t, done], i) => (
-        <span key={t} className="inline-flex items-center gap-1">
-          {i ? (
-            <span aria-hidden className="text-tk-ink-4">
-              ›
-            </span>
-          ) : null}
-          <span className={done ? "text-tk-ink-2" : "text-tk-ink-3 italic"}>{t}</span>
-        </span>
-      ))}
-      <span className="text-tk-ink pl-1 font-medium underline">Track</span>
+      <span aria-hidden className="flex items-center">
+        {steps.map(([t, done], i) => (
+          <Fragment key={t}>
+            {i ? <span className={cx("h-px w-2.5", done ? "bg-tk-ink-2" : "bg-tk-line")} /> : null}
+            <span
+              className={cx(
+                "size-2 rounded-full",
+                done ? "bg-tk-ink-2" : "border-tk-ink-4 border bg-transparent",
+              )}
+            />
+          </Fragment>
+        ))}
+      </span>
+      <span aria-hidden className={next ? "text-tk-ink-2" : "text-tk-ink-3"}>
+        {next ? `Next: ${next[0]}` : steps.at(-1)![0]}
+      </span>
+      <span
+        aria-hidden
+        className="text-tk-ink font-medium underline-offset-2 group-hover:underline"
+      >
+        Track
+      </span>
     </button>
   );
 }
+
+const MAR_DAYS = [
+  { key: "y" as const, day: "Thu 10 Dec", sub: "Yesterday" },
+  { key: "t" as const, day: "Fri 11 Dec", sub: `Today · now ${NOW.time}` },
+  { key: "n" as const, day: "Sat 12 Dec", sub: "Planned" },
+];
+const MAR_TH = "text-cap text-tk-ink-3 border-tk-line border-b px-3 py-2 text-left font-medium";
+const MAR_TD = "border-tk-line border-b px-3 py-2 align-middle";
+const Faint = ({ word }: { word: string }) => (
+  <span className="text-cap text-tk-ink-4">
+    <span aria-hidden>·</span>
+    <span className="sr-only">{word}</span>
+  </span>
+);
+
+/** One cell of the administration chart. */
+function MarCell({
+  x,
+  name,
+  open,
+  onRecord,
+}: {
+  x: Slot;
+  name: string;
+  open: boolean;
+  onRecord: () => void;
+}) {
+  const d = x.d;
+  if (x.before)
+    return (
+      <span className="text-tk-ink-4">
+        <span aria-hidden>–</span>
+        <span className="sr-only">Not yet started</span>
+      </span>
+    );
+  if (d!.state === "given")
+    return (
+      <span className="text-tk-ink inline-flex items-center gap-1.5 whitespace-nowrap">
+        <CheckIcon {...ICON} className="size-3.5 shrink-0" />
+        <span className="sr-only">Given by </span>
+        {surname(d!.by)}
+      </span>
+    );
+  if (d!.state === "not") {
+    const [code, word] = NOT_CODE[d!.why!];
+    const stock = isStock(d!.why);
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden
+          className={cx(
+            "rounded-mark text-cap flex size-5 shrink-0 items-center justify-center font-semibold",
+            stock ? HEALTH_FILL.critical : "border-tk-line text-tk-ink-2 border",
+          )}
+        >
+          {code}
+        </span>
+        <span
+          className={cx("text-cap leading-tight", stock ? FLAG_TEXT.critical : "text-tk-ink-2")}
+        >
+          <span className="sr-only">Not given: </span>
+          {word}
+        </span>
+      </span>
+    );
+  }
+  const due = d!.state === "due";
+  if (open)
+    return (
+      <button
+        type="button"
+        onClick={onRecord}
+        aria-label={`Record the ${x.time} dose of ${name}${due ? ", due and not recorded" : ""}`}
+        className={cx(
+          "rounded-ctl text-cap hover:bg-tk-hover inline-flex min-h-7 items-center gap-1.5 border px-2 font-medium whitespace-nowrap",
+          due ? "border-tk-ink text-tk-ink" : "border-tk-line text-tk-ink-2 border-dashed",
+          FOCUS,
+        )}
+      >
+        {due ? <Clock3Icon {...ICON} className="size-3.5" /> : null}
+        {due ? "Due · record" : "Record"}
+      </button>
+    );
+  return <span className="text-cap text-tk-ink-3">{due ? "Due" : "To come"}</span>;
+}
+
+/** The ward's administration chart, as the paper chart lays it out: a block per medicine, a row per time. */
+function RxChart({
+  p,
+  rows,
+  onRecord,
+}: {
+  p: InPt;
+  rows: { l: ChartLine; st: LS }[];
+  onRecord: (id: string) => void;
+}) {
+  const regular = rows.filter((x) => !x.l.prn);
+  const prn = rows.filter((x) => x.l.prn);
+  const givers = [
+    ...new Set(
+      rows.flatMap(({ l }) => [
+        ...l.doses.flatMap((d) => (d.by ? [d.by] : [])),
+        ...(l.prnLog ?? []).map((x) => x.by),
+      ]),
+    ),
+  ].sort();
+  const codes = [
+    ...new Set(rows.flatMap(({ l }) => l.doses.flatMap((d) => (d.why ? [d.why] : [])))),
+  ];
+  const medCell = (l: ChartLine, st: LS, span: number) => (
+    <th
+      scope="rowgroup"
+      rowSpan={span}
+      className={cx(
+        MAR_TD,
+        "bg-tk-surface border-tk-line sticky left-0 z-[1] w-44 min-w-44 border-r text-left align-top font-normal @3xl:w-[19rem] @3xl:min-w-[16rem]",
+      )}
+    >
+      <span className="flex flex-col items-start gap-1.5 py-0.5">
+        <MedName id={l.med}>{st.controlled ? <Label>Controlled</Label> : null}</MedName>
+        <RxPill l={l} />
+        <span className="text-cap text-tk-ink-3">
+          Started {l.started} · {l.by}
+        </span>
+        {st.allergy ? <Flag tone="critical">Allergy recorded: ask the prescriber</Flag> : null}
+      </span>
+    </th>
+  );
+  const section = (t: string, n: number) => (
+    <tr>
+      <th
+        scope="colgroup"
+        colSpan={5}
+        className="text-cap text-tk-ink-2 bg-tk-sunk border-tk-line border-b px-3 py-1.5 text-left font-medium"
+      >
+        {t} <span className={cx("text-tk-ink-3 pl-1", NUM)}>{n}</span>
+      </th>
+    </tr>
+  );
+  return (
+    <div className="flex flex-col">
+      <div className="border-tk-line flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
+        <span className="flex min-w-0 flex-1 basis-60 flex-col">
+          <span className="text-ui text-tk-ink font-semibold">Inpatient medicine chart</span>
+          <span className="text-cap text-tk-ink-3">
+            {p.name} · <Code>{p.no}</Code> · {p.bed}, {placeName(p.ward)} · admitted {p.admitted}
+          </span>
+        </span>
+        {p.allergy ? (
+          <StatusTag tone="caution">Allergy recorded: {p.allergy.what}</StatusTag>
+        ) : (
+          <Label>No allergy recorded</Label>
+        )}
+      </div>
+      <div className="overflow-x-auto overscroll-x-contain">
+        <table className="text-ui w-full min-w-[44rem] border-collapse @3xl:min-w-[52rem]">
+          <caption className="sr-only">{`Medicine chart for ${p.name}, ${MAR_DAYS[0]!.day} to ${MAR_DAYS[2]!.day}`}</caption>
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                className={cx(MAR_TH, "bg-tk-surface border-tk-line sticky left-0 z-[1] border-r")}
+              >
+                Medicine
+              </th>
+              <th scope="col" className={cx(MAR_TH, "w-16")}>
+                Time
+              </th>
+              {MAR_DAYS.map((d) => (
+                <th
+                  key={d.key}
+                  scope="col"
+                  className={cx(MAR_TH, "w-[9.5rem]", d.key === "t" && "bg-tk-sunk")}
+                >
+                  <span
+                    className={cx(
+                      "block",
+                      d.key === "t" ? "text-tk-ink font-semibold" : "text-tk-ink-2",
+                    )}
+                  >
+                    {d.day}
+                  </span>
+                  <span className={cx("block font-normal", NUM)}>{d.sub}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {regular.length ? section("Regular medicines", regular.length) : null}
+            {regular.map(({ l, st }) => {
+              const times = LINE_REGIMEN[l.id]?.times ?? [];
+              const days = { y: slotsOf(l, "y"), t: slotsOf(l, "t") };
+              const dueAt = days.t.findIndex((x) => x.d?.state === "due");
+              const openAt = dueAt >= 0 ? dueAt : days.t.findIndex((x) => x.d?.state === "todo");
+              return times.map((time, i) => (
+                <tr key={`${l.id}-${time}`}>
+                  {i === 0 ? medCell(l, st, times.length) : null}
+                  <td className={cx(MAR_TD, "text-tk-ink font-medium", NUM)}>{time}</td>
+                  {MAR_DAYS.map((d) => (
+                    <td key={d.key} className={cx(MAR_TD, d.key === "t" && "bg-tk-sunk")}>
+                      {d.key === "n" ? (
+                        <Faint word="Planned" />
+                      ) : (
+                        <MarCell
+                          x={days[d.key][i]!}
+                          name={medName(l.med)}
+                          open={d.key === "t" && i === openAt}
+                          onRecord={() => onRecord(l.id)}
+                        />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ));
+            })}
+            {prn.length ? section("When needed", prn.length) : null}
+            {prn.map(({ l, st }) => (
+              <tr key={l.id}>
+                {medCell(l, st, 1)}
+                <td className={cx(MAR_TD, "text-cap text-tk-ink-3 align-top")}>When needed</td>
+                {MAR_DAYS.map((d) => {
+                  const log = d.key === "n" ? [] : (l.prnLog ?? []).filter((x) => x.day === d.key);
+                  return (
+                    <td
+                      key={d.key}
+                      className={cx(MAR_TD, "align-top", d.key === "t" && "bg-tk-sunk")}
+                    >
+                      <span className="flex flex-col items-start gap-1.5">
+                        {log.map((x, j) => (
+                          <span key={j} className="flex flex-col">
+                            <span className="text-tk-ink inline-flex items-center gap-1.5">
+                              <CheckIcon {...ICON} className="size-3.5 shrink-0" />
+                              <span className="sr-only">Given by </span>
+                              {surname(x.by)}
+                            </span>
+                            <span className="text-cap text-tk-ink-3 pl-5">{x.why}</span>
+                          </span>
+                        ))}
+                        {d.key === "t" ? (
+                          <button
+                            type="button"
+                            onClick={() => onRecord(l.id)}
+                            aria-label={`Record a when-needed dose of ${medName(l.med)}`}
+                            className={cx(
+                              "rounded-ctl text-cap border-tk-line text-tk-ink-2 hover:bg-tk-hover inline-flex min-h-7 items-center border border-dashed px-2 font-medium",
+                              FOCUS,
+                            )}
+                          >
+                            Record
+                          </button>
+                        ) : !log.length ? (
+                          <Faint word={d.key === "n" ? "Planned" : "Not needed"} />
+                        ) : null}
+                      </span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl className="text-cap text-tk-ink-3 m-0 flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+        <div className="flex items-center gap-1.5">
+          <dt className="text-tk-ink">
+            <CheckIcon {...ICON} className="size-3.5" />
+            <span className="sr-only">Tick</span>
+          </dt>
+          <dd className="m-0">Given, with who gave it</dd>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <dt className="text-tk-ink">
+            <Clock3Icon {...ICON} className="size-3.5" />
+            <span className="sr-only">Clock</span>
+          </dt>
+          <dd className="m-0">Due, not recorded</dd>
+        </div>
+        {codes.map((c) => (
+          <div key={c} className="flex items-center gap-1.5">
+            <dt
+              className={cx(
+                "rounded-mark flex size-5 items-center justify-center font-semibold",
+                isStock(c) ? HEALTH_FILL.critical : "border-tk-line text-tk-ink-2 border",
+              )}
+            >
+              {NOT_CODE[c][0]}
+            </dt>
+            <dd className="m-0">{c}</dd>
+          </div>
+        ))}
+        <div className="flex items-center gap-1.5">
+          <dt className="text-tk-ink-2">Given by</dt>
+          <dd className="m-0">{givers.join(", ")}</dd>
+        </div>
+      </dl>
+      <p className="text-cap text-tk-ink-3 border-tk-line m-0 border-t px-4 py-2">
+        Regimens and ward times assumed signed for the prototype, not CSO-signed. The ward records
+        each dose.
+      </p>
+    </div>
+  );
+}
+
+type ChartView = "table" | "chart";
+type ChartFilter = "all" | "regular" | "prn" | "attention";
+const needsAttention = ({ l, st }: { l: ChartLine; st: LS }) =>
+  !!st.need || st.allergy || st.noStock > 0 || st.dueNow > 0 || (!!l.prn && !st.covered);
+const dayWord = (l: ChartLine, day: "y" | "t") =>
+  l.prn
+    ? `${(l.prnLog ?? []).filter((x) => x.day === day).length} given`
+    : slotsOf(l, day)
+        .map((x) => `${x.time} ${slotWord(x)}`)
+        .join("; ");
 
 function InpatientRecord({
   id,
@@ -1199,6 +1643,17 @@ function InpatientRecord({
   const { s, w, change, me, go } = useWp();
   const p = w.inpts.find((x) => x.id === id)!;
   const ps = ptStats(id, s, w);
+  const [view, setView] = useState<ChartView>("table");
+  const [filter, setFilter] = useState<ChartFilter>("all");
+  const shown = ps.rows.filter((x) =>
+    filter === "regular"
+      ? !x.l.prn
+      : filter === "prn"
+        ? !!x.l.prn
+        : filter === "attention"
+          ? needsAttention(x)
+          : true,
+  );
   const flags: { key: string; tone: "critical" | "caution" | null; t: string; act?: ReactNode }[] =
     [];
   for (const { l, st } of ps.rows) {
@@ -1357,90 +1812,179 @@ function InpatientRecord({
           </Lines>
         </Panel>
       ) : null}
-      <Panel title="Medicine chart" count={ps.rows.length}>
-        <Grid
-          label={`Medicine chart for ${p.name}`}
-          rows={ps.rows}
-          rowKey={(x) => x.l.id}
-          cols={[
-            {
-              key: "med",
-              head: "Medicine",
-              sort: (a, b) => medName(a.l.med).localeCompare(medName(b.l.med)),
-              cell: ({ l, st }) => (
-                <span className="flex min-w-56 flex-col gap-1">
-                  <MedName id={l.med}>
-                    {l.prn ? <Label hue="sky">When needed</Label> : <Label>Regular</Label>}
-                  </MedName>
-                  <span className="text-cap text-tk-ink-3">
-                    Started {l.started} · {l.by}
-                  </span>
-                  <Journey l={l} st={st} onTrack={() => onTrack(l.id)} />
-                </span>
-              ),
-            },
-            {
-              key: "y",
-              head: "Yesterday",
-              cell: ({ l }) => <DayCell l={l} day="y" />,
-            },
-            {
-              key: "t",
-              head: "Today",
-              cell: ({ l }) => <DayCell l={l} day="t" />,
-            },
-            {
-              key: "given",
-              head: "Given",
-              right: true,
-              sort: (a, b) => a.st.given - b.st.given,
-              cell: ({ l, st }) =>
-                l.prn ? (
-                  plural(st.given, "time")
-                ) : (
-                  <span className="text-tk-ink">
-                    {st.given} <span className="text-tk-ink-3">of {st.charted}</span>
-                  </span>
-                ),
-            },
-            {
-              key: "cover",
-              head: "Supply, next 24 h",
-              cell: ({ l, st }) => (
-                <span className="flex flex-col items-start gap-1">
-                  {st.covered ? (
-                    <Flag tone="ok">Covered</Flag>
-                  ) : st.need === "out" ? (
-                    <Flag tone="critical">None in the store</Flag>
-                  ) : (
-                    <Flag tone="caution">Short</Flag>
-                  )}
-                  <span className={cx("text-cap text-tk-ink-3", NUM)}>
-                    {l.prn ? "Ward stock" : "On the ward"} {st.have} · needs {l.need[1]}
-                  </span>
-                </span>
-              ),
-            },
-            {
-              key: "act",
-              head: "",
-              cell: ({ l }) => {
-                const c = dayCounts(l, "t");
-                return (
-                  <Button
-                    size="s"
-                    disabledReason={
-                      !l.prn && !c.due && !c.todo ? "Nothing more charted for today" : undefined
-                    }
-                    onClick={() => onRecord(l.id)}
-                  >
-                    Record a dose
-                  </Button>
-                );
+      <Panel
+        title="Medicine chart"
+        count={ps.rows.length}
+        actions={
+          <Segments
+            label="Chart view"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "table", label: "Table" },
+              { value: "chart", label: "Rx chart" },
+            ]}
+          />
+        }
+      >
+        <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
+          <Filters
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", n: ps.rows.length },
+              { value: "regular", label: "Regular", n: ps.rows.filter((x) => !x.l.prn).length },
+              { value: "prn", label: "When needed", n: ps.rows.filter((x) => x.l.prn).length },
+              {
+                value: "attention",
+                label: "Needs attention",
+                n: ps.rows.filter(needsAttention).length,
               },
-            },
-          ]}
-        />
+            ]}
+          />
+          <span className="ml-auto">
+            <Csv
+              name={`medicine-chart-${p.no}`}
+              head={[
+                "Medicine",
+                "Kind",
+                "Route",
+                "Strength",
+                "Dose",
+                "How often",
+                "Times",
+                "How long",
+                "Started",
+                "Prescriber",
+                "Yesterday",
+                "Today",
+                "Given",
+                "On the ward",
+                "Needs, next 24 h",
+              ]}
+              rows={shown.map(({ l, st }) => {
+                const r = LINE_REGIMEN[l.id];
+                return [
+                  medName(l.med),
+                  l.prn ? "When needed" : "Regular",
+                  r?.route ?? "",
+                  r?.strength ?? "",
+                  r?.dose ?? "",
+                  r?.often ?? "",
+                  r?.times.join(" ") ?? "",
+                  r?.long ?? "",
+                  l.started,
+                  l.by,
+                  dayWord(l, "y"),
+                  dayWord(l, "t"),
+                  st.given,
+                  st.have,
+                  l.need[1],
+                ];
+              })}
+            />
+          </span>
+        </div>
+        {view === "chart" ? (
+          shown.length ? (
+            <div key="chart" className="animate-tk-swap motion-reduce:animate-none">
+              <RxChart p={p} rows={shown} onRecord={onRecord} />
+            </div>
+          ) : (
+            <p className="text-ui text-tk-ink-3 m-0 px-4 py-6 text-center">Nothing matches.</p>
+          )
+        ) : (
+          <div key="table" className="animate-tk-swap motion-reduce:animate-none">
+            <Grid
+              label={`Medicine chart for ${p.name}`}
+              rows={shown}
+              rowKey={(x) => x.l.id}
+              cols={[
+                {
+                  key: "med",
+                  head: "Medicine",
+                  sort: (a, b) => medName(a.l.med).localeCompare(medName(b.l.med)),
+                  cell: ({ l, st }) => (
+                    <span className="flex min-w-64 flex-col items-start gap-1.5">
+                      <MedName id={l.med}>
+                        {l.prn ? <Label hue="sky">When needed</Label> : <Label>Regular</Label>}
+                        {st.allergy ? <Flag tone="critical">Allergy recorded</Flag> : null}
+                      </MedName>
+                      <RxPill l={l} />
+                      <span className="text-cap text-tk-ink-3">
+                        Started {l.started} · {l.by}
+                      </span>
+                      <Journey l={l} st={st} onTrack={() => onTrack(l.id)} />
+                    </span>
+                  ),
+                },
+                {
+                  key: "y",
+                  head: "Yesterday",
+                  cell: ({ l }) => <DayCell l={l} day="y" />,
+                },
+                {
+                  key: "t",
+                  head: "Today",
+                  cell: ({ l }) => <DayCell l={l} day="t" />,
+                },
+                {
+                  key: "given",
+                  head: "Given",
+                  right: true,
+                  sort: (a, b) => a.st.given - b.st.given,
+                  cell: ({ l, st }) =>
+                    l.prn ? (
+                      plural(st.given, "time")
+                    ) : (
+                      <span className="text-tk-ink">
+                        {st.given} <span className="text-tk-ink-3">of {st.charted}</span>
+                      </span>
+                    ),
+                },
+                {
+                  key: "cover",
+                  head: "Supply, next 24 h",
+                  sort: (a, b) => Number(a.st.covered) - Number(b.st.covered),
+                  cell: ({ l, st }) => (
+                    <span className="flex flex-col items-start gap-1">
+                      {st.covered ? (
+                        <Flag tone="ok">Covered</Flag>
+                      ) : st.need === "out" ? (
+                        <Flag tone="critical">None in the store</Flag>
+                      ) : (
+                        <Flag tone="caution">Short</Flag>
+                      )}
+                      <span className={cx("text-cap text-tk-ink-3 whitespace-nowrap", NUM)}>
+                        {l.prn ? "Ward stock" : "On the ward"} {st.have} · needs {l.need[1]}
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  key: "act",
+                  head: "",
+                  cell: ({ l }) => {
+                    const c = dayCounts(l, "t");
+                    return (
+                      <Button
+                        size="s"
+                        className="whitespace-nowrap"
+                        disabledReason={
+                          !l.prn && !c.due && !c.todo ? "Nothing more charted for today" : undefined
+                        }
+                        onClick={() => onRecord(l.id)}
+                      >
+                        Record a dose
+                      </Button>
+                    );
+                  },
+                },
+              ]}
+            />
+          </div>
+        )}
       </Panel>
       <NotesPanel
         title="Pharmacy review"

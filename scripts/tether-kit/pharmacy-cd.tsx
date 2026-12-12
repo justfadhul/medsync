@@ -334,7 +334,15 @@ const Empty = ({
 );
 
 /** Downloads what the table shows, as the rows are filtered and sorted, for a report or an inspector. */
-function Csv({ name, head, rows }: { name: string; head: string[]; rows: (string | number)[][] }) {
+export function Csv({
+  name,
+  head,
+  rows,
+}: {
+  name: string;
+  head: string[];
+  rows: (string | number)[][];
+}) {
   const { say } = usePharm();
   const cell = (v: string | number) => {
     const t = String(v);
