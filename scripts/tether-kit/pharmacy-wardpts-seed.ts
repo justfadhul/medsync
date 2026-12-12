@@ -1,0 +1,920 @@
+/**
+ * Sample records for Patients › Inpatients and Outpatients in the pharmacy desk preview. Patients, nurses and
+ * notes are invented. Medicine charts are held as counts of doses (given, not given and why, not yet recorded,
+ * still to come), never as dose times or doses; supplies are units. Outpatient pill counts carry the word the
+ * pharmacist recorded at the window, never a percentage from a signed band. Course lengths are the prescription's.
+ */
+import type { PlaceId } from "./pharmacy-data";
+
+export type WardId = Extract<PlaceId, "wardA" | "wardB">;
+export const WARD_IDS: WardId[] = ["wardA", "wardB"];
+
+export interface InPt {
+  id: string;
+  name: string;
+  no: string;
+  sex: "F" | "M";
+  age: number;
+  ward: WardId;
+  bed: string;
+  dx: string;
+  /** The allergy as recorded on the patient's record, or null when none is recorded. */
+  allergy: { what: string; med?: string } | null;
+  admitted: string;
+  by: string;
+}
+
+export const STOCK_WHY = ["No stock on the ward", "No stock at the pharmacy"] as const;
+export const NOT_WHY = [
+  ...STOCK_WHY,
+  "Patient refused",
+  "Patient vomited",
+  "Patient away from the ward",
+  "Nil by mouth",
+  "Withheld by the prescriber",
+  "Cannula not working",
+] as const;
+export type NotWhy = (typeof NOT_WHY)[number];
+
+/** One charted dose, without its time: given, not given (and why), due and not recorded, or still to come today. */
+export interface Dose {
+  day: "y" | "t";
+  state: "given" | "not" | "due" | "todo";
+  why?: NotWhy;
+  by?: string;
+}
+export interface Supply {
+  id: string;
+  units: number;
+  batch: string;
+  at: string;
+  by: string;
+  recv?: { at: string; by: string };
+  round?: string;
+}
+export interface ChartLine {
+  id: string;
+  pt: string;
+  med: string;
+  /** When needed, given from the ward's own stock; otherwise picked for this patient. */
+  prn?: boolean;
+  started: string;
+  by: string;
+  doses: Dose[];
+  prnLog?: { day: "y" | "t"; by: string; why: string }[];
+  /** Units the chart says are needed in the next 12, 24 and 48 hours. */
+  need: [number, number, number];
+  /** Units to the end of the course, as the chart works it out. */
+  rest: number;
+  supplies: Supply[];
+  givenUnits: number;
+  returned: number;
+  checked: { by: string; at: string };
+}
+export interface Note {
+  t: string;
+  at: string;
+  by: string;
+}
+export interface Round {
+  id: string;
+  ward: WardId;
+  at: string;
+  by: string;
+  bags: number;
+  confirmed?: string;
+}
+
+/* ─── Outpatients ───────────────────────────────────────────────────────────────────────────────────── */
+
+export const OP_MEDS: Record<string, { name: string; form: string }> = {
+  m1: { name: "Metformin", form: "tablet" },
+  m2: { name: "Amlodipine", form: "tablet" },
+  m3: { name: "Cotrimoxazole", form: "tablet" },
+  m4: { name: "Ferrous sulphate", form: "tablet" },
+  m5: { name: "Amoxicillin", form: "capsule" },
+  m6: { name: "Nifedipine", form: "tablet" },
+  m7: { name: "Ciprofloxacin", form: "tablet" },
+};
+
+export interface OutPt {
+  id: string;
+  name: string;
+  no: string;
+  sex: "F" | "M";
+  age: number;
+  clinic: string;
+  phone: string;
+  conds: string[];
+  /** Recorded on the record as stable, for multi-month refills. */
+  stable?: boolean;
+}
+export const READINGS = ["Taking it well", "Missing some", "Missing many"] as const;
+export type Reading = (typeof READINGS)[number] | "Didn't bring them";
+export interface Visit {
+  date: string;
+  units: number;
+  /** Units brought back at this visit; null on the first supply or when they did not bring them. */
+  back: number | null;
+  reading?: Reading;
+  /** Days after the last supply ran out that they came, as recorded. */
+  late?: number;
+  by?: string;
+}
+export interface Chronic {
+  id: string;
+  pt: string;
+  med: string;
+  visits: Visit[];
+  runsOut: string;
+  /** Days from today to the run-out date; below zero, it ran out that many days ago. */
+  daysLeft: number;
+  /** Refilled today: the next run-out date is worked out from the prescription. */
+  handed?: boolean;
+  prepacked?: boolean;
+  reminded?: boolean;
+}
+export const GOING = ["Taking as prescribed", "Missed some doses", "Stopped early", "Not started"];
+export interface CheckIn {
+  date: string;
+  how: string;
+  going: string;
+  missed: number;
+  se: string[];
+  by: string;
+}
+export interface CourseLine {
+  id: string;
+  pt: string;
+  med: string;
+  started: string;
+  day: number;
+  total: number;
+  units: number;
+  checks: CheckIn[];
+  due: boolean;
+  /** The last day of the course, once it has passed. */
+  ended?: string;
+}
+
+export interface WardptsState {
+  seq: number;
+  inpts: InPt[];
+  lines: ChartLine[];
+  ipNotes: Record<string, Note[]>;
+  rounds: Round[];
+  outpts: OutPt[];
+  chronic: Chronic[];
+  courses: CourseLine[];
+  opNotes: Record<string, Note[]>;
+  /** Units of each outpatient medicine at the Dispensary. */
+  opStock: Record<string, number>;
+}
+
+const g = (day: "y" | "t", by: string): Dose => ({ day, state: "given", by });
+const not = (day: "y" | "t", why: NotWhy, by: string): Dose => ({ day, state: "not", why, by });
+const todo: Dose = { day: "t", state: "todo" };
+const due: Dose = { day: "t", state: "due" };
+const recv = (at: string, by: string) => ({ at, by });
+const PH = "Joan Atim";
+const NA = "Nurse Akello";
+const NS = "Nurse Ssempa";
+const NO = "Nurse Okot";
+
+export const WP_SEED: WardptsState = {
+  seq: 100,
+  inpts: [
+    {
+      id: "ip1",
+      name: "Sarah Nakato",
+      no: "SH-0211",
+      sex: "F",
+      age: 34,
+      ward: "wardA",
+      bed: "Bed 2",
+      dx: "Severe malaria",
+      allergy: null,
+      admitted: "Wed 9 Dec",
+      by: "Dr Mukasa, Medical",
+    },
+    {
+      id: "ip2",
+      name: "Joseph Wasswa",
+      no: "SH-0214",
+      sex: "M",
+      age: 52,
+      ward: "wardA",
+      bed: "Bed 5",
+      dx: "Upper gastrointestinal bleed",
+      allergy: null,
+      admitted: "Thu 10 Dec",
+      by: "Dr Mukasa, Medical",
+    },
+    {
+      id: "ip3",
+      name: "Ruth Kyomuhendo",
+      no: "SH-0219",
+      sex: "F",
+      age: 61,
+      ward: "wardA",
+      bed: "Bed 9",
+      dx: "Pneumonia",
+      allergy: { what: "Gentamicin (rash, 2023)", med: "d" },
+      admitted: "Tue 8 Dec",
+      by: "Dr Nabirye, Medical",
+    },
+    {
+      id: "ip4",
+      name: "Daniel Opio",
+      no: "SH-0223",
+      sex: "M",
+      age: 28,
+      ward: "wardA",
+      bed: "Bed 11",
+      dx: "Cellulitis of the left leg",
+      allergy: null,
+      admitted: "Wed 9 Dec",
+      by: "Dr Nabirye, Medical",
+    },
+    {
+      id: "ip5",
+      name: "Agnes Atuhaire",
+      no: "SH-0230",
+      sex: "F",
+      age: 45,
+      ward: "wardB",
+      bed: "Bed 1",
+      dx: "Day 1 after laparotomy",
+      allergy: { what: "Penicillin (swelling, 2019)" },
+      admitted: "Thu 10 Dec",
+      by: "Dr Kiggundu, Surgical",
+    },
+    {
+      id: "ip6",
+      name: "Henry Mugabi",
+      no: "SH-0233",
+      sex: "M",
+      age: 39,
+      ward: "wardB",
+      bed: "Bed 4",
+      dx: "Open fracture of the right tibia",
+      allergy: null,
+      admitted: "Wed 9 Dec",
+      by: "Dr Kiggundu, Surgical",
+    },
+    {
+      id: "ip7",
+      name: "Prossy Nalwoga",
+      no: "SH-0236",
+      sex: "F",
+      age: 23,
+      ward: "wardB",
+      bed: "Bed 6",
+      dx: "Day 2 after appendicectomy",
+      allergy: null,
+      admitted: "Wed 9 Dec",
+      by: "Dr Kiggundu, Surgical",
+    },
+  ],
+  lines: [
+    {
+      id: "L1",
+      pt: "ip1",
+      med: "a",
+      started: "Wed 9 Dec",
+      by: "Dr Mukasa",
+      doses: [g("y", NA), g("y", NO), g("t", NO), todo],
+      need: [4, 8, 8],
+      rest: 8,
+      supplies: [
+        {
+          id: "S1",
+          units: 24,
+          batch: "A-2201",
+          at: "Wed 9 Dec",
+          by: PH,
+          recv: recv("Wed 9 Dec", NA),
+        },
+      ],
+      givenUnits: 12,
+      returned: 0,
+      checked: { by: PH, at: "Wed 9 Dec" },
+    },
+    {
+      id: "L2",
+      pt: "ip1",
+      med: "f",
+      started: "Wed 9 Dec",
+      by: "Dr Mukasa",
+      doses: [
+        g("y", NA),
+        not("y", "No stock at the pharmacy", NO),
+        not("t", "No stock at the pharmacy", NO),
+        due,
+      ],
+      need: [2, 3, 6],
+      rest: 6,
+      supplies: [
+        {
+          id: "S2",
+          units: 2,
+          batch: "F-7781",
+          at: "Wed 9 Dec",
+          by: PH,
+          recv: recv("Wed 9 Dec", NA),
+        },
+      ],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: PH, at: "Wed 9 Dec" },
+    },
+    {
+      id: "L3",
+      pt: "ip1",
+      med: "c",
+      prn: true,
+      started: "Wed 9 Dec",
+      by: "Dr Mukasa",
+      doses: [],
+      prnLog: [{ day: "y", by: NO, why: "Fever recorded" }],
+      need: [1, 1, 2],
+      rest: 0,
+      supplies: [],
+      givenUnits: 1,
+      returned: 0,
+      checked: { by: PH, at: "Wed 9 Dec" },
+    },
+    {
+      id: "L4",
+      pt: "ip2",
+      med: "b",
+      started: "Thu 10 Dec",
+      by: "Dr Mukasa",
+      doses: [g("y", NA), g("y", NO), not("t", "No stock on the ward", NO), todo],
+      need: [1, 2, 4],
+      rest: 10,
+      supplies: [],
+      givenUnits: 0,
+      returned: 0,
+      checked: { by: "Ivan Kizza", at: "Thu 10 Dec" },
+    },
+    {
+      id: "L5",
+      pt: "ip2",
+      med: "y",
+      prn: true,
+      started: "Thu 10 Dec",
+      by: "Dr Mukasa",
+      doses: [],
+      prnLog: [{ day: "t", by: NO, why: "Pain recorded" }],
+      need: [1, 2, 3],
+      rest: 0,
+      supplies: [],
+      givenUnits: 1,
+      returned: 0,
+      checked: { by: "Ivan Kizza", at: "Thu 10 Dec" },
+    },
+    {
+      id: "L6",
+      pt: "ip3",
+      med: "d",
+      started: "Tue 8 Dec",
+      by: "Dr Nabirye",
+      doses: [g("y", NA), todo],
+      need: [1, 1, 2],
+      rest: 3,
+      supplies: [
+        {
+          id: "S3",
+          units: 3,
+          batch: "D-3310",
+          at: "Tue 8 Dec",
+          by: PH,
+          recv: recv("Tue 8 Dec", NA),
+        },
+      ],
+      givenUnits: 1,
+      returned: 0,
+      checked: { by: PH, at: "Tue 8 Dec" },
+    },
+    {
+      id: "L7",
+      pt: "ip3",
+      med: "c",
+      started: "Tue 8 Dec",
+      by: "Dr Nabirye",
+      doses: [g("y", NA), g("y", NO), g("t", NO), due, todo],
+      need: [2, 3, 6],
+      rest: 6,
+      supplies: [
+        {
+          id: "S4",
+          units: 6,
+          batch: "C-0450",
+          at: "Tue 8 Dec",
+          by: PH,
+          recv: recv("Tue 8 Dec", NA),
+        },
+      ],
+      givenUnits: 3,
+      returned: 0,
+      checked: { by: PH, at: "Tue 8 Dec" },
+    },
+    {
+      id: "L8",
+      pt: "ip3",
+      med: "e",
+      started: "Tue 8 Dec",
+      by: "Dr Nabirye",
+      doses: [g("y", NA), g("t", NO)],
+      need: [0, 1, 2],
+      rest: 10,
+      supplies: [
+        {
+          id: "S5",
+          units: 14,
+          batch: "E-0912",
+          at: "Tue 8 Dec",
+          by: PH,
+          recv: recv("Tue 8 Dec", NA),
+        },
+      ],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: PH, at: "Tue 8 Dec" },
+    },
+    {
+      id: "L9",
+      pt: "ip4",
+      med: "d",
+      started: "Wed 9 Dec",
+      by: "Dr Nabirye",
+      doses: [g("y", NA), not("t", "Patient away from the ward", NO)],
+      need: [1, 1, 2],
+      rest: 3,
+      supplies: [
+        {
+          id: "S6",
+          units: 5,
+          batch: "D-3310",
+          at: "Wed 9 Dec",
+          by: PH,
+          recv: recv("Wed 9 Dec", NA),
+        },
+      ],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: "Ivan Kizza", at: "Wed 9 Dec" },
+    },
+    {
+      id: "L10",
+      pt: "ip5",
+      med: "d",
+      started: "Thu 10 Dec",
+      by: "Dr Kiggundu",
+      doses: [g("y", NS), g("t", NS)],
+      need: [1, 1, 2],
+      rest: 3,
+      supplies: [
+        {
+          id: "S7",
+          units: 2,
+          batch: "D-3310",
+          at: "Thu 10 Dec",
+          by: PH,
+          recv: recv("Thu 10 Dec", NS),
+        },
+        { id: "S8", units: 3, batch: "D-3310", at: "Today 09:55", by: "Ivan Kizza" },
+      ],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: PH, at: "Thu 10 Dec" },
+    },
+    {
+      id: "L11",
+      pt: "ip5",
+      med: "c",
+      started: "Thu 10 Dec",
+      by: "Dr Kiggundu",
+      doses: [g("y", NS), g("y", NS), g("t", NS), todo],
+      need: [2, 3, 6],
+      rest: 6,
+      supplies: [
+        {
+          id: "S9",
+          units: 8,
+          batch: "C-0450",
+          at: "Thu 10 Dec",
+          by: PH,
+          recv: recv("Thu 10 Dec", NS),
+        },
+      ],
+      givenUnits: 3,
+      returned: 0,
+      checked: { by: PH, at: "Thu 10 Dec" },
+    },
+    {
+      id: "L12",
+      pt: "ip5",
+      med: "x",
+      prn: true,
+      started: "Thu 10 Dec",
+      by: "Dr Kiggundu",
+      doses: [],
+      prnLog: [
+        { day: "y", by: NS, why: "Pain recorded" },
+        { day: "t", by: NS, why: "Pain recorded" },
+      ],
+      need: [1, 1, 2],
+      rest: 0,
+      supplies: [],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: PH, at: "Thu 10 Dec" },
+    },
+    {
+      id: "L13",
+      pt: "ip6",
+      med: "d",
+      started: "Wed 9 Dec",
+      by: "Dr Kiggundu",
+      doses: [g("y", NS), not("t", "No stock on the ward", NS)],
+      need: [1, 1, 2],
+      rest: 4,
+      supplies: [
+        {
+          id: "S10",
+          units: 2,
+          batch: "D-3310",
+          at: "Wed 9 Dec",
+          by: PH,
+          recv: recv("Wed 9 Dec", NS),
+        },
+      ],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: "Ivan Kizza", at: "Wed 9 Dec" },
+    },
+    {
+      id: "L14",
+      pt: "ip6",
+      med: "e",
+      started: "Thu 10 Dec",
+      by: "Dr Kiggundu",
+      doses: [g("t", NS)],
+      need: [0, 1, 2],
+      rest: 12,
+      supplies: [
+        {
+          id: "S11",
+          units: 14,
+          batch: "E-0912",
+          at: "Thu 10 Dec",
+          by: PH,
+          recv: recv("Thu 10 Dec", NS),
+        },
+      ],
+      givenUnits: 1,
+      returned: 0,
+      checked: { by: "Ivan Kizza", at: "Thu 10 Dec" },
+    },
+    {
+      id: "L15",
+      pt: "ip7",
+      med: "b",
+      started: "Wed 9 Dec",
+      by: "Dr Kiggundu",
+      doses: [g("y", NS), g("t", NS)],
+      need: [1, 1, 2],
+      rest: 4,
+      supplies: [
+        {
+          id: "S12",
+          units: 7,
+          batch: "B-1107",
+          at: "Wed 9 Dec",
+          by: PH,
+          recv: recv("Wed 9 Dec", NS),
+        },
+      ],
+      givenUnits: 2,
+      returned: 0,
+      checked: { by: PH, at: "Wed 9 Dec" },
+    },
+    {
+      id: "L16",
+      pt: "ip7",
+      med: "c",
+      prn: true,
+      started: "Wed 9 Dec",
+      by: "Dr Kiggundu",
+      doses: [],
+      prnLog: [{ day: "y", by: NS, why: "Pain recorded" }],
+      need: [1, 1, 2],
+      rest: 0,
+      supplies: [],
+      givenUnits: 1,
+      returned: 0,
+      checked: { by: PH, at: "Wed 9 Dec" },
+    },
+  ],
+  ipNotes: {
+    ip3: [
+      {
+        t: "Spoke to the prescriber about the recorded gentamicin allergy",
+        at: "Today 08:20",
+        by: PH,
+      },
+    ],
+  },
+  rounds: [
+    {
+      id: "R1",
+      ward: "wardA",
+      at: "Thu 10 Dec",
+      by: "Ivan Kizza",
+      bags: 4,
+      confirmed: "Thu 10 Dec",
+    },
+  ],
+  outpts: [
+    {
+      id: "o1",
+      name: "Samuel Kato",
+      no: "SH-0412",
+      sex: "M",
+      age: 58,
+      clinic: "Chronic care clinic",
+      phone: "0772 ··· 141",
+      conds: ["Type 2 diabetes", "Hypertension"],
+      stable: true,
+    },
+    {
+      id: "o2",
+      name: "Betty Nankya",
+      no: "SH-0418",
+      sex: "F",
+      age: 46,
+      clinic: "Chronic care clinic",
+      phone: "0701 ··· 242",
+      conds: ["Hypertension"],
+    },
+    {
+      id: "o3",
+      name: "Mary Achan",
+      no: "SH-0421",
+      sex: "F",
+      age: 34,
+      clinic: "ART clinic",
+      phone: "0752 ··· 343",
+      conds: ["HIV care: prophylaxis"],
+      stable: true,
+    },
+    {
+      id: "o4",
+      name: "Isaac Ssali",
+      no: "SH-0425",
+      sex: "M",
+      age: 29,
+      clinic: "Outpatients",
+      phone: "0789 ··· 444",
+      conds: ["Community-acquired pneumonia"],
+    },
+    {
+      id: "o5",
+      name: "Lydia Auma",
+      no: "SH-0427",
+      sex: "F",
+      age: 23,
+      clinic: "Outpatients",
+      phone: "0774 ··· 545",
+      conds: ["Urinary tract infection"],
+    },
+    {
+      id: "o6",
+      name: "Christine Namara",
+      no: "SH-0430",
+      sex: "F",
+      age: 27,
+      clinic: "Antenatal clinic",
+      phone: "0706 ··· 646",
+      conds: ["Antenatal care"],
+    },
+    {
+      id: "o7",
+      name: "Patrick Tumwine",
+      no: "SH-0433",
+      sex: "M",
+      age: 63,
+      clinic: "Chronic care clinic",
+      phone: "0757 ··· 747",
+      conds: ["Type 2 diabetes"],
+    },
+    {
+      id: "o8",
+      name: "Juliet Babirye",
+      no: "SH-0436",
+      sex: "F",
+      age: 51,
+      clinic: "Chronic care clinic",
+      phone: "0782 ··· 848",
+      conds: ["Hypertension", "Type 2 diabetes"],
+    },
+  ],
+  chronic: [
+    {
+      id: "q1",
+      pt: "o1",
+      med: "m1",
+      visits: [
+        { date: "2 Sep", units: 180, back: null },
+        { date: "1 Dec", units: 180, back: 4, reading: "Taking it well", late: 0, by: PH },
+      ],
+      runsOut: "28 Feb",
+      daysLeft: 79,
+    },
+    {
+      id: "q2",
+      pt: "o1",
+      med: "m2",
+      visits: [
+        { date: "2 Sep", units: 90, back: null },
+        { date: "1 Dec", units: 90, back: 1, reading: "Taking it well", late: 0, by: PH },
+      ],
+      runsOut: "28 Feb",
+      daysLeft: 79,
+    },
+    {
+      id: "q3",
+      pt: "o2",
+      med: "m2",
+      visits: [
+        { date: "12 Aug", units: 60, back: null },
+        {
+          date: "11 Sep",
+          units: 60,
+          back: 6,
+          reading: "Taking it well",
+          late: 0,
+          by: "Ivan Kizza",
+        },
+        { date: "13 Oct", units: 60, back: 18, reading: "Missing some", late: 2, by: PH },
+        { date: "10 Nov", units: 60, back: 26, reading: "Missing many", late: 0, by: PH },
+      ],
+      runsOut: "9 Dec",
+      daysLeft: -2,
+    },
+    {
+      id: "q4",
+      pt: "o3",
+      med: "m3",
+      visits: [
+        { date: "7 Apr", units: 180, back: null },
+        {
+          date: "6 Jul",
+          units: 180,
+          back: 4,
+          reading: "Taking it well",
+          late: 0,
+          by: "Ivan Kizza",
+        },
+        { date: "5 Oct", units: 180, back: 2, reading: "Taking it well", late: 0, by: PH },
+      ],
+      runsOut: "3 Jan",
+      daysLeft: 23,
+    },
+    {
+      id: "q5",
+      pt: "o6",
+      med: "m4",
+      visits: [
+        { date: "11 Oct", units: 30, back: null },
+        { date: "11 Nov", units: 30, back: 9, reading: "Missing some", late: 1, by: PH },
+      ],
+      runsOut: "11 Dec",
+      daysLeft: 0,
+    },
+    {
+      id: "q6",
+      pt: "o7",
+      med: "m1",
+      visits: [
+        { date: "16 Sep", units: 120, back: null },
+        { date: "15 Oct", units: 120, back: 0, reading: "Taking it well", late: 0, by: PH },
+        {
+          date: "14 Nov",
+          units: 120,
+          back: 4,
+          reading: "Taking it well",
+          late: 0,
+          by: "Ivan Kizza",
+        },
+      ],
+      runsOut: "14 Dec",
+      daysLeft: 3,
+    },
+    {
+      id: "q7",
+      pt: "o8",
+      med: "m2",
+      visits: [
+        { date: "18 Sep", units: 30, back: null },
+        { date: "18 Oct", units: 30, back: 3, reading: "Taking it well", late: 0, by: PH },
+        { date: "16 Nov", units: 30, back: null, reading: "Didn't bring them", late: 0, by: PH },
+      ],
+      runsOut: "16 Dec",
+      daysLeft: 5,
+    },
+    {
+      id: "q8",
+      pt: "o8",
+      med: "m6",
+      visits: [
+        { date: "18 Sep", units: 60, back: null },
+        { date: "18 Oct", units: 60, back: 10, reading: "Missing some", late: 0, by: PH },
+        { date: "16 Nov", units: 60, back: 12, reading: "Missing some", late: 0, by: PH },
+      ],
+      runsOut: "16 Dec",
+      daysLeft: 5,
+    },
+  ],
+  courses: [
+    {
+      id: "k1",
+      pt: "o4",
+      med: "m5",
+      started: "Wed 9 Dec",
+      day: 3,
+      total: 5,
+      units: 15,
+      checks: [
+        {
+          date: "Thu 10 Dec",
+          how: "SMS reply",
+          going: "Taking as prescribed",
+          missed: 0,
+          se: [],
+          by: PH,
+        },
+      ],
+      due: false,
+    },
+    {
+      id: "k2",
+      pt: "o5",
+      med: "m7",
+      started: "Mon 7 Dec",
+      day: 5,
+      total: 7,
+      units: 14,
+      checks: [
+        {
+          date: "Tue 8 Dec",
+          how: "Call",
+          going: "Missed some doses",
+          missed: 2,
+          se: ["Nausea"],
+          by: "Ivan Kizza",
+        },
+      ],
+      due: true,
+    },
+    {
+      id: "k3",
+      pt: "o7",
+      med: "m5",
+      started: "Tue 1 Dec",
+      day: 7,
+      total: 7,
+      units: 21,
+      checks: [
+        {
+          date: "Thu 3 Dec",
+          how: "Call",
+          going: "Taking as prescribed",
+          missed: 0,
+          se: [],
+          by: PH,
+        },
+        {
+          date: "Mon 7 Dec",
+          how: "At a visit",
+          going: "Taking as prescribed",
+          missed: 0,
+          se: ["Diarrhoea"],
+          by: PH,
+        },
+      ],
+      due: false,
+      ended: "Mon 7 Dec",
+    },
+  ],
+  opNotes: {
+    o2: [
+      { t: "Counselled on adherence", at: "10 Nov", by: PH },
+      { t: "Says the cost of transport makes her late", at: "10 Nov", by: PH },
+    ],
+    o8: [{ t: "Treatment supporter named: her daughter", at: "16 Nov", by: PH }],
+  },
+  opStock: { m1: 480, m2: 300, m3: 1200, m4: 0, m5: 200, m6: 90, m7: 60 },
+};
