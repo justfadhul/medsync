@@ -42,7 +42,7 @@ import {
   Tag,
 } from "@/components/tether-kit";
 import { FormDialog, Inset, Panel, Person, Quiet, Sub, TextField, Views } from "./desk-frame";
-import { med, medName, NOW, PTS, STAFF, STAGE_WORD } from "./pharmacy-data";
+import { HOSPITAL, med, medName, NOW, PTS, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
 import { Flag } from "./pharmacy-flags";
 import { FLAG_WORD, INFO } from "./pharmacy-med-info";
@@ -1639,7 +1639,7 @@ function Counsel({
 
         <section
           aria-label="What the patient receives"
-          className="border-tk-line rounded-ctl bg-tk-sunk flex min-w-0 flex-col gap-2 border px-3 py-2.5"
+          className="border-tk-line rounded-card bg-tk-sunk flex min-w-0 flex-col gap-2.5 border p-3"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="text-cap text-tk-ink-2 font-semibold">What they receive</span>
@@ -1650,34 +1650,36 @@ function Counsel({
           ) : !v.send.length ? (
             <p className="text-cap text-tk-ink-3 m-0">Nothing ticked to send.</p>
           ) : (
-            <ol className="m-0 flex list-none flex-col gap-2 p-0">
-              {meds.map((m) => (
-                <li
-                  key={m}
-                  className="border-tk-line rounded-ctl bg-tk-surface flex flex-col gap-1 border px-3 py-2"
+            <div className="border-tk-line rounded-card bg-tk-surface flex flex-col border">
+              <div className="border-tk-line flex items-center gap-2 border-b px-3 py-2">
+                <span
+                  aria-hidden
+                  className="bg-tk-ink text-tk-surface rounded-ctl text-cap flex size-7 items-center justify-center font-semibold"
                 >
-                  <b className="text-ui text-tk-ink font-semibold">{medName(m)}</b>
-                  {COUNSEL.filter((t) => v.send.includes(t)).map((t) => (
-                    <p key={t} className="text-cap m-0 flex flex-col">
-                      <span className="text-tk-ink-3">{t}</span>
-                      {t === "How to take it" ? (
-                        <span className="text-ui text-tk-ink">{howToTake(m)}</span>
-                      ) : (
-                        <span className="text-tk-ink-3 inline-flex items-center gap-1">
-                          <Slot>Signed leaflet text</Slot>
-                        </span>
-                      )}
-                    </p>
-                  ))}
-                  {v.remind && remindable(m) ? (
-                    <span className="text-cap text-tk-ink-2">
-                      Reminder at each dose time, {OFTEN_WORDS[REGIMEN[m]!.often]}, for{" "}
-                      {REGIMEN[m]!.long}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
+                  Rx
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-ui text-tk-ink font-semibold">Pharmacy, {HOSPITAL}</span>
+                  <span className="text-cap text-tk-ink-3">
+                    {CHANNEL_WORD[v.channel]} · today at {NOW.time}
+                  </span>
+                </span>
+              </div>
+              <p className="text-ui text-tk-ink m-0 px-3 pt-2.5">
+                {child
+                  ? "Hello. These are the medicines for your child"
+                  : `Hello ${name.split(" ")[0]}. These are your medicines`}{" "}
+                from today.
+              </p>
+              <ol className="m-0 flex list-none flex-col gap-2 p-3">
+                {meds.map((m) => (
+                  <MessageMed key={m} m={m} send={v.send} remind={v.remind} />
+                ))}
+              </ol>
+              <p className="text-cap text-tk-ink-3 border-tk-line m-0 border-t px-3 py-2">
+                Questions? Call the Dispensary, or reply here.
+              </p>
+            </div>
           )}
           {v.lang !== "English" && v.send.length ? (
             <span className="text-cap text-tk-ink-3">
@@ -1688,6 +1690,98 @@ function Counsel({
         </section>
       </div>
     </div>
+  );
+}
+
+/** Reminder times the app starts with for a fixed schedule; the patient can move them in the app. */
+const REMIND_AT: Record<string, string[]> = {
+  OD: ["08:00"],
+  BD: ["08:00", "20:00"],
+  TDS: ["07:00", "14:00", "21:00"],
+  QDS: ["06:00", "12:00", "18:00", "22:00"],
+  "12-hourly": ["08:00", "20:00"],
+};
+
+/** One medicine as the patient sees it: what it is, then how much, when and for how long, then the rest. */
+function MessageMed({ m, send, remind }: { m: string; send: Topic[]; remind: boolean }) {
+  const rg = REGIMEN[m];
+  const mm = med(m);
+  const atClinic = !!rg?.route && rg.route !== "PO";
+  const facts: [string, string][] = rg
+    ? [
+        [
+          "How much",
+          atClinic ? "Given to you" : rg.dose.includes("/kg") ? "As on the label" : rg.dose,
+        ],
+        ["When", (OFTEN_WORDS[rg.often] ?? rg.often).replace(/^./, (c) => c.toUpperCase())],
+        ["How long", rg.long],
+      ]
+    : [];
+  const leaflet = COUNSEL.filter((t) => t !== "How to take it" && send.includes(t));
+  const times = remind && remindable(m) && rg ? (REMIND_AT[rg.often] ?? []) : [];
+  return (
+    <li className="border-tk-line rounded-ctl flex flex-col border">
+      <div className="flex flex-col px-3 pt-2 pb-1.5">
+        <b className="text-ui text-tk-ink font-semibold">{medName(m)}</b>
+        <span className="text-cap text-tk-ink-3">
+          {mm.form.charAt(0).toUpperCase() + mm.form.slice(1)}
+          {rg ? ` · ${rg.strength}` : ""}
+        </span>
+      </div>
+      {send.includes("How to take it") ? (
+        rg ? (
+          <>
+            <span className="sr-only">{howToTake(m)}</span>
+            <dl
+              aria-hidden
+              className="border-tk-line divide-tk-line m-0 grid grid-cols-3 divide-x border-y"
+            >
+              {facts.map(([k, val]) => (
+                <div key={k} className="flex min-w-0 flex-col px-3 py-1.5">
+                  <dt className="text-cap text-tk-ink-3">{k}</dt>
+                  <dd className={cx("text-ui text-tk-ink m-0 font-semibold", NUM)}>{val}</dd>
+                </div>
+              ))}
+            </dl>
+            {atClinic ? (
+              <span className="text-cap text-tk-ink-2 px-3 pt-1.5">
+                A nurse or doctor gives it. Nothing to take at home.
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <span className="text-cap text-tk-ink-2 px-3">{howToTake(m)}</span>
+        )
+      ) : null}
+      {times.length ? (
+        <div className="flex flex-wrap items-center gap-1 px-3 pt-2">
+          <span className="text-cap text-tk-ink-2 mr-1">Reminders</span>
+          {times.map((t) => (
+            <span
+              key={t}
+              className={cx(
+                "border-tk-line rounded-mark text-cap text-tk-ink border px-1.5 py-0.5",
+                NUM,
+              )}
+            >
+              {t}
+            </span>
+          ))}
+          <span className="text-cap text-tk-ink-3">for {rg!.long}, can be moved in the app</span>
+        </div>
+      ) : null}
+      {leaflet.length ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 px-3 pt-2">
+          {leaflet.map((t) => (
+            <li key={t} className="text-cap flex flex-wrap items-center justify-between gap-1">
+              <span className="text-tk-ink-2">{t}</span>
+              <Slot>Signed leaflet text</Slot>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <span className="pb-2" />
+    </li>
   );
 }
 
