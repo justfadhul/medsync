@@ -57,7 +57,8 @@ export const useLook = () => useContext(LookContext);
 export interface DeskPageDef {
   title: string;
   /** One line under the title saying what the page is for. */
-  context: string;
+  /** A line under the title; left out where the page speaks for itself. */
+  context?: string;
   hue: Hue;
   icon: LucideIcon;
 }
@@ -270,7 +271,11 @@ export function DeskFrame<P extends string>({
                   <h1 className="text-title text-tk-ink m-0 font-semibold">
                     {heading?.title ?? here.title}
                   </h1>
-                  <span className="text-cap text-tk-ink-3">{heading?.context ?? here.context}</span>
+                  {(heading?.context ?? here.context) ? (
+                    <span className="text-cap text-tk-ink-3">
+                      {heading?.context ?? here.context}
+                    </span>
+                  ) : null}
                 </span>
                 {action ? (
                   <span className="flex flex-wrap items-center gap-1.5">{action}</span>

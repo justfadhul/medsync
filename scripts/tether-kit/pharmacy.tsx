@@ -86,7 +86,6 @@ const PAGES: Record<Page, DeskPageDef> = {
   },
   inpatients: {
     title: "Inpatients",
-    context: "What the wards need from pharmacy, and the round pick list.",
     hue: "sky",
     icon: BedDoubleIcon,
   },

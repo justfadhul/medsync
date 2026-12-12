@@ -805,6 +805,163 @@ export function InpatientsPage() {
   );
 }
 
+/**
+ * The inpatients at a glance: one bar of every charted dose by what happened to it, with each part a filter on
+ * the patients below, and the two things the pharmacy acts on beside it.
+ */
+function Glance({
+  given,
+  charted,
+  noStock,
+  wardWhy,
+  due,
+  short,
+  allergy,
+  scope,
+  filter,
+  onFilter,
+}: {
+  given: number;
+  charted: number;
+  noStock: number;
+  wardWhy: number;
+  due: number;
+  short: number;
+  allergy: number;
+  scope: string;
+  filter: IpFilter;
+  onFilter: (f: IpFilter) => void;
+}) {
+  const parts: { key: string; n: number; word: string; bar: string; tone: Health; f?: IpFilter }[] =
+    [
+      { key: "g", n: given, word: "given", bar: FLAG_BAR.ok, tone: "ok" },
+      {
+        key: "s",
+        n: noStock,
+        word: "not given, no stock",
+        bar: FLAG_BAR.critical,
+        tone: "critical",
+        f: "stock",
+      },
+      {
+        key: "w",
+        n: wardWhy,
+        word: "not given, ward's reason",
+        bar: FLAG_BAR.caution,
+        tone: "caution",
+      },
+      {
+        key: "d",
+        n: due,
+        word: "due, not recorded",
+        bar: cx(FLAG_BAR.caution, "opacity-40"),
+        tone: "caution",
+        f: "due",
+      },
+    ];
+  const total = Math.max(1, given + noStock + wardWhy + due);
+  const pct = Math.round((given / Math.max(1, charted)) * 100);
+  const chip = (on: boolean) =>
+    cx(
+      "rounded-ctl text-ui ease-tk inline-flex items-center gap-1.5 border px-2 py-1 transition-colors duration-150 motion-reduce:transition-none",
+      "focus-visible:outline-tk-accent focus-visible:outline-2 focus-visible:outline-offset-2",
+      on ? "border-tk-ink bg-tk-sunk" : "border-tk-line hover:bg-tk-hover",
+    );
+  const act = (n: number, f: IpFilter, title: string, note: string, flag: ReactNode) => (
+    <button
+      type="button"
+      aria-pressed={filter === f}
+      disabled={!n}
+      onClick={() => onFilter(f)}
+      className={cx(
+        chip(filter === f),
+        "w-full justify-between gap-3 px-3 py-2 text-left disabled:cursor-default disabled:hover:bg-transparent",
+      )}
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="text-ui text-tk-ink font-medium">{title}</span>
+        <span className="text-cap text-tk-ink-3">{note}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2">
+        {flag}
+        <span className={cx("text-head text-tk-ink font-semibold", NUM)}>{n}</span>
+      </span>
+    </button>
+  );
+  return (
+    <section
+      aria-label="Inpatients at a glance"
+      className="border-tk-line rounded-ctl grid gap-x-6 gap-y-4 border p-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+    >
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="text-cap text-tk-ink-3 m-0 font-medium">{`Charted doses · yesterday and today · ${scope}`}</h2>
+        </div>
+        <p className={cx("m-0 flex items-baseline gap-2", NUM)}>
+          <span className="text-title text-tk-ink font-semibold">{given}</span>
+          <span className="text-ui text-tk-ink-3">{`of ${charted} given · ${pct}%`}</span>
+        </p>
+        <span aria-hidden className="flex h-2 w-full gap-0.5">
+          {parts
+            .filter((x) => x.n > 0)
+            .map((x) => (
+              <span
+                key={x.key}
+                className={cx(
+                  "rounded-mark ease-tk block h-full transition-opacity duration-150 motion-reduce:transition-none",
+                  x.bar,
+                  filter !== "all" && x.f !== filter && "opacity-30",
+                )}
+                style={{ width: `${(x.n / total) * 100}%` }}
+              />
+            ))}
+        </span>
+        <ul
+          aria-label="What happened to the doses"
+          className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+        >
+          {parts.map((x) => {
+            const body = (
+              <>
+                <span aria-hidden className={cx("rounded-mark size-2.5 shrink-0", x.bar)} />
+                <b className={cx("text-tk-ink font-semibold", NUM)}>{x.n}</b>
+                <span className="text-tk-ink-2">{x.word}</span>
+              </>
+            );
+            return (
+              <li key={x.key}>
+                {x.f && x.n ? (
+                  <button
+                    type="button"
+                    aria-pressed={filter === x.f}
+                    title="Show these patients"
+                    onClick={() => onFilter(x.f!)}
+                    className={chip(filter === x.f)}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <span className="text-ui inline-flex items-center gap-1.5 px-2 py-1">{body}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="flex min-w-0 flex-col justify-center gap-2">
+        {act(
+          short,
+          "needs",
+          "Supply short for the next 24 h",
+          "Medicines on the charts",
+          short ? <Flag tone="caution">Act soon</Flag> : null,
+        )}
+        {act(allergy, "allergy", "Allergy recorded", "Patients with one on the record", null)}
+      </div>
+    </section>
+  );
+}
+
 /** Where a to-do card points: the bed, the ward and the patient. */
 interface Who {
   bed?: string;
@@ -992,7 +1149,7 @@ function WardsOverview({
   const [filter, setFilter] = useState<IpFilter>("all");
   const scope = w.inpts.filter((p) => ward === "all" || p.ward === ward);
   const all = scope.map((p) => ({ p, ps: ptStats(p.id, s, w) }));
-  const tot = (k: "given" | "charted" | "noStock" | "dueNow" | "short") =>
+  const tot = (k: "given" | "charted" | "noStock" | "notGiven" | "dueNow" | "short") =>
     all.reduce((n, x) => n + x.ps[k], 0);
   const lines = w.lines
     .filter((l) => scope.some((p) => p.id === l.pt))
@@ -1120,41 +1277,17 @@ function WardsOverview({
 
   return (
     <>
-      <Tiles
-        label="Inpatients at a glance"
-        tiles={[
-          {
-            label: "Charted doses given",
-            value: `${tot("given")} of ${tot("charted")}`,
-            note: ward === "all" ? "Yesterday and today, all wards" : "Yesterday and today",
-          },
-          {
-            label: "Not given for lack of stock",
-            value: String(tot("noStock")),
-            note: "Doses the ward could not give",
-            go: () => setFilter("stock"),
-            flag: tot("noStock") ? { tone: "critical", word: "No stock" } : null,
-          },
-          {
-            label: "Due and not recorded",
-            value: String(tot("dueNow")),
-            note: "The ward's to give",
-            go: () => setFilter("due"),
-          },
-          {
-            label: "Supply short for the next 24 h",
-            value: String(tot("short")),
-            note: "Medicines on the charts",
-            go: () => setFilter("needs"),
-            flag: tot("short") ? { tone: "caution", word: "Act soon" } : null,
-          },
-          {
-            label: "Allergy recorded",
-            value: String(all.filter((x) => x.p.allergy).length),
-            note: "Patients with one on the record",
-            go: () => setFilter("allergy"),
-          },
-        ]}
+      <Glance
+        given={tot("given")}
+        charted={tot("charted")}
+        noStock={tot("noStock")}
+        wardWhy={tot("notGiven") - tot("noStock")}
+        due={tot("dueNow")}
+        short={tot("short")}
+        allergy={all.filter((x) => x.p.allergy).length}
+        scope={ward === "all" ? "all wards" : placeName(ward)}
+        filter={filter}
+        onFilter={(f) => setFilter(filter === f ? "all" : f)}
       />
 
       <Panel title="For the pharmacy" count={todo.length}>
