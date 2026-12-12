@@ -16,6 +16,10 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  HourglassIcon,
+  LockIcon,
+  PackageCheckIcon,
+  PauseIcon,
   PrinterIcon,
 } from "lucide-react";
 
@@ -27,11 +31,13 @@ import {
   Code,
   cx,
   DrawCheck,
+  EASE,
   EmptyState,
   FOCUS,
   ICON,
   Label,
   NUM,
+  OFF,
   Chip as Pick,
   RadioGroup,
   RollNumber,
@@ -1101,65 +1107,96 @@ function PeopleStrip({ rx }: { rx: Rx }) {
       on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
     );
   return (
-    <div className="divide-tk-line flex flex-col divide-y">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
-        <span className="text-cap text-tk-ink-3 w-20 shrink-0">Prescriber</span>
-        <Person name={by.name} />
-        <span className={cx("text-cap text-tk-ink-2 flex-1", NUM)}>
-          {by.cadre || "Cadre not recorded"} · <Code>{by.reg || "No registration"}</Code> · {by.ext}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
-        <span className="text-cap text-tk-ink-3 w-20 shrink-0">Patient</span>
-        <Person name={p.name} />
-        <span className={cx("text-cap text-tk-ink-2", NUM)}>
-          <Code>{p.no}</Code> · {age != null ? `${age} y` : "Age not recorded"} ·{" "}
-          {f?.sex ?? "Sex not recorded"}
-        </span>
-        <span className="flex flex-1 flex-wrap items-center gap-1">
-          {f?.allergy ? (
-            <Flag tone="caution">{`Allergy: ${f.allergy}`}</Flag>
-          ) : (
-            <span className="text-cap text-tk-ink-3">No allergy recorded</span>
-          )}
-          {f?.pregnant ? <Label>Pregnant</Label> : null}
-          {child ? (
-            f?.weight === "recorded" ? (
-              <Label>Weight on the prescription</Label>
-            ) : (
-              <Flag tone="caution">No weight</Flag>
-            )
-          ) : null}
-        </span>
-        <Button size="s" tone="ghost" aria-expanded={more} onClick={() => setMore((x) => !x)}>
-          {more ? "Fewer details" : "More details"}
-        </Button>
-      </div>
-      <div inert={!more} className={cx(reveal(more), !more && "border-t-0")}>
-        <div className="min-h-0 overflow-hidden">
-          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-2.5 @3xl:grid-cols-4">
-            <DocField label="Address">{f?.address ?? "Not recorded"}</DocField>
-            <DocField label="Phone">{f?.phone ?? "Not recorded"}</DocField>
-            <DocField label="Already taking">
-              {f?.taking?.length ? f.taking.map(medName).join(", ") : "Nothing recorded"}
-            </DocField>
-            <DocField label="Tether app">{f?.app ? "Uses it" : "Not on it"}</DocField>
-          </dl>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
-        <span className="text-cap text-tk-ink-3 w-20 shrink-0">Diagnosis</span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className={reveal(dx)} inert={!dx}>
-            <span className="text-ui text-tk-ink min-h-0 overflow-hidden">
-              {DIAGNOSIS[rx.pt] ?? "Not on the prescription"}
+    <div className="flex flex-col gap-3 px-4 py-3">
+      <div className="grid gap-3 @3xl:grid-cols-2">
+        <section
+          aria-label="Prescribed by"
+          className="border-tk-line rounded-ctl flex flex-col gap-2.5 border p-3"
+        >
+          <span className="text-cap text-tk-ink-3">Prescribed by</span>
+          <span className="flex items-center gap-2.5">
+            <Avatar name={by.name} size="m" />
+            <span className="flex min-w-0 flex-col">
+              <b className="text-ui text-tk-ink truncate font-semibold">{by.name}</b>
+              <span className="text-cap text-tk-ink-2 truncate">
+                {by.cadre || "Cadre not recorded"} · {rx.from}
+              </span>
             </span>
           </span>
-          {!dx ? (
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <DocField label="Registration">
+              <Code>{by.reg || "Not recorded"}</Code>
+            </DocField>
+            <DocField label="Contact">{by.ext || "Not recorded"}</DocField>
+          </dl>
+        </section>
+
+        <section
+          aria-label="Prescribed for"
+          className="border-tk-line rounded-ctl flex flex-col gap-2.5 border p-3"
+        >
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-cap text-tk-ink-3">Prescribed for</span>
+            <Button size="s" tone="ghost" aria-expanded={more} onClick={() => setMore((x) => !x)}>
+              {more ? "Fewer details" : "More details"}
+            </Button>
+          </span>
+          <span className="flex items-center gap-2.5">
+            <Avatar name={p.name} size="m" />
+            <span className="flex min-w-0 flex-col">
+              <b className="text-ui text-tk-ink truncate font-semibold">{p.name}</b>
+              <span className={cx("text-cap text-tk-ink-2 truncate", NUM)}>
+                <Code>{p.no}</Code> · {age != null ? `${age} y` : "Age not recorded"} ·{" "}
+                {f?.sex ?? "Sex not recorded"}
+              </span>
+            </span>
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            {f?.allergy ? (
+              <Flag tone="caution">{`Allergy: ${f.allergy}`}</Flag>
+            ) : (
+              <Label>No allergy recorded</Label>
+            )}
+            {f?.pregnant ? <Label>Pregnant</Label> : null}
+            {child ? (
+              f?.weight === "recorded" ? (
+                <Label>Weight on the prescription</Label>
+              ) : (
+                <Flag tone="caution">No weight</Flag>
+              )
+            ) : null}
+          </span>
+          <div inert={!more} className={cx(reveal(more), !more && "-mt-2.5")}>
+            <div className="min-h-0 overflow-hidden">
+              <dl className="border-tk-line m-0 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-2.5">
+                <DocField label="Address">{f?.address ?? "Not recorded"}</DocField>
+                <DocField label="Phone">{f?.phone ?? "Not recorded"}</DocField>
+                <DocField label="Already taking">
+                  {f?.taking?.length ? f.taking.map(medName).join(", ") : "Nothing recorded"}
+                </DocField>
+                <DocField label="Tether app">{f?.app ? "Uses it" : "Not on it"}</DocField>
+              </dl>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section
+        aria-label="Diagnosis"
+        className="border-tk-line rounded-ctl bg-tk-sunk flex flex-wrap items-center gap-x-3 gap-y-1.5 border px-3 py-2"
+      >
+        <LockIcon {...ICON} className="text-tk-ink-3 size-3.5 shrink-0" />
+        <span className="text-cap text-tk-ink-2 shrink-0 font-semibold">Diagnosis</span>
+        <span className="flex min-w-0 flex-1 basis-48 items-center">
+          {dx ? (
+            <span className="text-ui text-tk-ink animate-tk-swap motion-reduce:animate-none">
+              {DIAGNOSIS[rx.pt] ?? "Not on the prescription"}
+            </span>
+          ) : (
             <span className="text-cap text-tk-ink-3">
               Hidden. Open it when it helps the check; looking is recorded.
             </span>
-          ) : null}
+          )}
         </span>
         <Button
           size="s"
@@ -1167,9 +1204,9 @@ function PeopleStrip({ rx }: { rx: Rx }) {
           aria-expanded={dx}
           onClick={() => (dx ? setDx(false) : showDx())}
         >
-          {dx ? "Hide" : "Show diagnosis"}
+          {dx ? "Hide" : "Show"}
         </Button>
-      </div>
+      </section>
     </div>
   );
 }
@@ -1919,6 +1956,83 @@ const Slot = ({ children }: { children: string }) => (
   </span>
 );
 
+const SUPPLY: {
+  value: "give" | "owe" | "hold";
+  label: string;
+  Icon: typeof PackageCheckIcon;
+  then: string;
+}[] = [
+  {
+    value: "give",
+    label: "Give",
+    Icon: PackageCheckIcon,
+    then: "Pick the batch and count it out below.",
+  },
+  {
+    value: "owe",
+    label: "Owe",
+    Icon: HourglassIcon,
+    then: "Goes to Owed; the patient comes back for it.",
+  },
+  { value: "hold", label: "Hold", Icon: PauseIcon, then: "Nothing is given. Say why below." },
+];
+
+/** Give, owe or hold, as one joined choice with what happens next written under it. */
+function SupplyChoice({
+  name,
+  value,
+  giveOff,
+  onChange,
+}: {
+  name: string;
+  value?: Decision;
+  giveOff?: string;
+  onChange: (d: "give" | "owe" | "hold") => void;
+}) {
+  const now = SUPPLY.find((o) => o.value === value);
+  return (
+    <span className="flex flex-col gap-1">
+      <span
+        role="radiogroup"
+        aria-label={`Decision for ${name}`}
+        className="rounded-ctl bg-tk-sunk border-tk-line inline-flex w-fit max-w-full items-center gap-0.5 border p-0.5"
+      >
+        {SUPPLY.map(({ value: v, label, Icon }) => {
+          const on = v === value;
+          const off = v === "give" ? giveOff : undefined;
+          return (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-disabled={off ? true : undefined}
+              title={off}
+              onClick={off ? undefined : () => onChange(v)}
+              className={cx(
+                "rounded-mark text-ui inline-flex h-8 items-center gap-1.5 px-3 font-medium",
+                FOCUS,
+                EASE,
+                OFF,
+                on
+                  ? "bg-tk-surface text-tk-ink ring-tk-line-strong shadow-xs ring-1"
+                  : "text-tk-ink-2 enabled:hover:text-tk-ink",
+              )}
+            >
+              <Icon {...ICON} className="size-3.5" />
+              {label}
+              {off ? <span className="sr-only">. {off}</span> : null}
+            </button>
+          );
+        })}
+      </span>
+      <span className="text-cap text-tk-ink-3">
+        <SwapText>{now ? now.then : (giveOff ?? "Choose one.")}</SwapText>
+      </span>
+    </span>
+  );
+}
+
 /** One medicine on the prescription, worked where it is read: what was written, then give, owe or hold, and for a
  * give the batch and the quantity, opened right under the line. */
 function MedLine({
@@ -2029,25 +2143,12 @@ function MedLine({
         </p>
         <span className="col-start-2 @3xl:col-start-5 @3xl:row-span-2 @3xl:row-start-1">
           {editable ? (
-            <span
-              role="group"
-              aria-label={`Decision for ${medName(m)}`}
-              className="flex flex-wrap gap-1"
-            >
-              <Pick
-                selected={k.decision === "give"}
-                disabledReason={here ? undefined : "None at the Dispensary"}
-                onClick={() => onChange({ decision: "give" })}
-              >
-                Give
-              </Pick>
-              <Pick selected={k.decision === "owe"} onClick={() => onChange({ decision: "owe" })}>
-                {here ? "Owe" : "Out: owe"}
-              </Pick>
-              <Pick selected={k.decision === "hold"} onClick={() => onChange({ decision: "hold" })}>
-                Hold
-              </Pick>
-            </span>
+            <SupplyChoice
+              name={medName(m)}
+              value={k.decision}
+              giveOff={here ? undefined : "None at the Dispensary: owe it"}
+              onChange={(d) => onChange({ decision: d })}
+            />
           ) : (
             <Tag state={k.decision === "give" ? "live" : k.decision ? "doing" : "todo"}>
               {decisionWord}
