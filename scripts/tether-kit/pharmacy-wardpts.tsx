@@ -30,7 +30,6 @@ import {
   PlayIcon,
   PrinterIcon,
   StethoscopeIcon,
-  TriangleAlertIcon,
   UserIcon,
 } from "lucide-react";
 
@@ -64,8 +63,6 @@ import {
   Details,
   FormDialog,
   Inset,
-  Line,
-  Lines,
   Panel,
   Quiet,
   Sub,
@@ -2847,8 +2844,13 @@ function InpatientRecord({
           ? needsAttention(x)
           : true,
   );
-  const flags: { key: string; tone: "critical" | "caution" | null; t: string; act?: ReactNode }[] =
-    [];
+  const flags: {
+    key: string;
+    tone: "critical" | "caution" | null;
+    med: string;
+    t: string;
+    act?: ReactNode;
+  }[] = [];
   for (const { l, st } of ps.rows) {
     const nm = medName(l.med);
     const pick = (
@@ -2860,33 +2862,38 @@ function InpatientRecord({
       flags.push({
         key: `${l.id}a`,
         tone: "critical",
-        t: `Allergy recorded: ${p.allergy!.what}. ${nm} is on the chart. Ask the prescriber.`,
+        med: nm,
+        t: `On the chart with an allergy recorded: ${p.allergy!.what}. Ask the prescriber.`,
       });
     if (st.noStock)
       flags.push({
         key: `${l.id}s`,
         tone: "critical",
-        t: `${nm}: ${plural(st.noStock, "dose")} not given for lack of stock`,
+        med: nm,
+        t: `${plural(st.noStock, "dose")} not given for lack of stock`,
         act: st.need === "pick" ? pick : undefined,
       });
     if (st.need === "out")
       flags.push({
         key: `${l.id}o`,
         tone: "critical",
-        t: `${nm} is out in the main store too: talk to the prescriber about another medicine`,
+        med: nm,
+        t: "Out in the main store too: talk to the prescriber about another medicine",
       });
     if (st.need === "pick" && !st.noStock)
       flags.push({
         key: `${l.id}p`,
         tone: "caution",
-        t: `${nm}: ${st.left} on the ward for this patient, the next 24 h need ${units(l.need[1])}`,
+        med: nm,
+        t: `${st.left} on the ward for this patient; the next 24 h need ${units(l.need[1])}`,
         act: pick,
       });
     if (l.prn && !st.covered)
       flags.push({
         key: `${l.id}w`,
         tone: "caution",
-        t: `${nm}: ${st.have} in ${placeName(p.ward)}'s stock, the next 24 h may need ${units(l.need[1])}`,
+        med: nm,
+        t: `${st.have} in ${placeName(p.ward)}'s stock; the next 24 h may need ${units(l.need[1])}`,
         act: (
           <Button size="s" onClick={() => go("store")}>
             Issue in Main store
@@ -2897,13 +2904,15 @@ function InpatientRecord({
       flags.push({
         key: `${l.id}d`,
         tone: null,
-        t: `${nm}: ${plural(st.dueNow, "dose")} due with nothing recorded yet`,
+        med: nm,
+        t: `${plural(st.dueNow, "dose")} due with nothing recorded yet`,
       });
     if (st.onWay)
       flags.push({
         key: `${l.id}c`,
         tone: null,
-        t: `${nm}: ${units(st.onWay)} picked for this patient, on the way, not yet confirmed by the ward`,
+        med: nm,
+        t: `${units(st.onWay)} picked and on the way; the ward has not confirmed`,
         act: (
           <Button size="s" onClick={() => onTrack(l.id)}>
             Track
@@ -2913,98 +2922,25 @@ function InpatientRecord({
   }
   return (
     <>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1">
-        <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
-          <h2 className="text-title text-tk-ink m-0 font-semibold">{p.name}</h2>
-          <span className="text-ui text-tk-ink-2">
-            <Code>{p.no}</Code> · {p.sex} · {p.age} y · {p.bed}, {placeName(p.ward)}
-          </span>
-        </div>
-        {p.allergy ? (
-          <StatusTag tone="caution">Allergy recorded: {p.allergy.what}</StatusTag>
-        ) : (
-          <Label>No allergy recorded</Label>
-        )}
-      </div>
-      <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <Panel title="Details" pad>
-          <Details
-            label="Patient details"
-            items={[
-              {
-                icon: <BedIcon {...ICON} className="size-3.5" />,
-                label: "Bed",
-                value: `${p.bed}, ${placeName(p.ward)}`,
-              },
-              {
-                icon: <StethoscopeIcon {...ICON} className="size-3.5" />,
-                label: "Admitted for",
-                value: <HiddenDx dx={p.dx} who={p.name} />,
-              },
-              {
-                icon: <CalendarIcon {...ICON} className="size-3.5" />,
-                label: "Admitted",
-                value: `${p.admitted} · ${p.by}`,
-              },
-              {
-                icon: <TriangleAlertIcon {...ICON} className="size-3.5" />,
-                label: "Allergy",
-                value: p.allergy ? p.allergy.what : "None recorded",
-                none: !p.allergy,
-              },
-            ]}
-          />
-        </Panel>
-        <Panel title="Doses charted" pad>
-          <div className="divide-tk-line grid grid-cols-2 gap-y-3 @2xl:grid-cols-4 @2xl:divide-x">
-            {[
-              { k: "Given", v: `${ps.given} of ${ps.charted}`, n: "Regular medicines" },
-              { k: "Not given", v: String(ps.notGiven), n: "With the ward's reason" },
-              {
-                k: "Not given for lack of stock",
-                v: String(ps.noStock),
-                n: "Ward or pharmacy",
-                tone: ps.noStock ? ("critical" as const) : undefined,
-              },
-              { k: "Due, not recorded", v: String(ps.dueNow), n: "The ward's to give" },
-            ].map((t) => (
-              <div key={t.k} className="flex min-w-0 flex-col gap-1 px-3">
-                <span className="text-cap text-tk-ink-3">{t.k}</span>
-                <span
-                  className={cx(
-                    "text-head font-semibold",
-                    t.tone ? FLAG_TEXT[t.tone] : "text-tk-ink",
-                    NUM,
-                  )}
-                >
-                  {t.v}
-                </span>
-                <span className="text-cap text-tk-ink-3">{t.n}</span>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </div>
-      {flags.length ? (
-        <Panel title="To act on" count={flags.length}>
-          <Lines label="To act on">
-            {flags.map((f) => (
-              <Line
-                key={f.key}
-                title={f.t}
-                tags={
-                  f.tone === "critical" ? (
-                    <Flag tone="critical">Act now</Flag>
-                  ) : f.tone === "caution" ? (
-                    <Flag tone="caution">Act soon</Flag>
-                  ) : undefined
-                }
-                action={f.act}
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
+      <PatientSummary
+        p={p}
+        ps={ps}
+        stay={TODAY_N - admitted + 1}
+        meds={ps.rows.length}
+        attention={ps.rows.filter(needsAttention).length}
+        onAttention={() => {
+          setRange("3d");
+          setFilter("attention");
+          document.getElementById("medicine-chart")?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "auto"
+              : "smooth",
+            block: "start",
+          });
+        }}
+      />
+      {flags.length ? <ActBoard flags={flags} /> : null}
+      <div id="medicine-chart" className="scroll-mt-4" />
       <Panel
         title="Medicine chart"
         count={ps.rows.length}
@@ -3308,6 +3244,224 @@ function InpatientRecord({
         }
       />
     </>
+  );
+}
+
+/* ─── The top of a patient's chart: who, the stay, the doses and what to act on ──────────────────────── */
+
+/** Who the patient is, the stay in facts, and one bar of their charted doses. */
+function PatientSummary({
+  p,
+  ps,
+  stay,
+  meds,
+  attention,
+  onAttention,
+}: {
+  p: InPt;
+  ps: ReturnType<typeof ptStats>;
+  stay: number;
+  meds: number;
+  attention: number;
+  onAttention: () => void;
+}) {
+  const wardWhy = ps.notGiven - ps.noStock;
+  const parts: { key: string; n: number; word: string; bar: string }[] = [
+    { key: "g", n: ps.given, word: "given", bar: FLAG_BAR.ok },
+    { key: "s", n: ps.noStock, word: "not given, no stock", bar: FLAG_BAR.critical },
+    { key: "w", n: wardWhy, word: "not given, ward's reason", bar: FLAG_BAR.caution },
+    { key: "d", n: ps.dueNow, word: "due, not recorded", bar: cx(FLAG_BAR.caution, "opacity-40") },
+  ];
+  const total = Math.max(1, ps.given + ps.noStock + wardWhy + ps.dueNow);
+  const pct = Math.round((ps.given / Math.max(1, ps.charted)) * 100);
+  const facts: { icon: ReactNode; k: string; v: ReactNode }[] = [
+    {
+      icon: <BedIcon {...ICON} className="size-3.5" />,
+      k: "Bed",
+      v: `${p.bed}, ${placeName(p.ward)}`,
+    },
+    {
+      icon: <CalendarIcon {...ICON} className="size-3.5" />,
+      k: "Admitted",
+      v: `${p.admitted} · day ${stay}`,
+    },
+    { icon: <UserIcon {...ICON} className="size-3.5" />, k: "Under", v: p.by },
+    {
+      icon: <StethoscopeIcon {...ICON} className="size-3.5" />,
+      k: "Admitted for",
+      v: <HiddenDx dx={p.dx} who={p.name} />,
+    },
+  ];
+  return (
+    <section
+      aria-label={`${p.name}: summary`}
+      className="border-tk-line rounded-ctl flex flex-col border"
+    >
+      <header className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3">
+        <Avatar name={p.name} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <h2 className="text-title text-tk-ink m-0 font-semibold">{p.name}</h2>
+          <span className="text-ui text-tk-ink-2">
+            <Code>{p.no}</Code> · {p.sex} · {p.age} y
+          </span>
+        </span>
+        {p.allergy ? (
+          <StatusTag tone="caution">Allergy recorded: {p.allergy.what}</StatusTag>
+        ) : (
+          <Label>No allergy recorded</Label>
+        )}
+      </header>
+      <div className="grid gap-x-6 gap-y-4 p-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 @2xl:grid-cols-2">
+          {facts.map((f) => (
+            <div key={f.k} className="flex min-w-0 items-start gap-2">
+              <span className="text-tk-ink-3 mt-0.5 flex shrink-0">{f.icon}</span>
+              <span className="flex min-w-0 flex-col">
+                <dt className="text-cap text-tk-ink-3">{f.k}</dt>
+                <dd className="text-ui text-tk-ink m-0">{f.v}</dd>
+              </span>
+            </div>
+          ))}
+        </dl>
+        <div className="border-tk-line flex min-w-0 flex-col gap-2.5 @4xl:border-l @4xl:pl-6">
+          <h3 className="text-cap text-tk-ink-3 m-0 font-medium">
+            Doses charted · yesterday and today
+          </h3>
+          <p className={cx("m-0 flex flex-wrap items-baseline gap-x-2", NUM)}>
+            <span className="text-title text-tk-ink font-semibold">{ps.given}</span>
+            <span className="text-ui text-tk-ink-3">{`of ${ps.charted} given · ${pct}% · ${plural(meds, "medicine")}`}</span>
+          </p>
+          <span aria-hidden className="flex h-2 w-full gap-0.5">
+            {parts
+              .filter((x) => x.n > 0)
+              .map((x) => (
+                <span
+                  key={x.key}
+                  className={cx("rounded-mark block h-full", x.bar)}
+                  style={{ width: `${(x.n / total) * 100}%` }}
+                />
+              ))}
+          </span>
+          <ul
+            aria-label="What happened to the doses"
+            className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0"
+          >
+            {parts.map((x) => (
+              <li key={x.key} className="text-ui inline-flex items-center gap-1.5">
+                <span aria-hidden className={cx("rounded-mark size-2.5 shrink-0", x.bar)} />
+                <b className={cx("text-tk-ink font-semibold", NUM)}>{x.n}</b>
+                <span className="text-tk-ink-2">{x.word}</span>
+              </li>
+            ))}
+          </ul>
+          {attention ? (
+            <span>
+              <Button size="s" tone="ghost" onClick={onAttention}>
+                {`Show what needs attention · ${attention}`}
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** What to act on for this patient, in three lanes by how soon: now, soon, and waiting on the ward. */
+function ActBoard({
+  flags,
+}: {
+  flags: {
+    key: string;
+    tone: "critical" | "caution" | null;
+    med: string;
+    t: string;
+    act?: ReactNode;
+  }[];
+}) {
+  const lanes = [
+    {
+      key: "now",
+      title: "Act now",
+      tone: "critical" as const,
+      list: flags.filter((f) => f.tone === "critical"),
+    },
+    {
+      key: "soon",
+      title: "Act soon",
+      tone: "caution" as const,
+      list: flags.filter((f) => f.tone === "caution"),
+    },
+    { key: "wait", title: "Waiting on the ward", tone: null, list: flags.filter((f) => !f.tone) },
+  ];
+  const shown = lanes.filter((l) => l.list.length);
+  return (
+    <Panel title="To act on" count={flags.length}>
+      <div
+        className={cx(
+          "grid gap-3 p-3",
+          shown.length === 3 ? "@4xl:grid-cols-3" : shown.length === 2 ? "@3xl:grid-cols-2" : "",
+        )}
+      >
+        {shown.map((ln) => {
+          const meds = [...new Set(ln.list.map((f) => f.med))];
+          return (
+            <section
+              key={ln.key}
+              aria-label={ln.title}
+              className="border-tk-line rounded-ctl flex min-w-0 flex-col border"
+            >
+              <h3 className="border-tk-line text-ui text-tk-ink m-0 flex items-center gap-2 border-b px-3 py-2 font-semibold">
+                {ln.tone ? (
+                  <Flag tone={ln.tone}>{ln.title}</Flag>
+                ) : (
+                  <Tag state="doing">{ln.title}</Tag>
+                )}
+                <span className={cx("text-cap text-tk-ink-3 font-normal", NUM)}>
+                  {plural(meds.length, "medicine")}
+                </span>
+              </h3>
+              <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                {meds.map((m) => {
+                  const fs = ln.list.filter((f) => f.med === m);
+                  return (
+                    <li key={m} className="flex flex-col gap-1.5 px-3 py-2.5">
+                      <span className="text-ui text-tk-ink font-medium">{m}</span>
+                      <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
+                        {fs.map((f) => (
+                          <li key={f.key} className="text-ui text-tk-ink-2">
+                            {f.t}
+                          </li>
+                        ))}
+                      </ul>
+                      {fs.some((f) => f.act) ? (
+                        <span className="flex flex-wrap gap-1.5 pt-0.5">
+                          {fs.map((f) => (f.act ? <span key={f.key}>{f.act}</span> : null))}
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      {shown.length < 3 ? (
+        <p className="text-cap text-tk-ink-3 m-0 px-4 pb-3">
+          {`Nothing ${lanes
+            .filter((l) => !l.list.length)
+            .map((l) =>
+              l.key === "now"
+                ? "to act on now"
+                : l.key === "soon"
+                  ? "to act on soon"
+                  : "waiting on the ward",
+            )
+            .join(" or ")}.`}
+        </p>
+      ) : null}
+    </Panel>
   );
 }
 
