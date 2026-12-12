@@ -185,18 +185,40 @@ function TestRow({
         </span>
       </div>
       {open ? (
-        <div className="bg-tk-sunk rounded-ctl mx-4 mb-2.5 flex flex-col gap-1.5 px-3 py-2">
-          <span className="text-cap text-tk-ink-2">
-            {t.results
-              .slice(0, 18)
-              .map((r) => r[0])
-              .join(" · ")}
-            {t.results.length > 18 ? ` · and ${t.results.length - 18} more` : ""}
-          </span>
-          <span className="text-cap text-tk-ink-3">
-            These come with the test. Units, codes and ranges are set once in the test catalogue;
-            none of them needs a section of its own.
-          </span>
+        <div className="border-tk-line rounded-ctl mx-4 mb-2.5 max-h-80 overflow-auto border">
+          <table className="text-cap w-full border-collapse">
+            <caption className="sr-only">Results that come with {t.name}</caption>
+            <thead className="bg-tk-sunk text-tk-ink-2 sticky top-0">
+              <tr>
+                <th scope="col" className={cx("w-10 px-3 py-1.5 text-right font-medium", NUM)}>
+                  #
+                </th>
+                <th scope="col" className="px-3 py-1.5 text-left font-medium">
+                  Result
+                </th>
+                <th scope="col" className="px-3 py-1.5 text-left font-medium">
+                  Unit
+                </th>
+                <th scope="col" className="px-3 py-1.5 text-left font-medium">
+                  LOINC code
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-tk-line divide-y">
+              {t.results.map(([name, unit, code], i) => (
+                <tr key={name} className="hover:bg-tk-hover">
+                  <td className={cx("text-tk-ink-3 px-3 py-1.5 text-right", NUM)}>{i + 1}</td>
+                  <td className="text-tk-ink px-3 py-1.5">{name}</td>
+                  <td className={cx("px-3 py-1.5", unit ? "text-tk-ink-2" : "text-tk-ink-3")}>
+                    {unit || "No unit"}
+                  </td>
+                  <td className={cx("px-3 py-1.5", NUM, code ? "text-tk-ink-2" : "text-tk-ink-3")}>
+                    {code || "No code"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : null}
     </li>
@@ -1148,93 +1170,4 @@ export function MenuDialogs() {
   if (ask?.kind === "menu_add") return <AddDialog q={ask.q} onClose={close} />;
   if (ask?.kind === "menu_profile") return <ProfileDialog id={ask.id} onClose={close} />;
   return null;
-}
-
-/* ─── Set up tests, not results (folded into Set-up) ──────────────────────────────────────────────── */
-
-export function MenuWhy() {
-  const rrh = fromLevel("RRH", "24h");
-  const results = CATALOGUE.reduce((n, t) => n + t.results.length, 0);
-  return (
-    <div className="flex flex-col gap-3">
-      <span className="text-ui text-tk-ink-2 max-w-prose">
-        A results list asks for a section, a place, hours and a turnaround for every result: a full
-        blood count alone would be {cat("fbc").results.length} rows. The menu lists what doctors
-        order instead. Each test comes from the catalogue with its section, specimen, tube and codes
-        already attached.
-      </span>
-      <div className="grid gap-3 @2xl:grid-cols-2">
-        <div className="bg-tk-sunk rounded-ctl flex flex-col gap-1 px-3 py-2">
-          <span className="text-ui text-tk-ink font-medium">One row per result</span>
-          <span className="text-cap text-tk-ink-2">
-            Every code on its own, each needing a section. Easy to miss a test that has no single
-            code, such as complement C3 and C4.
-          </span>
-        </div>
-        <div className="bg-tk-sunk rounded-ctl flex flex-col gap-1 px-3 py-2">
-          <span className="text-ui text-tk-ink font-medium">
-            One row per test: {CATALOGUE.length} tests, {SECTIONS.length} sections
-          </span>
-          <span className="text-cap text-tk-ink-2">
-            Start from your level adds {Object.keys(rrh).length} tests for a regional referral
-            hospital in one step. {results} results sit inside those tests and never need a section
-            of their own.
-          </span>
-        </div>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[30rem] border-collapse">
-          <caption className="text-cap text-tk-ink-3 pb-1.5 text-left">
-            The catalogue by section: tests, and in-house or referred at a regional referral
-            hospital (proposal, sample)
-          </caption>
-          <thead>
-            <tr className="text-cap text-tk-ink-3 border-tk-line border-b text-left">
-              <th scope="col" className="py-1.5 pr-3 font-medium">
-                Section
-              </th>
-              <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                Tests
-              </th>
-              <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                In-house
-              </th>
-              <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                Referred
-              </th>
-              <th scope="col" className="py-1.5 pl-3 font-medium">
-                Examples
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-tk-line divide-y">
-            {SECTIONS.map((sec) => {
-              const ts = CATALOGUE.filter((t) => t.section === sec.key);
-              return (
-                <tr key={sec.key} className="text-cap align-top">
-                  <th scope="row" className="text-ui text-tk-ink py-1.5 pr-3 text-left font-medium">
-                    {sec.name}
-                  </th>
-                  <td className={cx("text-tk-ink px-3 py-1.5 text-right", NUM)}>{ts.length}</td>
-                  <td className={cx("text-tk-ink px-3 py-1.5 text-right", NUM)}>
-                    {ts.filter((t) => rrh[t.id]?.where === "in").length}
-                  </td>
-                  <td className={cx("text-tk-ink px-3 py-1.5 text-right", NUM)}>
-                    {ts.filter((t) => rrh[t.id]?.where === "ref").length}
-                  </td>
-                  <td className="text-tk-ink-3 py-1.5 pl-3">
-                    {ts
-                      .slice(0, 4)
-                      .map((t) => t.name)
-                      .join(", ")}
-                    …
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
 }

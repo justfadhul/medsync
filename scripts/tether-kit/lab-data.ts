@@ -612,6 +612,10 @@ export interface SignItem {
   second: string;
   effect: string;
   signed?: string;
+  /** The second signer's signature: the change is in effect. */
+  done?: string;
+  /** Sent back to the author with a reason; signatures so far are cleared. */
+  returned?: { by: string; why: string };
 }
 export interface Audit {
   id: string;
@@ -805,6 +809,7 @@ export type Ask =
   | { kind: "accept"; lot: string }
   | { kind: "order" }
   | { kind: "sign"; id: string }
+  | { kind: "return"; id: string }
   | { kind: "propose"; rule: string }
   | { kind: "menu_test"; id: string }
   | { kind: "menu_start" }
