@@ -6,31 +6,8 @@
 import type { Batch, CountSheet, Delivery, Requisition } from "./pharmacy-data";
 import { useState } from "react";
 
-import {
-  Button,
-  Checkbox,
-  Code,
-  DataTable,
-  Label,
-  NumberInput,
-  ProgressBar,
-  Select,
-  Tag,
-} from "@/components/tether-kit";
-import {
-  FormDialog,
-  Inset,
-  Line,
-  Lines,
-  Panel,
-  PickField,
-  Quiet,
-  Stat,
-  StatRow,
-  Sub,
-  TextField,
-  Views,
-} from "./desk-frame";
+import { Button, Checkbox, Code, DataTable, NumberInput, Select } from "@/components/tether-kit";
+import { FormDialog, Inset, Line, Lines, PickField, Sub, TextField } from "./desk-frame";
 import { medName, MEDS, NOW, placeName } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { MedName, WitnessStep } from "./pharmacy-parts";
@@ -109,26 +86,6 @@ export function RecallDialog({ medId, onClose }: { medId: string; onClose: () =>
 
 /* ─── Store ─────────────────────────────────────────────────────────────────────────────────────────── */
 
-type Section = "home" | "req" | "disp" | "count" | "order" | "exp";
-const SECTIONS: { value: Section; label: string }[] = [
-  { value: "home", label: "Overview" },
-  { value: "req", label: "Requisitions" },
-  { value: "disp", label: "Dispatches" },
-  { value: "count", label: "Counts" },
-  { value: "order", label: "Orders" },
-  { value: "exp", label: "Expiry" },
-];
-const NOT_DRAWN = [
-  "Top-up runs",
-  "Stock everywhere",
-  "Place balances",
-  "Put away",
-  "Store stock",
-  "Stock cards",
-  "Quarantine and losses",
-  "Store conditions",
-];
-const COUNT_WORD = { counting: "Counting", approval: "Waiting for approval", done: "Approved" };
 const COUNT_REASONS = [
   "Damaged",
   "Expired",
@@ -140,377 +97,7 @@ const COUNT_REASONS = [
   "Other",
 ];
 
-export function StorePage() {
-  const { s, mut, say, view, setView, inCharge } = usePharm();
-  const v = view("store", "main") as "main" | "receive";
-  const [sec, setSec] = useState<Section>("home");
-  const [issue, setIssue] = useState<Requisition | null>(null);
-  const [count, setCount] = useState<string | null>(null);
-  const [start, setStart] = useState(false);
-  const [receive, setReceive] = useState<Delivery | null>(null);
-  const store = s.batches.filter((b) => b.place === "store" && !b.recalled);
-  const raised = s.reqs.filter((r) => r.state === "raised");
-  const way = s.reqs.filter((r) => r.state === "on_the_way");
-  const counting = s.deliveries.filter((d) => d.state === "counting");
-  const vitalOut = MEDS.filter(
-    (m) => m.ven === "Vital" && total(store.filter((b) => b.med === m.id)) === 0,
-  );
-  const reqLine = (r: Requisition) =>
-    r.lines.map((l) => `${medName(l.med)} ${l.asked} units`).join(" · ");
-  return (
-    <>
-      <Views
-        label="Store views"
-        value={v}
-        onChange={(x) => setView("store", x)}
-        tabs={[
-          { value: "main", label: "Main store", count: raised.length },
-          { value: "receive", label: "Receive a delivery", count: counting.length },
-        ]}
-        end={
-          v === "main" ? (
-            <Select
-              aria-label="Store section"
-              value={sec}
-              onChange={(e) => setSec(e.target.value as Section)}
-            >
-              {SECTIONS.map((x) => (
-                <option key={x.value} value={x.value}>
-                  {x.label}
-                </option>
-              ))}
-            </Select>
-          ) : undefined
-        }
-      />
-      {v === "main" && sec === "home" ? (
-        <>
-          <StatRow>
-            <Stat label="Lines in the store" value={new Set(store.map((b) => b.med)).size} />
-            <Stat
-              label="Vital in stock"
-              value={`${MEDS.filter((m) => m.ven === "Vital").length - vitalOut.length} of ${MEDS.filter((m) => m.ven === "Vital").length}`}
-              note={
-                vitalOut.length ? `${vitalOut.map((m) => m.name).join(", ")} out` : "All in stock"
-              }
-            />
-            <Stat
-              label="Waiting to pick"
-              value={raised.length}
-              note={
-                raised.some((r) => r.urgent)
-                  ? `${raised.filter((r) => r.urgent).length} urgent`
-                  : "none urgent"
-              }
-            />
-            <Stat
-              label="On the way"
-              value={way.length}
-              note={way.length ? "waiting for the place to confirm" : "nothing in transit"}
-            />
-          </StatRow>
-          <Panel title="Store sections" pad>
-            <div className="flex flex-wrap gap-1.5">
-              {SECTIONS.filter((x) => x.value !== "home").map((x) => (
-                <Button key={x.value} size="s" onClick={() => setSec(x.value)}>
-                  {x.label}
-                </Button>
-              ))}
-            </div>
-            <p className="text-cap text-tk-ink-3 m-0">
-              The real store also has: {NOT_DRAWN.join(", ")}. They are not drawn in this preview.
-              Store value and prices are left out too.
-            </p>
-          </Panel>
-        </>
-      ) : null}
-      {v === "main" && sec === "req" ? (
-        <Panel title="Requisitions" count={raised.length} aside="Urgent first">
-          {raised.length ? (
-            <Lines label="Requisitions">
-              {[...raised]
-                .sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent))
-                .map((r, i) => (
-                  <Line
-                    key={r.id}
-                    title={`Main store to ${placeName(r.from)} · ${r.lines.length} lines`}
-                    note={reqLine(r)}
-                    tags={
-                      <>
-                        <Tag state="doing">Waiting to pick</Tag>
-                        {r.urgent ? <Label>Urgent</Label> : null}
-                      </>
-                    }
-                    meta={
-                      <>
-                        <Code>{r.id}</Code> · raised {r.raised}
-                      </>
-                    }
-                    action={
-                      <Button
-                        size="s"
-                        tone={i ? "secondary" : "primary"}
-                        onClick={() => setIssue(r)}
-                      >
-                        Review and issue
-                      </Button>
-                    }
-                  />
-                ))}
-            </Lines>
-          ) : (
-            <Quiet>No requisition is waiting to be issued.</Quiet>
-          )}
-        </Panel>
-      ) : null}
-      {v === "main" && sec === "disp" ? (
-        <Panel
-          title="Dispatches"
-          count={way.length}
-          aside="The store posts both legs when it issues"
-        >
-          {way.length ? (
-            <Lines label="Dispatches">
-              {way.map((r) => (
-                <Line
-                  key={r.id}
-                  title={`On the way to ${placeName(r.from)}`}
-                  note={`${reqLine(r)} · sent ${r.sent ?? "Not recorded"}`}
-                  tags={<Tag state="doing">Waiting for the place to confirm</Tag>}
-                  meta={<Code>{r.id}</Code>}
-                  action={
-                    <Button
-                      size="s"
-                      onClick={() => {
-                        mut((d) => {
-                          d.reqs.find((x) => x.id === r.id)!.state = "confirmed";
-                        });
-                        say(`${placeName(r.from)} confirmed ${r.id}`);
-                      }}
-                    >
-                      Demo: the place confirms
-                    </Button>
-                  }
-                />
-              ))}
-            </Lines>
-          ) : (
-            <Quiet>Nothing in transit.</Quiet>
-          )}
-        </Panel>
-      ) : null}
-      {v === "main" && sec === "count" ? (
-        <Panel
-          title="Counts"
-          count={s.counts.filter((c) => c.state !== "done").length}
-          aside="Blind, saved as you go"
-          actions={
-            <Button size="s" tone="primary" onClick={() => setStart(true)}>
-              Start a count
-            </Button>
-          }
-        >
-          <Lines label="Counts">
-            {s.counts.map((c) => {
-              const done = c.lines.filter((l) => l.counted.trim()).length;
-              return (
-                <Line
-                  key={c.id}
-                  title={c.label}
-                  note={`${done} of ${c.lines.length} lines counted`}
-                  tags={
-                    <>
-                      <Tag state={c.state === "done" ? "done" : "doing"}>{COUNT_WORD[c.state]}</Tag>
-                      <ProgressBar
-                        done={done}
-                        total={c.lines.length}
-                        label={`${done} of ${c.lines.length} lines counted`}
-                      />
-                    </>
-                  }
-                  meta={<Code>{c.id}</Code>}
-                  action={
-                    c.state === "done" ? undefined : (
-                      <Button size="s" onClick={() => setCount(c.id)}>
-                        {c.state === "counting" ? "Continue" : "Review"}
-                      </Button>
-                    )
-                  }
-                />
-              );
-            })}
-          </Lines>
-        </Panel>
-      ) : null}
-      {v === "main" && sec === "order" ? (
-        <Panel
-          title="Order from NMS"
-          aside="Worked out from use"
-          actions={
-            <>
-              <Button
-                size="s"
-                disabledReason={s.order.sent ? "The order was sent" : undefined}
-                onClick={() => {
-                  mut((d) => {
-                    d.order.fitted = !d.order.fitted;
-                    for (const l of d.order.lines)
-                      l.cut =
-                        d.order.fitted && MEDS.find((m) => m.id === l.med)!.ven === "Necessary";
-                  });
-                  say(
-                    s.order.fitted
-                      ? "Every line is back on the order"
-                      : "Fitted to budget: Necessary lines cut first, Vital lines never",
-                  );
-                }}
-              >
-                {s.order.fitted ? "Undo fit to budget" : "Fit to budget"}
-              </Button>
-              <Button
-                size="s"
-                tone="primary"
-                disabledReason={
-                  s.order.sent ? "The order was sent" : inCharge ? undefined : IN_CHARGE_ONLY
-                }
-                onClick={() => {
-                  mut((d) => {
-                    d.order.sent = true;
-                  });
-                  say("Order sent. Nothing leaves this preview.");
-                }}
-              >
-                Send the order
-              </Button>
-            </>
-          }
-        >
-          <DataTable
-            label="Order lines"
-            rows={s.order.lines}
-            rowKey={(l) => l.med}
-            columns={[
-              { key: "med", head: "Medicine", primary: true, cell: (l) => <MedName id={l.med} /> },
-              {
-                key: "ven",
-                head: "Class",
-                cell: (l) => <Label>{MEDS.find((m) => m.id === l.med)!.ven}</Label>,
-              },
-              {
-                key: "have",
-                head: "In the store",
-                align: "right",
-                cell: (l) => `${total(store.filter((b) => b.med === l.med))} units`,
-              },
-              {
-                key: "n",
-                head: "To order",
-                align: "right",
-                cell: (l) => (l.cut ? "0 units" : `${l.propose} units`),
-              },
-              {
-                key: "st",
-                head: "State",
-                cell: (l) =>
-                  l.cut ? (
-                    <Tag>Cut to fit the budget</Tag>
-                  ) : s.order.sent ? (
-                    <Tag state="done">Sent</Tag>
-                  ) : (
-                    <Tag state="doing">Proposed</Tag>
-                  ),
-              },
-            ]}
-          />
-          <Quiet>
-            Fit to budget never cuts Vital lines. The cycle, the buffer and the budget are signed
-            settings; quantities here are examples.
-          </Quiet>
-        </Panel>
-      ) : null}
-      {v === "main" && sec === "exp" ? (
-        <Panel title="Expiry" aside="Earliest first">
-          <DataTable
-            label="Batches by expiry"
-            rows={[...store].filter((b) => b.units > 0).sort((a, b) => a.months - b.months)}
-            rowKey={(b) => b.id}
-            columns={[
-              { key: "med", head: "Medicine", primary: true, cell: (b) => <MedName id={b.med} /> },
-              { key: "batch", head: "Batch", cell: (b) => <Code>{b.batch}</Code> },
-              { key: "exp", head: "Expires", cell: (b) => b.expires },
-              {
-                key: "units",
-                head: "In the store",
-                align: "right",
-                cell: (b) => `${b.units} units`,
-              },
-              {
-                key: "st",
-                head: "State",
-                cell: (b) =>
-                  b.months <= 3 ? (
-                    <Tag state="doing">Use first</Tag>
-                  ) : (
-                    <span className="text-cap text-tk-ink-3">OK</span>
-                  ),
-              },
-            ]}
-          />
-        </Panel>
-      ) : null}
-
-      {v === "receive" ? (
-        <Panel
-          title="Deliveries"
-          count={s.deliveries.length}
-          aside="Check the boxes against the order"
-        >
-          <Lines label="Deliveries">
-            {s.deliveries.map((d, i) => (
-              <Line
-                key={d.id}
-                title={`${d.note} · ${d.supplier}`}
-                note={`Main store · ${d.lines.length} lines · arrived ${d.arrived}${d.state === "counting" ? " · no stock has moved yet" : ` · witnessed by ${d.witness ?? "Not recorded"}`}`}
-                tags={
-                  <Tag state={d.state === "counting" ? "doing" : "done"}>
-                    {d.state === "counting" ? "Being counted" : "Put away"}
-                  </Tag>
-                }
-                meta={<Code>{d.id}</Code>}
-                action={
-                  d.state === "counting" ? (
-                    <Button
-                      size="s"
-                      tone={i ? "secondary" : "primary"}
-                      onClick={() => setReceive(d)}
-                    >
-                      Continue counting
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
-
-      {issue ? <IssueDialog key={issue.id} r={issue} onClose={() => setIssue(null)} /> : null}
-      {count ? (
-        <CountDialog
-          key={count}
-          c={s.counts.find((c) => c.id === count)!}
-          onClose={() => setCount(null)}
-        />
-      ) : null}
-      {start ? <StartCountDialog onClose={() => setStart(false)} onOpen={setCount} /> : null}
-      {receive ? (
-        <ReceiveDialog key={receive.id} dl={receive} onClose={() => setReceive(null)} />
-      ) : null}
-    </>
-  );
-}
-
-function IssueDialog({ r, onClose }: { r: Requisition; onClose: () => void }) {
+export function IssueDialog({ r, onClose }: { r: Requisition; onClose: () => void }) {
   const { s, mut, say, me } = usePharm();
   const have = (m: string) =>
     total(s.batches.filter((b) => b.place === "store" && b.med === m && !b.recalled));
@@ -607,7 +194,7 @@ function IssueDialog({ r, onClose }: { r: Requisition; onClose: () => void }) {
   );
 }
 
-function StartCountDialog({
+export function StartCountDialog({
   onClose,
   onOpen,
 }: {
@@ -660,7 +247,7 @@ function StartCountDialog({
   );
 }
 
-function CountDialog({ c, onClose }: { c: CountSheet; onClose: () => void }) {
+export function CountDialog({ c, onClose }: { c: CountSheet; onClose: () => void }) {
   const { mut, say, inCharge } = usePharm();
   const left = c.lines.filter((l) => !l.counted.trim()).length;
   const diffs = c.lines.filter((l) => l.counted.trim() && Number(l.counted) !== l.recorded);
@@ -809,7 +396,7 @@ function CountDialog({ c, onClose }: { c: CountSheet; onClose: () => void }) {
   );
 }
 
-function ReceiveDialog({ dl, onClose }: { dl: Delivery; onClose: () => void }) {
+export function ReceiveDialog({ dl, onClose }: { dl: Delivery; onClose: () => void }) {
   const { mut, say, me } = usePharm();
   const [n, setN] = useState<Record<string, string>>(() =>
     Object.fromEntries(dl.lines.map((l) => [l.batch, l.counted])),

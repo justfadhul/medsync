@@ -58,7 +58,7 @@ import {
 } from "./pharmacy-patients";
 import { RecordsPage, SetupPage, TeamPage } from "./pharmacy-records";
 import { seed } from "./pharmacy-seed";
-import { StorePage } from "./pharmacy-stock";
+import { StorePage } from "./pharmacy-store";
 
 const PAGES: Record<Page, DeskPageDef> = {
   today: {
@@ -104,7 +104,7 @@ const PAGES: Record<Page, DeskPageDef> = {
     icon: PackageIcon,
   },
   store: {
-    title: "Store",
+    title: "Main store",
     context: "The main store: requisitions, deliveries, counts and orders.",
     hue: "plum",
     icon: WarehouseIcon,

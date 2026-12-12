@@ -291,6 +291,48 @@ export interface CountSheet {
   state: "counting" | "approval" | "done";
   lines: { med: string; recorded: number; counted: string; reason?: string }[];
 }
+/** A voucher: stock that left a place and counts at the other only once they confirm it arrived. */
+export interface Voucher {
+  id: string;
+  kind: "Top-up run" | "Urgent send" | "Transfer" | "Without a requisition" | "Return";
+  from: PlaceId;
+  to: PlaceId;
+  at: string;
+  why?: string;
+  witness?: string | null;
+  state: "on_the_way" | "confirmed";
+  note?: string;
+  lines: {
+    med: string;
+    qty: number;
+    parts: { batch: string; expires: string; months: number; qty: number }[];
+  }[];
+}
+export interface QuarItem {
+  id: string;
+  med: string;
+  batch: string;
+  why: string;
+  qty: number;
+  value: number;
+  after?: string;
+}
+/** The store's own working state: what was sent, arranged, put away and recorded today. */
+export interface StoreState {
+  vouchers: Voucher[];
+  runsSent: PlaceId[];
+  xferDone: string[];
+  returnsDone: string[];
+  expDone: Record<string, string>;
+  /** Batch id to the shelf it was put on. */
+  shelved: Record<string, string>;
+  toShelve: string[];
+  quar: QuarItem[];
+  bookCases: PlaceId[];
+  room: { when: string; ok: boolean; by: string }[];
+  stocktake: boolean;
+  received: number;
+}
 export interface OrderLine {
   med: string;
   propose: number;
@@ -492,5 +534,6 @@ export interface PharmState {
     stopped: string[];
   };
   witnessAsks: WitnessAsk[];
+  store: StoreState;
   sim: number;
 }

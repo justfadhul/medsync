@@ -1044,6 +1044,56 @@ export function seed(role: Role = "pharmacist"): PharmState {
     ],
     extraPlaces: [],
     lines: { added: [], ven: {}, edits: {}, stopped: [] },
+    store: {
+      vouchers: [
+        {
+          id: "TV-0412",
+          kind: "Top-up run",
+          from: "store",
+          to: "disp",
+          at: "Thu 10 Dec, 15:20",
+          state: "confirmed",
+          lines: [
+            {
+              med: "a",
+              qty: 400,
+              parts: [{ batch: "A-2201", expires: "Mar 2028", months: 15, qty: 400 }],
+            },
+          ],
+        },
+      ],
+      runsSent: [],
+      xferDone: [],
+      returnsDone: [],
+      expDone: {},
+      shelved: {},
+      toShelve: ["b1"],
+      quar: [
+        {
+          id: "q1",
+          med: "e",
+          batch: "E-0871",
+          why: "Expired on the shelf",
+          qty: 120,
+          value: 48000,
+        },
+        {
+          id: "q2",
+          med: "d",
+          batch: "D-3290",
+          why: "Rejected at receipt: the seal was broken",
+          qty: 10,
+          value: 12000,
+        },
+      ],
+      bookCases: [],
+      room: [
+        { when: "Thu 10 Dec, 14:00", ok: true, by: "Agnes Namuli" },
+        { when: "Today, 08:00", ok: true, by: "Agnes Namuli" },
+      ],
+      stocktake: false,
+      received: 0,
+    },
     witnessAsks: [
       {
         id: "w1",
