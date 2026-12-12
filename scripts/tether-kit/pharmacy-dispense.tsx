@@ -1353,7 +1353,9 @@ function MedLine({
   return (
     <li className="flex flex-col gap-2.5 px-4 py-3">
       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 @3xl:grid-cols-[1.5rem_minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_minmax(0,1.3fr)] @3xl:gap-x-4">
-        <span className={cx("text-ui text-tk-ink-3 flex h-5 items-center", NUM)}>
+        <span
+          className={cx("text-ui text-tk-ink-3 col-start-1 row-start-1 flex h-5 items-center", NUM)}
+        >
           {editable && done ? (
             <span className="inline-flex" aria-label={`Line ${no}, decided`}>
               <DrawCheck ring />
@@ -1362,7 +1364,7 @@ function MedLine({
             no
           )}
         </span>
-        <span className="flex min-w-0 flex-col gap-1">
+        <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-1">
           <b className="text-ui text-tk-ink font-semibold">{medName(m)}</b>
           <span className="flex flex-wrap gap-1">
             <Label>{mm.ven}</Label>
@@ -1378,18 +1380,21 @@ function MedLine({
             {store ? `${units(store, m)} in the store` : "none in the store"}
           </span>
         </span>
-        <span className="text-ui text-tk-ink-2 col-start-2 @3xl:col-start-auto">
+        <span className="text-ui text-tk-ink-2 col-start-2 @3xl:col-start-3 @3xl:row-start-1">
           {mm.form.charAt(0).toUpperCase() + mm.form.slice(1)} · {i?.route ?? "Supply"}
         </span>
         <span
-          className={cx("text-ui text-tk-ink col-start-2 @3xl:col-start-auto @3xl:text-right", NUM)}
+          className={cx(
+            "text-ui text-tk-ink col-start-2 @3xl:col-start-4 @3xl:row-start-1 @3xl:text-right",
+            NUM,
+          )}
         >
           {units(q, m)}
           {mm.controlled ? (
             <span className="text-cap text-tk-ink-2 block">({words(q)})</span>
           ) : null}
         </span>
-        <p className="text-ui text-tk-ink-2 col-start-2 m-0 flex flex-wrap items-baseline gap-x-1.5 @3xl:col-span-3 @3xl:row-start-2">
+        <p className="text-ui text-tk-ink-2 col-start-2 m-0 flex flex-wrap items-baseline gap-x-1.5 @3xl:col-span-3 @3xl:col-start-2 @3xl:row-start-2">
           <span className="sr-only">Directions: </span>
           <b className="text-tk-ink font-semibold">
             {rg?.route ?? SIG_ROUTE[i?.route ?? ""] ?? "Supply"}
@@ -1414,7 +1419,7 @@ function MedLine({
             <span className={NUM}>{units(q, m)}</span>
           )}
         </p>
-        <span className="col-start-2 @3xl:col-start-5 @3xl:col-start-auto @3xl:row-start-1">
+        <span className="col-start-2 @3xl:col-start-5 @3xl:row-span-2 @3xl:row-start-1">
           {editable ? (
             <span
               role="group"
