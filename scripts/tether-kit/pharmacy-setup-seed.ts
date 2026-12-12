@@ -440,7 +440,15 @@ export interface Proposal {
   /** A new rule asked for, rather than a change. */
   isNew?: boolean;
   /** What the change touches: the signed wording or list, how strictly the desk acts, or who it covers. */
-  kind?: "words" | "how" | "who";
+  kind?: "words" | "how" | "who" | "retire";
+  /** What should change, in plain words; the owner writes the signed wording. */
+  what?: string;
+  /** Where it comes from: an incident, guidance, an audit… */
+  basis?: string;
+  /** Incident number, guideline or minutes. */
+  ref?: string;
+  /** When it should start once both have signed. */
+  starts?: string;
   /** For a change to how the desk acts: the proposed behaviour. */
   to?: RuleHow;
   /** For a change to who it covers: the proposed scope. */
@@ -459,7 +467,7 @@ export interface RuleEvent {
   gid: string;
   rule: string;
   by: string;
-  kind: "Changed" | "Rejected" | "Group signed" | "Added" | "Withdrawn" | "Reviewed";
+  kind: "Changed" | "Rejected" | "Group signed" | "Added" | "Withdrawn" | "Reviewed" | "Retired";
 }
 
 const SIGNED = "Signed 20 Nov · Edward Byaruhanga and the Clinical Safety Officer";

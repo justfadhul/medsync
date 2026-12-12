@@ -2689,6 +2689,14 @@ const HOW_NOTE: Record<RuleHow, string> = {
   Records: "Nothing stops; it is written to the record.",
 };
 const HOWS: RuleHow[] = ["Blocks", "Warns", "Records"];
+const BASES = [
+  "Near miss or incident",
+  "New national guidance",
+  "Audit finding",
+  "Staff feedback",
+  "Too many warnings",
+];
+const STARTS = ["When both sign", "Next Monday", "Start of next month"] as const;
 function HowTag({ how }: { how: RuleHow }) {
   const Icon =
     how === "Blocks" ? BanIcon : how === "Warns" ? MessageSquareWarningIcon : FileTextIcon;
@@ -2977,7 +2985,9 @@ function RuleDialog({
                     ? `${HOW_WORD[how]} → ${HOW_WORD[pending.to]}`
                     : pending.kind === "who" && pending.scope
                       ? `Covers → ${pending.scope}`
-                      : "New wording"}{" "}
+                      : pending.kind === "retire"
+                        ? "Retire this rule"
+                        : "New wording"}{" "}
                   · proposed by {pending.by}
                 </span>
                 <span className="text-cap text-tk-ink-3">
@@ -3060,13 +3070,17 @@ function RulesTab({
   const [histF, setHistF] = useState<"all" | "this" | "no">("all");
   const [view, setView] = useState<{ gid: string; rid: string } | null>(null);
   const [prop, setProp] = useState<{ gid: string; rule: string | null } | null>(null);
-  const [pKind, setPKind] = useState<"words" | "how" | "who">("words");
+  const [pKind, setPKind] = useState<"words" | "how" | "who" | "retire">("words");
   const [pTo, setPTo] = useState<RuleHow | null>(null);
   const [pScope, setPScope] = useState("");
   const [pName, setPName] = useState("");
   const [pApplies, setPApplies] = useState("");
   const [pWhy, setPWhy] = useState("");
   const [pUrgent, setPUrgent] = useState(false);
+  const [pWhat, setPWhat] = useState("");
+  const [pBasis, setPBasis] = useState<string | null>(null);
+  const [pRef, setPRef] = useState("");
+  const [pStarts, setPStarts] = useState<(typeof STARTS)[number]>(STARTS[0]);
   const [rej, setRej] = useState<{ id: string; note: string } | null>(null);
 
   const listsSigned = s.rules.every((r) => r.state === "signed");
@@ -3155,7 +3169,8 @@ function RulesTab({
         });
       else {
         const r = grp?.rules.find((z) => z.id === p.rule);
-        if (r) {
+        if (r && p.kind === "retire" && grp) grp.rules = grp.rules.filter((z) => z.id !== r.id);
+        else if (r) {
           if (p.kind === "how" && p.to) r.how = p.to;
           if (p.kind === "who" && p.scope) r.applies = p.scope;
           r.changed = `Changed ${fmtD(TODAY)} · ${signedBy}`;
@@ -3165,7 +3180,7 @@ function RulesTab({
         gid: p.gid,
         rule: p.isNew ? p.rule : ruleName(p.gid, p.rule),
         by: `Proposed by ${p.by} · ${signedBy}`,
-        kind: p.isNew ? "Added" : "Changed",
+        kind: p.isNew ? "Added" : p.kind === "retire" ? "Retired" : "Changed",
       });
     });
     say(
@@ -3223,6 +3238,10 @@ function RulesTab({
     setPApplies("");
     setPWhy("");
     setPUrgent(false);
+    setPWhat("");
+    setPBasis(null);
+    setPRef("");
+    setPStarts(STARTS[0]);
     setView(null);
     setProp({ gid, rule });
   };
@@ -3453,11 +3472,20 @@ function RulesTab({
                               <span className="sr-only">changes to</span>{" "}
                               <b className="text-tk-ink font-medium">{p.scope}</b>
                             </>
+                          ) : p.kind === "retire" ? (
+                            <b className="text-tk-ink font-medium">Retire this rule</b>
                           ) : (
-                            "The signed wording or list; kept with the proposal"
+                            (p.what ?? "The signed wording or list; kept with the proposal")
                           )}
                         </span>
                         <span className="text-cap text-tk-ink-2">Why: {p.why}</span>
+                        {p.basis || p.ref || p.starts ? (
+                          <span className="text-cap text-tk-ink-3">
+                            {[p.basis, p.ref, p.starts ? `starts ${p.starts.toLowerCase()}` : ""]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        ) : null}
                         <Stepper
                           label="Signatures"
                           steps={[
@@ -3711,6 +3739,7 @@ function RulesTab({
 
       <FormDialog
         open={!!prop}
+        wide
         onClose={() => setProp(null)}
         title={
           prop?.rule
@@ -3718,7 +3747,7 @@ function RulesTab({
             : `Ask for a new rule · ${prop ? gTitle(prop.gid) : ""}`
         }
         description={`Goes to the in-charge and the ${propG ? secWord(propG) : "second signer"}. Nothing changes until both sign.`}
-        submit="Send for signing"
+        submit={pUrgent ? "Send as a safety change" : "Send for signing"}
         missing={
           !prop?.rule
             ? pName.trim().length < 3
@@ -3732,9 +3761,11 @@ function RulesTab({
               ? "Pick a different desk action"
               : pKind === "who" && pScope.trim().length < 3
                 ? "Say who it should cover"
-                : pWhy.trim().length < 5
-                  ? "Say why, so the signers can decide"
-                  : undefined
+                : pKind === "words" && pWhat.trim().length < 5
+                  ? "Say what should change in the wording"
+                  : pWhy.trim().length < 5
+                    ? "Say why, so the signers can decide"
+                    : undefined
         }
         onSubmit={() => {
           const p = prop!;
@@ -3747,6 +3778,10 @@ function RulesTab({
               kind: p.rule ? pKind : undefined,
               to: !p.rule || pKind === "how" ? (pTo ?? undefined) : undefined,
               scope: !p.rule ? pApplies.trim() : pKind === "who" ? pScope.trim() : undefined,
+              what: pKind === "words" || !p.rule ? pWhat.trim() || undefined : undefined,
+              basis: pBasis ?? undefined,
+              ref: pRef.trim() || undefined,
+              starts: pStarts,
               urgent: pUrgent || undefined,
               why: pWhy.trim(),
               by: me,
@@ -3755,85 +3790,241 @@ function RulesTab({
               b: false,
             });
           });
-          say("Sent for signing.");
+          say(
+            pUrgent
+              ? "Sent as a safety change. The signers see it first."
+              : "Sent for signing. It shows under Changes waiting.",
+          );
           setProp(null);
         }}
       >
-        {prop && !prop.rule ? (
-          <>
-            <TextField
-              label="Rule"
-              value={pName}
-              onChange={setPName}
-              placeholder="e.g. Second check for insulin"
-            />
-            <TextField
-              label="Covers"
-              optional
-              value={pApplies}
-              onChange={setPApplies}
-              placeholder="e.g. Insulin on every ward"
-            />
-            <RadioGroup
-              label="What the desk does when it is not met"
-              value={pTo}
-              onChange={setPTo}
-              options={HOWS.map((h) => ({ value: h, label: HOW_WORD[h], note: HOW_NOTE[h] }))}
-            />
-          </>
-        ) : propR ? (
-          <>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-cap text-tk-ink-2 font-medium">What changes</span>
-              <Segments
-                label="What changes"
-                value={pKind}
-                onChange={setPKind}
-                options={[
-                  { value: "words", label: "Wording or list" },
-                  { value: "how", label: "What the desk does" },
-                  { value: "who", label: "Who it covers" },
-                ]}
+        {prop ? (
+          <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              {!prop.rule ? (
+                <>
+                  <TextField
+                    label="Rule"
+                    value={pName}
+                    onChange={setPName}
+                    placeholder="e.g. Second check for insulin"
+                  />
+                  <TextField
+                    label="Covers"
+                    optional
+                    value={pApplies}
+                    onChange={setPApplies}
+                    placeholder="e.g. Insulin on every ward"
+                  />
+                  <RadioGroup
+                    label="What the desk does when it is not met"
+                    value={pTo}
+                    onChange={setPTo}
+                    options={HOWS.map((h) => ({ value: h, label: HOW_WORD[h], note: HOW_NOTE[h] }))}
+                  />
+                  <TextField
+                    label="What it should say"
+                    optional
+                    rows={2}
+                    value={pWhat}
+                    onChange={setPWhat}
+                    placeholder="In plain words; the owner writes the signed wording"
+                  />
+                </>
+              ) : propR ? (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-cap text-tk-ink-2 font-medium">What changes</span>
+                    <Segments
+                      label="What changes"
+                      value={pKind}
+                      onChange={(k) => {
+                        setPKind(k);
+                        setPTo(null);
+                      }}
+                      options={[
+                        { value: "words", label: "Wording or list" },
+                        { value: "how", label: "What the desk does" },
+                        { value: "who", label: "Who it covers" },
+                        { value: "retire", label: "Retire it" },
+                      ]}
+                    />
+                  </div>
+                  {pKind === "how" ? (
+                    <>
+                      <RadioGroup
+                        label="What the desk should do"
+                        value={pTo}
+                        onChange={setPTo}
+                        options={HOWS.map((h) => ({
+                          value: h,
+                          label: HOW_WORD[h],
+                          note: HOW_NOTE[h],
+                          disabledReason: h === howOf(propR) ? "It does this now" : undefined,
+                        }))}
+                      />
+                      {pTo && HOWS.indexOf(pTo) > HOWS.indexOf(howOf(propR)) ? (
+                        <Inset>
+                          <span className="font-medium">This loosens the rule</span>
+                          <span className="text-cap text-tk-ink-2">
+                            {propG?.clinical
+                              ? "A clinical rule made less strict: mark it a safety change so the Clinical Safety Officer looks first."
+                              : "Fewer things will be stopped. Say what made it too strict."}
+                          </span>
+                        </Inset>
+                      ) : null}
+                    </>
+                  ) : pKind === "who" ? (
+                    <>
+                      <dl className="m-0 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3">
+                        <dt className="text-cap text-tk-ink-3">Covers now</dt>
+                        <dd className="text-ui text-tk-ink m-0">{propR.applies}</dd>
+                      </dl>
+                      <TextField
+                        label="Should cover"
+                        value={pScope}
+                        onChange={setPScope}
+                        placeholder="Who or what, after the change"
+                      />
+                    </>
+                  ) : pKind === "retire" ? (
+                    <Inset>
+                      <span className="font-medium">The rule stops once both sign</span>
+                      <span className="text-cap text-tk-ink-2">
+                        It leaves {propG?.pages.join(" and ")}. Its history is kept, and it can be
+                        asked for again as a new rule.
+                      </span>
+                    </Inset>
+                  ) : (
+                    <TextField
+                      label="What should change"
+                      rows={3}
+                      value={pWhat}
+                      onChange={setPWhat}
+                      hint={`In plain words. The new signed wording is written with the ${propG?.owner.toLowerCase()}; this preview holds none.`}
+                      placeholder="e.g. Add a line on what to do when the weight is not recorded"
+                    />
+                  )}
+                </>
+              ) : null}
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-cap text-tk-ink-2 font-medium">What it comes from</span>
+                <ChipGroup
+                  label="What it comes from"
+                  value={pBasis ? [pBasis] : []}
+                  onChange={(v) => setPBasis(v.at(-1) ?? null)}
+                  options={BASES.map((b) => ({ value: b, label: b }))}
+                />
+              </div>
+              <TextField
+                label="Why"
+                rows={3}
+                value={pWhy}
+                onChange={setPWhy}
+                placeholder="What happened, and what the change should prevent"
+              />
+              <TextField
+                label="Reference"
+                optional
+                value={pRef}
+                onChange={setPRef}
+                placeholder="Incident number, guideline or minutes"
+              />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-cap text-tk-ink-2 font-medium">Starts</span>
+                <Segments
+                  label="Starts"
+                  value={pStarts}
+                  onChange={setPStarts}
+                  options={STARTS.map((v) => ({ value: v, label: v }))}
+                />
+              </div>
+              <Checkbox
+                label="Safety change"
+                note="The signers see it first, marked “Safety: look first”"
+                checked={pUrgent}
+                onChange={(e) => setPUrgent(e.target.checked)}
               />
             </div>
-            {pKind === "how" ? (
-              <RadioGroup
-                label="What the desk does"
-                value={pTo}
-                onChange={setPTo}
-                options={HOWS.map((h) => ({
-                  value: h,
-                  label: HOW_WORD[h],
-                  note: HOW_NOTE[h],
-                  disabledReason: h === howOf(propR) ? "It does this now" : undefined,
-                }))}
-              />
-            ) : pKind === "who" ? (
-              <>
-                <span className="text-cap text-tk-ink-3">Covers now: {propR.applies}</span>
-                <TextField label="Should cover" value={pScope} onChange={setPScope} />
-              </>
-            ) : (
-              <span className="text-cap text-tk-ink-3">
-                The new wording is written with the {propG?.owner.toLowerCase()} on the real screen;
-                this preview holds none.
-              </span>
-            )}
-          </>
+
+            <aside className="flex min-w-0 flex-col gap-4" aria-label="What will be sent">
+              {propR ? (
+                <section className="flex flex-col gap-1.5">
+                  <span className="text-cap text-tk-ink-3 font-medium">The rule now</span>
+                  <dl className="m-0 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                    <dt className="text-cap text-tk-ink-3">On the desk</dt>
+                    <dd className="m-0">
+                      <HowTag how={howOf(propR)} />
+                    </dd>
+                    <dt className="text-cap text-tk-ink-3">Covers</dt>
+                    <dd className="text-ui text-tk-ink m-0">{propR.applies}</dd>
+                    <dt className="text-cap text-tk-ink-3">When</dt>
+                    <dd className="text-ui text-tk-ink m-0">{momentOf(propR)}</dd>
+                    <dt className="text-cap text-tk-ink-3">Signed</dt>
+                    <dd className="text-cap text-tk-ink-2 m-0">{propR.changed}</dd>
+                  </dl>
+                </section>
+              ) : null}
+
+              <section className="flex flex-col gap-1.5">
+                <span className="text-cap text-tk-ink-3 font-medium">Will be sent as</span>
+                <Inset>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {prop.rule ? (propR?.name ?? "") : pName.trim() || "New rule, not named yet"}
+                    </span>
+                    {pUrgent ? <Tag state="todo">Safety: look first</Tag> : null}
+                  </span>
+                  <span className="text-cap text-tk-ink-2">
+                    {!prop.rule
+                      ? `New rule · ${pTo ? HOW_WORD[pTo].toLowerCase() : "desk action not chosen"}${pApplies.trim() ? ` · covers ${pApplies.trim()}` : ""}`
+                      : pKind === "how"
+                        ? `${HOW_WORD[howOf(propR!)]} → ${pTo ? HOW_WORD[pTo] : "not chosen"}`
+                        : pKind === "who"
+                          ? `Covers: ${propR!.applies} → ${pScope.trim() || "not said"}`
+                          : pKind === "retire"
+                            ? "Retire this rule"
+                            : pWhat.trim() || "New wording, not described yet"}
+                  </span>
+                  <span className="text-cap text-tk-ink-3">
+                    {[pBasis, pRef.trim(), `starts ${pStarts.toLowerCase()}`]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span className="text-cap text-tk-ink-3">
+                    {me} · {STAMP}
+                  </span>
+                </Inset>
+              </section>
+
+              <section className="flex flex-col gap-1.5">
+                <span className="text-cap text-tk-ink-3 font-medium">Then</span>
+                <Stepper
+                  label="Signing path"
+                  steps={[
+                    { id: "p", label: "Proposed", state: "current" },
+                    { id: "a", label: "In-charge", state: "todo" },
+                    {
+                      id: "b",
+                      label: propG
+                        ? propG.id === LISTS
+                          ? "Clinical Safety Officer"
+                          : propG.second
+                        : "Second signer",
+                      state: "todo",
+                    },
+                    { id: "f", label: "In force", state: "todo" },
+                  ]}
+                />
+                <span className="text-cap text-tk-ink-3">
+                  Either signer can reject it with a reason you are shown. You can withdraw it until
+                  both have signed.
+                </span>
+              </section>
+            </aside>
+          </div>
         ) : null}
-        <TextField
-          label="Why"
-          rows={3}
-          value={pWhy}
-          onChange={setPWhy}
-          placeholder="So the signers can decide"
-        />
-        <Checkbox
-          label="Safety change"
-          note="The signers see it first"
-          checked={pUrgent}
-          onChange={(e) => setPUrgent(e.target.checked)}
-        />
       </FormDialog>
     </>
   );
