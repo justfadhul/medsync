@@ -24,7 +24,7 @@ export const DEFAULT_LANGUAGE: Language = "en";
 
 const EN = {
   // ── USSD roots ──
-  brand: "MedSync",
+  brand: "Tether",
   root_book: "1 Book a visit",
   root_next: "2 My next visit",
   root_cancel: "3 Cancel my visit",
@@ -38,7 +38,7 @@ const EN = {
   invalid: "Not a valid choice.",
   too_many: "Too many requests from this phone. Try again in an hour.",
   timed_out: "This session ended. Dial again.",
-  unavailable: "MedSync is busy. Try again in a moment.",
+  unavailable: "Tether is busy. Try again in a moment.",
 
   // ── the booking path ──
   pick_language: "Choose a language",
@@ -74,10 +74,10 @@ const EN = {
   not_confirmable: "This visit cannot be confirmed now. Code {code}.",
 
   // ── SMS replies (one each) ──
-  sms_help: "MedSync: reply YES <code> to confirm, CANCEL <code> to cancel, STOP to end SMS.",
+  sms_help: "Tether: reply YES <code> to confirm, CANCEL <code> to cancel, STOP to end SMS.",
   sms_stopped:
-    "MedSync: SMS is off for this number. Your bookings stand. Open the app or dial the code for messages.",
-  sms_too_many: "MedSync: too many messages from this number. Try again in an hour.",
+    "Tether: SMS is off for this number. Your bookings stand. Open the app or dial the code for messages.",
+  sms_too_many: "Tether: too many messages from this number. Try again in an hour.",
 } as const;
 
 export type StringKey = keyof typeof EN;

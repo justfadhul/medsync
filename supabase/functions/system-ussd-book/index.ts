@@ -214,7 +214,7 @@ Deno.serve(async (request: Request) => {
       // per-actor limit cannot be the per-phone one — that lives on
       // ussd_sessions in the route. Ceiling: a burst that exhausts this before
       // the route's own gate; upgrade path: a per-phone count here too.
-      rateLimit: { perHour: 5_000, message: "MedSync is busy. Try again in a moment." },
+      rateLimit: { perHour: 5_000, message: "Tether is busy. Try again in a moment." },
       audit: {
         action: "book_appointment",
         reason: "booked by USSD",

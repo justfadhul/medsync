@@ -54,7 +54,7 @@ Each test carries:
 
 **Source.** Levels come from the **National Standard Test Menu, Techniques and Supplies List for Laboratories** (MoH/UNHLS, March 2017), Table 1 (PDF pp.19–29), which the research read in full.
 - Each level does everything the level below does, so `minLevel` means "expected from this level up".
-- A 2024 UNIPH bulletin gives the national menu size per level: RRH 146, GH 85, HC IV 57, HC III 31. MedSync's level templates come close: RRH 151 in-house, GH 110, HC IV 61, HC III 33. MedSync counts are higher where it splits one national line into several orderable tests (for example TSH, FT4, FT3 and TFTs).
+- A 2024 UNIPH bulletin gives the national menu size per level: RRH 146, GH 85, HC IV 57, HC III 31. Tether's level templates come close: RRH 151 in-house, GH 110, HC IV 61, HC III 33. Tether counts are higher where it splits one national line into several orderable tests (for example TSH, FT4, FT3 and TFTs).
 - The same bulletin reports that 68 of the 146 RRH tests have no result field in DHIS2. That matters for HMIS mapping.
 
 **The table and the narrative disagree** for several tests:
@@ -139,7 +139,7 @@ The 2017 national menu still lists bleeding/clotting time, a typhoid test and H.
 | TM-D05 | Low-value tests | In the catalogue with an advisory, off by default in templates |
 | TM-D06 | New restricted-class proposals | As listed above; the CSO signs |
 | TM-D07 | Hospital profiles | Allowed. A profile is an ordering shortcut over menu tests; each test keeps its own section, results and class |
-| TM-D08 | Asking for a missing test | A request goes to the MedSync catalogue team. Hospitals cannot create free-text tests |
+| TM-D08 | Asking for a missing test | A request goes to the Tether catalogue team. Hospitals cannot create free-text tests |
 | TM-D09 | Who edits the menu | The hospital admin and the laboratory lead, on one shared screen. It is operational, so no signing; every change is audited |
 
 ## Sources (main)

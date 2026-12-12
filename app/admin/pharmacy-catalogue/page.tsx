@@ -11,7 +11,7 @@ import { loadCatalogueQueue, vocabularies } from "@/lib/pharmacy/shared-catalogu
 import { CatalogueConsole } from "./_components/catalogue-console";
 import { CatalogueQueue } from "./_components/catalogue-queue";
 
-export const metadata: Metadata = { title: "National medicines list · Admin · MedSync" };
+export const metadata: Metadata = { title: "National medicines list · Admin · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

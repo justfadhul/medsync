@@ -6,7 +6,7 @@ import { addDays } from "@/lib/pharmacy/stores/ledger";
  * supply, so no scheduled job is relied on (PN-2).
  *
  * The pack (Appendix D: verification standard, re-verification period, licence warning window) is signed by the CSO
- * and MedSync's legal adviser. While it is unsigned (`null`) no partner can be verified, so none is in force.
+ * and Tether's legal adviser. While it is unsigned (`null`) no partner can be verified, so none is in force.
  */
 
 export interface RegisterPack {

@@ -340,7 +340,7 @@ export function SummaryStep({
           className="bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-9 w-full rounded-sm border border-teal-600/50 px-2.5 outline-none pointer-coarse:min-h-11"
         />
         <p className="text-caption text-muted-foreground">
-          The syndrome is always your words. MedSync never names a syndrome or a diagnosis for you.
+          The syndrome is always your words. Tether never names a syndrome or a diagnosis for you.
         </p>
       </section>
 

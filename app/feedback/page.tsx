@@ -5,7 +5,7 @@ import { EmergencyButton } from "@/components/landing/emergency-button";
 import { FeedbackForm } from "./_components/feedback-form";
 
 export const metadata: Metadata = {
-  title: "Tester feedback · MedSync",
+  title: "Tester feedback · Tether",
   robots: { index: false, follow: false },
 };
 
@@ -20,7 +20,7 @@ export default function FeedbackPage() {
             href="/"
             className="font-display text-foreground text-heading-s font-semibold transition-opacity hover:opacity-80"
           >
-            MedSync
+            Tether
           </Link>
           <EmergencyButton />
         </div>

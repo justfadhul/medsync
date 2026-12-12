@@ -1,4 +1,4 @@
-# MedSync — Emergency & Crash-Cart Drug Catalog
+# Tether — Emergency & Crash-Cart Drug Catalog
 
 ### Reference content for the smart prescribing tool (emergency/resus scope)
 

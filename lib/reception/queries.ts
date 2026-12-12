@@ -801,7 +801,7 @@ export interface ReceptionPatientHit {
  * at rest; a name-search Edge Function is the separate audited path
  * deferred from this PR. For MVP reception searches by code only —
  * which is the lookup the front desk does 95% of the time anyway
- * (patient hands over their MedSync card / states their code).
+ * (patient hands over their Tether card / states their code).
  */
 export async function searchPatientsByCode(args: {
   hospitalId: string;

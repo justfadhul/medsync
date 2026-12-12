@@ -1,6 +1,6 @@
 # Tide v1 · brief for every screen builder
 
-You are building one slice of the MedSync patient app rebuild ("Tide v1") in the Expo app at
+You are building one slice of the Tether patient app rebuild ("Tide v1") in the Expo app at
 `/Users/airm1/Desktop/medsync-tide/mobile` (a git worktree on `feat/mobile-tide-v1`). Several
 builders work in this same folder at the same time, each on their own files. The lead (another
 Claude session) built the foundation and will integrate, review and screenshot everything.

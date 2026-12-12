@@ -3,7 +3,7 @@ import { clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
 /**
- * tailwind-merge has no way to know about the MedSync type scale, which lives in
+ * tailwind-merge has no way to know about the Tether type scale, which lives in
  * the `@theme` block of app/globals.css as `--text-*` tokens rather than in a
  * config file. Without this registration it cannot tell `text-caption` from a
  * text *colour*, files it in the colour group, and silently drops one of the two
@@ -11,7 +11,7 @@ import { extendTailwindMerge } from "tailwind-merge";
  * `cn("text-caption", "text-white")` would return just `text-white`, leaving the
  * element at the inherited 16px.
  *
- * The names below mirror the MedSync Chroma `--text-*` tokens in app/globals.css
+ * The names below mirror the Tether Chroma `--text-*` tokens in app/globals.css
  * exactly (ADR 0162); keep the two lists in step. See DESIGN-medsync.md § Typography.
  */
 const twMerge = extendTailwindMerge({

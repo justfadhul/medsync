@@ -126,7 +126,7 @@ None exists. Nearest: `loadConfigsWaitingForCso()` lib/lab/signoffs-read.ts:56: 
 - Reads: `loadProfiles` lib/lab/profile-store.ts:170; ANALYSER_MODELS lib/lab/profiles; concept display via conceptDef + data/emr/clinical-fact-concepts.v1.6.json (page:25-26).
 - Header button "Add a profile" → medium EditorDialog (model select, bench) → "Add the profile" `createProfileAction` (catalogue-v2-actions.ts:168), then router.push ?open=id.
 - Cards: model, Pill kind, bench · "N parameters" · "N lab only" (counts), state "In use since {date}" / Draft / Retired, Open link.
-- Detail (inline section): read-only line when not draft; "Still to confirm" CheckBlocks → "Record" `resolveCheckAction` (:188); mapping table (On the analyser, Result in MedSync, Who sees it select → `setVisibilityAction` :176, Verified checkbox → `setVerifiedAction` :200); research-use row; "Before this profile is used" blockers; "Use this profile" → `activateProfileAction` (:208) with fresh factor, disabled with aria-describedby blockers. Side card text.
+- Detail (inline section): read-only line when not draft; "Still to confirm" CheckBlocks → "Record" `resolveCheckAction` (:188); mapping table (On the analyser, Result in Tether, Who sees it select → `setVisibilityAction` :176, Verified checkbox → `setVerifiedAction` :200); research-use row; "Before this profile is used" blockers; "Use this profile" → `activateProfileAction` (:208) with fresh factor, disabled with aria-describedby blockers. Side card text.
 - No second signature (single person + fresh factor).
 - Concept ids visible: page:26 `display()` falls back to the raw concept id (rows :125, blockers :130).
 - Disabled without visible reason: profile-forms:98 (Add until model chosen), :355 (Record until >=3 chars).

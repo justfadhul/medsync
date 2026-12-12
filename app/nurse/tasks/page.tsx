@@ -19,7 +19,7 @@ import { requireNurseScope } from "@/lib/nurse/scope";
 import { dur } from "@/lib/protocols/engine/kit";
 import { TaskList } from "./_components/task-list";
 
-export const metadata: Metadata = { title: "Tasks · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Tasks · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 type Payload = {

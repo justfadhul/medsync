@@ -30,7 +30,7 @@ import { saveNcdDraftAction } from "./actions";
 // "Importing Server Components"; tests/emr/ui/flag-off.test.ts walks the graph).
 const EmrDesk = lazy(() => import("./_desk/desk-page").then((m) => m.DeskPage));
 
-export const metadata: Metadata = { title: "Encounter · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Encounter · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

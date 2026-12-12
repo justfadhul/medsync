@@ -1,4 +1,4 @@
-# MedSync diabetes knowledge pack: hand-back
+# Tether diabetes knowledge pack: hand-back
 
 **MS-NCD-DM-PACK-001 · version 0.3.0-draft · 2026-10-05 · for the Clinical Safety Officer**
 Draft content for dossier MS-NCD-DM-DOSSIER-001 (Gate 2). Extends `DIABETES_CATALOG` v0.1.0. Written against briefing commit `8e45d34`.
@@ -75,7 +75,7 @@ The first option is the recommendation. The machine-readable register is `decisi
 ### Decisions that gate clinical use
 
 **D-DM-01 · Default criteria set for Uganda**  
-Which diagnostic criteria set does MedSync apply by default?
+Which diagnostic criteria set does Tether apply by default?
 - **Recommended:** WHO HEARTS-D 2020 now; replace it with Uganda's own set as soon as the text is supplied (UCG 2023 section 8.1.3, or the 2026 Integrated Diabetes Management Guidelines if they are in force).
 - Or: Enable no diagnostic rule until the Uganda text has been read.
 - Why it is open: D-NCD-11 names UCG 2023, but no copy of its diabetes section could be read: every copy is one large PDF and the reading tool stops in the front matter. WHO HEARTS-D is the document UCG is built on and was read in full.
@@ -153,7 +153,7 @@ A woman who could be pregnant, with no answer recorded: what may the engine conc
 - Changes: appliesTo.pregnancy on criteria sets, targets, therapy steps; feature pregnancy_possible
 
 **D-DM-37 · Rules with no sentence to quote**  
-Six items rest on reasoning, not on a quotable sentence. Sign each as a MedSync rule or strike it.
+Six items rest on reasoning, not on a quotable sentence. Sign each as a Tether rule or strike it.
 - **Recommended:** Sign all six with their reasons.
 - Or: Strike any you do not accept; the build removes its vignette.
 - Why it is open: (1) Diabetes and unwell with no glucose on record: test today (DM-ACU-ROUTE-13); drowsy: test now (DM-ACU-ROUTE-20). (2) No antiplatelet after a bleeding or untyped stroke. (3) Any meter reading of 12.2 or more, or HI, with symptoms is diagnostic. (4) The three pregnancy meter rules. (5) The count of two features for suspected type 1. (6) Repeated self-treated lows prompt the same review as one severe low.
@@ -188,7 +188,7 @@ Which eligibility rules run?
 When may the engine record that diabetes has been excluded?
 - **Recommended:** 'Full' only with a normal 2-hour OGTT. A normal fasting glucose or HbA1c alone is 'limited', with a re-test date.
 - Or: Accept a normal fasting glucose as full exclusion.
-- Why it is open: In African cohorts a single fasting glucose or HbA1c missed roughly a third to a half of OGTT-defined diabetes. No guideline states what excludes diabetes in a high-risk African adult: this grade is a MedSync rule.
+- Why it is open: In African cohorts a single fasting glucose or HbA1c missed roughly a third to a half of OGTT-defined diabetes. No guideline states what excludes diabetes in a high-risk African adult: this grade is a Tether rule.
 - Changes: DM-CON-GRADE-01
 
 **D-DM-07 · How near is 'near the threshold'**  

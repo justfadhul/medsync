@@ -544,7 +544,7 @@ command. The property test found that too.
 | Lead B fracture | tip B reports nothing, impedance reads open circuit |
 | Thermistor failure | temperature compensation assumes 37.0 degC, both bands widen by 0.35 |
 | Telemetry loss | radio off. Nothing inside the body changes |
-| Phone lost | MedSync stops hearing. Nothing inside the body changes |
+| Phone lost | Tether stops hearing. Nothing inside the body changes |
 | Battery low | acquisition period 60 s to 300 s |
 | Missed calibration | the patient stops answering prompts |
 | Unannounced meal | a meal the controller is not told about |

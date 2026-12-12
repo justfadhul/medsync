@@ -745,7 +745,7 @@ export default async function AdminApprovalsPage() {
     (a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime(),
   );
 
-  // The short leads ("Ask us to call you", "My hospital isn't on MedSync") — read-only (D15).
+  // The short leads ("Ask us to call you", "My hospital isn't on Tether") — read-only (D15).
   const leads = isSuperadmin
     ? await db
         .select({

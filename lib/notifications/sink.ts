@@ -209,10 +209,10 @@ export function hasTransport(channel: string): boolean {
 export function composeReminderSms(args: { startsAtIso: string; hospitalName: string }): string {
   const when = formatWhen(args.startsAtIso);
   const facility = asciiOnly(args.hospitalName).trim();
-  const full = `MedSync: your appointment at ${facility} is on ${when}. Open MedSync to reschedule or cancel.`;
+  const full = `Tether: your appointment at ${facility} is on ${when}. Open Tether to reschedule or cancel.`;
   if (facility && full.length <= SMS_MAX_BODY_CHARS) return full;
   // Always fits: the variable half is a fixed-width date.
-  return `MedSync: your appointment is on ${when}. Open MedSync to reschedule or cancel.`;
+  return `Tether: your appointment is on ${when}. Open Tether to reschedule or cancel.`;
 }
 
 /** e.g. "Fri 13 Mar at 10:30" — East Africa Time, the only zone we serve. */

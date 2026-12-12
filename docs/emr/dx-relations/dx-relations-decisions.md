@@ -221,7 +221,7 @@ Reply with one line per decision, for example `D-REL-01: A`.
 
 ## D-REL-13. Heart-failure classes: ESC 2026 or the 2021 scheme
 
-**Question.** The 2026 ESC guideline (28 August 2026) removed HFmrEF: HFrEF is now LVEF <50%. The 2021 ESC guideline and the Universal Definition keep three classes (≤40, 41–49, ≥50). Which does MedSync show?
+**Question.** The 2026 ESC guideline (28 August 2026) removed HFmrEF: HFrEF is now LVEF <50%. The 2021 ESC guideline and the Universal Definition keep three classes (≤40, 41–49, ≥50). Which does Tether show?
 
 - **A. Store the LVEF number always; show ESC 2026 classes (HFrEF <50%, HFpEF ≥50%). Keep dx.hfmref unsigned.** (recommended)
   - What is lost: Alignment with older documents and with the AHA/ACC 2022 guideline.

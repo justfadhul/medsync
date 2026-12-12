@@ -12,7 +12,7 @@ import { MOVABLE_STATUSES } from "@/supabase/functions/_shared/booking-change";
 import { DEFAULT_TIME_ZONE, localDateKey } from "@/supabase/functions/_shared/slots";
 import { BookingRow } from "./_components/booking-row";
 
-export const metadata: Metadata = { title: "Bookings · Reception · MedSync" };
+export const metadata: Metadata = { title: "Bookings · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

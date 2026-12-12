@@ -7,7 +7,7 @@ notice, terms and PDPO registration (Q8).
 
 ## 1. Patients
 
-**Where:** MedSync app → More → **Results**.
+**Where:** Tether app → More → **Results**.
 
 - **Turning results on.** The first time, you see "Show my results in the app. You can turn this off at any time."
   Press the switch. Until you do, nothing is shown. You can turn it off again under **Your choices**; your results
@@ -59,7 +59,7 @@ and, for each, what the patient sees and why.
   previous specimen suspect, recollect, or mislabel confirmed. "Recollect" rejects the specimen as a possible wrong
   sample; "mislabel confirmed" opens a nonconformity. Always check the previous specimen too.
 - **Laboratory lead:** add rules (delta, panel, pattern) with their basis and source; the RCV calculator works out
-  √2 × Z × √(CVA² + CVI²) from your QC's CVA and a named CVI, but MedSync suggests no limit. **Trial** shows what a rule
+  √2 × Z × √(CVA² + CVI²) from your QC's CVA and a named CVI, but Tether suggests no limit. **Trial** shows what a rule
   would have flagged on past results without writing anything. Another lead signs, the CSO countersigns in the admin
   console. A rule marked "Flags often · review" fires on many results: look at it.
 
@@ -94,7 +94,7 @@ The demo hospital needs a doctor on its staff and at least one numeric test with
   with a reason.
 - **Alert list:** the IPC lead drafts and signs each entry; a laboratory lead countersigns; the surveillance focal person
   checks the IDSR route. Entries for organisms wait for the microbiology module.
-- **Surveillance:** this week's numbers and the lab-confirmed counts per IDSR item. MedSync does not report cases; the
+- **Surveillance:** this week's numbers and the lab-confirmed counts per IDSR item. Tether does not report cases; the
   surveillance focal person submits to DHIS2 by 12:00 on Monday. **Print the digest** for the weekly meeting.
 
 ## 5. Data protection lead (`/referral-governance`)

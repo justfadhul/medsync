@@ -15,7 +15,7 @@ import { AddendumDialog, AddendumState, ImportButton } from "./_components/adden
 import { DraftsTable } from "./_components/drafts-table";
 import { DRAFTS } from "./_lib/copy";
 
-export const metadata: Metadata = { title: "Research drafts · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Research drafts · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

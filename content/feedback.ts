@@ -83,12 +83,12 @@ export const FEEDBACK_SECTIONS: readonly FeedbackSection[] = [
     id: "landing",
     title: "Landing page",
     where: "/ and /about",
-    intro: "Read it as a hospital director or a doctor hearing about MedSync for the first time.",
+    intro: "Read it as a hospital director or a doctor hearing about Tether for the first time.",
     questions: [
       {
         id: "landing.understand",
         kind: "rating",
-        label: "Within the first screen, did you understand what MedSync does?",
+        label: "Within the first screen, did you understand what Tether does?",
         low: "Not at all",
         high: "Immediately",
       },
@@ -255,7 +255,7 @@ export const FEEDBACK_SECTIONS: readonly FeedbackSection[] = [
       {
         id: "patient.trust",
         kind: "rating",
-        label: "Would a patient feel safe giving MedSync their details?",
+        label: "Would a patient feel safe giving Tether their details?",
         low: "Not at all",
         high: "Completely",
       },
@@ -349,7 +349,7 @@ export const FEEDBACK_SECTIONS: readonly FeedbackSection[] = [
       {
         id: "overall.best",
         kind: "text",
-        label: "What's the best thing about MedSync so far?",
+        label: "What's the best thing about Tether so far?",
       },
       {
         id: "overall.worst",
@@ -362,7 +362,7 @@ export const FEEDBACK_SECTIONS: readonly FeedbackSection[] = [
 ];
 
 export const FEEDBACK_COPY = {
-  title: "Help us test MedSync",
+  title: "Help us test Tether",
   lead: "Tell us honestly what worked and what didn't. Each section sends on its own, so do them in any order, whenever you've tested that part.",
   whoTitle: "First, who are you?",
   change: "Not you?",

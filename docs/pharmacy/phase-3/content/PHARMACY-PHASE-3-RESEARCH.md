@@ -2,7 +2,7 @@
 
 Researched 24 October 2026 for `PROMPT-PHARMACY-PHASE-3.md`. Four strands. Each read only the sources it opened; every source has its URL and the date it was opened.
 
-**Status: proposal only.** Every list in these files is a **candidate draft** for the pharmacist reviewer, the CSO and (for stewardship) the AMS committee chair. Nothing acts in MedSync until it is signed (Phase 3 Law 3).
+**Status: proposal only.** Every list in these files is a **candidate draft** for the pharmacist reviewer, the CSO and (for stewardship) the AMS committee chair. Nothing acts in Tether until it is signed (Phase 3 Law 3).
 
 ## What the files hold
 
@@ -21,7 +21,7 @@ Researched 24 October 2026 for `PROMPT-PHARMACY-PHASE-3.md`. Four strands. Each 
    - DrugBank's free tier is academic only;
    - the NLM RxNav interaction API closed on or about 2 January 2024.
 
-   Commercial knowledge bases (Lexidrug, Medi-Span, FDB, Micromedex, DrugBank commercial, Stockley's/BNF) need a negotiated licence, and none publishes a price. **Start with MedSync's own signed list of severe pairs, written from cited sources such as FDA labels and the ONC list; send one request for quotation; ask Liverpool for consent separately.**
+   Commercial knowledge bases (Lexidrug, Medi-Span, FDB, Micromedex, DrugBank commercial, Stockley's/BNF) need a negotiated licence, and none publishes a price. **Start with Tether's own signed list of severe pairs, written from cited sources such as FDA labels and the ONC list; send one request for quotation; ask Liverpool for consent separately.**
 
 2. **Alert design.** Tiering by severity raises acceptance of the most severe alerts (100% against 34% in one comparison). Drug safety alerts are overridden in 49% to 96% of cases. Hard stops have delayed treatment (one trial was stopped early). Hence: interrupt only for contraindicated pairs, never hard-stop, and never let "no alert" read as "safe".
 3. **Uganda's facility instrument for stewardship and pharmacovigilance** is the Ministry's _Guidelines for Medicines and Therapeutics Committees_, 2nd edition, June 2025. It says:
@@ -57,10 +57,10 @@ Researched 24 October 2026 for `PROMPT-PHARMACY-PHASE-3.md`. Four strands. Each 
    - **No API exists** for a facility system.
 7. **Reconciliation.**
    - The WHO High 5s discharge step compares the admission history and the last 24 hours of administration with the discharge prescription.
-   - MedSync can detect 14 kinds of discrepancy from records (R1 to R14).
+   - Tether can detect 14 kinds of discrepancy from records (R1 to R14).
    - Only a person can find whether a change was meant, or what the patient really takes.
    - No Ugandan study of reconciliation discrepancies was found.
-8. **PCNE V9.1** fits MedSync's coded query best: problem, cause, "proposed to prescriber" (I1.3), acceptance and status. A "keep" after a question-only query is not a rejection. Queries made by talking were accepted 27.7 percentage points more often than queries sent through software, which supports logging phone calls.
+8. **PCNE V9.1** fits Tether's coded query best: problem, cause, "proposed to prescriber" (I1.3), acceptance and status. A "keep" after a question-only query is not a rejection. Queries made by talking were accepted 27.7 percentage points more often than queries sent through software, which supports logging phone calls.
 
 ## Questions before signing (also in the prompt, Appendix E)
 
@@ -87,9 +87,9 @@ One Ministry PDF on cphl.go.ug carried hidden text addressed to AI readers; it w
 
 _Source file: AMS.md_
 
-# MedSync pharmacy Phase 3: antimicrobial stewardship (AMS) research note
+# Tether pharmacy Phase 3: antimicrobial stewardship (AMS) research note
 
-Strand: antimicrobial stewardship. Prepared 24 October 2026. Everything below is a **candidate draft for signature** by a pharmacist reviewer and the Clinical Safety Officer. No list, class, interval or threshold here may act in the product until signed. MedSync informs and never blocks care; it never stops, switches or converts doses.
+Strand: antimicrobial stewardship. Prepared 24 October 2026. Everything below is a **candidate draft for signature** by a pharmacist reviewer and the Clinical Safety Officer. No list, class, interval or threshold here may act in the product until signed. Tether informs and never blocks care; it never stops, switches or converts doses.
 
 Companion file: `aware-candidates.json` (384 entries: 268 classified antibiotics plus 116 "not recommended" combinations from the WHO 2025 workbook, with EMHSLU 2023 presence marked).
 
@@ -99,7 +99,7 @@ Companion file: `aware-candidates.json` (384 entries: 268 classified antibiotics
 
 1. **The current AWaRe list is the 2025 edition**, published by WHO on 5 September 2025 (reference B09489) as an Excel workbook. It classifies 268 antibiotics: 93 Access, 145 Watch, 30 Reserve, plus a separate sheet of 116 fixed-dose combinations that WHO does not recommend [S1]. WHO says the classification is updated every two years and is a tool for monitoring and stewardship, "not intended as model for the inclusion of antibiotics on national essential medicine lists" [S1]. The 2025 Committee did not change the Reserve definition and deferred a structured review of definitions to the 2027 meeting [S4].
 2. **Targets.** WHO's earlier target (13th General Programme of Work 2019 to 2023): "at least 60% of total antibiotic consumption being Access group antibiotics", a **country-level** target [S2]; the AWaRe book words it as 60% of total antibiotic prescribing at country level by 2023 [S3]. The 2024 UN General Assembly political declaration (resolution 79/2) raises this: by 2030 Access use should reach "at least 70 per cent overall human antibiotic use globally" (paragraph 64) [S5][S6][S7]. Both are national or global consumption targets, not hospital targets.
-3. **Uganda.** NAP-AMR II (2024/25 to 2028/29) makes stewardship strategic objective 3, asks for functional facility Medicines and Therapeutics Committees (MTCs), and proposes clinical decision support "within the hospital information system" (action 3.3.7), but sets **no AWaRe target** and no numeric hospital AMS targets in the text opened [S9][S10]. The operative facility document is the MoH **Guideline to implement activities for Medicine and Therapeutics Committee in a health facility, 2nd edition, June 2025**, which places AMS in an MTC subcommittee and lists the core interventions MedSync can support [S12]. A national surveillance guideline for antimicrobial consumption and use (2020) sets the data methods (DDD, PPS, prescription audits) [S11].
+3. **Uganda.** NAP-AMR II (2024/25 to 2028/29) makes stewardship strategic objective 3, asks for functional facility Medicines and Therapeutics Committees (MTCs), and proposes clinical decision support "within the hospital information system" (action 3.3.7), but sets **no AWaRe target** and no numeric hospital AMS targets in the text opened [S9][S10]. The operative facility document is the MoH **Guideline to implement activities for Medicine and Therapeutics Committee in a health facility, 2nd edition, June 2025**, which places AMS in an MTC subcommittee and lists the core interventions Tether can support [S12]. A national surveillance guideline for antimicrobial consumption and use (2020) sets the data methods (DDD, PPS, prescription audits) [S11].
 4. **UCG 2023** tells prescribers to take AWaRe into account, avoid broad-spectrum antibiotics as first line, and prescribe correct dose and duration; it allows antibiotics to start while awaiting laboratory results; its surgical prophylaxis section says prophylaxis is given less than 60 minutes before incision, a single dose is usually sufficient, and routine post-operative antibiotics are not recommended [S13]. EMHSLU 2023 describes AWaRe in its introduction but does **not** tag individual items with a group [S14].
 5. **Baseline Ugandan data** (WHO PPS methodology, 13 hospitals, December 2020 to April 2021): 73.7% of inpatients on antibiotics; Access 47.2% and Watch 44.1% of prescriptions; ceftriaxone 37% of prescriptions; indication documented 80.1%; UCG compliance 30.1%; 88% parenteral; no patient treated on susceptibility results; 98.4% of surgical prophylaxis given on more than one day [S15].
 6. **Review interval.** Sources give a range, not one number: CDC time-out at 48 to 72 hours [S16]; WHO LMIC toolkit "48-hour review" indicator and de-escalation "+/- 48 hours" after microbiology [S17]; AWaRe book expects clinical improvement within 48 to 72 hours [S3]; the Uganda MTC guideline sets no interval but suggests pharmacy query parenteral antibiotics beyond 7 days [S12]. The interval must be a signed setting.
@@ -115,7 +115,7 @@ Companion file: `aware-candidates.json` (384 entries: 268 classified antibiotics
 - Route matters: WHO classes fosfomycin IV as Reserve but oral as Watch, minocycline IV as Reserve but oral as Watch; several others are split by route [S1].
 - EML 2025 holds 50 antibiotics, 10 of them Reserve; Reserve definition (2019, unchanged): for "confirmed or suspected life-threatening infection due to multidrug-resistant (MDR) bacteria" [S4].
 - The 2023 list (WHO/MHP/HPS/EML/2023.04, 26 July 2023) is superseded; I opened only its landing page [S2]. WHO's AWaRe portal (aware.essentialmeds.org) shows a list but states no edition; it was used only as a cross-check [S8].
-- **AWaRe antibiotic book:** _The WHO AWaRe (Access, Watch, Reserve) antibiotic book_, WHO, 9 December 2022, ISBN 978-92-4-006238-2, 697 pages, corrigendum April 2024 [S3]. Useful for MedSync: the "D8" prescribing checklist (Diagnose, Decide, Drug, Dose, Delivery including "when is step down to oral delivery possible?", Duration including "What is the stop date?", Discuss, Document) [S3, p.9 of book].
+- **AWaRe antibiotic book:** _The WHO AWaRe (Access, Watch, Reserve) antibiotic book_, WHO, 9 December 2022, ISBN 978-92-4-006238-2, 697 pages, corrigendum April 2024 [S3]. Useful for Tether: the "D8" prescribing checklist (Diagnose, Decide, Drug, Dose, Delivery including "when is step down to oral delivery possible?", Duration including "What is the stop date?", Discuss, Document) [S3, p.9 of book].
 
 **EMHSLU 2023 coverage** (full PDF text searched) [S14]: 34 WHO-classified entries are present (18 Access, 15 Watch, 1 Reserve: linezolid, listed only as a TB medicine), plus sulfadiazine unconfirmed. Restricted "specialist" items at regional referral level include meropenem, imipenem + cilastatin, piperacillin + tazobactam, cefuroxime injection and IV ciprofloxacin [S14]. No Reserve antibiotic is listed for general use, and none of the WHO not-recommended combinations is listed.
 
@@ -123,7 +123,7 @@ Companion file: `aware-candidates.json` (384 entries: 268 classified antibiotics
 
 ## 3. Uganda guidance
 
-| Item                                                                                 | What it says that matters for MedSync                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Source    |
+| Item                                                                                 | What it says that matters for Tether                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Source    |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
 | NAP-AMR II, 2024/25 to 2028/29 (MoH, MAAIF, MWE, MTWA)                               | Objective 3: stewardship, optimal access and responsible use. 3.1.2 update and improve facility MTCs; 3.1.3 institutionalise AMS; 3.3.7 "Create and integrate clinical decision support tools within the hospital information system"; 3.4.6 assess prescribing with CQI. Intervention 4.2: AMU/AMC surveillance. MEL indicator "% of health facilities implementing stewardship programs" with no baseline or target shown. No AWaRe target found. Budget UGX 30.2 billion; launched November 2024.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | [S9][S10] |
 | MTC implementation guideline, 2nd ed., June 2025                                     | AMS subcommittee of the MTC (clinicians, pharmacists, laboratory, nurses, IPC focal person, data). Functions include a formulary of restricted antimicrobials and approval systems. Table 2.2 core interventions: formulary restriction and pre-authorisation (Reserve limited to infectious disease specialists; meropenem and piperacillin/tazobactam at referral facilities by consultants; restrictions "should not prevent timely administration of lifesaving treatment"); prospective audit and feedback (redundant coverage, duration, culture before treatment); de-escalation or time-out, with automatic stop orders mentioned and a warning that they can interrupt treatment; inpatient pharmacy "could query parenteral antibiotics lasting more than 7 days"; parenteral-to-oral conversion by locally developed criteria, examples fluoroquinolones, trimethoprim-sulfamethoxazole, linezolid; pharmacy alerts for duplicate coverage, interactions and weight-based doses. Annual inpatient PPS. Table 2.3 indicators (structure, process, outcome). Watch and Reserve are the stewardship focus. "Documentation of diagnosis and review dates" is a target area; computerised decision support listed as a front-end strategy. | [S12]     |
@@ -175,13 +175,13 @@ Not found: a stand-alone, current MoH "national antimicrobial stewardship guidel
 
 ---
 
-## 5. What MedSync should and should not do
+## 5. What Tether should and should not do
 
 **Should (prompts that inform):**
 
 1. Show the signed AWaRe group as a badge on every antibiotic line, in the prescriber view and the pharmacist queue (Phase 1 review lanes), mapped by INN **and route**.
 2. Ask for indication (coded where possible), intended duration or review date at prescribing; record "not stated" rather than refuse.
-3. At the signed review interval, raise a time-out task to the prescriber and a visible item in the pharmacist lane; record the outcome (continue, narrow, broaden, switch to oral, stop, other) with who and when. The prescriber acts; MedSync records.
+3. At the signed review interval, raise a time-out task to the prescriber and a visible item in the pharmacist lane; record the outcome (continue, narrow, broaden, switch to oral, stop, other) with who and when. The prescriber acts; Tether records.
 4. Flag Reserve and locally restricted antibiotics: show the hospital's authorisation route, let the prescription proceed, and record whether and when authorisation was obtained (WHO and Uganda MTC both require that approval does not delay treatment) [S12][S17].
 5. Show an IV-to-oral eligibility prompt built from the signed criteria checklist; never switch automatically.
 6. Flag WHO "not recommended" fixed-dose combinations (for example ampicillin + cloxacillin) with the WHO statement, as information to prescriber and pharmacist.
@@ -192,7 +192,7 @@ Not found: a stand-alone, current MoH "national antimicrobial stewardship guidel
 
 **Should not:**
 
-- Automatically stop, pause, hold or switch an antibiotic, or block dispensing or administration. (CDC and the Uganda MTC guideline describe automatic stop orders; MedSync deliberately does not implement them. They warn such orders can interrupt treatment if poorly managed [S12].)
+- Automatically stop, pause, hold or switch an antibiotic, or block dispensing or administration. (CDC and the Uganda MTC guideline describe automatic stop orders; Tether deliberately does not implement them. They warn such orders can interrupt treatment if poorly managed [S12].)
 - Calculate, convert or suggest doses.
 - Present the 60% or 70% Access targets as a hospital pass mark; they are country and global consumption targets [S2][S5]. Any hospital target is a local MTC decision.
 - Name an antibiotic in any patient-facing message.
@@ -203,27 +203,27 @@ Not found: a stand-alone, current MoH "national antimicrobial stewardship guidel
 
 ## 6. Proposed signed settings (candidate drafts)
 
-| Setting                                           | Candidate draft                                                                                                                                                                                                                                                         | Evidence                                        | Signer decision needed                                                                                                          |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `ams.aware.edition`                               | "WHO AWaRe 2025 (B09489)"                                                                                                                                                                                                                                               | [S1]                                            | Confirm edition; plan to re-sign on the 2027 update.                                                                            |
-| `ams.aware.map`                                   | 268 INN-plus-route entries and 116 not-recommended combinations in `aware-candidates.json`                                                                                                                                                                              | [S1]                                            | Review mapping to MedSync formulary items; route split rules; whether TB programme medicines and topical products are in scope. |
-| `ams.review.intervalHours`                        | **No number proposed.** Sources: 48 to 72 h (CDC time-out) [S16]; 48 h (WHO toolkit indicator and de-escalation window) [S17]; clinical response expected within 48 to 72 h (AWaRe book) [S3]; condition-specific in UCG [S13]; none set by Uganda MTC guideline [S12]. | as listed                                       | Choose a value within the cited range, or allow per-ward values.                                                                |
-| `ams.review.recipients`                           | Prescriber task plus pharmacist lane item                                                                                                                                                                                                                               | [S16] provider-led; [S12] pharmacy review point | Confirm roles.                                                                                                                  |
-| `ams.parenteral.longCourseQueryDays`              | Uganda MTC guideline example: 7 days, stated as a suggestion                                                                                                                                                                                                            | [S12]                                           | Accept, change or drop.                                                                                                         |
-| `ams.restricted.list`                             | All WHO Reserve antibiotics; plus meropenem, imipenem + cilastatin and piperacillin + tazobactam (EMHSLU specialist items at RR level; MTC guideline names meropenem and piperacillin/tazobactam)                                                                       | [S1][S12][S14]                                  | Final list and who may authorise, per facility level.                                                                           |
-| `ams.restricted.authorisationMode`                | "record, never block"                                                                                                                                                                                                                                                   | [S12][S17]                                      | Confirm.                                                                                                                        |
-| `ams.indication.prompt` and `ams.duration.prompt` | On for every systemic antibiotic                                                                                                                                                                                                                                        | [S16][S17][S19][S3][S12]                        | Confirm; choose indication code list (PPS categories CAI, HAI, SP, MP, other are a candidate) [S19][S15].                       |
-| `ams.ivToOral.criteria`                           | Checklist text only: clinical condition and suitable oral agent available; oral intake and absorption not impaired; diagnosis suitable (not endocarditis or meningitis); clinically improved, afebrile, tolerating oral                                                 | [S17][S3][S12]                                  | Approve wording and which agents carry the prompt; no numeric thresholds are taken from sources.                                |
-| `ams.surgicalProphylaxis.flagAfterHours`          | Sources: single dose usually sufficient, no routine post-operative doses [S13]; indicator "stopped within 24 hours" [S17]                                                                                                                                               | [S13][S17][S3]                                  | Choose the flag point.                                                                                                          |
-| `ams.notRecommendedFdc.flag`                      | On                                                                                                                                                                                                                                                                      | [S1][S15]                                       | Confirm wording.                                                                                                                |
-| `ams.culture.prompt`                              | On at antibiotic start; never delays treatment                                                                                                                                                                                                                          | [S12][S13][S16][S19]                            | Confirm.                                                                                                                        |
-| `ams.topicalInAware`                              | Off (exclude ophthalmic, otic, topical)                                                                                                                                                                                                                                 | AWaRe scope [S1]                                | Confirm.                                                                                                                        |
+| Setting                                           | Candidate draft                                                                                                                                                                                                                                                         | Evidence                                        | Signer decision needed                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ams.aware.edition`                               | "WHO AWaRe 2025 (B09489)"                                                                                                                                                                                                                                               | [S1]                                            | Confirm edition; plan to re-sign on the 2027 update.                                                                           |
+| `ams.aware.map`                                   | 268 INN-plus-route entries and 116 not-recommended combinations in `aware-candidates.json`                                                                                                                                                                              | [S1]                                            | Review mapping to Tether formulary items; route split rules; whether TB programme medicines and topical products are in scope. |
+| `ams.review.intervalHours`                        | **No number proposed.** Sources: 48 to 72 h (CDC time-out) [S16]; 48 h (WHO toolkit indicator and de-escalation window) [S17]; clinical response expected within 48 to 72 h (AWaRe book) [S3]; condition-specific in UCG [S13]; none set by Uganda MTC guideline [S12]. | as listed                                       | Choose a value within the cited range, or allow per-ward values.                                                               |
+| `ams.review.recipients`                           | Prescriber task plus pharmacist lane item                                                                                                                                                                                                                               | [S16] provider-led; [S12] pharmacy review point | Confirm roles.                                                                                                                 |
+| `ams.parenteral.longCourseQueryDays`              | Uganda MTC guideline example: 7 days, stated as a suggestion                                                                                                                                                                                                            | [S12]                                           | Accept, change or drop.                                                                                                        |
+| `ams.restricted.list`                             | All WHO Reserve antibiotics; plus meropenem, imipenem + cilastatin and piperacillin + tazobactam (EMHSLU specialist items at RR level; MTC guideline names meropenem and piperacillin/tazobactam)                                                                       | [S1][S12][S14]                                  | Final list and who may authorise, per facility level.                                                                          |
+| `ams.restricted.authorisationMode`                | "record, never block"                                                                                                                                                                                                                                                   | [S12][S17]                                      | Confirm.                                                                                                                       |
+| `ams.indication.prompt` and `ams.duration.prompt` | On for every systemic antibiotic                                                                                                                                                                                                                                        | [S16][S17][S19][S3][S12]                        | Confirm; choose indication code list (PPS categories CAI, HAI, SP, MP, other are a candidate) [S19][S15].                      |
+| `ams.ivToOral.criteria`                           | Checklist text only: clinical condition and suitable oral agent available; oral intake and absorption not impaired; diagnosis suitable (not endocarditis or meningitis); clinically improved, afebrile, tolerating oral                                                 | [S17][S3][S12]                                  | Approve wording and which agents carry the prompt; no numeric thresholds are taken from sources.                               |
+| `ams.surgicalProphylaxis.flagAfterHours`          | Sources: single dose usually sufficient, no routine post-operative doses [S13]; indicator "stopped within 24 hours" [S17]                                                                                                                                               | [S13][S17][S3]                                  | Choose the flag point.                                                                                                         |
+| `ams.notRecommendedFdc.flag`                      | On                                                                                                                                                                                                                                                                      | [S1][S15]                                       | Confirm wording.                                                                                                               |
+| `ams.culture.prompt`                              | On at antibiotic start; never delays treatment                                                                                                                                                                                                                          | [S12][S13][S16][S19]                            | Confirm.                                                                                                                       |
+| `ams.topicalInAware`                              | Off (exclude ophthalmic, otic, topical)                                                                                                                                                                                                                                 | AWaRe scope [S1]                                | Confirm.                                                                                                                       |
 
 ---
 
 ## 7. Dashboard indicators and definitions
 
-Data MedSync has without dispensing-level data: prescription lines (drug, route, dose, frequency, start and stop or review dates, indication), admissions and discharges (patient-days), laboratory orders, and pharmacist queries and outcomes. Administration records (MAR) may or may not exist; indicators needing them are marked.
+Data Tether has without dispensing-level data: prescription lines (drug, route, dose, frequency, start and stop or review dates, indication), admissions and discharges (patient-days), laboratory orders, and pharmacist queries and outcomes. Administration records (MAR) may or may not exist; indicators needing them are marked.
 
 | #   | Indicator                                               | Definition                                                                                                                                                                                                                                      | Data needed                                                                             | Source                                        |
 | --- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -248,7 +248,7 @@ Data MedSync has without dispensing-level data: prescription lines (drug, route,
 
 DOT versus DDD, in short: DDD needs only quantities (aggregate dispensing, purchase or administration) plus WHO DDD values; DOT needs individual patient-level data, ideally administration records. US guidance prefers DOT [S16]; WHO notes DDD is most used because the data exist in many settings [S17]. Uganda's national guideline uses DDD for consumption and PPS for facility use [S11]. A note for signers: computing DDD is aggregate arithmetic for reporting, not a dose conversion for a patient, but it should be signed explicitly because of the "never converts doses" rule.
 
-**WHO PPS methodology (v1.1)** variables MedSync can capture or export [S19]: patient on antibiotic and number of antibiotics; indication type and diagnosis; surgical prophylaxis duration (SP1 to SP3) and site; start date; ReasonInNotes; CultureSampleTaken, culture results, susceptibility communicated; antibiotic INN, written in INN, unit dose, frequency, route, parenteral type, OralSwitch; missed doses and reason; GuidelinesCompliance (Y, N, not assessable, no information); TreatmentType (directed or empirical). The WHO PPS form has no stop or review date field; that indicator comes from the WHO toolkit [S17].
+**WHO PPS methodology (v1.1)** variables Tether can capture or export [S19]: patient on antibiotic and number of antibiotics; indication type and diagnosis; surgical prophylaxis duration (SP1 to SP3) and site; start date; ReasonInNotes; CultureSampleTaken, culture results, susceptibility communicated; antibiotic INN, written in INN, unit dose, frequency, route, parenteral type, OralSwitch; missed doses and reason; GuidelinesCompliance (Y, N, not assessable, no information); TreatmentType (directed or empirical). The WHO PPS form has no stop or review date field; that indicator comes from the WHO toolkit [S17].
 
 ---
 
@@ -284,7 +284,7 @@ _Source file: INTERACTIONS.md_
 
 Strand: drug-drug interactions (DDIs). Accessed 24 October 2026. Companion file: `interaction-candidates.json` (78 candidate pairs, 72 sources, 14 gaps).
 
-Everything below is a **candidate draft for signature**. No pair, severity, wording or rule acts in MedSync until a pharmacist reviewer and the Clinical Safety Officer sign it. MedSync informs and never blocks care. It never converts doses, so where a source gives a dose change the candidate says "see source".
+Everything below is a **candidate draft for signature**. No pair, severity, wording or rule acts in Tether until a pharmacist reviewer and the Clinical Safety Officer sign it. Tether informs and never blocks care. It never converts doses, so where a source gives a dose change the candidate says "see source".
 
 ## 1. What was opened and what was not
 
@@ -297,20 +297,20 @@ Everything below is a **candidate draft for signature**. No pair, severity, word
 
 ## 2. Knowledge-base options and licensing
 
-| Option                                                     | Owner                                                     | Licensing model (as stated on the page opened)                                                                                                                                                                                                                                                                                                                | Prices public?                                                                     | Embed in a commercial product?                                                                                                                                        |
-| ---------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| UpToDate Lexidrug (formerly Lexicomp)                      | Wolters Kluwer                                            | Personal subscriptions or groups of up to 19 clinicians; enterprise licence; EHR integration (Epic, MEDITECH, Cerner); "Lexidrug Web Services" for in-workflow content; interaction checker included [S63][S64]                                                                                                                                               | No. The pro and enterprise pages send buyers to sales or a contact form [S63][S64] | Only under a negotiated commercial or integration licence                                                                                                             |
-| Medi-Span                                                  | Wolters Kluwer                                            | Database and API offerings; licensing terms not stated; "contact us" [S65]                                                                                                                                                                                                                                                                                    | No [S65]                                                                           | Only under licence. It is built for embedding, but terms were not visible                                                                                             |
-| FDB MedKnowledge                                           | First Databank                                            | Integration by "direct programming, developer software, MCP server or web API"; interaction module listed; described as for the US and Canada, with a separate International site [S66]                                                                                                                                                                       | No. Contact form only [S66]                                                        | Only under licence; non-US coverage needs confirming                                                                                                                  |
-| Micromedex                                                 | Merative                                                  | Subscription; desktop, mobile and EHR integration; interaction checker [S67]                                                                                                                                                                                                                                                                                  | No [S67]                                                                           | Only under licence                                                                                                                                                    |
-| DrugBank                                                   | OMx / DrugBank                                            | Academic data under CC BY-NC 4.0 (free, non-commercial); commercial use goes through a pricing page and demo; academic downloads "temporarily paused"; a CC0 "Open Data" subset exists (its contents were not checked) [S15]                                                                                                                                  | No prices on the page opened [S15]                                                 | Not under the academic licence. A paid commercial licence is needed                                                                                                   |
-| Stockley's Drug Interactions and BNF via MedicinesComplete | Pharmaceutical Press                                      | Individual and organisation subscriptions, "tailored packages"; data licensing for integration not described; data-licensing page failed to load [S68]                                                                                                                                                                                                        | No [S68]                                                                           | Unknown. Must ask the publisher                                                                                                                                       |
-| ONC / Phansalkar 2012 high-priority list (15 class pairs)  | Published article (JAMIA, BMJ Publishing Group copyright) | Consensus list from a panel of KB vendors, EHR vendors, academic developers and regulators. The panel judged it "contraindicated for concurrent use" but "not necessarily complete" [S3]. The 15 pairs are reproduced in Cornu 2018, Table 2 [S4]                                                                                                             | Article is paywalled [S3]                                                          | Usable as a cited reference. MedSync writes its own wording; legal check advised on reuse                                                                             |
-| Phansalkar 2013 non-interruptive list (33 class pairs)     | Published article (JAMIA)                                 | 33 low-priority class pairs; at one site they made up 36% of displayed alerts [S5]. The list itself was not opened                                                                                                                                                                                                                                            | n/a                                                                                | As above; obtain the full text first                                                                                                                                  |
-| DDInter 2.0                                                | Computational Biology and Drug Design Group               | About 2,310 drugs and 302,516 DDI records, plus drug-food, drug-disease and duplication data [S14]. Data under **CC BY-NC-SA 4.0**; no liability accepted [S13]                                                                                                                                                                                               | Free                                                                               | **No.** NonCommercial and ShareAlike terms bar embedding without separate permission                                                                                  |
-| Liverpool HIV Drug Interactions (and sister sites)         | University of Liverpool                                   | Free to consult for clinicians [S71]. Terms: "own non-commercial use"; content may not be "reproduced... or otherwise exploited for any commercial purpose", or incorporated "into a different website or product" without prior written consent [S16]. The Liverpool page opened names HIV, hepatology and COVID-19; no TB-specific site was confirmed [S71] | Free                                                                               | **No**, without written consent. Clinicians can still be pointed to it                                                                                                |
-| FDA labels via DailyMed                                    | NLM / FDA, manufacturer text                              | Free REST API (XML/JSON) for SPL documents by set ID [S70]. US government works are not under US copyright, but NLM says third-party content may be copyrighted and it cannot guarantee status [S69]                                                                                                                                                          | Free                                                                               | Probably usable as a source for MedSync's own authored statements, with attribution; legal check advised. These are US labels, not NDA-registered product information |
-| NLM RxNav Drug Interaction API                             | NLM                                                       | "The Drug-Drug Interaction API will be discontinued on or about January 2, 2024" [S1]. DrugBank notes it was partly powered by DrugBank data and lacked severity and management detail [S2]                                                                                                                                                                   | n/a                                                                                | **Not an option.** Discontinued                                                                                                                                       |
+| Option                                                     | Owner                                                     | Licensing model (as stated on the page opened)                                                                                                                                                                                                                                                                                                                | Prices public?                                                                     | Embed in a commercial product?                                                                                                                                       |
+| ---------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UpToDate Lexidrug (formerly Lexicomp)                      | Wolters Kluwer                                            | Personal subscriptions or groups of up to 19 clinicians; enterprise licence; EHR integration (Epic, MEDITECH, Cerner); "Lexidrug Web Services" for in-workflow content; interaction checker included [S63][S64]                                                                                                                                               | No. The pro and enterprise pages send buyers to sales or a contact form [S63][S64] | Only under a negotiated commercial or integration licence                                                                                                            |
+| Medi-Span                                                  | Wolters Kluwer                                            | Database and API offerings; licensing terms not stated; "contact us" [S65]                                                                                                                                                                                                                                                                                    | No [S65]                                                                           | Only under licence. It is built for embedding, but terms were not visible                                                                                            |
+| FDB MedKnowledge                                           | First Databank                                            | Integration by "direct programming, developer software, MCP server or web API"; interaction module listed; described as for the US and Canada, with a separate International site [S66]                                                                                                                                                                       | No. Contact form only [S66]                                                        | Only under licence; non-US coverage needs confirming                                                                                                                 |
+| Micromedex                                                 | Merative                                                  | Subscription; desktop, mobile and EHR integration; interaction checker [S67]                                                                                                                                                                                                                                                                                  | No [S67]                                                                           | Only under licence                                                                                                                                                   |
+| DrugBank                                                   | OMx / DrugBank                                            | Academic data under CC BY-NC 4.0 (free, non-commercial); commercial use goes through a pricing page and demo; academic downloads "temporarily paused"; a CC0 "Open Data" subset exists (its contents were not checked) [S15]                                                                                                                                  | No prices on the page opened [S15]                                                 | Not under the academic licence. A paid commercial licence is needed                                                                                                  |
+| Stockley's Drug Interactions and BNF via MedicinesComplete | Pharmaceutical Press                                      | Individual and organisation subscriptions, "tailored packages"; data licensing for integration not described; data-licensing page failed to load [S68]                                                                                                                                                                                                        | No [S68]                                                                           | Unknown. Must ask the publisher                                                                                                                                      |
+| ONC / Phansalkar 2012 high-priority list (15 class pairs)  | Published article (JAMIA, BMJ Publishing Group copyright) | Consensus list from a panel of KB vendors, EHR vendors, academic developers and regulators. The panel judged it "contraindicated for concurrent use" but "not necessarily complete" [S3]. The 15 pairs are reproduced in Cornu 2018, Table 2 [S4]                                                                                                             | Article is paywalled [S3]                                                          | Usable as a cited reference. Tether writes its own wording; legal check advised on reuse                                                                             |
+| Phansalkar 2013 non-interruptive list (33 class pairs)     | Published article (JAMIA)                                 | 33 low-priority class pairs; at one site they made up 36% of displayed alerts [S5]. The list itself was not opened                                                                                                                                                                                                                                            | n/a                                                                                | As above; obtain the full text first                                                                                                                                 |
+| DDInter 2.0                                                | Computational Biology and Drug Design Group               | About 2,310 drugs and 302,516 DDI records, plus drug-food, drug-disease and duplication data [S14]. Data under **CC BY-NC-SA 4.0**; no liability accepted [S13]                                                                                                                                                                                               | Free                                                                               | **No.** NonCommercial and ShareAlike terms bar embedding without separate permission                                                                                 |
+| Liverpool HIV Drug Interactions (and sister sites)         | University of Liverpool                                   | Free to consult for clinicians [S71]. Terms: "own non-commercial use"; content may not be "reproduced... or otherwise exploited for any commercial purpose", or incorporated "into a different website or product" without prior written consent [S16]. The Liverpool page opened names HIV, hepatology and COVID-19; no TB-specific site was confirmed [S71] | Free                                                                               | **No**, without written consent. Clinicians can still be pointed to it                                                                                               |
+| FDA labels via DailyMed                                    | NLM / FDA, manufacturer text                              | Free REST API (XML/JSON) for SPL documents by set ID [S70]. US government works are not under US copyright, but NLM says third-party content may be copyrighted and it cannot guarantee status [S69]                                                                                                                                                          | Free                                                                               | Probably usable as a source for Tether's own authored statements, with attribution; legal check advised. These are US labels, not NDA-registered product information |
+| NLM RxNav Drug Interaction API                             | NLM                                                       | "The Drug-Drug Interaction API will be discontinued on or about January 2, 2024" [S1]. DrugBank notes it was partly powered by DrugBank data and lacked severity and management detail [S2]                                                                                                                                                                   | n/a                                                                                | **Not an option.** Discontinued                                                                                                                                      |
 
 **Summary.** Nothing free can be embedded wholesale in a commercial product:
 
@@ -319,7 +319,7 @@ Everything below is a **candidate draft for signature**. No pair, severity, word
 - DrugBank's free tier is academic only [S15].
 - RxNav's interaction service is gone [S1].
 
-What MedSync can legitimately use without a commercial licence:
+What Tether can legitimately use without a commercial licence:
 
 - its own pharmacist-authored list, citing public primary sources (FDA labels [S69][S70], ministry and WHO guidelines once opened, peer-reviewed studies);
 - the ONC lists as a cited reference set [S3][S4][S5].
@@ -330,7 +330,7 @@ Every commercial knowledge base needs a negotiated licence, and none publishes a
 
 **Step 1 (now): ship a short, signed severe list.**
 
-- From the 78 candidates, the pharmacist reviewer signs the "contraindicated" and "serious" pairs that apply to EMHSLU 2023 items, written in MedSync's own words with sources.
+- From the 78 candidates, the pharmacist reviewer signs the "contraindicated" and "serious" pairs that apply to EMHSLU 2023 items, written in Tether's own words with sources.
 - In the JSON these are 61 pairs: 18 contraindicated and 43 serious.
 - Each signed rule carries a version, signer, date and source ids. Severity follows the source's own wording:
   - **contraindicated**: the label says contraindicated or "do not";
@@ -343,8 +343,8 @@ Every commercial knowledge base needs a negotiated licence, and none publishes a
 
 1. **Licence scope:** embedding in a multi-tenant SaaS hospital system in Uganda, priced per facility or per bed, with a small-hospital tier.
 2. **Mapping:** coverage of non-US products, mapping by INN or ATC to EMHSLU items, and handling of generics that are not on the US market.
-3. **Severity scheme:** documented definitions, mappable to MedSync's three tiers. Phansalkar shows vendors use different labels and agree poorly [S6].
-4. **Local control:** the right to suppress, downgrade or annotate rules, and to show MedSync's own signed wording beside vendor text.
+3. **Severity scheme:** documented definitions, mappable to Tether's three tiers. Phansalkar shows vendors use different labels and agree poorly [S6].
+4. **Local control:** the right to suppress, downgrade or annotate rules, and to show Tether's own signed wording beside vendor text.
 5. **Operations:** offline caching and update cadence.
 6. **Legal:** liability and indemnity terms.
 
@@ -357,27 +357,27 @@ A separate option is to ask the Liverpool group for written consent to link to, 
 1. **Tier by severity, and interrupt only for the top tier.**
    - A tiered site accepted 100% of the most severe alerts, against 34% at a non-tiered site; overall compliance was 29% against 10% [S9].
    - A panel identified 33 class pairs that should be non-interruptive; at one site these were 36% of displayed alerts [S5].
-   - _MedSync rule (candidate):_ "contraindicated" needs an acknowledgement with a reason; "serious" is shown prominently but needs no acknowledgement; "monitor" is information only.
+   - _Tether rule (candidate):_ "contraindicated" needs an acknowledgement with a reason; "serious" is shown prominently but needs no acknowledgement; "monitor" is information only.
 2. **Never hard-stop.**
    - In a randomised trial, a near hard-stop for warfarin with co-trimoxazole was stopped early after clinically important treatment delays in four patients [S10].
    - A systematic review found hard stops can cause delays in care [S11].
    - In five international systems, hard stops existed only in the US and UK [S4].
-   - This matches the house rule that MedSync never blocks care.
+   - This matches the house rule that Tether never blocks care.
 3. **Keep the interruptive list small, because most alerts are overridden.**
    - Drug safety alerts were overridden in 49% to 96% of cases [S7][S72].
    - Interruptive high-priority DDI alerts were overridden in 56.7% to 83.3% of cases across five systems [S4].
    - In one hospital, 73.3% of allergy, DDI and duplicate alerts were overridden, and about 40% of those overrides were inappropriate [S12].
    - Low specificity and unnecessary workflow interruption drive this [S7].
 4. **Use consistent terms, minimal text, and a fixed structure** (mechanism, effect, what to do). Show the alert, and the action taken, to every clinician in the medication chain, including the pharmacist [S8].
-   - _MedSync:_ the prescriber's acknowledgement and reason appear in the pharmacist's review lane (Phase 1), and the pharmacist's coded query goes back to the prescriber.
+   - _Tether:_ the prescriber's acknowledgement and reason appear in the pharmacist's review lane (Phase 1), and the pharmacist's coded query goes back to the prescriber.
 5. **Use patient context where the rule depends on it** (for example renal function or potassium). Alerts that ignore it fire whether or not the risk applies [S6].
    - _Candidate:_ hyperkalaemia pairs (CAND-052 to 055) show the latest potassium and creatinine when available.
 6. **Do not interrupt for intended combinations.**
    - Rifampicin with isoniazid (CAND-038) is a standard co-formulated regimen. The source warns of hepatotoxicity [S30], but an interruptive alert would be noise.
    - This is an inference from the non-interruptive principle [S5], not a tested finding.
 7. **Do not treat override rate as the success measure.** Override rates may not reflect alert effectiveness [S8], and appropriateness of overrides varies widely by alert type [S12].
-   - _MedSync:_ measure acceptance by tier, the pharmacist's judgement of whether each override was appropriate, and any dispensing delay caused by alerts.
-8. **Where the source gives a dose change, the alert says "see source"** and links to it. MedSync never converts doses.
+   - _Tether:_ measure acceptance by tier, the pharmacist's judgement of whether each override was appropriate, and any dispensing delay caused by alerts.
+8. **Where the source gives a dose change, the alert says "see source"** and links to it. Tether never converts doses.
 9. **Patient-facing messages never name a medicine.** Any patient prompt from an interaction, for example "please speak to your pharmacist about your medicines", stays generic.
 10. **Ask about herbal and over-the-counter use.**
     - In Ugandan HIV clinics, 33.7% [S58] and 46.4% [S59] of patients on ART reported herbal use, and 92.3% said their doctors did not know [S59].
@@ -396,7 +396,7 @@ A silent screen reads as "safe". The evidence says the reverse:
 
 Candidate wording when no rule fires:
 
-> **No interaction found in MedSync's checked list.** List version [v], signed [date] by [pharmacist]. It covers [N] medicine pairs only and is not a complete interaction check. Herbal and over-the-counter products are checked only if recorded. Use clinical judgement and ask the pharmacist if unsure.
+> **No interaction found in Tether's checked list.** List version [v], signed [date] by [pharmacist]. It covers [N] medicine pairs only and is not a complete interaction check. Herbal and over-the-counter products are checked only if recorded. Use clinical judgement and ask the pharmacist if unsure.
 
 Rules for this message:
 
@@ -450,7 +450,7 @@ Rules for this message:
 - **Interaction evidence:**
   - A Mbarara randomised trial of _Artemisia annua_ and _Moringa oleifera_, taken 8 hours apart from ARVs, found no difference in efavirenz or nevirapine levels. The authors note the follow-up was short [S60].
   - In vitro, _Hypoxis hemerocallidea_ (African potato) and _Sutherlandia_ inhibited CYP3A4 and activated PXR, but the concentrations may not reflect those reached in patients [S61].
-- **What MedSync can do:** there is no Ugandan herb-specific clinical interaction pair to sign. MedSync's realistic step is to record herbal use and show it in the pharmacist lane; the herbal candidate (CAND-078) is information only. St John's wort pairs come from labels [S24].
+- **What Tether can do:** there is no Ugandan herb-specific clinical interaction pair to sign. Tether's realistic step is to record herbal use and show it in the pharmacist lane; the herbal candidate (CAND-078) is information only. St John's wort pairs come from labels [S24].
 
 ## 7. Counts
 
@@ -476,7 +476,7 @@ _Source file: PV.md_
 
 # Suspected adverse drug reactions, pharmacovigilance and the allergy list
 
-Strand: suspected adverse drug reactions (ADRs) and pharmacovigilance (PV) in Uganda, and the allergy list. Phase 3 research for the MedSync pharmacy. Everything below is a **candidate draft for signature** by a pharmacist reviewer and the Clinical Safety Officer (CSO). Nothing here acts in the product until it is signed.
+Strand: suspected adverse drug reactions (ADRs) and pharmacovigilance (PV) in Uganda, and the allergy list. Phase 3 research for the Tether pharmacy. Everything below is a **candidate draft for signature** by a pharmacist reviewer and the Clinical Safety Officer (CSO). Nothing here acts in the product until it is signed.
 
 Companion file: `adr-report-fields.json` (38 form fields, 8 routes, 6 causality categories, 6 seriousness criteria, 9 gaps).
 
@@ -487,7 +487,7 @@ Companion file: `adr-report-fields.json` (38 form fields, 8 routes, 6 causality 
 ### 1.1 Who runs it
 
 - The National Drug Authority (NDA) hosts the **National Pharmacovigilance Centre (NPC)** [S7]. Reports go to the NPC offices or to a **Regional Pharmacovigilance Centre** [S1]. In 2015/16 these were hosted by 13 regional referral hospitals, whose coordinators collected paper forms from facilities in their catchment [S5].
-- Inside a facility, the **Medicines and Therapeutics Committee (MTC)** carries PV through a Pharmacovigilance subcommittee. It should "establish a file/database of all ADRs at the facility", assess causality for all ADRs with the WHO-UMC method, review severity, quality issues and possible medication errors, and escalate serious ADRs and clusters to the full MTC [S9]. This is the MoH guideline MedSync should design to. It is the second edition, June 2025.
+- Inside a facility, the **Medicines and Therapeutics Committee (MTC)** carries PV through a Pharmacovigilance subcommittee. It should "establish a file/database of all ADRs at the facility", assess causality for all ADRs with the WHO-UMC method, review severity, quality issues and possible medication errors, and escalate serious ADRs and clusters to the full MTC [S9]. This is the MoH guideline Tether should design to. It is the second edition, June 2025.
 
 ### 1.2 Legal basis
 
@@ -535,13 +535,13 @@ Companion file: `adr-report-fields.json` (38 form fields, 8 routes, 6 causality 
 
 - VigiFlow is the national PV database used by national centres. It is ICH E2B(R3) compatible [S14], and "can receive safety data from any system that supports ICH E2B", with Med Safety named as an example [S15]. UMC describes interoperability through E2B only. **No public API or hospital/EHR gateway is described** [S14][S15].
 - I found **no NDA statement** on accepting E2B XML or any machine submission from a facility system. I did not open the ICH E2B(R3) implementation guide.
-- **Conclusion for Phase 3:** MedSync does not submit electronically. It prepares a complete report and the reporter sends it by one of the human routes. An E2B(R3) export is a later option, and only with written NDA agreement and a data-sharing arrangement.
+- **Conclusion for Phase 3:** Tether does not submit electronically. It prepares a complete report and the reporter sends it by one of the human routes. An E2B(R3) export is a later option, and only with written NDA agreement and a data-sharing arrangement.
 
 ---
 
 ## 2. Assessment vocabularies (keep them separate)
 
-MedSync must hold five axes as distinct fields and never derive one from another:
+Tether must hold five axes as distinct fields and never derive one from another:
 
 1. **Seriousness** (regulatory; drives the timeline). ICH E2A lists death, life-threatening, inpatient hospitalisation or prolongation, persistent or significant disability/incapacity, and congenital anomaly/birth defect. Other medically important events call for "Medical and scientific judgment" and "should also usually be considered serious" [S13]. The Uganda form adds the tick box "Other important medical condition (specify)" [S1]. E2A: "Seriousness (not severity) serves as a guide for defining regulatory reporting obligations" [S13].
 2. **Severity** (intensity of the event: mild, moderate, severe; FHIR `reaction.severity`) [S16].
@@ -549,11 +549,11 @@ MedSync must hold five axes as distinct fields and never derive one from another
 4. **Criticality** (future risk on the allergy list: low, high, unable-to-assess) [S18].
 5. **Verification** of the allergy entry: unconfirmed, presumed, confirmed, refuted, entered-in-error [S17].
 
-**Minimum valid case** (ICH E2A): "an identifiable patient; a suspect medicinal product; an identifiable reporting source" plus the event [S13]. The NDA four-element minimum matches this [S1]. MedSync should let a report be marked "ready to send" once these four are present, and show the other fields as "add if known". The e-reporting page itself asks for reports "even if you do not have all the details" [S6].
+**Minimum valid case** (ICH E2A): "an identifiable patient; a suspect medicinal product; an identifiable reporting source" plus the event [S13]. The NDA four-element minimum matches this [S1]. Tether should let a report be marked "ready to send" once these four are present, and show the other fields as "add if known". The e-reporting page itself asks for reports "even if you do not have all the details" [S6].
 
 ---
 
-## 3. What MedSync should record
+## 3. What Tether should record
 
 One **Suspected reaction** record per event, raised from any clinical surface: prescriber, ward, pharmacy queue, or a coded query during review. It holds:
 
@@ -571,18 +571,18 @@ This record is the facility "file/database of all ADRs" the MTC guideline asks f
 
 ---
 
-## 4. What MedSync prints or copies for the NDA
+## 4. What Tether prints or copies for the NDA
 
-- **A print view laid out in the national form's section order (A to F)** for hand-filling or attaching to the paper route. The form version is unknown, so MedSync should not reproduce the form's branding. It prints "Prepared for the national ADR/AEFI reporting form" with the fields in order.
+- **A print view laid out in the national form's section order (A to F)** for hand-filling or attaching to the paper route. The form version is unknown, so Tether should not reproduce the form's branding. It prints "Prepared for the national ADR/AEFI reporting form" with the fields in order.
 - **A copy panel for the e-reporting page and for Med Safety.** It shows one block per section in field order, each with a copy button, so the reporter can paste into the WHO-UMC form or the app.
 - **An email draft** to druginfo@nda.or.ug with the same structured text. No attachment carries identifiers.
 - **A product-quality variant** for the NDA Market Complaint Form and the supplier: product, brand, batch, expiry, manufacturer, description of the defect, sample held. This form's fields are still to be confirmed (gap).
-- Every output carries the **MedSync report reference** in place of the hospital number. This gives the NPC a de-duplication and follow-up handle without disclosing the medical record number.
-- MedSync records which route was used and when. It never sends anything itself.
+- Every output carries the **Tether report reference** in place of the hospital number. This gives the NPC a de-duplication and follow-up handle without disclosing the medical record number.
+- Tether records which route was used and when. It never sends anything itself.
 
 ---
 
-## 5. What leaves MedSync
+## 5. What leaves Tether
 
 **Leaves:**
 
@@ -591,16 +591,16 @@ This record is the facility "file/database of all ADRs" the MTC guideline asks f
 - drug, batch and reaction details;
 - outcome;
 - the reporter's own name, designation and work contact;
-- the MedSync report reference.
+- the Tether report reference.
 
 **Does not leave:**
 
 - full name, date of birth, village, patient telephone;
 - MRN or hospital number, National ID number;
 - lab accession numbers;
-- free text that contains identifiers. MedSync shows a warning on the narrative box. It should not try automatic redaction.
+- free text that contains identifiers. Tether shows a warning on the narrative box. It should not try automatic redaction.
 
-**The conflict:** the NDA manual asks for the patient's full name and address for follow-up and de-duplication [S1], and the form has a "Patient village and telephone" field [S1]. MedSync's initials-only rule is stricter. Whether it satisfies Reg. 6 and the NDA's needs is a legal question (section 8). Until it is answered, the reporter can still hand-write identifiers on the paper form, outside MedSync. MedSync does not pre-fill them.
+**The conflict:** the NDA manual asks for the patient's full name and address for follow-up and de-duplication [S1], and the form has a "Patient village and telephone" field [S1]. Tether's initials-only rule is stricter. Whether it satisfies Reg. 6 and the NDA's needs is a legal question (section 8). Until it is answered, the reporter can still hand-write identifiers on the paper form, outside Tether. Tether does not pre-fill them.
 
 ---
 
@@ -613,18 +613,18 @@ This record is the facility "file/database of all ADRs" the MTC guideline asks f
   - confirmed: objectively verified, which may be by testing, rechallenge or observation.
   - refuted: "disputed or disproven with enough clinical certainty to invalidate the assertion" [S17].
 - **Invariants:** "clinicalStatus SHALL be present if verificationStatus is not entered-in-error" and "SHALL NOT be present if verification Status is entered-in-error" [S20].
-- **type**: allergy (a propensity for hypersensitive reactions, typically type I plus "allergy-like" reactions including pseudoallergy) or intolerance (judged "not allergic or 'allergy-like'", typically non-immune) [S19]. FHIR warns that type "is not a proxy for seriousness or risk of harm" [S16]. MedSync should let type stay empty ("not yet determined").
+- **type**: allergy (a propensity for hypersensitive reactions, typically type I plus "allergy-like" reactions including pseudoallergy) or intolerance (judged "not allergic or 'allergy-like'", typically non-immune) [S19]. FHIR warns that type "is not a proxy for seriousness or risk of harm" [S16]. Tether should let type stay empty ("not yet determined").
 - **category**: medication. **criticality**:
   - low: worst case of a future exposure "not assessed to be life-threatening";
   - high: assessed to be life-threatening or with high potential for organ system failure;
   - unable-to-assess [S18].
-- **code** is the substance. MedSync uses the EMHSLU 2023 generic name.
+- **code** is the substance. Tether uses the EMHSLU 2023 generic name.
 - **reaction[]**: manifestation (1..\*), description, onset, severity (mild/moderate/severe for the event as a whole), exposureRoute, note [S16].
 - FHIR misuse note: AllergyIntolerance is "Not to be used as a proxy for an adverse event report" [S20]. NICE likewise says to document drug allergy status separately from ADRs [S21]. So the **Suspected reaction record and the allergy entry are two linked objects**, never one.
 
 ### 6.2 Good practice (NICE CG183, Drug allergy [S21])
 
-- **Status** is one of "drug allergy", "none known" or "unable to ascertain" (1.2.1). MedSync must distinguish _none known_ (asked, nil) from _not yet asked_.
+- **Status** is one of "drug allergy", "none known" or "unable to ascertain" (1.2.1). Tether must distinguish _none known_ (asked, nil) from _not yet asked_.
 - **Minimum content** for a drug allergy entry: drug name, signs, symptoms and severity of the reaction, and the date (1.2.2).
 - **A new suspected reaction** should record generic and proprietary names with strength and formulation, a description of the reaction, the indication, date and time, the number of doses or days before onset, the route, and drugs or drug classes to avoid (1.2.3).
 - **Visibility:** keep allergy status "clearly visible to all healthcare professionals who are prescribing drugs" (1.2.5). Check and confirm it with the person before prescribing, dispensing or administering (1.2.6). Include it in discharge letters (1.2.7). This links to Phase 3 discharge reconciliation.
@@ -650,13 +650,13 @@ This record is the facility "file/database of all ADRs" the MTC guideline asks f
 ## 7. Link to batch recall (Phase 2)
 
 - Every suspect drug in a report carries **batch, brand and expiry** from the dispensing record. These are the form fields NDA asks for [S1].
-- **When a recall is raised** in Phase 2 for a batch, MedSync shows the Suspected reaction records already linked to that batch and the patients dispensed from it. The pharmacist can then decide whether to add follow-up reports.
-- **When reports start to cluster** on one batch, or a poor-quality, suspected-counterfeit or inefficacy report is filed, MedSync prompts the pharmacist to:
+- **When a recall is raised** in Phase 2 for a batch, Tether shows the Suspected reaction records already linked to that batch and the patients dispensed from it. The pharmacist can then decide whether to add follow-up reports.
+- **When reports start to cluster** on one batch, or a poor-quality, suspected-counterfeit or inefficacy report is filed, Tether prompts the pharmacist to:
   - consider quarantining the remaining stock of that batch;
   - file the Market Complaint Form to NDA and the supplier [S9];
   - keep a sample [S1].
 
-  MedSync informs only. It never quarantines automatically. The threshold for a "cluster" is a candidate number that needs signature. The MTC guideline asks for clusters to be escalated but gives no number [S9].
+  Tether informs only. It never quarantines automatically. The threshold for a "cluster" is a candidate number that needs signature. The MTC guideline asks for clusters to be escalated but gives no number [S9].
 
 - **Regulatory context:** recall is among the regulatory actions that follow report analysis [S1]. Reg. 5(d) lists a recall as a ground for investigation [S3]. The 2021 amendment lets NDA halt supply during an investigation of a falsified or substandard product [S4]. The NDA keeps a public "Drug recalls" register [S10]. Phase 2 recall should record the NDA notice reference.
 
@@ -667,10 +667,10 @@ This record is the facility "file/database of all ADRs" the MTC guideline asks f
 1. **Patient identifiers to the NDA.** Is initials, age and sex plus a facility reference lawful and sufficient for Reg. 6 [S3][S4]? Is sending the full name, village and telephone the NDA asks for [S1] lawful without patient consent under the Data Protection and Privacy Act 2019 (not opened)? Does the statutory duty provide a lawful basis?
 2. **Who carries the duty.** Reg. 6 places it on the individual health care professional. Is a facility or MTC submission enough? Does the duty cover only _serious_ events, with all others voluntary?
 3. **Timelines.** Which binds: 24 to 48 h and 15 days [S1], or 48 h and 7 days [S9]? Neither is in the regulations.
-4. **Electronic submission.** Would the NDA accept E2B(R3) XML or another machine route from MedSync? What data-sharing agreement would be needed?
+4. **Electronic submission.** Would the NDA accept E2B(R3) XML or another machine route from Tether? What data-sharing agreement would be needed?
 5. **Protection of reports.** Are internal ADR and medication-error records privileged from disciplinary or legal use? The MTC guideline asks for blame-free reporting [S9], but the regulations are silent [S3][S4]. What retention period applies?
 6. **The patient allergy card naming a medicine** versus the house rule (section 6.3). This is a CSO decision, but it may also carry liability.
-7. **Reporting on a patient's behalf.** Is consent needed before a clinician reports? Can MedSync suggest Med Safety self-reporting to patients without naming the drug?
+7. **Reporting on a patient's behalf.** Is consent needed before a clinician reports? Can Tether suggest Med Safety self-reporting to patients without naming the drug?
 
 ---
 
@@ -733,10 +733,10 @@ _Source file: MEDREC-PCNE.md_
 
 # Medicines reconciliation at discharge, and coding pharmacist interventions
 
-Research note for MedSync pharmacy Phase 3. Strand: discharge reconciliation and PCNE coding.
+Research note for Tether pharmacy Phase 3. Strand: discharge reconciliation and PCNE coding.
 Accessed: 24 October 2026. en-GB.
 
-Everything proposed here is a **candidate draft for signature** by the pharmacist reviewer and the Clinical Safety Officer (CSO). Nothing in it acts in the product until both sign. MedSync informs and never blocks care, never converts doses, and patient messages never name a medicine.
+Everything proposed here is a **candidate draft for signature** by the pharmacist reviewer and the Clinical Safety Officer (CSO). Nothing in it acts in the product until both sign. Tether informs and never blocks care, never converts doses, and patient messages never name a medicine.
 
 Companion file: `pcne-codes.json` (102 PCNE V9.1 codes in 5 domains).
 
@@ -800,11 +800,11 @@ Discrepancy **types** used in practice (from the pharmacist-led Ethiopian study 
 
 ---
 
-## 2. Proposed discharge reconciliation flow for MedSync (candidate)
+## 2. Proposed discharge reconciliation flow for Tether (candidate)
 
 Assumed records: admission medicines list (BPMH) with a Continue / Hold / Stop decision per line; ward administration record (MAR); active inpatient orders; discharge prescription written by the discharging doctor.
 
-**Step 0. Trigger.** The discharging doctor opens a discharge prescription. MedSync creates a reconciliation task on the pharmacy list (Reconciliation lane). It is never a gate: the patient can leave without it.
+**Step 0. Trigger.** The discharging doctor opens a discharge prescription. Tether creates a reconciliation task on the pharmacy list (Reconciliation lane). It is never a gate: the patient can leave without it.
 
 **Step 1. Build the comparison (system).** One row per medicine, matched by medicine-list identity (EMHSLU 2023 item or the hospital's product record), never by guessing free text. Columns:
 
@@ -812,14 +812,14 @@ Assumed records: admission medicines list (BPMH) with a Continue / Hold / Stop d
 - In hospital: started, changed or stopped during the stay, with reason.
 - MAR: last given (date and time) and whether given in the last 24 hours (High 5s uses the last 24 hours [S1]).
 - Discharge prescription: as written.
-- Status MedSync proposes: New, Changed, Unchanged, Stopped, Held (restart decision needed), or Unmatched.
+- Status Tether proposes: New, Changed, Unchanged, Stopped, Held (restart decision needed), or Unmatched.
   Doses are compared exactly as recorded. If units or forms differ, the cell says "cannot compare" and a person decides. No conversion.
 
 **Step 2. Record flags (system).** The flags in section 3.1 are shown on each row. Each flag shows its source rule and only acts once that rule is signed.
 
 **Step 3. Patient or caregiver conversation (person).** Pharmacist, or a trained nurse or doctor, confirms with the patient or attendant: medicines at home, medicines from other clinics (for example ART, TB, family planning, mental health), herbal and traditional medicines, medicines bought outside. Anything new is added to the BPMH with its source.
 
-**Step 4. Classify (person).** For each flagged row the reviewer sets: no discrepancy, intentional documented, intentional undocumented, or unintentional, and the type (omission, addition, substitution, dose, frequency, route, form, duration). MedSync never sets intent.
+**Step 4. Classify (person).** For each flagged row the reviewer sets: no discrepancy, intentional documented, intentional undocumented, or unintentional, and the type (omission, addition, substitution, dose, frequency, route, form, duration). Tether never sets intent.
 
 **Step 5. Query the discharging doctor (existing Phase 1 coded query).** Undocumented intentional and unintentional items become a coded query, type "Reconciliation at discharge" (new code, PCNE cause C8.1). The doctor answers Keep (with reason), Change or Stop. Keep with reason turns an undocumented intentional discrepancy into a documented one. A logged phone call counts as an answer, as in Phase 1.
 
@@ -833,7 +833,7 @@ Assumed records: admission medicines list (BPMH) with a Continue / Hold / Stop d
 
 ---
 
-## 3. What MedSync can detect from records, and what only a person can find
+## 3. What Tether can detect from records, and what only a person can find
 
 ### 3.1 Detectable from records (candidate flags, each needs signing)
 
@@ -852,7 +852,7 @@ Assumed records: admission medicines list (BPMH) with a Continue / Hold / Stop d
 | R11 | Discharge medicine matches a recorded allergy, or a signed interaction pair with another discharge medicine               | Allergy record, signed interaction list | Existing Phase 1/3 checks                            |
 | R12 | BPMH from one source only, or no BPMH recorded                                                                            | Admission list                          | Reconciliation cannot be complete                    |
 | R13 | Open pharmacy query on this patient not yet answered                                                                      | Query log                               | Unresolved problem carried to discharge              |
-| R14 | Line that MedSync could not match to a medicine-list item                                                                 | Any                                     | Unmatched, needs a person                            |
+| R14 | Line that Tether could not match to a medicine-list item                                                                  | Any                                     | Unmatched, needs a person                            |
 
 ### 3.2 Only a person can find
 
@@ -918,7 +918,7 @@ PCNE V9.1 [S5][S6]. A drug-related problem (DRP) is "an event or circumstance in
 
 Rules from the document: separate problem from cause; a problem can have several causes and several interventions; **one acceptance status per intervention proposal**; one status per problem; each problem is ticked as Potential or Manifest; main domains suffice for research, sub-codes for practice [S5]. C8.1 "Medication reconciliation problem" is the cause for transfer between or within institutions [S5]. Full list in `pcne-codes.json`.
 
-**Licence:** use only for pharmaceutical care research and practice; PCNE must be informed; **commercial use or use with a commercial purpose needs explicit permission from the PCNE Board** (drp@pcne.org) [S5][S6]. MedSync is commercial, so permission must be obtained before PCNE labels appear in the product.
+**Licence:** use only for pharmaceutical care research and practice; PCNE must be informed; **commercial use or use with a commercial purpose needs explicit permission from the PCNE Board** (drp@pcne.org) [S5][S6]. Tether is commercial, so permission must be obtained before PCNE labels appear in the product.
 
 ### 5.2 Other schemes (brief)
 
@@ -926,15 +926,15 @@ Rules from the document: separate problem from cause; a problem can have several
 - **SFPC codes on Act-IP (France)** with CLEO impact scoring: used for 3,100 interventions in [S17]; CLEO was also used alongside PCNE in Ethiopia [S10]. Not opened directly.
 - **Cipolle drug therapy problem categories**: used in Ugandan studies [S11]; not opened directly. Problem-only, no acceptance or outcome domain.
 
-**Fit for a coded query:** PCNE fits best because it alone separates problem, cause, the act of proposing to the prescriber (I1.3), the prescriber's answer (A) and the result (O), which is the shape of MedSync's query. It has been used in East Africa [S10]. Its weakness is the licence, and it has no field for clinical impact (CLEO fills that if wanted).
+**Fit for a coded query:** PCNE fits best because it alone separates problem, cause, the act of proposing to the prescriber (I1.3), the prescriber's answer (A) and the result (O), which is the shape of Tether's query. It has been used in East Africa [S10]. Its weakness is the licence, and it has no field for clinical impact (CLEO fills that if wanted).
 
-### 5.3 Mapping MedSync's coded query to PCNE (candidate, for signature)
+### 5.3 Mapping Tether's coded query to PCNE (candidate, for signature)
 
-MedSync query types as on the Phase 3 Interventions canvas: Allergy; Dose unclear or unusual; Renal function; Duplicate; Interaction (signed list); Antibiotic review; Not available, alternative needed; Other. Proposed new type: Reconciliation at discharge.
+Tether query types as on the Phase 3 Interventions canvas: Allergy; Dose unclear or unusual; Renal function; Duplicate; Interaction (signed list); Antibiotic review; Not available, alternative needed; Other. Proposed new type: Reconciliation at discharge.
 
 **Problem and cause** (suggested defaults; the pharmacist confirms):
 
-| MedSync type                      | P (default)                                                        | C (choices offered)                                             |
+| Tether type                       | P (default)                                                        | C (choices offered)                                             |
 | --------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------- |
 | Allergy                           | P2.1, potential                                                    | C1.1; C9.2 if not guideline-based                               |
 | Dose unclear or unusual           | P1.2 or P2.1                                                       | C3.1, C3.2, C3.3, C3.4, C3.5 (unclear instructions)             |
@@ -948,7 +948,7 @@ MedSync query types as on the Phase 3 Interventions canvas: Allergy; Dose unclea
 
 **Intervention** (from how the query was sent and what it proposes; a query may carry two I codes):
 
-| MedSync                                                                       | PCNE                                    |
+| Tether                                                                        | PCNE                                    |
 | ----------------------------------------------------------------------------- | --------------------------------------- |
 | Query asks a question only                                                    | I1.2                                    |
 | Query carries a proposal                                                      | I1.3                                    |
@@ -960,7 +960,7 @@ MedSync query types as on the Phase 3 Interventions canvas: Allergy; Dose unclea
 
 **Acceptance** (from the prescriber's answer and the record):
 
-| MedSync answer                                           | PCNE | Record check                                           |
+| Tether answer                                            | PCNE | Record check                                           |
 | -------------------------------------------------------- | ---- | ------------------------------------------------------ |
 | Change or Stop, matching the proposal, new order exists  | A1.1 | New or stopped order found                             |
 | Change, differing from proposal                          | A1.2 | Reviewer confirms                                      |
@@ -984,9 +984,9 @@ Two cautions:
 
 ## 6. Reporting intervention data, and whether feedback changes prescribing
 
-**What is reported in the literature:** acceptance rate overall and by problem type, by ward and by intervention level [S10][S17][S18]. Rates seen: 74.1% accepted, 53.8% fully implemented (Ethiopia, PCNE V9.1) [S10]; 82.4% (France, 2,930 interventions) [S17]; 95.5% (Malaysia, e-prescriptions) [S18]. In France, acceptance varied by ward from 67.1% (geriatrics) to 98.0% (haematology), and by problem type from 71.4% (drug not indicated) to 94.3% (monitoring); **oral communication was accepted 27.7 percentage points more often than messages sent through software** [S17]. This matters for MedSync: an in-software query alone will likely be accepted less than one followed by a call, which supports Phase 1's logged phone calls.
+**What is reported in the literature:** acceptance rate overall and by problem type, by ward and by intervention level [S10][S17][S18]. Rates seen: 74.1% accepted, 53.8% fully implemented (Ethiopia, PCNE V9.1) [S10]; 82.4% (France, 2,930 interventions) [S17]; 95.5% (Malaysia, e-prescriptions) [S18]. In France, acceptance varied by ward from 67.1% (geriatrics) to 98.0% (haematology), and by problem type from 71.4% (drug not indicated) to 94.3% (monitoring); **oral communication was accepted 27.7 percentage points more often than messages sent through software** [S17]. This matters for Tether: an in-software query alone will likely be accepted less than one followed by a call, which supports Phase 1's logged phone calls.
 
-**Candidate MedSync report** (matches the Interventions canvas):
+**Candidate Tether report** (matches the Interventions canvas):
 
 - Denominator for acceptance = queries with a proposal (I1.3 or I1.4), excluding information-only (I1.2), withdrawn (A3.2) and unanswered (A3.1), with the unanswered count shown beside it.
 - Accepted (A1), fully implemented (A1.1), not accepted by reason (A2.1 to A2.3).
@@ -1007,7 +1007,7 @@ Two cautions:
 - Sources opened and cited: 21 (S1 to S21).
 - PCNE V9.1 codes captured: 102 (24 primary, 78 sub-codes): Problems 9, Causes 47, Planned interventions 22, Acceptance 13, Status 11. These match PCNE's own stated counts.
 - Record-detectable reconciliation flags proposed: 14 (R1 to R14). Person-only findings listed: 8.
-- MedSync query types mapped: 9 (8 existing plus "Reconciliation at discharge"). Answer-to-acceptance mappings: 10.
+- Tether query types mapped: 9 (8 existing plus "Reconciliation at discharge"). Answer-to-acceptance mappings: 10.
 - Candidate SMS texts: 4.
 
 ## 8. Gaps and what I could not open

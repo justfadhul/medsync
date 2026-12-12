@@ -1,8 +1,8 @@
-# MedSync — Clinical Clerkship (Clerking) Reference
+# Tether — Clinical Clerkship (Clerking) Reference
 
 ### The structured history & examination flow for the encounter engine — anchored to Hutchison's Clinical Methods
 
-> **Purpose.** The clinical content for MedSync's **clerkship flow** — the structured clinical clerking (full history + examination → differential → initial management) that a clinician performs within an encounter. This is the **medicine**; the build is the encounter-engine addendum (`encounter-engine-clerkship-addendum.md`). It makes the encounter's clinical documentation a **proper, guided clerking**, not a free-text box.
+> **Purpose.** The clinical content for Tether's **clerkship flow** — the structured clinical clerking (full history + examination → differential → initial management) that a clinician performs within an encounter. This is the **medicine**; the build is the encounter-engine addendum (`encounter-engine-clerkship-addendum.md`). It makes the encounter's clinical documentation a **proper, guided clerking**, not a free-text box.
 >
 > **Primary source:** **Hutchison's Clinical Methods, 24th edition** (Glynn M, Drake WM, eds.) — Section 1 (General patient assessment): Ch 1 _Doctor and patient: general principles of history taking_ (Glynn), Ch 2 _General patient examination and differential diagnosis_ (Drake & Chowdhury), Ch 3 _The next steps: differential diagnosis and initial management_ (Glynn), Ch 4 _Ethical considerations_ (Drake). Section 2 (particular groups) and Section 3 (system-based examinations) extend it.
 > **Supplementary (verify at build):** Calgary–Cambridge consultation guide; NICE/WHO guidance; ICD-10 (diagnoses), LOINC (investigations) per the encounter engine. **2025-current guidance supersedes older where they differ.**
@@ -13,7 +13,7 @@
 
 ## 0. WHAT A CLERKSHIP IS (the encounter's clinical core)
 
-"Clerking" = the structured process by which a clinician takes a **full history**, performs a **physical examination**, synthesises a **differential diagnosis**, and forms an **initial management plan** — the traditional clinical method Hutchison teaches. In MedSync it is the **clinical substance of an encounter**: triage hands off → the clinician _clerks_ the patient → the clerking populates the encounter's documentation, problem list, diagnoses, orders, and plan.
+"Clerking" = the structured process by which a clinician takes a **full history**, performs a **physical examination**, synthesises a **differential diagnosis**, and forms an **initial management plan** — the traditional clinical method Hutchison teaches. In Tether it is the **clinical substance of an encounter**: triage hands off → the clinician _clerks_ the patient → the clerking populates the encounter's documentation, problem list, diagnoses, orders, and plan.
 
 **Governing principles (Hutchison Ch 1–3):**
 

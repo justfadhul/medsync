@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Get started",
   description:
-    "Choose how you'll use MedSync: as a patient, a clinician, non-clinical hospital staff, or on behalf of a hospital.",
+    "Choose how you'll use Tether: as a patient, a clinician, non-clinical hospital staff, or on behalf of a hospital.",
   alternates: { canonical: "/get-started" },
 };
 

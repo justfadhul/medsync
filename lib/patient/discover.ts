@@ -257,7 +257,7 @@ async function decorate(lines: LineOption[]): Promise<ProviderCard[]> {
  * Everything the provider screen shows. Each number is one the tables hold:
  * `visit_ratings` for the stars and the review count, attended appointments
  * for the patients seen, `staff_affiliations.created_at` for how long they
- * have been on MedSync at this hospital. The reference's "8 Years Experience"
+ * have been on Tether at this hospital. The reference's "8 Years Experience"
  * is not among them — nothing records a career — so the slot states what we
  * do know and labels it accurately (ADR 0085: never a number the table does
  * not contain).
@@ -269,7 +269,7 @@ export interface ProviderDetail extends ProviderCard {
   cadreId: string | null;
   /** Distinct patients with an attended visit. Zero on day one, and says so. */
   patientsSeen: number;
-  /** When this clinician joined this hospital on MedSync, ISO — null if unknown. */
+  /** When this clinician joined this hospital on Tether, ISO — null if unknown. */
   withUsSinceIso: string | null;
   /** A video visit is a real affordance only when the clinician allows one. */
   allowVirtual: boolean;

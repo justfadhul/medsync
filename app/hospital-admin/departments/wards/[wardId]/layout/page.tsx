@@ -6,7 +6,7 @@ import { loadLayoutEditor } from "@/lib/wards/data";
 import { wardBuilderLiveFor } from "@/lib/wards/feature";
 import { LayoutEditorClient } from "./layout-client";
 
-export const metadata: Metadata = { title: "Ward layout · Hospital admin · MedSync" };
+export const metadata: Metadata = { title: "Ward layout · Hospital admin · Tether" };
 export const dynamic = "force-dynamic";
 
 /** The ward builder (ADRs 0191–0196): a full-width page in the hospital shell, behind WARD_BUILDER. */

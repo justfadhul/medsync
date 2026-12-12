@@ -1,4 +1,4 @@
-# MedSync — Resus · ALS arrest console: Clinical Catalog
+# Tether — Resus · ALS arrest console: Clinical Catalog
 
 ### Cardiac arrest (adult ALS), reversible causes, special circumstances, ROSC, termination and confirmation of death
 

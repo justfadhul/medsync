@@ -1,5 +1,5 @@
 /**
- * MedSync Chroma's place system (ADR 0162). Colour says WHERE you are in the
+ * Tether Chroma's place system (ADR 0162). Colour says WHERE you are in the
  * hospital, never how a patient is: each domain owns one cool hue, and the
  * warm half of the wheel (plus green) is reserved for clinical signals.
  *

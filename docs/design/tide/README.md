@@ -1,8 +1,8 @@
-# MedSync Tide
+# Tether Tide
 
-MedSync Tide is the design language of the MedSync patient app. It is calm, rounded and generous: a soft grey ground, navy ink, white cards, pill-shaped controls, and one bright lagoon accent for the thing to do now. A patient's day reads as a tide of cards, deep navy for what is done and lagoon for what is due.
+Tether Tide is the design language of the Tether patient app. It is calm, rounded and generous: a soft grey ground, navy ink, white cards, pill-shaped controls, and one bright lagoon accent for the thing to do now. A patient's day reads as a tide of cards, deep navy for what is done and lagoon for what is due.
 
-Tide sits beside **MedSync Chroma**, the dense staff system used on the web. The two share MedSync's safety laws and the clinical status colours, unchanged. They differ on purpose in density, type and shape, because a nurse at a desk and a patient in a queue need different things.
+Tide sits beside **Tether Chroma**, the dense staff system used on the web. The two share Tether's safety laws and the clinical status colours, unchanged. They differ on purpose in density, type and shape, because a nurse at a desk and a patient in a queue need different things.
 
 ## Principles
 
@@ -90,7 +90,7 @@ Lucide, outline, 1.75px stroke, round caps and joins. 22px in the nav, 20px in r
 
 ## Never
 
-- Orange, coral or peach anywhere. In MedSync those read as caution about your health.
+- Orange, coral or peach anywhere. In Tether those read as caution about your health.
 - A place colour on a button, a count or a status.
 - Red as a notification badge. Counts are `ink` on `surface`.
 - Icon-only controls (the nav included).

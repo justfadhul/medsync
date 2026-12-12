@@ -8,7 +8,7 @@ import { identityOf, LabRequestPrint } from "@/components/emr/print-views";
 import { loadLabRequestFacts } from "@/lib/emr/read/orders";
 import { includeSet, loadPrint, restrictedChoices } from "../_lib/load";
 
-export const metadata: Metadata = { title: "Laboratory request · MedSync" };
+export const metadata: Metadata = { title: "Laboratory request · Tether" };
 export const dynamic = "force-dynamic";
 
 const LAB_KINDS = new Set(["lab", "bloods"]);

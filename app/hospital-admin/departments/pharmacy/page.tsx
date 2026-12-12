@@ -22,7 +22,7 @@ import {
   SwitchLocation,
 } from "./_components/location-golive";
 
-export const metadata: Metadata = { title: "Pharmacy settings · MedSync" };
+export const metadata: Metadata = { title: "Pharmacy settings · Tether" };
 export const dynamic = "force-dynamic";
 
 const day = new Intl.DateTimeFormat("en-GB", {

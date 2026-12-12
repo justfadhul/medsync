@@ -29,7 +29,7 @@ export const RECEIPT_DIFFERENCE_REASONS = {
   other: "Other",
 } as const;
 
-/** EC-3: what the person found (MedSync never decides which it was). */
+/** EC-3: what the person found (Tether never decides which it was). */
 export const GAP_EXPLANATIONS = {
   recorded_uses_accepted: "The recorded uses explain it",
   used_not_recorded: "Used, not recorded",
@@ -42,8 +42,8 @@ export const WARDS = {
   title: "Ward stock",
   cartsTitle: "Emergency carts",
   notOnWard: "Ward use is counted on the ward, never worked out from the doses charted.",
-  noWards: "No ward keeps stock through MedSync yet.",
-  nurseNoWard: "You are not in charge of a ward that keeps stock through MedSync.",
+  noWards: "No ward keeps stock through Tether yet.",
+  nurseNoWard: "You are not in charge of a ward that keeps stock through Tether.",
   open: "Open",
   live: "Live",
   notLive: "Not live",
@@ -118,7 +118,7 @@ export const WARDS = {
   count: {
     open: "Count the ward",
     title: (ward: string) => `Count ${ward}`,
-    lede: "Type what you find. Nothing MedSync holds is shown until the count is saved.",
+    lede: "Type what you find. Nothing Tether holds is shown until the count is saved.",
     perProduct: "This ward keeps one figure per product",
     perProductRefused:
       "One figure per product is not allowed until the ward's allocation rule is signed.",
@@ -186,7 +186,7 @@ export const WARDS = {
         : `${product}, every batch: recalled. Set it aside for the pharmacy.`,
   },
   surplus: "Counts found more on the ward than was issued",
-  controlledPaper: `${STORES_B.paperStillApplies} MedSync keeps no running ward controlled drugs register.`,
+  controlledPaper: `${STORES_B.paperStillApplies} Tether keeps no running ward controlled drugs register.`,
   factor: {
     title: "Your second factor",
     lede: "Type your password and authenticator code to confirm.",
@@ -199,7 +199,7 @@ export const WARDS = {
 
 export const CARTS = {
   title: "Emergency carts",
-  none: "No emergency cart is kept through MedSync yet.",
+  none: "No emergency cart is kept through Tether yet.",
   overdue: "Overdue for a check",
   neverChecked: "Not checked yet",
   lastCheck: (when: string) => `Last checked ${when}`,

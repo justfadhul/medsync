@@ -78,7 +78,7 @@ export const PartnerLegalPayload = z.object({
   breachContact: z.string().trim().min(3).max(200),
 });
 
-/** D-LAB4-21: what MedSync may ever send. No diagnosis, phone number or address exists here. */
+/** D-LAB4-21: what Tether may ever send. No diagnosis, phone number or address exists here. */
 export const FIELD_ALLOW_LIST = [
   "hospital_number",
   "name",
@@ -141,7 +141,7 @@ const daysBetween = (from: string, to: string) =>
   Math.floor((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 /**
- * PT-4, D-LAB4-20, D-LAB4-22: may MedSync send electronically to this partner for this referral? The connection
+ * PT-4, D-LAB4-20, D-LAB4-22: may Tether send electronically to this partner for this referral? The connection
  * needs a complete legal record and a signed agreement; a partner abroad needs safeguards or the patient's
  * recorded consent on the referral; a passed review date informs, then stops sending after the operational days.
  */

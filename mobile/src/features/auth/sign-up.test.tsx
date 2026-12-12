@@ -80,25 +80,25 @@ const FULL: SignupDraft = {
   password: PASSWORD,
 };
 
-/** The legal words as the web sends them. The phone must show them exactly, "MedSync" included. */
+/** The legal words as the web sends them. The phone must show them exactly, "Tether" included. */
 const NOTICE: SignupNotice = {
   open: true,
   notice: {
     version: "v3",
     sha: "abc",
-    body: "The full notice. MedSync keeps your records for your care.",
+    body: "The full notice. Tether keeps your records for your care.",
     effective: "1 Nov 2026",
   },
   summary: [
     "We use what you enter to run your account and to connect you with partner facilities.",
     "We never share details that identify you with anyone for marketing.",
   ],
-  agree: "I agree to MedSync's data-processing notice",
+  agree: "I agree to Tether's data-processing notice",
   sms: {
     version: "s2",
     sha: "def",
     label: "Send me SMS about my bookings",
-    body: "MedSync may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out.",
+    body: "Tether may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out.",
     declined:
       "Without SMS we can only reach you inside the app. People who turn this off miss visits more often.",
     receipt: "You will still get one SMS with the code each time you book.",
@@ -350,12 +350,12 @@ describe("the consent and SMS wording is unchanged", () => {
     expect(screen.getByText("Notice v3")).toBeTruthy();
     for (const line of NOTICE.summary) expect(screen.getByText(line)).toBeTruthy();
 
-    expect(screen.getByText("I agree to MedSync's data-processing notice")).toBeTruthy();
+    expect(screen.getByText("I agree to Tether's data-processing notice")).toBeTruthy();
     expect(screen.getByText("Required to create your account")).toBeTruthy();
     expect(screen.getByText("Send me SMS about my bookings")).toBeTruthy();
     expect(
       screen.getByText(
-        "MedSync may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out. Without SMS we can only reach you inside the app. People who turn this off miss visits more often. You will still get one SMS with the code each time you book.",
+        "Tether may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out. Without SMS we can only reach you inside the app. People who turn this off miss visits more often. You will still get one SMS with the code each time you book.",
       ),
     ).toBeTruthy();
 
@@ -363,13 +363,13 @@ describe("the consent and SMS wording is unchanged", () => {
     expect(screen.queryByText(NOTICE.notice!.body)).toBeNull();
     await fireEvent.press(screen.getByText("Read the full notice (v3, effective 1 Nov 2026)"));
     expect(
-      screen.getByText("The full notice. MedSync keeps your records for your care."),
+      screen.getByText("The full notice. Tether keeps your records for your care."),
     ).toBeTruthy();
     expect(screen.getByText("Hide the full notice")).toBeTruthy();
 
     // Both boxes start unticked, and each is its own answer (law L9).
     const agree = screen.getByLabelText(
-      "I agree to MedSync's data-processing notice. Required to create your account",
+      "I agree to Tether's data-processing notice. Required to create your account",
     );
     expect(agree.props.accessibilityState).toMatchObject({ checked: false });
     await fireEvent.press(agree);

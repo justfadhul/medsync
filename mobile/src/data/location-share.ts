@@ -12,7 +12,7 @@ export { SHARE_MAX_MINUTES, clockWords, leftWords, shouldWrite } from "@patient-
  * "Share my live location" (ADR 0402, migration 0185): one row in
  * `public.location_shares`, patient-only under RLS. The database makes the
  * link's token; the phone only keeps the latest position on the row (never a
- * trail), at most one write every 20 seconds, and only while MedSync is open
+ * trail), at most one write every 20 seconds, and only while Tether is open
  * (Expo Go has no background location on iOS). Family read it through
  * `location_share_view(token)` on the web page `/share/location/<token>`.
  *

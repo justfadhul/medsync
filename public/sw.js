@@ -1,5 +1,5 @@
 /*
- * MedSync service worker — the offline shell and nothing more (ADR 0088).
+ * Tether service worker — the offline shell and nothing more (ADR 0088).
  *
  * Precaches one static page, /offline, and serves it ONLY when a navigation
  * request fails. Every other request — pages, data, the API — goes straight

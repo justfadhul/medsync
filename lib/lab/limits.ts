@@ -302,7 +302,7 @@ export async function evaluateReport(
   return out;
 }
 
-/** CF-1: the hospital's signed limits and response times decide whether MedSync flags. */
+/** CF-1: the hospital's signed limits and response times decide whether Tether flags. */
 export async function flaggingActiveFor(
   hospitalId: string,
   database: EmrDb,

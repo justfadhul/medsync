@@ -303,7 +303,7 @@ Items 3, 8 and 9 are adapted for Uganda (address, year of independence 1962, cur
 
 1. REF-EX-AMTS-IMPAIRED: 6 (BGS) or 7 (prototype and many UK units).
 2. REF-EX-WAIST: "at or above" (IDF) or "above" (WHO) at the thresholds.
-3. respiratory_distress_severity: sign the MedSync draft grading or replace it.
+3. respiratory_distress_severity: sign the Tether draft grading or replace it.
 4. Pitting oedema: sign one scale as the house standard.
 5. Hypoglycaemia: reconcile ADA levels with UCG 2023 section 1.1.6.
 6. ROSIER weights and the 3.5 mmol/L pre-check: verify against Nor 2005.

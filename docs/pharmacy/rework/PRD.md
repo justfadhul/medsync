@@ -1,4 +1,4 @@
-# PRD — MedSync Pharmacy Workspace Rework
+# PRD — Tether Pharmacy Workspace Rework
 
 Status: ready to build · Owner: Usama Fadhul · Date: 30 Oct 2026
 Reference implementation: `prototype/` (open `prototype/index.html` in a browser). **When this PRD and the prototype disagree on behaviour, the prototype wins; when they disagree on safety, this PRD wins.**

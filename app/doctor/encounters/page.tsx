@@ -9,7 +9,7 @@ import { encounterEngineLive } from "@/lib/encounter/feature";
 import { doctorWorkspace } from "@/lib/workspace/feature";
 import { DoctorEmptyState } from "../_components/empty-state";
 
-export const metadata: Metadata = { title: "Encounters · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Encounters · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

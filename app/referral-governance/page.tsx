@@ -19,7 +19,7 @@ import {
   WordingDialog,
 } from "./_components/governance-forms";
 
-export const metadata: Metadata = { title: "Referral governance · MedSync" };
+export const metadata: Metadata = { title: "Referral governance · Tether" };
 export const dynamic = "force-dynamic";
 
 const STATE = {

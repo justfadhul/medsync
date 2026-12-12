@@ -1,6 +1,6 @@
 # Prompt for Claude Code: replace Set-up › People and roster
 
-Paste everything below the line into Claude Code, opened at the root of the MedSync repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. You can run this on its own, or after `PROMPT-MEDICINES.md`; it reuses that prompt's rules machinery.
+Paste everything below the line into Claude Code, opened at the root of the Tether repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. You can run this on its own, or after `PROMPT-MEDICINES.md`; it reuses that prompt's rules machinery.
 
 ---
 

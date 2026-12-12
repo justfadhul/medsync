@@ -21,7 +21,7 @@ import {
   returnWardStock,
 } from "./actions";
 
-export const metadata: Metadata = { title: "Ward stock · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Ward stock · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

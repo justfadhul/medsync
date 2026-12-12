@@ -5,7 +5,7 @@ import { useRecords } from "@/data/records";
 
 /**
  * Lab tests (ADR 0342 §2). No result value reaches a patient anywhere in
- * MedSync yet, so this shows only what is true: the tests a clinician ordered
+ * Tether yet, so this shows only what is true: the tests a clinician ordered
  * on a shared visit, grouped by visit, each with that summary's own sentence
  * about results. No values, ranges or targets exist here, real or invented.
  */

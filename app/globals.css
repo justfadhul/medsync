@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /* ──────────────────────────────────────────────────────────────────────────
-   MedSync Chroma tokens (ADR 0162) — see DESIGN-medsync.md, the authoritative
+   Tether Chroma tokens (ADR 0162) — see DESIGN-medsync.md, the authoritative
    spec. Generated from the Chroma design system's tokens.json: values live as
    CSS variables in :root / .dark so they flip with the theme class on <html>;
    @theme inline tells Tailwind v4 to generate utilities that reference them
@@ -329,7 +329,7 @@
   --shadow-control: var(--shadow-control-value);
   --shadow-primary: var(--shadow-primary-value);
 
-  /* ─── Lab workspace v2: MedSync Tide at desk density (ADR 0344) ─────────
+  /* ─── Lab workspace v2: Tether Tide at desk density (ADR 0344) ─────────
      Values live in the `:root:has([data-lab-tide])` block below, so they exist only while the lab shell
      is on the page (dialogs and popovers portal to <body> and still inherit them). */
   --color-tide-lagoon: var(--tide-lagoon);
@@ -1344,7 +1344,7 @@ select:not([multiple]):not([size]):not(.appearance-none) {
   padding-right: 2.25rem;
 }
 
-/* ─── Lab workspace v2: MedSync Tide at desk density (ADR 0344, D-UI-02) ─────────────────────────────
+/* ─── Lab workspace v2: Tether Tide at desk density (ADR 0344, D-UI-02) ─────────────────────────────
    Applies only while the lab shell (`data-lab-tide`) is on the page. It re-pins the ink ramp to Tide's
    navy-tinted greys and the semantic roles to Tide's ground, so every shared component inside the lab
    takes the Tide look without a fork. The lab ships light (D-UI-11): this block wins over `.dark`.
@@ -1436,7 +1436,7 @@ select:not([multiple]):not([size]):not(.appearance-none) {
   --tide-sunken: #1b2540;
 }
 
-/* ─── MedSync Tide everywhere (D-TW-01, D-TW-15) ───────────────────────────────────────────────────
+/* ─── Tether Tide everywhere (D-TW-01, D-TW-15) ───────────────────────────────────────────────────
    A route group turns Tide by rendering `data-ds="tide"` (lib/design/tide.ts, TIDE_SURFACES). It takes
    the lab's re-pin above, plus Tide's face and radii, and Tide Navy when the viewer chose dark.
    Kept out of the lab block so the lab stays pixel-equal (D-TW-13). */

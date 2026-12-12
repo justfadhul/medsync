@@ -11,7 +11,7 @@ import { ipcScope } from "@/lib/ipc/scope";
 import { AlertDialog, ClearFlagDialog } from "./_components/ipc-forms";
 import { IpcNav } from "./_components/ipc-nav";
 
-export const metadata: Metadata = { title: "Lab alerts · Infection prevention · MedSync" };
+export const metadata: Metadata = { title: "Lab alerts · Infection prevention · Tether" };
 export const dynamic = "force-dynamic";
 
 const at = new Intl.DateTimeFormat("en-GB", {

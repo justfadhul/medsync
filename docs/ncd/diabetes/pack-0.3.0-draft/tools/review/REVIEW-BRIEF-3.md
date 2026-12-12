@@ -1,6 +1,6 @@
-# Second independent clinical review: MedSync diabetes knowledge pack 0.3.0-draft
+# Second independent clinical review: Tether diabetes knowledge pack 0.3.0-draft
 
-MedSync is a hospital system for Uganda. This pack teaches its encounter system diabetes: who to test (suspect), what confirms (confirm), which type (classify), how each organ and the control stand (stratify), what to do next (act), and which signals go to triage (acute_route). It is DECISION SUPPORT: a clinician confirms every diagnosis, order and prescription.
+Tether is a hospital system for Uganda. This pack teaches its encounter system diabetes: who to test (suspect), what confirms (confirm), which type (classify), how each organ and the control stand (stratify), what to do next (act), and which signals go to triage (acute_route). It is DECISION SUPPORT: a clinician confirms every diagnosis, order and prescription.
 
 Version 0.2.0 was reviewed and found unsafe to sign (41 findings; see `review/R1-clinical.json`). Version 0.3.0 claims to fix them. **You did not write the fixes. Your job is to find what is still wrong, and what the fixes broke, before a Clinical Safety Officer signs.** Assume the fixes introduced new errors: 22 rules, 8 management steps and 4 therapy flags were added in one pass.
 

@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 /**
  * The one caller for Supabase Edge Functions from this app.
  *
- * Every write in MedSync goes through a function, never through the client:
+ * Every write in Tether goes through a function, never through the client:
  * the anon key in this binary grants nothing a patient could not already do,
  * and the privileged mutation runs server-side where the caller's scope is
  * re-checked. This helper is the whole transport layer for that.

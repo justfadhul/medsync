@@ -59,7 +59,7 @@ export const REF_HMIS_AGEBANDS: RefEntry & { data?: HmisAgeBands } = {
 
 export const REF_HMIS_MAP: RefEntry & { data?: HmisCategoryMap } = {
   id: "REF-HMIS-MAP",
-  text: "Mapping from MedSync diagnosis terms to HMIS 105 diagnosis categories.",
+  text: "Mapping from Tether diagnosis terms to HMIS 105 diagnosis categories.",
   source: `${HMIS_MANUAL}; HMIS 105 diagnosis list`,
   url: "docs/emr/emr-clinical-reference.md#11-hmis-and-idsr-alignment",
   verifiedOn: "2026-09-26", // drafted; verified when signed

@@ -4,7 +4,7 @@ import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "@/lib/utils";
 
 /**
- * MedSync Chroma text field (ADR 0162): 34px, `radius-md`, `input` edge with
+ * Tether Chroma text field (ADR 0162): 34px, `radius-md`, `input` edge with
  * `shadow-control`; focus is a `ring` border plus a 3px `teal-tint` halo;
  * invalid is a `destructive` border with an `alert-bg` halo.
  */

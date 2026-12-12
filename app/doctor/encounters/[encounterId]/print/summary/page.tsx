@@ -12,7 +12,7 @@ import {
 } from "@/components/emr/print-views";
 import { includeSet, loadPrint, restrictedChoices } from "../_lib/load";
 
-export const metadata: Metadata = { title: "Visit summary · MedSync" };
+export const metadata: Metadata = { title: "Visit summary · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function VisitSummaryPrintPage({ params, searchParams }: PrintPageProps) {

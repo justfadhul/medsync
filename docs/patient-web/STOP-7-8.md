@@ -30,5 +30,5 @@ Not built, for the owner:
   returns contacts and facilities only.
 - Phone-code and health-card sign-in stay off (`mobilePhoneOtp`, `mobileQrSignIn`).
 - Idle time is counted per tab.
-- Fixed in passing: every patient-web page title read "… · MedSync · MedSync" (the root template adds it).
+- Fixed in passing: every patient-web page title read "… · Tether · Tether" (the root template adds it).
   The old patient pages still double it.

@@ -485,7 +485,7 @@ component. The module is generic (`lib/exchange/**`) and connections are adapter
 **0316 The matching rule and the reconciliation queue.** A partner result files only when its identifier maps to
 exactly one open referral and name with date of birth, or the hospital number, agrees; an analyser result only when
 its sample id maps to exactly one received specimen with a mapped code, matching unit and an unreleased component.
-Everything else waits with one reason, values hidden. MedSync never creates a patient, order or specimen from a
+Everything else waits with one reason, values hidden. Tether never creates a patient, order or specimen from a
 message and never picks a candidate. Manual filing needs a confirmation type, a second person and a reason.
 
 **0317 The analyser bridge: build or reuse, drivers from makers' documents, shadow run.** Records D-LAB4-14 after the

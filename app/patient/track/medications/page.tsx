@@ -22,7 +22,7 @@ import { AddMedicationSheet, MedActions } from "./_components/med-actions";
 import { PatientRefillsSection } from "./_components/patient-refills";
 import { PharmacyReport } from "./_components/pharmacy-report";
 
-export const metadata: Metadata = { title: "Medications · MedSync" };
+export const metadata: Metadata = { title: "Medications · Tether" };
 export const dynamic = "force-dynamic";
 
 const PAGE_PATH = "/patient/track/medications";
@@ -63,7 +63,7 @@ export default async function PatientMedicationsPage({ searchParams }: PageProps
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Medications"
+        eyebrow="Tether · Medications"
         title="What you take"
         description="A list you manage yourself. Give each one the times you take it and it turns up on your dose timeline."
         backHref="/patient/track"

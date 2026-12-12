@@ -19,7 +19,7 @@ import { Refusal, SELECT, TARGET } from "./review-dialogs";
  * batch by batch. The witness chooses their own name from the staff allowed to witness (never the
  * supplier, who is not listed) and types their own password and authenticator code; both fields are
  * emptied after every try and nothing typed is kept (D-PH1-42). The count's figures are typed, not
- * pre-filled, and committed by "Check the count" before MedSync's figure is shown; once committed they
+ * pre-filled, and committed by "Check the count" before Tether's figure is shown; once committed they
  * cannot be retyped (CD-3).
  */
 
@@ -169,7 +169,7 @@ export interface CountedLine {
 
 /**
  * CD-3: "In the cupboard before", typed per batch; Check the count commits it (a witnessed count event)
- * and only the answer carries MedSync's figure. A difference is shown in amber with B-51; the supply
+ * and only the answer carries Tether's figure. A difference is shown in amber with B-51; the supply
  * continues from the counted figure. `supplying` adds "Supplying" and "In the cupboard after".
  */
 export function ControlledCount({

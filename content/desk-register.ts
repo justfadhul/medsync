@@ -7,7 +7,7 @@ export const DESK_REGISTER = {
   open: "Register new patient",
   title: "Register a new patient",
   /** DRAFT (owner). */
-  lead: "For someone with no MedSync account. They get a patient code at once. They can't sign in with it.",
+  lead: "For someone with no Tether account. They get a patient code at once. They can't sign in with it.",
   sections: { about: "About the patient", place: "Where they live" },
   /** DRAFT (owner). */
   phoneHint: "The patient's own mobile. Reminders go to it.",
@@ -49,7 +49,7 @@ export const DESK_CLAIM = {
   given: "Write this on the patient's slip, or read it out:",
   /** DRAFT (owner). */
   how: (until: string) =>
-    `On MedSync's sign-up page they choose "Use the code they gave you", and enter it with their mobile number. It works once, until ${until}. A new code replaces this one.`,
+    `On Tether's sign-up page they choose "Use the code they gave you", and enter it with their mobile number. It works once, until ${until}. A new code replaces this one.`,
 } as const;
 
 /** The patient's side: /signup/patient/claim. DRAFT (owner) unless it is sign-up's own wording. */

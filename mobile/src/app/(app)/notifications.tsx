@@ -29,7 +29,7 @@ const FILTERS: { key: NotifFilter; label: string }[] = [
 const GROUPS: NotifGroup[] = ["today", "yesterday", "earlier"];
 
 /**
- * Notifications (F-06): the messages MedSync sent this patient and the
+ * Notifications (F-06): the messages Tether sent this patient and the
  * medicines due now, grouped by day and filterable, each with the action it
  * asks for inside the row so "I took it" never needs another screen.
  */

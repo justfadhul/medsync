@@ -1,6 +1,6 @@
 # Prompt for Claude Code: replace Stock › Main store
 
-Paste everything below the line into Claude Code, opened at the root of the MedSync repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it after `PROMPT-MEDICINES.md`, `PROMPT-ROSTER.md` and `PROMPT-SETUP.md`: it reuses their rules registry, roster (witnesses), places, top-up levels and fridge data.
+Paste everything below the line into Claude Code, opened at the root of the Tether repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it after `PROMPT-MEDICINES.md`, `PROMPT-ROSTER.md` and `PROMPT-SETUP.md`: it reuses their rules registry, roster (witnesses), places, top-up levels and fridge data.
 
 ---
 

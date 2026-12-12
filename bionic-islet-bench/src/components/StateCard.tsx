@@ -13,7 +13,7 @@ import { Panel } from "./Panel.tsx";
 
 /**
  * The safety supervisor's verdict, the evidence behind it, what autonomy that
- * buys, and what MedSync outside the body would be doing about it.
+ * buys, and what Tether outside the body would be doing about it.
  */
 export function StateCard() {
   useBench((s) => s.tick);
@@ -75,7 +75,7 @@ export function StateCard() {
       </ul>
 
       <h3 className="mt-3 font-mono text-[10px] uppercase tracking-wider text-muted">
-        What MedSync would be doing
+        What Tether would be doing
       </h3>
       <p className="mt-1 text-micro leading-snug text-[#cfd8e6]">{posture}</p>
 

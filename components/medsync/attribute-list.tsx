@@ -13,7 +13,7 @@ export interface Attribute {
 }
 
 /**
- * A record's fields as two columns (MedSync Chroma): an icon and label on the
+ * A record's fields as two columns (Tether Chroma): an icon and label on the
  * left in `caption` `muted-foreground`, the value on the right at `body-s`,
  * rows at least 34px, hover `ink-50`.
  */

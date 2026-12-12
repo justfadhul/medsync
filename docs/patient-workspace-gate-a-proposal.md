@@ -20,7 +20,7 @@
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home redesign                        | Connection-state banner; bottom-anchored quick actions; today's tracking glance.                                                                        |
 | Section A — Self-tracking            | "Log a reading" sheet · trends view · self-medications + adherence · personal notes. **All clearly labelled "for your own tracking — not yet shared."** |
-| Section B — Hospital directory       | Browse + search + filter MedSync hospitals (`active` only); select → updates `primaryFacilityId`; deep-link to book.                                    |
+| Section B — Hospital directory       | Browse + search + filter Tether hospitals (`active` only); select → updates `primaryFacilityId`; deep-link to book.                                     |
 | Section D — My care (locked)         | Inviting "available once you connect" panel when unaffiliated; placeholder for the clinical-module-driven view when affiliated.                         |
 | Section E — Profile + consent centre | View/edit own profile; consent-and-sharing list; notification prefs; optional MFA enrolment.                                                            |
 

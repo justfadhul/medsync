@@ -12,7 +12,7 @@ import { ipcScope } from "@/lib/ipc/scope";
 import { CheckEntry, EntryDialog, SignEntry } from "../_components/ipc-forms";
 import { IpcNav } from "../_components/ipc-nav";
 
-export const metadata: Metadata = { title: "Alert list · Infection prevention · MedSync" };
+export const metadata: Metadata = { title: "Alert list · Infection prevention · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

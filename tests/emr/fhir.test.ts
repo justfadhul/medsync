@@ -359,7 +359,7 @@ describe("codes", () => {
     };
     expect(JSON.stringify(conceptCode("cond.hypertension", idx))).not.toContain("I10");
   });
-  it("keeps the MedSync concept id as the primary coding", () => {
+  it("keeps the Tether concept id as the primary coding", () => {
     expect(get(conceptCode("obs.potassium", INDEX), "coding.0")).toMatchObject({
       system: SYSTEMS.concept,
       code: "obs.potassium",

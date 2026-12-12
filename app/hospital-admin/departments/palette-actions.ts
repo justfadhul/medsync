@@ -34,7 +34,7 @@ export async function hubPaletteEntries(): Promise<
         id: `dep-${d.id}`,
         group: "Departments",
         label: d.name,
-        hint: d.parentId ? "Unit" : d.live ? "Live" : "Not on MedSync yet",
+        hint: d.parentId ? "Unit" : d.live ? "Live" : "Not on Tether yet",
         href: `${base}?open=${d.parentId ?? d.id}`,
       })),
     ...wards

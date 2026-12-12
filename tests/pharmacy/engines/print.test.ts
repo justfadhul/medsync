@@ -422,7 +422,7 @@ describe("DL-1 to DL-3: the dispensing log", () => {
     expect(dispensingLog([], null).rows).toHaveLength(0);
   });
 
-  it("DL-1: unconfirmed map prints the notice and MedSync's order", () => {
+  it("DL-1: unconfirmed map prints the notice and Tether's order", () => {
     const log = dispensingLog(day, null);
     expect(log.notice).toBe("Columns not yet confirmed against this hospital's dispensing log.");
     expect(log.notice).toBe(LOG_COPY.notConfirmed);
@@ -431,7 +431,7 @@ describe("DL-1 to DL-3: the dispensing log", () => {
     expect(dispensingLog(day, draft).headings[0]).toBe("Time");
   });
 
-  it("DL-1: a confirmed map sets the columns, blank where MedSync cannot fill", () => {
+  it("DL-1: a confirmed map sets the columns, blank where Tether cannot fill", () => {
     const map: LogColumnMap = {
       confirmed: true,
       columns: [

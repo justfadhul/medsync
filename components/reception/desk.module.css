@@ -1,5 +1,5 @@
 /* Tether reception desk (docs/reception/gate-a-proposal.md). Layout from the Reception Desk canvas, every
-   colour a MedSync Tide token: the local names below are aliases, set once, so the rules read like the canvas.
+   colour a Tether Tide token: the local names below are aliases, set once, so the rules read like the canvas.
    CSS module: class names are scoped, so the canvas's three collisions (.ph, .cbx, .now) cannot recur. */
 .rx,
 .tokens {

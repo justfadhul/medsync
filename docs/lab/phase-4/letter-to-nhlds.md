@@ -1,7 +1,7 @@
 # Letter to NHLDS (draft for the hospital to send)
 
 Prompt Appendix E, Step 0 Q5. The hospital sends it on its letterhead, signed by its own officer. Fill the four
-blanks; do not send from MedSync.
+blanks; do not send from Tether.
 
 | Field                 | Value                                                  |
 | --------------------- | ------------------------------------------------------ |
@@ -18,7 +18,7 @@ blanks; do not send from MedSync.
 **Subject:** Request for interface specifications and onboarding: IRRDS, ResTrack, A-LIS and the National
 Laboratory Data Repository
 
-{Hospital name}, {HMIS facility code}, uses MedSync for its clinical and laboratory records. We refer specimens
+{Hospital name}, {HMIS facility code}, uses Tether for its clinical and laboratory records. We refer specimens
 through the national sample transport network and wish to:
 
 1. create requests and receive results through IRRDS, and receive sample-tracking events from ResTrack, so that

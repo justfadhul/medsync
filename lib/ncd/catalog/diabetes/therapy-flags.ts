@@ -201,7 +201,7 @@ export const THERAPY_FLAGS: TherapyFlag[] = [
       ],
       citation: {
         standard: "local",
-        version: "MedSync clinical reasoning",
+        version: "Tether clinical reasoning",
         title: "Not a guideline position — implementation reasoning, unratified",
         retrieved: RETRIEVED,
         csoSigned: false,
@@ -211,7 +211,7 @@ export const THERAPY_FLAGS: TherapyFlag[] = [
     },
     citation: {
       standard: "local",
-      version: "MedSync clinical reasoning",
+      version: "Tether clinical reasoning",
       title: "Not a guideline position — implementation reasoning, unratified",
       retrieved: RETRIEVED,
       csoSigned: false,

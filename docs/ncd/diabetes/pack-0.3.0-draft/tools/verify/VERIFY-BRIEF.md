@@ -1,4 +1,4 @@
-# Adversarial verification brief: MedSync diabetes reference catalogue (REF-DM)
+# Adversarial verification brief: Tether diabetes reference catalogue (REF-DM)
 
 You are checking clinical reference values that will drive decision support in a hospital system in Uganda. A wrong number here can hurt a patient. Your job is to try to REFUTE each entry, not to agree with it.
 

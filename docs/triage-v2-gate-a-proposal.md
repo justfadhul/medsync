@@ -36,7 +36,7 @@ Deterministic pure engine + worse-of + 154 boundary tests · NEWS2 (all bands ma
 1. **ESI v5 mandatory-vitals rule** (the big miss). For any patient not Step-0/L1: **HR + RR + SpO₂ are required.** If any is missing, the engine **cannot issue a reassuring level (4/5)** — it floors to **L3 + `incompleteVitals` flag** and the UI shows an "Assessment incomplete — obtain HR/RR/SpO₂" banner. Pure, boundary-tested.
 2. **Danger-zone vital reassess-up.** A high-risk vital forces **minimum L2** regardless of aggregate (ESI v5 "reassess upward"): adult HR>100, RR>20, SpO₂<92 (verified v5 thresholds) → acuity floored to 2. Composed into the worse-of as a third track.
 3. **Rapid mode — 1-tap Red** from the worklist: a "Resus now" action → Step-0 life-threat record at L1 in one confirm, bypassing the full form (you don't fill a form for a patient in arrest). New server action `rapidRedAction`, reusing the same audited insert path.
-4. **Inline trend strip.** `fetchRecentVitals` (already in worklist.ts, last 14 days) wired into the dialog as a compact sparkline-style trajectory — the MedSync edge (most ED triage lacks longitudinal vitals).
+4. **Inline trend strip.** `fetchRecentVitals` (already in worklist.ts, last 14 days) wired into the dialog as a compact sparkline-style trajectory — the Tether edge (most ED triage lacks longitudinal vitals).
 5. **Derived metrics with plain-language meaning** — each surfaced metric gets a one-line "what it means" ("Shock Index 1.05 — possible occult shock despite near-normal BP").
 
 Plus craft polish (Part 5) and the ADRs.

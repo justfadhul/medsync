@@ -37,7 +37,7 @@ export const HOSPITAL_FORM = {
 } as const;
 
 export const HOSPITAL_PENDING = {
-  brand: "MedSync",
+  brand: "Tether",
   signOut: "Sign out",
   rejectedTitle: "Your application wasn't approved",
   rejectedBody: (reason: string | null) =>

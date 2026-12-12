@@ -304,7 +304,7 @@ const SwitchOn = z.object({
     .max(200),
   clientKey: key,
 });
-/** LA-6: lots on hand at switch-on, accepted (before MedSync) on the lead's statement. */
+/** LA-6: lots on hand at switch-on, accepted (before Tether) on the lead's statement. */
 export async function grandfatherLotsAction(raw: unknown): Promise<ActionResult> {
   const p = SwitchOn.safeParse(raw);
   if (!p.success) return bad(p.error);

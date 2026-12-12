@@ -1736,7 +1736,7 @@ export class SimEngine {
         this.alert(
           "device",
           "SLNT",
-          "MedSync silence detection: no reading for 30 min. The loop inside the body is still running",
+          "Tether silence detection: no reading for 30 min. The loop inside the body is still running",
         );
       }
     } else {

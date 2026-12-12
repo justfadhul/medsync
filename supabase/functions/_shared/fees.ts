@@ -8,7 +8,7 @@
  * of the sentences, so the number a patient reads while browsing, the number
  * quoted at booking and the number the desk asks for cannot drift.
  *
- * MedSync TAKES NO PAYMENT. PRD §0: it "does NOT sell appointment times"
+ * Tether TAKES NO PAYMENT. PRD §0: it "does NOT sell appointment times"
  * (ruling C2). A fee here is information the patient is told before they
  * commit, and pay at the hospital. Nothing in the product blocks, ranks or
  * refuses on money.
@@ -110,7 +110,7 @@ export function formatUgx(amount: number): string {
  * The sentence a patient reads. Two clauses are NOT optional and are the
  * reason this lives in one file:
  *
- *   "You pay at the hospital, not in the app."  — MedSync takes no payment,
+ *   "You pay at the hospital, not in the app."  — Tether takes no payment,
  *   and a number beside a Book button otherwise reads as a checkout.
  *
  *   "Waivers may apply — ask at the desk."      — MoH July 2025 §2.2(J) makes

@@ -145,7 +145,7 @@ PARENTS = {
         note_after="{subtype} ({stage})"),
     # ---------------------------------------------------------------- hypertensive crisis
     "dx.hypertensive_crisis": dict(
-        why="The sources agree that the BP number alone does not make an emergency: acute organ damage does. The term 'hypertensive urgency' is dropped by ESC 2019, AHA 2024 and AHA/ACC 2025 but kept by ESH 2023 and (as recalled) UCG 2023; MedSync's wording follows decision D-REL-16 and the hypertension pack's D-HTN-01. The BP threshold is the hypertension pack's signed number, not restated here.",
+        why="The sources agree that the BP number alone does not make an emergency: acute organ damage does. The term 'hypertensive urgency' is dropped by ESC 2019, AHA 2024 and AHA/ACC 2025 but kept by ESH 2023 and (as recalled) UCG 2023; Tether's wording follows decision D-REL-16 and the hypertension pack's D-HTN-01. The BP threshold is the hypertension pack's signed number, not restated here.",
         subtypes=[
             st("dx.hypertensive_emergency", "Hypertensive emergency", ["test.urinalysis_dipstick", "test.urea_electrolytes", "test.ecg", "test.troponin", "test.ct_head"],
                "Substantially raised BP with acute hypertension-mediated organ damage: encephalopathy, intracranial haemorrhage or acute ischaemic stroke, acute coronary syndrome, acute heart failure with pulmonary oedema, aortic dissection, retinal haemorrhages or papilloedema, acute kidney injury, eclampsia or severe pre-eclampsia. Uganda's NCD guideline 2019 gives 'BP > 200 mmHg systolic or >120 mmHg diastolic or BP > 180mmHg systolic or >110 mmHg diastolic with symptoms consistent with evidence of end organ damage'.",

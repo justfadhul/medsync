@@ -8,7 +8,7 @@ import { testerFeedback } from "@/db/schema/tester-feedback";
 import { logger } from "@/lib/logger";
 
 export const metadata: Metadata = {
-  title: "Tester feedback · Superadmin · MedSync",
+  title: "Tester feedback · Superadmin · Tether",
   robots: { index: false, follow: false },
 };
 

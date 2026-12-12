@@ -88,7 +88,7 @@ each (WHO; ATP III; ≥6.5 % by WHO; WHO 2023), so the importer brings only the 
 band is kept only as the source text shown beside every viral-load result (LD-05).
 
 **A9. Bands the decisions say never to import:** INR targets (4 bands, LD-09), troponin, D-dimer and thyroid
-(LD-08: the lab types its kit insert). MedSync has no anticoagulation plan to hold INR targets, so LD-09 means
+(LD-08: the lab types its kit insert). Tether has no anticoagulation plan to hold INR targets, so LD-09 means
 no INR range at all in this phase; building the plan is out of scope.
 
 **A10. Children's bands that straddle LD-06's ages.** Lugada's 1–6-year band crosses 18 months; importing it

@@ -24,7 +24,7 @@ export function IconButton({
   /**
    * `card` sits on the page; `onPrimary` sits on the teal hero; `critical`
    * is the red disc, and it is drawn ONLY by `EmergencyButton` — red on a
-   * MedSync surface means the emergency affordance and nothing else (ADR 0085 §5).
+   * Tether surface means the emergency affordance and nothing else (ADR 0085 §5).
    */
   tone?: "card" | "onPrimary" | "critical";
 }) {

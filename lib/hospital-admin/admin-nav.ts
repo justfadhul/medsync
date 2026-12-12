@@ -31,7 +31,7 @@ const fill = (t: string, n: number) => t.replace("{n}", String(n));
 
 /**
  * The groups. Intake stays off the menu on the Tether domain, where arrivals are the front desk's (ADR 0500); on
- * MedSync's domain it stays until the desk covers every arrival type (ADR 0520).
+ * Tether's domain it stays until the desk covers every arrival type (ADR 0520).
  */
 export function adminNavGroups(opts: {
   tether: boolean;

@@ -4,7 +4,7 @@
  * lists, and the hospital's whole test menu to search; on the right the order being built, each
  * test with its priority and how often. Nothing is sent: the tests go to the plan's basket.
  *
- * MedSync ticks nothing: the clinician chooses every test. A test the profile lists that is not on
+ * Tether ticks nothing: the clinician chooses every test. A test the profile lists that is not on
  * the hospital's menu is stated, never offered.
  */
 import type { Draft, TestDesk } from "./clerk-data";

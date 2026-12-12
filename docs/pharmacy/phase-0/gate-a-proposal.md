@@ -252,7 +252,7 @@ Given            Patient                       Medicine             Amount (as r
 - **The note**, as Appendix B.
 - **Derived values:** with one or more points, `pharmacy_dispensing_points` and `pharmacy_24h` are derived. The
   derivation reads `service_hours` text "24 hours" exactly; anything else is not 24 h.
-- **Not built:** the canvas's "Live on MedSync" chip and the per-unit Archive button. The hub has neither today (§5.11).
+- **Not built:** the canvas's "Live on Tether" chip and the per-unit Archive button. The hub has neither today (§5.11).
 
 ### 4.6 Refused, and flag off
 

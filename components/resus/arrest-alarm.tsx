@@ -171,7 +171,7 @@ export function ArrestAlarm({
   useEffect(() => {
     if (!active) return;
     const previous = document.title;
-    document.title = "CARDIAC ARREST — MedSync";
+    document.title = "CARDIAC ARREST — Tether";
     return () => {
       document.title = previous;
     };

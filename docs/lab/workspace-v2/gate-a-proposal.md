@@ -30,7 +30,7 @@ Until the copy is signed, the house rule keeps the `LAB_WORKSPACE_V2` flag off i
 
 | #       | Decision          | Adopted                                                                                                                                                                                |
 | ------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-UI-01 | Lab design system | MedSync Tide at desk density for `/lab` only. Recorded as a lab section in `DESIGN-medsync.md`. Supersedes ADR 0340's "Tide is mobile only" for `/lab` (ADR 0344)                      |
+| D-UI-01 | Lab design system | Tether Tide at desk density for `/lab` only. Recorded as a lab section in `DESIGN-medsync.md`. Supersedes ADR 0340's "Tide is mobile only" for `/lab` (ADR 0344)                       |
 | D-UI-02 | Tokens            | A `lab-tide` utility re-pins the semantic tokens inside the lab shell, plus new `--tide-*` tokens (§4). Figtree for text through `next/font`; Geist Mono for identifiers only          |
 | D-UI-03 | Places            | Today, Bench, Send-outs, Quality, Reports, Set-up. Set-up needs `lab.manage`                                                                                                           |
 | D-UI-04 | Landing           | `lab.manage` → Today; everyone else → Bench                                                                                                                                            |

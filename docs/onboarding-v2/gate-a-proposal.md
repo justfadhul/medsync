@@ -95,7 +95,7 @@ Scope: `PROMPT-ONBOARDING-V2.md`. Baseline: `extraction-2026-09-25.md`. Discover
    - `licensing_body` extended with `unmc`, `ahpc` and `bureau`.
    - Generated `documents_complete`: the authority letter is present, and so is the facility licence unless the facility is `public_moh`.
    - An index on `registry_code`.
-5. **`hospital_leads`:** `facility_level`, `ownership`, `contact_role` and `contact_email` become NULLable, so the short leads ("Ask us to call you", "My hospital isn't on MedSync") fit.
+5. **`hospital_leads`:** `facility_level`, `ownership`, `contact_role` and `contact_email` become NULLable, so the short leads ("Ask us to call you", "My hospital isn't on Tether") fit.
 6. **`facility_locations`:** `hospital_id` PK, lat, lng, `accuracy_m`, `source` (`registry`|`device`), `captured_by/at`, `confirmed_by/at`. RLS: select for the hospital's staff and superadmin; no client writes.
 7. **`onboarding_events`:** form, event, section, `field_key`, `error_code`, `elapsed_ms`, `tab_id`, `created_at`. RLS: superadmin select only; no client writes. Retention of 180 days is enforced by the existing `cleanup-drafts` cron.
 8. **Not added (ponytail, recorded):**
@@ -115,7 +115,7 @@ Scope: `PROMPT-ONBOARDING-V2.md`. Baseline: `extraction-2026-09-25.md`. Discover
 Every visible v2 string lives in **`content/onboarding.ts`** (data, as in `content/auth.ts`). A test enforces the invariants: no "email you", "we'll text", "notify you by email", "cadre", "affiliation" or "tenant" on public v2 surfaces, and reading grade ≤ 8 on patient copy.
 
 - **PROVISIONAL (CSO + lawyer):**
-  - the under-18 message: _"MedSync accounts for people under 18 need a parent or guardian. This isn't available online yet."_
+  - the under-18 message: _"Tether accounts for people under 18 need a parent or guardian. This isn't available online yet."_
   - the three "How we use your details" lines, each restating one v1.0 clause: (a)+(c) running your account and connecting you with partner facilities; no identifying data shared for marketing; a copy or deletion on request.
 - **D19 (lawyer):** v1.0 names no staff-verification purpose. The staff forms show the same three lines, with nothing added.
 

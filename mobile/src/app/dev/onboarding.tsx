@@ -72,12 +72,12 @@ const NOTICE: SignupNotice = {
     "We never share details that identify you with anyone for marketing.",
     "You can ask us for a copy of your data, or to delete it, at any time.",
   ],
-  agree: "I agree to MedSync's data-processing notice",
+  agree: "I agree to Tether's data-processing notice",
   sms: {
     version: "[version]",
     sha: "fixture",
     label: "Send me SMS about my bookings",
-    body: "MedSync may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out.",
+    body: "Tether may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out.",
     declined:
       "Without SMS we can only reach you inside the app. People who turn this off miss visits more often.",
     receipt: "You will still get one SMS with the code each time you book.",

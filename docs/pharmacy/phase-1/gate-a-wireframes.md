@@ -63,7 +63,7 @@ Acting-point chooser (opens as a menu under the top-bar control; never a sheet):
   (RD-3). Downtime entry needs `pharmacyDowntime`.
 - **Counts** are neutral: Queue = prescriptions in scope without an outcome; Open lines = open outcomes; Supplied
   today = hand-overs at this point today; Downtime entry = sheets `to_enter`.
-- **Find a prescription** replaces Phase 0's "Find by patient number": a MedSync number, a prescription number or a
+- **Find a prescription** replaces Phase 0's "Find by patient number": a Tether number, a prescription number or a
   slip code (LB-6). An earlier prescription opens in the Phase 0 view with one action, **[Bring into the queue]**
   (`bringIntoQueue`, dispense), and the line _"Written before this pharmacy began recording in MedSync."_
 - **Phone (390 px):** the sidebar becomes the Phase 0 link row under the top bar; the point chooser stays in the
@@ -192,7 +192,7 @@ outside` (SU-7). "Buys it outside" is absent on a controlled line (CD-4).
 - **Footer buttons:** `saveLineDecisions` stages decisions and moves no stock; **[Continue to hand-over]** is enabled
   when at least one line is to be supplied and each other line has a decision, an outcome or an open query.
 - **Inpatient (D-PH1-02 off):** ward prescriptions show no decision radios, only acceptance and query, with _"Ward
-  doses come from ward stock, which MedSync does not count yet."_ Acceptance writes `reviewed` (LO-6).
+  doses come from ward stock, which Tether does not count yet."_ Acceptance writes `reviewed` (LO-6).
 - **Refused / not live:** at a point that is not live the page is the Phase 0 read-only view. A co-sign line shows
   the co-sign caution and no decision (`awaiting_cosign`, LO-4).
 
@@ -453,7 +453,7 @@ When you record it
 
 - **Second identifier, as built (5.14):** the date of birth or phone on file, typed and compared on the server
   (`checkSecondIdentifier`; SQL date compare, `blindIndex(typed) = phone_hmac` with a decrypt fallback, Q17). The
-  MedSync number and a tick list are **not** offered. No stored value reaches the client or assistive technology.
+  Tether number and a tick list are **not** offered. No stored value reaches the client or assistive technology.
   Every attempt is logged in `pharmacy_identity_attempts`; after five wrong ones the field closes for this
   hand-over and only **Identified another way** remains (`recordIdentifiedAnotherWay`, listed for the in-charge).
 - **Label mode, as built (5.14):** a setting of the point (`label_mode`, D-PH1-17). At a hand-written point section
@@ -632,7 +632,7 @@ shown as low.
 ```
 Controlled supply · Patient Nine-9 · MS-2026-00009 · F · [age] · Outpatients
 Prescribed by Medical officer · witnessed at prescribing          Controlled drug   (no signed class)
-▲ MedSync's record does not replace the paper. Keep the signed prescription and make the entry in the
+▲ Tether's record does not replace the paper. Keep the signed prescription and make the entry in the
   hospital's controlled drugs register, as you do today.
 Fixture injection D, injection, S1 · [directions as written] · to supply [2] ampoules · FX-010
 1  The witness
@@ -642,9 +642,9 @@ Fixture injection D, injection, S1 · [directions as written] · to supply [2] a
 2  The count, batch by batch (with the witness present)
    FX-010 · exp 02/2027   In the cupboard before [__]                    [Check the count]
    ── after Check the count ──
-   FX-010   You counted 9 · MedSync's figure 9 · ✓ matches
+   FX-010   You counted 9 · Tether's figure 9 · ✓ matches
             Supplying 2   In the cupboard after 7
-   (or)     ▲ You counted 8 · MedSync's figure 9. The count does not match the record. Record the
+   (or)     ▲ You counted 8 · Tether's figure 9. The count does not match the record. Record the
             difference; it goes to the pharmacy in charge.         Supply continues from 8.
 3  Paper that still applies
    [ ] The signed prescription is here, matches what is on this screen, and will be kept.
@@ -661,7 +661,7 @@ Fixture injection D, injection, S1 · [directions as written] · to supply [2] a
 'password+totp'`, `attested_at` in `pharmacy_attestations`. Five failures lock the attestation for this action.
   The witness list is PA2-6 (proposed: any holder of `pharmacy.dispense`); the supplier is never offered.
 - **Count committed, then figure, as built (5.14):** the typed figure is written as a witnessed count event
-  (`recordControlledCount`) **before** MedSync's balance is returned; it cannot be retyped. A difference writes a
+  (`recordControlledCount`) **before** Tether's balance is returned; it cannot be retyped. A difference writes a
   `controlled_difference` and a witnessed `count_correction`.
 - **Reached** only after a pharmacist accepted every line (CD-2); `recordControlledSupply` records all lines,
   controlled and not, in one transaction. "Changed since printing" would sit in the head (CD-8) but cannot be
@@ -801,7 +801,7 @@ In stock today:  A medicine the pharmacy owed you is in stock at {hospital messa
 │ # │Time │Patient │Medicine │Why │Owed / buy outside                                          │
 │ … (rows 1–6)                                                                                  │
 │ ENTRY INTO MEDSYNC   Entered by ________  Signature ________  Date and time ________          │
-│ Write each time as it happened. MedSync keeps that time and marks the record "Entered after   │
+│ Write each time as it happened. Tether keeps that time and marks the record "Entered after    │
 │ downtime". Controlled drugs also go in the register as usual.                                 │
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -920,9 +920,9 @@ Live point:        Live since 13 Oct 08:00.  [Switch off]  → reason, then a se
 | Slip titled "Medicine not supplied: to fill at another pharmacy", no signature box              | §5.2                                                         |
 | Open lines has no "With the prescriber" tab; returned lines stay in the queue as Queried        | §7.1, §2 stage filter                                        |
 | "Send for it from another point" is a request plus a two-movement transfer                      | §5.1, §8.1 (requests at the top), §8.2 Send to another point |
-| Second identifier is the typed date of birth or phone, not the MedSync number or a tick list    | §6 section 1                                                 |
+| Second identifier is the typed date of birth or phone, not the Tether number or a tick list     | §6 section 1                                                 |
 | Label mode is a setting of the point; labels are not always printed                             | §6 section 2, §13, §14                                       |
-| Controlled: witness first, count typed and committed, then MedSync's figure                     | §9.1                                                         |
+| Controlled: witness first, count typed and committed, then Tether's figure                      | §9.1                                                         |
 | Stock count is blind; no expected figure beside it                                              | §8.2 Count                                                   |
 | Messages name the hospital's message name only, and say "in stock today"                        | §11.2                                                        |
 | Reverse, correct the record, decline, close as not collected, days covered, look-back are built | §7.3, §7.4, §3.1, §2, §3.1, §7.2                             |

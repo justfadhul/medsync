@@ -48,7 +48,7 @@ export function AcceptConsentForm({
         invalid={state.field === "consent"}
         version={version}
         bodySha256={bodySha256}
-        label="I agree to MedSync's data-processing notice"
+        label="I agree to Tether's data-processing notice"
         description="The exact text above is recorded against your account."
       />
 

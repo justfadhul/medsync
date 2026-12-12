@@ -9,7 +9,7 @@ import { requireHospitalAdminScope } from "@/lib/hospital-admin/scope";
 import { liveCutover, readinessFor } from "@/lib/lab/cutover-store";
 import { BriefingForm, SwitchControls } from "./switch-controls";
 
-export const metadata: Metadata = { title: "One result path · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "One result path · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 const TITLES = {

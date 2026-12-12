@@ -1,6 +1,6 @@
 ---
 name: booking-app-build-state
-description: "Where the MedSync Book build stands (branch feat/booking-app) — gates A′–H, the UI pass, then the 2026-09-21 ADR 0095 round (symptoms at booking, staff patient card, coloured/custom blocks) built and DEPLOYED; then ADR 0096 (symptom shortlist on the homes) + the Front door station rework, deployed (head e7af753); what is pending"
+description: "Where the Tether Book build stands (branch feat/booking-app) — gates A′–H, the UI pass, then the 2026-09-21 ADR 0095 round (symptoms at booking, staff patient card, coloured/custom blocks) built and DEPLOYED; then ADR 0096 (symptom shortlist on the homes) + the Front door station rework, deployed (head e7af753); what is pending"
 metadata:
   node_type: memory
   type: project

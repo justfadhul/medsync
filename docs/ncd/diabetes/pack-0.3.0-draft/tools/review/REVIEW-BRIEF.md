@@ -1,6 +1,6 @@
-# Independent review brief: MedSync diabetes knowledge pack (draft 0.2.0)
+# Independent review brief: Tether diabetes knowledge pack (draft 0.2.0)
 
-MedSync is a hospital system for Uganda. This pack teaches its encounter system diabetes: who to test (suspect), what confirms (confirm), which type (classify), how each organ and the control stand (stratify), what to do next (act), and which signals go to triage (acute_route). It is DECISION SUPPORT: a clinician confirms every diagnosis, order and prescription. You did not write this pack. Your job is to find what is wrong with it before a Clinical Safety Officer signs it. Assume there are errors.
+Tether is a hospital system for Uganda. This pack teaches its encounter system diabetes: who to test (suspect), what confirms (confirm), which type (classify), how each organ and the control stand (stratify), what to do next (act), and which signals go to triage (acute_route). It is DECISION SUPPORT: a clinician confirms every diagnosis, order and prescription. You did not write this pack. Your job is to find what is wrong with it before a Clinical Safety Officer signs it. Assume there are errors.
 
 ## Files (read them from disk)
 Base: 

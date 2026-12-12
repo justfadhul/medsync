@@ -16,7 +16,7 @@ import { ago, alertTitles, missedBy, timelineLine } from "@/lib/lab/criticals/wo
 import { AckPanel, PhoneAckLine, SeenOnce } from "../../_components/critical-ack";
 import { myCriticals } from "../../_lib/criticals";
 
-export const metadata: Metadata = { title: "Critical result · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Critical result · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 const D = CRITICALS_UI.doctor;

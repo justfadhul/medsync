@@ -21,7 +21,7 @@ Worktree `~/Desktop/medsync-pharmws2`, branch `feat/pharmacy-workspace-v2`. Next
    - Restyle only where the board asks and the data exists.
 3. **Old URLs keep working.** Detail, print and form routes are not redirected. Only the list pages that GATE A §3 names are redirected.
 4. **Show rules, never decide them.** Late, out, overdue and similar states come from the engines' own fields.
-5. **Patients.** Wherever a patient appears, show two identifiers (name + MedSync number). Identities come only through the existing `identitiesFor(scope, ids, purpose)` (it audits), never by joining names yourself.
+5. **Patients.** Wherever a patient appears, show two identifiers (name + Tether number). Identities come only through the existing `identitiesFor(scope, ids, purpose)` (it audits), never by joining names yourself.
 6. **"No data", 0 and "Not set" are different.** Use `NotSet` for unsigned or unconfigured, "No data" for unreadable or flag off, and 0 for a real zero.
 7. **Colour.**
    - Red is for the Emergency link only.

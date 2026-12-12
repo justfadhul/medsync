@@ -456,7 +456,7 @@ function Form({
                 {register && !booked ? (
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="text-muted-foreground text-caption">
-                      No code? They may not be on MedSync yet.
+                      No code? They may not be on Tether yet.
                     </span>
                     <RegisterPatientDialog
                       notice={register.notice}
@@ -892,7 +892,7 @@ function CodeSearch({
       </div>
       {q.length < 3 ? (
         <p className="text-muted-foreground text-caption">
-          The code is on the patient&rsquo;s MedSync card or in their app.
+          The code is on the patient&rsquo;s Tether card or in their app.
         </p>
       ) : shown.length === 0 ? (
         <p role="status" className="text-muted-foreground text-caption">

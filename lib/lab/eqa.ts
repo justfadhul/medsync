@@ -1,7 +1,7 @@
 /**
  * External quality assessment (Lab Phase 3 §6.7, EA-1..EA-6; GATE A P8, §3.2 0115). Pure.
  *
- * Scores are the provider's: MedSync records them and never re-scores (EA-3). The look-back over a round is
+ * Scores are the provider's: Tether records them and never re-scores (EA-3). The look-back over a round is
  * `eqaLookBack` in `lib/lab/lookback.ts` (EA-4); HIV panel tests are counted by `count105` (EA-6).
  */
 import { addDays, daysBetween } from "@/lib/lab/stock";

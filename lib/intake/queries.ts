@@ -219,7 +219,7 @@ export async function listHospitalDepartments(
     .where(
       and(
         eq(hospitalDepartments.hospitalId, hospitalId),
-        // D-SVC-02: live on MedSync and not archived.
+        // D-SVC-02: live on Tether and not archived.
         sql`${hospitalDepartments.medsyncLiveAt} IS NOT NULL`,
         sql`${hospitalDepartments.archivedAt} IS NULL`,
       ),

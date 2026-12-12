@@ -14,7 +14,7 @@ Conventions used below
 
 ## layout.tsx (all /lab routes)
 
-- Gate: `requireLabTechScope()` :51. `!scope.workspaceLive` → `LegacyLabLayout` :52/178 (old 52px top bar: MedSync link, "Laboratory · {hospital}" in font-mono 10px uppercase :193, name, Switch account, Sign out).
+- Gate: `requireLabTechScope()` :51. `!scope.workspaceLive` → `LegacyLabLayout` :52/178 (old 52px top bar: Tether link, "Laboratory · {hospital}" in font-mono 10px uppercase :193, name, Switch account, Sign out).
 - Workspace on → `LabShell` (`_components/lab-shell.tsx`) → `WorkspaceShell` (components/medsync/workspace-shell.tsx): sidebar groups ungrouped / Quality / Reports / Exchange / Set-up (lab-shell.tsx:36-60), phone nav row (`LabPhoneNav`), crumb (`LabCrumb`), `who` = cadre · section, user + "MFA · AAL2" footer.
 - **Emergency button: none.** Not in layout.tsx, lab-shell.tsx or workspace-shell.tsx (grep "emergency" in these = 0 hits). Only "emergency" in scope is priority word styling (worklist-screen.tsx:486).
 - **Live channel indicator: none in layout.** Live indicators are page-level:
@@ -133,7 +133,7 @@ Conventions used below
 - Params: route `alertId`. Gate same as list :33-39; 404 if `!loadAlertDetail` :44.
 - Loaders: `loadLabCriticals` :42, `loadAlertDetail` :43, `identitiesFor("lab_critical_detail")`, `callTargets` (open only) :48 (lib/lab/criticals/read); `timelineLine` (lib/lab/criticals/words).
 - UI: CriticalLive; "Back to Criticals" → `/lab/criticals` :63; title = patient name, subline MRN · age/sex · place; MarkedValues; "{test} · marked {HH:MM} by {cadre}"; AlertCell; Cautions (not sent / empty level / no response times); "Note to the doctor"; Timeline `<ol>` times **font-mono** :111 (times, not ids).
-- Actions (open + `lab.result.release`): `CallLog` (\_components/call-log.tsx): select "Who did you speak to" (targets + "Not on MedSync" → Name/Role inputs), checkbox "They read it back", **Log call** → `logCriticalCallAction` :42 (**no-reason disabled** :117 `!ready`: nobody chosen / other name<2), **Could not reach anyone** → `couldNotReachAction` :55, "last level" note. Acknowledged → StatusWord "Acknowledged".
+- Actions (open + `lab.result.release`): `CallLog` (\_components/call-log.tsx): select "Who did you speak to" (targets + "Not on Tether" → Name/Role inputs), checkbox "They read it back", **Log call** → `logCriticalCallAction` :42 (**no-reason disabled** :117 `!ready`: nobody chosen / other name<2), **Could not reach anyone** → `couldNotReachAction` :55, "last level" note. Acknowledged → StatusWord "Acknowledged".
 
 ---
 
@@ -144,7 +144,7 @@ Conventions used below
 - Subline count "{n} printed form(s) still to enter." :56.
 - **EnterForm** (\_components/enter-form.tsx):
   - Form number select "DT-00000" :185; MRN Input **font-mono** :208 (identifier) + **Find** → `findPatientAction` :71 (**no-reason disabled** :214 MRN<3).
-  - Patient line name / MRN font-mono :226 / age-sex; select "The request this form answers" (open orders + "A paper request, not in MedSync") → `testComponentsAction` :62; new-request: Test select, Requested by select.
+  - Patient line name / MRN font-mono :226 / age-sex; select "The request this form answers" (open orders + "A paper request, not in Tether") → `testComponentsAction` :62; new-request: Test select, Requested by select.
   - **datetime-local** "Collected, from the form" enter-form.tsx:291; **datetime-local** "Result time, from the form" :301; "Released on paper by".
   - Per component: value Input **font-mono** :338 (number) or coded select; critical select (Not marked / repeated / checked, not repeated / no check written); repeat value Input **font-mono** :383 (number).
   - If any critical: fieldset "The call written on the form": Phoned to select, **datetime-local** "Time of the call" :411, checkbox "They read it back".

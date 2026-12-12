@@ -117,7 +117,7 @@ export function AdminShell({
       <aside aria-label="Workspace navigation" className={SIDEBAR_CLASS}>
         <div className="flex flex-col gap-1.5 p-2">
           <SidebarWorkspace
-            name="MedSync"
+            name="Tether"
             sub={isSuperadmin ? "Superadmin console" : "Admin console"}
             href="/admin"
           />
@@ -177,7 +177,7 @@ export function AdminShell({
               operatorEmail={operatorEmail}
             />
             <Link href="/admin" className="font-display text-foreground text-body-m font-semibold">
-              MedSync
+              Tether
             </Link>
           </div>
 

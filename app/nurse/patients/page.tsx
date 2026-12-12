@@ -5,7 +5,7 @@ import { UsersIcon } from "lucide-react";
 import { listNursePatientPanel } from "@/lib/nurse/patient-access";
 import { requireNurseScope } from "@/lib/nurse/scope";
 
-export const metadata: Metadata = { title: "Patients · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Patients · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 const BASIS_LABEL: Record<string, string> = {

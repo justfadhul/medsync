@@ -29,7 +29,7 @@ import { CsvButton } from "../lab/hmis/_components/hmis-forms";
 import { dueWords, monthOptions, monthWords, validMonth } from "../lab/hmis/_lib/month";
 import { CoSignMapping, Designate, EndDesignation, SignReport } from "./_components/desk-forms";
 
-export const metadata: Metadata = { title: "HMIS 105 · MedSync" };
+export const metadata: Metadata = { title: "HMIS 105 · Tether" };
 export const dynamic = "force-dynamic";
 
 const D = LAB3_HMIS_DESK;

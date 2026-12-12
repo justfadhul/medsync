@@ -35,7 +35,7 @@ export const LABWS2 = {
       sendOuts: "{n} needing action",
       setup: "{n} waiting for your signature",
     },
-    home: "MedSync laboratory",
+    home: "Tether laboratory",
     mark: "M",
     close: "Close",
     searchKey: "Ctrl K",

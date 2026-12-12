@@ -184,7 +184,7 @@ describe.skipIf(!laneOn)("Lab Phase 3 registers and HMIS 105 (Step 9)", () => {
     return { p, orderId: order.id, specimenId: sp.id, reportId };
   }
 
-  /** A downtime form: the paper's result time, entered in MedSync later (DT-3's `downtime_entries`). */
+  /** A downtime form: the paper's result time, entered in Tether later (DT-3's `downtime_entries`). */
   async function backEntered(reportId: string, p: string, formAt: Date, enteredAt: Date) {
     await replica(async () => {
       await pg.query(`UPDATE diagnostic_reports SET recorded_at = $2 WHERE id = $1`, [

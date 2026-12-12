@@ -92,7 +92,7 @@ Fadhul (owner and CSO) signed in session, as recommended:
 
 - D-EX-01 to D-EX-22, harmonisations HX1–HX14, source-check changes SC1–SC8 and token-map changes TM1–TM6;
 - SC1: below 3.0 mmol/L urgent for everyone; 3.0 to 3.8 urgent in a patient with diabetes (history or glucose-lowering medicine), caution otherwise;
-- the clinical pack as drafted (17 scales, 24 classifiers, 33 reference values, 84 flag rules, 47 suggestion rules, 24 parity changes), with the SC and TM changes, including the MedSync respiratory distress grading and the pain bands;
+- the clinical pack as drafted (17 scales, 24 classifiers, 33 reference values, 84 flag rules, 47 suggestion rules, 24 parity changes), with the SC and TM changes, including the Tether respiratory distress grading and the pain bands;
 - AMTS: cut-off 6, the Uganda wording of items 3, 8 and 9 as drafted, local validation planned.
 
 The signature is recorded in `data/clerking/exam-signoff.v1.json`, pinned to the runtime catalogue's SHA-256 after the SC and TM edits (1.0.1-draft). The handoff copy in this folder stays as received.

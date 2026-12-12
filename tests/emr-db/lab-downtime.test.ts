@@ -49,7 +49,7 @@ describe.skipIf(!laneOn)("Lab Phase 1 downtime (S37–S44)", () => {
   const n = async (q: string, params?: unknown[]) =>
     Number((await pg.query<{ n: number }>(q, params)).rows[0]!.n);
 
-  /** A patient on an open visit today, with or without a MedSync order for glucose. */
+  /** A patient on an open visit today, with or without a Tether order for glucose. */
   async function visit(withOrder: boolean) {
     const p = await patient(pg);
     await pg.query(
@@ -203,7 +203,7 @@ describe.skipIf(!laneOn)("Lab Phase 1 downtime (S37–S44)", () => {
     });
   });
 
-  it("S38: with no MedSync order, the paper request is transcribed as the named clinician's", async () => {
+  it("S38: with no Tether order, the paper request is transcribed as the named clinician's", async () => {
     const v = await visit(false);
     const out = await asLab(v.p, (ctx) =>
       enterDowntimeForm(ctx, form(v, { formNumber: nextNumber() })),

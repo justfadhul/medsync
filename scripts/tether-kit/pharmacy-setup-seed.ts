@@ -24,7 +24,7 @@ export interface GoItem {
   owner: string;
   due: string;
   blocks: boolean;
-  /** record: an answer someone decides · mark: done by hand · auto: MedSync counts it. */
+  /** record: an answer someone decides · mark: done by hand · auto: Tether counts it. */
   kind: GoKind;
   link?: SetupTab;
   choices?: string[];
@@ -50,7 +50,7 @@ export const GO_OWNERS = [
   "Store keeper",
   "IT officer",
   "Records officer",
-  "MedSync support",
+  "Tether support",
   "A Luganda speaker",
   "Ward in-charges",
 ];
@@ -129,22 +129,22 @@ const GO_ITEMS: GoItem[] = [
     0,
     "Development overrides unset",
     "Production will not start with an override on.",
-    "MedSync support",
+    "Tether support",
     "2026-12-12",
     true,
     "mark",
-    { status: "done", by: "MedSync support", at: "5 Dec" },
+    { status: "done", by: "Tether support", at: "5 Dec" },
   ),
   I(
     "demo",
     0,
     "Demo data kept in its own project",
     "Nothing marked demo is in this hospital.",
-    "MedSync support",
+    "Tether support",
     "2026-12-12",
     true,
     "mark",
-    { status: "done", by: "MedSync support", at: "5 Dec" },
+    { status: "done", by: "Tether support", at: "5 Dec" },
   ),
   I(
     "places",
@@ -205,7 +205,7 @@ const GO_ITEMS: GoItem[] = [
     "opening",
     1,
     "Opening stock counted at every place",
-    "The first balance in MedSync. Count blind, then sign.",
+    "The first balance in Tether. Count blind, then sign.",
     "Store keeper",
     "2026-12-21",
     true,
@@ -1043,9 +1043,9 @@ export const SETUP_SEED: SetupState = {
       { when: "7 Dec, 11:20", what: 'Edward Byaruhanga marked "Suppliers and the NMS cycle" done' },
       {
         when: "5 Dec, 16:05",
-        what: 'MedSync support marked "Demo data kept in its own project" done',
+        what: 'Tether support marked "Demo data kept in its own project" done',
       },
-      { when: "5 Dec, 16:02", what: 'MedSync support marked "Development overrides unset" done' },
+      { when: "5 Dec, 16:02", what: 'Tether support marked "Development overrides unset" done' },
     ],
   },
   places: [
@@ -1361,7 +1361,7 @@ export const SETUP_SEED: SetupState = {
         "Time to send, the evening before",
         "18:00",
         "e.g. 18:00",
-        "MedSync: Hello {first name}, you are on {shift} shift tomorrow, {date}, at {place}, {time}.",
+        "Tether: Hello {first name}, you are on {shift} shift tomorrow, {date}, at {place}, {time}.",
         168,
       ),
       T(
@@ -1370,7 +1370,7 @@ export const SETUP_SEED: SetupState = {
         "Sent when a published shift changes",
         "at once",
         "at once",
-        "MedSync: {first name}, your {date} shift changed. You are now on {shift} at {place}, {time}.",
+        "Tether: {first name}, your {date} shift changed. You are now on {shift} at {place}, {time}.",
         12,
       ),
       T(
@@ -1379,7 +1379,7 @@ export const SETUP_SEED: SetupState = {
         "Day to remind the in-charge",
         "Thursday 16:00",
         "e.g. Thursday 16:00",
-        "MedSync: next week's pharmacy roster is not published yet. Please publish it today.",
+        "Tether: next week's pharmacy roster is not published yet. Please publish it today.",
         3,
       ),
       T(
@@ -1388,7 +1388,7 @@ export const SETUP_SEED: SetupState = {
         "Days before the licence expires",
         "30",
         "e.g. 30",
-        "MedSync: {first name}, your practising licence expires on {date}. Please renew it and bring the new licence to the in-charge.",
+        "Tether: {first name}, your practising licence expires on {date}. Please renew it and bring the new licence to the in-charge.",
         1,
       ),
     ],

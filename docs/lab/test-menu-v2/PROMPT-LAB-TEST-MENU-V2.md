@@ -312,7 +312,7 @@ All new strings go in `content/` as `draft` (Appendix A).
   - Removing a test from the menu flags the profiles that contain it; profiles are never silently changed.
 - **TM-11 Catalogue requests.**
   - `lab_catalogue_requests` (hospital, requester, name, purpose, specimen, route, reference, state: `new | in_review | added | declined`, reason, catalogue test id when added).
-  - The MedSync catalogue team (superadmin) works the queue.
+  - The Tether catalogue team (superadmin) works the queue.
   - Adding a requested test goes through a signed addendum like any other.
   - The requester is told when it is added or declined, with the reason.
 - **TM-12 Ordering.** The doctor's search uses the same search (TM-8) over the offered menu, so "RFTs", "B/S" and "ALT" find their tests.
@@ -529,13 +529,13 @@ Build 5.6 and TM-11.
 | Results line | These come with the test. Units, codes and ranges are set once in Test catalogue; nothing here needs a section of its own. |
 | Empty menu | No tests on your menu yet. Start from your level to get a full menu in one step, or add tests one at a time. Each test arrives with its section, specimen and tube already set. |
 | Level dialog lead | Every test arrives with its recommended section, specimen and tube, and where a hospital at your level usually does it. You change only what is different here. |
-| Level source | Levels follow the National Standard Test Menu (MoH, 2017); tests it does not list follow MedSync's guide. |
+| Level source | Levels follow the National Standard Test Menu (MoH, 2017); tests it does not list follow Tether's guide. |
 | Turnaround line | Stated turnaround starts empty. It is your lab's own figure, never a clinical target. |
 | Template preview | {a} new tests to add · {b} already on your menu, kept as you set them · {c} on your menu but not in the template, kept |
 | Not yet signed | Not yet signed. It can be added once the lab lead and the CSO sign the catalogue update. |
 | Added note | Added tests take their recommended section. |
 | Ask for a test | Not in the catalogue? Ask for a test to be added |
-| Request sent | Sent to the MedSync catalogue team. You will be told when it is added, or why not. |
+| Request sent | Sent to the Tether catalogue team. You will be told when it is added, or why not. |
 | Profile note | A profile orders several catalogue tests at once. Each test keeps its own section, results and restricted class. |
 | Profile refused name | Choose a name that does not name a condition. Profile names appear on bills and order lists. |
 | Low-value advisories | As in the catalogue file's `advisory` field |

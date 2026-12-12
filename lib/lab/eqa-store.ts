@@ -27,7 +27,7 @@ import { addDays, dayOf, endOfDay } from "./stock";
 /**
  * External quality assessment on the database (Lab Phase 3 Step 7, §6.7 EA-1..EA-6; GATE A P8, 0115). Schemes
  * (the tests they cover are the enrolment), rounds (samples, our results, the provider's scores as JSON) and
- * alternative assessments. Scores are the provider's, entered once from its report: MedSync never re-scores
+ * alternative assessments. Scores are the provider's, entered once from its report: Tether never re-scores
  * (EA-3). An unacceptable sample opens a nonconformity with a patient look-back over receipt → scoring (EA-4).
  * HIV panel samples carry the algorithm's kit name, so HMIS 105 10.3 counts them under EQA, by kit (EA-6).
  */

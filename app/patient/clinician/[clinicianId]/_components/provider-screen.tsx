@@ -25,7 +25,7 @@ import { DateTimeFields } from "./date-time-fields";
  * A photograph, when there is one, is the reference's photo card; without
  * one the monogram sits beside the name as a disc, and no pale block stands
  * in for a face. Under the name, a row of facts — and only facts the tables
- * hold (ADR 0085 §2): time on MedSync, patients seen, the rating with its
+ * hold (ADR 0085 §2): time on Tether, patients seen, the rating with its
  * count, video visits, continuity. A count of zero is not a fact and is not
  * drawn; there is no strip of "—". Nothing here is an affordance that does
  * nothing: the reference's call and message circles have no transport
@@ -145,7 +145,7 @@ export function ProviderScreen({
             <h2 className="text-foreground text-body-m font-medium">When</h2>
             {days.length === 0 ? (
               <p className="text-muted-foreground bg-card text-body-s dark:shadow-card rounded-xl p-4 shadow-xs">
-                {provider.fullName} has no days open on MedSync yet.
+                {provider.fullName} has no days open on Tether yet.
               </p>
             ) : (
               <DateTimeFields
@@ -215,11 +215,11 @@ export function ProviderScreen({
   );
 }
 
-/** "New on MedSync" / "3 yrs on MedSync" — time at this hospital, which is all we know. */
+/** "New on Tether" / "3 yrs on Tether" — time at this hospital, which is all we know. */
 function yearsWithUs(iso: string | null): string | null {
   if (!iso) return null;
   const years = Math.floor((Date.now() - new Date(iso).getTime()) / (365.25 * 86_400_000));
-  return years < 1 ? "New on MedSync" : `${years} yr${years === 1 ? "" : "s"} on MedSync`;
+  return years < 1 ? "New on Tether" : `${years} yr${years === 1 ? "" : "s"} on Tether`;
 }
 
 /** 3549 → "3,549". Never rounded, never a "+": the count is exact, so it is shown exactly. */

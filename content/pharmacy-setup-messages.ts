@@ -72,7 +72,7 @@ export const MSG = {
     disconnected: "Disconnected. Every message is off until you connect again.",
     testLabel: "Phone for a test SMS",
     test: "Send a test SMS",
-    testBody: "MedSync: this is a test SMS from Set-up.",
+    testBody: "Tether: this is a test SMS from Set-up.",
     testSent: (to: string) => `Test sent to ${to}. It shows under Recent messages.`,
     testNotSent: (to: string) =>
       `The provider did not take the test to ${to}. Check the API key, then try again.`,

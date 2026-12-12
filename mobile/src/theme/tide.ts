@@ -1,7 +1,7 @@
 import type { TextStyle } from "react-native";
 
 /**
- * MedSync Tide — the patient phone's design language (Tide v1 PRD, ADR 0340).
+ * Tether Tide — the patient phone's design language (Tide v1 PRD, ADR 0340).
  *
  * Tide replaces the mirrored Chroma palette on the phone. The clinical status
  * pairs are the same values Chroma carries, so a reading that is "above your

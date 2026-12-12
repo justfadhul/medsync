@@ -14,7 +14,7 @@ import { SetupHeader } from "../_components/setup-header";
 import { FillFromResearch } from "./_components/fill-from-research";
 import { MeasureForm } from "./_components/measure-form";
 
-export const metadata: Metadata = { title: "Test catalogue · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Test catalogue · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

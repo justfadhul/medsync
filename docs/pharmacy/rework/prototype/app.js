@@ -190,13 +190,13 @@
   const cut = (off) => {
     const db = P.db;
     if (off) { db.settings.offAt = P.now(); P.setOffline(true); P.toast("Network cut (simulated). Keep working: changes stay on this tablet.", "wifioff"); }
-    else { const n = P.setOffline(false); P.toast("Network back. " + n + (n === 1 ? " change" : " changes") + " sent to MedSync.", "wifi"); }
+    else { const n = P.setOffline(false); P.toast("Network back. " + n + (n === 1 ? " change" : " changes") + " sent to Tether.", "wifi"); }
   };
 
   function Net() {
     const db = P.useDb();
     const off = db.settings.offline;
-    return html`<${P.Dialog} title=${off ? "No network" : "Connected"} sub=${off ? "Since " + P.time(db.settings.offAt || P.now()) : "Every change reaches MedSync as you make it"} onClose=${P.close}
+    return html`<${P.Dialog} title=${off ? "No network" : "Connected"} sub=${off ? "Since " + P.time(db.settings.offAt || P.now()) : "Every change reaches Tether as you make it"} onClose=${P.close}
       foot=${html`<${P.Btn} kind=${off ? "primary" : "navy"} icon=${off ? "wifi" : "wifioff"} onClick=${() => { cut(!off); P.close(); }}>${off ? "Simulate: network back" : "Simulate a network cut"}<//>`}>
       ${off ? html`<div className="stack-s"><p><b>${db.outbox} ${db.outbox === 1 ? "change is" : "changes are"}</b> saved on this tablet. They send by themselves when the network is back, in the order they happened.</p>
         <p className="muted small">Hand-overs, receiving, issuing and counts all keep working. A controlled drug is witnessed on the paper register, and the in-charge checks it later. Paper sheets are only for a dead tablet or a cut of hours.</p></div>`
@@ -225,7 +225,7 @@
       ["Recall batch AX24117", "Block it, take it off shelves, trace the three patients", () => P.open("recallStart", { batch: "amox-1" })],
       ["Cut the network", "Keep working; a controlled drug goes to the paper register", () => { if (!P.db.settings.offline) cut(true); P.close(); }],
     ];
-    return html`<${P.Dialog} size="wide" title="Prototype" sub="Sample data only. Nothing here reaches MedSync. Your changes stay in this browser." onClose=${P.close}
+    return html`<${P.Dialog} size="wide" title="Prototype" sub="Sample data only. Nothing here reaches Tether. Your changes stay in this browser." onClose=${P.close}
       foot=${html`<span className="grow"></span>${sure ? html`<${P.Btn} kind="navy" onClick=${() => { P.reset(); P.close(); P.go({ to: "today" }); P.toast("Sample data reset"); }}>Tap again to reset<//>` : html`<${P.Btn} icon="undo" onClick=${() => setSure(true)}>Reset the sample data<//>`}`}>
       <div className="stack-s"><span className="lbl">View as</span><div className="chips">${Object.keys(P.ROLES).map((r) => html`<${P.Chip} key=${r} on=${db.settings.role === r} onClick=${() => { db.settings.role = r; P.commit(); }}>${P.ROLES[r]}<//>`)}</div>
         <p className="hint">Today re-orders itself for each role. Only the in-charge can approve a count or check a paper-witnessed entry.</p></div>
@@ -280,7 +280,7 @@
     const navBtn = (d, cls) => html`<button type="button" key=${d.to} className=${cls} aria-current=${door === d.to ? "page" : undefined} onClick=${() => P.go({ to: d.to })}>
       <${P.Icon} n=${d.icon} s=${22} />${cls === "bn-item" && d.short ? d.short : d.label}${n[d.to] ? html`<span className=${cls === "rail-item" ? "rail-count" : "bn-count"}>${n[d.to]}</span>` : null}</button>`;
     return html`
-      <div className="protostrip"><span>Prototype of the pharmacy rework · sample data · nothing here reaches MedSync</span>
+      <div className="protostrip"><span>Prototype of the pharmacy rework · sample data · nothing here reaches Tether</span>
         <button type="button" onClick=${() => P.open("proto")}>Viewing as ${P.ROLES[db.settings.role]} · try things</button></div>
       <div className="app">
         <nav className="rail" aria-label="Pharmacy"><div className="rail-in">

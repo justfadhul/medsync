@@ -20,7 +20,7 @@
 
 ## 0. What we are building, in one paragraph
 
-The lab can receive specimens, enter results and release them, but lab staff cannot get to it. Sign-in sends a laboratory technician to the clinician home, nothing links to `/lab`, and approving a lab cadre grants no lab role. This slice opens the front door and nothing more. It settles **who may do what in the lab**, grants that access **automatically and audited** when a hospital admin approves a lab professional, **lands lab staff on `/lab`** at sign-in, gives the lab a **real workspace shell**, makes the worklist show **my bench first** with a **turnaround clock**, and makes the result screen **say plainly that MedSync is not flagging critical values**. It adds **no clinical write path**. Receiving, result entry and release stay exactly as they are.
+The lab can receive specimens, enter results and release them, but lab staff cannot get to it. Sign-in sends a laboratory technician to the clinician home, nothing links to `/lab`, and approving a lab cadre grants no lab role. This slice opens the front door and nothing more. It settles **who may do what in the lab**, grants that access **automatically and audited** when a hospital admin approves a lab professional, **lands lab staff on `/lab`** at sign-in, gives the lab a **real workspace shell**, makes the worklist show **my bench first** with a **turnaround clock**, and makes the result screen **say plainly that Tether is not flagging critical values**. It adds **no clinical write path**. Receiving, result entry and release stay exactly as they are.
 
 **Done when:** every approved lab staff member lands on `/lab` at sign-in, and every role grant leaves an audit row.
 
@@ -29,11 +29,11 @@ The lab can receive specimens, enter results and release them, but lab staff can
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, over the roadmap and over the design canvas. Report every disagreement at STOP 0.
-2. **The plan this slice comes from:** the _MedSync Laboratory Roadmap_, version 2, section "Phase 0: Open the front door" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
+2. **The plan this slice comes from:** the _Tether Laboratory Roadmap_, version 2, section "Phase 0: Open the front door" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
 3. **The UI reference:** the design canvas _Lab Phase 1 UI Preview_ (https://claude.ai/artifact/HUw8JeHp5qin66iZ8hC3Kv).
    - Artboard **"0 Worklist (Phase 0)"**: the shell, the section and stage filters, the row and the turnaround cell.
    - Artboard **"1 Result entry, flagging off"**: the placement and tone of the notice. Its wording is the Phase 1 wording; use Appendix B for this slice.
-   - The canvas is drawn in MedSync Chroma. Build with the design system in force on this branch (Law 12).
+   - The canvas is drawn in Tether Chroma. Build with the design system in force on this branch (Law 12).
    - Every patient, range, limit and time on the canvas is an example.
 4. **Design and decisions:** `DESIGN-medsync.md` (authoritative), ADR 0097 (plum = place), ADR 0077 (two-step validation and its open follow-up), HARMONISATION §9 (the offering code on `test_catalogue`), Owner Runbook §8 (emptying the legacy `/lab` list).
 5. **Prompts this builds on** (read the copies under `docs/`):
@@ -56,7 +56,7 @@ The lab can receive specimens, enter results and release them, but lab staff can
 7. **Red is a safety property.** This slice adds **no red**. Late is **amber**, with an icon and a word. Stages and record states are neutral chips with words. Extend the red-scarcity invariant tests to every `/lab` route.
 8. **Two identifiers on every row.** Follow the existing identity module and its reveal logging. No new PHI in tooltips, aria-labels, URLs, logs or analytics.
 9. **Informs, never blocks.** The Late label, the sort order and the notice inform. None of them prevents a clinical action.
-10. **Say what the system is not doing.** While MedSync is not flagging critical values, the result screens say so, in signed wording, and the notice cannot be dismissed.
+10. **Say what the system is not doing.** While Tether is not flagging critical values, the result screens say so, in signed wording, and the notice cannot be dismissed.
 11. **Behind a flag.** `labWorkspace`, per hospital, off by default. With it off, sign-in, `/lab` and `/clinician` behave exactly as today.
 12. **Stack as found.** Use the ORM, package manager, flag mechanism and design tokens already on the branch. TypeScript strict, no `any`. Zod on every action. AAL2 for clinical roles, which includes lab staff. No new dependencies without stopping to flag. A clean clone must still run with Node 22 + pnpm. **Tokens only, no hex.** Chroma arrives through its own branch (D-CV-11); do not import it here.
 13. en-GB throughout. The pharmacy regulator is the **Pharmacy Board of Uganda** (never PSU) wherever copy mentions it.
@@ -560,4 +560,4 @@ The canvas shows a longer notice that mentions marking results by hand. That sen
 - **ISO 15189:2022 on turnaround time.** Clause 3.30 defines it as the elapsed time between two specified points through the pre-examination, examination and post-examination processes. Turnaround times are defined by the laboratory and agreed with users, and the rate of achieving them is a quality indicator (5.5 d, note). Read through the Irish National Accreditation Board's notification: https://www.inab.ie/inab-documents/notifications/notification-on-turnaround-times-tats.pdf
 - **SLIPTA checklist version 3 (2023)** is based on ISO 15189:2022: https://aslm.org/wp-content/uploads/2024/07/1720161712-resource_file-Changes-of-SLIPTA-Checklist-V-3-and-Transition-Plan.pdf
 - **A-LIS User Guide** (Central Public Health Laboratories), for what public labs in Uganda already expect of a lab worklist: https://cphl.go.ug/web/sites/default/files/2024-10/ALIS%20User%20Guide.pdf
-- **Lab cadres** are taken from MedSync's own profession catalogue (`PROMPT-ONBOARDING-V2.md`, Appendix B). The Allied Health Professionals Council's current register categories were not confirmed from a primary source; confirm them at Step 0 (Q6) before the map is signed.
+- **Lab cadres** are taken from Tether's own profession catalogue (`PROMPT-ONBOARDING-V2.md`, Appendix B). The Allied Health Professionals Council's current register categories were not confirmed from a primary source; confirm them at Step 0 (Q6) before the map is signed.

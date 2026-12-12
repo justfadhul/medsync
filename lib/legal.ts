@@ -10,7 +10,7 @@ export interface LegalConfig {
   privacyPublished: boolean;
   termsPublished: boolean;
   pdpoRegistered: boolean;
-  /** The registered company name for the copyright line (D2). "MedSync" until supplied. */
+  /** The registered company name for the copyright line (D2). "Tether" until supplied. */
   legalEntityName: string;
 }
 
@@ -18,7 +18,7 @@ export const legalConfig: LegalConfig = {
   privacyPublished: false,
   termsPublished: false,
   pdpoRegistered: false,
-  legalEntityName: "MedSync",
+  legalEntityName: "Tether",
 };
 
 /**

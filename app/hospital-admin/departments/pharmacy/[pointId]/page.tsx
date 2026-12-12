@@ -20,7 +20,7 @@ import {
   SwitchControls,
 } from "../_components/golive-controls";
 
-export const metadata: Metadata = { title: "Going live · Pharmacy · MedSync" };
+export const metadata: Metadata = { title: "Going live · Pharmacy · Tether" };
 export const dynamic = "force-dynamic";
 
 const day = new Intl.DateTimeFormat("en-GB", {

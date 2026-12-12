@@ -702,7 +702,7 @@ What _was_ verified:
 
 **Star bands:** 0 stars = 0–205 (<55%); 1 = 206–240; 2 = 241–277; 3 = 278–314; 4 = 315–352; 5 = 353–367 (≥95%).
 
-**Items relevant to MedSync (page, points)**
+**Items relevant to Tether (page, points)**
 
 - **Equipment (section 5)**
   - 5.7 Equipment records / inventory (p. 21)
@@ -802,7 +802,7 @@ Each QI is reported as a percentage of the denominator. Priority 1 means mandato
 - Uses **patient samples** "to detect any clinically significant changes from the current reagent lot".
 - Acceptance is judged against a **critical difference** set by the lab.
 - Two stages. "Stage 1 sets up the protocol for each analyte", once per analyte. Stage 2 evaluates each new reagent lot.
-- The sample number and rejection limit come from Stage 1 (per analyte), so MedSync should store them as configuration.
+- The sample number and rejection limit come from Stage 1 (per analyte), so Tether should store them as configuration.
 - ISO 15189 6.6.3 likewise prefers patient samples for comparing reagent lots.
 
 ---

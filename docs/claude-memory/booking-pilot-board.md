@@ -8,7 +8,7 @@ metadata:
   modified: 2026-11-12T10:35:34.871Z
 ---
 
-Owner (12 Nov 2026) made one chat the "main chat" for getting MedSync Book pilot-ready (about 5 private clinics, 30 days, web first), with nested sessions per task and a Claude dashboard showing their progress.
+Owner (12 Nov 2026) made one chat the "main chat" for getting Tether Book pilot-ready (about 5 private clinics, 30 days, web first), with nested sessions per task and a Claude dashboard showing their progress.
 
 - Board: https://claude.ai/artifact/7wgK9QPzCKvwqi5cNSZydE (Data type). One dataset `tracks` = file asset of `~/Desktop/medsync/.claude/pilot-board/tracks.json` (rows: id, area Claude|You, task, status Queued|Running|Needs you|Done|Blocked|Not checked|Later, progress, branch, note, updated).
 - To update: edit tracks.json → Artifact publish `asset: true` with the board url → ArtifactData `update` datasets/tracks with the new `source.url` (/\_blob/…), `updated: {at, by}` and `edit: {via: "claude", at}`. The main chat is the only writer; sessions report back to it.

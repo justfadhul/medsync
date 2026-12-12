@@ -1,9 +1,9 @@
 # Prescribing and protocols kit
 
-This kit is for adding the prescribing-tool features, and the 10 protocol charts, from the 11 Nov 2026 prototype into MedSync, each where it fits.
+This kit is for adding the prescribing-tool features, and the 10 protocol charts, from the 11 Nov 2026 prototype into Tether, each where it fits.
 
 ## How to use it
-1. Copy this folder into the MedSync repo as `docs/prescribing/kit/`.
+1. Copy this folder into the Tether repo as `docs/prescribing/kit/`.
 2. Open Claude Code at the repo root.
 3. Paste everything below the line in `PROMPT.md`.
 

@@ -59,7 +59,7 @@ Ask the clinic to have ready on the day:
 
 ## 1. The clinic applies (Clinic, with you beside them)
 
-**Screen:** `/signup/hospital`. Title: **Apply to bring your hospital onto MedSync**.
+**Screen:** `/signup/hospital`. Title: **Apply to bring your hospital onto Tether**.
 
 The applicant fills three sections, then taps **Submit application**.
 
@@ -124,7 +124,7 @@ It is one page. Each task is a row that opens. It remembers where you stopped.
 
 | Task             | What to do                                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Departments**  | **Open Departments** (`/hospital-admin/departments`). Pick the departments they run. Set one **live**. It becomes where MedSync starts.            |
+| **Departments**  | **Open Departments** (`/hospital-admin/departments`). Pick the departments they run. Set one **live**. It becomes where Tether starts.             |
 | **Backup admin** | Type **Backup admin's email**, tap **Create invitation link**. Send the link yourself. It works once, only for that email, and expires in 14 days. |
 | **Wards**        | **Open Wards & beds**. Add each ward: **Ward name**, **Beds**, **Add ward**. At least one.                                                         |
 
@@ -254,7 +254,7 @@ Each person makes their own account. Then the clinic admin approves them.
 | Person               | They go to                                                             | Screen title                        | They need                                                                                                         |
 | -------------------- | ---------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | **Reception**        | `/signup/non-clinical`                                                 | **Join your hospital's front desk** | NIN; pick the hospital; cadre = Reception                                                                         |
-| **Clinician, nurse** | `/signup/clinical`                                                     | **Join your hospital on MedSync**   | Practising licence; pick hospital and cadre                                                                       |
+| **Clinician, nurse** | `/signup/clinical`                                                     | **Join your hospital on Tether**    | Practising licence; pick hospital and cadre                                                                       |
 | **Second admin**     | The link from step 4 (Backup admin): `/admin/claim-invitation?token=…` | **Claim your role**                 | An account with that email, signed in with MFA on. They make the account first (any sign-up), then open the link. |
 
 Do **not** use `/sign-up` for staff. It makes a patient account.

@@ -465,7 +465,7 @@ export interface ReviewValue {
   unit: string | null;
   /** The laboratory's own flag, as text ("Lab flag: high"); never a colour on its own. */
   flagText: string | null;
-  /** MedSync-critical: a signed REF-CRIT entry matched. None is signed today. */
+  /** Tether-critical: a signed REF-CRIT entry matched. None is signed today. */
   critical: boolean;
   uncatalogued: boolean;
   /** Lab Phase 1 (FL-3): "Flag changed by the lab: {reason}". */

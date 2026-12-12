@@ -15,7 +15,7 @@
 
 ## 0. What we are building, in one paragraph
 
-MedSync has triage, a resus desk, scheduling and a Workspace, but no record for them to write into. Encounters are thin open/completed rows. Labs are manual codes inside resus. Allergies live inside the resus E step. The triage recommendations layer and resus close-out leave pending intents with nothing to execute against. This build makes the **clinical record spine**:
+Tether has triage, a resus desk, scheduling and a Workspace, but no record for them to write into. Encounters are thin open/completed rows. Labs are manual codes inside resus. Allergies live inside the resus E step. The triage recommendations layer and resus close-out leave pending intents with nothing to execute against. This build makes the **clinical record spine**:
 - one longitudinal chart per patient;
 - encounters inside visits;
 - documentation that is structured where engines need facts and narrative where clinicians think;
@@ -209,7 +209,7 @@ Desktop (≥ 1280 px):
 
 ### 5.5 Diagnoses and the problem list
 
-- **Picker.** It searches MedSync diagnosis terms, including synonyms and common local usage. Each result shows the term, the ICD-11 code (and the WHO ICD-10 code once licensed) and any flags (chronic, notifiable, restricted). The clinician picks a term, never a raw code.
+- **Picker.** It searches Tether diagnosis terms, including synonyms and common local usage. Each result shows the term, the ICD-11 code (and the WHO ICD-10 code once licensed) and any flags (chronic, notifiable, restricted). The clinician picks a term, never a raw code.
 - **Status.** Working (provisional) or final (confirmed), with differentials allowed. Each visit has one primary diagnosis, which is what HMIS counts. Symptom-level diagnoses ("fever, cause not yet known") are allowed and encouraged over a premature disease label.
 - **Problem list.** An "Add to problem list" toggle defaults on for chronic-flagged terms. Items are active, inactive, resolved or refuted, each with who and when; resolving or refuting takes a reason chip. Chronic problems carry forward.
 - **Notifiable terms.** Choosing one opens a confirm sheet with the signed IDSR action text (for example notify, isolate). It then creates a pending notification intent and an IPC prompt. It never blocks (D-EMR-11).
@@ -423,7 +423,7 @@ The resolver (`lib/emr/allergy.ts`) decides the status. An active allergy always
   - panel components as concept IDs, specimen type and container, `fasting_required` and default units;
   - `in_house`, `capability_id`, an operational turnaround target, and `active`.
 - **`devices`**: kind (glucometer, ketone meter, HbA1c analyser, BP monitor), model, serial, calibration, limits, validated and active. These supply the CFC section 6 entry defaults.
-- **`diagnosis_terms`** (MedSync's interface terminology):
+- **`diagnosis_terms`** (Tether's interface terminology):
   - `display` and `synonyms`;
   - `icd11_code`, and `icd10_who_code` (null until E6);
   - `ciel_id`, `chronic`, `hmis_category_id`, `idsr_class` and `sensitivity`;

@@ -44,7 +44,7 @@ import { tFont, tRadius, tSpace, tType } from "@/theme/tide";
  * their fee (the clinic's own price list), saving your place
  * (`pt-declare-intake`), its stage (`fetchLiveIntake`), giving it up
  * (`ha-cancel-intake`), and, once you are at the hospital, "N ahead of you"
- * (`patient_intake_ahead`, ADR 0084 §6). The ticket code is your MedSync
+ * (`patient_intake_ahead`, ADR 0084 §6). The ticket code is your Tether
  * number, the one the desk matches.
  *
  * No count before a clinic is chosen and none on the clinic picker; never a

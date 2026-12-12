@@ -292,7 +292,7 @@ describe("MS-2: the banned-term scan fails what it must", () => {
     ["a dispensing point name", "Collect at Fixture window."],
     ["a product name", "Fixturol 10 tablets is in."],
     ["a patient name", "Hello Fixture Patient One."],
-    ["a MedSync number", "Your number MS-2026-00001."],
+    ["a Tether number", "Your number MS-2026-00001."],
     ["a dose", "Take 500 mg today."],
     ["a dose, no space", "Take 500mg today."],
     ["a decimal comma dose", "Take 2,5 mg today."],

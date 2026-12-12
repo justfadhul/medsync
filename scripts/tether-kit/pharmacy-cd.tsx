@@ -127,7 +127,7 @@ function openCase(d: PharmState, title: string, me: string, src: string) {
     owner: null,
     status: "new",
     due: "Due in 24 h",
-    steps: [{ at: `today ${NOW_AT.split(", ")[1]}`, what: "Case opened", by: "MedSync" }],
+    steps: [{ at: `today ${NOW_AT.split(", ")[1]}`, what: "Case opened", by: "Tether" }],
   });
 }
 

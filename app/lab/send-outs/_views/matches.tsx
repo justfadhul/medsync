@@ -47,7 +47,7 @@ const OUTCOME: Record<string, string> = {
 /**
  * Waiting for a match (Lab Phase 4 §5.7, artboard 7; MA-1..MA-9): results that did not file by themselves. The
  * reason is in words; the comparison says Same, Differs or Cannot compare; the values stay hidden until a
- * decision (MA-5, S24). MedSync never creates a patient and never picks. Rendered by the Send-outs "Waiting for a
+ * decision (MA-5, S24). Tether never creates a patient and never picks. Rendered by the Send-outs "Waiting for a
  * match" tab and the old /lab/exchange/matches page.
  */
 export async function MatchesView({

@@ -1,4 +1,4 @@
-# MedSync — Resus · Post-ROSC mode: Clinical Catalog
+# Tether — Resus · Post-ROSC mode: Clinical Catalog
 
 ### The resus-phase post-resuscitation bundle, targets and the post-ROSC survey pins
 

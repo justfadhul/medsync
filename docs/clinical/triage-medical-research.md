@@ -1,10 +1,10 @@
-# MedSync — Triage: Medical Research & Reference
+# Tether — Triage: Medical Research & Reference
 
 ### International triage frameworks, scoring systems, vital-sign thresholds, and physiological relationships
 
-_Compiled to ground MedSync's smart-triage build. Sources: AHRQ/ENA (ESI v5), Royal College of Physicians (NEWS2), Emergency Medicine Society of South Africa (SATS/TEWS), Sepsis-3/qSOFA, Brighton/Monaghan PEWS, MEOWS. All thresholds verified against primary clinical sources. This is decision-support reference, not a substitute for clinician judgement — every score must be overridable by a trained clinician._
+_Compiled to ground Tether's smart-triage build. Sources: AHRQ/ENA (ESI v5), Royal College of Physicians (NEWS2), Emergency Medicine Society of South Africa (SATS/TEWS), Sepsis-3/qSOFA, Brighton/Monaghan PEWS, MEOWS. All thresholds verified against primary clinical sources. This is decision-support reference, not a substitute for clinician judgement — every score must be overridable by a trained clinician._
 
-> **Provenance:** This document is the authoritative clinical source for the MedSync triage engine, supplied by the Clinical Safety Officer (Fadhul) at the triage kickoff and committed verbatim so the build, the ADRs, and the CSO sign-off all cite one versioned copy. Do not edit clinical thresholds here without CSO authorship.
+> **Provenance:** This document is the authoritative clinical source for the Tether triage engine, supplied by the Clinical Safety Officer (Fadhul) at the triage kickoff and committed verbatim so the build, the ADRs, and the CSO sign-off all cite one versioned copy. Do not edit clinical thresholds here without CSO authorship.
 
 ---
 
@@ -12,7 +12,7 @@ _Compiled to ground MedSync's smart-triage build. Sources: AHRQ/ENA (ESI v5), Ro
 
 Triage = sorting patients by **acuity** (how urgently they need care) and, secondarily, by **resource need**, to get the right patient to the right place at the right time. Its purpose: answer _"who is seen first, how long can each wait, what do they need."_
 
-**The overriding safety principle: under-triage kills.** Every validated system is deliberately biased toward **over-triage** (erring toward higher acuity) because the cost of making a sick patient wait is catastrophic, while the cost of over-prioritising a well one is merely inefficiency. MedSync's smart triage must embed this asymmetry: **when uncertain, escalate.** And every automated score must be **clinician-overridable upward or downward** with a logged reason — the tool advises, the clinician decides.
+**The overriding safety principle: under-triage kills.** Every validated system is deliberately biased toward **over-triage** (erring toward higher acuity) because the cost of making a sick patient wait is catastrophic, while the cost of over-prioritising a well one is merely inefficiency. Tether's smart triage must embed this asymmetry: **when uncertain, escalate.** And every automated score must be **clinician-overridable upward or downward** with a logged reason — the tool advises, the clinician decides.
 
 A second principle from the South African experience, directly relevant to Uganda: in high-HIV/TB-burden populations, **chronically unwell patients have abnormal baseline vitals** (a TB patient may be tachypnoeic, febrile, hypoxic at baseline) and will score high without being acutely dying. Smart triage must allow context/baseline adjustment and not blindly over-triage the chronically ill — while never under-triaging genuine deterioration.
 
@@ -20,7 +20,7 @@ A second principle from the South African experience, directly relevant to Ugand
 
 ## 1. The five-tier acuity model (the universal spine)
 
-Every major system maps to a 4- or 5-level acuity scale. MedSync should adopt a **5-level model** with a colour + number + target-time mapping (harmonising ESI numbering with SATS colours):
+Every major system maps to a 4- or 5-level acuity scale. Tether should adopt a **5-level model** with a colour + number + target-time mapping (harmonising ESI numbering with SATS colours):
 
 | Level                              | Colour         | Meaning                                           | Typical target time to clinician |
 | ---------------------------------- | -------------- | ------------------------------------------------- | -------------------------------- |
@@ -31,7 +31,7 @@ Every major system maps to a 4- or 5-level acuity scale. MedSync should adopt a 
 | **5**                              | **Blue/White** | Non-urgent, minimal resources                     | Routine / can wait               |
 | _(Blue in SATS = dead on arrival)_ |                |                                                   |                                  |
 
-Targets are illustrative (vary by system/resourcing); MedSync should make them **configurable per hospital** but default to these.
+Targets are illustrative (vary by system/resourcing); Tether should make them **configurable per hospital** but default to these.
 
 ---
 
@@ -54,7 +54,7 @@ The most-used US ED algorithm. **Four sequential decision points (A–D); higher
 
 ## 3. NEWS2 — National Early Warning Score 2 (UK RCP; the vital-sign engine)
 
-The backbone for **objective physiological scoring of adults** (not pregnant, ≥16y). Six parameters + supplemental-oxygen flag, each scored 0–3; aggregate 0–20. **This is the single most important scoring table for MedSync's "smart vitals."**
+The backbone for **objective physiological scoring of adults** (not pregnant, ≥16y). Six parameters + supplemental-oxygen flag, each scored 0–3; aggregate 0–20. **This is the single most important scoring table for Tether's "smart vitals."**
 
 | Parameter                                           | **3** | **2**  | **1**     | **0**                 | **1**       | **2**       | **3**                                        |
 | --------------------------------------------------- | ----- | ------ | --------- | --------------------- | ----------- | ----------- | -------------------------------------------- |
@@ -78,13 +78,13 @@ The backbone for **objective physiological scoring of adults** (not pregnant, �
 | **5–6** | Medium | Urgent clinician review; consider higher-care |
 | **≥7** | High | Emergency/critical-care-level response |
 
-**Smart-triage integration:** NEWS2 ≥5, or any single parameter = 3, is the canonical "escalate" trigger. MedSync should compute NEWS2 automatically from logged vitals and map it onto the 5-tier acuity (≥7 → Red/Orange, 5–6 → Orange/Yellow, single-3 → at least Yellow with review).
+**Smart-triage integration:** NEWS2 ≥5, or any single parameter = 3, is the canonical "escalate" trigger. Tether should compute NEWS2 automatically from logged vitals and map it onto the 5-tier acuity (≥7 → Red/Orange, 5–6 → Orange/Yellow, single-3 → at least Yellow with review).
 
 ---
 
 ## 4. SATS / TEWS — South African Triage Scale (best-validated low-resource system; most relevant to Uganda)
 
-**Why it matters for MedSync:** a 2018 systematic review found SATS had the **highest-quality evidence among LMIC adult triage tools** (sensitivity ~70–75%, specificity ~91–97%). It's designed for exactly MedSync's setting. SATS = **TEWS (a vital-sign score) + a discriminator list (clinical red-flags) → final colour.**
+**Why it matters for Tether:** a 2018 systematic review found SATS had the **highest-quality evidence among LMIC adult triage tools** (sensitivity ~70–75%, specificity ~91–97%). It's designed for exactly Tether's setting. SATS = **TEWS (a vital-sign score) + a discriminator list (clinical red-flags) → final colour.**
 
 **TEWS components** (each scored, summed 0–17): mobility, respiratory rate, heart rate, systolic BP, temperature, AVPU (mental status), and trauma presence.
 **TEWS → colour:**
@@ -96,7 +96,7 @@ The backbone for **objective physiological scoring of adults** (not pregnant, �
 | ≥7 | **Red** (immediate) |
 | — | **Blue** = dead on arrival |
 
-**The discriminator list (the "smart" override):** the final colour is the **higher** of (a) the TEWS colour and (b) the colour triggered by any present discriminator. A discriminator is a high-risk clinical sign/symptom (e.g. active seizure, chest pain, severe haemorrhage, pregnancy with abdominal pain) that **upgrades** acuity regardless of vitals. _Example from the field: a patient is green on TEWS but has severe abdominal pain (a discriminator) → upgraded to yellow._ This two-track design (objective score OR clinical red-flag, take the worse) is the model MedSync should follow.
+**The discriminator list (the "smart" override):** the final colour is the **higher** of (a) the TEWS colour and (b) the colour triggered by any present discriminator. A discriminator is a high-risk clinical sign/symptom (e.g. active seizure, chest pain, severe haemorrhage, pregnancy with abdominal pain) that **upgrades** acuity regardless of vitals. _Example from the field: a patient is green on TEWS but has severe abdominal pain (a discriminator) → upgraded to yellow._ This two-track design (objective score OR clinical red-flag, take the worse) is the model Tether should follow.
 
 **SATS has separate adult and paediatric charts** (paediatric used for <12y or <150cm) — age/size-appropriate thresholds matter (section 7).
 
@@ -130,8 +130,8 @@ This is the **physiological-reasoning layer** that makes triage _smart_ rather t
 - **SpO₂ + respiratory rate together:** a **normal SpO₂ with a high RR** is a patient _working hard to stay saturated_ — respiratory distress that will fail; do not be reassured by the sat alone. **Falling SpO₂ + rising RR** = decompensating respiratory failure. **Falling SpO₂ + falling RR** = peri-arrest (exhaustion/CO₂ narcosis) → Level 1.
 - **Temperature + HR:** fever drives ~10 bpm per °C; tachycardia _out of proportion_ to fever, or **hypothermia (<36°C) with tachycardia**, suggests sepsis (cold sepsis is worse-prognosis than warm).
 - **HR + consciousness:** bradycardia + hypertension + irregular breathing = **Cushing's reflex** → raised intracranial pressure → Level 1.
-- **Glucose as a vital:** **<3.0 mmol/L (hypoglycaemia)** = immediate intervention (mimics stroke/altered mentation, instantly reversible). **>15 mmol/L + ketones/acidosis** → DKA pathway. (Directly relevant to MedSync's NCD/diabetes focus — a logged home glucose of 17 mmol/L with symptoms is a triage event.)
-- **Trend > snapshot:** a single value matters less than its **trajectory**. A NEWS2 rising 2→5 over hours is more dangerous than a static 5. MedSync already stores longitudinal vitals — triage should read the **trend**, not just the latest reading. This is a genuine MedSync advantage (it has the home-monitoring history most ED triage lacks).
+- **Glucose as a vital:** **<3.0 mmol/L (hypoglycaemia)** = immediate intervention (mimics stroke/altered mentation, instantly reversible). **>15 mmol/L + ketones/acidosis** → DKA pathway. (Directly relevant to Tether's NCD/diabetes focus — a logged home glucose of 17 mmol/L with symptoms is a triage event.)
+- **Trend > snapshot:** a single value matters less than its **trajectory**. A NEWS2 rising 2→5 over hours is more dangerous than a static 5. Tether already stores longitudinal vitals — triage should read the **trend**, not just the latest reading. This is a genuine Tether advantage (it has the home-monitoring history most ED triage lacks).
 
 ---
 
@@ -150,7 +150,7 @@ Vital-sign norms shift dramatically by age, so adult cutoffs **massively under-t
 
 **PEWS (Paediatric Early Warning Score, Brighton/Monaghan):** scores 3 domains — **behaviour/consciousness, cardiovascular (colour, cap refill, HR), respiratory (RR, effort, SpO₂/O₂ need)** — each 0–3, summed. **PEWS ≥ 3 → escalate** (senior review, increase monitoring frequency, consider ICU); higher scores strongly predict deterioration/ICU need/mortality. Like SATS, designed to be **trended**.
 **Paediatric red flags:** grunting, nasal flaring, severe recession, cyanosis, cap refill >3s, non-blanching rash (meningococcal), inconsolability/high-pitched cry, reduced wet nappies (dehydration), any infant <3 months with fever ≥38°C.
-**MedSync rule:** triage must branch to **age-appropriate norms** the moment age <12y (or <150cm, per SATS) — never apply adult NEWS2 to a child.
+**Tether rule:** triage must branch to **age-appropriate norms** the moment age <12y (or <150cm, per SATS) — never apply adult NEWS2 to a child.
 
 ---
 
@@ -159,13 +159,13 @@ Vital-sign norms shift dramatically by age, so adult cutoffs **massively under-t
 Pregnant/recently-pregnant women have **altered physiology** (higher HR, lower BP, higher RR are _normal_), so standard scores mislead, and they **compensate then crash**. **MEOWS** = a NEWS-style colour-coded chart tuned for obstetrics (antepartum, labour, postpartum), parameters: RR, SpO₂, temperature, HR, systolic & **diastolic** BP, AVPU, urine output, plus obstetric-specific (lochia, liquor, pain, "looks unwell").
 **Trigger logic:** a single **Red** parameter, or **two Yellow** parameters, triggers escalation (immediate clinician/attending call for red).
 **Obstetric must-not-miss red flags:** systolic ≥160 or diastolic ≥110 (severe pre-eclampsia → stroke/eclampsia risk), seizure (eclampsia), heavy PV bleeding (PPH/abruption/placenta praevia), reduced fetal movements, severe headache + visual disturbance + epigastric pain (pre-eclampsia triad), sepsis (chorioamnionitis). **Modified Shock Index (HR/MAP) > 1.7** flags obstetric haemorrhage early.
-**MedSync rule:** any patient flagged pregnant/≤6 weeks postpartum → MEOWS thresholds + obstetric discriminators, **not** standard NEWS2; emergency-obstetric-referral entry type (from entry points) pre-flags this.
+**Tether rule:** any patient flagged pregnant/≤6 weeks postpartum → MEOWS thresholds + obstetric discriminators, **not** standard NEWS2; emergency-obstetric-referral entry type (from entry points) pre-flags this.
 
 ---
 
-## 9. The smart-triage logic MedSync should implement (synthesis)
+## 9. The smart-triage logic Tether should implement (synthesis)
 
-Combining the above into MedSync's model — a **two-track, context-aware, trend-aware, always-overridable** engine:
+Combining the above into Tether's model — a **two-track, context-aware, trend-aware, always-overridable** engine:
 
 1. **Step 0 — Immediate life threat?** (ESI-A / SATS emergency signs): airway compromise, not breathing/agonal, no pulse, unresponsive, active seizure, exsanguinating haemorrhage, SpO₂ critically low. → **Level 1 Red, bypass scoring, resus now.** (Triage-before-treatment is waived for a patient already in arrest.)
 2. **Step 1 — Pick the right ruleset by population:** adult (NEWS2-based) / paediatric (PEWS + age norms) / obstetric (MEOWS). Driven by age + pregnancy flag (entry-point data helps).
@@ -187,9 +187,9 @@ Combining the above into MedSync's model — a **two-track, context-aware, trend
 - **Transparent reasoning.** Always show which vitals/flags produced the level — never a black-box number.
 - **Configurable thresholds & target times** per hospital, but safe defaults from the validated tables above; changes audited.
 - **Age/pregnancy routing is mandatory** — wrong ruleset = dangerous mis-triage.
-- **Trend-aware** — MedSync's longitudinal home-monitoring data is a real advantage; use it.
+- **Trend-aware** — Tether's longitudinal home-monitoring data is a real advantage; use it.
 - **Don't fabricate / don't guess** missing vitals — flag incomplete vital sets (ESI's "well-appearing ill" lesson); a missing RR is itself a flag to obtain it.
-- **Local validation needed.** These tools are internationally validated, but MedSync should plan local validation/audit of its triage performance (over/under-triage rates) in the Ugandan context before relying on it unsupervised.
+- **Local validation needed.** These tools are internationally validated, but Tether should plan local validation/audit of its triage performance (over/under-triage rates) in the Ugandan context before relying on it unsupervised.
 - **Source frameworks:** ESI v5 (ENA/AHRQ), NEWS2 (RCP 2017), SATS/TEWS (EMSSA), Sepsis-3/qSOFA, Brighton/Monaghan PEWS, MEOWS — to be cited in the clinical documentation.
 
 ---

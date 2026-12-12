@@ -22,7 +22,7 @@ import { QueueRail } from "./_components/queue-rail";
 import { SchedulingSettingsSheet } from "./_components/settings-sheet";
 import { StatRail } from "./_components/stat-rail";
 
-export const metadata: Metadata = { title: "Schedule · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Schedule · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 /** `rangeEnd` is exclusive everywhere below, so the label names the last day actually fetched. */

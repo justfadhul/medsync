@@ -136,11 +136,11 @@ export async function PrintFormsView({
             <p className="font-semibold">Release and entry</p>
             <div className="grid grid-cols-2 gap-3">
               <p className={line}>Released on paper by, and time</p>
-              <p className={line}>Entered in MedSync by, and time</p>
+              <p className={line}>Entered in Tether by, and time</p>
             </div>
           </section>
           <p className="mt-auto">
-            Keep this sheet. Enter it in MedSync, Downtime entry, as soon as the system is back.
+            Keep this sheet. Enter it in Tether, Downtime entry, as soon as the system is back.
             Number {formLabel(r.number)} can be entered once.
           </p>
         </article>

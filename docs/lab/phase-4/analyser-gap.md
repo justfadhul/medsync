@@ -21,7 +21,7 @@ units come from the maker's document, never from memory (Appendix A "Mapping sou
   config and heartbeat (`/api/exchange/bridge/*`), store-before-acknowledge, the outbox and dead letters (Step 8).
 - `/lab/exchange/analysers`: every analyser on the equipment register reads "Waiting for {model}'s interface
   document · Typed by hand". A paired bridge shows its health (AB-13 "Not heard since").
-- B1–B5 (GATE A): adopt the OpenELIS analyser bridge with a MedSync companion. Nothing is downloaded or vendored
+- B1–B5 (GATE A): adopt the OpenELIS analyser bridge with a Tether companion. Nothing is downloaded or vendored
   until the document is in hand and the bridge's licence and dependencies are reviewed (S51).
 
 ## Scenarios not run

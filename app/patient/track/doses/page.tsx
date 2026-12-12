@@ -25,7 +25,7 @@ import { DoseTimeline } from "../../_components/dose-timeline";
 import { PatientPageHeader } from "../../_components/page-header";
 import { TintedRow } from "../../_components/tinted-row";
 
-export const metadata: Metadata = { title: "Doses · MedSync" };
+export const metadata: Metadata = { title: "Doses · Tether" };
 export const dynamic = "force-dynamic";
 
 /** How far back a patient may look. Forward is never — you cannot record
@@ -92,7 +92,7 @@ export default async function PatientDosesPage({ searchParams }: PageProps) {
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Doses"
+        eyebrow="Tether · Doses"
         title="Doses"
         description="What you take, and when. This is your own record — it is not shared with a clinician."
         backHref="/patient/track"

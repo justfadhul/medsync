@@ -17,7 +17,7 @@ const SLOT = {
 describe("composeReceiptSms", () => {
   it("slot: hospital, line, full date with a clock time, code, desk line", () => {
     expect(composeReceiptSms(SLOT)).toBe(
-      "MedSync: Mulago National Referral Hospital. Diabetes Clinic. Tue 22 Sep, 9:30 AM. " +
+      "Tether: Mulago National Referral Hospital. Diabetes Clinic. Tue 22 Sep, 9:30 AM. " +
         "Code ABC123. Show this at the desk.",
     );
   });
@@ -30,7 +30,7 @@ describe("composeReceiptSms", () => {
       arrivalWindowEndIso: "2026-09-22T08:00:00Z",
     });
     expect(body).toBe(
-      "MedSync: Mulago National Referral Hospital. Diabetes Clinic. Tue 22 Sep, position 23, " +
+      "Tether: Mulago National Referral Hospital. Diabetes Clinic. Tue 22 Sep, position 23, " +
         "arrive 9:30-11:00 AM. Code ABC123. Show this at the desk.",
     );
   });

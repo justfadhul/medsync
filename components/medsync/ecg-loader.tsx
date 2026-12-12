@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The MedSync loading mark — a drawn ECG trace (P-QRS-T) that sweeps across
+ * The Tether loading mark — a drawn ECG trace (P-QRS-T) that sweeps across
  * and fades behind itself, like a monitor. Pure SVG + CSS (no runtime, no
  * dependency, works offline). Reduced-motion users see the static trace.
  */

@@ -4,7 +4,7 @@
  *   npm run bench:embed
  *
  * The bench is a separate Vite application with its own toolchain. Rather than
- * making the MedSync build depend on it — a failed bench build would then take
+ * making the Tether build depend on it — a failed bench build would then take
  * the hospital application down with it — the built output is copied into
  * public/ and committed. Next serves public/ verbatim, so the bench is static
  * files on the same deployment, behind the same domain, at /bioniccell.

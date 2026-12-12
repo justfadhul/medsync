@@ -73,15 +73,15 @@ This slice closes both gaps:
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap, the research notes and the canvas. Report every disagreement at STOP 0.
-2. **The plan.** The _MedSync Laboratory Roadmap_, version 2, section "Phase 4: Connect outward" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
+2. **The plan.** The _Tether Laboratory Roadmap_, version 2, section "Phase 4: Connect outward" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
    - It names: referred tests; exchange with A-LIS and the national repository (MoH and CPHL agreement); the analyser interface (on-site bridge, security review, one analyser at one site).
    - It also lists microbiology, blood bank, histopathology and billing hooks under Phase 4. **They are not in this prompt** (Section 15). Each gets its own.
-   - **Site profiles:** at a public hospital whose lab runs **A-LIS**, MedSync does not rebuild the lab. It sends orders to A-LIS and takes results back (Step 11, when specified). Its own referral screens stay off there (D-LAB4-24).
+   - **Site profiles:** at a public hospital whose lab runs **A-LIS**, Tether does not rebuild the lab. It sends orders to A-LIS and takes results back (Step 11, when specified). Its own referral screens stay off there (D-LAB4-24).
 3. **The research notes.** `docs/lab/phase-4/LAB-PHASE-4-RESEARCH.md`, compiled 13 Oct 2026, with sources and a confidence mark on each fact.
    - Part A: Uganda's sample transport network, IRRDS and ResTrack, how results come back, A-LIS, the LDR, HIE and registries, the Data Protection and Privacy Act 2019, VHF specimens.
    - Part B: ASTM (CLSI LIS01/LIS02), HL7 v2 and IHE LAW, LIVD, the analysers likely on site, the OpenELIS Analyzer Bridge pattern, FHIR R4 Task and OpenHIE lab workflows, barcodes, patient matching.
 4. **The UI reference.** The design canvas _Lab Phase 4 UI Preview_ (https://claude.ai/artifact/3jJLEMRRhyezMTZPXeD8xN). It has artboards 1–10, and Section 5 names the artboard for each screen.
-   - It is drawn in MedSync Chroma. Build with the design system in force on this branch.
+   - It is drawn in Tether Chroma. Build with the design system in force on this branch.
    - Every patient, partner marked "example", barcode, form number, message, analyser code, unit mapping and turnaround on it is **an example, not a real or signed value**.
    - Where this prompt and the canvas differ, this prompt wins. The known differences are in 5.11.
 5. **Earlier canvases**, for the screens this slice extends: result entry and released results (Phase 1), ordering and the doctor's results (Phase 2), the hold and nonconformity (Phase 3).
@@ -125,7 +125,7 @@ This slice closes both gaps:
 
    Operational settings (retry back-off, heartbeat interval, clock-skew warning, presence window for a second checker) are labelled operational, never clinical.
 
-4. **Nothing files on a guess.** An incoming result files to a patient by itself only under the matching rule (MA-1, MA-2). Everything else waits in the reconciliation queue for a person. MedSync never creates a patient, an order or a specimen from an incoming message, and never picks the "closest" patient.
+4. **Nothing files on a guess.** An incoming result files to a patient by itself only under the matching rule (MA-1, MA-2). Everything else waits in the reconciliation queue for a person. Tether never creates a patient, an order or a specimen from an incoming message, and never picks the "closest" patient.
 
 5. **Machines propose, people release.**
    - Analyser results land as **preliminary**. A technologist releases them, and Phase 3's QC hold applies exactly as for typed results.
@@ -152,7 +152,7 @@ This slice closes both gaps:
 
 9. **No specification, no code.** The national connectors are built only from a written specification obtained from NHLDS or MoH, under a signed agreement, against a test environment. No scraping of portals or dashboards (vldash, IRRDS, LabRDS), no reuse of endpoints found in other projects' configuration, no reverse engineering.
 
-10. **High-risk specimens never travel as routine.** A specimen with the Phase 2 high-risk mark cannot join a routine manifest or be handed to the hub rider's routine run. It follows the outbreak procedure; MedSync records the referral and its tracking and does not arrange the transport.
+10. **High-risk specimens never travel as routine.** A specimen with the Phase 2 high-risk mark cannot join a routine manifest or be handed to the hub rider's routine run. It follows the outbreak procedure; Tether records the referral and its tracking and does not arrange the transport.
 
 11. **Informs, never blocks care, except to protect the patient or the record.** The hard stops in this slice are:
     - filing a result that does not meet the matching rule;
@@ -266,7 +266,7 @@ Each item appears only when its flag is on and the viewer holds the permission. 
   - how it travels (from the partner's transport options);
   - **this destination needs**: each required external identifier per specimen, scanned (their form number or barcode). Scanning reads Code 128 and other symbologies the partner registers;
   - **packed as this destination asks**: the laboratory lead's signed checklist for that destination and specimen category;
-  - **Print their forms** (only where the partner allows MedSync to print its form; otherwise the lab uses the partner's own paper form);
+  - **Print their forms** (only where the partner allows Tether to print its form; otherwise the lab uses the partner's own paper form);
   - **Add to manifest** stays disabled, with the reason in words, until every identifier and every packing item is done (RF-6).
 - Sending never cancels the order. The doctor's order line shows "Sent to {destination}" (RF-11).
 
@@ -328,7 +328,7 @@ Each item appears only when its flag is on and the viewer holds the permission. 
   - Connected · last heard {time};
   - Retrying · since {time};
   - Not connected: {why} and what the lab does instead (Appendix A);
-  - Not used here (A-LIS at a site whose lab runs on MedSync).
+  - Not used here (A-LIS at a site whose lab runs on Tether).
 - **Messages:** Not delivered (default) and All today. Columns: message, way, partner, about (no PHI: "Result, form RL-55031"), state, last try.
 - **Side panel** for a dead letter: reason, received time ("stored before it was acknowledged"), "Filed: nowhere", the message (PHI masked unless the raw view is opened with an audited reason), actions **Ask the partner**, **Fix the mapping, then retry**, **Set aside with a reason**.
 
@@ -424,7 +424,7 @@ Each item appears only when its flag is on and the viewer holds the permission. 
 ### 6.2 Manifests (`lib/lab/manifest.ts`)
 
 - **MF-1** A manifest belongs to one partner and one transport. It lists our lab number, their identifier, specimen type, containers, test, collected time. **Never patient names, never clinical details, never diagnosis.**
-- **MF-2** The manifest number prints as Code 128 (AUTO02). Scanning it at a receiving MedSync site, or in Tracking, opens it.
+- **MF-2** The manifest number prints as Code 128 (AUTO02). Scanning it at a receiving Tether site, or in Tracking, opens it.
 - **MF-3** States: `open → sealed → handed_over → received | discrepancy`.
   - Sealed: printed and every item ready (RF-6). Sealed manifests cannot change; a missed specimen goes on a new manifest.
   - Handed over: courier or rider name and time recorded (the paper signature stays on the print). All referrals on it move to `handed_over`.
@@ -482,13 +482,13 @@ Each item appears only when its flag is on and the viewer holds the permission. 
 
 ### 6.6 The analyser bridge (`bridge/` as a separate deployable; `lib/exchange/analyser.ts` on the server)
 
-- **AB-1** The bridge runs on site (a small PC or the lab server), talks to analysers by serial or network, and talks to MedSync only **outbound** over HTTPS. Nothing listens on the internet.
+- **AB-1** The bridge runs on site (a small PC or the lab server), talks to analysers by serial or network, and talks to Tether only **outbound** over HTTPS. Nothing listens on the internet.
 - **AB-2** **Drivers**, each configured by a **driver profile** written from the maker's interface document for that model and firmware:
   - **ASTM** low level (LIS01 / E1381): ENQ, ACK, NAK, EOT; frame numbers modulo 8; checksum validated; NAK on a bad checksum; abort after the profile's failure limit; timeouts from the profile. Record level (LIS02 / E1394): H, P, O, R, C, Q, L records; delimiters from the H record.
   - **HL7 v2 over MLLP**: framing `0x0B … 0x1C 0x0D`; enhanced acknowledgement where the profile says so; LAW messages (OUL^R22, OML^O33, QBP^Q11) where the analyser supports them; ORU^R01 and other vendor variants as the profile says.
   - A file-drop driver for analysers that export files.
 - **AB-3** **Store before ACK** on the bridge: each valid ASTM frame or HL7 message is committed to the bridge's durable store before the ACK (or `MSA|AA`) is sent. An ENQ acknowledgement opens a session only. A transmission without its EOT is held as incomplete; the analyser resends.
-- **AB-4** **Bridge outbox** to MedSync with the EX-4 states, back-off and dead letters, shown on the bridge's local page and mirrored on Analysers.
+- **AB-4** **Bridge outbox** to Tether with the EX-4 states, back-off and dead letters, shown on the bridge's local page and mirrored on Analysers.
 - **AB-5** **De-duplication** by content hash (EX-3); an identical retransmitted frame is acknowledged and not stored twice.
 - **AB-6** **Security** (GATE S):
   - pairing with a one-time code generated by the laboratory lead, expiring, locking after repeated failures;
@@ -502,7 +502,7 @@ Each item appears only when its flag is on and the viewer holds the permission. 
 - **AB-12** **Order download** (host query, LAW LAB-27/28) stays off until the maker's document confirms the messages and a test on site passes. When on, it sends only received specimens with open orders for tests that analyser runs.
 - **AB-13** **Health:** a heartbeat (operational interval). Not heard from beyond the threshold → the laboratory lead is notified, Analysers shows "Not heard since {time}", and Phase 1's downtime entry is the path.
 - **AB-14** **Shadow run** before live: for the period the lab lead signs (D-LAB4-16), interfaced results land but are not filed; the technologist types as today; a daily comparison lists every difference. Live needs zero unexplained differences and the lab lead's signature.
-- **AB-15** **Build or reuse** (D-LAB4-14): Step 1 evaluates the OpenELIS Analyzer Bridge (MPL-2.0) against AB-1–AB-13. If adopted, it runs unmodified in a container and MedSync accepts its FHIR output through an adapter; any change to its files is published under MPL-2.0. If not, build a minimal bridge that follows the same pattern.
+- **AB-15** **Build or reuse** (D-LAB4-14): Step 1 evaluates the OpenELIS Analyzer Bridge (MPL-2.0) against AB-1–AB-13. If adopted, it runs unmodified in a container and Tether accepts its FHIR output through an adapter; any change to its files is published under MPL-2.0. If not, build a minimal bridge that follows the same pattern.
 
 ### 6.7 FHIR mapping (extend `lib/emr/fhir.ts`)
 
@@ -524,7 +524,7 @@ Each item appears only when its flag is on and the viewer holds the permission. 
 - **PT-2** **Legal record:** basis (enum mapped to DPPA s.7(2) letters), agreement file with signed and review dates, processor terms (s.21) yes or no, cross-border (s.19) yes or no with the safeguard document or "per-patient consent", the hospital's PDPO registration reference and renewal date (s.29), breach contact (s.23).
 - **PT-3** **Field list** per partner, versioned and signed by the data protection lead. Diagnosis, phone number and address are never on it. The clinical question is opt-in per partner.
 - **PT-4** **Gate:** a partner's electronic connection can be enabled only when PT-2 is complete and the agreement is signed. Sending to an `abroad` partner is refused unless safeguards are recorded or the referral carries the patient's recorded consent.
-- **PT-5** **Paper referrals** need the basis recorded. The field list governs what MedSync prints on any form it prints.
+- **PT-5** **Paper referrals** need the basis recorded. The field list governs what Tether prints on any form it prints.
 - **PT-6** **Review date passed** or PDPO registration expired: amber on Partners and Connections, the laboratory lead and data protection lead are notified; sending continues (inform) unless D-LAB4-20 decides otherwise.
 
 ### 6.9 HMIS 105 section 10.4 from records (extend `lib/lab/hmis105.ts`)
@@ -538,7 +538,7 @@ Each item appears only when its flag is on and the viewer holds the permission. 
 
 - **NX-1** Nothing in this section is coded until GATE N holds: a written specification, a signed data-sharing agreement, a test environment and a named contact at NHLDS or MoH.
 - **NX-2** When it holds, each national system becomes an adapter (EX-10) on the same message store, matching rule and partner register. No second pipeline.
-- **NX-3** **A-LIS site:** MedSync sends orders to A-LIS and takes results back; it does not rebuild A-LIS's stock, QC, registers or HMIS. Phase 3 flags and `labReferral` stay off there.
+- **NX-3** **A-LIS site:** Tether sends orders to A-LIS and takes results back; it does not rebuild A-LIS's stock, QC, registers or HMIS. Phase 3 flags and `labReferral` stay off there.
 - **NX-4** **IRRDS and ResTrack:** the CPHL barcode is the join key (as in H5); ResTrack events map to RF-3 states; results file by MA-1.
 - **NX-5** **LDR:** what is sent (aggregate or patient-level), how often and in what format follows the specification and the agreement only.
 - **NX-6** **Until then:** CPHL referrals use CPHL's paper form and the hub rider; results from the VL dashboard printout, LabRDS or LabXpert SMS are entered as paper results with the printout or a screenshot attached, and the source named.
@@ -966,7 +966,7 @@ Where a system clears GATE N:
 | D-LAB4-21 | Field lists                                 | Signed per partner; diagnosis, phone and address never sent; clinical question opt-in                                                                                                                                                                                         |
 | D-LAB4-22 | Cross-border partners                       | Refused unless safeguards are documented or the referral records the patient's consent (s.19)                                                                                                                                                                                 |
 | D-LAB4-23 | National connections                        | Built only past GATE N (written spec, signed agreement, test environment, named contact). Letter to NHLDS at Step 0. No scraping, no unofficial endpoints                                                                                                                     |
-| D-LAB4-24 | A-LIS sites                                 | MedSync sends orders to A-LIS and takes results back once specified; it does not rebuild A-LIS; `labReferral` and Phase 3 flags stay off there                                                                                                                                |
+| D-LAB4-24 | A-LIS sites                                 | Tether sends orders to A-LIS and takes results back once specified; it does not rebuild A-LIS; `labReferral` and Phase 3 flags stay off there                                                                                                                                |
 | D-LAB4-25 | HMIS 10.4                                   | From records when `labReferral` was on for the whole month; turnaround definition confirmed with the Division of Health Information                                                                                                                                           |
 | D-LAB4-26 | Rollout order                               | `labReferral` (paper, at the pilot site) → `labExchange` (simulator, then the first partner if any) → `labAnalyserBridge` (one analyser, shadow, then live) → `labNationalExchange` only past GATE N                                                                          |
 | E-LAB4-01 | Engine                                      | The exchange is a generic module (`lib/exchange/**`) that later modules (pharmacy, radiology, the national HIE) reuse                                                                                                                                                         |
@@ -990,7 +990,7 @@ Where a system clears GATE N:
 - patient-facing referral status or results (roadmap Phase 5);
 - SMS to patients;
 - DHIS2 or eHMIS push (HMIS stays print and CSV);
-- courier or rider apps of MedSync's own (ResTrack exists; connect to it past GATE N);
+- courier or rider apps of Tether's own (ResTrack exists; connect to it past GATE N);
 - the client registry and NIN lookup (H6 shows only a staging endpoint);
 - the mobile (Expo) app (Gate CG).
 
@@ -1144,7 +1144,7 @@ Full notes, quotes and confidence marks are in `docs/lab/phase-4/LAB-PHASE-4-RES
 > **Copy:** Division of Health Information
 > **Subject:** Request for interface specifications and onboarding: IRRDS, ResTrack, A-LIS and the National Laboratory Data Repository
 >
-> {Hospital name}, {HMIS facility code}, uses MedSync for its clinical and laboratory records. We refer specimens through the national sample transport network and wish to:
+> {Hospital name}, {HMIS facility code}, uses Tether for its clinical and laboratory records. We refer specimens through the national sample transport network and wish to:
 >
 > 1. create requests and receive results through IRRDS, and receive sample-tracking events from ResTrack, so that results return to the requesting clinician without retyping;
 > 2. where a partner facility's laboratory runs A-LIS, exchange orders and results with it;

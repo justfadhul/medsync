@@ -76,7 +76,7 @@ The owner opened the phone app with `appV2Mobile` on and said it "is still showi
 
 - **Built:** the Visit-mode tab bar (Home, Book, Visits, Me; the plus beside it), the avatar with the unseen count, a v2 Home with a state for no visit booked, and Tether as the name everywhere a patient reads. Files: `mobile/src/components/tide/v2-shell.tsx`, `features/v2/home.tsx`, `home-route.tsx`, `header-avatar.tsx`, `lib/brand.ts`, `(tabs)/booking.tsx`. Parity rows 1.1 (part), 1.3, 1.11, 3.1.
 - **Old screens kept as fallback, reached from v2:** confirm, move and cancel a visit (`/visits/[id]?manage=1`, from the v2 visit page); the week calendar ("Week" on Visits); the Care screen and Wellness (rows on Home while Care mode is locked); "See a doctor" (on Home); the offline health card and settings on Me.
-- **Removed:** the old "your day" Home, the simulated pay-now step when asking for a day, the MedSync wordmark. `TideNav` (the old bar) is still in the kit, used only by the dev gallery.
+- **Removed:** the old "your day" Home, the simulated pay-now step when asking for a day, the Tether wordmark. `TideNav` (the old bar) is still in the kit, used only by the dev gallery.
 - **Unchanged:** `careMode` and `GATE_CG_SIGNED = false`; `mobilePayments` (off: v2 then offers no Mobile Money and says to pay at the hospital); the web; the consent text.
 - **Gallery:** `/dev/visit-v2?screen=home` is the whole shell on fixtures (`&visit=none|loading|failed|next`, `&scheme=dark`).
 - **Left out:** the hospitals list (6.3), the v2 settings list (6.4), Care mode's places, folding the old health card into the v2 card on Me, the native splash, app name and icon.

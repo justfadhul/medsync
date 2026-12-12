@@ -114,7 +114,7 @@ export function timelineLine(e: TimelineInput): string | null {
         return e.outcome === "failed"
           ? `Could not be sent to ${e.recipient}. Phone the ward.`
           : e.outcome === "queued"
-            ? `Sent to ${e.recipient} in MedSync.`
+            ? `Sent to ${e.recipient} in Tether.`
             : null;
       return e.outcome === "queued" || e.outcome === "delivered"
         ? `SMS ${e.outcome === "delivered" ? "delivered to" : "sent to"} ${e.recipient}.`
@@ -125,7 +125,7 @@ export function timelineLine(e: TimelineInput): string | null {
       return `Opened by ${e.recipient}, not acknowledged.`;
     case "call_logged": {
       const to = e.recipient ?? [d.name, d.role].filter(Boolean).join(", ");
-      return `Phone call to ${to || "someone not on MedSync"} logged by ${e.actor}${d.readBack ? ", read back" : ", not read back"}.`;
+      return `Phone call to ${to || "someone not on Tether"} logged by ${e.actor}${d.readBack ? ", read back" : ", not read back"}.`;
     }
     case "could_not_reach":
       return `${e.actor ?? "The lab"} could not reach anyone.`;

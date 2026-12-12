@@ -48,7 +48,7 @@ export const NETWORK_B = {
 export const NETWORK_PARTNER = {
   patientNotPossible: (reason: string, whatToDo: string) => `Not possible: ${reason}. ${whatToDo}.`,
   consent: (pharmacy: string) =>
-    `${pharmacy} will see your name, age and sex, these medicines and how to take them, and your prescriber's name. It will not see anything else in your record. When you collect, it will ask your date of birth or phone number and MedSync will check it, without showing it to them. You will pay ${pharmacy} directly. Take your printed prescription with you.`,
+    `${pharmacy} will see your name, age and sex, these medicines and how to take them, and your prescriber's name. It will not see anything else in your record. When you collect, it will ask your date of birth or phone number and Tether will check it, without showing it to them. You will pay ${pharmacy} directly. Take your printed prescription with you.`,
   consentTick: (pharmacy: string) => `I agree to ${pharmacy} seeing this.`,
   collectHere: "Collect this one at the hospital.",
   routedPrint: (pharmacy: string, code: string) =>
@@ -57,7 +57,7 @@ export const NETWORK_PARTNER = {
     "You see only what is needed to supply this medicine. The patient's diagnosis, other medicines and results stay with the hospital.",
   licenceWarning: (date: string) =>
     `Your licence expires on ${date}. Upload the renewed licence to keep receiving prescriptions.`,
-  verified: (date: string) => `Documents checked by MedSync on ${date}.`,
+  verified: (date: string) => `Documents checked by Tether on ${date}.`,
   partnerSuspended: "Partner suspended: arrange supply.",
   routeRefusals: {
     no_consent: "No consent recorded for this pharmacy",
@@ -79,13 +79,13 @@ export const NETWORK_PARTNER = {
 /** 5.10, the seven message kinds. `{hospital}`, `{pharmacy}`, `{date}` and `{phone}` are filled by NM-1. */
 export const NETWORK_MESSAGES = {
   refill_due:
-    "{hospital} pharmacy: a medicine supply is due soon. You can ask for it in MedSync or at the pharmacy.",
+    "{hospital} pharmacy: a medicine supply is due soon. You can ask for it in Tether or at the pharmacy.",
   refill_ready:
-    "{hospital} pharmacy: your medicines are ready to collect until {date}. Bring your MedSync number.",
+    "{hospital} pharmacy: your medicines are ready to collect until {date}. Bring your Tether number.",
   sent_to_clinic:
     "{hospital}: your clinic has been asked to renew a medicine. We will tell you when it is done.",
   renewal_answered:
-    "{hospital}: your clinic has answered about your medicine. Open MedSync or call {phone}.",
+    "{hospital}: your clinic has answered about your medicine. Open Tether or call {phone}.",
   partner_accepted:
     "{pharmacy} can supply your medicines. Take your printed prescription with you.",
   partner_declined:

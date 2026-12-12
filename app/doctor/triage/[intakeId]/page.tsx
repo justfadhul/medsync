@@ -7,7 +7,7 @@ import { requireTriageScope } from "@/lib/triage/scope";
 import { fetchTriageWorklistRow } from "@/lib/triage/worklist";
 
 export const metadata: Metadata = {
-  title: "Triage · MedSync",
+  title: "Triage · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

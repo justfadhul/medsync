@@ -8,6 +8,6 @@ export const LINKS = {
   preAlert: "/emergency/tell",
   email: "hello@medsync.health",
   /** D-LP-10: hidden while null. The canvas points to https://medsync-pi-inky.vercel.app/, which still
-   *  says MedSync. */
+   *  says Tether. */
   future: null as string | null,
 } as const;

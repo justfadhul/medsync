@@ -377,7 +377,7 @@ describe("CD-7 CD-8 Law 9: the paper still rules", () => {
     expect(slip.heading).toBe(REGISTER_COPY.heading);
   });
 
-  it("CD-7 Law 9: no controlled wording says the paper is no longer needed or that MedSync is the register", () => {
+  it("CD-7 Law 9: no controlled wording says the paper is no longer needed or that Tether is the register", () => {
     const texts = [
       ...Object.values(CONTROLLED_COPY),
       ...Object.values(READY_COPY),

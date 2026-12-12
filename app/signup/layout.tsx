@@ -63,7 +63,7 @@ export default async function SignupLayout({ children }: { children: ReactNode }
               href="/"
               className="font-display text-foreground text-heading-s font-semibold transition-opacity hover:opacity-80"
             >
-              MedSync
+              Tether
             </Link>
             <Link
               href="/get-started"

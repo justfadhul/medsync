@@ -16,7 +16,7 @@ import { Field, Said, useAct } from "../../criticals/_components/setup-forms";
 import { MultiPick } from "./multi-pick";
 
 /* What patients see (Lab Phase 5 §5.5): the laboratory lead's drafts. Every setting, window and word is the lead's,
-   with its source; MedSync proposes none. Another lead signs, the CSO countersigns. Centred pop-ups only. */
+   with its source; Tether proposes none. Another lead signs, the CSO countersigns. Centred pop-ups only. */
 
 const NAMES: Record<ReleaseGroup, string> = {
   routine: "Routine results",

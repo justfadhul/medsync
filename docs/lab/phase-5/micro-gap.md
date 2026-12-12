@@ -2,7 +2,7 @@
 
 17 Oct 2026. Prompt Step 10 (GATE M) connects microbiology to infection prevention: isolate alerts (MB-1, MB-2), the
 WHONET export (MB-3, MB-4, MB-5) and HAI support (MB-6), **only if** the microbiology module is merged and emits
-`isolate_reported` events. **There is no microbiology module** in MedSync (STOP 0, row 10): no culture worklist, no
+`isolate_reported` events. **There is no microbiology module** in Tether (STOP 0, row 10): no culture worklist, no
 organism identification, no susceptibility entry, no isolate. Step 10 therefore stops here. **No `ipcMicroFeed` flag,
 export or HAI view is written.**
 

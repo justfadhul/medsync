@@ -20,7 +20,7 @@ export type ClinicalStatus =
 
 /**
  * Critical and caution text use the AA pair (`-fg-aa`, 5.9:1 and 7.1:1 at
- * 12px), adopted with Chroma (ADR 0162); the fills are the carried MedSync
+ * 12px), adopted with Chroma (ADR 0162); the fills are the carried Tether
  * status tokens, owned by the Clinical Safety Officer.
  */
 const STATUS: Record<ClinicalStatus, { cls: string; icon: ReactNode; word: string }> = {

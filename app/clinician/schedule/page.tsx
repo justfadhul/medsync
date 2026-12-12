@@ -18,7 +18,7 @@ import { revealPatientIdentities, toPatientIdentity } from "@/lib/scheduling/pat
 import { DEFAULT_TIME_ZONE, startOfLocalDay } from "@/supabase/functions/_shared/slots";
 import { ScheduleList } from "./_components/schedule-list";
 
-export const metadata: Metadata = { title: "Schedule · MedSync" };
+export const metadata: Metadata = { title: "Schedule · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

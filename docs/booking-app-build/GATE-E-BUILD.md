@@ -14,7 +14,7 @@ route.ts, supabase/functions/\_shared/book.ts, migrations 0058–0060, the mobil
   "Ack" = the phone reports receipt/open through `pt-ack-notification`. Receipts (`booking_receipt`) and `session_cancelled` go by
   push AND SMS always (§1.5 "one confirmation SMS per booking"; §3.2.6 "always both"). Everything else: push, SMS only on fallback.
 - SMS consent: `consent_records.consent_type = 'sms_communication'` exists in the CHECK but no version row is seeded. Gate E seeds
-  `sms_communication` v1 (a migration INSERT into consent_versions, copy CSO-provisional: "MedSync may send SMS about your
+  `sms_communication` v1 (a migration INSERT into consent_versions, copy CSO-provisional: "Tether may send SMS about your
   bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out.") and the patient signup + profile + mobile
   Settings gain the consent control (declinable; declining = in-app/push only, with the honest sentence from PRD §5.2). The
   dispatcher sends SMS only to users with a granted `sms_communication` record OR to provisional patients (their phone was given

@@ -13,7 +13,7 @@ import {
 
 describe("PS-1, PS-4 the results-ready template", () => {
   it("the Appendix A wording passes: hospital only, no test, value, clinic or link, a STOP route", () => {
-    expect(templateErrors({ text: LAB5.resultsReadySms, senderId: "MedSync" })).toEqual([]);
+    expect(templateErrors({ text: LAB5.resultsReadySms, senderId: "Tether" })).toEqual([]);
     expect(render(LAB5.resultsReadySms, "Test Hospital")).toMatch(
       /^Test Hospital: you have new results/,
     );
@@ -22,29 +22,29 @@ describe("PS-1, PS-4 the results-ready template", () => {
     expect(
       templateErrors({
         text: "{Hospital}: your HIV result is ready. Reply STOP",
-        senderId: "MedSync",
+        senderId: "Tether",
       }),
     ).toContain("reveals_condition_or_value");
     expect(
       templateErrors({
         text: "{Hospital}: your result 5.2 is ready. Reply STOP",
-        senderId: "MedSync",
+        senderId: "Tether",
       }),
     ).toContain("reveals_condition_or_value");
     expect(
       templateErrors({
         text: "{Hospital}: see https://x.test/r. Reply STOP to stop",
-        senderId: "MedSync",
+        senderId: "Tether",
       }),
     ).toContain("link_not_allowed");
     expect(
       templateErrors({
         text: "{Hospital}: {Test} ready. Reply STOP to stop these",
-        senderId: "MedSync",
+        senderId: "Tether",
       }),
     ).toContain("placeholder_not_allowed");
     expect(
-      templateErrors({ text: "{Hospital}: you have new results in MedSync.", senderId: "MedSync" }),
+      templateErrors({ text: "{Hospital}: you have new results in Tether.", senderId: "Tether" }),
     ).toContain("stop_route_missing");
     expect(templateErrors({ text: LAB5.resultsReadySms, senderId: "ARTClinic" })).toContain(
       "sender_reveals_condition",

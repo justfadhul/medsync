@@ -477,7 +477,7 @@ function CatalogInner({
   return (
     <div className="flex flex-col gap-4">
       <PatientPageHeader
-        eyebrow={hospital?.name ?? "MedSync"}
+        eyebrow={hospital?.name ?? "Tether"}
         title={step === "review" ? "What to do next" : "What's wrong?"}
         backHref={step === "review" ? undefined : "/patient"}
         backLabel="Home"

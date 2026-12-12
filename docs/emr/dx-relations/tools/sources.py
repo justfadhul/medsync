@@ -2,8 +2,8 @@
 
 status says how each was checked in this session (9 October 2026):
   read       = opened and read today (exact page or table named)
-  research   = read through the MedSync hypertension research claims (6 October 2026)
-  pack       = already signed in the MedSync diabetes pack (reuse its REF-DM entries)
+  research   = read through the Tether hypertension research claims (6 October 2026)
+  pack       = already signed in the Tether diabetes pack (reuse its REF-DM entries)
   reference  = cited from a standard reference; not opened today; the CSO confirms or swaps for UCG 2023
 """
 
@@ -50,7 +50,7 @@ S = {
                       "research", "https://safemama.health.go.ug/"),
     "HTN-ISH-2020": ("Unger T, et al. 2020 International Society of Hypertension Global Hypertension Practice Guidelines. Hypertension 2020;75:1334-1357. Table 1 (classification) and section on hypertensive emergencies.",
                      "research", "https://www.ahajournals.org/doi/10.1161/HYPERTENSIONAHA.120.15026"),
-    "HTN-EMERG": ("Hypertensive emergency definitions: ESC Council on Hypertension position document (van den Born BH, et al. Eur Heart J Cardiovasc Pharmacother 2019;5:37-46); 2023 ESH guideline section 16; Uganda Integrated Guidelines for the Management of NCDs 2019, section 4 (MedSync claims H11 and H1-39).",
+    "HTN-EMERG": ("Hypertensive emergency definitions: ESC Council on Hypertension position document (van den Born BH, et al. Eur Heart J Cardiovasc Pharmacother 2019;5:37-46); 2023 ESH guideline section 16; Uganda Integrated Guidelines for the Management of NCDs 2019, section 4 (Tether claims H11 and H1-39).",
                   "research", ""),
     "ADA-CRISES-2024": ("Umpierrez GE, et al. Hyperglycemic crises in adults with diabetes: a consensus report. Diabetes Care 2024;47:1257-1275. Precipitating causes.",
                         "reference", "https://diabetesjournals.org/care/article/47/8/1257/156808"),

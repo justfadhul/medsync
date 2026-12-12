@@ -1,6 +1,6 @@
 # TECH-SPEC: Pharmacy Rework
 
-This spec goes with `PRD.md`. It tells you **how** to build the rework inside the existing MedSync repo.
+This spec goes with `PRD.md`. It tells you **how** to build the rework inside the existing Tether repo.
 
 Facts about the repo come from the 29 Oct review. They may have moved since. **Verify each path with `rg` before you rely on it.** If a name differs, keep what exists and adapt. Never create a second copy of something that already exists.
 

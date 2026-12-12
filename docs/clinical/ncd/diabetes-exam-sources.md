@@ -1582,7 +1582,7 @@
 
 ### local — Not a guideline position — implementation reasoning, unratified
 
-- **Edition/version:** MedSync clinical reasoning
+- **Edition/version:** Tether clinical reasoning
 - **Retrieved:** 2026-09-05
 - **Locator:** _none — see below_
 - **CSO signed:** **no — gated dark**
@@ -1591,7 +1591,7 @@
 
 ### local — Laboratory and obstetric convention — not a guideline position
 
-- **Edition/version:** MedSync clinical reasoning
+- **Edition/version:** Tether clinical reasoning
 - **Retrieved:** 2026-09-06
 - **Locator:** _none — see below_
 - **CSO signed:** **no — gated dark**
@@ -1600,7 +1600,7 @@
 
 ### local — Measurement convention — not a guideline position
 
-- **Edition/version:** MedSync clinical reasoning
+- **Edition/version:** Tether clinical reasoning
 - **Retrieved:** 2026-09-06
 - **Locator:** _none — see below_
 - **CSO signed:** **no — gated dark**

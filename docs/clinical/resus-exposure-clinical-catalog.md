@@ -1,4 +1,4 @@
-# MedSync — Resus · EXPOSURE: Clinical Findings & Action Catalog
+# Tether — Resus · EXPOSURE: Clinical Findings & Action Catalog
 
 ### Emergency-medicine-grade content for the Exposure (E) step of the ABCDE resus surface
 

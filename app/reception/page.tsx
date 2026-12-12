@@ -22,7 +22,7 @@ import { fetchReceptionComingDays, fetchReceptionTodayCounts } from "@/lib/recep
 import { requireReceptionScope } from "@/lib/reception/scope";
 import { ETA_BAND_LABEL } from "@/supabase/functions/_shared/pre-arrival";
 
-export const metadata: Metadata = { title: "Today · Reception · MedSync" };
+export const metadata: Metadata = { title: "Today · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function ReceptionTodayPage() {

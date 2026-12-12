@@ -23,7 +23,7 @@ import { dateWords, timeWords } from "../../_lib/days";
 import { labV2 } from "../../_lib/places";
 import { requireQualityScope } from "../../quality/_lib/scope";
 
-export const metadata: Metadata = { title: "Records counted · Lab reports · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Records counted · Lab reports · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 const R = LAB3_REPORTS;

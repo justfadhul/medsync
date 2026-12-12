@@ -17,12 +17,12 @@ import { Caution } from "../../criticals/_components/alert-bits";
 import { bandFromDays } from "../ranges/_lib/ages";
 import { LimitsEditor } from "./_components/limits-editor";
 
-export const metadata: Metadata = { title: "Critical limits · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Critical limits · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /**
  * Critical limits (Lab Phase 1 §5.8, the limits half of artboard 11). The banner states the truth for
- * this hospital: not signed, so MedSync does not flag; or signed, with the date and version. A limit
+ * this hospital: not signed, so Tether does not flag; or signed, with the date and version. A limit
  * whose test's unit has since changed never fires and is listed (FL-5).
  */
 export default async function LimitsSetupPage() {
@@ -87,12 +87,12 @@ export default async function LimitsSetupPage() {
         <p className="text-body-s flex flex-wrap items-center gap-2">
           <StatusWord>Signed</StatusWord>
           Version {signed.version}, in force since{" "}
-          {signed.inForceFrom ? date.format(signed.inForceFrom) : "signing"}. MedSync flags values
-          at or beyond these limits; the lab still marks any other result by hand.
+          {signed.inForceFrom ? date.format(signed.inForceFrom) : "signing"}. Tether flags values at
+          or beyond these limits; the lab still marks any other result by hand.
         </p>
       ) : (
         <Caution>
-          No critical limits are signed for this hospital, so MedSync does not flag critical values.
+          No critical limits are signed for this hospital, so Tether does not flag critical values.
           Mark critical results by hand.
         </Caution>
       )}

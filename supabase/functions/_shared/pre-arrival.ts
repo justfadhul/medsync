@@ -105,7 +105,7 @@ export function composeFacilitySms(args: {
   /** The callback number as the reporter gave it. */
   callback: string;
 }): string {
-  const head = `MedSync pre-alert: ${TIER_WORD[args.tier]}.`;
+  const head = `Tether pre-alert: ${TIER_WORD[args.tier]}.`;
   const tail = `Arriving ${ETA_BAND_LABEL[args.etaBand]} by ${args.transport}. Call back ${toGsm(args.callback)}`;
   // Two joining spaces and the danger sign's full stop.
   const budget = Math.max(SMS_MAX - head.length - tail.length - 3, 0);

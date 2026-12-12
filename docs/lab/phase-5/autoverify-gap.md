@@ -4,7 +4,7 @@
 if** an analyser is live on the Phase 4 bridge after its signed shadow run, delta checks have been live on that test
 for the period D-LAB5-14 sets (three months), and QC is current on that analyser (Q14). **None of the three holds:**
 Phase 4 Step 10 stopped at its own gap report (`docs/lab/phase-4/analyser-gap.md`: no maker's interface document), so
-no result in MedSync has ever arrived from an analyser, and delta checks (Step 4) are built but not yet live anywhere.
+no result in Tether has ever arrived from an analyser, and delta checks (Step 4) are built but not yet live anywhere.
 Step 9 therefore stops here. **No `labAutoverify` flag, table, rule set or service identity is written.** Nothing
 releases a result without a person.
 
@@ -18,7 +18,7 @@ expects analyser flags to stop a result. CAP GEN.43875, .43878, .43887 and .4389
 after every change, rule identity on the record, and rapid suspension. Every one of these depends on an interfaced
 analyser that does not exist here yet.
 
-## AV-2, check by check: what MedSync already has
+## AV-2, check by check: what Tether already has
 
 | AV-2 check                                                       | Built and live (phase)                                                                          | Missing                                                          |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |

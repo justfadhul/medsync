@@ -16,7 +16,7 @@ import { DomainTile } from "./domain-tile";
 export const OPEN_COMMAND_EVENT = "medsync:open-command";
 
 /**
- * One row of a workspace sidebar (MedSync Chroma, ADR 0162): 30px, `label`
+ * One row of a workspace sidebar (Tether Chroma, ADR 0162): 30px, `label`
  * 13/500. A domain item carries its coloured tile and, when active, takes
  * its domain's tint; a neutral item (Home, Inbox) uses a plain `ink-500`
  * glyph and `sidebar-accent`. Counts are mono `muted-foreground`, never a

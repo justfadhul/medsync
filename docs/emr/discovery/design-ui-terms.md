@@ -107,7 +107,7 @@ Options: record a WHO licence and add `THIRD-PARTY-NOTICES.md`, or keep only the
 
 1. Decide by how often the UI is seen. At 100+ times a day (clerking steps, the rail, keyboard actions), use **no animation**. Occasional UI (sheets, dialogs, toasts) gets standard motion. (SKILL.md:66-80)
 2. Never animate keyboard-initiated actions.
-3. Keep UI motion under 300 ms. Use MedSync durations: 100 (press/hover), 150 (inputs/badges), 250 (sheets/modals).
+3. Keep UI motion under 300 ms. Use Tether durations: 100 (press/hover), 150 (inputs/badges), 250 (sheets/modals).
 4. Pressables get `active:scale-[0.97]` on a 100–160 ms transition (SKILL.md:199-213).
 5. Never animate from `scale(0)`. Start at 0.95 plus opacity. Popovers scale from their trigger origin (`transform-origin`).
 6. Prefer CSS transitions over keyframes for interruptible UI. Use `@starting-style` for enter states.

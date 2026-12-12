@@ -2,7 +2,7 @@
 # Numbers are never typed here; gen.py reads them from the parsed tables.
 # comp: "KE:<code>" Kenya FCT 2018, "WA:<code>" West Africa FCT 2019, "US:<fdc_id>" USDA SR Legacy.
 # gi: key into GI below, or None (no published GI reached -> unknown).
-# portions: (label, grams) is a MedSync household estimate; (label, grams, "US:<portion id>") is a USDA measure.
+# portions: (label, grams) is a Tether household estimate; (label, grams, "US:<portion id>") is a USDA measure.
 
 def L(*pairs):
     return [{"name": n, "language": lang} for n, lang in pairs]

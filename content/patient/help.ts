@@ -159,7 +159,7 @@ export const HELP_COPY = {
     off: "Location sharing is not switched on yet.",
     failed: "Couldn't start sharing. Try again.",
     stopFailed: "Couldn't reach Tether to stop sharing. Check your connection and try again.",
-    /** web: the browser's own words for "Location is off for MedSync…". */
+    /** web: the browser's own words for "Location is off for Tether…". */
     denied: "Location is off for this page. Allow it in your browser's settings to share.",
     /** web: a browser with no location at all. */
     noGeo: "This browser cannot share a location.",

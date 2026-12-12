@@ -33,7 +33,7 @@ Tests and prescriptions go into one basket, and nothing is sent until the basket
    - Until then the UI shows "No verified regimen yet".
    - The existing signed emergency formulary (`lib/prescribing/reference/emergency-drug-catalog.ts`) already meets this bar. Its entries may be used as they are.
 2. **Decision support, never autonomous.**
-   - MedSync never chooses a medicine.
+   - Tether never chooses a medicine.
    - The diagnosis → class map is labelled "draft map, not CSO-signed" until it is signed.
    - A check that fires needs the prescriber's answer, which is recorded.
    - An override needs a reason, which is recorded and audited.

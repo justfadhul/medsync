@@ -8,7 +8,7 @@ import { DEFAULT_TIME_ZONE, startOfLocalDay } from "@/supabase/functions/_shared
 import { markArrivedAction, searchPatientsAction, updatePreArrivalAction } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Incoming · Nurse · MedSync",
+  title: "Incoming · Nurse · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

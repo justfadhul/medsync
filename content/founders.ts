@@ -29,7 +29,7 @@ export interface Founder {
   displayName: string;
   /** Used in "Read {shortName}’s story →". Absent until the founder confirms it. */
   shortName?: string;
-  /** MedSync function. */
+  /** Tether function. */
   role?: string;
   /** The story's headline, set roman. */
   storyTitle: string;
@@ -77,7 +77,7 @@ export const FOUNDERS: Founder[] = [
       height: 1500,
       blurDataURL:
         "data:image/webp;base64,UklGRkIAAABXRUJQVlA4IDYAAACwAQCdASoIAAoAA4BaJZwAAlxYg7sAAP6ZIqZz0nfjwS3Qy08fchag4fx6Uv2io6+dDNCAAAA=",
-      alt: "Dr. Usama Fadhul, MedSync co-founder and Clinical Safety Officer, in glasses and a white coat with a stethoscope.",
+      alt: "Dr. Usama Fadhul, Tether co-founder and Clinical Safety Officer, in glasses and a white coat with a stethoscope.",
     },
     story: [
       "The idea for MedSync came to me during my first week on the wards as a fifth-year medical student. I was clerking an elderly woman, an amputee with long-standing diabetes and hypertension. Her left leg had already been amputated below the knee, and now her symptoms, signs, and investigations all pointed to peripheral artery disease in her remaining limb. As I reviewed her management plan, I saw what was coming: amputation of the right leg, alongside efforts to finally control her blood sugar.",
@@ -103,7 +103,7 @@ export const FOUNDERS: Founder[] = [
       height: 1500,
       blurDataURL:
         "data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACwAQCdASoIAAoAA4BaJYwC7ADzVK9gAP7kaqX5PvAfcXjt/FdrvO0hFytD2ec2hu3hi1k8RChS65UnSSsAZSRFNNOM/4gA",
-      alt: "Dr. Nelson Nuwagira, MedSync co-founder, in a white coat and tie with a stethoscope, leaning on a desk.",
+      alt: "Dr. Nelson Nuwagira, Tether co-founder, in a white coat and tie with a stethoscope, leaning on a desk.",
     },
     story: [
       "The true cost of fragmented care hit me during my medical internship. I was on duty when a 51-year-old widow from a remote village in Luuka was rushed to our emergency ward. She arrived completely paralyzed on one side, the victim of a massive PCA hemorrhagic stroke.",
@@ -130,7 +130,7 @@ export const FOUNDERS: Founder[] = [
       height: 1500,
       blurDataURL:
         "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAADwAQCdASoIAAoAA4BaJZQCdAEegjtR7AAA/tXri4d9YVN9qOqX/qaz0WzHb7SqcJ2xqB24XOBlZiGKSAiAfwAA",
-      alt: "Dr. Caroline Murizihiwe, MedSync co-founder, smiling, in a white coat with a stethoscope.",
+      alt: "Dr. Caroline Murizihiwe, Tether co-founder, smiling, in a white coat with a stethoscope.",
     },
     story: [
       "As a young doctor who conceived this vision while still in medical school, I became increasingly concerned by the growing burden of non-communicable diseases in Uganda — particularly hypertension and diabetes, and the alarming rise in their life-threatening complications: stroke, kidney failure, heart disease, blindness, and amputations.",
@@ -155,7 +155,7 @@ export const FOUNDERS: Founder[] = [
       height: 1500,
       blurDataURL:
         "data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAACwAQCdASoIAAoAA4BaJZwAAlxcOZAAAP5rM90rGaTTtsLcaq5bnp6E0okOGrgHZD67iaADajgxT5BSHEk+KIOAAAA=",
-      alt: "Dr. Nayiga Joselyn Mirembe, MedSync co-founder, in a white coat, holding a stethoscope over her shoulder.",
+      alt: "Dr. Nayiga Joselyn Mirembe, Tether co-founder, in a white coat, holding a stethoscope over her shoulder.",
     },
     story: [
       "Every day, people living with chronic illnesses leave hospitals carrying more than prescriptions. They leave carrying uncertainty. They miss follow-ups. They stop medications silently. They get lost between clinics, pharmacies, finances, and everyday life. By the time many return, the complications have already begun.",
@@ -186,7 +186,7 @@ export const FOUNDERS: Founder[] = [
       height: 1500,
       blurDataURL:
         "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAADwAQCdASoIAAoAA4BaJQBOgBuTPonn6AAA/uTXGzQmsqS/3V6o1ACRIk4VEdamiZifrndrAoolB0yuF+H+B/hf8X74AA==",
-      alt: "Dr. Victor Ssebuliba, MedSync co-founder, smiling, in a navy three-piece suit and tie.",
+      alt: "Dr. Victor Ssebuliba, Tether co-founder, smiling, in a navy three-piece suit and tie.",
     },
     story: [
       "We learned how to treat disease. But I began wondering: who takes care of the patient after they leave the hospital?",

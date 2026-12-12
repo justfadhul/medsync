@@ -20,7 +20,7 @@ import { saveSignedPack, signPack } from "../actions";
 /**
  * The pack dialogs (Appendix D): a draft is written in fields (or, for the lists and maps, as written JSON in the
  * shape its reader expects). ADR 0469 (owner, 29 Oct 2026; supersedes Law 6's "nothing is pre-filled"): with no draft
- * and no version in force, the dialog opens with MedSync's starting draft, each field saying where its value comes
+ * and no version in force, the dialog opens with Tether's starting draft, each field saying where its value comes
  * from. Saving and signing are unchanged. Signing: the first signer and a second signer, or the CSO alone (D-PH2-22).
  */
 const S = STOCK_UP_POLISH.packs;
@@ -157,7 +157,7 @@ const valueAt = (o: unknown, path: string): unknown =>
       o,
     );
 
-/** The small line under a field: where MedSync's value comes from. */
+/** The small line under a field: where Tether's value comes from. */
 const basisLine = (b: TemplateField) =>
   b.basis === "national"
     ? S.basis.national(b.source)
@@ -165,7 +165,7 @@ const basisLine = (b: TemplateField) =>
       ? S.basis.medsync(b.reason)
       : S.basis.hospital(b.reason);
 
-/** The basis is shown while the value is still MedSync's (or the hospital's to choose); a changed value is theirs. */
+/** The basis is shown while the value is still Tether's (or the hospital's to choose); a changed value is theirs. */
 function basisHint(kind: PackKind, path: string, start: unknown, fromTemplate: boolean) {
   const b = basisOf(kind, path);
   if (!b) return undefined;
@@ -283,7 +283,7 @@ function PackField({
 }
 
 /**
- * Write a draft. Opens with the hospital's draft, else the version in force, else MedSync's starting draft
+ * Write a draft. Opens with the hospital's draft, else the version in force, else Tether's starting draft
  * (`startingDraft`). `choices` adds one-click answers only the page knows (the hospital's name), by field.
  */
 export function PackDraftDialog({

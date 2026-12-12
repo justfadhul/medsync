@@ -1,6 +1,6 @@
 # Bionic islet sensor bench
 
-A virtual prototype of the MedSync bionic islet glucose-sensing subsystem: one
+A virtual prototype of the Tether bionic islet glucose-sensing subsystem: one
 screen, one device, running in a simulated body in simulated time, that you can
 poke, break, foul, age and calibrate while watching what happens to the glucose
 reading and to the insulin the controller is allowed to give.
@@ -329,9 +329,9 @@ requests and stores nothing. Serve it from any static host, or open
 `dist/index.html` over `file://` if your browser allows module workers from
 that origin (most do not, so a static server is easier).
 
-### On the MedSync deployment, at /bioniccell
+### On the Tether deployment, at /bioniccell
 
-This is how the bench is actually shipped. It rides on the existing MedSync
+This is how the bench is actually shipped. It rides on the existing Tether
 Vercel project rather than a separate one, so it is on the same domain, the
 same branch previews and the same deployment as the hospital application:
 
@@ -351,7 +351,7 @@ The bench build for this route uses `--base=/bioniccell/`, so its assets and
 its worker resolve from an absolute path. That matters: with a relative base
 the page served at `/bioniccell` asks for `/assets/...` and gets nothing.
 
-**The MedSync build does not build the bench.** A broken bench build would
+**The Tether build does not build the bench.** A broken bench build would
 otherwise take the hospital application down with it. The built output is
 committed, and regenerated deliberately:
 

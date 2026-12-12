@@ -32,7 +32,7 @@ export const WARD_NOTE = "Your care team on the ward will update you.";
 
 export type SummaryOutcome =
   | { kind: "home" }
-  /** `bed`: the label; null while waiting for one; undefined where beds aren't tracked on MedSync. */
+  /** `bed`: the label; null while waiting for one; undefined where beds aren't tracked on Tether. */
   | { kind: "admitted"; ward: string; bed?: string | null }
   | { kind: "referred_out"; to: string | null }
   | { kind: "transferred"; to: string | null }

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 /**
  * DataTable — the workhorse table for the admin workspace.
  *
- * MedSync Chroma's RecordTable (ADR 0162): a sticky 34px header on `muted`
+ * Tether Chroma's RecordTable (ADR 0162): a sticky 34px header on `muted`
  * in 12/500 `ink-600`, 38px rows (`row-table`) on `ink-150` hairlines with
  * column rules, hover `ink-25`, selected `accent`, mono + tabular-nums for
  * IDs and counts. The table scrolls inside its own frame.

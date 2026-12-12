@@ -53,7 +53,7 @@ import { prescribeRequirement, PRESCRIBING_CADRES } from "./prescriptions";
 const invalid = (m: string) => new EmrWriteError("invalid", m);
 const conflict = (m: string) => new EmrWriteError("conflict", m);
 
-/** Who signs a protocol version (FEATURES §5). The DTC chair has no role in MedSync yet (0282 allows it). */
+/** Who signs a protocol version (FEATURES §5). The DTC chair has no role in Tether yet (0282 allows it). */
 export const PROTOCOL_SIGNER_CADRES: readonly string[] = ["CONSULTANT", "SENIOR_CONSULTANT"];
 
 /* ─── Versions ───────────────────────────────────────────────────── */
@@ -112,7 +112,7 @@ export interface ProtocolItem {
 
 /**
  * The protocols this hospital sees, one version each: its own newest signed version, else its newest
- * draft (a copy being signed, or the builder's), else the MedSync seed.
+ * draft (a copy being signed, or the builder's), else the Tether seed.
  */
 export async function listProtocols(
   ctx: WriteCtx,
@@ -536,7 +536,7 @@ export async function orderStartTest(
 /* ─── Sign-off and the builder ───────────────────────────────────── */
 
 /**
- * A consultant signs a version. A MedSync seed is never signed itself: the first signature makes
+ * A consultant signs a version. A Tether seed is never signed itself: the first signature makes
  * this hospital's own copy (local sign-off) and signs that. The second signer must be someone else;
  * then the version is signed and frozen (0282 CHECKs and trigger).
  */

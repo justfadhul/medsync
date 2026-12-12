@@ -23,7 +23,7 @@
 >
 > **Assume nothing in this slice is built.** Section 3 lists what Phase 1 should have left and what earlier reads claimed. Verify every line. Build what Step 0 proves is missing; reuse what it proves exists.
 >
-> **The CSO is Fadhul.** This slice makes MedSync warn prescribers about medicines for the first time, prompts antibiotic reviews, changes the allergy list and the list a patient goes home with. Nothing reaches a production hospital without his signature, and that of the named pharmacist reviewer (roadmap D-PH-13), on:
+> **The CSO is Fadhul.** This slice makes Tether warn prescribers about medicines for the first time, prompts antibiotic reviews, changes the allergy list and the list a patient goes home with. Nothing reaches a production hospital without his signature, and that of the named pharmacist reviewer (roadmap D-PH-13), on:
 >
 > - every interaction entry and the alert-level mapping;
 > - the AWaRe tags and the review intervals;
@@ -49,7 +49,7 @@
 
 After Phase 1 every window prescription ends in a recorded outcome, and a pharmacist can ask the prescriber a coded question. What a pharmacist knows still sits in their head:
 
-- MedSync says on every review screen that it **does not check drug interactions**;
+- Tether says on every review screen that it **does not check drug interactions**;
 - an antibiotic started in the emergency unit runs on the ward for a week with nobody prompted to look at it;
 - a patient goes home with the tablets that were stopped on admission still in their bag;
 - a rash after amoxicillin is told to the window and written nowhere;
@@ -76,7 +76,7 @@ After Phase 1 every window prescription ends in a recorded outcome, and a pharma
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap and the canvases. Report every disagreement at STOP 0.
-2. **The plan:** the _MedSync Pharmacy Roadmap_, "Phase 3: Clinical pharmacy and stewardship" (https://claude.ai/artifact/WfJbaaKpAKVdYvu1Tmpxkn). Where this prompt departs from it, 5.11 says where and why.
+2. **The plan:** the _Tether Pharmacy Roadmap_, "Phase 3: Clinical pharmacy and stewardship" (https://claude.ai/artifact/WfJbaaKpAKVdYvu1Tmpxkn). Where this prompt departs from it, 5.11 says where and why.
 3. **The UI reference:** _Pharmacy UI Preview · Tide_ (https://claude.ai/artifact/72auX94F4FPogmCi32ELDf), boards **3.1 to 3.8**:
    - 3.1 Antimicrobial stewardship;
    - 3.2 Interaction check at review;
@@ -159,7 +159,7 @@ After Phase 1 every window prescription ends in a recorded outcome, and a pharma
    - Every alert names its entry, version and source on screen.
    - A draft is visible only in Clinical content (5.2).
    - A test proves that withdrawing a signature silences the entry at once.
-4. **Say how little is checked.** The Phase 0 notice that MedSync "does not check drug interactions" becomes a signed sentence that says how many pairs are checked and what is not.
+4. **Say how little is checked.** The Phase 0 notice that Tether "does not check drug interactions" becomes a signed sentence that says how many pairs are checked and what is not.
    - "No alert" never reads as "no interaction".
    - `pharmacyChecksState.interactionsChecked` stops being a boolean: it reports `none`, or `partial` with the signed pair count and the list version. It is never `complete`.
 5. **Informs, never blocks care.**
@@ -199,9 +199,9 @@ After Phase 1 every window prescription ends in a recorded outcome, and a pharma
    - Only a prescriber confirms it (as allergy or as intolerance) or refutes it, with a reason.
    - Nothing is ever deleted: a refuted entry stays in the record, struck through, with who refuted it and why.
    - The prescribing allergy check reads unconfirmed entries as well as confirmed ones.
-10. **Nothing leaves MedSync by itself.**
+10. **Nothing leaves Tether by itself.**
     - The reaction report is printed, or copied as text, for a person to submit by the National Drug Authority's own route.
-    - MedSync records that it was submitted, how, when and the reference, as typed.
+    - Tether records that it was submitted, how, when and the reference, as typed.
     - The report carries the patient's initials, age and sex, never their name, number or address (Appendix B).
     - No stewardship figure, intervention report or reaction leaves the hospital without the hospital's agreement (hub D-SVC-14).
 11. **Nothing closes by itself** (Phase 1 Law 4).
@@ -291,7 +291,7 @@ After Phase 1 every window prescription ends in a recorded outcome, and a pharma
 **The notice** (Phase 0, Phase 1 Appendix B) reads from `pharmacyChecksState`:
 
 - With `pharmacyInteractions` off, or no signed pair, it is unchanged.
-- With signed pairs in force, it reads, in signed wording: _"MedSync checks {n} signed interaction pairs between medicines on this hospital's list. It does not check medicines bought outside, herbal medicines, or pairs not yet signed. No alert does not mean no interaction."_
+- With signed pairs in force, it reads, in signed wording: _"Tether checks {n} signed interaction pairs between medicines on this hospital's list. It does not check medicines bought outside, herbal medicines, or pairs not yet signed. No alert does not mean no interaction."_
 - It stays on every review surface and cannot be dismissed.
 
 **The doctor's side:**
@@ -369,7 +369,7 @@ The sourced range from the guidance is shown beside each field, never filled in.
 
 **Query codes and the PCNE map:** each Phase 1 query code with the PCNE problem and intervention codes it maps to (6.4). The map is used for reports only; it never changes how a query works.
 
-**The reaction report's field map:** each field of the NDA's form, in its order, mapped to a MedSync fact or marked "ask" (6.5).
+**The reaction report's field map:** each field of the NDA's form, in its order, mapped to a Tether fact or marked "ask" (6.5).
 
 ### 5.3 Interactions: at prescribing (board 3.6) and at review (board 3.2)
 
@@ -468,7 +468,7 @@ Behind `pharmacyStewardship`. For holders of `pharmacy.review`, and members of t
 - **Long parenteral courses:** parenteral antibiotics past the signed query day (the Ministry's committee guideline gives seven days as an example of when pharmacy could query), for an Antibiotic review query.
 - **Surgical prophylaxis still running:** prophylaxis courses past the signed limit, where the problem the line is for is coded as surgical prophylaxis.
 
-**Point-prevalence survey day** (holders of `pharmacy.manage` and the AMS chair): a de-identified extract, one row per inpatient antibiotic on the chosen day, in the WHO point-prevalence survey's variables that MedSync holds, for the committee's annual survey. Logged; no names or numbers.
+**Point-prevalence survey day** (holders of `pharmacy.manage` and the AMS chair): a de-identified extract, one row per inpatient antibiotic on the chosen day, in the WHO point-prevalence survey's variables that Tether holds, for the committee's annual survey. Logged; no names or numbers.
 
 **Ask the team** (side panel):
 
@@ -526,7 +526,7 @@ Behind `pharmacyReactions`. Recorded by any clinician who may see the patient: a
 **What recording does** (shown before saving, in words):
 
 - **On the allergy record** (suspected reactions only, not quality problems or errors): one entry per suspected medicine, _"{medicine}: {reaction} (suspected, {date})"_, verification **unconfirmed**, type **not yet known**, criticality **unable to assess**. Prescribers see it at once in the allergy check as _suspected_. The reaction report and the allergy entry are two linked records, never one.
-- **For the National Drug Authority:** a report in the layout of the national combined adverse reaction form (sections A to F: category, patient, suspected medicines, other medicines, reaction, reporter), through the field map (5.2), with the patient's initials, age and sex and a MedSync report reference in place of the hospital number, the medicine, product, batch, dates, reaction, seriousness, outcome and the reporter's professional details. **Print the report** · **Copy as text** for the route the reporter uses (the WHO-UMC e-reporting page for Uganda, the Med Safety app, email to the Authority, or the paper form through the regional pharmacovigilance centre; the routes are signed data). _"MedSync does not send the report."_
+- **For the National Drug Authority:** a report in the layout of the national combined adverse reaction form (sections A to F: category, patient, suspected medicines, other medicines, reaction, reporter), through the field map (5.2), with the patient's initials, age and sex and a Tether report reference in place of the hospital number, the medicine, product, batch, dates, reaction, seriousness, outcome and the reporter's professional details. **Print the report** · **Copy as text** for the route the reporter uses (the WHO-UMC e-reporting page for Uganda, the Med Safety app, email to the Authority, or the paper form through the regional pharmacovigilance centre; the routes are signed data). _"Tether does not send the report."_
 - **Due by:** a serious report shows _"Report due by {date and time}"_ and a non-serious one _"Report due by {date}"_, from the signed timelines (D-PH3-22). Amber when past, never red. Nothing is sent when it passes.
 - **The same batch:** how many other patients received this batch, and how many reactions are recorded against it. Where Phase 2's recall is on, **Open the batch** opens it for a holder of `pharmacy.manage`. Nothing is quarantined or recalled automatically.
 - **A poor-quality product or a suspected counterfeit** lists the batch for the pharmacy in charge with _"Consider quarantine, keep a sample, and send the Authority's market complaint form to the Authority and the supplier."_ A signed cluster rule (a number of reports on one batch within a period, D-PH3-23) lists the batch the same way. Nothing is quarantined automatically.
@@ -610,7 +610,7 @@ Where Phase 1 Step 9 was built:
 
 - the patient's list shows the reconciled medicines under _"After your hospital stay"_: carry on · new · stopped in hospital, do not restart · paused, your doctor will tell you;
 - web only (Gate CG);
-- no message names a medicine. If messages are on, the one new kind is _"Your medicines list was updated after your hospital stay. Open MedSync to see it."_, from an approved template.
+- no message names a medicine. If messages are on, the one new kind is _"Your medicines list was updated after your hospital stay. Open Tether to see it."_, from an approved template.
 
 Where Step 9 was deferred, the sheet in 5.7 is the patient's copy and the screen says so.
 
@@ -1074,7 +1074,7 @@ As Section 4, plus: added JS for the Clinical group under 60 KB gzipped; the ste
 ## 12. Security, privacy, audit
 
 - Every signature, alert answer, review, reaction, allergy confirmation, reconciliation event, print and download is audited.
-- **The reaction report** leaves MedSync only as a person's print or copy, with initials, age and sex. Every print and copy is logged.
+- **The reaction report** leaves Tether only as a person's print or copy, with initials, age and sex. Every print and copy is logged.
 - **Stewardship and intervention figures** carry no patient identifiers. Drill-down is permission-checked.
 - **Restricted classes** are masked in alerts, reactions, reconciliation rows and stewardship lists for viewers without access (IX-8, AR-8).
 - **The governance gap stays documented.** Fadhul holds superadmin, CSO and audit-reviewer roles. Signing content as CSO and approving a go-live as the second approver must be two different people wherever a second person exists.
@@ -1122,10 +1122,10 @@ As Section 4, plus: added JS for the Clinical group under 60 KB gzipped; the ste
 | D-PH3-17 | Who confirms the list                     | A pharmacist. Every line decided by a prescriber. The discharge is never held                                                                                                                                                                                                                                                                                                                                                                                  |
 | D-PH3-18 | The patient's copy                        | The signed-in list (if Phase 1 Step 9 is built) and the printed sheet. No message names a medicine                                                                                                                                                                                                                                                                                                                                                             |
 | D-PH3-19 | PCNE                                      | PCNE V9.1 is current, and its terms forbid commercial use without the PCNE Board's written permission (drp@pcne.org). **Ask for permission now.** Build the optional coding behind the content gate: the PCNE pack cannot be signed until a permission reference is recorded on it, and until then no PCNE label appears anywhere in the product. Reports use the hospital's own codes in every case                                                           |
-| D-PH3-21 | Restricted antibiotics                    | A signed per-hospital list (proposed from the research: every WHO Reserve antibiotic, plus the referral-hospital specialist items the Ministry's committee guideline names, such as meropenem and piperacillin with tazobactam) with who may authorise. MedSync records whether and when authorisation was obtained and never delays the first dose (the guideline's own rule). The existing co-signature rules stay the hospital's choice; nothing new blocks |
+| D-PH3-21 | Restricted antibiotics                    | A signed per-hospital list (proposed from the research: every WHO Reserve antibiotic, plus the referral-hospital specialist items the Ministry's committee guideline names, such as meropenem and piperacillin with tazobactam) with who may authorise. Tether records whether and when authorisation was obtained and never delays the first dose (the guideline's own rule). The existing co-signature rules stay the hospital's choice; nothing new blocks |
 | D-PH3-22 | Reporting timelines                       | The training manual says serious within 24 to 48 hours and others within 15 days; the 2025 committee guideline says 48 hours and 7 days; the regulations set none. Proposed for the due-by display: 48 hours and 7 days, the newer and stricter text, confirmed with the Authority. A display only                                                                                                                                                             |
 | D-PH3-23 | Batch cluster rule                        | Signed per hospital by the pharmacy in charge and the CSO: how many reports on one batch, in what period, list the batch. None proposed                                                                                                                                                                                                                                                                                                                        |
-| D-PH3-24 | Patient identifiers on the report         | Initials, age, sex and a MedSync reference. The national handbook asks for the full name, village and phone; whether sending them is lawful without consent under the Data Protection and Privacy Act 2019 is a legal question (Appendix E). Until answered, initials only                                                                                                                                                                                     |
+| D-PH3-24 | Patient identifiers on the report         | Initials, age, sex and a Tether reference. The national handbook asks for the full name, village and phone; whether sending them is lawful without consent under the Data Protection and Privacy Act 2019 is a legal question (Appendix E). Until answered, initials only                                                                                                                                                                                     |
 | D-PH3-25 | The patient's own record versus a message | The signed-in medicines list and the printed sheet are the patient's own record and may name medicines. SMS and push are messages and never do. The CSO signs this reading                                                                                                                                                                                                                                                                                     |
 | D-PH3-20 | The permission map, version 4             | Appendix A: no new `pharmacy.*` permission; AMS committee and infection prevention rights as hub assignments                                                                                                                                                                                                                                                                                                                                                   |
 | E-PH3-01 | No knowledge-base client                  | No external interaction database is called in this slice                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -1195,7 +1195,7 @@ Phase 1's map and Phase 2's version 3 stand. This slice adds no `pharmacy.*` per
 
 | Key                           | Text                                                                                                                                                                                                                 |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Notice, partial               | MedSync checks {n} signed interaction pairs between medicines on this hospital's list. It does not check medicines bought outside, herbal medicines, or pairs not yet signed. No alert does not mean no interaction. |
+| Notice, partial               | Tether checks {n} signed interaction pairs between medicines on this hospital's list. It does not check medicines bought outside, herbal medicines, or pairs not yet signed. No alert does not mean no interaction. |
 | Dialog, nothing fired         | Checked against {n} signed pairs. Medicines bought outside and herbal medicines are not checked.                                                                                                                     |
 | Dialog, levels unsigned       | Interaction alert levels are not signed yet.                                                                                                                                                                         |
 | Suppressed                    | Answered {date} by {cadre}: {reason}.                                                                                                                                                                                |
@@ -1212,7 +1212,7 @@ Phase 1's map and Phase 2's version 3 stand. This slice adds no `pharmacy.*` per
 | AWaRe unknown                 | AWaRe group not known                                                                                                                                                                                                |
 | Reaction, emergency           | If the patient is unwell now, use Emergency. This form is a record and treats nobody.                                                                                                                                |
 | Reaction, allergy line        | {medicine}: {reaction} (suspected, {date})                                                                                                                                                                           |
-| Reaction, not sent            | MedSync does not send the report. Submit it by the National Drug Authority's own route, then record it here.                                                                                                         |
+| Reaction, not sent            | Tether does not send the report. Submit it by the National Drug Authority's own route, then record it here.                                                                                                         |
 | Allergy, restricted           | A medicine in a restricted class: suspected reaction                                                                                                                                                                 |
 | Reconciliation, no decision   | {medicine} has no decision for home.                                                                                                                                                                                 |
 | Reconciliation, gone home     | Patient has gone home. The list was not confirmed before discharge.                                                                                                                                                  |
@@ -1220,7 +1220,7 @@ Phase 1's map and Phase 2's version 3 stand. This slice adds no `pharmacy.*` per
 | Sheet, stopped                | Stopped in hospital. Do not restart the tablets you have at home.                                                                                                                                                    |
 | Sheet, paused                 | Paused. Your doctor will tell you when to restart.                                                                                                                                                                   |
 | Patient list heading          | After your hospital stay                                                                                                                                                                                             |
-| Message, list updated         | Your medicines list was updated after your hospital stay. Open MedSync to see it.                                                                                                                                    |
+| Message, list updated         | Your medicines list was updated after your hospital stay. Open Tether to see it.                                                                                                                                    |
 | Check worth signing, unsigned | The minimum for this suggestion is not set. The CSO sets it.                                                                                                                                                         |
 
 ## Appendix C: Hazard log seed (complete at Step 1; close each with a test)
@@ -1228,14 +1228,14 @@ Phase 1's map and Phase 2's version 3 stand. This slice adds no `pharmacy.*` per
 | #     | Hazard                                                                             | Control                                                                          |
 | ----- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | H3-1  | An unsigned or wrong interaction entry fires and changes treatment                 | Law 3; CC-1, CC-4; S6                                                            |
-| H3-2  | A severe interaction is missed because staff think MedSync checks everything       | Law 4; the notice with the pair count; IX-9                                      |
+| H3-2  | A severe interaction is missed because staff think Tether checks everything       | Law 4; the notice with the pair count; IX-9                                      |
 | H3-3  | Alert fatigue: prescribers override everything                                     | Severe pairs only; signed levels; suppression; intervention review of overrides  |
 | H3-4  | A restricted medicine is revealed through an alert, a reaction or a reconciliation | IX-8, AR-8; RLS probes                                                           |
 | H3-5  | An antibiotic is stopped because a prompt looked like an order                     | Informs only; the prescriber chooses; Law 2                                      |
 | H3-6  | A review prompt never reaches anyone and the antibiotic runs on                    | The review list stays until answered; the ward chip; Law 11                      |
 | H3-7  | A suspected allergy is treated as confirmed for ever, denying a needed antibiotic  | Unconfirmed status; prescriber confirm or refute; the record kept                |
 | H3-8  | A suspected allergy is ignored because it is "only suspected"                      | The allergy check fires on unconfirmed entries at the same level (AR-4)          |
-| H3-9  | A report leaves MedSync with a patient's name                                      | AR-5 scan; print-only route                                                      |
+| H3-9  | A report leaves Tether with a patient's name                                      | AR-5 scan; print-only route                                                      |
 | H3-10 | A patient restarts a medicine stopped in hospital                                  | Reconciliation; "do not restart" wording; the sheet                              |
 | H3-11 | A held medicine is never restarted                                                 | The discrepancy "held, no decision for home"; confirmation blocked until decided |
 | H3-12 | Reconciliation holds a patient in hospital                                         | Law 5; MR-6                                                                      |
@@ -1270,7 +1270,7 @@ Phase 1's map and Phase 2's version 3 stand. This slice adds no `pharmacy.*` per
 2. Who carries the reporting duty (the individual health professional, under reg. 6) and whether a committee or facility submission satisfies it; whether it covers only serious events.
 3. Which timeline binds (24 to 48 hours and 15 days in the training manual, or 48 hours and 7 days in the 2025 committee guideline); neither is in the regulations.
 4. **PCNE:** written permission from the PCNE Board for use of the classification in a commercial product.
-5. **Interaction content:** written consent from the University of Liverpool before any of its interaction content is used or quoted in the product; a request for quotation to the licensed knowledge-base vendors (no prices are published); confirmation that FDA label text and the ONC high-priority list may be cited as sources for MedSync's own wording.
+5. **Interaction content:** written consent from the University of Liverpool before any of its interaction content is used or quoted in the product; a request for quotation to the licensed knowledge-base vendors (no prices are published); confirmation that FDA label text and the ONC high-priority list may be cited as sources for Tether's own wording.
 6. Whether the patient's signed-in list and printed sheet naming medicines are consistent with the hospital's data-protection basis (D-PH3-25).
 7. Whether internal reaction and medication-error records are protected from disciplinary use, and how long they are kept.
 

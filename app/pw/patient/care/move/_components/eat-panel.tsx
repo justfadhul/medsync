@@ -266,7 +266,7 @@ type Lookup = { kind: "found"; draft: ProductDraft } | { kind: "missing" } | { k
 
 /**
  * Open Food Facts, called from the patient's browser exactly as the phone calls it from the device (no
- * MedSync server in between). A browser cannot set the User-Agent the phone sends; nothing else differs.
+ * Tether server in between). A browser cannot set the User-Agent the phone sends; nothing else differs.
  */
 async function lookupBarcode(code: string): Promise<Lookup> {
   try {

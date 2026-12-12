@@ -682,7 +682,7 @@ export function PlanStep(props: PlanStepProps) {
           Impression
         </Button>
         <p className="text-caption text-muted-foreground max-w-prose">
-          Decision support: MedSync never chooses a medicine. Doses pre-set only from a signed,
+          Decision support: Tether never chooses a medicine. Doses pre-set only from a signed,
           verified reference; drafts are labelled.
         </p>
         <Button

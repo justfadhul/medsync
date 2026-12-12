@@ -57,14 +57,14 @@ export const EMERGENCY_SYMPTOMS: readonly string[] = [
  *   - **Not a router.** It takes no input, holds no state, writes nothing,
  *     branches nowhere, and files nothing. One unconditional statement, named
  *     examples, one destination.
- *   - **Not red.** Red on a MedSync surface means a clinician has declared a
+ *   - **Not red.** Red on a Tether surface means a clinician has declared a
  *     life threat. A permanent red band on a patient's home screen trains the
  *     patient to discount red exactly where red must keep meaning something,
  *     so this is an amber ring on the plain ground and the words carry the
  *     weight.
  *   - **Not a promise about the emergency department.** "They see the sickest
  *     people first" stands; "no one waits in line" is deleted and must not
- *     reappear — MedSync holds no data about that queue, and a daughter who
+ *     reappear — Tether holds no data about that queue, and a daughter who
  *     takes her father there on the app's word, finds thirty people waiting,
  *     and concludes the app lied will take him home.
  *

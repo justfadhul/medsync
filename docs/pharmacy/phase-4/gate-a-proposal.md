@@ -10,7 +10,7 @@ Branch `feat/pharmacy-network` (worktree `~/Desktop/medsync-network`). Written 2
 | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------ |
 | Interim written answers to legal questions 1 and 2 (Appendix E)                                                                           | GATE A, `pharmacyRepeats`                    | **Open**                             |
 | A record of whether the National Drug and Health Products Authority Act, 2026 has commenced, with ss.119 and 120 read (Appendix F)        | GATE A                                       | **Open**                             |
-| The name of the MedSync partner verifier, and a second approver (D-PH4-09)                                                                | GATE A, `networkRegistry`                    | **Open**                             |
+| The name of the Tether partner verifier, and a second approver (D-PH4-09)                                                                 | GATE A, `networkRegistry`                    | **Open**                             |
 | Legal questions 3 and 5                                                                                                                   | `pharmacyNetwork` (Step 7 onward)            | Open; not needed for the first merge |
 | Legal question 6                                                                                                                          | Any agreement naming a programme medicine    | Open                                 |
 | The named pharmacist reviewer (D-PH-13), the pilot site's pharmacy in charge, and the hospital's data-protection officer or legal adviser | The signatures listed in the prompt's header | **Open**; see D-PH4-29               |
@@ -100,19 +100,19 @@ Verification is append-only: what was checked, how, by whom, and confirmed by a 
 
 **The agreement template (headings for the lawyer; D-PH4-10).**
 
-- Parties: the hospital and the partner. MedSync is not a party unless the lawyer advises otherwise.
+- Parties: the hospital and the partner. Tether is not a party unless the lawyer advises otherwise.
 - Purpose and scope (refills, out-of-stock lines), with the routing list and any programmes (with their authority, D-PH4-05).
 - The minimum data (Law 6), the lawful basis (legal question 3) and retention.
 - No onward routing, marketing or re-use.
 - Supply standards: pharmacist or supervised technician (s.32), paper presented (D-PH4-11), identity check.
 - Breach notice, audit access, suspension, termination and records (s.40).
-- Payment between the patient and the partner, with no MedSync record of price (D-PH4-13).
+- Payment between the patient and the partner, with no Tether record of price (D-PH4-13).
 
 **Partner staff (P9 as found).**
 
 - Clinical sign-up is hospital- and department-shaped. Step 6 adds a partner branch with the same council-anchored identity (`clinician_profiles`) and MFA.
 - The affiliation goes into `partner_staff`, not `staff_affiliations`.
-- The first user is confirmed by the MedSync verifier. After that, the responsible pharmacist approves staff (D-PH4-15). This is D-PH4-25.
+- The first user is confirmed by the Tether verifier. After that, the responsible pharmacist approves staff (D-PH4-15). This is D-PH4-25.
 
 ## 5. Consent and the partner read (Law 6, RT-2, RT-6)
 
@@ -132,7 +132,7 @@ Verification is append-only: what was checked, how, by whom, and confirmed by a 
   - prescriber name, cadre and council number;
   - hospital, pharmacy phone and routing reference.
 
-  A schema test fails on any other field. There is no date of birth, phone number, MedSync number, diagnosis, other medicines or results.
+  A schema test fails on any other field. There is no date of birth, phone number, Tether number, diagnosis, other medicines or results.
 
 - **Proxy (P13 as found).** The patient record has next of kin but no proxy or nominated collector. `patient_collectors` is added (name, relationship, phone optional, saved by the patient). This is D-PH4-26.
 
@@ -165,14 +165,14 @@ Verification is append-only: what was checked, how, by whom, and confirmed by a 
   Routed line: name, age, sex · medicine, form, strength · directions · quantity · prescriber + council no. · hospital, phone, ref
   [Accept (quantity)] [Decline: not in stock / cannot supply this product / other]
   Record supply: name said ☐ · DOB or phone typed (compared on the server) · paper presented ☐ · product, batch, expiry, quantity · explained ☐ · pharmacist
-  ✗ board: "checked by MedSync … each year" → "Documents checked by MedSync on {date}"
+  ✗ board: "checked by Tether … each year" → "Documents checked by Tether on {date}"
 ```
 
 Every patient, medicine, date and count above is an example.
 
 ## 7. The permission map, version 5 (Appendix A)
 
-As in Appendix A of the prompt, with no change. There is no new `pharmacy.*` permission. The three `network.*` permissions (`admin`, `supply`, `record`) live on `partner_staff` (D-PH4-22). The MedSync network verifier is a superadmin role held by two people. Hospital admins and the pharmacy in charge co-own agreements.
+As in Appendix A of the prompt, with no change. There is no new `pharmacy.*` permission. The three `network.*` permissions (`admin`, `supply`, `record`) live on `partner_staff` (D-PH4-22). The Tether network verifier is a superadmin role held by two people. Hospital admins and the pharmacy in charge co-own agreements.
 
 ## 8. Packs, strings and messages
 
@@ -182,7 +182,7 @@ As in Appendix A of the prompt, with no change. There is no new `pharmacy.*` per
 
 ## 9. Decisions to sign
 
-**From the prompt.** D-PH4-01 to D-PH4-21 and E-PH4-01 to E-PH4-04, as recommended in Section 14. **No clinical value is proposed.** D-PH4-09 still needs the verifier's name, and D-PH4-14 applies to any pharmacy Fadhul or MedSync owns.
+**From the prompt.** D-PH4-01 to D-PH4-21 and E-PH4-01 to E-PH4-04, as recommended in Section 14. **No clinical value is proposed.** D-PH4-09 still needs the verifier's name, and D-PH4-14 applies to any pharmacy Fadhul or Tether owns.
 
 **New, from STOP 0 (the repo wins):**
 

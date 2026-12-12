@@ -63,7 +63,7 @@ export function ClaimsCard() {
 
 /**
  * Draft, then **Send the claim** (an editable message, copied and marked as sent), then Sent, then **Credit received**
- * with the credit note number. The message is drafted and copied only: MedSync never sends it.
+ * with the credit note number. The message is drafted and copied only: Tether never sends it.
  */
 export function ClaimDialog({
   claimId,

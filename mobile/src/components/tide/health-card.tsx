@@ -275,7 +275,7 @@ export function HealthCard({ data }: { data: HealthCardData }) {
           }}
         >
           <Text style={[tType.micro, { fontSize: 11, letterSpacing: 1.1, color: t.ink3 }]}>
-            MEDSYNC NUMBER
+            TETHER NUMBER
           </Text>
           <Text
             accessibilityLabel={`Tether number ${data.number}`}

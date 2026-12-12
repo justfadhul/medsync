@@ -1,11 +1,11 @@
-# MedSync Design System — Tide
+# Tether Design System — Tide
 
-**Status:** Active — MedSync Tide everywhere ([ADR 0360](docs/adr/0360-medsync-tide-single-web-design-system.md)), signed by Fadhul (CSO) 21 Oct 2026. Supersedes MedSync Chroma (ADR 0162), which is retired surface by surface behind `TIDE_SURFACES` and deleted at Step 10 of `PROMPT-TIDE-WEB-MIGRATION.md`.
+**Status:** Active — Tether Tide everywhere ([ADR 0360](docs/adr/0360-medsync-tide-single-web-design-system.md)), signed by Fadhul (CSO) 21 Oct 2026. Supersedes Tether Chroma (ADR 0162), which is retired surface by surface behind `TIDE_SURFACES` and deleted at Step 10 of `PROMPT-TIDE-WEB-MIGRATION.md`.
 **Owner:** Usama Fadhul
 
-This document is the authoritative source for every visual and interactive decision in MedSync, and it wins every visual disagreement. Tide's source of truth is `docs/design/tide/README.md` and `docs/design/tide/tokens.json` (from the MedSync Tide design system artifact). Tokens live in `app/globals.css`; until Step 10, a surface turns Tide when its layout renders `data-ds="tide"` (`components/medsync/tide-scope.tsx`), which re-pins the old token names to Tide values (ADR 0361).
+This document is the authoritative source for every visual and interactive decision in Tether, and it wins every visual disagreement. Tide's source of truth is `docs/design/tide/README.md` and `docs/design/tide/tokens.json` (from the Tether Tide design system artifact). Tokens live in `app/globals.css`; until Step 10, a surface turns Tide when its layout renders `data-ds="tide"` (`components/medsync/tide-scope.tsx`), which re-pins the old token names to Tide values (ADR 0361).
 
-MedSync Tide is calm, rounded and generous: a soft grey ground, navy ink, white cards, pill controls, and one bright lagoon accent for the thing to do now. It is one language at three densities.
+Tether Tide is calm, rounded and generous: a soft grey ground, navy ink, white cards, pill controls, and one bright lagoon accent for the thing to do now. It is one language at three densities.
 
 ## Densities (D-TW-02)
 
@@ -76,7 +76,7 @@ Lucide, outline, 1.75px stroke. Every icon carries its word.
 
 ## Retired
 
-MedSync Chroma's place hues, Bricolage Grotesque and Geist sans are retired. They stay in `app/globals.css` until the Step 10 deletion, for surfaces not yet switched on.
+Tether Chroma's place hues, Bricolage Grotesque and Geist sans are retired. They stay in `app/globals.css` until the Step 10 deletion, for surfaces not yet switched on.
 
 ---
 
@@ -121,7 +121,7 @@ Semantic, glanceable state colour for the ABCDE resus surface — colour **means
 
 Reused by every ABCDE step (B/C/D/E) so the whole resus surface stays consistent.
 
-## Laboratory workspace — MedSync Tide at desk density (ADR 0344; CSO signature pending)
+## Laboratory workspace — Tether Tide at desk density (ADR 0344; CSO signature pending)
 
 `/lab` is the one staff surface on Tide. Every rule above still applies, except where this section says otherwise. Other staff workspaces stay on Chroma.
 

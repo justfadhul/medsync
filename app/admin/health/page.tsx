@@ -14,7 +14,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  title: "Health · Superadmin · MedSync",
+  title: "Health · Superadmin · Tether",
   robots: { index: false, follow: false },
 };
 

@@ -42,7 +42,7 @@ export const LABWS2_QUALITY = {
     ncAll: (n: number) => `All ${n}`,
     ncEmpty: "No open nonconformity",
     ncEmptyWhy:
-      "MedSync opens one on a QC reject, a failed kit control, an EQA result, a temperature excursion or a rejected lot.",
+      "Tether opens one on a QC reject, a failed kit control, an EQA result, a temperature excursion or a rejected lot.",
     overdue: (n: number) => `${n} overdue ${n === 1 ? "action" : "actions"}`,
     hmis: "HMIS 105",
   },

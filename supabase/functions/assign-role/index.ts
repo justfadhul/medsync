@@ -1,5 +1,5 @@
 /**
- * assign-role — reference Edge Function implementing the mandatory MedSync
+ * assign-role — reference Edge Function implementing the mandatory Tether
  * pattern (see ADR-0011):
  *
  *   1. CORS preflight

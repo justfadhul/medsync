@@ -6,7 +6,7 @@ Oct 5, 2026 · @Usama Fadhul
 
 NCDReg is an open data standard for registering diabetes and hypertension at hospital level. NCDSync is the software that captures that standard during the clinic visit and gives back recall lists and dashboards. The first site is the Endocrinology and Non-Communicable Diseases (NCD) Department at Mengo Hospital, Kampala.
 
-The product is built as the first working slice of the MedSync encounter engine, not as a separate system. This document is a draft for review. Targets and clinical thresholds are proposals until signed off.
+The product is built as the first working slice of the Tether encounter engine, not as a separate system. This document is a draft for review. Targets and clinical thresholds are proposals until signed off.
 
 Five positions this document takes, each open to challenge:
 
@@ -44,7 +44,7 @@ The product has two parts with different owners and different lifespans.
 
 **NCDReg, the standard.** A versioned package: data dictionary, code lists, validation rules, indicator definitions and export formats. Any system can implement it. It is owned by a Registry Technical Group, not by a software vendor (section 10).
 
-**NCDSync, the software.** Capture screens, patient trajectory view, recall list, dashboards, data quality tools and exports. It runs on the MedSync platform and uses its sign-in, role-based access, audit log, encryption and SMS service.
+**NCDSync, the software.** Capture screens, patient trajectory view, recall list, dashboards, data quality tools and exports. It runs on the Tether platform and uses its sign-in, role-based access, audit log, encryption and SMS service.
 
 ### In scope for version 1
 
@@ -67,9 +67,9 @@ The product has two parts with different owners and different lifespans.
 - A patient-facing app. Patients receive SMS only.
 - Claims about incidence or prevalence in the population. A hospital registry describes the hospital's patients.
 
-### Relationship to the rest of MedSync
+### Relationship to the rest of Tether
 
-- NCDSync is the first production slice of the MedSync encounter engine, limited to one visit type.
+- NCDSync is the first production slice of the Tether encounter engine, limited to one visit type.
 - The registry computes a **care band** for each patient using the same four groups as the Cardiometabolic Centre plans: hypertension only; diabetes only; both without complications; either with complications. Registry data can then size and price those plans.
 - A partner hospital running NCDSync becomes a natural referral entry point for the centre's service catalogue.
 
@@ -290,11 +290,11 @@ These are pass or fail conditions for release, measured on real clinic days and 
 | Access control | Row-level policies on every table; multi-factor sign-in for clinical and administrative roles |
 | Encryption | Identifiers encrypted at application level, in addition to encryption in transit and at rest |
 | Audit | Append-only log of every view, create and edit of an identifiable record; no role can alter it |
-| Display rules | Never colour alone to carry meaning; red, amber and green reserved for clinical signals, as in the MedSync design system |
+| Display rules | Never colour alone to carry meaning; red, amber and green reserved for clinical signals, as in the Tether design system |
 | Correctness | Every indicator is tested against a fixed reference dataset with known answers before each release |
 | Language | English interface; SMS in English and Luganda first |
 
-The security requirements restate standing MedSync rules. They are listed here so a hospital reviewer can read this document on its own.
+The security requirements restate standing Tether rules. They are listed here so a hospital reviewer can read this document on its own.
 
 ## 10. Clinical safety, privacy and governance
 
@@ -304,7 +304,7 @@ Three gates stand between this document and a live registry: clinical sign-off, 
 
 - The Clinical Safety Officer signs off every code list, threshold, formula, indicator definition, SMS text and clinician-facing screen before release.
 - The product records and reminds. It does not diagnose, stratify risk or advise. Any later feature that does is a separate decision with its own safety case.
-- MedSync has a known gap: one person holds the Clinical Safety Officer, superadmin and audit reviewer roles. For NCDReg, all clinical content is co-signed by the Registry Technical Group, so no definition rests on one signature.
+- Tether has a known gap: one person holds the Clinical Safety Officer, superadmin and audit reviewer roles. For NCDReg, all clinical content is co-signed by the Registry Technical Group, so no definition rests on one signature.
 - A hazard log opens with the first build. Starting entries: record linked to the wrong patient; wrong value in the trajectory strip; reminder sent after a death; SMS that reveals a diagnosis; error in a calculated value.
 
 ### Registry Technical Group
@@ -327,20 +327,20 @@ Before any patient is enrolled:
 
 - [ ] Legal counsel confirms the basis for each use
 - [ ] Mengo Hospital Research and Ethics Committee and the Uganda National Council for Science and Technology approve the research component
-- [ ] Registration with the Personal Data Protection Office is confirmed for the hospital and for MedSync
+- [ ] Registration with the Personal Data Protection Office is confirmed for the hospital and for Tether
 - [ ] A data protection impact assessment is completed
 - [ ] The hosting location is decided, with the Act's conditions on storage outside Uganda checked
 
 ### Ownership
 
-- Mengo Hospital controls its patients' data. MedSync processes it on the hospital's instructions. The university accesses it only through the approval process.
+- Mengo Hospital controls its patients' data. Tether processes it on the hospital's instructions. The university accesses it only through the approval process.
 - The NCDReg standard is published under an open licence and belongs to the Technical Group.
 - These points go into a signed agreement before any build beyond the standard itself.
-- The protocol's competing interests statement must declare any author's stake in MedSync.
+- The protocol's competing interests statement must declare any author's stake in Tether.
 
-## 11. Architecture and MedSync fit
+## 11. Architecture and Tether fit
 
-NCDSync is one visit type on the MedSync encounter engine, plus a registry layer that computes status and indicators from what the clinic records.
+NCDSync is one visit type on the Tether encounter engine, plus a registry layer that computes status and indicators from what the clinic records.
 
 &#91;embedded content: data flow · capture, registry engine, outputs\]
 
@@ -354,7 +354,7 @@ Data moves left to right. The lower arrow is why staff keep entering it: what th
 
 ### Core tables
 
-Person (the existing MedSync patient), registration, visit, observation, medicine snapshot, annual review, clinical event, appointment, recall action, code list with versions, indicator snapshot, and the existing audit log.
+Person (the existing Tether patient), registration, visit, observation, medicine snapshot, annual review, clinical event, appointment, recall action, code list with versions, indicator snapshot, and the existing audit log.
 
 Three design rules:
 
@@ -376,7 +376,7 @@ Three design rules:
 
 ### Build method
 
-Each release goes through the MedSync gated build prompts: tables, policies and tests first, then screens, with a stop and a real check at every gate.
+Each release goes through the Tether gated build prompts: tables, policies and tests first, then screens, with a stop and a real check at every gate.
 
 ## 12. Success metrics
 
@@ -426,7 +426,7 @@ The risk most likely to end the registry is double entry. The rest follow in rou
 | Scope grows into a full electronic record | The out-of-scope list in section 3; any addition needs a change to this document |
 | One engineer builds, maintains and signs off clinical safety | Narrow R1; Technical Group co-signs clinical content; a named second approver for sensitive actions |
 | Power or network failure on clinic days | Offline capture; battery-backed tablets |
-| Unclear ownership between hospital, university and MedSync stalls the project | Signed agreement before any build beyond R0 |
+| Unclear ownership between hospital, university and Tether stalls the project | Signed agreement before any build beyond R0 |
 | Local changes to indicator definitions break comparability | Core definitions are locked to HEARTS360; local additions sit in a separate table |
 
 ## 15. Open decisions
@@ -438,7 +438,7 @@ Thirteen decisions need an owner's answer before build. The first five block eve
 - [ ] What does the NCD clinic record visits in today: paper files, or an electronic system? This decides the capture mode.
 - [ ] Who enters data during the visit, and on which devices? Who pays for the devices?
 - [ ] Which lawful basis and consent model applies to each use of the data?
-- [ ] What goes into the agreement between Mengo Hospital, the university and MedSync on data control and ownership of the standard?
+- [ ] What goes into the agreement between Mengo Hospital, the university and Tether on data control and ownership of the standard?
 - [ ] Who funds the build, and can study funds pay for software?
 
 **Clinical, for the Technical Group**
@@ -453,7 +453,7 @@ Thirteen decisions need an owner's answer before build. The first five block eve
 
 - [ ] Where is the data hosted?
 - [ ] Which disease classification version does MoH reporting require?
-- [ ] Is NCDSync presented as a MedSync module or under its own name, and under which licence is the software released?
+- [ ] Is NCDSync presented as a Tether module or under its own name, and under which licence is the software released?
 
 ## 16. References
 

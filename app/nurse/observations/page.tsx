@@ -6,7 +6,7 @@ import { fetchNursePatientSummaryAudited } from "@/lib/nurse/patient-access";
 import { requireNurseScope } from "@/lib/nurse/scope";
 import { RecordObservationForm } from "./_components/record-observation-form";
 
-export const metadata: Metadata = { title: "Record vitals · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Record vitals · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

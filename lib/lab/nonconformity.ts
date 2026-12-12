@@ -25,7 +25,7 @@ export type NcSource =
   // Lab Phase 5 (DL-7): a delta check's outcome "mislabel confirmed".
   | "delta";
 
-/** NC-1: the sources MedSync opens by itself, with the laboratory lead as owner. */
+/** NC-1: the sources Tether opens by itself, with the laboratory lead as owner. */
 export const AUTOMATIC_SOURCES: readonly NcSource[] = [
   "qc_reject",
   "kit_qc_fail",

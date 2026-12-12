@@ -14,7 +14,7 @@ import { listHospitals } from "@/lib/reference-data";
 import { AddHospital } from "./_components/add-hospital";
 import { updateDoctorPhotoAction } from "./actions";
 
-export const metadata: Metadata = { title: "Your profile · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Your profile · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

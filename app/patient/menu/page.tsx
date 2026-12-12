@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { PatientPageHeader } from "../_components/page-header";
 import { TintedRow } from "../_components/tinted-row";
 
-export const metadata: Metadata = { title: "More · MedSync" };
+export const metadata: Metadata = { title: "More · Tether" };
 export const dynamic = "force-dynamic";
 
 interface Destination {
@@ -111,7 +111,7 @@ export default async function PatientMenuPage() {
           built to end got started again. The monogram rides the `action`
           slot, which is the one place the component takes a sibling. */}
       <PatientPageHeader
-        eyebrow="MedSync · More"
+        eyebrow="Tether · More"
         title={name ?? scope.userEmail}
         description={name ? scope.userEmail : undefined}
         // The title is an email address when no name is on file, and an

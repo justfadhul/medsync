@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 
 export interface PatientPageHeaderProps {
   /**
-   * The mono uppercase overline — "MedSync · Tracking". This component is the
+   * The mono uppercase overline — "Tether · Tracking". This component is the
    * only sanctioned home for that treatment at page level; section headings
    * inside a page are real `h2`s at `text-heading-s`. Only home goes without
-   * one: its greeting sits under the wordmark, and "MedSync · Your space"
+   * one: its greeting sits under the wordmark, and "Tether · Your space"
    * said the wordmark twice.
    */
   eyebrow?: string;

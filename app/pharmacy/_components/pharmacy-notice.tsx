@@ -4,7 +4,7 @@ import { withSignedPairs } from "@/content/pharmacy-clinical";
 import { anythingNotDone, pharmacyChecksState } from "@/lib/pharmacy/check-state";
 
 /**
- * "MedSync does not record dispensing yet" (§5.6, CS-4, Law 13). Wired to pharmacyChecksState,
+ * "Tether does not record dispensing yet" (§5.6, CS-4, Law 13). Wired to pharmacyChecksState,
  * never hard-coded on: it renders while any part is not done, which in this phase is always. The
  * counts come from the shipped list (CS-3); without them, the wording without numbers. No close
  * button; `role="status"`.

@@ -4,7 +4,7 @@
 
 These notes are for the person running the build. Claude Code may read them; its instructions start at the line below them.
 
-**Before the first session, put two files in the MedSync v3 repository.**
+**Before the first session, put two files in the Tether v3 repository.**
 
 | File | Path in the repository |
 | --- | --- |
@@ -58,7 +58,7 @@ Set it with `/effort medium` or `/effort high`. Do not use `max`. Raise the effo
 
 ## 0. How this run works
 
-You are building **NCDSync**, the software implementation of **NCDReg version 0.1 (draft)**, inside the MedSync v3 repository. NCDReg is an open data standard for registering long-term non-communicable diseases at hospital level. It is condition-extensible: a versioned condition catalogue (section 5.6) says which conditions a facility registers and what each one captures. Version 0.1 specifies diabetes and hypertension in full and seeds further conditions as lighter core modules. NCDSync captures the standard during the clinic visit and returns recall lists and dashboards. The first site is an outpatient NCD clinic in a Ugandan private not-for-profit hospital.
+You are building **NCDSync**, the software implementation of **NCDReg version 0.1 (draft)**, inside the Tether v3 repository. NCDReg is an open data standard for registering long-term non-communicable diseases at hospital level. It is condition-extensible: a versioned condition catalogue (section 5.6) says which conditions a facility registers and what each one captures. Version 0.1 specifies diabetes and hypertension in full and seeds further conditions as lighter core modules. NCDSync captures the standard during the clinic visit and returns recall lists and dashboards. The first site is an outpatient NCD clinic in a Ugandan private not-for-profit hospital.
 
 **Inputs.** Three things come with this prompt.
 
@@ -76,7 +76,7 @@ Reason throughout as three people at once:
 - a senior backend engineer who assumes every table will one day be probed by someone without permission;
 - a senior frontend engineer who measures a screen in seconds to complete on a cheap Android tablet with a weak connection.
 
-This is the first production slice of the MedSync encounter engine: one visit type, built narrow and correct.
+This is the first production slice of the Tether encounter engine: one visit type, built narrow and correct.
 
 ## 1. Product in one page
 
@@ -202,7 +202,7 @@ Then conform:
 
 **Gate P0.** `00-RECON.md` complete with evidence paths; baseline check results recorded; demo catalogue parsed and checked against HARD STOP 7; `01-DESIGN-NOTES.md` written, or the reason the preview could not be read recorded; branch created; ledger started.
 
-## 4. Standing MedSync laws that bind this build
+## 4. Standing Tether laws that bind this build
 
 - **Engine first.** No user-facing surface may read from or write to a data engine without real tables, real access policies and passing tests.
 - **TypeScript strict.** No `any`. Zod validation at every server boundary.
@@ -681,7 +681,7 @@ It does not decide:
 
 - **Data.** Every number and patient in it is mock.
 - **Code.** Build with the repository's components. Rule 2.6 forbids copying the preview's markup, class names or stylesheet.
-- **Token values.** The preview is drawn with MedSync Chroma tokens. Map each one to the repository token with the same role. The repository's value wins. Where the repository has no equivalent, use its nearest token, list the gap in `01-DESIGN-NOTES.md` and add it to the sign-off register. The ban on hardcoded values in rule 2.6 holds.
+- **Token values.** The preview is drawn with Tether Chroma tokens. Map each one to the repository token with the same role. The repository's value wins. Where the repository has no equivalent, use its nearest token, list the gap in `01-DESIGN-NOTES.md` and add it to the sign-off register. The ban on hardcoded values in rule 2.6 holds.
 - **Names.** The preview shows initials and registry numbers because mock screens carry no names. The real lists show the patient's name with the registry number to roles allowed to see identifiers.
 - **Conditions.** The preview shows two. Build every condition element from the catalogue.
 - **Behaviour, security and wording rules.** This prompt wins wherever the two differ.

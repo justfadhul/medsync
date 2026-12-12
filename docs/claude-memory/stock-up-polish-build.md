@@ -16,13 +16,13 @@ The owner walked through stocking up in production on 29 Oct 2026, and listed ch
 - 3c2c7e9e (#12), dd5c0036 (#1) and fe6f448c (#13) are local only.
 - The owner said: "dont push yet, wait for everything to get done".
 
-**Owner rule, 29 Oct:** "hospital stuff [should not] do a lot of typing … everything delivered on a silver plate". MedSync prepares the content and people review and sign it.
+**Owner rule, 29 Oct:** "hospital stuff [should not] do a lot of typing … everything delivered on a silver plate". Tether prepares the content and people review and sign it.
 
 **Decisions recorded:**
 
 - ADR 0469: packs open as pre-filled drafts.
 - ADR 0470: the controlled-substance list supersedes D-CAT-18 for catalogue medicines.
-- The owner chose that lorazepam, buprenorphine, ketamine, tramadol and thiopental are controlled by MedSync policy.
+- The owner chose that lorazepam, buprenorphine, ketamine, tramadol and thiopental are controlled by Tether policy.
 
 **Open:**
 

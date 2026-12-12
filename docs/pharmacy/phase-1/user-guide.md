@@ -13,12 +13,12 @@ draft. Until then everything here runs at the test hospital only. Three things s
 that, until their legal answer is on record: the technician's wider permissions (legal question 1), "Supply without
 a pharmacist" (legal question 1) and the slip for buying outside (legal question 5).
 
-**What MedSync deliberately does not do.** Know these before you rely on it.
+**What Tether deliberately does not do.** Know these before you rely on it.
 
 - **It does not check drug interactions.** Every pharmacy screen says so, and the notice cannot be closed. Check
   each prescription yourself.
 - **It does not replace the controlled drugs register.** Keep the signed prescription and write the register as
-  you do today. MedSync keeps its own witnessed record beside the paper, never instead of it.
+  you do today. Tether keeps its own witnessed record beside the paper, never instead of it.
 - **It holds no stock for a patient.** "Owed" means the patient comes back when stock arrives. Nothing is set aside.
 - **It shows prescribers no quantity.** A prescriber sees "on the shelf", "low", "not on the shelf" and so on, never
   a number.
@@ -84,7 +84,7 @@ What you then see, and what it means:
 
 **Log a phone answer** records who you spoke to. Only "keep it as written, with their reason" from someone who may
 prescribe answers the query; that person can dispute it, which reopens it. "They will change it" or "Stop it"
-answers nothing: the line waits until they act in MedSync. **Withdraw** a query you no longer need, with a reason.
+answers nothing: the line waits until they act in Tether. **Withdraw** a query you no longer need, with a reason.
 
 **Decline to supply** is offered only after a query was sent on that line. The prescriber is told.
 
@@ -107,7 +107,7 @@ Four sections, then **Record hand-over**.
 
 1. **Confirm who is at the window.** Collected by the patient or someone else (their name and relationship). Tick
    "They said the patient's full name, and it matches." Then ask for the date of birth or the phone number on file
-   and type what the person says. MedSync never shows either value, so do not read anything out.
+   and type what the person says. Tether never shows either value, so do not read anything out.
    - "Matches." Carry on.
    - "This does not match. Check you have the right patient."
    - After five wrong tries in a day for one patient, the typed check closes until the pharmacy in charge reopens
@@ -127,14 +127,14 @@ Four sections, then **Record hand-over**.
 
 ### Controlled drugs
 
-A hand-over with a controlled line opens **Controlled supply**. The amber notice stays: "MedSync's record does not
+A hand-over with a controlled line opens **Controlled supply**. The amber notice stays: "Tether's record does not
 replace the paper. Keep the signed prescription and make the entry in the hospital's controlled drugs register, as you
 do today."
 
 1. **The witness** chooses their own name and types their own password and authenticator code. They can never be
    you. Five failures lock that witness for an hour. If nobody may witness yet, the screen says the witness list is
    not signed.
-2. **The count.** Type "In the cupboard before" for each batch, then **Check the count**. Only then does MedSync show
+2. **The count.** Type "In the cupboard before" for each batch, then **Check the count**. Only then does Tether show
    its figure. If they differ: "The count does not match the record. Record the difference; it goes to the pharmacy
    in charge." The supply continues from your count.
 3. **Paper that still applies.** Tick both: the signed prescription is here and will be kept; the register entry is
@@ -247,9 +247,9 @@ alternative** or **Leave it as it is**. No answer is required.
 You stop a placed line by answering a pharmacy query with **Stop this medicine**. There is no separate stop button on
 a placed line yet. A line already supplied stays supplied.
 
-When you print the prescription, MedSync records the print. If you change a line after printing, the pharmacy sees
+When you print the prescription, Tether records the print. If you change a line after printing, the pharmacy sees
 "Changed since printing" and asks for the paper to match. **Known gap:** the printed prescription still lists lines
-you have stopped, and reprinting does not remove them. At a live point MedSync refuses to supply a stopped line; a
+you have stopped, and reprinting does not remove them. At a live point Tether refuses to supply a stopped line; a
 pharmacy elsewhere cannot tell. Cross a stopped line out on the paper and tell the patient.
 
 ### On the ward
@@ -366,7 +366,7 @@ pharmacist is back on the rota.
 **Pharmacy staff.** On **Stock**, open **National list**. It shows the Essential Medicines and Health Supplies List
 for Uganda as printed: every medicine and health supply, with its level of care, its class (Vital, Essential or
 Necessary) and whether it sits under a specialist band. Search by name or class, show only medicines or only
-supplies, or tick **Vital only**. A medicine already on MedSync's prescribing list says **On the prescribing list**.
+supplies, or tick **Vital only**. A medicine already on Tether's prescribing list says **On the prescribing list**.
 A row marked **Check against the printed list** was hard to read in the source, so trust the paper over it. The list
 is for reference only: you cannot prescribe, supply or stock from it.
 

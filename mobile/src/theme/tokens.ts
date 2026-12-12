@@ -1,5 +1,5 @@
 /**
- * MedSync Chroma design tokens (ADR 0162), mirrored for React Native.
+ * Tether Chroma design tokens (ADR 0162), mirrored for React Native.
  *
  * The web app is the source of truth: these values are the Chroma tokens in
  * the `:root` / `.dark` blocks of `app/globals.css`, which `DESIGN-medsync.md`
@@ -102,7 +102,7 @@ export const gray = ink;
 
 /**
  * Clinical status pairs. Deliberately NOT part of the brand ramp — red means a
- * genuine emergency and nothing else, on every MedSync surface.
+ * genuine emergency and nothing else, on every Tether surface.
  */
 export const status = {
   stableBg: "#dcfce7",
@@ -224,7 +224,7 @@ export interface Palette {
   };
 }
 
-/** `app/globals.css` `:root` (MedSync Chroma). */
+/** `app/globals.css` `:root` (Tether Chroma). */
 export const light: Palette = {
   scheme: "light",
   background: "#ffffff",
@@ -254,7 +254,7 @@ export const light: Palette = {
 };
 
 /**
- * `app/globals.css` `.dark` (MedSync Chroma). A near-black ground: the brand
+ * `app/globals.css` `.dark` (Tether Chroma). A near-black ground: the brand
  * lives in the text and the accents, where it can be read.
  */
 export const dark: Palette = {
@@ -358,7 +358,7 @@ export const font = {
    * titles and the brand moments only. Everything else is Geist.
    */
   display: "BricolageGrotesque_600SemiBold",
-  /** The wordmark: MedSync in the display face at 600. */
+  /** The wordmark: Tether in the display face at 600. */
   wordmark: "BricolageGrotesque_600SemiBold",
   /**
    * @deprecated Bricolage has no italic; the emphasised tail is upright and

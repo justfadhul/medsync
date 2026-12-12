@@ -1,6 +1,6 @@
-# MedSync — onboarding forms, extracted from the code
+# Tether — onboarding forms, extracted from the code
 
-**What this is.** A complete extraction of every sign-up / onboarding form in MedSync, a role-based digital-hospital platform for Ugandan hospitals (Internal-Medicine-first, Mulago National Referral Hospital as the first site). It covers every visible string, field, option list, validation rule and post-submit step, taken directly from the source code (branch `feat/doctor-workspace`, 25 Sep 2026). Field keys (`like_this`) are the names the server receives.
+**What this is.** A complete extraction of every sign-up / onboarding form in Tether, a role-based digital-hospital platform for Ugandan hospitals (Internal-Medicine-first, Mulago National Referral Hospital as the first site). It covers every visible string, field, option list, validation rule and post-submit step, taken directly from the source code (branch `feat/doctor-workspace`, 25 Sep 2026). Field keys (`like_this`) are the names the server receives.
 
 **The five paths.**
 
@@ -10,7 +10,7 @@
 | Clinical staff (doctors, nurses, midwives, pharmacists, allied) | `/signup/clinical`                                                                                               | 4-step form             | Pending hospital-admin approval, then MFA |
 | Doctor                                                          | same as clinical: there is **no separate doctor form**. A doctor picks the UMDPC council and a doctor cadre (§5) | —                       | —                                         |
 | Non-clinical staff (reception / records)                        | `/signup/non-clinical`                                                                                           | Single page, 4 sections | Pending hospital-admin approval, then MFA |
-| Hospital                                                        | `/signup/hospital`                                                                                               | 7-step form             | Reviewed by MedSync super-admin           |
+| Hospital                                                        | `/signup/hospital`                                                                                               | 7-step form             | Reviewed by Tether super-admin            |
 
 Legend used below: **\*** = required. "Optional" = the server accepts it empty.
 
@@ -18,21 +18,21 @@ Legend used below: **\*** = required. "Optional" = the server accepts it empty.
 
 ## 1. Entry: `/get-started` (the chooser)
 
-- **Title:** How will you use MedSync?
+- **Title:** How will you use Tether?
 - **Sub:** Patients can start right away. Staff and hospitals are verified first, to protect patient data.
 - **Production notice (only shown while sign-ups are closed; currently not shown):** Registration opens once our privacy notice is published. Until then, email hello@medsync.health.
 - Each option shows **"You'll need:"** + a list + the next step.
 
-| Group              | Door title             | Description                                                                                                         | You'll need                                                                         | Next                                                                   |
-| ------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| For you            | I'm a patient          | Your health record, readings and reminders in one place. Your care team sees them once your hospital is on MedSync. | an email address and a Ugandan mobile number                                        | Ready as soon as you sign up                                           |
-| For hospital staff | I'm a clinician        | Doctor, nurse, midwife, pharmacist or allied health professional.                                                   | your council registration number (a photo of your practising licence helps)         | Approved by your hospital admin, then you set up two-step verification |
-| For hospital staff | I'm non-clinical staff | Reception or records. No access to clinical notes.                                                                  | your National ID number (NIN) and the name of your hospital                         | Approved by your hospital admin, then you set up two-step verification |
-| For hospitals      | I represent a hospital | Apply to join as a founding pilot hospital.                                                                         | the facility's registration number and licence, and a signed letter authorising you | Reviewed by MedSync                                                    |
+| Group              | Door title             | Description                                                                                                        | You'll need                                                                         | Next                                                                   |
+| ------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| For you            | I'm a patient          | Your health record, readings and reminders in one place. Your care team sees them once your hospital is on Tether. | an email address and a Ugandan mobile number                                        | Ready as soon as you sign up                                           |
+| For hospital staff | I'm a clinician        | Doctor, nurse, midwife, pharmacist or allied health professional.                                                  | your council registration number (a photo of your practising licence helps)         | Approved by your hospital admin, then you set up two-step verification |
+| For hospital staff | I'm non-clinical staff | Reception or records. No access to clinical notes.                                                                 | your National ID number (NIN) and the name of your hospital                         | Approved by your hospital admin, then you set up two-step verification |
+| For hospitals      | I represent a hospital | Apply to join as a founding pilot hospital.                                                                        | the facility's registration number and licence, and a signed letter authorising you | Reviewed by Tether                                                     |
 
 Footer: "Already have an account? Sign in →"
 
-**Signup page frame (all `/signup/*`):** header has "MedSync" (home), "← Choose a different door" (back to `/get-started`), and "Sign in". Pages are `noindex`. If no consent text is published the page shows "Signup unavailable: The current consent text isn't ready yet. Please check back shortly." (Hospital: "Applications unavailable: The current consent or agreement text isn't ready yet.")
+**Signup page frame (all `/signup/*`):** header has "Tether" (home), "← Choose a different door" (back to `/get-started`), and "Sign in". Pages are `noindex`. If no consent text is published the page shows "Signup unavailable: The current consent text isn't ready yet. Please check back shortly." (Hospital: "Applications unavailable: The current consent or agreement text isn't ready yet.")
 
 ---
 
@@ -52,7 +52,7 @@ Footer: "Already have an account? Sign in →"
 
 ## 3. Patient signup: `/signup/patient`
 
-Page title "Patient signup · MedSync". 3-step form (flow label "Patient signup"), with Back / Continue between steps. All steps post together at the end.
+Page title "Patient signup · Tether". 3-step form (flow label "Patient signup"), with Back / Continue between steps. All steps post together at the end.
 
 ### Step 1: "About you"
 
@@ -97,8 +97,8 @@ Page title "Patient signup · MedSync". 3-step form (flow label "Patient signup"
 Then:
 
 - Expandable panel: **"Read the consent text (v1.0, effective 2026-05-23)"**, which shows the full data-processing notice (§10.1).
-- Checkbox \* **"I agree to MedSync's data-processing notice"**. Sub-text: "v1.0 · effective 2026-05-23. The exact text above is recorded against your account." Error: "Consent is required to create an account."
-- Checkbox (optional, **unticked by default**, a separate box) **"Send me SMS about my bookings"**. Sub-text: "MedSync may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out. Without SMS we can only reach you inside the app. People who turn this off miss visits more often. You will still get one SMS with the code each time you book."
+- Checkbox \* **"I agree to Tether's data-processing notice"**. Sub-text: "v1.0 · effective 2026-05-23. The exact text above is recorded against your account." Error: "Consent is required to create an account."
+- Checkbox (optional, **unticked by default**, a separate box) **"Send me SMS about my bookings"**. Sub-text: "Tether may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out. Without SMS we can only reach you inside the app. People who turn this off miss visits more often. You will still get one SMS with the code each time you book."
 - Button: **Create account** (while submitting: "Creating account…")
 
 ### What happens on submit
@@ -116,7 +116,7 @@ Error messages: "The consent text has been updated. Please reload the page, re-r
 
 ## 4. Clinical staff signup: `/signup/clinical`
 
-Page title "Clinical staff signup · MedSync". 4-step form (flow label "Clinical staff signup").
+Page title "Clinical staff signup · Tether". 4-step form (flow label "Clinical staff signup").
 
 ### Step 1: "About you"
 
@@ -154,7 +154,7 @@ Changing the council clears the cadre; changing the cadre reloads grades and rol
 
 | Label           | Key               | Input                                                             | Req | Options                                                                                 | Helper text |
 | --------------- | ----------------- | ----------------------------------------------------------------- | --- | --------------------------------------------------------------------------------------- | ----------- |
-| Hospital        | `hospital_id`     | searchable combobox ("Search hospitals…")                         | \*  | every hospital on MedSync (seeded: Mulago National Referral Hospital)                   | —           |
+| Hospital        | `hospital_id`     | searchable combobox ("Search hospitals…")                         | \*  | every hospital on Tether (seeded: Mulago National Referral Hospital)                    | —           |
 | Department      | `department_id`   | searchable combobox ("Search departments…"), loads after hospital | \*  | that hospital's departments (Mulago seed: Internal Medicine + 13 sub-specialties, §9.6) | —           |
 | Employment type | `employment_type` | segmented                                                         | \*  | **Full-time** (default) · Visiting · Locum                                              | —           |
 
@@ -168,7 +168,7 @@ Changing the council clears the cadre; changing the cadre reloads grades and rol
 | Password | `password` | password | \*  | 12–72 chars | At least 12 characters. |
 
 - Expandable "Read the consent text (v1.0, effective 2026-05-23)" (§10.1).
-- Checkbox \* "I agree to MedSync's data-processing notice". Sub-text: "v1.0 · effective 2026-05-23." Error: "Consent is required."
+- Checkbox \* "I agree to Tether's data-processing notice". Sub-text: "v1.0 · effective 2026-05-23." Error: "Consent is required."
 - Button: **Submit for review** (while submitting: "Submitting for review…")
 
 ### What happens on submit
@@ -211,7 +211,7 @@ Invited staff also have a basic account page at `/sign-up` (Full name, Email, Pa
 
 ## 6. Non-clinical staff signup: `/signup/non-clinical`
 
-Page title "Non-clinical staff signup · MedSync". **One page** (not multi-step), four sections.
+Page title "Non-clinical staff signup · Tether". **One page** (not multi-step), four sections.
 
 **Kicker:** NON-CLINICAL STAFF
 **Heading:** Sign up to work the front desk
@@ -244,13 +244,13 @@ Note: _Reception staff don't hold a professional council registration. The hospi
 | ----------------- | ----------------- | -------------------------------------------- | --- | ------------------------------------------------------------------ | ------------------------------------------------ |
 | Role category     | `cadre_id`        | native select ("Choose…")                    | \*  | **Reception / Records Officer** (the only non-clinical cadre)      | Reception is the only non-clinical option today. |
 | Role              | `role_id`         | native select ("Pick a role category first") | \*  | **Reception / Records Officer**                                    | —                                                |
-| Hospital          | `hospital_id`     | native select ("Choose your hospital")       | \*  | every hospital on MedSync                                          | —                                                |
+| Hospital          | `hospital_id`     | native select ("Choose your hospital")       | \*  | every hospital on Tether                                           | —                                                |
 | Department / unit | `department_id`   | native select ("Pick a hospital first")      | \*  | that hospital's departments                                        | —                                                |
 | Employment        | `employment_type` | native select                                | \*  | Full-time (default) · **Part-time** (stored as `visiting`) · Locum | —                                                |
 
 ### Section "Consent"
 
-- Checkbox \* **"I agree to MedSync's data-processing terms"**. Sub-text: "We process the data you've entered to verify your role and provide the workspace." (The full notice text is **not** displayed on this page.)
+- Checkbox \* **"I agree to Tether's data-processing terms"**. Sub-text: "We process the data you've entered to verify your role and provide the workspace." (The full notice text is **not** displayed on this page.)
 
 Button: **Create my account** (while submitting: "Creating account…")
 Footnote: "We'll create your account in a `pending` state. Your hospital admin reviews and approves. Once approved you'll sign in to the reception workspace."
@@ -263,7 +263,7 @@ Create the login account → encrypt the NIN (uppercased) and phone → upload t
 
 ## 7. Hospital application: `/signup/hospital`
 
-Page title "Hospital application · MedSync". 7-step form (flow label "Hospital application"). **Each step is validated when Continue is pressed** (same rules as the server). The applicant's account becomes the hospital's **first hospital admin** once approved.
+Page title "Hospital application · Tether". 7-step form (flow label "Hospital application"). **Each step is validated when Continue is pressed** (same rules as the server). The applicant's account becomes the hospital's **first hospital admin** once approved.
 
 ### Step 1: "Institution"
 
@@ -288,7 +288,7 @@ Page title "Hospital application · MedSync". 7-step form (flow label "Hospital 
 ### Step 2: "Departments"
 
 **Heading:** Clinical departments
-**Intro:** Tick the departments you actively run. Pick the one to launch MedSync in first.
+**Intro:** Tick the departments you actively run. Pick the one to launch Tether in first.
 
 Checkboxes (`departments`, **at least one**: "Pick at least one department."), grouped:
 
@@ -303,9 +303,9 @@ Checkboxes (`departments`, **at least one**: "Pick at least one department."), g
 
 Inside the Medicine group: **"Internal Medicine sub-specialties"** (`im_subspecialties`, optional multi-select), greyed out until Internal Medicine is ticked. Caption: "Tick Internal Medicine above to enable." → "Pick the ones you actively run." Options: Cardiology · Nephrology · Endocrinology / Diabetology · Pulmonology · Gastroenterology · Hepatology · Neurology · Infectious Diseases · Oncology · Haematology · Rheumatology · Dermatology · Geriatrics.
 
-| Label                                  | Key                  | Input                                            | Req | Validation                                                                                 | Helper text                 |
-| -------------------------------------- | -------------------- | ------------------------------------------------ | --- | ------------------------------------------------------------------------------------------ | --------------------------- |
-| Primary department for MedSync rollout | `primary_department` | combobox ("Pick one of your ticked departments") | \*  | must be one of the ticked departments: "Primary must be one of your selected departments." | The first deployable slice. |
+| Label                                 | Key                  | Input                                            | Req | Validation                                                                                 | Helper text                 |
+| ------------------------------------- | -------------------- | ------------------------------------------------ | --- | ------------------------------------------------------------------------------------------ | --------------------------- |
+| Primary department for Tether rollout | `primary_department` | combobox ("Pick one of your ticked departments") | \*  | must be one of the ticked departments: "Primary must be one of your selected departments." | The first deployable slice. |
 
 ### Step 3: "Clinical services"
 
@@ -387,10 +387,10 @@ _"Independent callback contact — a senior officer (NOT you) who can confirm yo
 **Intro:** Your account becomes the first hospital admin after approval. The work email + password sign you in.
 Note: "We'll create the account with the work email you entered on the Verification step."
 
-| Label                                                                                | Key                       | Input    | Req | Validation                                                             | Helper text             |
-| ------------------------------------------------------------------------------------ | ------------------------- | -------- | --- | ---------------------------------------------------------------------- | ----------------------- |
-| Password                                                                             | `applicant_password`      | password | \*  | 12–72 chars                                                            | At least 12 characters. |
-| I consent to MedSync processing my personal data as described in the privacy notice. | `data_processing_consent` | checkbox | \*  | "Consent is required." (the notice text is not displayed on this step) | —                       |
+| Label                                                                               | Key                       | Input    | Req | Validation                                                             | Helper text             |
+| ----------------------------------------------------------------------------------- | ------------------------- | -------- | --- | ---------------------------------------------------------------------- | ----------------------- |
+| Password                                                                            | `applicant_password`      | password | \*  | 12–72 chars                                                            | At least 12 characters. |
+| I consent to Tether processing my personal data as described in the privacy notice. | `data_processing_consent` | checkbox | \*  | "Consent is required." (the notice text is not displayed on this step) | —                       |
 
 Button: **Submit application** (while submitting: "Submitting application…")
 
@@ -412,12 +412,12 @@ Status labels used: Unverified · Verified · Pending approval · Approved · Ac
 
 ### 8.1 `/onboarding/clinical-pending` (clinical **and** non-clinical staff)
 
-Header: MedSync · Sign out. Status pill shows the affiliation state.
+Header: Tether · Sign out. Status pill shows the affiliation state.
 
 - **Under review:** H1 "We're verifying your affiliation". Body: "Thanks, {first name}. We've sent your affiliation with **{hospital}** to that hospital's admin team for verification against the {cadre} council registry. You'll be emailed the moment a decision is made."
   - "What happens next": 1. The hospital admin verifies your registration against the council registry. 2. They confirm your role and department against their internal records. 3. On approval: you complete MFA enrolment and your clinician role is activated for that hospital.
   - If the admin left a note: "The hospital admin needs more information" + "“{note}”" + "Update what they asked for and email support@medsync.health when ready — they'll re-open the queue. Your affiliation is still on file."
-- **Rejected:** H1 "Your affiliation wasn't approved". Body: "Our review found: {reason or '(no reason recorded yet)'}. Reach out to your hospital admin or to MedSync support if you'd like to discuss next steps."
+- **Rejected:** H1 "Your affiliation wasn't approved". Body: "Our review found: {reason or '(no reason recorded yet)'}. Reach out to your hospital admin or to Tether support if you'd like to discuss next steps."
 - **Approved / active:** H1 "Your affiliation is approved". Body: "Welcome, {first name}. Your {role} affiliation with **{hospital}** has been verified. Finish setting up two-factor below — clinical features are landing in the next release and will be available here when they do."
   - "Two-factor" card: **Required**, "Add an authenticator app (1Password, Google Authenticator, Authy, etc.) so clinical actions can be tied back to you with confidence." + "Set up two-factor →" / or **On file**, "An authenticator app is enrolled on your account. You'll use it whenever you sign in."
 - "Affiliation on file": Hospital · Department · Role (cadre) · Employment · Submitted · Status.
@@ -505,15 +505,15 @@ The live database may have more rows added through the admin tools.
 
 ### 10.1 Data-processing notice, `data_processing` v1.0, effective 2026-05-23 (all four forms)
 
-> PLACEHOLDER — MedSync Data Processing Notice (v1.0)
+> PLACEHOLDER — Tether Data Processing Notice (v1.0)
 >
-> This is interim text pending review by counsel. By signing up you agree that MedSync may process the personal and health information you provide for the purpose of (a) creating and operating your account, (b) issuing you a patient code, (c) connecting you to partner facilities, and (d) producing aggregate, de-identified statistics for service improvement. We will not share identifying information with third parties for marketing. You can request a copy of your data or its deletion at any time by contacting support.
+> This is interim text pending review by counsel. By signing up you agree that Tether may process the personal and health information you provide for the purpose of (a) creating and operating your account, (b) issuing you a patient code, (c) connecting you to partner facilities, and (d) producing aggregate, de-identified statistics for service improvement. We will not share identifying information with third parties for marketing. You can request a copy of your data or its deletion at any time by contacting support.
 >
 > A finalised consent notice will supersede this one before any patient data is used for purposes beyond the four named above. Acceptance of this version is recorded in consent_records with the SHA-256 of this exact text so we can prove which version you saw.
 
 ### 10.2 SMS consent, `sms_communication` v1.0, effective 2026-09-13 (patient only, optional)
 
-> MedSync may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out.
+> Tether may send SMS about your bookings: confirmation, reminders and changes. No marketing. Reply STOP to opt out.
 
 UI copy around it (marked provisional, pending Clinical Safety Officer sign-off): label "Send me SMS about my bookings"; "Without SMS we can only reach you inside the app. People who turn this off miss visits more often."; "You will still get one SMS with the code each time you book."
 
@@ -521,9 +521,9 @@ UI copy around it (marked provisional, pending Clinical Safety Officer sign-off)
 
 > {{LEGAL REVIEW — PLACEHOLDER}}
 >
-> This Data-Processing Agreement (DPA) is a placeholder pending review by Ugandan counsel. It captures the structural intent of the agreement between MedSync and the institution accepting it.
+> This Data-Processing Agreement (DPA) is a placeholder pending review by Ugandan counsel. It captures the structural intent of the agreement between Tether and the institution accepting it.
 >
-> The institution agrees to lawful processing of personal health information on the MedSync platform, in compliance with the Uganda Personal Data Protection Office (PDPO) and the Data Protection and Privacy Act, 2019. The institution warrants that it has the authority to bind itself to this agreement and that the named signatory holds that authority.
+> The institution agrees to lawful processing of personal health information on the Tether platform, in compliance with the Uganda Personal Data Protection Office (PDPO) and the Data Protection and Privacy Act, 2019. The institution warrants that it has the authority to bind itself to this agreement and that the named signatory holds that authority.
 >
 > This placeholder will be superseded by a lawyer-reviewed v1 once available. Acceptance of this version is recorded in hospital_agreements with the SHA-256 of this exact text so we can prove which version each hospital saw.
 

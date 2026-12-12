@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * MedSync — My Health (patient surfaces, floating-card composition).
+ * Tether — My Health (patient surfaces, floating-card composition).
  *
  * The patient view of the care loop, shown on /styleguide. Public, so it
  * carries no names, drug names, doses or clock times — neutral labels

@@ -109,7 +109,7 @@ const finite = (x: unknown): number | null =>
 const toNumber = (x: string | number | null): number | null =>
   x === null || (typeof x === "string" && x.trim() === "") ? null : finite(Number(x));
 
-/** The lab's range and flag from `context`. A `medsync` range is ignored: MedSync never
+/** The lab's range and flag from `context`. A `medsync` range is ignored: Tether never
  *  supplies a range (emr-clinical-reference §7.3). */
 export function readLabContext(context: unknown): {
   labInterpretation: LabInterpretation | null;

@@ -84,7 +84,7 @@ export function LimitsEditor({
             };
           }),
         }),
-      "Draft saved. MedSync does not flag with it until the laboratory lead and the CSO have signed.",
+      "Draft saved. Tether does not flag with it until the laboratory lead and the CSO have signed.",
     );
   const sign = () =>
     act(async () => {

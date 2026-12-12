@@ -1,6 +1,6 @@
 # Prompt for Claude Code: add EMHSLU health and lab supplies across the pharmacy
 
-Paste everything below the line into Claude Code, opened at the root of the MedSync repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it last, after `PROMPT-RECEIVE.md`: it extends the item table, catalogue, store, receiving, rules and going-live built by the earlier prompts.
+Paste everything below the line into Claude Code, opened at the root of the Tether repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it last, after `PROMPT-RECEIVE.md`: it extends the item table, catalogue, store, receiving, rules and going-live built by the earlier prompts.
 
 ---
 

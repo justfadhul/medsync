@@ -135,7 +135,7 @@ They are laid out after the Phase 1 Tide canvas: rail group **Store**, numbered 
 3. Receiving at the counted quantity; discrepancies reported, never absorbed.
 4. Ward and cart use from counts; why no dose-to-unit conversion.
 5. The consumption definition.
-6. The order method from EMHS 2023; MedSync does not send it.
+6. The order method from EMHS 2023; Tether does not send it.
 7. Month close: immutable snapshots, late entries carried forward.
 8. Recall: the exact and "may have received" lists.
 9. Expiry, quarantine and write-off; disposal off-system.

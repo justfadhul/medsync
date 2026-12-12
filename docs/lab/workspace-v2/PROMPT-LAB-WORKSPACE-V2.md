@@ -1,10 +1,10 @@
-# PROMPT: Lab Workspace v2 — replace the lab's interface completely (six places, one inbox, compact analytical dashboard, rebuilt forms) in MedSync Tide
+# PROMPT: Lab Workspace v2 — replace the lab's interface completely (six places, one inbox, compact analytical dashboard, rebuilt forms) in Tether Tide
 
 > **For Claude Code.** Work at the repo root on a new branch, `feat/lab-workspace-v2`, cut from `main` with lab Phases 0–5 merged.
 >
 > - First copy into `docs/lab/workspace-v2/`:
 >   - this prompt;
->   - the canvas export `lab-workspace-v2-canvas/` (unzip `lab-workspace-v2-canvas.zip`). It holds one HTML file per screen, `ws.css` with every style the screens use, the MedSync Tide tokens, and a README mapping files to screens.
+>   - the canvas export `lab-workspace-v2-canvas/` (unzip `lab-workspace-v2-canvas.zip`). It holds one HTML file per screen, `ws.css` with every style the screens use, the Tether Tide tokens, and a README mapping files to screens.
 > - **This slice changes the interface only.** It adds no clinical rule, no signed configuration, no table that holds clinical facts, and no new write path. Every engine, store, action, permission, flag, RLS policy, audit row and signed-config read stays exactly as it is. The new screens call the same actions with the same arguments.
 > - **"Replaces completely" means:** at the end, the old sidebar, the old lab shell and every old lab page component are deleted. Every old lab URL permanently redirects to its new home. There is one lab interface, not two.
 >
@@ -42,7 +42,7 @@ Lab Workspace v2 replaces all of it:
   - the top of the inbox.
 - **A three-pane Bench:** the queue; result entry with the patient on a navy band; and a **Before release** checklist (units, QC, delta, critical) with the last results as a small trend.
 - **Rebuilt forms and states:** a field kit (date and time, pick by name, numbers with locked units, steppers, disabled buttons that say why, three kinds of empty) used on every lab screen.
-- **MedSync Tide, compacted for a desk:** the soft grey ground, navy ink, white cards, pill controls and one lagoon action per region, at staff density.
+- **Tether Tide, compacted for a desk:** the soft grey ground, navy ink, white cards, pill controls and one lagoon action per region, at staff density.
 
 **Done when:**
 - every lab action that existed before is reachable from the new interface, proven by the parity checklist (Step 11);
@@ -64,12 +64,12 @@ Lab Workspace v2 replaces all of it:
    - Every patient, value, count, limit and turnaround on it is an example.
    - Where this prompt and the canvas differ, this prompt wins (5.14 lists the known differences).
 3. **The lab's own documentation:**
-   - *MedSync Laboratory Handbook* (https://claude.ai/artifact/G4yYJkDuoiigmBtpas1Vqj): every screen, role and rule as users meet them;
+   - *Tether Laboratory Handbook* (https://claude.ai/artifact/G4yYJkDuoiigmBtpas1Vqj): every screen, role and rule as users meet them;
    - *Lab Engineering Guide* (https://claude.ai/artifact/HfDaJhrGYyZ1tSmMUdBSgo): layers, code map, the result write path, flags (`lib/lab/feature.ts`), navigation (`lib/lab/nav.ts`, `app/lab/layout.tsx`, `app/lab/_components/lab-nav.tsx`), house rules, the visual harness.
 
    If either is reachable only as a link, ask Fadhul for a copy and read it before Step 1.
 4. **`DESIGN-medsync.md`.** Today it wins every design disagreement. This slice proposes a lab-scoped change to it (D-UI-01). Until that change is signed, nothing ships.
-5. **The MedSync Tide design system:** its README and `tokens.json`, the copy in the canvas export, and the shipped mobile theme (`mobile/src/theme/tide.ts`, if present). Tide is written for the patient phone. This slice adapts it for a staff desk; Section 4 lists exactly what changes.
+5. **The Tether Tide design system:** its README and `tokens.json`, the copy in the canvas export, and the shipped mobile theme (`mobile/src/theme/tide.ts`, if present). Tide is written for the patient phone. This slice adapts it for a staff desk; Section 4 lists exactly what changes.
 6. **The lab Phase 0–5 prompts and ADRs**, for every rule the screens must keep: two identifiers, restricted classes, red reserved, "No data" is not 0, release gates, the patient visibility gate.
 7. **Code to read:**
    - `app/lab/**`, `app/lab/_components/**`, `app/lab/layout.tsx`;
@@ -139,7 +139,7 @@ Lab Workspace v2 replaces all of it:
 
 ## 4. Design direction
 
-**The look: MedSync Tide at desk density.** Tide's tokens, shapes and colour jobs, unchanged; its phone sizes reduced for a staff desk. The canvas's `ws.css` is the reference implementation.
+**The look: Tether Tide at desk density.** Tide's tokens, shapes and colour jobs, unchanged; its phone sizes reduced for a staff desk. The canvas's `ws.css` is the reference implementation.
 
 | Tide (phone) | Lab Workspace v2 (desk) | Why |
 |---|---|---|
@@ -182,7 +182,7 @@ Kept from Tide exactly: the ground, navy ink, the lagoon accent with navy text, 
 ## 5. Interface specification
 
 ### 5.1 The shell (every lab screen)
-- **Rail** (left, floating, ~72px): the MedSync mark; then **Today**, **Bench**, **Send-outs**, **Quality**, **Reports**, **Set-up**. Each is an icon with its word and an optional count: Bench (to result), Send-outs (needing action), Set-up (signatures waiting for this user). The current place shows ink at 600 with a lagoon dot. The signed-in user's initials sit at the foot; they open the account menu (switch account, sign out).
+- **Rail** (left, floating, ~72px): the Tether mark; then **Today**, **Bench**, **Send-outs**, **Quality**, **Reports**, **Set-up**. Each is an icon with its word and an optional count: Bench (to result), Send-outs (needing action), Set-up (signatures waiting for this user). The current place shows ink at 600 with a lagoon dot. The signed-in user's initials sit at the foot; they open the account menu (switch account, sign out).
   - Places appear only when the user holds a permission for something inside them: Set-up for the laboratory lead only, Today for lab users. Visibility reuses `visibleFor(perms, flags)`.
 - **Top bar:**
   - overline "Laboratory · {hospital}" with the lab area dot;
@@ -607,7 +607,7 @@ Build 5.8 over the existing set-up screens.
 
 | # | Decision | Recommendation |
 |---|---|---|
-| D-UI-01 | Design system for the lab | MedSync Tide at desk density for the lab workspace. Record it in `DESIGN-medsync.md` as a lab section; other staff workspaces stay on their current system until decided separately |
+| D-UI-01 | Design system for the lab | Tether Tide at desk density for the lab workspace. Record it in `DESIGN-medsync.md` as a lab section; other staff workspaces stay on their current system until decided separately |
 | D-UI-02 | Tokens | Add Tide's colour, radius and shadow tokens to `@theme` under a lab scope; desk sizes as in Section 4; Figtree for text, Geist Mono for identifiers only |
 | D-UI-03 | Places | Today, Bench, Send-outs, Quality, Reports, Set-up; Set-up for the laboratory lead only |
 | D-UI-04 | Landing | Lead → Today; everyone else → Bench |
@@ -621,7 +621,7 @@ Build 5.8 over the existing set-up screens.
 
 ## 15. ADRs (next free numbers)
 - Lab Workspace v2: six places, the shell and the rail.
-- MedSync Tide at desk density for the lab; the `DESIGN-medsync.md` lab section.
+- Tether Tide at desk density for the lab; the `DESIGN-medsync.md` lab section.
 - Needs you as a read model over existing sources.
 - Today's figures and their definitions.
 - Search and scan from anywhere.

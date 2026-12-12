@@ -1,5 +1,5 @@
 /* Sample data and the stock ledger for the prototype. Every name, batch, quantity and time is a sample;
-   directions are placeholders. Balances are never stored: they are summed from movements, as in MedSync. */
+   directions are placeholders. Balances are never stored: they are summed from movements, as in Tether. */
 (function () {
   const P = (window.P = window.P || {});
   const MIN = 60000;

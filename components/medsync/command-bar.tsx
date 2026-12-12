@@ -28,7 +28,7 @@ export interface CommandEntry {
 }
 
 /**
- * The ⌘K command bar (MedSync Chroma, ADR 0162): find any place, record or
+ * The ⌘K command bar (Tether Chroma, ADR 0162): find any place, record or
  * action from anywhere. 560px, `radius-xl`, `shadow-popover`; 48px input row;
  * 38px results with a soft domain tile, the active row on `ink-100`; groups
  * in overline; a key-hint footer on `muted`. Opens on ⌘K / Ctrl+K and on the

@@ -20,7 +20,7 @@ import {
   TemplateEditor,
 } from "./_components/setup-forms";
 
-export const metadata: Metadata = { title: "Critical results set-up · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Critical results set-up · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -142,7 +142,7 @@ export default async function CriticalsSetupPage() {
         </h2>
         <p className="text-body-s text-muted-foreground">
           Level 1: each department&apos;s critical-results contacts, in order. Level 2: the
-          hospital&apos;s. MedSync has no on-call roster, so these lists stand in for one.
+          hospital&apos;s. Tether has no on-call roster, so these lists stand in for one.
         </p>
         {departments.map((d) => {
           const list = contactsFor(d.id, 1);

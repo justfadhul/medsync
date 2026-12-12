@@ -1,4 +1,4 @@
-# MedSync — Resus · DISABILITY: Clinical Findings & Action Catalog
+# Tether — Resus · DISABILITY: Clinical Findings & Action Catalog
 
 ### Emergency-medicine-grade content for the Disability (D) step of the ABCDE resus surface
 

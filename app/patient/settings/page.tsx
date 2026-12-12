@@ -8,7 +8,7 @@ import { requirePatientScope } from "@/lib/patient/scope";
 import { PatientPageHeader } from "../_components/page-header";
 import { SmsConsentRow } from "./_components/sms-consent-row";
 
-export const metadata: Metadata = { title: "Settings · MedSync" };
+export const metadata: Metadata = { title: "Settings · Tether" };
 export const dynamic = "force-dynamic";
 
 /** Settings that do not exist yet. Named so the page is honest about its size. */
@@ -36,7 +36,7 @@ export default async function PatientSettingsPage() {
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Settings"
+        eyebrow="Tether · Settings"
         title="Settings"
         description="What you can change today. The rest is listed below, unbuilt."
         backHref="/patient/menu"

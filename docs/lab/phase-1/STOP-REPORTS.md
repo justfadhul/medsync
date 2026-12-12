@@ -310,7 +310,7 @@ hits. A place called "TB Ward" makes the SMS refuse to render (skipped, the lab 
    level 1 `level 1 after`. Level 2 is the last level, so `level 2 after` only marks the alert overdue there; it never
    moves further (ES-4). Say if the sign-off pack should read differently.
 2. **Two equal bands** (RR-3) store as "Unsigned range" with the conflict reported to set-up. Set-up also refuses to
-   sign overlapping bands of one sex, so this can only arise from data edited outside MedSync.
+   sign overlapping bands of one sex, so this can only arise from data edited outside Tether.
 3. **Age** is counted in calendar days on the hospital's clock (Africa/Kampala), so a sample at 01:00 counts as that
    day's. This matters at the neonatal boundaries.
 4. **Decimal comma** is always a decimal point ("7,2" is 7.2; hazard 24). "1,234" is then 1.234, which is refused
@@ -339,7 +339,7 @@ approvers); the CSO's countersignature in the super-admin console (**Lab sign-of
 | S5  | Pass. Every level empty: Not sent, at the last level, no due time; the release stands; the skipped orderer is listed as "left"                                         | PGlite                        |
 | S6  | Pass. The push fails after commit: nothing throws, `notified … failed` is written, the lab reads "Not sent · phone the ward"                                           | PGlite                        |
 | S7  | Pass. Read-back to the doctor acknowledges by phone; the doctor sees "The lab recorded your phone acknowledgement at 10:33. Not you? Tell us."; Not me reopens it      | PGlite + harness              |
-| S8  | Pass. A call to a nurse (or to someone not on MedSync) is "Ward informed. The clock keeps running."                                                                    | PGlite + harness              |
+| S8  | Pass. A call to a nurse (or to someone not on Tether) is "Ward informed. The clock keeps running."                                                                     | PGlite + harness              |
 | S9  | Pass. Could not reach anyone escalates at once                                                                                                                         | PGlite + harness              |
 | S10 | Pass. Two acknowledgements: one wins, the second returns the first                                                                                                     | PGlite                        |
 | S11 | Pass. A double tap replays the report and the alert                                                                                                                    | PGlite                        |
@@ -445,7 +445,7 @@ twice; empty table headers.
 
 1. **D-LAB1-26, as built:** a value is stored and shown exactly as entered, in the catalogue's unit, and never
    converted. Decision support's own canonical column (D-CFC-14) is still derived from it, because the database requires
-   it and the rules read it; set-up refuses a unit MedSync cannot derive, so no result is ever refused for that.
+   it and the rules read it; set-up refuses a unit Tether cannot derive, so no result is ever refused for that.
 2. **Ages typed in years or months** are stored as 365.25 and 30.4375 days each (18 years = 6,575 days). Say if bands
    should instead turn on the exact birthday.
 3. **"In use"** for the production gate = ordered in-house here in the last 90 days: the hub's offerings carry LOINC
@@ -460,7 +460,7 @@ twice; empty table headers.
 
 **Built:** **Critical limits** set-up (test and unit from the catalogue, applies to all ages or an age band, critical at
 or below / at or above, reference id, source; one versioned set per hospital; lead signs here, CSO in Lab sign-offs; the
-banner states whether MedSync flags here; a signed limit whose test's unit has since changed is listed as never firing);
+banner states whether Tether flags here; a signed limit whose test's unit has since changed is listed as never firing);
 on entry, the Critical pill at or beyond a signed limit, "1 critical value needs a check before release." and **Check and
 release**, which opens the mark panel with that value already marked and not removable; the server refuses a plain
 final release with an unchecked auto-flagged value, in the release's own transaction; auto marks carry the limit, its
@@ -490,7 +490,7 @@ uses the same day conversion as ranges (STOP 5, note 2).
 ## STOP 7 — Downtime (behind `labDowntime`)
 
 **Built:** **Downtime entry** (nav count of printed forms still to enter): enter a paper form — form number, the
-patient by MRN, the request it answers (the MedSync order, or "a paper request, not in MedSync", transcribed on the open
+patient by MRN, the request it answers (the Tether order, or "a paper request, not in Tether", transcribed on the open
 visit as the named requesting clinician's), the form's collection and result times, who released it on paper, the
 results in the catalogue's units, any value marked critical on the form with its check, and the call written on it —
 Save, or Save and next form, saying "Saved as: resulted 11:41, entered 12:21."; record a downtime; print blank forms
@@ -521,7 +521,7 @@ refresh cancelled the navigation); an empty form showed a raw validation message
 
 1. The ≤ 90 s budget is for a person; the scripted run (14 s) says only that the screen is not the bottleneck. The timed
    trial with lab staff belongs to Step 8.
-2. If the specimen was collected in MedSync before the downtime, the form's result time must come after it, or the
+2. If the specimen was collected in Tether before the downtime, the form's result time must come after it, or the
    entry is refused in words; the specimen's own collection time is kept.
 3. A paper critical with no check written is recorded as "Could not check: recorded on the paper form", never as a check
    that was not done.

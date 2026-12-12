@@ -71,7 +71,7 @@ export const AUTONOMY_DESCRIPTION: Record<AutonomyLevel, string> = {
   3: "Full closed loop inside the clinician envelope, corrections allowed",
 };
 
-/** What MedSync outside the body would be doing, given the device state. */
+/** What Tether outside the body would be doing, given the device state. */
 export function medsyncPosture(input: {
   arbitration: ArbitrationState;
   autonomy: AutonomyLevel;
@@ -82,17 +82,17 @@ export function medsyncPosture(input: {
 }): string {
   if (!input.telemetryOk || !input.phonePresent) {
     const minutes = Math.floor(input.silenceS / 60);
-    return `No telemetry for ${minutes} min. MedSync shows the last known reading and a silence warning. The loop inside the body is unaffected`;
+    return `No telemetry for ${minutes} min. Tether shows the last known reading and a silence warning. The loop inside the body is unaffected`;
   }
   if (input.arbitration === "invalid") {
-    return "MedSync shows a suspended or fallback banner, asks for a finger-prick reading, and pages the on-call clinician if it persists";
+    return "Tether shows a suspended or fallback banner, asks for a finger-prick reading, and pages the on-call clinician if it persists";
   }
   if (input.arbitration === "bridged") {
-    return "MedSync is relaying the external monitor and showing that the implants are not being trusted";
+    return "Tether is relaying the external monitor and showing that the implants are not being trusted";
   }
   if (input.arbitration === "doubtful-one") {
-    return "MedSync shows reduced autonomy with the reason, and schedules a review of the flagged tip";
+    return "Tether shows reduced autonomy with the reason, and schedules a review of the flagged tip";
   }
-  if (input.batteryLow) return "MedSync is showing a battery warning and a recharge prompt";
-  return "MedSync is logging readings and showing a normal closed loop";
+  if (input.batteryLow) return "Tether is showing a battery warning and a recharge prompt";
+  return "Tether is logging readings and showing a normal closed loop";
 }

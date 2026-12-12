@@ -26,7 +26,7 @@ import { CalendarViewSwitcher } from "./view-switcher";
 import { WeekView } from "./week-view";
 
 /**
- * MedSync calendar — the reusable presentation primitive for the
+ * Tether calendar — the reusable presentation primitive for the
  * scheduling addendum. Pure client component (it owns view, cursor and
  * search state); server components fetch a window of events and pass
  * them in. Behaviour is unchanged from the PRD — this is presentation only.

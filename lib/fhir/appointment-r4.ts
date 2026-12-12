@@ -1,6 +1,6 @@
 /**
  * FHIR R4 Appointment mapping — at the API boundary only (PRD §4.3, proposal
- * §6, ADR 0089). MedSync stores its own statuses; nothing FHIR is stored,
+ * §6, ADR 0089). Tether stores its own statuses; nothing FHIR is stored,
  * and no route exposes this until a consumer exists (the DHIS2 seam stays
  * clean).
  *

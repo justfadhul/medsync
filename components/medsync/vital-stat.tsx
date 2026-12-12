@@ -28,7 +28,7 @@ const valueTone: Record<Required<VitalStatProps>["tone"], string> = {
 };
 
 /**
- * One cell of a VitalStrip (MedSync Chroma): overline label, a 22px mono
+ * One cell of a VitalStrip (Tether Chroma): overline label, a 22px mono
  * value, a smaller unit, the time taken. No tinted cell, no flashing, no
  * place hue on vitals.
  */

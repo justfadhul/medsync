@@ -24,7 +24,7 @@ import { FORMULARY_DRUGS } from "@/lib/prescribing/reference/general-formulary";
  * - MS-1 The renderer takes the kind, the hospital's message name and the point's phone. Nothing else.
  * - MS-2 `bannedTermsScan`: the NCD scan's approach (normalised, start-of-word) over every catalogue
  *   medicine name and synonym, the NCD condition terms, restricted-class words, and the product, clinic,
- *   department, point and fixture patient names passed in; plus MedSync numbers and digits beside a unit.
+ *   department, point and fixture patient names passed in; plus Tether numbers and digits beside a unit.
  * - W1 No point phone, no owed or buying-outside message (B-67, B-68 both carry {phone}).
  * Strings: gate-a-content Part 1 (B-61 to B-69, X-19, X-20), signed 13 Oct 2026; RD-4 still needs the
  * message name and approved templates in production.

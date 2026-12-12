@@ -193,7 +193,7 @@ The existing `assign_ward_in_charge`, `end_ward_in_charge`, `update_service_line
 2. **Header count.** "▲ N unavailable · View" in amber, with icon and words. It is also the nav badge, in amber.
 3. **Departments.**
    - Rows are grouped by kind.
-   - Each row: status chip ("Live" / "Not on MedSync yet" / "Planned" / "Archived") · "Start" marker · head · counts (units, wards, clinics, staff) · ›.
+   - Each row: status chip ("Live" / "Not on Tether yet" / "Planned" / "Archived") · "Start" marker · head · counts (units, wards, clinics, staff) · ›.
    - The panel has tabs: Units · Wards · Clinics · Staff · History. The Services tab is **Δ** folded into Clinics: a department's services _are_ its clinics.
 4. **Wards.** The ward panel generates beds; occupancy is a single honest line.
 5. **Clinics.**

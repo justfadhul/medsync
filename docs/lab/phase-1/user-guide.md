@@ -10,8 +10,8 @@ Safety Officer.
 
 **Entering a result.** Open the specimen from the **Worklist**. Each value shows its unit as text: the unit belongs to
 the test, so you do not choose it. Type the number; "7,2" is read as 7.2. If the value is outside the lab's entry check,
-MedSync asks you to confirm it. The reference range and flag fill in themselves. You can change a flag, but you must say
-why; MedSync keeps both.
+Tether asks you to confirm it. The reference range and flag fill in themselves. You can change a flag, but you must say
+why; Tether keeps both.
 
 **A critical value.** If a value is at or beyond the hospital's signed critical limit, it shows the **Critical** pill and
 the button becomes **Check and release**. You cannot release it without a check. To mark a value critical yourself, use
@@ -33,7 +33,7 @@ the button becomes **Check and release**. You cannot release it without a check.
 **Correcting a released result** that was alerted sends a correction to everyone who was alerted. It needs its own
 acknowledgement.
 
-**When MedSync is down.** Use the printed downtime forms. Afterwards, open **Downtime entry**, enter each form by its
+**When Tether is down.** Use the printed downtime forms. Afterwards, open **Downtime entry**, enter each form by its
 number with the times written on it, and press **Save and next form**. The record keeps the form's times. A critical
 written on the form without a phoned read-back opens a live alert when you save.
 
@@ -66,7 +66,7 @@ CSO's to sign.
 
 1. **Test catalogue.** For each test you run, set each component's unit, decimal places and, if you want one, an entry
    check. A unit change creates a new version; results already released keep their old unit.
-2. **Reference ranges.** Enter bands by sex and age, with a source, and save the draft. Sign it (MedSync asks for your
+2. **Reference ranges.** Enter bands by sex and age, with a source, and save the draft. Sign it (Tether asks for your
    authenticator code again). The CSO countersigns. Until both have signed, technologists type the range by hand and it
    shows as unsigned.
 3. **Critical limits.** The same pattern: draft, your signature, the CSO's. Automatic flagging starts only when the
@@ -95,8 +95,8 @@ Until the switch, results can be entered two ways: the older lab list and the ne
 4. A briefing of the lab and the wards recorded (record it on this page).
 
 **Switching.** When all four are met, press **Switch to the new path**. A **different** hospital admin then approves it.
-MedSync checks the four conditions again at that moment. After the switch, the older list cannot take new results, and
+Tether checks the four conditions again at that moment. After the switch, the older list cannot take new results, and
 results already entered there stay readable under **Older results**.
 
-**Reversing** the switch is done by the MedSync superadmins (two of them, with a reason). Ask them if the new path cannot
+**Reversing** the switch is done by the Tether superadmins (two of them, with a reason). Ask them if the new path cannot
 be used.

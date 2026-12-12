@@ -16,7 +16,7 @@ import { researchText } from "./research-store";
  * Fill the test catalogue from the catalogue research (owner request, 18 Oct 2026). For every component of every lab
  * test here that has no measure yet: the research's canonical UCUM unit, its decimals, and its LOINC code where the
  * research verified it against loinc.org and LOINC lists it ACTIVE. Every row goes through `saveMeasure`, so the unit
- * must be in MedSync's UCUM table and the LOINC code in the imported table; anything else is skipped and reported,
+ * must be in Tether's UCUM table and the LOINC code in the imported table; anything else is skipped and reported,
  * never forced. Existing measures are never changed. The laboratory lead presses the button: it is their act.
  */
 
@@ -28,7 +28,7 @@ type ResearchConcept = {
   loinc: { code?: string; status?: string; loincStatus?: string } | null;
 };
 
-/** The research spells three units differently from MedSync's UCUM table (0107). */
+/** The research spells three units differently from Tether's UCUM table (0107). */
 const UNIT_ALIASES: Record<string, string> = {
   "copies/mL": "{copies}/mL",
   "log10 copies/mL": "{log_copies}/mL",
@@ -42,7 +42,7 @@ export interface ResearchMeasure {
   loinc: string | null;
 }
 
-/** Pure: the research's measurement facts per component, as MedSync would store them. */
+/** Pure: the research's measurement facts per component, as Tether would store them. */
 export function researchMeasures(text: string): Map<string, ResearchMeasure> {
   const concepts = (JSON.parse(text) as { concepts: ResearchConcept[] }).concepts;
   return new Map(
@@ -57,8 +57,8 @@ export function researchMeasures(text: string): Map<string, ResearchMeasure> {
         c.id,
         {
           resultType,
-          // MedSync's own clinical catalogue wins where it names the unit (decision support reads values in it);
-          // otherwise the research's canonical unit, in MedSync's spelling.
+          // Tether's own clinical catalogue wins where it names the unit (decision support reads values in it);
+          // otherwise the research's canonical unit, in Tether's spelling.
           unit:
             resultType !== "number"
               ? null
@@ -127,7 +127,7 @@ export async function fillMeasuresFromResearch(
         report.skipped.push({
           test: t.display,
           concept,
-          reason: `unit ${r.unit ?? "missing"} is not in MedSync's unit list`,
+          reason: `unit ${r.unit ?? "missing"} is not in Tether's unit list`,
         });
         continue;
       }

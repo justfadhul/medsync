@@ -119,7 +119,7 @@ export const CRITICALS_UI = {
     timeline: "What has happened",
     logCall: "Log a phone call",
     whoSpoke: "Who did you speak to?",
-    notOnMedSync: "Someone not on MedSync",
+    notOnMedSync: "Someone not on Tether",
     name: "Name",
     role: "Role",
     readBack: "They read the result back correctly",

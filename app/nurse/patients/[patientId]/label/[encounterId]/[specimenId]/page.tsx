@@ -12,7 +12,7 @@ import { requireEmrActor } from "@/lib/emr/actor";
 import { emrV1LiveFor } from "@/lib/emr/feature";
 import { loadSpecimenLabel } from "@/lib/emr/read/orders";
 
-export const metadata: Metadata = { title: "Specimen label · MedSync" };
+export const metadata: Metadata = { title: "Specimen label · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

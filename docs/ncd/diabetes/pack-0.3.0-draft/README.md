@@ -1,4 +1,4 @@
-# MedSync diabetes knowledge pack 0.3.0-draft
+# Tether diabetes knowledge pack 0.3.0-draft
 
 MS-NCD-DM-PACK-001 · generated 2026-10-05 · **draft: nothing here is signed or live**
 

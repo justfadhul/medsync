@@ -24,7 +24,7 @@ export const daysBetween = (a: string, b: string) =>
 
 /**
  * The instant a hospital-local day ends (the next day's local midnight). Noon UTC of the key is inside that
- * local day for every zone within ±12 h, which covers every hospital MedSync serves (DEFAULT_TIME_ZONE).
+ * local day for every zone within ±12 h, which covers every hospital Tether serves (DEFAULT_TIME_ZONE).
  */
 export const endOfDay = (day: string, timeZone: string) =>
   endOfLocalDay(new Date(`${day}T12:00:00Z`), timeZone);

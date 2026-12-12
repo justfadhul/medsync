@@ -17,7 +17,7 @@ import { RangeEditor } from "./_components/range-editor";
 import { SchemeSection } from "./_components/scheme-section";
 import { bandFromDays } from "./_lib/ages";
 
-export const metadata: Metadata = { title: "Reference ranges · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Reference ranges · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

@@ -33,7 +33,7 @@ export const LAB_TEST_MENU = {
   levelLead:
     "Every test arrives with its recommended section, specimen and tube, and where a hospital at your level usually does it. You change only what is different here.",
   levelSource:
-    "Levels follow the National Standard Test Menu (MoH, 2017); tests it does not list follow MedSync's guide.",
+    "Levels follow the National Standard Test Menu (MoH, 2017); tests it does not list follow Tether's guide.",
   turnaroundLine:
     "Stated turnaround starts empty. It is your lab's own figure, never a clinical target.",
   preview: (a: number, b: number, c: number) =>
@@ -43,7 +43,7 @@ export const LAB_TEST_MENU = {
   addedNote: "Added tests take their recommended section.",
   askLead: "Not in the catalogue?",
   ask: "Ask for a test to be added",
-  requestSent: "Sent to the MedSync catalogue team. You will be told when it is added, or why not.",
+  requestSent: "Sent to the Tether catalogue team. You will be told when it is added, or why not.",
   profileNote:
     "A profile orders several catalogue tests at once. Each test keeps its own section, results and restricted class.",
   /** Law 6, TM-10: a profile name may not name a restricted condition (whole words, any case or accent). */
@@ -172,7 +172,7 @@ export const LAB_TEST_MENU = {
   saved: "Saved.",
   levelBasis: (table: string | null, narrative: string | null) =>
     `National menu: table ${table ?? "—"}, narrative ${narrative ?? "—"}`,
-  judgement: "Level by MedSync's guide (not on the 2017 national menu)",
+  judgement: "Level by Tether's guide (not on the 2017 national menu)",
   /* Board 17 */
   profilesTitle: "Hospital profiles",
   newProfile: "New profile",

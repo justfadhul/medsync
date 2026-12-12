@@ -29,7 +29,7 @@ Today a doctor can plan a disposition in step 10 (Admit to a ward, Observe in EU
 ## 2. Safety rules that override everything below
 
 1. **No fabricated data.** No demo patients, beds, slots or wording in production. Fixtures live under `tests/` and the `/styleguide` fixture routes only.
-2. **Decision support, never autonomous.** MedSync never chooses a ward, a bed, a follow-up interval or a diagnosis. It shows what is free and what the Plan said; the clinician decides.
+2. **Decision support, never autonomous.** Tether never chooses a ward, a bed, a follow-up interval or a diagnosis. It shows what is free and what the Plan said; the clinician decides.
 3. **A restricted fact never reaches the patient.** Every patient-facing payload passes through `toPatientFacing` (`lib/emr/chart.ts`), or an extension of it that is property-tested the same way. The doctor can remove further items in the preview; they can never add a restricted one back.
 4. **Patient-facing wording is CSO-signed or the clinician's own.** Come-back advice, lay diagnosis names and section headings shown to patients are drafts until the CSO signs them. Until then the patient copy shows the clinical term and the clinician's own typed words, never draft template text. Label every draft in the code and in the STOP report.
 5. **A deceased patient never gets a patient summary.** Closing as died offers no share. Next-of-kin communication is out of scope.

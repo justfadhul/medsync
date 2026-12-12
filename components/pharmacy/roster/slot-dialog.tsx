@@ -323,7 +323,7 @@ export function SlotDialog({
                     </a>
                   </>
                 ) : null}
-                {/* ponytail: no "Message in MedSync" (no in-app staff messaging yet) and no prescriptions written /
+                {/* ponytail: no "Message in Tether" (no in-app staff messaging yet) and no prescriptions written /
                     doses given lists (no prescribing or MAR source wired here yet); add both when those exist. */}
               </div>
             )}

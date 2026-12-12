@@ -6,7 +6,7 @@ import { listVisitSummaries } from "@/lib/patient/visit-summaries";
 import { PatientPageHeader } from "../_components/page-header";
 import { TintedRow } from "../_components/tinted-row";
 
-export const metadata: Metadata = { title: "My care · MedSync" };
+export const metadata: Metadata = { title: "My care · Tether" };
 export const dynamic = "force-dynamic";
 
 const DATE_FMT = new Intl.DateTimeFormat("en-GB", {
@@ -45,7 +45,7 @@ export default async function PatientCarePage() {
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · My care"
+        eyebrow="Tether · My care"
         title="My care"
         description={
           visits.length

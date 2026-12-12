@@ -3,7 +3,7 @@ import type { Blocker, MappingError, ProfileKind, Visibility } from "@/lib/lab/p
 /** Analyser profiles (§5.11, artboard 11): the route's own labels. */
 export const PROFILES = {
   title: "Analyser profiles",
-  lede: "A profile says, for each code an analyser prints, which result it fills in MedSync and who sees it. A profile is used only when every parameter is mapped, every open question is answered and every result is verified on this analyser.",
+  lede: "A profile says, for each code an analyser prints, which result it fills in Tether and who sees it. A profile is used only when every parameter is mapped, every open question is answered and every result is verified on this analyser.",
   add: "Add a profile",
   addTitle: "Add an analyser profile",
   addLede:
@@ -31,7 +31,7 @@ export const PROFILES = {
   readOnly: "A profile in use is not changed: add a new one.",
   columns: [
     "On the analyser",
-    "Result in MedSync",
+    "Result in Tether",
     "Who sees it",
     "Verified on this analyser (CLSI EP28)",
   ],

@@ -66,7 +66,7 @@ export function plansFrom(prices: PriceRow[], today: string): Plan[] {
 }
 
 /**
- * The member number on the card: the patient's own MedSync ID, whole, in its own groups ("MS-2026-00035" reads
+ * The member number on the card: the patient's own Tether ID, whole, in its own groups ("MS-2026-00035" reads
  * "MS 2026 00035", the same as the health card). A code with no separators is grouped in threes. Never cut short:
  * the last digits are what tell two members apart.
  */

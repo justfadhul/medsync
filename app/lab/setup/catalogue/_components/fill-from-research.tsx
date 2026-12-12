@@ -7,7 +7,7 @@ import { LabButton } from "@/components/tide/work/button";
 import { fillCatalogueFromResearchAction } from "@/lib/lab/measures-actions";
 
 /**
- * Fill every component that has no unit yet from the MedSync catalogue research: the standard UCUM unit, its
+ * Fill every component that has no unit yet from the Tether catalogue research: the standard UCUM unit, its
  * decimals, and the LOINC code where it was checked against loinc.org. Nothing already set is changed.
  */
 export function FillFromResearch() {
@@ -20,7 +20,7 @@ export function FillFromResearch() {
       <h2 className="text-heading-s">Fill from the catalogue research</h2>
       <p className="text-body-s text-muted-foreground max-w-3xl">
         Sets the standard unit (UCUM), the decimals and the LOINC code for every component that has
-        none yet, from MedSync&apos;s catalogue research. LOINC codes are added only where they were
+        none yet, from Tether&apos;s catalogue research. LOINC codes are added only where they were
         checked against loinc.org and are active. Components you have already set are not changed.
         Check the result before using it, as you would your own entries.
       </p>

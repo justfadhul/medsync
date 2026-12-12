@@ -784,11 +784,11 @@ export function CountDialog({ c, onClose }: { c: CountSheet; onClose: () => void
                 sev: "low",
                 src: "Stock count",
                 found: `today ${NOW.time}`,
-                by: "MedSync",
+                by: "Tether",
                 owner: null,
                 status: "new",
                 due: "Due in 72 h",
-                steps: [{ at: `today ${NOW.time}`, what: "Case opened", by: "MedSync" }],
+                steps: [{ at: `today ${NOW.time}`, what: "Case opened", by: "Tether" }],
               });
             }
           }

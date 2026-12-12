@@ -75,7 +75,7 @@ export function WorkspaceShell({
               href={homeHref}
               className="font-display text-foreground text-body-m shrink-0 font-semibold lg:hidden"
             >
-              MedSync
+              Tether
             </Link>
             <div className="hidden min-w-0 lg:block">{crumb}</div>
           </div>

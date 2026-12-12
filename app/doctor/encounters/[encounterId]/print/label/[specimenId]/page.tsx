@@ -8,7 +8,7 @@ import { emrV1LiveFor } from "@/lib/emr/feature";
 import { loadSpecimenLabel } from "@/lib/emr/read/orders";
 import { includeSet, restrictedChoices } from "../../_lib/load";
 
-export const metadata: Metadata = { title: "Specimen label · MedSync" };
+export const metadata: Metadata = { title: "Specimen label · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

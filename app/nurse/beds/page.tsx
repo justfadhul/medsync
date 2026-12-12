@@ -7,7 +7,7 @@ import { nurseWardIds, nurseWardTabs } from "@/lib/wards/data";
 import { wardBuilderLiveFor } from "@/lib/wards/feature";
 import { NurseBoardClient } from "./board-client";
 
-export const metadata: Metadata = { title: "Bed board · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Bed board · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

@@ -21,7 +21,7 @@ import {
 import { TriageAcuitySnippet } from "./_components/triage-acuity-snippet";
 import { registerIntakeAction, searchPatientsAction } from "./actions";
 
-export const metadata: Metadata = { title: "Intake · Hospital admin · MedSync" };
+export const metadata: Metadata = { title: "Intake · Hospital admin · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function HospitalAdminIntakePage() {

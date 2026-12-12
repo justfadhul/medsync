@@ -58,7 +58,7 @@ export const RA = {
     second: (name: string) => `Count checked by ${name}.`,
     photoAlt: (kind: string, n: number) => `${kind} photo ${n}`,
     notNational:
-      "The columns of the national form are not confirmed yet. MedSync does not send this report.",
+      "The columns of the national form are not confirmed yet. Tether does not send this report.",
     head: {
       facility: "Facility",
       supplier: "Supplier",

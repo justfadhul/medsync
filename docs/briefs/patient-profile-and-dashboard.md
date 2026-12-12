@@ -1,11 +1,11 @@
-# MedSync — the patient profile and dashboard (briefing for a Claude chat)
+# Tether — the patient profile and dashboard (briefing for a Claude chat)
 
 _Written 2026-09-23 from the code on branch `feat/booking-app` (head `aa1fe46`). Web is live at
 **medsync-six.vercel.app**. This describes what exists today, not what is planned, unless a line says otherwise._
 
 ## 0. How to use this document
 
-You are helping the product owner of **MedSync** think about, critique or redesign the **patient side**: the
+You are helping the product owner of **Tether** think about, critique or redesign the **patient side**: the
 patient's dashboard (home), their profile and account pages, and the flows those screens lead to. You cannot see the
 code. The owner works with a separate coding agent (Claude Code) that has the repo; anything you propose goes back to
 it.
@@ -21,7 +21,7 @@ it.
 
 ## 1. The product in one paragraph
 
-MedSync is a role-based digital-hospital platform for Ugandan hospitals (internal medicine first; Mulago National
+Tether is a role-based digital-hospital platform for Ugandan hospitals (internal medicine first; Mulago National
 Referral Hospital is the beachhead). Staff surfaces cover reception, triage, nurses, doctors, hospital admin and a
 super-admin. The **patient side** is an _access_ tool: pick your hospital, get seen today or ask for a day, see your
 visits, track your own readings and doses, and reach emergency help in one tap. It is deliberately not a diagnosis
@@ -114,7 +114,7 @@ Every surface says it is "not yet shared with a clinician". Medicine reminders a
 
 ## 4. The web shell (every `/patient` page)
 
-- **Header** (sticky, frosted, 52px): "MedSync" wordmark → `/patient`; a mono chip with the hospital name (hidden on
+- **Header** (sticky, frosted, 52px): "Tether" wordmark → `/patient`; a mono chip with the hospital name (hidden on
   phones); on the right a sun/moon theme toggle and "Sign out".
 - **Navigation** (one list, two renderers): **Home · Track · Doses** (indented under Track) **· Visits · More**.
   Without a primary hospital: **Home · Visits · More**. Desktop: a left rail (icons at `md`, labels at `lg`) with
@@ -132,7 +132,7 @@ Every surface says it is "not yet shared with a clinician". Medicine reminders a
 First run: a patient with no primary hospital is **redirected to `/patient/hospitals`** ("Welcome, {first}." / "Pick
 your hospital to see its clinics and book a visit. You can change it any time."). Everything below assumes a hospital.
 
-1. **Header** — eyebrow "MedSync · Your space"; h1 **"Hello, {first name}."**; "{Hospital} is your hospital. Track how
+1. **Header** — eyebrow "Tether · Your space"; h1 **"Hello, {first name}."**; "{Hospital} is your hospital. Track how
    you're doing and see your visits."
 2. **Symptom area** — one of two, decided by the catalog mode (§8):
    - _Catalog off_ → **"How are you feeling today?"** / "Tap what fits. You can add more when you book." Eight toggle
@@ -207,7 +207,7 @@ sign-in (optional for patients), download a copy of your data.
 - **My care** `/patient/care` — an honest placeholder: "Nothing from {hospital} reaches this page yet — the clinical
   module hasn't shipped." **No clinical data reaches the patient today.**
 - **Clinician page** `/patient/clinician/[id]` — photo or monogram, cadre · department, facts only when true ("New on
-  MedSync" / "N yrs on MedSync", "N patients", rating, "Video visits", "Seen you before"; years of career experience are
+  Tether" / "N yrs on Tether", "N patients", rating, "Video visits", "Seen you before"; years of career experience are
   deliberately absent), a day strip + time grid, the fee, and "Book this time".
 
 ## 7. Flows the dashboard leads to (web, briefly)
@@ -300,7 +300,7 @@ free text never changes the tier, no diagnosis, no reassurance. Hospital triage 
   a red Emergency disc works signed out.
 - **Tab bar** (floating pill): **Home · Visits · Emergency** (red, "the one red thing in the app") **· Settings**.
   The current tab's chip is plum. The two doors are not tabs.
-- **Home tab** — top strip: "MedSync", hospital name, the patient's photo (opens Settings); no bell. Greeting "Good
+- **Home tab** — top strip: "Tether", hospital name, the patient's photo (opens Settings); no bell. Greeting "Good
   morning/afternoon/evening, {first}" on the hospital's clock. New patient → "Choose your hospital" picker. Then
   **"How are you feeling today?"** with the shortlist (or the catalog entry), a **"Coming up"** hero only when
   something is in motion (a live ticket — "Your place today", patient code, stage — or the next visit with
@@ -349,7 +349,7 @@ free text never changes the tier, no diagnosis, no reassurance. Hospital triage 
   (ADR 0097) is also live.
 - **Provisional until the CSO re-reads them:** ADR 0095 (symptoms at booking), 0096 (the shortlist), 0098 (catalog
   - Emergency Pathway). Catalog v0.1 is `draft`; emergency numbers (112, 999, 912, KCCA) are seeded unverified.
-- **Deferred on purpose:** payments (MedSync charges nothing), live SMS, push, booking for children, translations.
+- **Deferred on purpose:** payments (Tether charges nothing), live SMS, push, booking for children, translations.
 - **How the dashboard got here:** May 2026 first patient workspace (profile editor, self-tracking, hospital
   directory) → Sept 12–13 rebuild + the Expo app + photos/ratings/clock times (ADR 0085) → Sept 19 web home brought to
   the phone's presentation (doctor cards, clinic tiles, search), fees, consent re-acceptance → Sept 20–21 owner's UI

@@ -7,7 +7,7 @@ import { Avatar } from "./avatar";
 import { DomainTile } from "./domain-tile";
 
 /**
- * The top of a record page (MedSync Chroma, ADR 0162): a 48px band in the
+ * The top of a record page (Tether Chroma, ADR 0162): a 48px band in the
  * domain's tint, a 40px monogram overlapping it, the breadcrumb with its
  * domain tile, the title and up to two actions, then a meta row (status,
  * tags, a mono line). The band stays a tint on clinical records, and the

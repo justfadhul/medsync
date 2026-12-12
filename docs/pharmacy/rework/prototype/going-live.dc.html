@@ -165,7 +165,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
       <div role="dialog" aria-modal="true" aria-label="Go live" style="width: 580px; max-width: 100%; background: #ffffff; border-radius: 28px; box-shadow: 0 2px 6px rgba(27,37,64,0.08), 0 16px 36px -12px rgba(27,37,64,0.32); display: flex; flex-direction: column">
         <div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
           <h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Go live on {{targetLabel}}</h2>
-          <p style="margin: 0; font-size: 14px; line-height: 20px; color: #4a5574">From then, every dispense, count and handover is recorded in MedSync. Paper registers continue beside it for the 2-week parallel run.</p>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: #4a5574">From then, every dispense, count and handover is recorded in Tether. Paper registers continue beside it for the 2-week parallel run.</p>
         </div>
         <div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 10px">
           <sc-for list="{{goChecks}}" as="gc" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span aria-hidden="true" style="{{gc.style}}">{{gc.mark}}</span>{{gc.label}}</span></sc-for>
@@ -199,14 +199,14 @@ class Component extends DCLogic {
       I('q24', 0, 'The controlled-drug register', 'Electronic beside paper, ward and cart registers, and how long they are kept.', 'Medical superintendent', '2026-11-06', true, 'record', '', '', { choices: ['Electronic and paper side by side', 'Electronic only, paper retired after the parallel run'] }),
       I('wit', 0, 'Who may witness a controlled dose, by cadre', 'The witness list on wards and in the pharmacy uses this.', 'In-charge', '2026-11-02', true, 'record', 'Rules.dc.html', 'Rules'),
       I('mfa', 0, 'Two-step sign-in on every pharmacy account', 'Witness approvals rely on it.', 'IT officer', '2026-11-10', true, 'auto', '', '', { prog: [9, 14, 'accounts'] }),
-      I('dev', 0, 'Development overrides unset', 'Production will not start with an override on.', 'MedSync support', '2026-11-04', true, 'mark', '', '', { start: 'done', doneBy: 'MedSync support', doneAt: '28 Oct' }),
-      I('demo', 0, 'Demo data kept in its own project', 'Nothing marked demo is in this hospital.', 'MedSync support', '2026-11-04', true, 'mark', '', '', { start: 'done', doneBy: 'MedSync support', doneAt: '28 Oct' }),
+      I('dev', 0, 'Development overrides unset', 'Production will not start with an override on.', 'Tether support', '2026-11-04', true, 'mark', '', '', { start: 'done', doneBy: 'Tether support', doneAt: '28 Oct' }),
+      I('demo', 0, 'Demo data kept in its own project', 'Nothing marked demo is in this hospital.', 'Tether support', '2026-11-04', true, 'mark', '', '', { start: 'done', doneBy: 'Tether support', doneAt: '28 Oct' }),
       I('places', 1, 'Places, devices and handover times', 'Each place has a device and its handover times.', 'In-charge', '2026-11-04', false, 'auto', 'Places.dc.html', 'Places', { prog: [6, 6, 'places'] }),
       I('levels', 1, 'Top-up levels for every medicine at every place', 'Without levels, Issue cannot suggest amounts.', 'Store keeper', '2026-11-10', true, 'auto', 'Main.dc.html', 'Medicines and supplies', { prog: [44, 47, 'medicines'] }),
       I('prices', 1, 'A price for every medicine stocked', 'Losses in UGX and the order budget need it.', 'Store keeper', '2026-11-10', false, 'auto', 'Main.dc.html', 'Medicines and supplies', { prog: [41, 47, 'medicines'] }),
       I('supplies', 1, 'Health and lab supplies loaded from EMHSLU 2023', 'Sections B and D: gloves, syringes, cannulas, dressings, sutures and test kits, each with its level of care.', 'Store keeper', '2026-11-10', false, 'auto', 'Main.dc.html', 'Medicines and supplies', { prog: [28, 28, 'items'] }),
       I('suplevels', 1, 'Top-up levels for health and lab supplies', 'Wards run out of gloves and cannulas before medicines. Issue suggests amounts from these levels.', 'Store keeper', '2026-11-12', false, 'auto', 'Main.dc.html', 'Medicines and supplies', { prog: [12, 28, 'items'] }),
-      I('opening', 1, 'Opening stock counted at every place', 'The first balance in MedSync. Count blind, then sign.', 'Store keeper', '2026-11-13', true, 'auto', 'Main.dc.html', 'Medicines and supplies', { prog: [3, 6, 'places'] }),
+      I('opening', 1, 'Opening stock counted at every place', 'The first balance in Tether. Count blind, then sign.', 'Store keeper', '2026-11-13', true, 'auto', 'Main.dc.html', 'Medicines and supplies', { prog: [3, 6, 'places'] }),
       I('sensor', 1, 'A sensor on every fridge, or typed readings set up', 'RF-03 EPI solar fridge has no sensor; readings are typed at 08:00 and 17:00.', 'Store keeper', '2026-11-12', false, 'auto', 'Places.dc.html', 'Places', { prog: [2, 3, 'fridges'] }),
       I('supp', 1, 'Suppliers and the NMS cycle', 'NMS every 2 months, JMS top-ups, UNEPI vaccines.', 'In-charge', '2026-11-04', false, 'mark', 'Places.dc.html', 'Places', { start: 'done', doneBy: 'Grace Namutebi', doneAt: '30 Oct' }),
       I('roster', 2, 'Roster published for the first two weeks', 'Witness pickers and handover only offer people on duty.', 'In-charge', '2026-11-12', true, 'auto', 'People.dc.html', 'Roster', { prog: [0, 2, 'weeks published'] }),
@@ -222,7 +222,7 @@ class Component extends DCLogic {
     var st = {};
     this.ITEMS.forEach(function (i) { st[i.id] = { status: i.start || 'todo', answer: '', by: i.doneBy || '', at: i.doneAt || '', owner: i.owner, due: i.due, prog: i.prog ? i.prog.slice() : null }; });
     this.state = { items: st, view: 'all', dlg: null, editing: '', goOpen: false, sig: { a: false, b: false }, live: false, liveAt: '', practice: false, retired: false, target: '2026-11-16', toast: '',
-      log: [['30 Oct, 11:20', 'Grace Namutebi marked "Suppliers and the NMS cycle" done'], ['28 Oct, 16:05', 'MedSync support marked "Demo data kept in its own project" done'], ['28 Oct, 16:02', 'MedSync support marked "Development overrides unset" done']] };
+      log: [['30 Oct, 11:20', 'Grace Namutebi marked "Suppliers and the NMS cycle" done'], ['28 Oct, 16:05', 'Tether support marked "Demo data kept in its own project" done'], ['28 Oct, 16:02', 'Tether support marked "Development overrides unset" done']] };
   }
   flash(msg) { var self = this; this.setState({ toast: msg }); clearTimeout(this._t); this._t = setTimeout(function () { self.setState({ toast: '' }); }, 3200); }
   componentWillUnmount() { clearTimeout(this._t); }
@@ -302,7 +302,7 @@ class Component extends DCLogic {
         choices: (itDlg.choices || []).map(function (c) { var on = s.dlg.choice === c; return { label: c, on: on ? 'true' : 'false', pick: function () { set({ dlg: Object.assign({}, self.state.dlg, { choice: c, error: '' }) }); }, style: 'min-height:44px;padding:8px 14px;border-radius:12px;text-align:left;font:600 14px Figtree,sans-serif;' + (on ? onS : offS) }; }) };
     }
     var phaseIdx = s.retired ? 4 : s.live ? 2 : s.practice ? 1 : 0;
-    var PH = [['Set up', 'Work through the checklist. Nothing here affects patients.'], ['Practice day', 'Everyone signs in in practice mode and dispenses sample prescriptions. Practice data is wiped.'], ['Parallel run · 2 weeks', 'MedSync is the record. Paper registers continue beside it, and differences are checked daily.'], ['Paper retired', 'The in-charge and the medical superintendent stop the paper registers.']];
+    var PH = [['Set up', 'Work through the checklist. Nothing here affects patients.'], ['Practice day', 'Everyone signs in in practice mode and dispenses sample prescriptions. Practice data is wiped.'], ['Parallel run · 2 weeks', 'Tether is the record. Paper registers continue beside it, and differences are checked daily.'], ['Paper retired', 'The in-charge and the medical superintendent stop the paper registers.']];
     var canGo = blockLeft.length === 0 && !s.live;
     var ringC = s.live ? '#16a34a' : blockLeft.length ? '#2dd4bf' : '#16a34a';
     var circ = 2 * Math.PI * 56;
@@ -313,7 +313,7 @@ class Component extends DCLogic {
       statusChip: s.retired ? 'Live · paper retired' : s.live ? 'Live · parallel run' : s.practice ? 'Practice day running' : 'Preparing',
       statusChipStyle: s.live ? chip(C.ok[0], C.ok[1]) : s.practice ? chip(C.blue[0], C.blue[1]) : chip(C.grey[0], C.grey[1]),
       headline: s.live ? 'Live since ' + s.liveAt + '.' : blockLeft.length ? blockLeft.length + (blockLeft.length === 1 ? ' thing blocks' : ' things block') + ' going live' : 'Ready to go live',
-      subline: s.live ? 'Paper registers continue for the 2-week parallel run. Differences between paper and MedSync are checked daily.' : doneN + ' of ' + all.length + ' done' + (overdue.length ? ' · ' + overdue.length + ' overdue' : '') + (blockersLate.length ? ' · ' + blockersLate.length + ' blocker' + (blockersLate.length === 1 ? ' is' : 's are') + ' due after the go-live date' : '') + '.',
+      subline: s.live ? 'Paper registers continue for the 2-week parallel run. Differences between paper and Tether are checked daily.' : doneN + ' of ' + all.length + ' done' + (overdue.length ? ' · ' + overdue.length + ' overdue' : '') + (blockersLate.length ? ' · ' + blockersLate.length + ' blocker' + (blockersLate.length === 1 ? ' is' : 's are') + ' due after the go-live date' : '') + '.',
       target: s.target, targetLabel: fmtD(s.target), isLive: s.live,
       setTarget: function (ev) { if (ev.target.value && ev.target.value > TODAY) { set({ target: ev.target.value, log: log(ME + ' set the go-live date to ' + fmtD(ev.target.value)) }); } },
       countdown: s.live ? 'Live' : dleft > 0 ? 'in ' + dleft + (dleft === 1 ? ' day' : ' days') : 'today', countStyle: chip(dleft <= 3 && blockLeft.length ? C.out[0] : C.blue[0], dleft <= 3 && blockLeft.length ? C.out[1] : C.blue[1], 22),
@@ -328,7 +328,7 @@ class Component extends DCLogic {
         return { label: done ? sg[1] + ' signed' : 'Sign as ' + sg[1].toLowerCase(), done: done, style: 'height:40px;padding:0 16px;border-radius:999px;font:600 14px Figtree,sans-serif;' + (done ? 'border:0;background:#ccfbf1;color:#1b2540' : 'border:1px solid #c5cbd8;background:#ffffff;color:#1b2540'),
           sign: function () {
             var sg2 = Object.assign({}, self.state.sig); sg2[sg[0]] = true;
-            if (sg2.a && sg2.b) { var at = fmtD(TODAY) + ', ' + stamp.slice(-5); set({ sig: sg2, live: true, liveAt: at, goOpen: false, log: log('Went live: signed by the in-charge and the medical superintendent') }); self.flash('MedSync is live. The parallel run has started.'); }
+            if (sg2.a && sg2.b) { var at = fmtD(TODAY) + ', ' + stamp.slice(-5); set({ sig: sg2, live: true, liveAt: at, goOpen: false, log: log('Went live: signed by the in-charge and the medical superintendent') }); self.flash('Tether is live. The parallel run has started.'); }
             else { set({ sig: sg2, log: log(sg[1] + ' signed to go live') }); self.flash('Signed. Waiting for the other signature.'); }
           } };
       }),
@@ -336,7 +336,7 @@ class Component extends DCLogic {
         var done = i < phaseIdx || (i === 3 && s.retired), cur = i === phaseIdx;
         var act = null;
         if (i === 1 && !s.live) act = s.practice ? ['End practice day', function () { set({ practice: false, log: log('Practice day ended; practice data wiped') }); self.flash('Practice day ended. Practice data was wiped.'); }] : ['Start practice day', function () { set({ practice: true, log: log(ME + ' started a practice day') }); self.flash('Practice mode is on for everyone. Sample patients only.'); }];
-        if (i === 3 && s.live && !s.retired) act = ['Retire paper', function () { set({ retired: true, log: log('Paper registers retired') }); self.flash('Paper registers retired. MedSync is the only record.'); }];
+        if (i === 3 && s.live && !s.retired) act = ['Retire paper', function () { set({ retired: true, log: log('Paper registers retired') }); self.flash('Paper registers retired. Tether is the only record.'); }];
         return { num: done ? '✓' : String(i + 1), title: p[0], body: p[1], st: done ? 'Done' : cur ? 'Now' : 'Next', stStyle: done ? chip(C.ok[0], C.ok[1], 22) : cur ? chip(C.blue[0], C.blue[1], 22) : chip(C.grey[0], C.grey[1], 22),
           style: 'display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;' + (cur ? 'background:#f0fdfa;box-shadow:inset 0 0 0 1.5px #2dd4bf' : 'background:#f6f7f9'),
           numStyle: 'flex:0 0 24px;width:24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:700;' + (done ? 'background:#16a34a;color:#ffffff' : cur ? 'background:#0f766e;color:#ffffff' : 'background:#ffffff;color:#4a5574;box-shadow:inset 0 0 0 1.5px #c5cbd8'),
@@ -345,7 +345,7 @@ class Component extends DCLogic {
       doneLine: doneN + ' of ' + all.length + ' done',
       views: [['all', 'All · ' + all.length], ['blocking', 'Blocking · ' + blockLeft.length], ['overdue', 'Overdue · ' + overdue.length], ['auto', 'Checked automatically'], ['done', 'Done · ' + doneN]].map(function (v) { var on = s.view === v[0]; return { label: v[1], on: on ? 'true' : 'false', pick: function () { set({ view: v[0] }); }, style: 'height:32px;padding:0 12px;border-radius:999px;font:600 13px Figtree,sans-serif;' + (on ? onS : offS) }; }),
       groups: groups, noItems: groups.length === 0, noItemsText: s.view === 'blocking' ? 'Nothing blocks going live.' : s.view === 'overdue' ? 'Nothing is overdue.' : 'Nothing here.',
-      owners: ['In-charge', 'Medical superintendent', 'Store keeper', 'IT officer', 'Records officer', 'MedSync support', 'A Luganda speaker', 'Ward in-charges'],
+      owners: ['In-charge', 'Medical superintendent', 'Store keeper', 'IT officer', 'Records officer', 'Tether support', 'A Luganda speaker', 'Ward in-charges'],
       log: s.log.slice(0, 8).map(function (l) { return { when: l[0], what: l[1] }; }),
       dlgOpen: !!s.dlg, dl: dl,
       setDlText: function (ev) { set({ dlg: Object.assign({}, self.state.dlg, { text: ev.target.value, error: '' }) }); },

@@ -49,8 +49,8 @@ export async function startEnrollmentAction(): Promise<Enrollment> {
 
   const { data: enroll, error } = await supabase.auth.mfa.enroll({
     factorType: "totp",
-    friendlyName: `MedSync (${new Date().toISOString().slice(0, 10)})`,
-    issuer: "MedSync",
+    friendlyName: `Tether (${new Date().toISOString().slice(0, 10)})`,
+    issuer: "Tether",
   });
   if (error || !enroll || enroll.type !== "totp") {
     logger.error("mfa enroll start failed", { reason: error?.message });

@@ -7,7 +7,7 @@ import { ipcScope } from "@/lib/ipc/scope";
 import { IpcNav } from "../_components/ipc-nav";
 import { PrintDigest } from "./print-digest";
 
-export const metadata: Metadata = { title: "Surveillance · Infection prevention · MedSync" };
+export const metadata: Metadata = { title: "Surveillance · Infection prevention · Tether" };
 export const dynamic = "force-dynamic";
 
 const day = new Intl.DateTimeFormat("en-GB", {
@@ -21,7 +21,7 @@ const words = (iso: string) => day.format(new Date(`${iso}T00:00:00Z`)).toUpperC
 /**
  * Surveillance and AMR (Lab Phase 5 §5.12, artboard 12; IC-10, IC-13). Aggregates only: this epi-week's alerts,
  * release to precautions, flagged readmissions and the lab-confirmed counts per IDSR item for the surveillance focal
- * person, who reports (MedSync does not). AMR and HAI wait for microbiology: "No data", never 0.
+ * person, who reports (Tether does not). AMR and HAI wait for microbiology: "No data", never 0.
  */
 export default async function SurveillancePage() {
   const scope = await ipcScope("/ipc/surveillance");

@@ -8,7 +8,7 @@ import { countResult } from "@/lib/pharmacy/stock/ledger";
  * Controlled drugs (Pharmacy Phase 1, §5.9, §6.9): CD-1 to CD-8, PA2-6, D-PH1-26 to 28, D-PH1-42,
  * ADR 0268, ADR 0279. Pure: no I/O, no clock. 0127 is the source of truth; this mirrors it.
  *
- * Law 9: MedSync records a controlled supply beside the statutory paper. Nothing here marks the paper as
+ * Law 9: Tether records a controlled supply beside the statutory paper. Nothing here marks the paper as
  * done (CD-7) or says the record replaces the signed prescription or the register; the two attestations
  * record what the supplier said. The register slip is `lib/pharmacy/print/register.ts` (LB-7).
  *
@@ -232,7 +232,7 @@ export type CommitResult =
 
 /**
  * CD-3, SL-6: commit the supplier's typed figures (every batch, whole and not negative), then compare with
- * MedSync's balances. Each difference is a `pharmacy_controlled_differences` row and a witnessed
+ * Tether's balances. Each difference is a `pharmacy_controlled_differences` row and a witnessed
  * `count_correction` movement to the counted figure. The figures cannot be retyped (the result is
  * frozen); counting again is a second call, a second event.
  */

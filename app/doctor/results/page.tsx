@@ -17,7 +17,7 @@ import { myCriticals } from "../_lib/criticals";
 import { PatientRelease } from "./patient-release";
 import { SentOut } from "./sent-out";
 
-export const metadata: Metadata = { title: "Results to review · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Results to review · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

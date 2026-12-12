@@ -9,7 +9,7 @@
 - **Gap**: the matrix asked for a v2 change that this slice did not build.
 - **Deferred**: the owner deferred it.
 
-**The phone's default since 18 Nov 2026 (ADR 0524, the owner's choice).** The `appV2Mobile` switch is gone: every row marked v2 below is what the phone shows, and every Kept row is the current screen, reachable from the v2 shell. Nothing is dropped: `renames.json` holds no removals (`dropped: []`) and every route still exists. Care mode rows are built and locked (`careMode`, Gate CG). Removed code, all replaced by v2: the old "your day" Home, the simulated pay-now step when asking for a day, the MedSync wordmark.
+**The phone's default since 18 Nov 2026 (ADR 0524, the owner's choice).** The `appV2Mobile` switch is gone: every row marked v2 below is what the phone shows, and every Kept row is the current screen, reachable from the v2 shell. Nothing is dropped: `renames.json` holds no removals (`dropped: []`) and every route still exists. Care mode rows are built and locked (`careMode`, Gate CG). Removed code, all replaced by v2: the old "your day" Home, the simulated pay-now step when asking for a day, the Tether wordmark.
 
 **In short:** 25 rows have v2 work, 24 keep the current screen, 15 carry a gap, 1 deferred.
 

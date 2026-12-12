@@ -6,7 +6,7 @@ import { PinnedCriticals } from "../_components/critical-alerts";
 import { PageHeader } from "../_components/page-header";
 import { myCriticals } from "../_lib/criticals";
 
-export const metadata: Metadata = { title: "Critical results · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Critical results · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

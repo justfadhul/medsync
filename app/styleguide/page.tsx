@@ -55,7 +55,7 @@ import { CHROMA_COLOURS } from "./_lib/chroma-tokens";
 export const metadata: Metadata = {
   title: "Design system",
   description:
-    "The visual contract for MedSync Chroma — colour that places, type, primitives and clinical patterns.",
+    "The visual contract for Tether Chroma — colour that places, type, primitives and clinical patterns.",
 };
 
 // ─── Data ────────────────────────────────────────────────────────────────
@@ -270,7 +270,7 @@ export default function StyleguidePage() {
       <header className="border-border glass sticky top-0 z-30 border-b">
         <div className="mx-auto flex h-12 w-full max-w-320 items-center justify-between gap-4 px-4 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="font-display text-foreground text-body-m font-semibold">MedSync</span>
+            <span className="font-display text-foreground text-body-m font-semibold">Tether</span>
             <Tag hue="slate">Chroma design system</Tag>
           </Link>
           <div className="flex items-center gap-3">
@@ -289,7 +289,7 @@ export default function StyleguidePage() {
             Colour tells staff where they are.
           </h1>
           <p className="text-body-l text-muted-foreground">
-            MedSync Chroma: crisp cool ink, dense record views, a ⌘K command bar, and one cool hue
+            Tether Chroma: crisp cool ink, dense record views, a ⌘K command bar, and one cool hue
             for each part of the hospital. Teal still acts, red still means emergency, and the
             clinical status system still belongs to the patient.
           </p>
@@ -766,7 +766,7 @@ export default function StyleguidePage() {
             Source of truth: <code className="text-foreground font-mono">DESIGN-medsync.md</code> ·
             tokens in <code className="text-foreground font-mono">app/globals.css</code>
           </span>
-          <span>MedSync Chroma · ADR 0162 · 2026-09-26</span>
+          <span>Tether Chroma · ADR 0162 · 2026-09-26</span>
         </footer>
       </main>
     </div>

@@ -8,7 +8,7 @@ import { FEE_FOOTNOTE, WAIVER_NOTE } from "@/supabase/functions/_shared/fees";
 
 /**
  * A clinic, as a category tile — the reference design's "General Visits" grid,
- * in MedSync's palette. One tile is filled (the brand's deepest teal) the way
+ * in Tether's palette. One tile is filled (the brand's deepest teal) the way
  * the reference fills one: it is the clinic with something open soonest, so the
  * emphasis carries a fact rather than a decoration.
  *

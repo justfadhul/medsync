@@ -2,7 +2,7 @@
  * Tether Kit (staff) tokens. One file: the colour variables for light and dark, and the Tailwind theme that turns
  * them into utilities. Rules: docs/tether-kit/RULEBOOK.md. Ink and accent come from the Jacaranda palette
  * (docs/tether-kit/palettes/jacaranda.json); the triage values are CSO-owned and copied unchanged from it.
- * Prototype only: the product's own tokens (MedSync Chroma) are untouched.
+ * Prototype only: the product's own tokens (Tether Chroma) are untouched.
  */
 :root {
   --tk-bg: #ffffff;

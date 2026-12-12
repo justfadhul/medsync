@@ -14,7 +14,7 @@ export const PATIENT_WEB_COPY_STATUS: SignedCopy = {
 export const PATIENT_WEB_COPY = {
   /** The plus in the rail and the pill (§4.1). */
   addLabel: "Add: log a reading, a medicine, or book a visit",
-  /** Any server call that never reached MedSync (§5.2). */
+  /** Any server call that never reached Tether (§5.2). */
   offline: "Couldn't reach Tether. Check your connection and try again.",
   /** A flag that is off (W2, Gate CS). */
   notAvailable: "This is not available yet.",

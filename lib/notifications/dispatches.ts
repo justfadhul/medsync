@@ -467,47 +467,47 @@ export function composeDispatchSms(a: DispatchCopyArgs): string {
       });
     case "confirmation_request":
       return fit(
-        "MedSync: your visit at ",
-        ` is on ${day(a.startsAtIso)}${a.positionNumber == null ? `, ${clock(a.startsAtIso)}` : ""}.${code} Open MedSync to confirm you are coming, or to free the place.`,
+        "Tether: your visit at ",
+        ` is on ${day(a.startsAtIso)}${a.positionNumber == null ? `, ${clock(a.startsAtIso)}` : ""}.${code} Open Tether to confirm you are coming, or to free the place.`,
       );
     case "arrival_window":
       return fit(
-        "MedSync: ",
+        "Tether: ",
         ` today.${a.positionNumber != null ? ` Position ${a.positionNumber},` : ""} arrive ${range(a.arrivalWindowStartIso, a.arrivalWindowEndIso)}.${code}`,
       );
     case "waitlist_offer":
       return fit(
-        "MedSync: a place has opened at ",
-        ` on ${day(a.offeredStartsAtIso)}. Open MedSync to take it. The offer stays open until ${clock(a.offerExpiresAtIso)}.`,
+        "Tether: a place has opened at ",
+        ` on ${day(a.offeredStartsAtIso)}. Open Tether to take it. The offer stays open until ${clock(a.offerExpiresAtIso)}.`,
       );
     case "session_cancelled":
       return fit(
-        "MedSync: ",
+        "Tether: ",
         ` has cancelled the clinic day of ${day(a.startsAtIso)}. We are sorry. ${
           a.nextSessionStartsAtIso
-            ? `Open MedSync to book ${day(a.nextSessionStartsAtIso)} in one tap.`
-            : "Open MedSync to choose another day."
+            ? `Open Tether to book ${day(a.nextSessionStartsAtIso)} in one tap.`
+            : "Open Tether to choose another day."
         }`,
       );
     case "unconfirmed_release":
       return fit(
-        "MedSync: your place at ",
-        ` on ${day(a.startsAtIso)} was released because it was not confirmed. If you still need a visit, open MedSync to book again.`,
+        "Tether: your place at ",
+        ` on ${day(a.startsAtIso)} was released because it was not confirmed. If you still need a visit, open Tether to book again.`,
       );
     case "visit_cancelled":
       return fit(
-        "MedSync: ",
-        ` has cancelled your visit on ${day(a.startsAtIso)}.${code} We are sorry. To book another day, open MedSync or call the clinic.`,
+        "Tether: ",
+        ` has cancelled your visit on ${day(a.startsAtIso)}.${code} We are sorry. To book another day, open Tether or call the clinic.`,
       );
     case "window_shifted":
       return fit(
-        "MedSync: ",
+        "Tether: ",
         ` is running ${a.delayMinutes ?? 0} minutes late. Arrive ${range(a.arrivalWindowStartIso, a.arrivalWindowEndIso)} instead.${code}`,
       );
     case "sms_reply":
       return composeSmsReply(a.replyKey ?? null, a.bookingCode);
     default:
-      return fit("MedSync: ", ` has an update about your visit. Open MedSync.${code}`);
+      return fit("Tether: ", ` has an update about your visit. Open Tether.${code}`);
   }
 }
 
@@ -524,8 +524,8 @@ export function composeDispatchPush(a: DispatchCopyArgs): { title: string; body:
     visit_cancelled: "Visit cancelled",
   };
   return {
-    title: titles[a.kind] ?? "MedSync",
-    body: composeDispatchSms(a).replace(/^MedSync: /, ""),
+    title: titles[a.kind] ?? "Tether",
+    body: composeDispatchSms(a).replace(/^Tether: /, ""),
   };
 }
 
@@ -538,15 +538,15 @@ export function composeSmsReply(replyKey: string | null, bookingCode: string | n
   const code = bookingCode ? bookingCode.toUpperCase() : null;
   switch (replyKey) {
     case "confirmed":
-      return `MedSync: ${t(DEFAULT_LANGUAGE, "confirmed", { code })}`;
+      return `Tether: ${t(DEFAULT_LANGUAGE, "confirmed", { code })}`;
     case "cancelled":
-      return `MedSync: ${t(DEFAULT_LANGUAGE, "cancelled", { code })}`;
+      return `Tether: ${t(DEFAULT_LANGUAGE, "cancelled", { code })}`;
     case "not_confirmable":
-      return `MedSync: ${t(DEFAULT_LANGUAGE, "not_confirmable", { code })}`;
+      return `Tether: ${t(DEFAULT_LANGUAGE, "not_confirmable", { code })}`;
     case "not_cancellable":
-      return `MedSync: ${t(DEFAULT_LANGUAGE, "not_cancellable", { code })}`;
+      return `Tether: ${t(DEFAULT_LANGUAGE, "not_cancellable", { code })}`;
     case "unknown_code":
-      return `MedSync: ${t(DEFAULT_LANGUAGE, "code_unknown")} ${t(DEFAULT_LANGUAGE, "sms_help").replace(/^MedSync: /, "")}`;
+      return `Tether: ${t(DEFAULT_LANGUAGE, "code_unknown")} ${t(DEFAULT_LANGUAGE, "sms_help").replace(/^Tether: /, "")}`;
     case "stopped":
       return t(DEFAULT_LANGUAGE, "sms_stopped");
     case "too_many":

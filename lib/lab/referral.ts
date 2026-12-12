@@ -273,7 +273,7 @@ export function destinationCheck(
 /**
  * RF-7, Law 10: a high-risk specimen never goes on a routine send. Its referral is an outbreak referral: a
  * partner of kind `outbreak`, no manifest, and a note of who was informed (IPC lead and district surveillance
- * focal person). MedSync records it; it does not arrange the transport.
+ * focal person). Tether records it; it does not arrange the transport.
  */
 export function routineAllowed(highRisk: boolean): boolean {
   return !highRisk;

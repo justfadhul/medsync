@@ -11,7 +11,7 @@ import {
 } from "@/supabase/functions/_shared/fees";
 import { ProviderScreen } from "./_components/provider-screen";
 
-export const metadata: Metadata = { title: "Clinician · MedSync" };
+export const metadata: Metadata = { title: "Clinician · Tether" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -45,7 +45,7 @@ export default async function ClinicianPage({
       provider={provider}
       feeLine={feeLine}
       // Both sentences are non-optional wherever money appears (ADR 0092):
-      // MedSync takes no payment, and MoH §2.2(J) makes waiving a duty.
+      // Tether takes no payment, and MoH §2.2(J) makes waiving a duty.
       feeNotes={feeLine ? [FEE_FOOTNOTE, WAIVER_NOTE] : []}
     />
   );

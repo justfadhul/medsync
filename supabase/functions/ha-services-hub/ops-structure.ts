@@ -35,7 +35,7 @@ export const StructureOpSchema = z.discriminatedUnion("op", [
       .array(z.object({ name: z.string().trim().min(2).max(80), kind }))
       .max(5)
       .default([]),
-    /** Live on MedSync at once (the hub's default). Absent = the older "Not on MedSync yet". */
+    /** Live on Tether at once (the hub's default). Absent = the older "Not on Tether yet". */
     live: z.boolean().default(false),
     reason,
   }),
@@ -353,7 +353,7 @@ const setDepartmentLive: OpHandler = async (ctx, i) => {
       action: "set_department_live",
       reason: reasonOr(
         i.reason,
-        `${d.name} ${i.live ? "is now live on MedSync" : "is no longer live on MedSync"}`,
+        `${d.name} ${i.live ? "is now live on Tether" : "is no longer live on Tether"}`,
       ),
       before: { department_id: d.id, live: d.medsync_live_at !== null },
       after: { live: i.live, became_start: verdict.makeStart },
@@ -378,7 +378,7 @@ const setDepartmentLive: OpHandler = async (ctx, i) => {
   };
 };
 
-/** "Set them live" for the departments still Not on MedSync yet: one audit row, the same start rule. */
+/** "Set them live" for the departments still Not on Tether yet: one audit row, the same start rule. */
 const setDepartmentsLive: OpHandler = async (ctx, i) => {
   const all = await allDepartments(ctx);
   const picked = (i.department_ids as string[]).map((id) => all.find((d) => d.id === id));
@@ -397,7 +397,7 @@ const setDepartmentsLive: OpHandler = async (ctx, i) => {
   return {
     audit: {
       action: "set_department_live",
-      reason: reasonOr(i.reason, `Set live on MedSync: ${names.join(", ")}`.slice(0, 480)),
+      reason: reasonOr(i.reason, `Set live on Tether: ${names.join(", ")}`.slice(0, 480)),
       before: { department_ids: off.map((d) => d.id), live: false },
       after: { live: true, start: start?.name ?? null },
     },
@@ -429,7 +429,7 @@ const setStartDepartment: OpHandler = async (ctx, i) => {
   return {
     audit: {
       action: "set_start_department",
-      reason: reasonOr(i.reason, `MedSync starts in ${d.name}`),
+      reason: reasonOr(i.reason, `Tether starts in ${d.name}`),
       before: { start: prev?.name ?? null },
       after: { start: d.name },
     },
@@ -700,7 +700,7 @@ const archive: OpHandler = async (ctx, i) => {
     const d = await loadDepartment(ctx, i.id);
     if (d.is_start)
       throw new HubError(
-        "This is where you start with MedSync. Choose another start department first.",
+        "This is where you start with Tether. Choose another start department first.",
         409,
       );
     const all = await allDepartments(ctx);

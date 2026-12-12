@@ -357,7 +357,7 @@ export interface Days {
   /** Null when the patient has no hospital yet: the screen asks them to choose one. */
   hospitalId: string | null;
   hospitalName: string;
-  /** The patient's own MedSync number: the ticket's code when the clinic issues none. */
+  /** The patient's own Tether number: the ticket's code when the clinic issues none. */
   patientCode: string | null;
   /** The clinician the days were asked for (Home's "Ask for a day"); null for every clinic day. */
   doctorName: string | null;

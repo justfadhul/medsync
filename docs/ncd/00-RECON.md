@@ -1,6 +1,6 @@
 # NCDSync Phase 0: reconnaissance
 
-Repository: MedSync v3. Worktree `~/Desktop/medsync-ncdreg`, branch `feat/ncd-registry` cut from `origin/main` 8e45d34
+Repository: Tether v3. Worktree `~/Desktop/medsync-ncdreg`, branch `feat/ncd-registry` cut from `origin/main` 8e45d34
 (2026-10-03). Read-only survey; evidence paths are relative to the repository root.
 
 | #   | Question                           | Finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Evidence                                                                                    |

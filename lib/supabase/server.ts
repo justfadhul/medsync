@@ -36,7 +36,7 @@ async function currentSlot(): Promise<number> {
  * IMPORTANT: Always call `await supabase.auth.getUser()` to validate the JWT.
  * `getSession()` returns the cookie without verifying the token signature, so
  * it must NOT be used for authorization decisions in Server Components, route
- * handlers, or middleware/proxy. (Supabase guidance, mandatory for MedSync.)
+ * handlers, or middleware/proxy. (Supabase guidance, mandatory for Tether.)
  *
  * Talks as this tab's account (lib/supabase/accounts.ts) unless a
  * `slot` is given — only sign-in, sign-out and the account switcher pass one.

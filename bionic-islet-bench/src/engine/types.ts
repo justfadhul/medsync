@@ -263,7 +263,7 @@ export type SimState = {
   phonePresent: boolean;
   batteryLow: boolean;
   cgmBridged: boolean;
-  /** Seconds since MedSync last heard from the device. */
+  /** Seconds since Tether last heard from the device. */
   silenceS: number;
 
   // Envelope and audit

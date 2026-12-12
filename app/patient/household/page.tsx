@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { PatientPageHeader } from "../_components/page-header";
 import { AddMemberForm } from "./_components/add-member-form";
 
-export const metadata: Metadata = { title: "People I book for · MedSync" };
+export const metadata: Metadata = { title: "People I book for · Tether" };
 export const dynamic = "force-dynamic";
 
 const RELATIONSHIP_LABEL: Record<string, string> = {
@@ -37,7 +37,7 @@ export default async function PatientHouseholdPage() {
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Household"
+        eyebrow="Tether · Household"
         title="People I book for"
         description="Adults you book visits for. You see the date, the place and the code — never their care."
         backHref="/patient/menu"

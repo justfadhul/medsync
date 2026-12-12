@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { ProtocolsPage } from "@/components/protocols/protocols-page";
 
-export const metadata: Metadata = { title: "Protocol chart · MedSync" };
+export const metadata: Metadata = { title: "Protocol chart · Tether" };
 export const dynamic = "force-dynamic";
 
 /** One protocol chart (prescribing kit P4, F7–F8), in the signed-in user's role. */

@@ -1,6 +1,6 @@
 # Prompt for Claude Code: replace the Medicines tab
 
-Paste everything below the line into Claude Code, opened at the root of the MedSync repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. You can run this on its own, or as part of phase P5 of `PROMPT.md`.
+Paste everything below the line into Claude Code, opened at the root of the Tether repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. You can run this on its own, or as part of phase P5 of `PROMPT.md`.
 
 ---
 

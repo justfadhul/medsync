@@ -672,7 +672,7 @@ function LineStep({
     return (
       <div className="flex flex-col gap-4">
         <p className="text-muted-foreground text-body-s leading-relaxed">
-          No clinic at {hospitalName} takes this reason on MedSync yet.{" "}
+          No clinic at {hospitalName} takes this reason on Tether yet.{" "}
           {forMember
             ? "They can still be seen — going to the hospital does not depend on this app."
             : "You can still be seen — going to the hospital does not depend on this app."}

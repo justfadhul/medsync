@@ -1,6 +1,6 @@
 # Prompt for Claude Code: replace Stock › Receive a delivery
 
-Paste everything below the line into Claude Code, opened at the root of the MedSync repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it after `PROMPT-STORE.md`: it shares the shell, chart module, quarantine, dispatch confirmation and rules registry built there.
+Paste everything below the line into Claude Code, opened at the root of the Tether repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it after `PROMPT-STORE.md`: it shares the shell, chart module, quarantine, dispatch confirmation and rules registry built there.
 
 ---
 

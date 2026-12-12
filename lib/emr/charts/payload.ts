@@ -3,7 +3,7 @@
  * serialisable, dates as ISO strings, so the views stay pure and render from a fixture. Built from
  * the record by lib/emr/charts/build.ts; read by lib/emr/read/monitoring.ts.
  *
- * Blank is not zero: a value MedSync has no entry for is `null`, never 0. Nothing here flags a
+ * Blank is not zero: a value Tether has no entry for is `null`, never 0. Nothing here flags a
  * value; reference lines and bands carry their label and source.
  */
 import type { FluidKind } from "./fluids";

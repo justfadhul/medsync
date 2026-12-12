@@ -28,7 +28,7 @@ import {
 } from "./_components/settings-forms";
 import { SETTINGS as C } from "./_lib/copy";
 
-export const metadata: Metadata = { title: "Lab settings · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Lab settings · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {

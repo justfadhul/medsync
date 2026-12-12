@@ -1,4 +1,4 @@
-# MedSync Book pilot: go-live switches
+# Tether Book pilot: go-live switches
 
 Every env var, flag and code switch the 30-day booking pilot (about 5 private clinics, web first) needs, with
 the value and who sets it. Names only: no secret value belongs in this file.
@@ -101,13 +101,13 @@ stays as it is today; the pilot does not need any of them on.
 
 ## 4. Code switches (`lib/legal.ts`)
 
-| Switch                         | Today       | Pilot value                                                                                                                                                    | Who                 |
-| ------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `legalConfig.privacyPublished` | `false`     | `true` once the privacy notice is live                                                                                                                         | Code                |
-| `legalConfig.termsPublished`   | `false`     | `true` once the terms are live                                                                                                                                 | Code                |
-| `legalConfig.pdpoRegistered`   | `false`     | `true` once PDPO registration is granted                                                                                                                       | Code                |
-| `legalConfig.legalEntityName`  | `"MedSync"` | the registered company name                                                                                                                                    | Code                |
-| `signupsOwnerOverride`         | `true`      | `true` keeps every `/signup/*` form open in production before the privacy notice and PDPO; `false` brings back the holding page until both are true (ADR 0112) | Code, owner decides |
+| Switch                         | Today      | Pilot value                                                                                                                                                    | Who                 |
+| ------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `legalConfig.privacyPublished` | `false`    | `true` once the privacy notice is live                                                                                                                         | Code                |
+| `legalConfig.termsPublished`   | `false`    | `true` once the terms are live                                                                                                                                 | Code                |
+| `legalConfig.pdpoRegistered`   | `false`    | `true` once PDPO registration is granted                                                                                                                       | Code                |
+| `legalConfig.legalEntityName`  | `"Tether"` | the registered company name                                                                                                                                    | Code                |
+| `signupsOwnerOverride`         | `true`     | `true` keeps every `/signup/*` form open in production before the privacy notice and PDPO; `false` brings back the holding page until both are true (ADR 0112) | Code, owner decides |
 
 Patients book and give phone numbers during the pilot, so the privacy notice and PDPO registration are the
 legal items behind these flags; flipping the flag does not make them true.

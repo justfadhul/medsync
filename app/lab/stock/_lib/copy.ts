@@ -66,7 +66,7 @@ export const STOCK = {
     rejected: "Rejected",
   } as Record<string, string>,
   basis: {
-    before_medsync: "Accepted before MedSync",
+    before_medsync: "Accepted before Tether",
     plan: "Accepted by comparison",
     qc: "Accepted by controls",
     certificate: "Accepted on certificate",
@@ -176,7 +176,7 @@ export const STOCK = {
     saved: "Count saved.",
   },
   switchOnForm: {
-    lede: "Lots already on the shelf when stock was switched on are recorded as accepted before MedSync, on your statement.",
+    lede: "Lots already on the shelf when stock was switched on are recorded as accepted before Tether, on your statement.",
     statement: "Your statement",
     add: "Add a lot",
     save: "Record lots",

@@ -1,4 +1,4 @@
-# MedSync — Resus · AIRWAY: Clinical Findings & Action Catalog
+# Tether — Resus · AIRWAY: Clinical Findings & Action Catalog
 
 ### Emergency-medicine-grade content for the Airway step of the ABCDE resus surface
 

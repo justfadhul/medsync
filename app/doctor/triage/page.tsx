@@ -9,7 +9,7 @@ import { fetchTriageWorklist } from "@/lib/triage/worklist";
 import { doctorWorkspace } from "@/lib/workspace/feature";
 
 export const metadata: Metadata = {
-  title: "Triage · MedSync",
+  title: "Triage · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

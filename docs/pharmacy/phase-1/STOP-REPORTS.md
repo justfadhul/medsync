@@ -60,7 +60,7 @@ registration (`lib/pharmacy/nav.ts`), `pharmacyChecksState` (`lib/pharmacy/check
 | R1  | Confirmed              | Six names in `lib/pharmacy/access.ts`; only `pharmacy.view`, to PHARMACIST and PHARMACY_TECH; granted by trigger inside the affiliation transaction (0098).                                                                                                                                                       |
 | R2  | Confirmed              | `computeQueue`: one row per placement, lanes window/ward/open, never drops a row (`lib/pharmacy/queue.ts`).                                                                                                                                                                                                       |
 | R3  | Decided                | D-PH0-08: `placement_id` + `placement_line` (0099).                                                                                                                                                                                                                                                               |
-| R4  | Confirmed              | The signed field list in `buildPrescriptionView`; each open is logged. The client gets name, MedSync number and age-and-sex words only (`lib/emr/read/results.ts:58-100`).                                                                                                                                        |
+| R4  | Confirmed              | The signed field list in `buildPrescriptionView`; each open is logged. The client gets name, Tether number and age-and-sex words only (`lib/emr/read/results.ts:58-100`).                                                                                                                                         |
 | R5  | Confirmed              | `dispensingRecorded: false`, `interactionsChecked: false`; the notice cannot be dismissed (rx screenshot).                                                                                                                                                                                                        |
 | R6  | Confirmed              | `pharmacy_dispensing_points` (0121), `serves` ∈ window/wards/emergency/all, written by the hub op `set_dispensing_point`.                                                                                                                                                                                         |
 | R7  | Corrected              | Frequency (code in Plan, text on the sheet), `duration` (course code), `quantity` (text, sheet only) and `indication` (never written) all exist. Dose is text (`"<n> <unit>"`). Full list in Q3.                                                                                                                  |
@@ -261,7 +261,7 @@ not run).
   - name: `first_name_encrypted` / `surname_encrypted`, AES via `lib/encryption.ts`;
   - `date_of_birth`: a plain `date`, NOT NULL;
   - phone: `phone_encrypted` (NOT NULL), with the blind index `phone_hmac`;
-  - MedSync number: `patient_code`, plain and unique.
+  - Tether number: `patient_code`, plain and unique.
 - **Server-side comparison (SU-4):**
   - date of birth: compare in SQL;
   - phone: `blindIndex(typed) = phone_hmac`, with a decrypt-and-compare fallback where `phone_hmac` is null.
@@ -368,14 +368,14 @@ on the recorded reason and the look-back list.
 
 ### Baseline screenshots (`~/Desktop/pharm0-harness/shots/p1-stop0/`)
 
-| Surface                                              | Files                                 | What it shows today                                                                                                                             |
-| ---------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0 queue                                        | `queue-1440.png`                      | Nine prescriptions, read-only                                                                                                                   |
-| Phase 0 prescription view                            | `rx-1440.png`                         | Three lines as written; the notice "MedSync does not record dispensing yet"; "Stock. The prescriber saw 'Pharmacy not linked yet'"; "Read-only" |
-| Problem card with prescribed lines (doctor, step 10) | `doctor-plan-{1440,834,390}.png`      | Each line carries only "Prescribed". There is no pharmacy state                                                                                 |
-| Administration record                                | `mar-{1440,834,390}.png`              | "Pick a patient first … you record administration freehand"                                                                                     |
-| Patient's medicine list                              | `patient-meds-{1440,834,390}.png`     | "No medicines yet", for the same patient who has three prescribed lines                                                                         |
-| Encounter header                                     | `doctor-encounter-{1440,834,390}.png` | Step 1 of the closed fixture visit                                                                                                              |
+| Surface                                              | Files                                 | What it shows today                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 queue                                        | `queue-1440.png`                      | Nine prescriptions, read-only                                                                                                                  |
+| Phase 0 prescription view                            | `rx-1440.png`                         | Three lines as written; the notice "Tether does not record dispensing yet"; "Stock. The prescriber saw 'Pharmacy not linked yet'"; "Read-only" |
+| Problem card with prescribed lines (doctor, step 10) | `doctor-plan-{1440,834,390}.png`      | Each line carries only "Prescribed". There is no pharmacy state                                                                                |
+| Administration record                                | `mar-{1440,834,390}.png`              | "Pick a patient first … you record administration freehand"                                                                                    |
+| Patient's medicine list                              | `patient-meds-{1440,834,390}.png`     | "No medicines yet", for the same patient who has three prescribed lines                                                                        |
+| Encounter header                                     | `doctor-encounter-{1440,834,390}.png` | Step 1 of the closed fixture visit                                                                                                             |
 
 **Not shot:** the open prescribing dialog's Check step. The fixture visit is closed, so the dialog does not open.
 The string is at `components/clerking/plan/prescribe-dialog.tsx:992-996`, and the pharmacy view quotes it. It will be
@@ -392,12 +392,12 @@ The prescriber (Medical officer, Diabetes clinic) placed three medicines for an 
 tablets A and B and capsule C, one with an allergy stop overridden). After that:
 
 - **The pharmacy** sees the prescription in the queue and can open it. It can record nothing. The screen says
-  MedSync does not record dispensing.
+  Tether does not record dispensing.
 - **The doctor** sees "Prescribed" on each line, and nothing about whether it was supplied, owed or out of stock.
 - **The patient** sees "No medicines yet" on their medicine list, and nothing from the visit until a summary is
   shared.
 
-**None of them can tell from MedSync whether any of the three medicines was supplied.** The run used seeded
+**None of them can tell from Tether whether any of the three medicines was supplied.** The run used seeded
 placements rather than live clicks, because the harness blocks Server Actions in screenshot runs.
 
 ### Owner SQL (read-only; production; paste the results back)
@@ -949,7 +949,7 @@ Commit `6dfe8f46`.
 
 - **The witness:** proves who they are with their own password and authenticator code on a throwaway client
   (`lib/auth/attest.ts`, D-PH1-42). Five failures lock that witness for an hour.
-- **The count:** committed before MedSync's figure is shown. A difference is recorded with both people and
+- **The count:** committed before Tether's figure is shown. A difference is recorded with both people and
   corrected by a witnessed movement.
 - **The supply:** the controlled supply records the whole hand-over in one transaction, with both paper
   attestations and the witness's agreement.
@@ -995,7 +995,7 @@ Commits `d7457597`, `3920e97b`, `68459bf8` and `74127538`.
   `created_at`), and SQL D returned 0 patients and 0 phones without a blind index. A to C therefore have nothing to
   count. Q7's lane counts are **deferred**: the lane-reasons pack is to be re-checked against real prescriptions
   once the first hospital prescribes in production, before any point goes live. D-PH1-04 stands as approved.
-- **The pharmacist's co-signature (RD-1, owner's STOP 1 condition): replaced for now.** Until MedSync has a
+- **The pharmacist's co-signature (RD-1, owner's STOP 1 condition): replaced for now.** Until Tether has a
   pharmacist reviewer, the CSO (a superadmin) signs the clinical packs, the hazard log and the patient wording
   alone, and each signed set records that as its exception in words (0122). The check stays in the code and is
   switched off (`PHARMACIST_COSIGN.required`, `content/pharmacy-golive.ts`). It is to be reimplemented later. The

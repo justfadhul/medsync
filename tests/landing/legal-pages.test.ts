@@ -29,7 +29,7 @@ describe("legal pages", () => {
     expect(read("app/sitemap.ts")).toMatch(/legalConfig\.privacyPublished \? \[\["\/privacy"/);
   });
 
-  it("have no empty sections and tell people MedSync is not an emergency service", () => {
+  it("have no empty sections and tell people Tether is not an emergency service", () => {
     for (const doc of [PRIVACY, TERMS]) {
       for (const s of doc.sections)
         expect(s.body.length + (s.list?.length ?? 0)).toBeGreaterThan(0);

@@ -1,4 +1,4 @@
-/** Generated from the MedSync Chroma tokens.json (ADR 0162) — exact values for the styleguide swatches. */
+/** Generated from the Tether Chroma tokens.json (ADR 0162) — exact values for the styleguide swatches. */
 export const CHROMA_COLOURS: Record<string, { light: string; dark: string; usage: string }> = {
   "ink-0": {
     light: "#ffffff",
@@ -73,58 +73,57 @@ export const CHROMA_COLOURS: Record<string, { light: string; dark: string; usage
   "teal-50": {
     light: "#f0fdfa",
     dark: "#042f2e",
-    usage: "Teal ramp, carried unchanged from MedSync. Selected row, soft-button fill.",
+    usage: "Teal ramp, carried unchanged from Tether. Selected row, soft-button fill.",
   },
   "teal-100": {
     light: "#ccfbf1",
     dark: "#064e45",
-    usage: "Teal ramp, carried unchanged from MedSync. Soft-button border; selected hover.",
+    usage: "Teal ramp, carried unchanged from Tether. Soft-button border; selected hover.",
   },
   "teal-200": {
     light: "#99f6e4",
     dark: "#0f766e",
-    usage: "Teal ramp, carried unchanged from MedSync. Selected-control border.",
+    usage: "Teal ramp, carried unchanged from Tether. Selected-control border.",
   },
   "teal-300": {
     light: "#5eead4",
     dark: "#0d9488",
-    usage: "Teal ramp, carried unchanged from MedSync. Chart band fill.",
+    usage: "Teal ramp, carried unchanged from Tether. Chart band fill.",
   },
   "teal-400": {
     light: "#2dd4bf",
     dark: "#14b8a6",
-    usage: "Teal ramp, carried unchanged from MedSync. Chart line (secondary).",
+    usage: "Teal ramp, carried unchanged from Tether. Chart line (secondary).",
   },
   "teal-500": {
     light: "#14b8a6",
     dark: "#2dd4bf",
-    usage: "Teal ramp, carried unchanged from MedSync. Loader trace; dark-theme action fill.",
+    usage: "Teal ramp, carried unchanged from Tether. Loader trace; dark-theme action fill.",
   },
   "teal-600": {
     light: "#0d9488",
     dark: "#5eead4",
-    usage:
-      "Teal ramp, carried unchanged from MedSync. Focus ring, links, checked controls (light).",
+    usage: "Teal ramp, carried unchanged from Tether. Focus ring, links, checked controls (light).",
   },
   "teal-700": {
     light: "#0f766e",
     dark: "#99f6e4",
-    usage: "Teal ramp, carried unchanged from MedSync. Primary button fill (light); link text.",
+    usage: "Teal ramp, carried unchanged from Tether. Primary button fill (light); link text.",
   },
   "teal-800": {
     light: "#115e59",
     dark: "#ccfbf1",
-    usage: "Teal ramp, carried unchanged from MedSync. Primary hover (light).",
+    usage: "Teal ramp, carried unchanged from Tether. Primary hover (light).",
   },
   "teal-900": {
     light: "#134e4a",
     dark: "#f0fdfa",
-    usage: "Teal ramp, carried unchanged from MedSync. Italic headline accent.",
+    usage: "Teal ramp, carried unchanged from Tether. Italic headline accent.",
   },
   "teal-950": {
     light: "#042f2e",
     dark: "#f0fdfa",
-    usage: "Teal ramp, carried unchanged from MedSync. Deepest teal band.",
+    usage: "Teal ramp, carried unchanged from Tether. Deepest teal band.",
   },
   "sky-50": {
     light: "#f0f9ff",
@@ -294,57 +293,57 @@ export const CHROMA_COLOURS: Record<string, { light: string; dark: string; usage
   "plum-50": {
     light: "#fdf3f9",
     dark: "#321227",
-    usage: "Plum ramp, carried unchanged from MedSync (tint fill).",
+    usage: "Plum ramp, carried unchanged from Tether (tint fill).",
   },
   "plum-100": {
     light: "#fee4f3",
     dark: "#4a173a",
-    usage: "Plum ramp, carried unchanged from MedSync (hover tint, avatar ground).",
+    usage: "Plum ramp, carried unchanged from Tether (hover tint, avatar ground).",
   },
   "plum-200": {
     light: "#fecbe9",
     dark: "#671e51",
-    usage: "Plum ramp, carried unchanged from MedSync (tint border).",
+    usage: "Plum ramp, carried unchanged from Tether (tint border).",
   },
   "plum-300": {
     light: "#fea2dc",
     dark: "#862e6b",
-    usage: "Plum ramp, carried unchanged from MedSync (chart band).",
+    usage: "Plum ramp, carried unchanged from Tether (chart band).",
   },
   "plum-400": {
     light: "#ea7bc4",
     dark: "#a94088",
-    usage: "Plum ramp, carried unchanged from MedSync (chart line (dark solid)).",
+    usage: "Plum ramp, carried unchanged from Tether (chart line (dark solid)).",
   },
   "plum-500": {
     light: "#c953a3",
     dark: "#cb58a6",
-    usage: "Plum ramp, carried unchanged from MedSync (dot, icon glyph on tint).",
+    usage: "Plum ramp, carried unchanged from Tether (dot, icon glyph on tint).",
   },
   "plum-600": {
     light: "#9f2f7e",
     dark: "#ed85c8",
-    usage: "Plum ramp, carried unchanged from MedSync (solid block with white text).",
+    usage: "Plum ramp, carried unchanged from Tether (solid block with white text).",
   },
   "plum-700": {
     light: "#87236a",
     dark: "#fda8dd",
-    usage: "Plum ramp, carried unchanged from MedSync (text on tint).",
+    usage: "Plum ramp, carried unchanged from Tether (text on tint).",
   },
   "plum-800": {
     light: "#6a1952",
     dark: "#ffcdeb",
-    usage: "Plum ramp, carried unchanged from MedSync (text on 100).",
+    usage: "Plum ramp, carried unchanged from Tether (text on 100).",
   },
   "plum-900": {
     light: "#4e113c",
     dark: "#fde7f4",
-    usage: "Plum ramp, carried unchanged from MedSync (deep band).",
+    usage: "Plum ramp, carried unchanged from Tether (deep band).",
   },
   "plum-950": {
     light: "#321227",
     dark: "#fdf3f9",
-    usage: "Plum ramp, carried unchanged from MedSync (deepest band).",
+    usage: "Plum ramp, carried unchanged from Tether (deepest band).",
   },
   "teal-solid": {
     light: "#0f766e",
@@ -543,91 +542,91 @@ export const CHROMA_COLOURS: Record<string, { light: string; dark: string; usage
     light: "#dcfce7",
     dark: "#052e16",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Patient stable, vitals normal. Badge/pill background; pair with status-stable-fg and always a word.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Patient stable, vitals normal. Badge/pill background; pair with status-stable-fg and always a word.",
   },
   "status-stable-fg": {
     light: "#15803d",
     dark: "#4ade80",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Patient stable, vitals normal. Text on status-stable-bg. 4.6:1 light, 8.6:1 dark.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Patient stable, vitals normal. Text on status-stable-bg. 4.6:1 light, 8.6:1 dark.",
   },
   "status-critical-bg": {
     light: "#fee2e2",
     dark: "#450a0a",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Emergency, critical vitals, alerts — the only red state. Badge/pill background; pair with status-critical-fg and always a word.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Emergency, critical vitals, alerts — the only red state. Badge/pill background; pair with status-critical-fg and always a word.",
   },
   "status-critical-fg": {
     light: "#dc2626",
     dark: "#fca5a5",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Emergency, critical vitals, alerts — the only red state. Text on status-critical-bg. 3.95:1 light at 11px badge text — below AA, flagged, kept exact; 8.5:1 dark.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Emergency, critical vitals, alerts — the only red state. Text on status-critical-bg. 3.95:1 light at 11px badge text — below AA, flagged, kept exact; 8.5:1 dark.",
   },
   "status-caution-bg": {
     light: "#fef3c7",
     dark: "#451a03",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Warning, borderline vitals. Badge/pill background; pair with status-caution-fg and always a word.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Warning, borderline vitals. Badge/pill background; pair with status-caution-fg and always a word.",
   },
   "status-caution-fg": {
     light: "#d97706",
     dark: "#fcd34d",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Warning, borderline vitals. Text on status-caution-bg. 2.9:1 light — below AA, flagged, kept exact; 10.4:1 dark.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Warning, borderline vitals. Text on status-caution-bg. 2.9:1 light — below AA, flagged, kept exact; 10.4:1 dark.",
   },
   "status-admitted-bg": {
     light: "#ccfbf1",
     dark: "#042f2e",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Currently admitted patients. Badge/pill background; pair with status-admitted-fg and always a word.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Currently admitted patients. Badge/pill background; pair with status-admitted-fg and always a word.",
   },
   "status-admitted-fg": {
     light: "#0f766e",
     dark: "#5eead4",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Currently admitted patients. Text on status-admitted-bg. 4.9:1 light, 9.8:1 dark.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Currently admitted patients. Text on status-admitted-bg. 4.9:1 light, 9.8:1 dark.",
   },
   "status-discharged-bg": {
     light: "#f3e8ff",
     dark: "#2e1065",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Discharged patients. Badge/pill background; pair with status-discharged-fg and always a word.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Discharged patients. Badge/pill background; pair with status-discharged-fg and always a word.",
   },
   "status-discharged-fg": {
     light: "#7c3aed",
     dark: "#c4b5fd",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Discharged patients. Text on status-discharged-bg. 4.8:1 light, 8.3:1 dark.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Discharged patients. Text on status-discharged-bg. 4.8:1 light, 8.3:1 dark.",
   },
   "status-pending-bg": {
     light: "#f5f5f5",
     dark: "#262626",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Awaiting action, unconfirmed. Badge/pill background; pair with status-pending-fg and always a word.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Awaiting action, unconfirmed. Badge/pill background; pair with status-pending-fg and always a word.",
   },
   "status-pending-fg": {
     light: "#525252",
     dark: "#a3a3a3",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Awaiting action, unconfirmed. Text on status-pending-bg. 7.2:1 light, 6.0:1 dark.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Awaiting action, unconfirmed. Text on status-pending-bg. 7.2:1 light, 6.0:1 dark.",
   },
   "alert-bg": {
     light: "#fef2f2",
     dark: "rgba(0, 0, 0, 0)",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Alert button/field fill. Dark is transparent (outline style); source writes `transparent`.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Alert button/field fill. Dark is transparent (outline style); source writes `transparent`.",
   },
   "alert-border": {
     light: "#fee2e2",
     dark: "#7f1d1d",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Alert button border; invalid-input border in dark.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Alert button border; invalid-input border in dark.",
   },
   "alert-fg": {
     light: "#dc2626",
     dark: "#fca5a5",
     usage:
-      "Clinical signal, carried unchanged from MedSync (CSO-owned). Alert text. 4.4:1 on alert-bg in light (just under AA); 10.4:1 on dark background.",
+      "Clinical signal, carried unchanged from Tether (CSO-owned). Alert text. 4.4:1 on alert-bg in light (just under AA); 10.4:1 on dark background.",
   },
   "red-600": {
     light: "#dc2626",

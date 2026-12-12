@@ -220,7 +220,7 @@ export const DisposalInput = z.object({
   disposalOn: isoDay,
 });
 
-/** D-PH2-18: the disposal reference and date, added once, later. MedSync does not certify destruction. */
+/** D-PH2-18: the disposal reference and date, added once, later. Tether does not certify destruction. */
 export async function recordDisposalReference(
   ctx: PharmacyCtx,
   input: z.infer<typeof DisposalInput>,

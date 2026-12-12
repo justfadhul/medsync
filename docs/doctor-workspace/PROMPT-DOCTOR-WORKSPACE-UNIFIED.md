@@ -101,7 +101,7 @@ Scope switch in the header: **Mine | Department** (Department shows lanes 1–7 
 
 ```
 ┌──────────────┬───────────────────────────────────────────────────────────────┬──────────────────────────────┐
-│ MedSync      │ Workspace                     Thu 24 Sep · 11:10              │                              │
+│ Tether       │ Workspace                     Thu 24 Sep · 11:10              │                              │
 │ TEST HOSP-1  │ Internal Medicine    [Mine | Department]  🔍 Find patient  ⌘K   │   ( Emergency )  ← header,   │
 │              ├───────────────────────────────────────────────────────────────┤     red outline, far right   │
 │ ▣ Workspace 4│ ⚠ CARDIAC ARREST · Bay 2 · A+06:42 · Leader Dr Okello      [Join] │  ← only while an arrest runs │
@@ -197,7 +197,7 @@ Next waiting for you: Patient Nine-9 · L3 · waited 25 min      [ Start ]   Bac
 
 ### 5.7 Lane registry (extensibility)
 
-`lib/workspace/lanes.ts` exports an ordered registry: `{ id, label, scope, order, visibleFor(cadre, perms), primaryAction(row) }`. Future engines plug in lanes without touching the page: **Alerts** (monitoring engine), **To co-sign** (Review queue / supervisees), **Tasks**. The nurse workspace can later reuse the shell with its own registry (D10). This is what keeps the sidebar at ≤ 5 items as MedSync grows.
+`lib/workspace/lanes.ts` exports an ordered registry: `{ id, label, scope, order, visibleFor(cadre, perms), primaryAction(row) }`. Future engines plug in lanes without touching the page: **Alerts** (monitoring engine), **To co-sign** (Review queue / supervisees), **Tasks**. The nurse workspace can later reuse the shell with its own registry (D10). This is what keeps the sidebar at ≤ 5 items as Tether grows.
 
 ### 5.8 Redirects and feature flag
 

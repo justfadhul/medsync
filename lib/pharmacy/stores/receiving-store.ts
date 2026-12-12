@@ -433,7 +433,7 @@ export const DeliveryPickInput = z
 type Refusal = { kind: "refused" | "no_product" | "several"; note: string };
 
 /**
- * Owner item 11 (MedSync prepares, people confirm): the hospital's product for a picked catalogue pack, or a medicine
+ * Owner item 11 (Tether prepares, people confirm): the hospital's product for a picked catalogue pack, or a medicine
  * picked loose. One linked product is reused; several are left for a person to choose. None: the product is made
  * from the catalogue's own facts, in this transaction (or, if the hospital has exactly one product of that medicine
  * not yet linked to the catalogue, that product is linked instead), only where its controlled class is known (D-CAT-18): a health

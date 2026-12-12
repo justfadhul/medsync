@@ -27,7 +27,7 @@ import { deleteReadingAction } from "../actions";
  * and then behind a confirm — two deliberate steps, not one stray tap on a
  * list you scroll with your thumb.
  *
- * The confirm button is `secondary`, never `emergency`: red on a MedSync
+ * The confirm button is `secondary`, never `emergency`: red on a Tether
  * surface means a clinician has declared a life threat, and deleting your
  * own glucose entry is not one.
  */

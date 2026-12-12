@@ -1140,7 +1140,7 @@ ADRs are immutable once merged; these are drafts for P8. Each mirrors into `CHAN
 - **Context.** Results had entry and release but no acknowledgement, no transaction and abnormal ≡ critical.
 - **Decision.** Versioned `diagnostic_reports`; values are observation rows; release is a new final version in one
   transaction. `result_acknowledgements` per version (an amendment needs re-acknowledgement).
-  `critical_result_communications` records who told whom, how, when, read-back. MedSync flags critical only from a
+  `critical_result_communications` records who told whom, how, when, read-back. Tether flags critical only from a
   signed REF-CRIT entry (none yet); the laboratory's own flag shows as text. Lanes: Critical results, Results to review.
 - **Consequences.** Red appears on a result value only when a signed entry says so; everything awaiting is amber. The
   escalation timer shows no number until REF-CRIT-TIMEFRAME is signed.
@@ -1702,7 +1702,7 @@ Every row below was signed as recommended. "Realised as" names the harmonised me
 
 | ID       | Decision (signed)                                               | Realised as                                                                        |
 | -------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| D-CFC-01 | MedSync concept ids primary; codes are verified mappings        | `clinical_concepts.codes` with status                                              |
+| D-CFC-01 | Tether concept ids primary; codes are verified mappings         | `clinical_concepts.codes` with status                                              |
 | D-CFC-02 | One insert-only observation store; CGM separate                 | **[H]** via E3                                                                     |
 | D-CFC-03 | Versioned, bitemporal tables with as-of snapshots               | fact envelope; `created_at` is knowledge time on `clinical_observations`           |
 | D-CFC-04 | Encryption boundary                                             | = E4                                                                               |

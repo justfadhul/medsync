@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * colour) whenever the two meet — the Chroma sidebar lost its 13px labels
  * that way before this test existed.
  */
-describe("cn() knows every MedSync type style", () => {
+describe("cn() knows every Tether type style", () => {
   const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
   const styles = [...css.matchAll(/--text-([a-z0-9-]+?): \d+px;/g)].map((m) => m[1]!);
 

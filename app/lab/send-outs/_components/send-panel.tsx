@@ -488,7 +488,7 @@ function OutbreakDialog({
       label="Record outbreak referral"
       sr={labNumber ?? undefined}
       title={`Outbreak referral · ${labNumber ?? "specimen"}`}
-      lede="MedSync records the referral and tracks it. It does not arrange the transport."
+      lede="Tether records the referral and tracks it. It does not arrange the transport."
       open={open}
       setOpen={setOpen}
       action={

@@ -39,7 +39,7 @@ const MEASURE_ERRORS: Record<string, string> = {
   entry_check_not_decimal: "Entry check: type numbers.",
   entry_check_order: "Entry check: the low must be below the high.",
   unit_not_derivable:
-    "MedSync cannot read this unit for decision support. Choose the unit the test reports in from the list, or ask for it to be added.",
+    "Tether cannot read this unit for decision support. Choose the unit the test reports in from the list, or ask for it to be added.",
 };
 
 /** The lab tests this hospital may result (global catalogue plus its own), active and in-house. */

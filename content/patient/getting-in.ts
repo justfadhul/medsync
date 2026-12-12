@@ -87,9 +87,9 @@ export const GETTING_IN_COPY = {
   // mobile/src/app/(app)/consent.tsx (the web's old app/patient/consent, the same words)
   gate: {
     title: "Please read and accept",
-    lead: "We have no record of you accepting the current data-processing notice — your account may predate it. Read it below and agree to continue using MedSync.",
+    lead: "We have no record of you accepting the current data-processing notice — your account may predate it. Read it below and agree to continue using Tether.",
     meta: (v: string, effective: string) => `Data-processing notice · ${v}, effective ${effective}`,
-    agree: "I agree to MedSync's data-processing notice",
+    agree: "I agree to Tether's data-processing notice",
     recorded: "The exact text above is recorded against your account.",
     accept: "Agree and continue",
     tick: "Tick the box to continue.",

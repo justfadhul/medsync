@@ -14,7 +14,7 @@ import { EmailField, PhoneField, TextField } from "./fields";
 import { LocationField } from "./location-field";
 
 /**
- * The short lead (D15): "Ask us to call you" (hospital door) and "My hospital isn't on MedSync"
+ * The short lead (D15): "Ask us to call you" (hospital door) and "My hospital isn't on Tether"
  * (clinical form). A native <dialog>, portalled to <body> so it never nests inside the page's form.
  * Creates no account; saves a hospital_leads row through submitHospitalLead.
  */

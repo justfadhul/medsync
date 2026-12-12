@@ -33,7 +33,7 @@ const LEVEL_LABEL: Record<string, string> = {
 };
 
 /**
- * Nurse workspace shell. Mirrors the doctor shell architecture (MedSync
+ * Nurse workspace shell. Mirrors the doctor shell architecture (Tether
  * Chroma, ADR 0162): 248px sidebar (lg+), 48px top bar with hospital + cadre/grade +
  * in-charge pills, persistent identity. The cadre + grade pills are
  * the operational anchor — a nurse must always know their scope.
@@ -111,7 +111,7 @@ export function NurseShell({
         <header className="border-border glass sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b px-4 sm:px-6">
           <div className="flex items-center gap-2.5 lg:hidden">
             <Link href="/nurse" className="font-display text-foreground text-body-m font-semibold">
-              MedSync
+              Tether
             </Link>
           </div>
 

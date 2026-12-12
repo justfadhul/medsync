@@ -251,7 +251,7 @@ export function settingsLine(
   if (source === "department") {
     return `${grid} — ${departmentName}'s default. You have not set your own.`;
   }
-  return `${grid} — MedSync's default. Neither you nor ${departmentName} has set one.`;
+  return `${grid} — Tether's default. Neither you nor ${departmentName} has set one.`;
 }
 
 export function openingLine(policy: SlotPreviewProps["policy"], departmentName: string): string {

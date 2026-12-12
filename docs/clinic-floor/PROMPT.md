@@ -61,7 +61,7 @@ Be **exact and lean**. Accuracy beats speed, and tokens are not free.
    - Tweaks: role _Doctor / Nurse_, scenario _Busy morning / First run / Offline_, _dark_.
    - Fadhul exports it to `docs/design/canvases/clinic-floor/`. Its sticky notes list the assumed decisions; Section 11 turns them into GATE A items.
 4. **The reception desk build** (shell and shared components) and its ADRs.
-5. **MedSync Tide** (`docs/design/tide/`). Map every canvas colour to a token.
+5. **Tether Tide** (`docs/design/tide/`). Map every canvas colour to a token.
 6. **ADRs:**
    - 0084 (queue honesty), 0097 (place colour) and 0098 (unsigned clinical content);
    - the red-reserved invariant;

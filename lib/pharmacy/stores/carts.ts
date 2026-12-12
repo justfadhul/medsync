@@ -70,7 +70,7 @@ export type GapMovement =
 
 /**
  * EC-3: a batch's gap = the cart's ledger balance just before the count − counted. A person's answer
- * decides the movement; MedSync never decides which it was. Used and not recorded, or recorded uses the
+ * decides the movement; Tether never decides which it was. Used and not recorded, or recorded uses the
  * person accepts: `cart_used`. Broken or discarded: an `adjusted` loss. Moved to another cart: a two-leg
  * issue to the named cart, which is then counted. Cannot explain: an `adjusted` loss flagged for the
  * pharmacy in charge. A negative gap is an `adjusted` with the counter's reason, listed (as WS-3). Every

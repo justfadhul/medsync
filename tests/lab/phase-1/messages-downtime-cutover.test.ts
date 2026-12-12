@@ -104,7 +104,7 @@ describe("messages (MS)", () => {
   });
 
   it("MS-2 the scan FAILS on a fixture that names the patient, the test, a value, an identifier or a restricted class", () => {
-    const bad = "MedSync: Akello on Ward 4A, Potassium 6.9 mmol/L, MRN 20261011, HIV clinic.";
+    const bad = "Tether: Akello on Ward 4A, Potassium 6.9 mmol/L, MRN 20261011, HIV clinic.";
     const hits = bannedTermScan(bad, { ...TERMS, testNames: [...TERMS.testNames, "Potassium"] });
     expect(hits).toEqual(
       expect.arrayContaining([

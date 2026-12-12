@@ -10,7 +10,7 @@ import { ResusBoardV2 } from "./_components/board-v2";
 import { ResusBoard } from "./_components/resus-board";
 
 export const metadata: Metadata = {
-  title: "Resus · MedSync",
+  title: "Resus · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

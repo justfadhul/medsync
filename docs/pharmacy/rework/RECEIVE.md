@@ -211,7 +211,7 @@ Then a **Count blind** switch (`role="switch"`) with its explanation. The footer
   - Signature boxes: received, witnessed and delivered by.
 - **Discrepancy report (HMIS 087),** only when there are differences:
   - **Lines:** on the note, counted, accepted, rejected, the discrepancy and the decision.
-  - **Mark it:** "The columns of the national form are not confirmed yet. MedSync does not send this report." Do not invent the national columns.
+  - **Mark it:** "The columns of the national form are not confirmed yet. Tether does not send this report." Do not invent the national columns.
 - **Claim:**
   - **When one is made:** a line is short on the note (value = packs × cost), packs were rejected for any reason except short-dated, or a line was charged above the order price (value = accepted × difference).
   - Donations, transfers and returns make no claim.

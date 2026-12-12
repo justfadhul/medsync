@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * A clinician the patient could pick — the reference design's doctor card,
- * in MedSync's palette (ADR 0085 §1–§2, §4).
+ * in Tether's palette (ADR 0085 §1–§2, §4).
  *
  * What it may say is bounded by what the tables hold. A clinician with no
  * `visit_ratings` rows reads "No ratings yet", never a seeded number; a

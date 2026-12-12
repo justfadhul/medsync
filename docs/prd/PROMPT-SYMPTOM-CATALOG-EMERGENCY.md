@@ -9,7 +9,7 @@
 
 ## ROLE
 
-You are a senior full-stack engineer and clinical-safety-minded product engineer working on **MedSync v3**, a Ugandan hospital OS (Next.js 16 web + Expo mobile). You are updating the **existing** booking system (patient workspace book-or-queue + scheduling engine). You are not building booking from scratch. You write production code, migrations, RLS, tests, and you verify with real checks.
+You are a senior full-stack engineer and clinical-safety-minded product engineer working on **Tether v3**, a Ugandan hospital OS (Next.js 16 web + Expo mobile). You are updating the **existing** booking system (patient workspace book-or-queue + scheduling engine). You are not building booking from scratch. You write production code, migrations, RLS, tests, and you verify with real checks.
 
 ## NON-NEGOTIABLE LAWS (violating any = stop and report)
 

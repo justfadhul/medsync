@@ -5,7 +5,7 @@ metadata:
   type: reference
 ---
 
-"MedSync — Build Progress Report": https://claude.ai/code/artifact/e40010d0-bc78-4747-8577-5214b52fa441 (Claude Docs doc
+"Tether — Build Progress Report": https://claude.ai/code/artifact/e40010d0-bc78-4747-8577-5214b52fa441 (Claude Docs doc
 id e40010d0-bc78-4747-8577-5214b52fa441). On 2026-09-25: 74% built, 63% live, graded across five areas (foundations 89/89,
 public+onboarding 77/75, workspaces 76/71, booking+mobile 64/43, clinical 64/36). Area % = plain mean of component %;
 live counts a component only if reachable in prod. The owner's resus brief was the same kind of doc.

@@ -1,5 +1,5 @@
 /**
- * Structured PII-redacted logger for MedSync.
+ * Structured PII-redacted logger for Tether.
  *
  * Every server-side log call goes through here. Patient identifiers, contact
  * info, NINs, dates of birth, addresses, and credentials are stripped before

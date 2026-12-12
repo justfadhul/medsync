@@ -1,6 +1,6 @@
 /**
  * The pharmacy seam (ADR 0190). The prescribing dialog and the stock check read availability
- * through this interface only. MedSync is linked to no pharmacy system, so today every drug is
+ * through this interface only. Tether is linked to no pharmacy system, so today every drug is
  * `not_linked`: no stock is ever shown as fact until a real feed replaces this implementation.
  */
 import type { DispensingServes } from "@/db/schema/pharmacy";

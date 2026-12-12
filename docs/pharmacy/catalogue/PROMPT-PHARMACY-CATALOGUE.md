@@ -6,7 +6,7 @@
 >   - this prompt;
 >   - the canvas export `medicines-catalogue-canvas/`, unzipped from `medicines-catalogue-canvas.zip`. It has sixteen boards and the CSS files `ws.css`, `rx.css`, `rx2.css` and `rx3.css`.
 > - **This slice adds data and write paths.** It adds:
->   - a MedSync-wide catalogue;
+>   - a Tether-wide catalogue;
 >   - hospital links to it;
 >   - barcode links;
 >   - prices;
@@ -32,9 +32,9 @@
 
 ## 0. Why, in one paragraph
 
-Today a hospital's first day means typing hundreds of products by hand. A product can exist only for a prescribing-list medicine. Each hospital types its own names, packs and strengths. The registration number is free text. Barcodes are stored per hospital, so every hospital teaches MedSync the same barcode again. Health supplies and local medicines have nowhere to live. Nothing adds up stock value, and prices are a single optional number per product.
+Today a hospital's first day means typing hundreds of products by hand. A product can exist only for a prescribing-list medicine. Each hospital types its own names, packs and strengths. The registration number is free text. Barcodes are stored per hospital, so every hospital teaches Tether the same barcode again. Health supplies and local medicines have nowhere to live. Nothing adds up stock value, and prices are a single optional number per product.
 
-**This slice gives MedSync:**
+**This slice gives Tether:**
 
 1. **One medicines catalogue, shared by every hospital, in four layers:**
    - **substance**: one preferred name (the WHO INN) and every other name it goes by, such as paracetamol / acetaminophen / APAP and salbutamol / albuterol;
@@ -80,7 +80,7 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt and the canvas. Report every disagreement at STOP 0.
-2. **What is built.** *How stocking works in MedSync Pharmacy* (https://claude.ai/artifact/B9ZDN7HqXDCWK53Y2GxheX) describes:
+2. **What is built.** *How stocking works in Tether Pharmacy* (https://claude.ai/artifact/B9ZDN7HqXDCWK53Y2GxheX) describes:
    - the five layers;
    - the ledger and its 21 movement kinds;
    - first stock in, moves, counts and controlled drugs;
@@ -149,9 +149,9 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
    - Receiving 20 packs of "10 × 10 tablets" writes 2,000 tablets. Both figures are shown before saving.
    - If contents are not a whole number of the product's issue unit, the line is counted in issue units directly.
    - The issue unit still locks after the first movement.
-5. **MedSync never guesses an identity.**
+5. **Tether never guesses an identity.**
    - An unknown barcode, an import row or a typed name is matched by a person.
-   - MedSync may *propose* candidates (exact code, the same pack on the delivery's order, name similarity) and must say why.
+   - Tether may *propose* candidates (exact code, the same pack on the delivery's order, name similarity) and must say why.
    - It never auto-links on similarity alone.
 6. **Local first, shared after review.**
    - A hospital's link or local product works at that hospital immediately.
@@ -180,7 +180,7 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
 13. **Payment never holds up care.**
     - No supply to an emergency, a resuscitation, an admitted patient or a downtime entry waits for payment.
     - Whether outpatients pay before collecting is a hospital setting (D-CAT-11), and the window always shows the state in words.
-14. **MedSync holds no money.** The billable-lines read model states what is owed. Taking payment (mobile money, accounts desk) is a separate slice with a licensed payment provider, paying into the hospital's own account.
+14. **Tether holds no money.** The billable-lines read model states what is owed. Taking payment (mobile money, accounts desk) is a separate slice with a licensed payment provider, paying into the hospital's own account.
 15. **Stack and house rules as found.**
     - `runPharmacyWrite` for every hospital write.
     - The catalogue team's writes go through the same contract, with a `catalogue.curate` permission.
@@ -213,7 +213,7 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
 |---|---|
 | `cat_substances` | id, preferred name (INN where one exists), kind (`medicine` \| `health_supply` \| `other`), ATC code (nullable, D-CAT-06), status, version |
 | `cat_substance_names` | substance, name, type (`INN` \| `BAN` \| `USAN` \| `JAN` \| `former` \| `local` \| `abbreviation` \| `other_language` \| `common_misspelling`), language, source. There is no limit on how many a substance has |
-| `cat_dose_forms`, `cat_routes` | MedSync code, plain en-GB label, EDQM code, status. A short list the CSO signs (D-CAT-04) |
+| `cat_dose_forms`, `cat_routes` | Tether code, plain en-GB label, EDQM code, status. A short list the CSO signs (D-CAT-04) |
 | `cat_medicines` | id, display name, dose form, issue-unit kind (tablet, capsule, mL, vial, ampoule, sachet, tube, bottle, piece…), status, version |
 | `cat_medicine_ingredients` | medicine, substance, strength as printed, parsed amount, unit, per-amount, per-unit, basis (for example "as trihydrate") |
 | `cat_medicine_routes` | medicine, route (one or more) |
@@ -323,7 +323,7 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
 - One decision per row: choose brand, choose pack, choose form, or add as local.
 - **Commit {n} matched rows** writes only what a person accepted. Opening stock still needs its blind count before go-live.
 
-### 4.8 Catalogue team (8) · MedSync, not a hospital
+### 4.8 Catalogue team (8) · Tether, not a hospital
 - A queue of new barcodes, new products, corrections and register changes, with the next step in words and one action.
 - Shows evidence (photo, how many hospitals agree) and conflicts.
 - Two people are required where law 6 says so.
@@ -366,7 +366,7 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
 
 ### 4.14 Check and restock an emergency cart (14) · Store › Carts › {cart}
 - A caution note when a signal put the cart here: the seal broken, when and where it was reported, and the resus doses recorded from it.
-- The check against the signed cart list: should hold, counted (blind, then MedSync's figure), first expiry (amber when short-dated), the gap in words (explained by resus doses, or with its reason), and restock (first expiry first from the store; short-dated swaps proposed by the signed look-ahead).
+- The check against the signed cart list: should hold, counted (blind, then Tether's figure), first expiry (amber when short-dated), the gap in words (explained by resus doses, or with its reason), and restock (first expiry first from the store; short-dated swaps proposed by the signed look-ahead).
 - Controlled items restock through Issues with a witness, as built.
 - **Restock and seal**: the new seal number, then the unit nurse in charge's confirmation.
 
@@ -401,7 +401,7 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
 5. **Packs and barcodes.**
    - Packs come from register rows where pack size is given, and from hospital receipts.
    - Barcodes come from scans, and from supplier price lists where a column holds them.
-   - There is no free global GTIN registry to load. Every scan teaches the network, and that shared map is MedSync's long-term asset.
+   - There is no free global GTIN registry to load. Every scan teaches the network, and that shared map is Tether's long-term asset.
 6. **Health supplies.** EMHSLU's health-supply rows are loaded as substances of kind `health_supply`, so syringes, gloves and test kits can be stocked as products. They can never be prescribed.
 
 ---
@@ -417,7 +417,7 @@ Today a hospital's first day means typing hundreds of products by hand. A produc
   - For the NDA register, ask the owner for the latest edition as a file, and report its columns and row count.
   - For RxNorm, the prescribable subset.
   - For EDQM, access and attribution wording.
-  - For ATC, whether MedSync holds a right to use the index.
+  - For ATC, whether Tether holds a right to use the index.
 - **Q5** Scanner hardware at the pilot site (USB keyboard wedge, 2D-capable or not), and whether camera scanning on a phone or tablet is wanted.
 - **Q6** How the payment field on the patient band works today, and who sets it.
 - **Q7** The demo: products, prices and costs present, and whether a second demo hospital exists for the cross-hospital barcode test.
@@ -631,15 +631,15 @@ Scenarios:
 | # | Decision | Recommendation |
 |---|---|---|
 | D-CAT-01 | One shared catalogue for all hospitals | Yes: four shared layers, with the hospital's product as the fifth |
-| D-CAT-02 | Who curates | A small MedSync catalogue team with `catalogue.curate`. Two people for medicine-level changes; the CSO signs lists (forms, routes, names, abbreviations) |
+| D-CAT-02 | Who curates | A small Tether catalogue team with `catalogue.curate`. Two people for medicine-level changes; the CSO signs lists (forms, routes, names, abbreviations) |
 | D-CAT-03 | Stock beyond the prescribing list | Yes: local products and health supplies can be stocked. Only catalogue medicines linked to the formulary can be prescribed |
 | D-CAT-04 | Forms and routes vocabulary | Our own short en-GB list, each mapped to an EDQM code, used under EDQM's terms |
 | D-CAT-05 | Preferred name | The WHO INN where one exists; every other name is searchable and shown as "also called" |
-| D-CAT-06 | ATC codes | Load only if MedSync obtains the right to use the WHO index; otherwise use the EMHSLU therapeutic class |
+| D-CAT-06 | ATC codes | Load only if Tether obtains the right to use the WHO index; otherwise use the EMHSLU therapeutic class |
 | D-CAT-07 | Shared barcodes | Shared after confirmation by the catalogue team; local at once |
 | D-CAT-08 | Unregistered or lapsed products | Receivable with a coded reason, listed for the in-charge; never blocks quarantine or recall. Confirm with the legal answers |
 | D-CAT-09 | Rescanning a pack | Adds one pack to the open line, and says so |
-| D-CAT-10 | Price rule default | None. The hospital sets its own; MedSync ships no markup |
+| D-CAT-10 | Price rule default | None. The hospital sets its own; Tether ships no markup |
 | D-CAT-11 | Pay before collecting (outpatients) | A per-point hospital setting, off by default. Never for emergencies, admitted patients or downtime |
 | D-CAT-12 | Phone payment | A separate slice: a licensed payment provider, money to the hospital's account, a provider callback as proof |
 | D-CAT-13 | Compare charted doses with counted ward use | Yes. A check only, never a deduction; gaps go to the nurse in charge for a coded reason |
@@ -670,7 +670,7 @@ Scenarios:
 - Serial-number track and trace, reporting to the NDA. The parser keeps the serial; nothing is reported.
 - The mobile (Expo) app. The receipt confirmation is a responsive web page.
 - Deducting ward stock from charted doses (D-CAT-13 keeps counts as the truth).
-- Automatic reordering or automatic issues. MedSync proposes; people issue.
+- Automatic reordering or automatic issues. Tether proposes; people issue.
 
 ## 11. Definition of Done
 - [ ] Every EMHSLU 2023 medicine is in the catalogue, with forms and routes from the signed list.
@@ -765,7 +765,7 @@ hospital   Test Hospital-1 product → that pack · issue unit tablet · cash UG
 
 | Source | What it gives | Access and terms found on 27 Oct 2026 |
 |---|---|---|
-| Uganda EMHSLU 2023 | Generic medicines, strengths, forms, level of care, VEN, health supplies | Already loaded in MedSync from the MoH publication |
+| Uganda EMHSLU 2023 | Generic medicines, strengths, forms, level of care, VEN, health supplies | Already loaded in Tether from the MoH publication |
 | NDA National Drug Register of Uganda, Human Medicines | Brands, makers, registration numbers | Published as dated PDF editions on nda.or.ug (June 2024 is the latest found). The site refused automated fetches, so the owner supplies the file. Confirm the columns and terms |
 | RxNorm Current Prescribable Content (US NLM) | Other names, brand-to-ingredient links (US market) | Monthly. Provided without licensing restrictions and without a UMLS login |
 | EDQM Standard Terms | Codes for dose forms and routes | Reuse requires attribution to the EDQM Standard Terms database, unmodified terms, and the retrieval date |

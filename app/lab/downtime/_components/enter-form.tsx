@@ -245,11 +245,11 @@ export function EnterForm({
               <option value="">Choose</option>
               {patient.openOrders.map((o) => (
                 <option key={o.orderId} value={o.orderId}>
-                  {o.test} (in MedSync)
+                  {o.test} (in Tether)
                 </option>
               ))}
               {patient.openVisit ? (
-                <option value="new">A paper request, not in MedSync</option>
+                <option value="new">A paper request, not in Tether</option>
               ) : null}
             </select>
           </label>

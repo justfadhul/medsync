@@ -179,7 +179,7 @@ export function resolveSchedulingSettings(
 /* ─── the engine ─────────────────────────────────────────────────── */
 
 /**
- * Every hospital MedSync runs in is in East Africa Time, which is the only
+ * Every hospital Tether runs in is in East Africa Time, which is the only
  * reason a constant can stand in for a column.
  *
  * ponytail: nothing stores a zone — there is no `hospitals.time_zone` — so

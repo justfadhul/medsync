@@ -292,7 +292,7 @@ td{padding:10px 20px;border-top:1px solid #dde1e9;vertical-align:middle}
 <div class="app">
 
   <div class="protobar">
-    <span><b>Prototype.</b> Sample medicines, suppliers and rules. Nothing here reaches MedSync.</span>
+    <span><b>Prototype.</b> Sample medicines, suppliers and rules. Nothing here reaches Tether.</span>
     <span class="grow"></span>
     <button type="button" class="btn sm" onClick="{{toggleNet}}">{{netLabel}}</button>
     <button type="button" class="btn sm" onClick="{{reset}}">Start over</button>
@@ -1015,7 +1015,7 @@ td{padding:10px 20px;border-top:1px solid #dde1e9;vertical-align:middle}
         <div class="dlgbody print-area">
           <div class="paper">
             <h2 class="dlgtitle" id="pp-title">{{pp.title}}</h2>
-            <sc-if value="{{pp.isReport}}" hint-placeholder-val="{{false}}"><p class="reason">The columns of the national form are not confirmed yet. MedSync does not send this report.</p></sc-if>
+            <sc-if value="{{pp.isReport}}" hint-placeholder-val="{{false}}"><p class="reason">The columns of the national form are not confirmed yet. Tether does not send this report.</p></sc-if>
             <div class="papergrid">
               <sc-for list="{{pp.head}}" as="h" hint-placeholder-count="6"><span>{{h.k}}: <b>{{h.v}}</b></span></sc-for>
             </div>

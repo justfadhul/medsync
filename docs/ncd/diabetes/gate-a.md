@@ -38,7 +38,7 @@ Each shows the pack's recommendation; where Phase 0 or UCG 2023 changes the pict
 
 ### D-DM-01 ★ Default criteria set for Uganda
 
-Which diagnostic criteria set does MedSync apply by default?
+Which diagnostic criteria set does Tether apply by default?
 
 - **Recommended (pack):** WHO HEARTS-D 2020 now; replace it with Uganda's own set as soon as the text is supplied (UCG 2023 section 8.1.3, or the 2026 Integrated Diabetes Management Guidelines if they are in force).
 - **Updated recommendation:** UCG 2023 as the default set (`ug_ucg_2023`, filled from UCG-DM-01..03), with WHO HEARTS-D 2020 shown alongside and every difference listed; operators as P0-25.
@@ -92,7 +92,7 @@ When may the engine record that diabetes has been excluded?
 
 - **Recommended (pack):** 'Full' only with a normal 2-hour OGTT. A normal fasting glucose or HbA1c alone is 'limited', with a re-test date.
 - Or: Accept a normal fasting glucose as full exclusion.
-- Why open: In African cohorts a single fasting glucose or HbA1c missed roughly a third to a half of OGTT-defined diabetes. No guideline states what excludes diabetes in a high-risk African adult: this grade is a MedSync rule.
+- Why open: In African cohorts a single fasting glucose or HbA1c missed roughly a third to a half of OGTT-defined diabetes. No guideline states what excludes diabetes in a high-risk African adult: this grade is a Tether rule.
 - Phase 0 / UCG: UCG silent.
 
 ### D-DM-07 How near is 'near the threshold'
@@ -390,7 +390,7 @@ A woman who could be pregnant, with no answer recorded: what may the engine conc
 
 ### D-DM-37 ★ Rules with no sentence to quote
 
-Six items rest on reasoning, not on a quotable sentence. Sign each as a MedSync rule or strike it.
+Six items rest on reasoning, not on a quotable sentence. Sign each as a Tether rule or strike it.
 
 - **Recommended (pack):** Sign all six with their reasons.
 - Or: Strike any you do not accept; the build removes its vignette.

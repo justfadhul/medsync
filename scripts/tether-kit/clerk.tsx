@@ -2248,7 +2248,7 @@ function SummaryStep({ d, x, set, setH, go }: StepProps) {
           </div>
           <Field
             label="Syndrome"
-            hint="Always your words. MedSync never names a syndrome or a diagnosis for you."
+            hint="Always your words. Tether never names a syndrome or a diagnosis for you."
           >
             {(f) => (
               <Input
@@ -3893,7 +3893,7 @@ function DxDetails({
                           (v) => setMeta({ severity: v }),
                         )}
                         <p className="text-cap text-tk-ink-3 m-0">
-                          Your grading. MedSync does not grade automatically without a signed rule.
+                          Your grading. Tether does not grade automatically without a signed rule.
                         </p>
                       </div>,
                     )

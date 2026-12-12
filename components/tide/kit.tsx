@@ -6,7 +6,7 @@ import { AlertTriangleIcon, CheckIcon, ClockIcon, InfoIcon, SirenIcon } from "lu
 import { cn } from "@/lib/utils";
 
 /**
- * MedSync Tide at patient density (PROMPT-PATIENT-WEB-TIDE §5.4, DESIGN-medsync.md): the static pieces. Tokens
+ * Tether Tide at patient density (PROMPT-PATIENT-WEB-TIDE §5.4, DESIGN-medsync.md): the static pieces. Tokens
  * only (`pw-*` utilities from app/globals.css, generated from the phone's tide.ts). Red is the Help pill,
  * `tone="danger"` and a critical StatusPill only (L3); amber and green only in StatusPill and Note, always
  * with a word (L4). Icons are Lucide outline at 1.8 and always beside a word (or labelled).

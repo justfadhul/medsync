@@ -376,7 +376,7 @@ function BalanceCheckDialog({
               owner: null,
               status: "new",
               due: "Due in 24 h",
-              steps: [{ at: `today ${NOW.time}`, what: "Case opened", by: "MedSync" }],
+              steps: [{ at: `today ${NOW.time}`, what: "Case opened", by: "Tether" }],
             });
           }
         });

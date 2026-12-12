@@ -340,7 +340,7 @@ describe("5.1 the notice (S22)", () => {
     const base = REVIEW.noticeQueueNoCounts;
     expect(withSignedPairs(base, null)).toBe(base);
     const out = withSignedPairs(base, 12);
-    expect(out).toMatch(/^MedSync checks 12 signed interaction pairs/);
+    expect(out).toMatch(/^Tether checks 12 signed interaction pairs/);
     expect(out).toMatch(
       /No alert does not mean no interaction\. Its dose references are still being signed/,
     );

@@ -148,7 +148,7 @@ async function ranges(s: DemoState) {
     if (signed.has(`${m.test}:${m.concept}`) || !tests.some((t) => t.id === m.test)) continue;
     const r = research.find((x) => x.concept === m.concept && x.unit === m.unit);
     if (!r) continue;
-    // The research lists alternative bands per sex (several studies and strands); MedSync refuses overlaps. Keep one
+    // The research lists alternative bands per sex (several studies and strands); Tether refuses overlaps. Keep one
     // adult band per sex, the research's highest-confidence one, and drop "any" where sex-specific bands exist.
     // Prefer a band with both ends (a reference interval, not a one-sided diagnostic threshold), then confidence.
     const conf: Record<string, number> = { high: 0, medium: 1, low: 2 };
@@ -170,7 +170,7 @@ async function ranges(s: DemoState) {
       ageToDays: b.ageToDays,
       low: b.low === null ? null : String(b.low),
       high: b.high === null ? null : String(b.high),
-      source: (b.source?.citation ?? "MedSync catalogue research").slice(0, 480),
+      source: (b.source?.citation ?? "Tether catalogue research").slice(0, 480),
     }));
     if (!bands.length) continue;
     try {

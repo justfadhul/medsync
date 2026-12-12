@@ -2,7 +2,7 @@
 export function GET() {
   return Response.json(
     {
-      name: "MedSync NCD registry",
+      name: "Tether NCD registry",
       short_name: "NCD registry",
       start_url: "/ncd",
       scope: "/ncd",

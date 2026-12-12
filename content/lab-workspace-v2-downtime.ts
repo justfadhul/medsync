@@ -16,7 +16,7 @@ export const LABWS2_DOWNTIME = {
   causes: {
     network: "Network",
     power: "Power",
-    system: "MedSync",
+    system: "Tether",
     other: "Other",
   } as Record<string, string>,
   enter: {
@@ -41,8 +41,8 @@ export const LABWS2_DOWNTIME = {
     find: "Find",
     findWhy: "Type at least 3 characters of the hospital number.",
     request: "The request this form answers",
-    requestInMedSync: "In MedSync",
-    newRequest: "A paper request, not in MedSync",
+    requestInMedSync: "In Tether",
+    newRequest: "A paper request, not in Tether",
     newRequestDetail: "Ordered on paper during the downtime",
     test: "Test",
     chooseTest: "Choose the test",

@@ -17,7 +17,7 @@ const Form = z.object({
 
 /**
  * SMART Backend Services token endpoint (Lab Phase 4 D-LAB4-15; bridge-and-security.md §2): a machine signs a
- * short assertion with its private key; MedSync checks it against the public key registered at pairing and
+ * short assertion with its private key; Tether checks it against the public key registered at pairing and
  * answers an opaque token good for 5 minutes, no refresh token. Errors never say which check failed.
  */
 export async function POST(request: Request) {

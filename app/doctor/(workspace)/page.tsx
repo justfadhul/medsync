@@ -33,8 +33,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const scope = await requireDoctorScope();
   return {
     title: doctorWorkspace(scope.hospitalId)
-      ? "Workspace · Doctor · MedSync"
-      : "Overview · Doctor · MedSync",
+      ? "Workspace · Doctor · Tether"
+      : "Overview · Doctor · Tether",
   };
 }
 

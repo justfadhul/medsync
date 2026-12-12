@@ -14,7 +14,7 @@ import {
 import { Catalog } from "./_components/catalog";
 
 export const metadata: Metadata = {
-  title: "What's wrong? · MedSync",
+  title: "What's wrong? · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

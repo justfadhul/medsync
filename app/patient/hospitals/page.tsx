@@ -12,7 +12,7 @@ import { PatientDoors } from "../_components/doors";
 import { PatientPageHeader } from "../_components/page-header";
 import { SelectHospitalButton } from "./_components/select-hospital-button";
 
-export const metadata: Metadata = { title: "Hospitals · MedSync" };
+export const metadata: Metadata = { title: "Hospitals · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {
@@ -31,14 +31,14 @@ export default async function PatientHospitalsPage({ searchParams }: PageProps) 
         // The landing for a patient who has just signed in: no home behind
         // it yet, so no Back, and the one question the app has for them.
         <PatientPageHeader
-          eyebrow="MedSync · Welcome"
+          eyebrow="Tether · Welcome"
           title={scope.fullName ? `Welcome, ${scope.fullName.split(" ")[0]}.` : "Welcome."}
           description="Pick your hospital to see its clinics and book a visit. You can change it any time."
         />
       ) : (
         <PatientPageHeader
-          eyebrow="MedSync · Hospitals"
-          title="Hospitals on MedSync"
+          eyebrow="Tether · Hospitals"
+          title="Hospitals on Tether"
           description="Switch your primary hospital, or just see who's here."
           backHref="/patient"
           backLabel="Back to home"

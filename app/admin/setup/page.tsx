@@ -20,7 +20,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { SetupWizard } from "./_components/wizard";
 
 export const metadata: Metadata = {
-  title: "Set up your hospital · MedSync",
+  title: "Set up your hospital · Tether",
   robots: { index: false, follow: false },
 };
 
@@ -157,7 +157,7 @@ export default async function HospitalSetupPage() {
   ]);
 
   // Departments & services (D-SVC-17): the checklist links there; "Departments" is done once a
-  // start department is live on MedSync.
+  // start department is live on Tether.
   const top = deptRows.filter((d) => d.parentId === null && !d.archived);
   const start = top.find((d) => d.isStart && d.live) ?? null;
   return (

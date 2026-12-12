@@ -325,7 +325,7 @@ Sign each row: ✓ as drafted, ✗ off, or an edit. "Source check" is whether th
 | `REF-FLAG-NG12-JAUNDICE-AGE` | 40 | years |  | NICE-NG12 | draft-verified-source | ☐ |
 | `REF-FLAG-NG12-UPPER-ABDO-AGE` | 55 | years |  | NICE-NG12 | draft-verified-source | ☐ |
 | `REF-FLAG-TB-COUGH-WEEKS` | 2 | weeks | Cough duration defining presumptive TB (any duration in people living with HIV) | UG-TB-MANUAL | draft-unverified | ☐ |
-| `REF-FLAG-HOARSE-WEEKS` | 3 | weeks | Duration MedSync proposes to call hoarseness 'persistent' (NG12 gives no duration) | OPERATIONAL | draft | ☐ |
+| `REF-FLAG-HOARSE-WEEKS` | 3 | weeks | Duration Tether proposes to call hoarseness 'persistent' (NG12 gives no duration) | OPERATIONAL | draft | ☐ |
 | `REF-FLAG-ULCER-WEEKS` | 3 | weeks | Mouth ulceration lasting MORE than this (strictly greater) prompts referral | NICE-NG12 | draft-unverified | ☐ |
 | `REF-FLAG-FALLS-COUNT` | 2 | falls a year |  | OPERATIONAL | draft | ☐ |
 | `REF-FLAG-EVD-SYMPTOM-COUNT` | 3 | symptoms | Fever plus at least this many listed symptoms (outbreak mode only) | WHO-EVD-CASEDEF | draft-verified-source | ☐ |
@@ -352,6 +352,6 @@ Sign each row: ✓ as drafted, ✗ off, or an edit. "Source check" is whether th
 | WHO-MALARIA | WHO guidelines for malaria (severe malaria clinical features) |  | no |  |
 | RESUS-UK-ANAPHYLAXIS | Resuscitation Council UK, Emergency treatment of anaphylaxis (2021) |  | no |  |
 | CLINICAL-METHODS | Standard history-taking structure (SOCRATES and system review) as taught in clinical-methods texts; to be matched to the texts the CSO attaches |  | no |  |
-| OPERATIONAL | Operational convention proposed by MedSync, not a guideline value |  | no |  |
+| OPERATIONAL | Operational convention proposed by Tether, not a guideline value |  | no |  |
 
 **Rules resting only on unverified sources (51):** `FLAG-CP-DISSECTION`, `FLAG-PE-CHEST`, `FLAG-PE-BREATHLESS`, `FLAG-PE-LEG`, `FLAG-FEVER-DANGER`, `FLAG-ACUTE-ABDO`, `FLAG-VOMIT-BLOOD`, `FLAG-VOMIT-FAECULENT`, `FLAG-RECTAL-HEAVY`, `FLAG-ANAPHYLAXIS`, `FLAG-ANGIOEDEMA`, `FLAG-HA-RED`, `FLAG-STROKE`, `FLAG-TIA`, `FLAG-GI-BLEED-UPPER`, `FLAG-GI-MELAENA`, `FLAG-HAEMOPTYSIS-LARGE`, `FLAG-SELF-HARM`, `FLAG-HYPERGLYCAEMIC`, `FLAG-TORSION`, `FLAG-RED-EYE`, `FLAG-THROAT-AIRWAY`, `FLAG-BREATHLESS-REST`, `FLAG-EARLY-PREGNANCY`, `FLAG-PREG-BLEEDING`, `FLAG-RASH-NONBLANCH`, `FLAG-RASH-SJS`, `FLAG-RETENTION`, `FLAG-ANURIA`, `FLAG-SEIZURE-LONG`, `FLAG-HOT-JOINT`, `FLAG-DVT`, `FLAG-PAIN-SEVERE`, `FLAG-RED-FLAG-ITEM`, `FLAG-TB-PRESUMPTIVE`, `FLAG-HAEMOPTYSIS`, `FLAG-HAEMATURIA`, `FLAG-JAUNDICE`, `FLAG-JAUNDICE-SEVERE`, `FLAG-JAUNDICE-TBDRUGS`, `FLAG-FIRST-FIT`, `FLAG-FIT-TODAY`, `FLAG-FALLS`, `FLAG-DIABETIC-FOOT`, `FLAG-NON-HEALING`, `FLAG-DEHYDRATION-RISK`, `FLAG-BLOODY-DIARRHOEA`, `FLAG-RICE-WATER`, `FLAG-MED-ADHERENCE`, `FLAG-ALLERGY-HIGH`, `FLAG-ALLERGY-UNRECORDED`. They ship with their reference entries unsigned unless you sign them; CLINICAL-METHODS and OPERATIONAL rows rely on your clinical judgement rather than a checked guideline.

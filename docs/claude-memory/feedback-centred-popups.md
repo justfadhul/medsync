@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-26T14:15:37.983Z
 ---
 
-Every pop-up in MedSync is a centred, landscape card, `components/medsync/editor-dialog.tsx` (`EditorDialog`). This covers detail panels, editors, catalogues and forms that open over a page.
+Every pop-up in Tether is a centred, landscape card, `components/medsync/editor-dialog.tsx` (`EditorDialog`). This covers detail panels, editors, catalogues and forms that open over a page.
 
 - Use `wide` with sections side by side for panels, and `medium` for short forms.
 - Nothing slides in from an edge. The phone navigation menu is the only exception.

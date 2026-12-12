@@ -7,7 +7,7 @@ import { pharmacyRepeatsLiveFor } from "@/lib/pharmacy/feature";
 import { networkPack } from "@/lib/pharmacy/network-packs";
 import { RenewalsList } from "./_components/renewals-list";
 
-export const metadata: Metadata = { title: "Renewal requests · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Renewal requests · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

@@ -2,7 +2,7 @@
  * The built-in Ugandan food list (ADR 0412). Generated from published tables:
  * every per-100 g value and GI below names its source row in `sources`.
  * A food with no published GI has `gi: null` ("unknown"); never fill one in.
- * A portion without `source` is a MedSync household estimate, not a table value.
+ * A portion without `source` is a Tether household estimate, not a table value.
  * Signed off by the owner as clinical reference data, 18 Oct 2026.
  */
 import type { Combo, Food } from "./types";

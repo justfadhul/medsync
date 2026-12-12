@@ -1,4 +1,4 @@
-# MedSync — Clinical Fact Contract v1.0
+# Tether — Clinical Fact Contract v1.0
 
 ### One read contract for every clinical engine. First consumer: the NCD engine (diabetes pack).
 
@@ -12,7 +12,7 @@
 
 ## [00] Why this exists
 
-A glucose of 11.5 mmol/L can be diagnostic, borderline or meaningless. It depends on whether the sample was venous plasma or a finger-prick meter reading, whether the patient had fasted, whether it was taken two hours into an OGTT (oral glucose tolerance test), whether the tube sat unspun on a boda-boda for three hours, and whether the patient typed it at home or a laboratory released it. An engine that reads a bare number is guessing. MedSync's earlier failure mode was surfaces without engines; the equivalent failure for clinical intelligence is engines without context.
+A glucose of 11.5 mmol/L can be diagnostic, borderline or meaningless. It depends on whether the sample was venous plasma or a finger-prick meter reading, whether the patient had fasted, whether it was taken two hours into an OGTT (oral glucose tolerance test), whether the tube sat unspun on a boda-boda for three hours, and whether the patient typed it at home or a laboratory released it. An engine that reads a bare number is guessing. Tether's earlier failure mode was surfaces without engines; the equivalent failure for clinical intelligence is engines without context.
 
 Timing matters. The Encounter/EMR engine is next on the critical path and no results model exists yet: the resus desk still takes laboratory values as manual codes. If the EMR ships first and context is bolted on later, every clinical table migrates. This contract is the EMR's data brief, so the record is born interpretable.
 
@@ -26,10 +26,10 @@ It also ends private vocabularies. Resus, triage, monitoring and the NCD engine 
 | C2 | Context travels with the value. Each concept declares its required context; a fact missing it is still stored, marked non-interpretable for the rules that need it, and the UI says what is missing. | Silent misreads (a random glucose read as fasting) |
 | C3 | Not recorded, recorded absent and recorded normal are three different states. No engine may collapse them. | False reassurance from missing data |
 | C4 | Keep what was reported; compute what is canonical. Both are stored, and one conversion library is used everywhere. | Unit errors; drift between services |
-| C5 | MedSync concept IDs are primary. LOINC, WHO ICD-10, ICD-11, ATC and CIEL codes are mappings with a verification status. A LOINC code is a projection of concept plus context, not the concept. | Vendor-code lock-in; wrong codes presented as fact |
+| C5 | Tether concept IDs are primary. LOINC, WHO ICD-10, ICD-11, ATC and CIEL codes are mappings with a verification status. A LOINC code is a projection of concept plus context, not the concept. | Vendor-code lock-in; wrong codes presented as fact |
 | C6 | Every fact carries provenance and a trust level (T1 to T4). Rules declare the minimum trust they accept. | A patient-typed reading confirming a diagnosis |
 | C7 | Insert-only. Corrections are new versions that supersede; nothing is updated in place or deleted, the same guarantee the audit log already has. | Lost history; unreproducible decisions |
-| C8 | Two clocks. Effective time is when something was clinically true; recorded time is when MedSync learned it. Snapshots are taken "as of" a recorded time, so any past engine output can be reproduced exactly. | "What did the system know then?" being unanswerable |
+| C8 | Two clocks. Effective time is when something was clinically true; recorded time is when Tether learned it. Snapshots are taken "as of" a recorded time, so any past engine output can be reproduced exactly. | "What did the system know then?" being unanswerable |
 | C9 | Sensitivity is part of the fact. Restricted facts never reach SMS, push notifications, patient-facing text or exports. | Disclosure of HIV status or mental illness on a shared phone |
 | C10 | Least privilege by manifest. A loader fetches only the concepts the requesting pack declares. | Over-collection; breaches of the minimality principle in the Data Protection and Privacy Act 2019 (DPPA) |
 | C11 | Quarantine, never drop. A row that fails validation is quarantined with an integrity event and counted in the snapshot, so the UI can say that a record could not be read. | Invisible data loss |
@@ -333,7 +333,7 @@ The windows (how recent a transfusion or malaria episode must be to matter) are 
 
 ### 4.3 Creatinine and eGFR
 
-Creatinine carries `method` (enzymatic or Jaffe) and `idmsTraceable`. MedSync computes eGFR with one signed, versioned equation and stores it with `formula`; a laboratory-reported eGFR is kept as a separate fact for reference. The ARK study measured GFR in 2,578 adults across Malawi, South Africa and Uganda: creatinine-based equations overestimated kidney function, most at low function, and no equation (including the race-free CKD-EPI 2021) came within 30% of measured GFR for three-quarters of participants. So the equation name is always displayed; values near a stage boundary are treated conservatively; albuminuria carries more weight in staging decisions; and cystatin C is reserved as a v1.1 concept. LOINC defines the CKD-EPI 2021 term for adults 18 and over, so paediatric eGFR is out of scope until a paediatric equation is signed.
+Creatinine carries `method` (enzymatic or Jaffe) and `idmsTraceable`. Tether computes eGFR with one signed, versioned equation and stores it with `formula`; a laboratory-reported eGFR is kept as a separate fact for reference. The ARK study measured GFR in 2,578 adults across Malawi, South Africa and Uganda: creatinine-based equations overestimated kidney function, most at low function, and no equation (including the race-free CKD-EPI 2021) came within 30% of measured GFR for three-quarters of participants. So the equation name is always displayed; values near a stage boundary are treated conservatively; albuminuria carries more weight in staging decisions; and cystatin C is reserved as a v1.1 concept. LOINC defines the CKD-EPI 2021 term for adults 18 and over, so paediatric eGFR is out of scope until a paediatric equation is signed.
 
 ### 4.4 Albuminuria
 
@@ -728,7 +728,7 @@ Each capability is recorded per facility as `available`, `intermittent` or `unav
 
 - **WHO ICD-10, not ICD-10-CM.** The roadmap codes EMR diagnoses in ICD-10; use the WHO edition. The difference is material here: WHO ICD-10 has E12 for malnutrition-related diabetes, which ICD-10-CM does not.
 - **ICD-11 alongside.** ICD-11 has been in effect at WHO since January 2022 and national guidelines will move to it, so every condition concept carries an ICD-11 mapping now. ICD-11 post-coordination is supported: diabetic ketoacidosis in type 2 diabetes is `5A22.0/5A11`.
-- **CIEL for interoperability.** UgandaEMR is built on OpenMRS and driven by a concept dictionary. CIEL, distributed through Open Concept Lab, is OpenMRS's standard dictionary and maps to ICD-10 (WHO), LOINC and SNOMED CT. Adding CIEL IDs to MedSync concepts is the cheapest route to exchanging data with public facilities. Confirm which dictionary UgandaEMR ships before committing.
+- **CIEL for interoperability.** UgandaEMR is built on OpenMRS and driven by a concept dictionary. CIEL, distributed through Open Concept Lab, is OpenMRS's standard dictionary and maps to ICD-10 (WHO), LOINC and SNOMED CT. Adding CIEL IDs to Tether concepts is the cheapest route to exchanging data with public facilities. Confirm which dictionary UgandaEMR ships before committing.
 - **No code is used on the strength of this document alone.** ◐ and ○ codes are verified during Phase 0 of the EMR build against icd.who.int, loinc.org and the WHO Collaborating Centre ATC index. A code that fails verification is removed, never guessed.
 
 Sources (checked 26 Sep 2026):
@@ -766,12 +766,12 @@ Carry this checklist into PROMPT-ENCOUNTER-EMR as its data phase.
 
 | ID | Decision | Recommendation |
 |---|---|---|
-| D-CFC-01 | MedSync concept IDs are primary; external codes are verified mappings | Yes |
+| D-CFC-01 | Tether concept IDs are primary; external codes are verified mappings | Yes |
 | D-CFC-02 | One insert-only `observations` table for labs, vital signs, anthropometry, findings, examination and history; CGM streams kept separate | Yes |
 | D-CFC-03 | Versioned, bitemporal clinical tables with as-of snapshots | Yes |
 | D-CFC-04 | Structured values in plaintext under RLS and at-rest encryption; identifiers and free text application-encrypted | Yes, with an ADR |
 | D-CFC-05 | Canonical units as in [05] | Yes |
-| D-CFC-06 | eGFR computed by MedSync with one signed equation: interim CKD-EPI 2021 (creatinine) for adults with the ARK caveat displayed; final choice in the dossier | Yes (interim) |
+| D-CFC-06 | eGFR computed by Tether with one signed equation: interim CKD-EPI 2021 (creatinine) for adults with the ARK caveat displayed; final choice in the dossier | Yes (interim) |
 | D-CFC-07 | Trust levels T1–T4; every rule declares its minimum | Yes |
 | D-CFC-08 | Location excluded from the v1 read contract | Yes |
 | D-CFC-09 | Restricted classes: HIV and antiretrovirals, metabolic antipsychotics, TB, sexual and reproductive findings. Also decide whether pregnancy is restricted for patients under 18. | Yes; restrict pregnancy for minors |

@@ -149,7 +149,7 @@ export async function ManifestPrint({ scope, id }: { scope: LabTechScope; id: st
             Please sign and return this sheet with the results, or confirm receipt in the reference
             lab&apos;s system.
           </span>
-          <span>{fill("MedSync · {n}", { n: m.manifest.number })}</span>
+          <span>{fill("Tether · {n}", { n: m.manifest.number })}</span>
         </footer>
       </article>
     </div>

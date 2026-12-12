@@ -53,7 +53,7 @@ export function MobileSidebar({ items, operatorEmail }: Props) {
         <SheetTitle className="sr-only">Workspace navigation</SheetTitle>
 
         <div className="border-border flex h-[52px] items-center gap-2.5 border-b px-5">
-          <span className="font-display text-foreground text-body-m font-semibold">MedSync</span>
+          <span className="font-display text-foreground text-body-m font-semibold">Tether</span>
           <span className="text-muted-foreground font-mono text-[9.5px] tracking-[0.16em] uppercase">
             Console
           </span>

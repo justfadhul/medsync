@@ -5,7 +5,7 @@
  * decides who sees a lane, `hotkey` is the jump key (the EMR lanes take 8, 9
  * and 0, so the first seven keep the keys people know). A future engine (Alerts,
  * Tasks) plugs in here without touching the page, which is how the
- * sidebar stays at three items as MedSync grows. Cadre-agnostic on purpose, so
+ * sidebar stays at three items as Tether grows. Cadre-agnostic on purpose, so
  * the nurse workspace can bring its own list later (D10).
  */
 

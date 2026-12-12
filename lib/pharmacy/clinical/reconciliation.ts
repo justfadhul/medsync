@@ -97,7 +97,7 @@ export function rowsOf(f: Pick<Facts, "before" | "ward" | "home" | "decisions">)
   });
 }
 
-/** The rules MedSync can check from the record today; the rest are listed as not checked (honest gap). */
+/** The rules Tether can check from the record today; the rest are listed as not checked (honest gap). */
 export const CHECKED: readonly Rule[] = [
   "R1",
   "R2",

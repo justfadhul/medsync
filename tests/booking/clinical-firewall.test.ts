@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
  * The PRD says the prohibition on clinical questions at booking "is enforced
  * by test, not just by policy: an invariant test asserts that no booking-flow
  * field feeds any scoring or routing function." This is that test. It is the
- * claim MedSync's whole regulatory posture rests on: MedSync Book performs no
+ * claim Tether's whole regulatory posture rests on: Tether Book performs no
  * medical purpose, so it is an administrative access tool and not a medical
  * device.
  *

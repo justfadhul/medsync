@@ -13,7 +13,7 @@ export const PHWS2_NEEDS_YOU = {
     setup: "Set-up",
   },
   groupNotes: {
-    setup: "Things that limit what MedSync can check",
+    setup: "Things that limit what Tether can check",
   },
   kinds: {
     controlled: "Controlled",
@@ -41,7 +41,7 @@ export const PHWS2_NEEDS_YOU = {
   detail: {
     controlled: "Batch {batch} · counted {counted}, record {recorded}",
     lookBack: "Supplies recorded without a check a live supply needs",
-    downtime: "Sheets filled in while MedSync was offline",
+    downtime: "Sheets filled in while Tether was offline",
     delivery: "{note} · {supplier} · {place} · no stock has moved yet",
     deliveryNoNote: "{supplier} · {place} · no stock has moved yet",
     requisition: "{from} to {to} · {lines} lines",
@@ -50,7 +50,7 @@ export const PHWS2_NEEDS_YOU = {
     reactionDue: "{medicine} · due by {due}",
     reconciliationOpen: "Open · opened {at}",
     reconciliationReopened: "Reopened: something changed since it was confirmed · opened {at}",
-    pack: "Without them, what MedSync checks stays limited.",
+    pack: "Without them, what Tether checks stays limited.",
   },
   actions: {
     controlled: "Close with a note",

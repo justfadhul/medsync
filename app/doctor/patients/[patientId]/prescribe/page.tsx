@@ -7,7 +7,7 @@ import { fetchPatientSummaryAudited } from "@/lib/doctor/patient-access";
 import { requireDoctorScope } from "@/lib/doctor/scope";
 import { ProposeForm } from "./_components/propose-form";
 
-export const metadata: Metadata = { title: "Prescribe · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Prescribe · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

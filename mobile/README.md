@@ -1,4 +1,4 @@
-# MedSync mobile
+# Tether mobile
 
 The patient booking app — Expo SDK 57, same Supabase project and Edge
 Functions as the web app, reading and writing the same rows under the same

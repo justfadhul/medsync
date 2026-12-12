@@ -10,7 +10,7 @@ import { RangeLine, WORD } from "../_components/range-line";
 import { PatientPageHeader } from "../../_components/page-header";
 
 // PR-14: no test or value in the tab title.
-export const metadata: Metadata = { title: "Result · MedSync" };
+export const metadata: Metadata = { title: "Result · Tether" };
 export const dynamic = "force-dynamic";
 
 const card = "border-border bg-card flex flex-col gap-2 rounded-lg border p-4";
@@ -41,7 +41,7 @@ export default async function PatientResultPage({
   return (
     <div className="flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow={`MedSync · ${c.hospitalName}`}
+        eyebrow={`Tether · ${c.hospitalName}`}
         title={c.test}
         description={<span className="font-mono">{c.releasedOn}</span>}
         backHref={`/patient/results${q}`}

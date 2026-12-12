@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * 5.6 one report, in the national form's order (sections A to F), with initials, age and sex only (AR-5). Print with
- * CSS; copy as text; record the submission (route and date) or close it with a reason. MedSync sends nothing.
+ * CSS; copy as text; record the submission (route and date) or close it with a reason. Tether sends nothing.
  */
 export default async function ReactionReportPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requirePharmacyActor();

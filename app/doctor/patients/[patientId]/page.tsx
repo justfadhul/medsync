@@ -27,7 +27,7 @@ import { labBedsideLiveFor } from "@/lib/lab/feature";
 import { pharmacyReconciliationLiveFor } from "@/lib/pharmacy/feature";
 import { ChartCriticals } from "../../_components/critical-alerts";
 
-export const metadata: Metadata = { title: "Patient · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Patient · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

@@ -7,7 +7,7 @@
  * sign-off before production (§6) are marked `CSO`.
  *
  * Section kickers are the section names from the brief's IA table (§1); the
- * only kicker the deck spells out is S2's "Why MedSync exists".
+ * only kicker the deck spells out is S2's "Why Tether exists".
  *
  * Invariants enforced by tests/landing/invariants.test.ts: no dosing, no
  * clinician names in mocks, no named institutions, no internal/stale strings,
@@ -31,7 +31,7 @@ export interface Point {
 }
 
 export const SITE = {
-  wordmark: "MedSync",
+  wordmark: "Tether",
   place: "Kampala, Uganda",
   email: "hello@medsync.health",
 } as const;
@@ -60,7 +60,7 @@ export const NAV = {
 
 // S2 ─────────────────────────────────────────────────────────────────────────
 export const GAP = {
-  kicker: "Why MedSync exists",
+  kicker: "Why Tether exists",
   title: {
     text: "Care stops at the gate. Complications don’t.",
     em: "Complications don’t.",
@@ -185,7 +185,7 @@ export const WARD_MOCK = {
 // S8 ─────────────────────────────────────────────────────────────────────────
 /**
  * S8 FAQ (PROMPT-LANDING-S8 §1). Two answers are derived, not written:
- * "Is MedSync live?" follows lib/legal.ts `signupsOpen`, and "Is patient data
+ * "Is Tether live?" follows lib/legal.ts `signupsOpen`, and "Is patient data
  * safe?" names only the trust claims whose status is "built"
  * (components/landing/faq.tsx builds both; tests/landing/faq.test.ts holds them).
  */
@@ -198,7 +198,7 @@ export const FAQ = {
     href: `mailto:${SITE.email}`,
   },
   live: {
-    q: "Is MedSync live?",
+    q: "Is Tether live?",
     open: "Not yet generally available. Founding hospital pilots are open for 2026, and clinicians and patients can register now.",
     closed:
       "Not yet generally available. Founding hospital pilots are open for 2026. Registration opens once our privacy notice is published; until then, email hello@medsync.health.",

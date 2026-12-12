@@ -1,4 +1,4 @@
-# MedSync
+# Tether
 
 > Digital hospital operating system for Uganda. Built for hospitals up to national-referral scale.
 

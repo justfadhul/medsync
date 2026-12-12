@@ -537,7 +537,7 @@ The kickoff §D4 asks me to recommend a default. My recommendation:
 > **Seed the _full national_ council + cadre + cadre_grades + specialties
 > catalog now**, but **seed role _instances_ scoped to Internal Medicine
 > only** (matching the Phase 0.11 `hospital_departments` seed). New roles
-> land per department as MedSync activates them.
+> land per department as Tether activates them.
 
 **Why:** councils + cadres + specialties are finite and used for
 verification across every signup the moment we go live. Roles are

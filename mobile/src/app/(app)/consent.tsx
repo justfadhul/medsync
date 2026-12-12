@@ -81,7 +81,7 @@ export default function ConsentScreen() {
       >
         {emergency}
         <Text style={[tType.bodyM, { color: t.ink2 }]} accessibilityLiveRegion="polite">
-          MedSync could not reach its records to see whether you have accepted the current
+          Tether could not reach its records to see whether you have accepted the current
           data-processing notice. Check your connection and try again.
         </Text>
         <SignOutLink onPress={() => void signOut()} />
@@ -144,7 +144,7 @@ function ConsentForm({
       {emergency}
       <Text style={[tType.bodyM, { color: t.ink2 }]}>
         We have no record of you accepting the current data-processing notice — your account may
-        predate it. Read it below and agree to continue using MedSync.
+        predate it. Read it below and agree to continue using Tether.
       </Text>
 
       <Card padding={tSpace[4]} style={{ gap: tSpace[3] }}>
@@ -158,7 +158,7 @@ function ConsentForm({
       <CheckRow
         checked={agreed}
         onToggle={() => setAgreed((a) => !a)}
-        title="I agree to MedSync's data-processing notice"
+        title="I agree to Tether's data-processing notice"
       />
 
       {/* Amber, not red: a save that did not land is not a clinical emergency. */}

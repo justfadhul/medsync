@@ -6,8 +6,8 @@ the sitemap entries appear only then. Nothing here is legal advice; a Ugandan la
 
 ## Privacy notice
 
-1. **Roles.** The notice calls MedSync the _data collector_ for booking data and the hospital responsible for its
-   clinical record, with MedSync keeping it for them (processor). Confirm the DPPA 2019 roles per data set.
+1. **Roles.** The notice calls Tether the _data collector_ for booking data and the hospital responsible for its
+   clinical record, with Tether keeping it for them (processor). Confirm the DPPA 2019 roles per data set.
 2. **PDPO registration.** Not yet done (`pdpoRegistered: false`). The notice does not quote a number; add one if the
    Office requires it to be shown.
 3. **Cross-border storage.** It says some providers store data outside Uganda (hosting, database, SMS, push). Confirm

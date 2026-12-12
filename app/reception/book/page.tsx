@@ -19,7 +19,7 @@ import { DEFAULT_TIME_ZONE, localDateKey } from "@/supabase/functions/_shared/sl
 import { DeskBooking } from "./_components/desk-booking";
 import { RegisterAndBook } from "./_components/register-and-book";
 
-export const metadata: Metadata = { title: "Book · Reception · MedSync" };
+export const metadata: Metadata = { title: "Book · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {
@@ -59,7 +59,7 @@ export default async function ReceptionBookPage({ searchParams }: PageProps) {
         <Header hospitalName={scope.hospitalName} />
         {open.length === 0 ? (
           <p className="border-border bg-card text-muted-foreground text-body-s rounded-lg border p-5">
-            {scope.hospitalName} has no clinic days or bookable times on MedSync yet. Register the
+            {scope.hospitalName} has no clinic days or bookable times on Tether yet. Register the
             person as a walk-in on the day instead.
           </p>
         ) : (

@@ -6,7 +6,7 @@ import { listDoctorPatientPanel } from "@/lib/doctor/patient-access";
 import { requireDoctorScope } from "@/lib/doctor/scope";
 import { DoctorEmptyState } from "../_components/empty-state";
 
-export const metadata: Metadata = { title: "Patients · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Patients · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 const BASIS_LABEL: Record<string, string> = {

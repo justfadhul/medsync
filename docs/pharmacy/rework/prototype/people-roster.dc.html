@@ -537,7 +537,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
                   <span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{sl.phone}}</span>
                   <a href="{{sl.tel}}" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; background: #2dd4bf; color: #1b2540; font-size: 14px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg>Call</a>
                   <a href="{{sl.sms}}" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid #c5cbd8; border-radius: 999px; background: #ffffff; color: #1b2540; font-size: 14px; font-weight: 600; text-decoration: none">SMS</a>
-                  <button type="button" onClick="{{sl.openMsg}}" style="height: 36px; padding: 0 14px; border: 1px solid #c5cbd8; border-radius: 999px; background: #ffffff; color: #1b2540; font: 600 14px Figtree, sans-serif">Message in MedSync</button>
+                  <button type="button" onClick="{{sl.openMsg}}" style="height: 36px; padding: 0 14px; border: 1px solid #c5cbd8; border-radius: 999px; background: #ffffff; color: #1b2540; font: 600 14px Figtree, sans-serif">Message in Tether</button>
                 </span>
                 <sc-if value="{{sl.msgOpen}}" hint-placeholder-val="{{false}}">
                   <span style="display: flex; flex-wrap: wrap; gap: 6px">
@@ -1237,7 +1237,7 @@ class Component extends DCLogic {
           msgOpen: !!msg, msgVal: msg ? msg.text : '',
           openMsg: function () { set({ msgDraft: { to: x.person, text: '' } }); },
           setMsg: function (ev) { set({ msgDraft: { to: x.person, text: ev.target.value } }); },
-          sendMsg: function () { var t2 = (self.state.msgDraft || {}).text || ''; if (!t2.trim()) { self.flash('Type a message first.'); return; } set({ msgDraft: null }); self.flash('Message sent to ' + per.name + ' in MedSync'); },
+          sendMsg: function () { var t2 = (self.state.msgDraft || {}).text || ''; if (!t2.trim()) { self.flash('Type a message first.'); return; } set({ msgDraft: null }); self.flash('Message sent to ' + per.name + ' in Tether'); },
           medTitle: prescriber ? 'Prescriptions written · ' + dlab : 'Doses given · ' + dlab,
           medCount: off2 > 1 ? '' : meds.length + (prescriber ? (meds.length === 1 ? ' prescription' : ' prescriptions') : (meds.length === 1 ? ' dose' : ' doses')) + (off2 === 1 ? ' so far' : ''),
           hasMeds: meds.length > 0, meds: meds, noMeds: meds.length === 0, noMedsText: off2 > 1 ? 'This shift has not happened yet.' : 'Nothing recorded on this shift.',
@@ -1637,7 +1637,7 @@ class Component extends DCLogic {
         return { label: r[1], sub: r[2], on: !!s.rem[r[0]], toggle: function () { var rm = Object.assign({}, self.state.rem); rm[r[0]] = !rm[r[0]]; set({ rem: rm }); self.flash(r[1] + (rm[r[0]] ? ': on' : ': off')); } };
       }),
       remTime: s.remTime, setRemTime: function (ev) { set({ remTime: ev.target.value }); },
-      remPreview: (function () { var c = (s.roster['0|2|opd|0'] || [])[0], pp = byId[c] || s.people[0]; return 'MedSync: Hello ' + pp.name.split(' ')[0] + ', you are on Day shift tomorrow, Wed 4 Nov, at OPD dispensary, 08:00–17:00.' + (s.rem.eve ? ' (sent at ' + s.remTime + ')' : ' (evening reminder is off)'); })(),
+      remPreview: (function () { var c = (s.roster['0|2|opd|0'] || [])[0], pp = byId[c] || s.people[0]; return 'Tether: Hello ' + pp.name.split(' ')[0] + ', you are on Day shift tomorrow, Wed 4 Nov, at OPD dispensary, 08:00–17:00.' + (s.rem.eve ? ' (sent at ' + s.remTime + ')' : ' (evening reminder is off)'); })(),
       // swap requests
       canAsk: s.people.some(function (q) { return q.id === s.actor; }),
       openSwap: function () { set({ swapForm: { give: '', kind: 'cover', to: '', take: '', reason: '', error: '' } }); },

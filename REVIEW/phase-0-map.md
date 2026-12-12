@@ -1,4 +1,4 @@
-# MedSync: Phase 0 system map (2026-11-11)
+# Tether: Phase 0 system map (2026-11-11)
 
 Tree reviewed: `feat/pharmacy-main-store` @ `75788ff0`. Every commit in it is already in `origin/main`, but it is 17 commits behind the local `origin/main` ref (`d6dde518`), and GitHub has moved on again (`2de1cb3f`). This checkout is missing pharmacy receive and supplies, and migrations 0276–0278.
 

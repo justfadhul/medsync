@@ -154,8 +154,8 @@ async function toldOfChange(
   if (!(await published(ctx, s.date))) return;
   const place = await placeName(ctx, s.placeId);
   const body = on
-    ? `MedSync: you are now on ${SHIFT[s.shift].label} shift, ${dayLabel(s.date)}, at ${place}, ${SHIFT[s.shift].time.replace(", by phone", "")}.`
-    : `MedSync: you are no longer on ${SHIFT[s.shift].label} shift, ${dayLabel(s.date)}, at ${place}.`;
+    ? `Tether: you are now on ${SHIFT[s.shift].label} shift, ${dayLabel(s.date)}, at ${place}, ${SHIFT[s.shift].time.replace(", by phone", "")}.`
+    : `Tether: you are no longer on ${SHIFT[s.shift].label} shift, ${dayLabel(s.date)}, at ${place}.`;
   await queueStaffSms(ctx, "staff_change", userId, `staff_change:${ref}:${userId}`, body);
 }
 

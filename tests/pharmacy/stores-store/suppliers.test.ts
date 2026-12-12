@@ -1,5 +1,5 @@
 /**
- * Owner item 1: Add supplier offers MedSync's sourced supplier list. The file parses, every entry names its source
+ * Owner item 1: Add supplier offers Tether's sourced supplier list. The file parses, every entry names its source
  * and when it was checked, and the dialog offers the list and marks one already added.
  */
 import { readFileSync } from "node:fs";

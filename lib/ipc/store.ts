@@ -228,7 +228,7 @@ export async function recordIpcAction(
     .where(and(eq(ipcAlerts.id, i.alertId), eq(ipcAlerts.hospitalId, a.hospitalId)));
   if (!alert) throw new EmrWriteError("not_found", "That alert was not found.");
   if (["escalated", "result_corrected", "attached"].includes(i.kind))
-    throw new EmrWriteError("invalid", "MedSync records that itself.");
+    throw new EmrWriteError("invalid", "Tether records that itself.");
   const errors = closeErrors(i.kind, i.detail);
   if (errors.length) throw new EmrWriteError("invalid", "Fill in what was done, where, or why.");
   const [row] = await tx

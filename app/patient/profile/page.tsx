@@ -11,7 +11,7 @@ import { CompleteProfile } from "./_components/lazy";
 import { ProfileForm } from "./_components/profile-form";
 import { updatePatientPhotoAction } from "./actions";
 
-export const metadata: Metadata = { title: "Profile · MedSync" };
+export const metadata: Metadata = { title: "Profile · Tether" };
 export const dynamic = "force-dynamic";
 
 /** Dates are DD MMM YYYY across the system. The column is a plain date, so
@@ -39,7 +39,7 @@ export default async function PatientProfilePage({
   return (
     <div className="flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Profile"
+        eyebrow="Tether · Profile"
         title="Your profile"
         description="Identity details stay locked — change them through support. Contact, language, and conditions are yours to edit any time."
         backHref="/patient/menu"

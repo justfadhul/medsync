@@ -186,15 +186,15 @@ class Component extends DCLogic {
     // id, audience, name, timing label, timing hint, days, english, sent this month
     var T = function (id, aud, name, tl, th, days, en, sent, on) { return { id: id, aud: aud, name: name, tl: tl, th: th, days: days, on: on, en: en, enDefault: en, lg: '', lgChecked: false, sent: sent }; };
     this.TEMPLATES = [
-      T('refill', 'patients', 'Refill due', 'Days before the refill date', 'e.g. 3', '3', 'MedSync {facility}: {first name}, your medicine refill is due on {date}. Please come to the OPD pharmacy. Reply STOP to stop.', 412, true),
-      T('missed', 'patients', 'Missed refill', 'Days after the missed date', 'comma-separated, e.g. 1, 7', '1, 7', 'MedSync {facility}: {first name}, we missed you on {date}. Please come for your medicine refill soon. Reply STOP to stop.', 96, true),
-      T('course', 'patients', 'Antibiotic course', 'Day of the course to remind', 'e.g. 3', '3', 'MedSync {facility}: {first name}, keep taking {medicine} until the course is finished, even if you feel better. Reply STOP to stop.', 58, true),
-      T('epi', 'patients', 'Immunisation visit tomorrow', 'Days before the visit', 'e.g. 1', '1', 'MedSync {facility}: {child name} is due for immunisation on {date}. Please bring the child health card. Reply STOP to stop.', 233, true),
-      T('def', 'patients', 'Missed immunisation', 'Days after the missed visit', 'comma-separated, e.g. 3, 14', '3, 14', 'MedSync {facility}: {child name} missed an immunisation on {date}. Please come to the EPI clinic this week. Reply STOP to stop.', 41, false),
-      T('shift', 'staff', 'Shift tomorrow', 'Time to send, the evening before', 'e.g. 18:00', '18:00', 'MedSync: Hello {first name}, you are on {shift} shift tomorrow, {date}, at {place}, {time}.', 168, true),
-      T('change', 'staff', 'Shift changed', 'Sent when a published shift changes', 'at once', 'at once', 'MedSync: {first name}, your {date} shift changed. You are now on {shift} at {place}, {time}.', 12, true),
-      T('unpub', 'staff', 'Next week not published', 'Day to remind the in-charge', 'e.g. Thursday 16:00', 'Thursday 16:00', 'MedSync: next week\'s pharmacy roster is not published yet. Please publish it today.', 3, true),
-      T('lic', 'staff', 'Licence expiring', 'Days before the licence expires', 'e.g. 30', '30', 'MedSync: {first name}, your practising licence expires on {date}. Please renew it and bring the new licence to the in-charge.', 1, true)
+      T('refill', 'patients', 'Refill due', 'Days before the refill date', 'e.g. 3', '3', 'Tether {facility}: {first name}, your medicine refill is due on {date}. Please come to the OPD pharmacy. Reply STOP to stop.', 412, true),
+      T('missed', 'patients', 'Missed refill', 'Days after the missed date', 'comma-separated, e.g. 1, 7', '1, 7', 'Tether {facility}: {first name}, we missed you on {date}. Please come for your medicine refill soon. Reply STOP to stop.', 96, true),
+      T('course', 'patients', 'Antibiotic course', 'Day of the course to remind', 'e.g. 3', '3', 'Tether {facility}: {first name}, keep taking {medicine} until the course is finished, even if you feel better. Reply STOP to stop.', 58, true),
+      T('epi', 'patients', 'Immunisation visit tomorrow', 'Days before the visit', 'e.g. 1', '1', 'Tether {facility}: {child name} is due for immunisation on {date}. Please bring the child health card. Reply STOP to stop.', 233, true),
+      T('def', 'patients', 'Missed immunisation', 'Days after the missed visit', 'comma-separated, e.g. 3, 14', '3, 14', 'Tether {facility}: {child name} missed an immunisation on {date}. Please come to the EPI clinic this week. Reply STOP to stop.', 41, false),
+      T('shift', 'staff', 'Shift tomorrow', 'Time to send, the evening before', 'e.g. 18:00', '18:00', 'Tether: Hello {first name}, you are on {shift} shift tomorrow, {date}, at {place}, {time}.', 168, true),
+      T('change', 'staff', 'Shift changed', 'Sent when a published shift changes', 'at once', 'at once', 'Tether: {first name}, your {date} shift changed. You are now on {shift} at {place}, {time}.', 12, true),
+      T('unpub', 'staff', 'Next week not published', 'Day to remind the in-charge', 'e.g. Thursday 16:00', 'Thursday 16:00', 'Tether: next week\'s pharmacy roster is not published yet. Please publish it today.', 3, true),
+      T('lic', 'staff', 'Licence expiring', 'Days before the licence expires', 'e.g. 30', '30', 'Tether: {first name}, your practising licence expires on {date}. Please renew it and bring the new licence to the in-charge.', 1, true)
     ];
     this.state = {
       prov: { name: 'Sample SMS provider', sender: 'MEDSYNC', key: '••••••••••••', cost: '35', facility: 'City Hospital', connected: true, error: '' },

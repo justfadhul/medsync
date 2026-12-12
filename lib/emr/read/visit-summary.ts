@@ -138,7 +138,7 @@ export async function loadSummaryInput(
           .innerJoin(hospitalBeds, eq(hospitalBeds.id, bedAssignments.bedId))
           .where(and(eq(bedAssignments.admissionId, adm.id), isNull(bedAssignments.endedAt)))
       : [];
-    // No admission row: a hospital that doesn't track beds on MedSync, so no "waiting" claim either.
+    // No admission row: a hospital that doesn't track beds on Tether, so no "waiting" claim either.
     outcome = adm
       ? { kind: "admitted", ward: adm.ward, bed: bed?.label ?? null }
       : { kind: "admitted", ward: detail.ward ?? "the ward" };

@@ -16,7 +16,7 @@ Branch `claude/epic-pascal-zg2var`, cut from `origin/main` c4f8cf49. Written 28 
 | Q6  | `@base-ui/react` 1.5.0 is installed and ships Dialog, AlertDialog, Select, Combobox, Tabs, Menu, Popover, Tooltip, Field, NumberField, OTPField, Checkbox, Switch, Radio, Accordion, Drawer and Toast. Sonner, Vaul, cmdk and NumberFlow are not installed.                                                                                                                               |
 | Q7  | `main`'s `package-lock.json` is out of sync with `package.json` (esbuild 0.28.2 missing), so `npm ci` fails. Not fixed here; flagged to the owner.                                                                                                                                                                                                                                        |
 
-## The rulings this builds on (accepted 19 Nov 2026, "MedSync Tide Libraries" prototype)
+## The rulings this builds on (accepted 19 Nov 2026, "Tether Tide Libraries" prototype)
 
 1. Bottom sheets at phone width only, on Base UI Drawer. Desks keep the centred dialog (ADR 0161). No Vaul, no Radix.
 2. The ⌘K bar stays Base UI Combobox and Dialog, reskinned. No cmdk.

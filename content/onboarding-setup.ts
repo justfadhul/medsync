@@ -63,7 +63,7 @@ export const CHECKLIST = {
       hasBackup
         ? "A backup admin is on the team."
         : "Invite a second admin so setup never rests on one person.",
-    lead: "They need a MedSync account with this email and two-step sign-in turned on.",
+    lead: "They need a Tether account with this email and two-step sign-in turned on.",
     email: "Backup admin's email",
     invite: "Create invitation link",
     inviting: "Creating…",
@@ -95,7 +95,7 @@ export const CHECKLIST = {
 
   operating: {
     summaryDone: "Internet, power and size recorded.",
-    summaryTodo: "Helps us plan how MedSync runs at your site.",
+    summaryTodo: "Helps us plan how Tether runs at your site.",
     internet: "Internet connection",
     power: "Power",
     beds: "Beds",

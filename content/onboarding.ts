@@ -42,7 +42,7 @@ export const CONSENT = {
   ],
   readFull: (version: string, date: string) =>
     `Read the full notice (${version}, effective ${date})`,
-  agree: "I agree to MedSync's data-processing notice",
+  agree: "I agree to Tether's data-processing notice",
   smsLabel: "Send me SMS about my bookings",
 } as const;
 
@@ -82,7 +82,7 @@ export const DOCUMENTS = {
 
 export const PATIENT = {
   kicker: "Patient",
-  title: "Create your MedSync account",
+  title: "Create your Tether account",
   lead: "You'll need an email address and a Ugandan mobile number.",
   sections: { about: "About you", place: "Where you live", signin: "Your sign-in" },
   firstName: "First name",
@@ -104,7 +104,7 @@ export const PATIENT = {
   passwordHint: "12 or more characters. A short sentence works well.",
   /** PROVISIONAL (CSO + lawyer), DPPA s.8 (D13). */
   under18:
-    "MedSync accounts for people under 18 need a parent or guardian. This isn't available online yet.",
+    "Tether accounts for people under 18 need a parent or guardian. This isn't available online yet.",
   submit: "Create account",
   pending: "Creating account…",
   after: "Next, you can add your ID, an emergency contact and your usual hospital.",
@@ -128,7 +128,7 @@ export const STAFF_COMMON = {
 
 export const CLINICAL = {
   kicker: "Clinical staff",
-  title: "Join your hospital on MedSync",
+  title: "Join your hospital on Tether",
   lead: "You'll need your council registration number and your practising licence (a phone photo is fine; you can add it after you submit).",
   sections: { you: "You", practice: "Your practice", work: "Where you work" },
   profession: "Profession",
@@ -140,7 +140,7 @@ export const CLINICAL = {
   licence: "Practising licence",
   licenceLater:
     "Practising licence: add it after you submit. Your admin can't approve you until it's here.",
-  notOnMedSync: "My hospital isn't on MedSync",
+  notOnMedSync: "My hospital isn't on Tether",
   moreHospitals:
     "Work at more than one hospital? Add each one. Each hospital's admin reviews your request on its own.",
   addHospital: "Add another hospital",
@@ -176,7 +176,7 @@ export const NON_CLINICAL = {
 
 export const HOSPITAL = {
   kicker: "Hospital application",
-  title: "Apply to bring your hospital onto MedSync",
+  title: "Apply to bring your hospital onto Tether",
   lead: "For whoever applies on the hospital's behalf, clinical or not. You'll need a signed letter from a senior officer authorising you (you can upload it after you submit) and, for a private facility, its operating licence.",
   askCall: "Not ready to apply? Ask us to call you",
   sections: {
@@ -326,7 +326,7 @@ export const TETHER_SIGNUP = {
 
 /** /patient/profile after signup — the deferred fields land here (Appendix A). Reading grade ≤ 8. */
 export const PROFILE = {
-  welcomeTitle: "Welcome to MedSync",
+  welcomeTitle: "Welcome to Tether",
   title: "Complete your profile",
   lead: "Add these when you can. They help your care team, and none is needed to book.",
   allDone: "Your profile is complete.",

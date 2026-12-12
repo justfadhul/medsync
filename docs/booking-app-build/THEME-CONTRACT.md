@@ -1,6 +1,6 @@
 # Mobile theme contract (READ IN FULL before editing any screen)
 
-The MedSync Expo app (`/Users/airm1/Desktop/medsync/mobile`) is moving from a
+The Tether Expo app (`/Users/airm1/Desktop/medsync/mobile`) is moving from a
 single dark design (brand-950 deep-teal ground, light-ramp values used as if they
 were a dark palette) to a real light/dark theme with a toggle. The owner's words:
 "I hate the purple background." The foundation is DONE and typechecks; your job is

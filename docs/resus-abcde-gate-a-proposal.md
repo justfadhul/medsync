@@ -183,7 +183,7 @@ Mirror the triage/audit immutability pattern exactly: **append-only, timestamped
 ## H. Open questions for the CSO (decisions that change the build)
 
 1. **TXA encode-vs-surface:** hard-code 1 g/10 min then 1 g/8 h, or display only the timing prompt and pull the dose from the major-haemorrhage pack? _(Recommendation: timing hard-coded, dose protocol-surfaced.)_
-2. **Status benzodiazepine:** confirm exact MedSync-formulary mg, or keep category-level ("benzodiazepine first-line + status pathway")?
+2. **Status benzodiazepine:** confirm exact Tether-formulary mg, or keep category-level ("benzodiazepine first-line + status pathway")?
 3. **Naloxone:** confirm a starting dose/titration to display, or keep purely "titrate to ventilation"?
 4. **Buccal glucose gel:** confirm exact tube count against JBDS primary text before showing a number.
 5. **Oxygen target band:** show both bands with a hypercapnic-risk toggle, or default 94–98% + explicit at-risk flag? Confirm Venturi/ABG prompt copy.

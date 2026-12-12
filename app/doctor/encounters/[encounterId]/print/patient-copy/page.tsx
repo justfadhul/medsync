@@ -17,7 +17,7 @@ import { decrypt } from "@/lib/encryption";
 import { parseVisitSummary } from "@/lib/patient/visit-summary";
 import { loadPrint } from "../_lib/load";
 
-export const metadata: Metadata = { title: "Patient copy · MedSync" };
+export const metadata: Metadata = { title: "Patient copy · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

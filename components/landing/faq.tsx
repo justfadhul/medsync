@@ -11,7 +11,7 @@ import { CONTAINER, CtaGroup, Emph, Kicker, TEXT_LINK } from "./primitives";
  * S8 — the FAQ and the closing band (PROMPT-LANDING-S8). Server component,
  * zero client JavaScript: the questions are a native exclusive accordion
  * (`<details name="faq">`). Two answers are derived so they can't drift from
- * the truth: "Is MedSync live?" follows `signupsOpen` (lib/legal.ts), and "Is
+ * the truth: "Is Tether live?" follows `signupsOpen` (lib/legal.ts), and "Is
  * patient data safe?" names only the trust claims whose status is "built".
  *
  * Layout: header + contact line left (cols 1–4), accordion right (cols 6–12);

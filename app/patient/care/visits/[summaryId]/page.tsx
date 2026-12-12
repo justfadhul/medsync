@@ -11,7 +11,7 @@ import { takeHomePrescriptionIds } from "@/lib/patient/visit-summary";
 import { PatientPageHeader } from "../../../_components/page-header";
 import { addMedicineFromVisitAction } from "./actions";
 
-export const metadata: Metadata = { title: "Your visit · MedSync" };
+export const metadata: Metadata = { title: "Your visit · Tether" };
 export const dynamic = "force-dynamic";
 
 /** One shared visit summary (ADR 0203): the patient's own current copy, or a 404. */
@@ -31,7 +31,7 @@ export default async function PatientVisitSummaryPage({
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · My care"
+        eyebrow="Tether · My care"
         title="Your visit"
         description="What your care team shared with you about this visit."
         backHref="/patient/care"

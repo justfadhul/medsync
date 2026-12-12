@@ -57,7 +57,7 @@ import {
   withdrawWaitlistAction,
 } from "./actions";
 
-export const metadata: Metadata = { title: "Visits · MedSync" };
+export const metadata: Metadata = { title: "Visits · Tether" };
 export const dynamic = "force-dynamic";
 
 /** The limit `fetchAppointments` defaults to — echoed in the past-list foot-line. */
@@ -107,7 +107,7 @@ export default async function PatientAppointments() {
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Visits"
+        eyebrow="Tether · Visits"
         title="Your visits"
         description="Move an upcoming visit to another day, or cancel it."
       />
@@ -302,7 +302,7 @@ function UpcomingVisit({
             <span className="font-medium">This clinic day was cancelled.</span> We are sorry.
             {rebook
               ? ` The next ${row.departmentName} day is ${formatFullDate(rebook.nextSessionStartsAtIso)}.`
-              : " No other day is open on MedSync yet."}
+              : " No other day is open on Tether yet."}
           </p>
           {rebook ? (
             <OneTapAction
@@ -370,7 +370,7 @@ function UpcomingVisit({
           // Not a disabled button: a control that cannot move anything is a
           // fake affordance. The reason is a real fact about this clinic.
           <p className="text-muted-foreground text-body-s">
-            {row.departmentName} has no other days open on MedSync, so this visit cannot be moved
+            {row.departmentName} has no other days open on Tether, so this visit cannot be moved
             here yet.
           </p>
         )

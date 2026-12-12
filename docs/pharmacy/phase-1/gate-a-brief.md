@@ -26,7 +26,7 @@ content annex all follow it. Where it differs from the prompt, the reason is a S
 - No witness identity proof exists anywhere (resus takes a typed name).
 - No signed-reference store holds per-hospital, versioned, two-signature sets.
 - Patient identifiers: `patient_profiles.date_of_birth` (plain date, NOT NULL), `phone_encrypted` (NOT NULL) +
-  `phone_hmac` blind index (nullable), `patient_code` (MedSync number). Pharmacy clients get name, number and
+  `phone_hmac` blind index (nullable), `patient_code` (Tether number). Pharmacy clients get name, number and
   age-and-sex words only.
 - Dispensing points: `pharmacy_dispensing_points` (0121, unit of Pharmacy, `serves` window/wards/emergency/all).
   Hospital has `district` and `emergency_phone` only: no street address, no per-point phone. A person may hold

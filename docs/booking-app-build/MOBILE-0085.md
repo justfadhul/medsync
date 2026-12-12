@@ -39,7 +39,7 @@ authenticated read, owner write. Signed URLs via `supabase.storage.from("avatars
     (SDK 57 API — read node_modules/expo-image-picker/build/ImagePicker.d.ts) so the picked file is already
     small; read it with `fetch(uri)` → `arrayBuffer()`; `storage.from("avatars").upload(\`${uid}/${id}.jpg\`, buf, { contentType, upsert: false })`(id from`Crypto.randomUUID`in expo-crypto if installed, else the same time+random id edge.ts uses); then`from("users").update({ avatar_path }).eq("id", uid)`; return the new signed URL. The foundation agent runs
 `npx expo install expo-image-picker`(and expo-crypto only if needed) and adds the`expo-image-picker` plugin
-    to app.json with photosPermission/cameraPermission strings ("MedSync uses your photo on your patient profile.").
+    to app.json with photosPermission/cameraPermission strings ("Tether uses your photo on your patient profile.").
   - Keep everything else (profile, appointments, intakes, walk-in departments, writes).
 - Kit:
   - `avatar.tsx`: add `uri?: string | null` — when set, render `<Image source={{ uri }}>` clipped to the disc

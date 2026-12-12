@@ -114,7 +114,7 @@ export function PairDialog({ partners }: { partners: { id: string; name: string 
   );
 }
 
-/** B3: type the fingerprint the machine shows; MedSync compares it with the key it received. */
+/** B3: type the fingerprint the machine shows; Tether compares it with the key it received. */
 export function EnableDialog({ senderId, name }: { senderId: string; name: string }) {
   const { pending, message, act, setMessage } = useAct();
   const [open, setOpen] = useState(false);

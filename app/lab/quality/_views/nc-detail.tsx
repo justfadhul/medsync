@@ -35,7 +35,7 @@ const link = "font-medium text-primary underline-offset-4 hover:underline";
 
 /**
  * One nonconformity (Lab Phase 3 §5.9, artboard 9; §5.3's look-back panel, artboard 3): what happened, the
- * actions (MedSync's automatic ones named), the look-back with the estimate labelled and a decision per result,
+ * actions (Tether's automatic ones named), the look-back with the estimate labelled and a decision per result,
  * resumption (the lead, once the conditions are met) and closure (NC-4, the lead's signature).
  */
 export async function NcDetailView({ v2, id }: { v2: boolean; id: string }) {

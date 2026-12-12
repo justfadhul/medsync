@@ -209,7 +209,7 @@ export function SupplyModelDialog({ locationId, name }: { locationId: string; na
 const REGIONS = ["uganda", "africa", "international"] as const;
 
 /**
- * Add or edit a supplier or facility. Adding offers MedSync's sourced supplier list (`data/pharmacy/suppliers.v1.json`,
+ * Add or edit a supplier or facility. Adding offers Tether's sourced supplier list (`data/pharmacy/suppliers.v1.json`,
  * owner item 1) as one-click choices that fill the form; one already at this hospital (`added`, by name) shows as
  * added. Typing stays for anyone else. Saved by the same `saveCounterparty`.
  */

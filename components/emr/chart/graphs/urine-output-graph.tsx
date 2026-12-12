@@ -20,7 +20,7 @@ import { mlWords, plural, trendWords } from "./words";
 /**
  * Urine output per hour (MONITORING-CHARTS.md §3, graph 2) against a dashed amber line at
  * 0.5 mL/kg/h × the vitals weight, labelled "KDIGO oliguria threshold, to verify". Hours below the
- * line are drawn like any other: MedSync does not flag them. No weight, no line, and the reason in
+ * line are drawn like any other: Tether does not flag them. No weight, no line, and the reason in
  * words. "Not measured" is written in the hour, never drawn as an empty bar.
  */
 

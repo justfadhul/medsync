@@ -74,7 +74,7 @@ const ARV_A1C = {
 /** Morphology and the obstetric date rule are conventions, not guidelines. */
 const CONVENTION: Citation = {
   standard: "local",
-  version: "MedSync clinical reasoning",
+  version: "Tether clinical reasoning",
   title: "Laboratory and obstetric convention — not a guideline position",
   retrieved: RETRIEVED,
   csoSigned: false,

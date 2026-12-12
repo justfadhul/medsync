@@ -6,10 +6,10 @@
  * and og:url point at a domain that does not serve this build.
  */
 export const SITE_URL = "https://medsync.health" as const;
-export const SITE_NAME = "MedSync" as const;
-export const SITE_TITLE = "MedSync — A digital hospital that doesn't stop at the gate" as const;
+export const SITE_NAME = "Tether" as const;
+export const SITE_TITLE = "Tether — A digital hospital that doesn't stop at the gate" as const;
 export const SITE_DESCRIPTION =
-  "MedSync is the hospital operating system for Uganda that follows patients home, so warning signs reach the care team in time." as const;
+  "Tether is the hospital operating system for Uganda that follows patients home, so warning signs reach the care team in time." as const;
 
 /**
  * The Open Graph fields every public page shares. A page-level `openGraph`

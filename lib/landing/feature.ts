@@ -42,7 +42,7 @@ export function isTetherHost(
 
 /**
  * What the Tether domain opens: sign-in and sign-up, emergency, and the booking side of each workspace. The
- * clinical workspaces (record, lab, pharmacy, wards, HMIS, IPC, NCD) stay on MedSync's domain.
+ * clinical workspaces (record, lab, pharmacy, wards, HMIS, IPC, NCD) stay on Tether's domain.
  */
 const TETHER_OPEN = [
   "/sign-in",

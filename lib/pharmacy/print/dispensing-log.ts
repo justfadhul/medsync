@@ -8,7 +8,7 @@ import { printTime } from "@/lib/pharmacy/print/label";
  * day it was supplied, DL-2), and passes the hospital's column map.
  *
  * - DL-1 One row per supply event (one batch). Columns follow the hospital's HMIS 016 map; until the
- *   pharmacy in charge confirms it, the log carries B-77 at the top and prints MedSync's own order.
+ *   pharmacy in charge confirms it, the log carries B-77 at the top and prints Tether's own order.
  * - DL-2 A back-entered row shows the sheet's time and is marked (B-74). A reversed supply, and one
  *   recorded in error, stay on the log, struck through, with the reason (B-48, B-49).
  * - DL-3 Rows = supply events. Nothing is filtered or merged here.
@@ -35,7 +35,7 @@ export type LogFact =
   | "prescription"
   | "supplied_by";
 
-/** MedSync's order, printed while the map is unconfirmed. */
+/** Tether's order, printed while the map is unconfirmed. */
 export const DEFAULT_LOG_COLUMNS: readonly { heading: string; fact: LogFact }[] = [
   { heading: "Time", fact: "time" },
   { heading: "Patient", fact: "patient_name" },
@@ -50,7 +50,7 @@ export const DEFAULT_LOG_COLUMNS: readonly { heading: string; fact: LogFact }[] 
 
 export interface LogColumnMap {
   confirmed: boolean;
-  /** In the book's order; `fact: null` is a column MedSync cannot fill (printed blank). */
+  /** In the book's order; `fact: null` is a column Tether cannot fill (printed blank). */
   columns: readonly { heading: string; fact: LogFact | null }[];
 }
 

@@ -85,7 +85,7 @@ export const CLAIMS: readonly Claim[] = [
     group: "ward",
     title: "Mobile Money.",
     description: "Self-pay through the wallet patients already use.",
-    // Payments are deferred (ADR 0094); MedSync charges nothing (ADR 0092).
+    // Payments are deferred (ADR 0094); Tether charges nothing (ADR 0092).
     status: "planned",
   },
   {

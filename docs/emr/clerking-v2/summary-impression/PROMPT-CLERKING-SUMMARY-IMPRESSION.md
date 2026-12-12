@@ -111,7 +111,7 @@ Clerking v2 laws 1 to 14 and examination laws E1 to E8 apply unchanged. This bui
 **SI2. The clinician names things.**
 
 - The syndrome and every diagnosis are the clinician's words or picks.
-- MedSync suggests diagnoses only under "Also considered with these findings", labelled as decision support, and never adds one itself.
+- Tether suggests diagnoses only under "Also considered with these findings", labelled as decision support, and never adds one itself.
 - It never ranks, scores or states a probability. Likely, Possible and Unlikely are the clinician's words.
 
 **SI3. Suggested is not recorded.**
@@ -195,7 +195,7 @@ Confirm each at Phase 0 against code and data. Write failing tests for S-1 (no S
    - Chips: **Who** (age, sex) and **Onset** (acute or chronic, with the duration from the complaint).
    - **Course**, dashed "Not recorded" until the complaint records better, worse or unchanged.
    - **Syndrome**, a teal-edged free-text field with the placeholder "In your words, e.g. hypothermia with bradycardia".
-   - The caption "The syndrome is always your words. MedSync never names a syndrome or a diagnosis for you."
+   - The caption "The syndrome is always your words. Tether never names a syndrome or a diagnosis for you."
 4. **Mode switch:** **Composed** or **In my words**, with a note on the right ("From steps 01 02 03 04 06 07 · updates as you change them").
 5. **Composed paragraph:**
    - Each sentence ends in mono step tags (`01`, `07`). They are real buttons.
@@ -263,7 +263,7 @@ Confirm each at Phase 0 against code and data. Write failing tests for S-1 (no S
   - the clinician's options;
   - a classifier result shown with "Use as the grade";
   - a named scale.
-  - Caption: "Your grading. MedSync does not grade automatically without a signed rule."
+  - Caption: "Your grading. Tether does not grade automatically without a signed rule."
 - **Tests that would help decide:** each with **Add to plan** or **In plan**.
 - **Why is it unlikely?** (a must-not-miss marked Unlikely).
 - **Your reasoning:** a textarea.
@@ -504,7 +504,7 @@ Use the prototype's wording exactly, with these fixed strings:
 - "Add “{text}” as typed, not coded"
 - "Final (senior)"
 - "Final · awaiting senior co-signature"
-- "Your grading. MedSync does not grade automatically without a signed rule."
+- "Your grading. Tether does not grade automatically without a signed rule."
 - "Accept suggested"
 - "Reasoning aids awaiting sign-off"
 

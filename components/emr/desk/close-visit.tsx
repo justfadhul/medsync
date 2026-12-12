@@ -548,7 +548,7 @@ function AdmitFields({
         </Group>
       ) : d.wardId ? (
         <p className="text-body-s text-muted-foreground">
-          This hospital does not track beds on MedSync yet: the ward gives the bed.
+          This hospital does not track beds on Tether yet: the ward gives the bed.
         </p>
       ) : null}
     </>

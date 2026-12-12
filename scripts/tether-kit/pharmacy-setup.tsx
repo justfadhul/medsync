@@ -504,7 +504,7 @@ export function SetupPage() {
 
 /* ─── Going live ────────────────────────────────────────────────────────────────────────────────────── */
 
-/** An item MedSync checks itself counts from the records where it can, else from its own tally. */
+/** An item Tether checks itself counts from the records where it can, else from its own tally. */
 function progOf(s: PharmState, X: SetupState, it: GoItem): [number, number, string] | null {
   if (it.kind !== "auto") return null;
   if (it.id === "rules") {
@@ -553,7 +553,7 @@ const PHASES: { id: SetupState["go"]["phase"]; title: string; body: string }[] =
   {
     id: "live",
     title: "Parallel run · 2 weeks",
-    body: "MedSync is the record. Paper registers continue beside it, and differences are checked daily.",
+    body: "Tether is the record. Paper registers continue beside it, and differences are checked daily.",
   },
   {
     id: "retired",
@@ -584,9 +584,9 @@ const EFFECT: Record<string, Record<string, string>> = {
   },
   q24: {
     "Electronic and paper side by side":
-      "Registers are kept in MedSync and on paper. Balance checks compare both.",
+      "Registers are kept in Tether and on paper. Balance checks compare both.",
     "Electronic only, paper retired after the parallel run":
-      "Paper registers stop when the parallel run ends; MedSync is the only register.",
+      "Paper registers stop when the parallel run ends; Tether is the only register.",
   },
   hmis: {
     "Columns match the paper forms": "Reports leave draft and can be submitted.",
@@ -1021,7 +1021,7 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
             </p>
             <p className="text-ui text-tk-ink-2 m-0 max-w-[65ch]">
               {live
-                ? "Paper registers continue for the 2-week parallel run. Differences between paper and MedSync are checked daily."
+                ? "Paper registers continue for the 2-week parallel run. Differences between paper and Tether are checked daily."
                 : `${doneN} of ${all.length} done${overdue.length ? ` · ${overdue.length} overdue` : ""}${
                     blockersLate.length
                       ? ` · ${plural(blockersLate.length, "blocker is", "blockers are")} due after the go-live date`
@@ -1111,7 +1111,7 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
                       x.go.phase = "retired";
                       log(x, "Paper registers retired");
                     });
-                    say("Paper registers retired. MedSync is the only record.");
+                    say("Paper registers retired. Tether is the only record.");
                   }}
                 >
                   Retire paper
@@ -1439,7 +1439,7 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
         open={goOpen}
         onClose={() => setGoOpen(false)}
         title={`Go live on ${fmtD(G.target)}`}
-        description="From then, every dispense, count and handover is recorded in MedSync. Paper registers continue beside it for the 2-week parallel run."
+        description="From then, every dispense, count and handover is recorded in Tether. Paper registers continue beside it for the 2-week parallel run."
       >
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {(
@@ -1486,7 +1486,7 @@ function GoingLive({ toTab }: { toTab: (t: SetupTab) => void }) {
                   });
                   if (both) {
                     setGoOpen(false);
-                    say("MedSync is live. The parallel run has started.");
+                    say("Tether is live. The parallel run has started.");
                   } else say("Signed. Waiting for the other signature.");
                 }}
               >
@@ -3302,7 +3302,7 @@ function RulesTab({
   return (
     <>
       <Panel
-        title="Every rule MedSync enforces"
+        title="Every rule Tether enforces"
         count={total}
         actions={<Find label="Search rules, e.g. witness" value={q} onChange={setQ} />}
       >
@@ -5296,7 +5296,7 @@ function PeopleTab({
             <li className="flex flex-col gap-1 px-3 py-2">
               <span className="text-cap text-tk-ink-3">Example SMS, sent at {X.remTime}</span>
               <span className="text-ui text-tk-ink bg-tk-sunk rounded-ctl px-2.5 py-1.5">
-                MedSync: Hello Joan, you are on Day shift tomorrow, Sat 12 Dec, at Dispensary,
+                Tether: Hello Joan, you are on Day shift tomorrow, Sat 12 Dec, at Dispensary,
                 08:00–17:00.
               </span>
             </li>
@@ -6287,7 +6287,7 @@ function MessagesTab({ openRules }: { openRules: (g: string) => void }) {
                   value: r.ex.value,
                   hint: r.ex.hint,
                   fixed: {
-                    start: `MedSync ${facility}: {first name}, `,
+                    start: `Tether ${facility}: {first name}, `,
                     end: " Reply STOP to stop.",
                   },
                   onToggle: (on) => {

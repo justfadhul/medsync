@@ -9,7 +9,7 @@ import { requireReceptionScope } from "@/lib/reception/scope";
 import { DEFAULT_TIME_ZONE } from "@/supabase/functions/_shared/slots";
 import { RecordPayment } from "./_components/record-payment";
 
-export const metadata: Metadata = { title: "Lab payments · Reception · MedSync" };
+export const metadata: Metadata = { title: "Lab payments · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

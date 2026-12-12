@@ -1,6 +1,6 @@
 /**
  * Service-role callers (Gate F, ADR 0091). The `system-*` functions are
- * reached by MedSync's own servers — the USSD and inbound-SMS routes — with
+ * reached by Tether's own servers — the USSD and inbound-SMS routes — with
  * the project's service-role key as the Bearer token. There is no user, so
  * a user JWT is refused outright (`not callable with a user JWT`), and every
  * audit row is attributed to the system actor: a real `auth.users` row named

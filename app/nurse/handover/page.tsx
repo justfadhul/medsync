@@ -8,7 +8,7 @@ import { users } from "@/db/schema/users";
 import { requireNurseScope } from "@/lib/nurse/scope";
 import { HandoverForm } from "./_components/handover-form";
 
-export const metadata: Metadata = { title: "Handover · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Handover · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 const SHIFT_LABEL: Record<string, string> = {

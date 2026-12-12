@@ -11,7 +11,7 @@ import { researchText } from "@/lib/lab/research-store";
 import { bootLane, clinician, department, hospital, laneOn } from "./_pglite";
 
 describe("research measures (pure)", () => {
-  it("maps units to MedSync's spellings and keeps only verified, active LOINC codes", () => {
+  it("maps units to Tether's spellings and keeps only verified, active LOINC codes", () => {
     const m = researchMeasures(researchText());
     expect(m.get("obs.wbc")).toMatchObject({
       resultType: "number",

@@ -24,7 +24,7 @@ interface StatProps {
 
 /**
  * One count with its basis, a domain tile and an optional proportion bar —
- * the strip a console opens with (MedSync Chroma, ADR 0162).
+ * the strip a console opens with (Tether Chroma, ADR 0162).
  */
 export function StatCard(stat: StatProps) {
   return (

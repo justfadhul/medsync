@@ -11,7 +11,7 @@ import { SetupHeader } from "../_components/setup-header";
 import { LoadDemoDay } from "./load-button";
 import { RemoveDemo } from "./remove-button";
 
-export const metadata: Metadata = { title: "Demo lab day · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Demo lab day · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 // One load writes a whole demo lab through the real stores (about 30 accounts and several hundred rows).
 export const maxDuration = 60;

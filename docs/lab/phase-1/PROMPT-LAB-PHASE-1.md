@@ -16,7 +16,7 @@
 
 ## 0. What we are building, in one paragraph
 
-Today a critical result leaves the lab silently. Nothing flags it, nobody is told, and the doctor finds it only by opening the results page. Units and reference ranges are typed by hand on each result, the lab stops when the network stops, and a hospital can run two different result paths. This slice builds the floor a hospital must stand on before it uses the lab for real patients. **A technologist can mark a result critical, and that mark reaches a doctor, is acknowledged or escalates, and is never lost.** Once limits are signed, MedSync flags critical values itself. Every result carries **a unit fixed by the catalogue** and **a range from a signed store**. The lab can **work on paper during downtime and enter results afterwards with their true times**. And each hospital is moved onto **one result path**.
+Today a critical result leaves the lab silently. Nothing flags it, nobody is told, and the doctor finds it only by opening the results page. Units and reference ranges are typed by hand on each result, the lab stops when the network stops, and a hospital can run two different result paths. This slice builds the floor a hospital must stand on before it uses the lab for real patients. **A technologist can mark a result critical, and that mark reaches a doctor, is acknowledged or escalates, and is never lost.** Once limits are signed, Tether flags critical values itself. Every result carries **a unit fixed by the catalogue** and **a range from a signed store**. The lab can **work on paper during downtime and enter results afterwards with their true times**. And each hospital is moved onto **one result path**.
 
 **Done when:** every result marked critical has an alert, and an acknowledgement or an escalation, inside the signed time. No result is released without a catalogue unit. The site has run one downtime drill.
 
@@ -25,9 +25,9 @@ Today a critical result leaves the lab silently. Nothing flags it, nobody is tol
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap and the design canvas. Report every disagreement at STOP 0.
-2. **The plan:** the _MedSync Laboratory Roadmap_, version 2, "Phase 1: The safety floor" and "The floor: six conditions" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
+2. **The plan:** the _Tether Laboratory Roadmap_, version 2, "Phase 1: The safety floor" and "The floor: six conditions" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
 3. **The UI reference:** the design canvas _Lab Phase 1 UI Preview_ (https://claude.ai/artifact/HUw8JeHp5qin66iZ8hC3Kv). Artboards 1–14 are this slice. Section 5 names the artboard for each screen.
-   - The canvas is drawn in MedSync Chroma. Build with the design system in force on this branch (Law 14).
+   - The canvas is drawn in Tether Chroma. Build with the design system in force on this branch (Law 14).
    - Every patient, range, limit, response time and code on the canvas is **an example and not a signed value**. Copy none of them into code or seeds.
    - Where this prompt and the canvas differ, this prompt wins. The known differences are listed in 5.10.
 4. **Design and decisions:** `DESIGN-medsync.md`, ADR 0097 (plum = place), ADR 0077 (two-step validation and its open follow-up), HARMONISATION §9, Owner Runbook §8, and the lab Phase 0 ADRs (access model, worklist, turnaround, flagging state).
@@ -154,7 +154,7 @@ The right-hand column becomes the **Mark as critical** panel. The results stay v
   - `Acknowledged 10:59 by {cadre}`, neutral;
   - `Acknowledged by phone 10:48 · logged by {cadre}`, neutral.
 - **The detail panel:** two identifiers; the timeline of events (6.4), each with its time and actor; then **Log a phone call**:
-  - _Who did you speak to?_ A staff search limited to this hospital, plus "Someone not on MedSync" with name and role as text;
+  - _Who did you speak to?_ A staff search limited to this hospital, plus "Someone not on Tether" with name and role as text;
   - _They read the result back correctly_ (checkbox);
   - **Log call**. A call with read-back to a clinician who may acknowledge stops the escalation clock (CA-9). A call to anyone else is recorded as _Ward informed_ and does not;
   - **Could not reach anyone**: escalates at once.
@@ -184,7 +184,7 @@ The right-hand column becomes the **Mark as critical** panel. The results stay v
 
 - **SMS** goes at the same time as the in-app alert, through the existing SMS provider interface. Live sending is a hospital setting, **off by default**; with it off, the logging mock is the transport and the lab's panel says _"SMS is off at this hospital. Phone the ward."_
 - **Templates** (Appendix A) carry a status: `draft` → `approved` by two different users. Only approved templates send.
-- **No patient, test or value** in any template. The message names the ward or department and asks the reader to open MedSync or call the lab.
+- **No patient, test or value** in any template. The message names the ward or department and asks the reader to open Tether or call the lab.
 - **Push** is specified (same text) and **not built**: it arrives with the mobile app after Gate CG.
 
 ### 5.6 Set-up: the test catalogue (artboard 9)
@@ -214,7 +214,7 @@ For viewers with `lab.manage`. Registered under a **Set-up** group in the lab na
 - **Response times:** _Acknowledge within {n} minutes_; then each escalation level with its recipients and its own time. All values are typed by the hospital and signed. The page ships with **no defaults**.
 - **Critical-results contacts** (not on the canvas; build it on this page): per department, an ordered list of staff for escalation level 1, defaulting to the head of department from the hub; and a hospital-level list for level 2. A department with no level-1 contact shows amber, _"Nobody will receive escalations for {department}."_
 - **Sign-off:** the same two signatures as ranges. Limits and response times are signed as two separate sets, so response times can be signed first and hand-marked alerts can go live before any limit exists.
-- **The banner** states the truth for this hospital: not signed, so MedSync does not flag automatically; or signed, with the date and version.
+- **The banner** states the truth for this hospital: not signed, so Tether does not flag automatically; or signed, with the date and version.
 
 ### 5.9 Downtime (artboards 12 and 13) and cut-over (artboard 14)
 
@@ -236,7 +236,7 @@ For viewers with `lab.manage`. Registered under a **Set-up** group in the lab na
 - **Lab navigation after this slice:** Worklist · Criticals · Released today · Rejected · Downtime entry, then **Set-up:** Test catalogue · Reference ranges · Critical limits. Each item appears only when its flag is on and the viewer holds the permission.
 - **Flags:** `labCriticals` (5.2–5.5, 5.8) · `labUnitsRanges` (5.1, 5.6, 5.7) · `labDowntime` (5.9 downtime). Cut-over is not a flag: it is the audited switch of `EMR_V1` for one hospital.
 - **Differences from the canvas, where this prompt wins:**
-  - "Senior on call" on the canvas means the level-1 critical-results contact. MedSync has no on-call roster;
+  - "Senior on call" on the canvas means the level-1 critical-results contact. Tether has no on-call roster;
   - the push notification is not built;
   - the phone artboards are the responsive web, not the mobile app;
   - the sidebar's "Find a specimen" box is not built (roadmap Phase 2);
@@ -667,7 +667,7 @@ Then: the timed trial of the acknowledgement and back-entry budgets with two or 
 | D-LAB1-04 | Phone acknowledgement                                              | A logged call with read-back to a clinician who may acknowledge closes the alert, names that clinician, and can be disputed by them. A call to anyone else does not stop the clock                                                                            |
 | D-LAB1-05 | Informing the ward's nurse in charge                               | Yes, if the nurse workspace has a notifications surface on this branch. Otherwise record the seam and leave it to the nurse workspace prompt                                                                                                                  |
 | D-LAB1-06 | Second verifier for criticals                                      | A per-hospital setting, off by default, with a recorded solo reason. A lone technologist at night must never have to hold a critical                                                                                                                          |
-| D-LAB1-07 | The escalation ladder                                              | Level 0: ordering clinician and current responsible clinician. Level 1: the department's critical-results contacts, defaulting to the head of department. Level 2: the hospital's contacts. MedSync has no on-call roster, so these contacts stand in for one |
+| D-LAB1-07 | The escalation ladder                                              | Level 0: ordering clinician and current responsible clinician. Level 1: the department's critical-results contacts, defaulting to the head of department. Level 2: the hospital's contacts. Tether has no on-call roster, so these contacts stand in for one |
 | D-LAB1-08 | Response times (CSO)                                               | The hospital sets and signs them. No default ships. Consult RCPath G158 (rapid communication within 2 hours for its type A results) and the lab's own procedure. With none signed, alerts still send and nothing escalates automatically                      |
 | D-LAB1-09 | A test whose range is not yet signed                               | The technologist types the range as today and the result is marked "unsigned range". The alternative is to show no range                                                                                                                                      |
 | D-LAB1-10 | Critical limits (CSO, with the laboratory lead)                    | Per hospital, per test, with an age band and a source for each. RCPath G158 Appendix A is a starting point to adapt, and it expects local agreement. No value is proposed in this prompt                                                                      |

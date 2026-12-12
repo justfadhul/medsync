@@ -475,7 +475,7 @@ export const MEDICINES = {
     noMatch: "No medicine matches.",
     showAll: "Show all",
     none: "No medicines stocked yet.",
-    noneNext: "Add them from MedSync's catalogue.",
+    noneNext: "Add them from Tether's catalogue.",
     groupHead: (cls: string, n: number) => `${cls} · ${n}`,
   },
   cols: {

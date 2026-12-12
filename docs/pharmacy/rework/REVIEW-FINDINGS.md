@@ -1,6 +1,6 @@
 # Review findings (condensed from "Pharmacy Workspace Review", 29 Oct 2026)
 
-Code paths are relative to the MedSync repo as reviewed (`feat/pharmacy-stock-up-polish` @ c7b5ae79). Verify before acting; unverified claims are marked.
+Code paths are relative to the Tether repo as reviewed (`feat/pharmacy-stock-up-polish` @ c7b5ae79). Verify before acting; unverified claims are marked.
 
 ## C1 · Critical — In production, a normal hospital's pharmacy is view only, and no screen can change that
 

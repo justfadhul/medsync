@@ -414,7 +414,7 @@ async function applyNewBarcode(tx: EmrTx, by: string, proposalId: string) {
 
 /**
  * The catalogue team settles a conflict (4.8): links to the pack that is right go back to local (a hospital's) or
- * confirmed (shared); every other link of that code is withdrawn. MedSync never chooses (GATE A §3). Curators only.
+ * confirmed (shared); every other link of that code is withdrawn. Tether never chooses (GATE A §3). Curators only.
  */
 export async function resolveCodeConflict(
   tx: EmrTx,

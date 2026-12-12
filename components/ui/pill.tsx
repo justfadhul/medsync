@@ -7,7 +7,7 @@ import { StatusPill } from "@/components/medsync/status-pill";
 import { Tag } from "@/components/medsync/tag";
 
 /**
- * Compact chip for a table cell or list row (ADR 0162, MedSync Chroma).
+ * Compact chip for a table cell or list row (ADR 0162, Tether Chroma).
  *
  * Two shapes, never told apart by hue alone:
  *   - the six CLINICAL tones render the round `StatusPill` (icon + word) in the
@@ -32,7 +32,7 @@ export type PillTone =
 
 const TAG_HUE: Record<Exclude<PillTone, ClinicalStatus>, Hue> = {
   neutral: "slate",
-  // Teal tags mean "enrolled / active in MedSync".
+  // Teal tags mean "enrolled / active in Tether".
   active: "teal",
   info: "sky",
   notice: "iris",

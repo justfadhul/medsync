@@ -300,7 +300,7 @@ export async function recordQcRun(
     });
   if (decision !== "rejected") return { id, decision, ncId: null };
 
-  // §5.2 step 6: the nonconformity (owner the lead), the hold as MedSync's action, and the look-back.
+  // §5.2 step 6: the nonconformity (owner the lead), the hold as Tether's action, and the look-back.
   const rules = [...new Set(breaks.filter((b) => b.kind === "reject").map((b) => b.rule))].join(
     ", ",
   );
@@ -326,7 +326,7 @@ export async function recordQcRun(
       payload: {
         actionId: "hold",
         what: `Hold release of ${name} on ${device.model}`,
-        who: "MedSync",
+        who: "Tether",
         by: today,
       },
       at: now,

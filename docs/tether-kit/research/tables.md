@@ -1,6 +1,6 @@
 # Tables: Pinterest research
 
-Research for the kit's `Table` (owner requests, 28–29 Nov 2026): tables that become simple cards when narrow, with each row its own card; variations with and without a profile picture; fitted to MedSync's uses. Collected 28 Nov 2026. The references are third-party designs, kept here for study only.
+Research for the kit's `Table` (owner requests, 28–29 Nov 2026): tables that become simple cards when narrow, with each row its own card; variations with and without a profile picture; fitted to Tether's uses. Collected 28 Nov 2026. The references are third-party designs, kept here for study only.
 
 ## Sources
 
@@ -113,7 +113,7 @@ The kit's `Table` (`docs/tether-kit/components/Table.md`) already turns each row
 10. **Pager on a phone:** "21 to 40 of 134" with Previous and Next only; page numbers on the desk.
 11. **Dates and IDs:** `19 OCT 2026` and 24-hour times in tables, IDs and codes in Geist Mono, as `DESIGN-medsync.md` sets out.
 
-### Mapped to MedSync
+### Mapped to Tether
 
 | Use                           | Desk                                                                                                                                                           | Phone card                                                                                                                                                                        |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

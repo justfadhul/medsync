@@ -53,7 +53,7 @@ Written 12 Oct 2026 at the end of the session that built Lab Phase 1 and prepare
 
 - Three concepts the research calls new already exist and match: `obs.eosinophils_abs`, `obs.bicarbonate` and `obs.aptt`.
 - The research wrote invalid UCUM. Use the valid forms: `{copies}/mL`, `m[IU]/L`, `mL/min/{1.73_m2}`, `{count}` (F-1).
-- The research uses a `text` value type. MedSync has no such type; free text is `as_typed`.
+- The research uses a `text` value type. Tether has no such type; free text is `as_typed`.
 - Phase 1's laws stand: fixed units with no conversion; no clinical numbers in code or seeds; two signatures; red only for genuine emergencies; centred `EditorDialog` pop-ups only.
 - Do not use the CBC report photo the owner shared. It is a real patient's record. The DH-615 parameter list in the research is the source.
 

@@ -43,7 +43,7 @@ export async function nextNcNumber(tx: EmrTx, hospitalId: string, now: Date) {
 }
 
 /**
- * NC-1, NC-2: a nonconformity MedSync opens by itself (owner the lead, opened by MedSync), numbered
+ * NC-1, NC-2: a nonconformity Tether opens by itself (owner the lead, opened by Tether), numbered
  * NC-{year}-{n} per hospital, with the lead notified in the app (a `notified` event). A lab with no lead
  * still opens it, with no owner (fail loud on Quality today, not silent).
  */

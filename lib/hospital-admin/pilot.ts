@@ -14,7 +14,7 @@ import {
 } from "@/supabase/functions/_shared/slots";
 
 /**
- * Pilot numbers, week by week (MedSync Book pilot). Per hospital, then per
+ * Pilot numbers, week by week (Tether Book pilot). Per hospital, then per
  * clinic line: bookings made and how, missed visits, and two median waits.
  *
  * Same boundary as ./reports: every read is a COUNT or an array of minutes

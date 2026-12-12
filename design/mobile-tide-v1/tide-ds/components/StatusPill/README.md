@@ -1,6 +1,6 @@
 # StatusPill
 
-The state of a reading or a request, round, always with its icon and word; its colours are owned by the Clinical Safety Officer and carried unchanged from MedSync.
+The state of a reading or a request, round, always with its icon and word; its colours are owned by the Clinical Safety Officer and carried unchanged from Tether.
 
 **Use** under a reading ("In your range", "Above your target", "Danger") and on requests that wait on the clinic ("Waiting for the clinic"). The target in the words comes from the patient's own clinician-set target.
 

@@ -1,11 +1,11 @@
 12
-PRD · MedSync Patient App Redesign (Tide v1)
-PRD · MedSync Patient App Redesign (Tide
+PRD · Tether Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide
 v1)
 Oct 17, 2026 ·
 @Usama F adhul
 Summary
-Tide v1 rebuilds the MedSync patient app (Expo) around one calm, near-white design
+Tide v1 rebuilds the Tether patient app (Expo) around one calm, near-white design
 language, with 22 screens, a floating pill nav and motion on every screen. It also fills the
 gaps the old app had: getting in, booking, notifications, Help, and a full dark mode.
 What is new compared with the current app:
@@ -22,7 +22,7 @@ Me: a flipping health card, people I care for , privacy , language and text size
 Safety: a Help · SOS emergency flow reachable from every screen, plus a dangerous-
 reading interrupt.
 Notifications with actions inside each notification.
-The prototype is the design canvas "MedSync Mobile · Phase 1 Look and Feel" (pages "v2 ·
+The prototype is the design canvas "Tether Mobile · Phase 1 Look and Feel" (pages "v2 ·
 Tide" and "v2 · Tide dark"). The build prompt is claude/PROMPT-MOBILE-TIDE-V1.md.
 Problem, goals and success metrics
 The current patient app covers monitoring and adherence, but it feels busy and has no
@@ -30,7 +30,7 @@ real path in, out or across. Getting in, booking and safety are thin, and nothin
 patient what is happening next. P atients are often older , on low-end Android phones, with
 intermittent data and mixed literacy .
 Page 1 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 Goals
 1. A patient can get in, see their day and act on it in under 30 seconds.
 2. Logging a reading or a dose takes two taps from anywhere, without leaving the screen
@@ -60,7 +60,7 @@ Secondary users: a f amily member who manages a parent's care ("People I care fo
 the care team, who see what the patient logs.
 Product principles
 Page 2 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 Plain words, big targets, one clear action per card.
 Do things in place: sheets over new pages where the task is short.
 Never colour alone; every signal has words.
@@ -93,13 +93,13 @@ guardian.
 Help, SOS and the danger interrupt stay light in
 dark mode.
 Page 3 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 Law Rule
 Access 44 pt targets, 16 pt inputs, 200% text, screen-
 reader labels, reduced motion.
 Design system: Tide
-Tide is MedSync's patient design language, drawn from a calm schedule-app reference: a
-soft near-white ground, navy ink, pill controls and a tonal card cascade. MedSync's clinical
+Tide is Tether's patient design language, drawn from a calm schedule-app reference: a
+soft near-white ground, navy ink, pill controls and a tonal card cascade. Tether's clinical
 safety colours are kept unchanged.
 Role Light Dark
 P age #F6F7F9 #0B1120
@@ -126,7 +126,7 @@ Floating nav: a 358 × 92 pill with Home, Visits, a raised centre plus, Care and
 curve shares one centre: radius-36 ends, a radius-28 active pill with an even 8 pt inset,
 and a cradle that is a true circle around the plus.
 Page 4 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 Theme: System, Light or Dark in settings; System by def ault. Emergency screens ignore
 it and stay light.
 Motion. Every screen f ades and settles in, its sections rise in order , and Home's cascade
@@ -137,7 +137,7 @@ f ade.
 Features
 1. Getting in
 Splash: navy with a soft teal glow .
-"MedSync" rises in letter by letter , followed by a light
+"Tether" rises in letter by letter , followed by a light
 sheen and "Y our care, in sync.
 " Below sit the hospital name, a loading bar with status
 lines, Sign in,
@@ -147,7 +147,7 @@ three method tiles.
 Phone code: +256, a 6-box SMS code, a resend timer , and "staff will never ask for
 this code"
 .
-P assword: MedSync number , phone or email; show/hide; forgot password; a
+P assword: Tether number , phone or email; show/hide; forgot password; a
 fingerprint toggle for next time.
 Health card: a camera scan view with corner brackets, a moving scan line and a
 torch, then "Continue as"
@@ -160,11 +160,11 @@ Google-Maps-style map to pin home (tap, zoom, use my location).
 3. Y our sign-in: email, and a password of 12 or more characters with a strength bar .
 4. Consent: a versioned data notice (required) and SMS reminders (optional,
 unticked).
-Done screen: the MedSync number , plus what is asked later in the profile.
+Done screen: the Tether number , plus what is asked later in the profile.
 2. Home and quick actions
 Home:
 Page 5 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 "Hello" with the bell and Help, and T oday / This week pills.
 Mood f aces that pop and become a week strip.
 "Here is your day" as a stacked cascade (morning medicine, BP reading, care team
@@ -204,7 +204,7 @@ Ask for a day: a day rail bleeding off the edge, morning or afternoon as "doors 
 who to see, pay now or later , and a note.
 Tickets (both routes):
 Page 6 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 a real tear-off ticket: the hospital name, a big place number or date, a perforation
 with notches, the details (with Time "Not promised"), a barcode and the code;
 works offline;
@@ -240,12 +240,12 @@ a one-line meaning per panel.
 Move and eat: steps and activity rings, walks, an exercise precaution card with a red
 get-help button, a plate guide with Ugandan foods, and water .
 Page 7 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 Care team chat: opens on a lab results card from the doctor . Also readings, voice
 notes, refill requests and quick replies.
 5. Me
 Health card: shaped like a bank card. T ap it to flip:
-front: the MedSync number , card holder , primary doctor and QR;
+front: the Tether number , card holder , primary doctor and QR;
 back: an emergency summary and a large QR.
 My health (conditions, allergies, medicines, documents).
 People I care for .
@@ -275,7 +275,7 @@ reworked
 in
 (auth)/splash New
 Page 8 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 # Screen Group App route New or
 reworked
 2 Sign in Getting
@@ -309,7 +309,7 @@ light)
 Reworked
 – Floating nav Shared component New
 Page 9 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 # Screen Group App route New or
 reworked
 – Mood f ace Shared component New
@@ -347,7 +347,7 @@ place
 Feature flags: mobileClinicalData , mobilePayments , mobileQrSignIn and
 mobileMapPin all start off . A "Demo data" ribbon shows wherever fixtures are used.
 Page 10 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
+PRD · Tether Patient App Redesign (Tide v1)
 Consent: versioned and hashed ( consentVersion , consentSha , smsVersion ,
 smsSha ). SMS consent is separate and unticked by def ault. Location for any other
 purpose needs a further separate consent.
@@ -372,8 +372,8 @@ Open questions (owner: Fadhul)
 1. Is 912 live as Uganda's ambulance short code, or keep 112 only? The Ministry announced
 912 for late 2025 (AllAfrica).
 Page 11 of 12
-PRD · MedSync Patient App Redesign (Tide v1)
-2. Health card QR: a signed, short-lived token (recommended) or the MedSync number
+PRD · Tether Patient App Redesign (Tide v1)
+2. Health card QR: a signed, short-lived token (recommended) or the Tether number
 only?
 3. Clinician ratings: allowed under UMDPC rules on advertising? Def ault off until legal
 review .
@@ -392,8 +392,8 @@ respected
 SMS and voice delivery choice; a guardian can
 manage care
 F acility switch, def ault off
-Links: prototype canvas "MedSync Mobile · Phase 1 Look and Feel" (pages v2 · Tide and v2
-· Tide dark); design system "MedSync Tide"
+Links: prototype canvas "Tether Mobile · Phase 1 Look and Feel" (pages v2 · Tide and v2
+· Tide dark); design system "Tether Tide"
 ; build prompt claude/PROMPT-MOBILE-TIDE-
 V1.md .
 Page 12 of 12

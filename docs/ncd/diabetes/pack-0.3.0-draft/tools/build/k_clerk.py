@@ -313,7 +313,7 @@ DX_REFS = {
     "REF-DX-RESULT-AGE-GLUCOSE": {"value": None, "unit": "days", "meaning": "How old a glucose result may be and still count as evidence at this visit", "source": None, "status": "needs-cso",
                                   "note": "A product parameter, not a guideline number (D-DM-08). No value is proposed here, so every atom that carries it is UNKNOWN until the CSO signs one: the laboratory glucose rules are dark by design, not by accident."},
     "REF-DX-ADULT-AGE": {"value": 16, "unit": "years", "meaning": "Below this age the Plan offers recognition and referral only; no adult target, interval or treatment review is shown", "source": None, "status": "needs-cso",
-                         "note": "MedSync's own rule (briefing Part 4), not a guideline number. It must match the age band the NCD catalog calls 'adult'."},
+                         "note": "Tether's own rule (briefing Part 4), not a guideline number. It must match the age band the NCD catalog calls 'adult'."},
     "REF-DX-RESULT-AGE-KIDNEY": {"value": 365, "unit": "days", "meaning": "How old an eGFR or ACR may be and still count for the yearly kidney check", "source": "WHO-HEARTS-D-2020", "status": "draft", "mirrors": "REF-DM-KID-SCREEN-INTERVAL"},
 }
 

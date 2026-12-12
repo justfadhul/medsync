@@ -112,12 +112,12 @@ Acronyms: NHLDS = National Health Laboratory and Diagnostic Services (the MoH de
 
 ---
 
-## What this means for MedSync Phase 4 (my analysis, not from sources)
+## What this means for Tether Phase 4 (my analysis, not from sources)
 
-1. **The real targets are IRRDS and its API, plus the LDR.** CPHL's VL and EID path today is: barcoded request form, hub rider, CPHL LIMS, then results through the VL dashboard, LabRDS SMS/USSD or EMR exchange. Neither API is published, so MedSync needs an NHLDS onboarding and data-sharing agreement. A public spec cannot be assumed.
+1. **The real targets are IRRDS and its API, plus the LDR.** CPHL's VL and EID path today is: barcoded request form, hub rider, CPHL LIMS, then results through the VL dashboard, LabRDS SMS/USSD or EMR exchange. Neither API is published, so Tether needs an NHLDS onboarding and data-sharing agreement. A public spec cannot be assumed.
 2. **Model the barcode or accession number as the join key.** That is how UgandaEMR does it (CPHL barcode = specimen identifier), and how IRRDS and A-LIS work (ULIN + SampleID).
 3. **Speak "UgandaEMR-flavoured FHIR"**: ServiceRequest + Specimen to send, and a pull keyed by specimen identifier to get results. Also build a conformant FHIR R4 layer for future HIE/OpenHIM work. Use `http://health.go.ug/cr/nationalid` for NIN and `https://hmis.health.go.ug/` with the DHIS2 org-unit code for facilities.
-4. **Keep a manual or paper fallback.** Paper results via the rider and dashboard printouts remain normal; MedSync should allow entering results returned on paper.
+4. **Keep a manual or paper fallback.** Paper results via the rider and dashboard printouts remain normal; Tether should allow entering results returned on paper.
 5. **Legal**: register with PDPO under s.29 and record purposes. Treat lab data as s.9 special personal data. Rely on s.7(2)(d) medical purposes and s.7(2)(b)(i) public duty for referral and LDR sharing. Use s.21 processor contracts. If hosting outside Uganda, satisfy s.19.
 
 ## Not verified or still open
@@ -337,7 +337,7 @@ _Security_
 - **Order:** the EMR creates a **FHIR R4 Task** (alternative: a ServiceRequest) in a Bundle with Patient, and sends it to the IOL, which routes it to the SHR and the LIS. The LIS sets Task to **accepted or rejected** and creates its own ServiceRequest. Orders are matched on **LOINC**. The status update goes back via the IOL to the EMR.
 - **Results:** the LIS creates DiagnosticReport → Observations, referencing Patient and Task. The EMR **polls for its Tasks with status `completed`**, then fetches the DiagnosticReports.
 
-**Suggested referral status mapping for MedSync** (my synthesis from the sources above; conf M):
+**Suggested referral status mapping for Tether** (my synthesis from the sources above; conf M):
 
 | Step                                          | Task.status                                        |
 | --------------------------------------------- | -------------------------------------------------- |
@@ -391,9 +391,9 @@ _Security_
   - Track each order through to acknowledgement (2.1).
   - Critical results need escalation and documentation (2.5).
   - Send LOINC codes with results (1.1).
-- **Counter-example:** Health Gorilla auto-files to one record when **several** match and auto-creates a patient when demographics are complete. Only incomplete or unresolvable results go to an "Unassigned Queue". MedSync should **not** copy this. https://developer.healthgorilla.com/docs/result-routing-and-matching — H.
+- **Counter-example:** Health Gorilla auto-files to one record when **several** match and auto-creates a patient when demographics are complete. Only incomplete or unresolvable results go to an "Unassigned Queue". Tether should **not** copy this. https://developer.healthgorilla.com/docs/result-routing-and-matching — H.
 
-**Recommended MedSync rule** (synthesis; conf M)
+**Recommended Tether rule** (synthesis; conf M)
 
 - Auto-file only when the accession/specimen ID (barcode) maps to a known order **and** at least one more patient identifier (MRN, or name + DOB) agrees.
 - Anything else goes to a **reconciliation queue**: no auto-create, no "best guess" filing, with the reason recorded and a human resolving it. Every resolution is audited.

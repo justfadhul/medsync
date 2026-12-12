@@ -11,7 +11,7 @@ import { DEFAULT_TIME_ZONE } from "@/supabase/functions/_shared/slots";
 import { LoadPharmacyDemo } from "./load-button";
 import { RemovePharmacyDemo } from "./remove-button";
 
-export const metadata: Metadata = { title: "Pharmacy demo · MedSync" };
+export const metadata: Metadata = { title: "Pharmacy demo · Tether" };
 export const dynamic = "force-dynamic";
 // One load writes a national referral hospital's pharmacy through the real stores (about 100 accounts, thousands of rows).
 export const maxDuration = 300;

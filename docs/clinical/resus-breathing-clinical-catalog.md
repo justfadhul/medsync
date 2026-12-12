@@ -1,4 +1,4 @@
-# MedSync — Resus · BREATHING: Clinical Findings & Action Catalog
+# Tether — Resus · BREATHING: Clinical Findings & Action Catalog
 
 ### Emergency-medicine-grade content for the Breathing (B) step of the ABCDE resus surface
 

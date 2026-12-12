@@ -45,7 +45,7 @@ export function DomainTile({
   className,
 }: {
   domain?: Domain;
-  /** Override the domain's hue (teal for MedSync-wide objects). */
+  /** Override the domain's hue (teal for Tether-wide objects). */
   hue?: Hue;
   icon: ReactNode;
   size?: keyof typeof SIZE;

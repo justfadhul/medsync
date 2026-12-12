@@ -270,7 +270,7 @@ export async function placeOrders(
     /**
      * Lab Phase 1 DT-3: the lab transcribes a paper request entered after downtime. The order is
      * the requesting clinician's (named on the form, a clinician here who may order); the lab user
-     * is recorded as the one who placed it in MedSync.
+     * is recorded as the one who placed it in Tether.
      */
     downtime?: { requestedByUserId: string; requesterCadre: string };
     /** Lab Phase 2 PC-1: the bedside operator (a nurse, midwife or clinician with poct.record). */

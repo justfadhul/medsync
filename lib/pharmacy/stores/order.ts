@@ -5,7 +5,7 @@ import { isExpired } from "@/lib/pharmacy/stock/ledger";
 
 /**
  * The order proposal (Pharmacy Phase 2, 5.9, 6.6: OQ-1 to OQ-7; D-PH2-09, D-PH2-13, D-PH2-16). Pure.
- * MedSync proposes; it never orders (Law 10). Every parameter is signed data passed in (Law 6): while one
+ * Tether proposes; it never orders (Law 10). Every parameter is signed data passed in (Law 6): while one
  * is missing nothing is computed and the result names it.
  */
 

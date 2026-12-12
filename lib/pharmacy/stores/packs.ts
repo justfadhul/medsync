@@ -22,7 +22,7 @@ import { fail, storeNeed } from "./write";
  * (a `signer` attestation, lib/auth/attest.ts). Signing retires the version in force (0122 `pss_one_signed`).
  *
  * Every kind has a Zod schema; nothing has a default (Law 6): a pack is what was signed. Write a draft opens with
- * MedSync's sourced starting draft (ADR 0469, `pack-templates.ts`), which acts only once signed like any other draft.
+ * Tether's sourced starting draft (ADR 0469, `pack-templates.ts`), which acts only once signed like any other draft.
  * Phase 1's kinds are supported only where a reader
  * states the shape: `message_name` ({name}), `witness_list` ({permissions}) and the coded lists ({items}).
  */

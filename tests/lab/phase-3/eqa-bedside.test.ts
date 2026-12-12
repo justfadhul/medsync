@@ -67,7 +67,7 @@ describe("external quality assessment (§6.7)", () => {
     expect(roundOverdue(round({ submittedOn: "2026-09-14" }), "2026-09-16")).toBe(false);
   });
 
-  it("EA-3 scores are the provider's; MedSync only reads them", () => {
+  it("EA-3 scores are the provider's; Tether only reads them", () => {
     expect(roundOutcome(round()).outcome).toBeNull();
     const scored = round({
       samples: [{ sampleId: "S1", conceptId: "obs.potassium", score: "acceptable" }],

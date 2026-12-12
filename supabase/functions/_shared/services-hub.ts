@@ -831,7 +831,7 @@ export interface DeptState {
 
 /**
  * What changes when `id` goes live or not. Going live with no start department makes it the start
- * (the first live department is where MedSync starts until the admin picks another). Switching off
+ * (the first live department is where Tether starts until the admin picks another). Switching off
  * the start department is refused while other live departments exist — choose a new start first.
  */
 export function liveChange(
@@ -849,7 +849,7 @@ export function liveChange(
   if (d.isStart && all.some((x) => x.id !== id && x.live && !x.archived)) {
     return {
       ok: false,
-      reason: "This is where you start with MedSync. Choose another start department first.",
+      reason: "This is where you start with Tether. Choose another start department first.",
     };
   }
   return { ok: true, makeStart: false };
@@ -864,7 +864,7 @@ export function startChange(
   if (d.parentId !== null) return { ok: false, reason: "A unit can't be the start department." };
   if (d.archived)
     return { ok: false, reason: "An archived department can't be the start department." };
-  if (!d.live) return { ok: false, reason: "Set the department live on MedSync first." };
+  if (!d.live) return { ok: false, reason: "Set the department live on Tether first." };
   return { ok: true };
 }
 

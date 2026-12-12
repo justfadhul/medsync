@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { doctorWorkspace } from "@/lib/workspace/feature";
 
 export const metadata: Metadata = {
-  title: "Resus · MedSync",
+  title: "Resus · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

@@ -26,7 +26,7 @@ type Tab = (typeof TABS)[number];
 
 /**
  * Downtime (prompt 5.10; Lab Phase 1 §5.9, DT-1 to DT-8 unchanged): four tasks, one per view. Enter the paper
- * forms written while MedSync was down, record the downtime, print blank numbered forms, record a drill.
+ * forms written while Tether was down, record the downtime, print blank numbered forms, record a drill.
  */
 export default async function BenchDowntimePage({
   searchParams,

@@ -1,5 +1,5 @@
 /**
- * ha-register-patient — the desk registers a walk-in who has no MedSync account (ADR 0475, migration 0291).
+ * ha-register-patient — the desk registers a walk-in who has no Tether account (ADR 0475, migration 0291).
  *
  * The record is an ordinary patient: an `auth.users` row with no credential (no password, an undeliverable
  * `@patients.medsync.invalid` address, `app_metadata.desk_registered = true`) and a `patient_profiles` row whose

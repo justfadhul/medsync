@@ -17,7 +17,7 @@ Reference for PROMPT-PHARMACY-WORKSPACE-V2.md. Every patient, count, batch and t
 | ws.css | Lab Workspace v2 desk styles (shared) |
 | rx.css | Pharmacy Phase 1 · Tide styles |
 | rx2.css | Pieces new in v2: flow strip, work rows, limits line, pace chart, week bars, pack rows |
-| ds/medsync-tide/tokens.json | MedSync Tide tokens |
+| ds/medsync-tide/tokens.json | Tether Tide tokens |
 | canvas.json | Board layout |
 
 Each .dc.html loads ./support.js, which only the design canvas provides; open the files as source, not in a browser.

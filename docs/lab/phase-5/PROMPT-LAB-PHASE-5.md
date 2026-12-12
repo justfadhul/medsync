@@ -41,13 +41,13 @@
 > - **The laboratory lead signs** each delta, panel and pattern rule, each autoverification rule set, the shadow run, and the daily review sample.
 > - **The facility IPC lead signs** the alert list with the laboratory lead. **The surveillance focal person** checks the notify-now list against the IDSR technical guidelines.
 > - **The data protection lead signs** the patient-results privacy notice and the consent wording.
-> - **Production sign-ups and patient access stay closed** until the privacy notice, the terms and the hospital's PDPO registration are published (MedSync standing decision).
+> - **Production sign-ups and patient access stay closed** until the privacy notice, the terms and the hospital's PDPO registration are published (Tether standing decision).
 
 ---
 
 ## 0. What we are building, in one paragraph
 
-A standard laboratory system stops at the doctor. MedSync holds the whole record, so it can do four things a separate LIS cannot.
+A standard laboratory system stops at the doctor. Tether holds the whole record, so it can do four things a separate LIS cannot.
 
 - **Patients see their own results** in the patient web app, but only after a clinician has reviewed them, and a critical result only after the clinician has spoken to the patient. Results come with the usual range on a number line, signed plain words, an action line and the doctor's note. HIV, the other restricted classes, pregnancy and tissue results never appear; they are given in person, as the HIV and AIDS Prevention and Control Act 2014 requires for HIV. A patient who asks gets an SMS that results are ready, with no test name and no value, following the wording NHLDS's own results system uses.
 - **Delta checks** compare each result with the patient's previous one and ask about the sample when the change is bigger than biology allows. They are decision support: the technologist records an outcome; the system never blocks on its own judgement.
@@ -68,13 +68,13 @@ A standard laboratory system stops at the doctor. MedSync holds the whole record
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap, the research notes and the canvas. Report every disagreement at STOP 0.
-2. **The plan.** The _MedSync Laboratory Roadmap_, version 2, section "Phase 5: Beyond a standard LIS" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw): patient results in the app (flag, CSO wording, data protection); delta checks and selective autoverification (CSO-signed rules); the infection prevention feed from microbiology (needs microbiology, IPC lead).
+2. **The plan.** The _Tether Laboratory Roadmap_, version 2, section "Phase 5: Beyond a standard LIS" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw): patient results in the app (flag, CSO wording, data protection); delta checks and selective autoverification (CSO-signed rules); the infection prevention feed from microbiology (needs microbiology, IPC lead).
 3. **The research notes.** `docs/lab/phase-5/LAB-PHASE-5-RESEARCH.md`, compiled 17 Oct 2026, with sources and a confidence mark on each fact.
    - Part A: patient access to results in Uganda (DPPA 2019 s.24, the Patients' Charter, the HIV Act, the Mental Health Act, the UCC SMS regulations, LabRDS), international practice (US information-blocking rule, NHS App) and evidence on displaying results.
    - Part B: delta checks and autoverification (CLSI EP33 2nd ed. 2023, AUTO15, ISO 15189:2022 7.4.1.5, CAP, SLIPTA v3, RCV and the EFLM database, published performance, wrong blood in tube).
    - Part C: the IPC feed (Uganda IPC Guidelines 2nd ed. 2025, WHO core components and minimum requirements, IDSR 3rd ed. 2021, NAP-AMR II, GLASS and WHONET, alert organism lists, precautions by result, evidence for electronic alerts).
 4. **The UI reference.** The design canvas _Lab Phase 5 UI Preview_ (https://claude.ai/artifact/L9SEUqBWyCUaU1f83YmPfa). It has artboards 1–12, and Section 5 names the artboard for each screen.
-   - Drawn in MedSync Chroma. Build with the design system in force on this branch.
+   - Drawn in Tether Chroma. Build with the design system in force on this branch.
    - Every patient, value, range, delta limit, autoverification count, alert, plain-language text and SMS on it is **an example, not a real or signed value**. "[limit]" on artboard 7 is deliberate: no limit is proposed.
    - Where this prompt and the canvas differ, this prompt wins. The known differences are in 5.13.
 5. **Earlier canvases**, for the screens this slice extends: result entry and the critical alert (Phase 1), the doctor's results (Phases 2 and 4), interfaced results (Phase 4), the QC hold and nonconformity (Phase 3).
@@ -187,7 +187,7 @@ A standard laboratory system stops at the doctor. MedSync holds the whole record
 
 ## 5. Interface specification
 
-**Patient side** (the patient web app, responsive, built and tested at 390 px first; no Expo): Home · Visits · **Results** · Me. The Emergency button stays on every screen (MedSync principle).
+**Patient side** (the patient web app, responsive, built and tested at 390 px first; no Expo): Home · Visits · **Results** · Me. The Emergency button stays on every screen (Tether principle).
 
 **Lab navigation** after this slice:
 
@@ -224,7 +224,7 @@ Each item appears only when its flag is on and the viewer holds the permission.
 
 ### 5.3 Results-ready SMS and settings (artboard 3)
 
-- **The SMS** (Appendix A "Results-ready SMS"): hospital name, "new results in MedSync", open the app or ask at the next visit. No test name, no value, no link that opens PHI without sign-in.
+- **The SMS** (Appendix A "Results-ready SMS"): hospital name, "new results in Tether", open the app or ask at the next visit. No test name, no value, no link that opens PHI without sign-in.
 - **Settings:**
   - Show my results in the app (consent, with the date given; turning it off hides results at once and stops SMS);
   - Text me when results are ready (number shown masked);
@@ -375,7 +375,7 @@ Each item appears only when its flag is on and the viewer holds the permission.
 
 - **PS-1** One fixed template per language, signed by the CSO (Appendix A). It never contains a test name, a value, a clinic name that reveals a condition (no "ART clinic", "TB clinic"), or a link that opens PHI without sign-in.
 - **PS-2** Sent only when a result **becomes visible** under PR-1 for a group whose rule allows SMS, to a patient who opted in with a verified number. Never for PR-3 groups, so the timing of an SMS never hints at a restricted test.
-- **PS-3** **Batching and hours:** at most one SMS per patient per batching window (operational). Sent only between 06:00 and 19:00 local time; later results wait for the morning (the Uganda Communications (Text and Multimedia Messaging) Regulations, S.I. 83 of 2019, reg. 19, apply to private facilities; MedSync applies the same hours everywhere). Delayed, never dropped.
+- **PS-3** **Batching and hours:** at most one SMS per patient per batching window (operational). Sent only between 06:00 and 19:00 local time; later results wait for the morning (the Uganda Communications (Text and Multimedia Messaging) Regulations, S.I. 83 of 2019, reg. 19, apply to private facilities; Tether applies the same hours everywhere). Delayed, never dropped.
 - **PS-4** **Identity and opt-out:** a neutral, registered alphanumeric sender ID per hospital that names no condition-specific clinic (reg. 10); every message carries a free STOP route honoured within 24 hours (reg. 12), and STOP turns off PS for that patient and records it.
 - **PS-5** For patients under 18, the SMS goes to the linked guardian only.
 - **PS-6** Sending runs in the notification worker; failure is logged and retried, and never throws into the release path. Delivery status is stored without the message body.
@@ -432,13 +432,13 @@ Each item appears only when its flag is on and the viewer holds the permission.
 - **IC-1** **Alert list entries** (versioned; signed by the facility IPC lead and the laboratory lead): trigger (a test and a result answer or flag from the catalogue; a Phase 4 high-risk outbreak referral; later, an organism and phenotype); scope (every ward, or high-risk units named by the hospital); suggested precaution type and the stop line (signed text with its source); IPC alert yes or no; IDSR route (`notify_now`, `weekly_item` with the IDSR item name, `programme_route`, `none`); confirmation needed (for screening tests and unusual resistance); source.
 - **IC-2** **Evaluation** (pure over the released result and the list): on every release (typed, interfaced, released by rule, bedside), on every referred result filed (Phase 4), and on the creation of an outbreak referral (Phase 4 RF-7). An amendment that removes the triggering answer closes the alert with "Result corrected" and tells the recipients.
 - **IC-3** **One alert per patient per condition per admission** (or per visit for outpatients); later matching results attach to it.
-- **IC-4** **Recipients:** the IPC link nurse on duty (the hospital's roster if one exists, else every holder of `ipc.alerts`) and the in-charge of the patient's ward; `notify_now` and `weekly_item` entries also go to the facility surveillance focal person (`surv.focal`). In-app live. An optional SMS to the on-duty IPC link nurse says only "New IPC lab alert at {hospital}. Open MedSync." (no patient, no condition).
+- **IC-4** **Recipients:** the IPC link nurse on duty (the hospital's roster if one exists, else every holder of `ipc.alerts`) and the in-charge of the patient's ward; `notify_now` and `weekly_item` entries also go to the facility surveillance focal person (`surv.focal`). In-app live. An optional SMS to the on-duty IPC link nurse says only "New IPC lab alert at {hospital}. Open Tether." (no patient, no condition).
 - **IC-5** **Minimum dataset** in the alert: the patient's two identifiers, sex, age, current place (ward and bed from the admission, or the clinic and date of the visit), admission date, the condition, specimen date, release time, suggested precaution. **Not** the result values, other results or the chart.
 - **IC-6** **Actions** (append-only): `precautions_started` (type, place, time), `already_in_precautions`, `not_needed` (reason), `contacts_listed` (count and note), `notified` (to whom, channel, time). Closing needs one of the first three, or `notified` for IDSR-only alerts.
 - **IC-7** **Escalation:** an alert with no action within the signed window (operational) escalates to the IPC lead and the ward in-charge, and shows "Escalated".
 - **IC-8** **Patient flag:** `precautions_started` (or a listed condition the IPC team confirms) sets a flag on the patient record (condition, precaution, set by, set at). It shows on ward lists, the bed view, registration and triage at every later encounter. Only `ipc.manage` or `ipc.alerts` clears it, with a reason (for example the clearance criterion the IPC policy sets); history is kept.
 - **IC-9** **Readmission and transfer:** registering, admitting or transferring a flagged patient raises an IPC alert "Flagged patient {admitted or moved} to {place}".
-- **IC-10** **IDSR support:** counts of lab-confirmed results per IDSR item per epi-week (Monday to Sunday, hospital local time), each opening its results for users allowed to see them. MedSync **does not report cases** to DHIS2 or eIDSR in this slice; the surveillance focal person does. A printable case-based laboratory form (IDSR Annex 2G) is pre-filled only with fields Step 0 confirms on the current form.
+- **IC-10** **IDSR support:** counts of lab-confirmed results per IDSR item per epi-week (Monday to Sunday, hospital local time), each opening its results for users allowed to see them. Tether **does not report cases** to DHIS2 or eIDSR in this slice; the surveillance focal person does. A printable case-based laboratory form (IDSR Annex 2G) is pre-filled only with fields Step 0 confirms on the current form.
 - **IC-11** **Screening results** (for example a cholera rapid test) are labelled "Screening result: confirm" where the list says confirmation is needed, and the alert shows whether a confirmatory specimen was sent (Phase 4 referral).
 - **IC-12** **Nothing changes a patient's care automatically.** The suggestion is text; the IPC team's recorded action sets the flag. Ordering precautions in a nursing record waits for the inpatient module (seam left: the flag is the input it will read).
 - **IC-13** **Weekly digest** (aggregates only) for the IPC committee: alerts by condition and ward, release-to-precaution times, flags open, flagged readmissions, and, after Step 10, isolates awaiting confirmation and HAI candidates.
@@ -561,7 +561,7 @@ Release by rule runs in the result pipeline as `svc.autoverify` (AV-6), not as a
 - **Q9** **DPPA Regulations 2021:** the access-request form, any fee, any extension of the 30 days; the records office's process today for copies of records.
 - **Q10** **National guidance on disclosure:** the National HTS Policy and Implementation Guidelines 2022 (results in person, mature minors), the TB and leprosy manual and maternal guidelines on giving TB and pregnancy results. Any newer consolidated HIV guideline than November 2022.
 - **Q11** **SMS rules for this hospital:** government or private (UCC S.I. 83 of 2019 reg. 2(2)); the sender ID to register (neutral, no clinic name); cost and set-up time.
-- **Q12** **Delta data:** for each candidate concept (MCV, haemoglobin, creatinine, potassium, sodium, calcium), the number of same-patient pairs in 90 days and the interval distribution; whether transfusions, dialysis and surgery are recorded in MedSync; the analytical CV per analyser and level from Phase 3 QC.
+- **Q12** **Delta data:** for each candidate concept (MCV, haemoglobin, creatinine, potassium, sodium, calcium), the number of same-patient pairs in 90 days and the interval distribution; whether transfusions, dialysis and surgery are recorded in Tether; the analytical CV per analyser and level from Phase 3 QC.
 - **Q13** **Known sample errors:** Phase 3 nonconformities coded as mislabel or wrong blood in tube in the last 12 months (for DL-8 trials).
 - **Q14** **Autoverification readiness:** which analysers are live on the Phase 4 bridge, their shadow sign-off dates, which analyser flags and serum indices arrive in messages, and the share of results with current QC.
 - **Q15** **IPC at the test hospital:** who is the IPC lead, the IPC link nurse(s) and the surveillance focal person; any duty roster; whether admissions record ward and bed; which tests on the menu match the alert triggers (Xpert MTB/RIF, cholera rapid test, measles serology, _C. difficile_ toxin, influenza or SARS-CoV-2).
@@ -767,7 +767,7 @@ Scenarios:
 - **The delta block and the IPC "New" row** use `role="alert"` once, on first render; live counts update politely and never steal focus.
 - **Status chips** are words with icons; never colour alone.
 - **Colour:** teal for actions and focus; the lab hue for active navigation; amber and dark amber for delta alerts, IPC alerts, escalated, held, suspended and not-yet-visible; amber text with an arrow for a patient's outside-range result; **red only for the Emergency button on patient screens** and Phase 1's unchanged critical styles in staff views; **no green**.
-- **Dark mode** is supported on the patient side (MedSync standing decision); every patient screen is checked in both themes.
+- **Dark mode** is supported on the patient side (Tether standing decision); every patient screen is checked in both themes.
 - **Print** (weekly IPC digest): black on white, body at least 12 px.
 
 ## 11. Performance budgets
@@ -847,7 +847,7 @@ Scenarios:
 | D-LAB5-17 | Review and revalidation                             | A daily random review sample (signed size); revalidation at least yearly and after any trigger; any change after review suspends                                                                                                                       |
 | D-LAB5-18 | IPC recipient                                       | The IPC link nurse (Uganda IPC Guidelines 2025) and the ward in-charge; the surveillance focal person for IDSR routes                                                                                                                                  |
 | D-LAB5-19 | Alert list                                          | Signed by the facility IPC lead and the laboratory lead; seeded from current tests (TB, RR-TB, cholera, measles, outbreak referral) and, after GATE M, WHO BPPL 2024 critical and high groups with the NHS Scotland split (all wards, high-risk units) |
-| D-LAB5-20 | Notify-now list                                     | Transcribed from IDSR 3rd ed. Table 2 at Step 0 and checked by the surveillance focal person; MedSync counts and routes, the focal person reports                                                                                                      |
+| D-LAB5-20 | Notify-now list                                     | Transcribed from IDSR 3rd ed. Table 2 at Step 0 and checked by the surveillance focal person; Tether counts and routes, the focal person reports                                                                                                      |
 | D-LAB5-21 | IPC data access                                     | Minimum dataset; `tb` class exception through the alert only, audited                                                                                                                                                                                  |
 | D-LAB5-22 | Patient flag                                        | Set by IPC's recorded action; shown at every later encounter; cleared only by IPC with a reason                                                                                                                                                        |
 | D-LAB5-23 | Precautions                                         | Suggested in text from a signed list (CDC Appendix A reconciled with the Uganda IPC Guidelines 2025); never ordered automatically in this slice                                                                                                        |
@@ -942,7 +942,7 @@ Scenarios:
 | Waited (lab)                    | Waited for a person: {check}.                                                                                                                                     |
 | Suspended                       | Autoverification for {test} on {analyser} is suspended: {reason}. Results wait for a person.                                                                      |
 | IPC minimum                     | Alerts come from released results that match the signed alert list. IPC sees the condition, the place and the precaution, not the whole result or chart.          |
-| IPC alert SMS (to staff)        | New IPC lab alert at {hospital}. Open MedSync.                                                                                                                    |
+| IPC alert SMS (to staff)        | New IPC lab alert at {hospital}. Open Tether.                                                                                                                    |
 | Screening result                | Screening result: confirm.                                                                                                                                        |
 | Patient flag                    | A flag now sits on this patient's record. If they are readmitted or moved, the ward and IPC see it at once. Only IPC clears it.                                   |
 | Readmission alert               | Flagged patient {admitted or moved} to {place}: {condition}.                                                                                                      |

@@ -40,7 +40,7 @@ const diagnosisRequest = (r: { actionKind: string; actionPayload: Record<string,
       }
     : null;
 
-export const metadata: Metadata = { title: "Review queue · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Review queue · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function DoctorCosignQueuePage() {

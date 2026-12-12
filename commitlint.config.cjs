@@ -1,5 +1,5 @@
 /**
- * Conventional Commits enforcement for MedSync.
+ * Conventional Commits enforcement for Tether.
  * Allowed types match the kickoff doc: feat, fix, chore, docs, security, style, refactor, test, perf, build, ci, revert.
  */
 module.exports = {

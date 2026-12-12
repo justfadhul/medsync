@@ -1,4 +1,4 @@
-# The reference language — MedSync mobile redesign contract (READ IN FULL)
+# The reference language — Tether mobile redesign contract (READ IN FULL)
 
 The owner showed a reference: a light, airy doctor-booking app. Home: avatar + "Good morning! Name",
 a big display question, a search bar, an "Upcoming Appointments" BLUE HERO CARD (doctor avatar, name,
@@ -9,7 +9,7 @@ week strip (weekday over day-number tiles, selected = blue fill), "Select Time" 
 ("8 Slots"), docked "Book an Appointment".
 
 We adopt its VISUAL LANGUAGE — composition, card shapes, chips, tiles, the hero card, the greeting —
-on top of MedSync's palette, and we keep every ADR 0084 rule. This is a redesign of composition and
+on top of Tether's palette, and we keep every ADR 0084 rule. This is a redesign of composition and
 styling. Copy, data calls, navigation targets and behaviour stay as they are unless this doc says otherwise.
 
 ## What the reference has that we deliberately do NOT (ADR 0084, owner-approved) — never add these

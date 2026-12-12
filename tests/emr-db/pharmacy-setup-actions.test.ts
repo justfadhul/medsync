@@ -287,7 +287,7 @@ describe.skipIf(!laneOn)("Set-up tabs through the actions (0274, §I)", () => {
       (
         await L.pg.query<{ id: string }>(
           `INSERT INTO pharmacy_sms_messages (hospital_id, day, rule, ref_key, recipient, phone_encrypted, phone_hmac, lang, body, status)
-           VALUES ($1, current_date, 'refill_due', $2, 'Test', $3, $4, 'en', 'MedSync test reminder. Reply STOP to stop.', 'scheduled') RETURNING id`,
+           VALUES ($1, current_date, 'refill_due', $2, 'Test', $3, $4, 'en', 'Tether test reminder. Reply STOP to stop.', 'scheduled') RETURNING id`,
           [L.h, `t:${randomUUID()}`, encrypt(phone), blindIndex(phone)],
         )
       ).rows[0]!.id;
@@ -301,7 +301,7 @@ describe.skipIf(!laneOn)("Set-up tabs through the actions (0274, §I)", () => {
     const m = {
       status: "scheduled" as const,
       phoneEncrypted: encrypt("+256772000001"),
-      body: "MedSync test reminder. Reply STOP to stop.",
+      body: "Tether test reminder. Reply STOP to stop.",
     };
     const night = new Date(`${new Date().toISOString().slice(0, 10)}T18:30:00Z`); // 21:30 Kampala
     const a = await msg("+256772000001");

@@ -20,7 +20,7 @@ import { SetupHeader } from "../_components/setup-header";
 import { AddProfile, ProfileDetail } from "./_components/profile-forms";
 import { blockerWords, PROFILES as C } from "./_lib/copy";
 
-export const metadata: Metadata = { title: "Analyser profiles · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Analyser profiles · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 const NEW_CONCEPTS = new Map(V16.concepts.map((c) => [c.id, c.display]));

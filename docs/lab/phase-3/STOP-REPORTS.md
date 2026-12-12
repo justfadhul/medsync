@@ -112,7 +112,7 @@ write status **through the hub's own action**, as Law 2 asks, without copying it
 ### Q7 Bedside devices and lots, and the path into the ledger
 
 Schema as Q1. The path: create the stock ledger's lots table, copy every `poct_lots` row into it **keeping its id**
-(state `accepted (before MedSync)`, hazard 11), repoint the `diagnostic_reports.lot_id` foreign key to the new table,
+(state `accepted (before Tether)`, hazard 11), repoint the `diagnostic_reports.lot_id` foreign key to the new table,
 keep `poct_lots` read-only for the reverse path. Details in GATE A §7.
 
 ### Q8 Rejection codes (owner action OA-4 for the counts)
@@ -120,7 +120,7 @@ keep `poct_lots` read-only for the reverse path. Details in GATE A §7.
 Codes as H7. Counts over 90 days need the production database (query in "Baseline" below). Proposed mapping by
 label, with RS numbers to confirm from the real form (only RS01 and RS14 are known by number):
 
-| MedSync code                | HMIS 10.7 row (label as transcribed)                  |
+| Tether code                 | HMIS 10.7 row (label as transcribed)                  |
 | --------------------------- | ----------------------------------------------------- |
 | `insufficient`              | RS01 Inadequate specimen volume                       |
 | `haemolysed`                | Hemolyzed specimen (RS number unverified)             |
@@ -129,7 +129,7 @@ label, with RS numbers to confirm from the real form (only RS01 and RS14 are kno
 | `wrong_container`           | Specimen type unacceptable … (unverified)             |
 | `clotted`                   | RS14 Other reasons, unless the form has a clotted row |
 
-"Specimen without lab request form" has no MedSync code (an order always exists). The mapping is part of the signed
+"Specimen without lab request form" has no Tether code (an order always exists). The mapping is part of the signed
 HMIS mapping, not code.
 
 ### Q9 HIV testing
@@ -503,7 +503,7 @@ filter; an empty expired quantity came out as `-0`); both fixed.
 | LA-3  | 17  | `acceptance.test.ts`: LA-3 { absolute: 0.5, combine: 'larger' }: current 4, candidate 4.5 → within                                 |
 | LA-4  | 7   | `acceptance.test.ts`: LA-4 received → not_accepted (bench lots in use, analyser and bedside share this check)                      |
 | LA-5  | 1   | `acceptance.test.ts`: LA-5 comparison samples are shown as Sample n with their level, recorded by result id                        |
-| LA-6  | 1   | `acceptance.test.ts`: LA-6 go-live lots are accepted (before MedSync) only with the lead's statement                               |
+| LA-6  | 1   | `acceptance.test.ts`: LA-6 go-live lots are accepted (before Tether) only with the lead's statement                                |
 | LU-1  | 1   | `acceptance.test.ts`: LU-1 the lots in use per analyser and component: reagent, calibrator, control                                |
 | LU-2  | 1   | `acceptance.test.ts`: LU-2 changing a lot in use needs the lot accepted or in use, not expired                                     |
 | LU-3  | 1   | `acceptance.test.ts`: LU-3 a release snapshots the lots at the result time; downtime without a time is 'lot not recorded'          |
@@ -538,11 +538,11 @@ filter; an empty expired quantity came out as `-0`); both fixed.
 | LB-4  | 1   | `lookback.test.ts`: LB-4 'n of m reviewed'; complete only when every result is decided                                             |
 | EA-1  | 1   | `eqa-bedside.test.ts`: EA-1 schemes enrol tests per hospital                                                                       |
 | EA-2  | 1   | `eqa-bedside.test.ts`: EA-2 a tester with no patient release for the scheme's tests in the window is warned about                  |
-| EA-3  | 1   | `eqa-bedside.test.ts`: EA-3 scores are the provider's; MedSync only reads them                                                     |
+| EA-3  | 1   | `eqa-bedside.test.ts`: EA-3 scores are the provider's; Tether only reads them                                                      |
 | EA-4  | 2   | `eqa-bedside.test.ts`: EA-4 an unacceptable result opens a nonconformity with a look-back from receipt to scoring                  |
 | EA-5  | 1   | `eqa-bedside.test.ts`: EA-5 coverage: a scheme, or an alternative assessment within the lead's period, else counted                |
 | EA-6  | 1   | `hmis105.test.ts`: EA-6 HIV EQA panel tests are counted in 10.3 under EQA, by kit                                                  |
-| NC-1  | 1   | `lookback.test.ts`: NC-1 automatic sources are opened by MedSync with the lead as owner; only a QC reject halts                    |
+| NC-1  | 1   | `lookback.test.ts`: NC-1 automatic sources are opened by Tether with the lead as owner; only a QC reject halts                     |
 | NC-2  | 1   | `lookback.test.ts`: NC-2 numbers and actions as events                                                                             |
 | NC-3  | 1   | `lookback.test.ts`: NC-3 resumption needs a passing run after the reject, the look-back finished and the lead                      |
 | NC-4  | 1   | `lookback.test.ts`: NC-4 closing needs cause, look-back decided, actions done or cancelled with reason, effectiveness met, lead    |
@@ -627,7 +627,7 @@ lines with on-arrival checks, lots waiting with the comparison by "Sample n · l
 must have been set in use on that device) and refuses with `lotRefusal` at the time measured, hospital-local
 (`bedsideErrors` gained the lot state and the zone); the nurse form (`_lib/load.ts`, `usableLots`) offers only
 selectable lots, FEFO first; the lab settings register and the result reader name the ledger lot. Phase 2's
-"add a lot" writes the ledger with stock off (in use at once, basis "before MedSync", the lead's own entry) and is
+"add a lot" writes the ledger with stock off (in use at once, basis "before Tether", the lead's own entry) and is
 refused with stock on (lots arrive by delivery and acceptance and are set in use from Stock). With all flags off
 the bedside behaves as Phase 2 except the UTC-day defect (c) is fixed.
 
@@ -649,7 +649,7 @@ at the result time (bedside device, or the pinned analyser profile's `device_id`
 | S7  | pass   | 30 issued over 3 whole months: use 10, on hand 70, 7 months, to maximum 0; 1 month of history: Not enough history                                         |
 | S8  | pass   | A count of 9 against 12 without a reason refused; with one, a `count` row of −3 and on hand 9; count no longer due                                        |
 | S9  | pass   | Strips issued 40 against the released bedside tests this month at a fixture tolerance: listed as possible wastage; nothing blocked                        |
-| S10 | pass   | Switch-on without a statement refused; with it, accepted / before MedSync / the statement, opening receipt on the ledger                                  |
+| S10 | pass   | Switch-on without a statement refused; with it, accepted / before Tether / the statement, opening receipt on the ledger                                   |
 | —   | pass   | Law 8: an item with no plan: line "no_plan", lot waits, Accept says "no signed acceptance plan"                                                           |
 | —   | pass   | The move: with stock off "add a lot" writes the ledger and a bedside result points at it; with stock on it is refused                                     |
 
@@ -862,7 +862,7 @@ operational settings as `EditorDialog` forms. Nav: "External quality" under Qual
 `labEqa` (`ncLiveFor`), since an EQA nonconformity must be workable with QC off.
 
 **Rules on the server.** Scores are entered once, only after our results and the submitted date, exactly as the
-provider reports them (`score`, `scoreKind`, `scoreValue`, `limit`, `target`; MedSync never re-scores, EA-3).
+provider reports them (`score`, `scoreKind`, `scoreValue`, `limit`, `target`; Tether never re-scores, EA-3).
 Unacceptable → `openAutomaticNc` (source `eqa_unacceptable`, owner the lead, not halting) and look-back items for each
 unacceptable analyte: every in-house released numeric result of that component (any analyser, first release of each
 value) from the start of the receipt day to the end of the scoring day, hospital-local (`eqaLookBack`); sorted by
@@ -875,7 +875,7 @@ the scheme's tests in the window before receipt, and only warns.
 | #   | Result | What the test proves                                                                                                                                                                                                                                                                                                                        |
 | --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S29 | pass   | Scores before results refused; tested by the tech (a U&E released 20 days before receipt) and tech2 (none): only tech2 warned, saved anyway; scored from the report (SDI / % with the provider's limits, stored as given), `scored_on`, report reference; a second scoring refused; the page shows the same warning and "2 of 2 acceptable" |
-| S30 | pass   | Potassium unacceptable, sodium acceptable: outcome `mixed`, NC `eqa_unacceptable` owned by the lead, opened by MedSync, not halted; look-back = the potassium released 20 days ago (inside receipt 25 days ago → scoring today), not the one 40 days ago, never sodium; sort `unchanged` (no bias given); `nc_id` on the round              |
+| S30 | pass   | Potassium unacceptable, sodium acceptable: outcome `mixed`, NC `eqa_unacceptable` owned by the lead, opened by Tether, not halted; look-back = the potassium released 20 days ago (inside receipt 25 days ago → scoring today), not the one 40 days ago, never sodium; sort `unchanged` (no bias given); `nc_id` on the round               |
 | S31 | pass   | In-house U&E, FBC, ESR, HIV rapid: U&E covered by a scheme, hospital B's FBC scheme ignored; an ESR split-sample assessment does not count while the period is unset (shown on the page), counts once the lead sets it; an FBC assessment older than the period does not                                                                    |
 | S32 | pass   | An HIV panel (two samples on fixture kit A, one on kit B) submitted this month: `count105` over `eqaRoundsFor` gives kit A EQA 2, kit B EQA 1, Total 0 and the purpose column 0; no `diagnostic_reports` row was written (hazard 23)                                                                                                        |
 

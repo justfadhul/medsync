@@ -14,7 +14,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { CatalogBrowser } from "../_components/catalog/browser";
 
 export const metadata: Metadata = {
-  title: "Catalog · Superadmin · MedSync",
+  title: "Catalog · Superadmin · Tether",
   robots: { index: false, follow: false },
 };
 

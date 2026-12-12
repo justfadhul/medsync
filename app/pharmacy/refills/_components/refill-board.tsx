@@ -211,7 +211,7 @@ function Action({ row, pointId, demo }: { row: RefillRow; pointId: string | null
         <ReviewDialog
           label={W.actions.handOver}
           title={`${W.actions.handOver}: ${row.medicine}`}
-          description={`Collector: ${row.collector}. Ask for the date of birth or phone number; MedSync checks it without showing it.`}
+          description={`Collector: ${row.collector}. Ask for the date of birth or phone number; Tether checks it without showing it.`}
           submit={W.actions.handOver}
           variant="primary"
           onSave={guard(demo, async (clientKey, d) => {

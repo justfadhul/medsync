@@ -132,7 +132,7 @@ tests 51/51 unchanged; typecheck app + functions clean.
 **Fixed from the screenshots.**
 
 - The nav label was truncated ("Departments & servi…"). It now wraps.
-- Chips and toggles in dark mode. The design system's grey and teal scales invert themselves, so the added `dark:` overrides double-inverted: the "Live" chip vanished and "Not on MedSync yet" showed as a light chip. The overrides are removed, and solid chips use the `foreground`/`background` tokens.
+- Chips and toggles in dark mode. The design system's grey and teal scales invert themselves, so the added `dark:` overrides double-inverted: the "Live" chip vanished and "Not on Tether yet" showed as a light chip. The overrides are removed, and solid chips use the `foreground`/`background` tokens.
 - The amber "Limited" chip stretched across its table cell.
 - Unset opening hours read "Closed". They now read "Not set" until hours are saved.
 - A closure starting next month read "Closed" in two places. It now reads "Planned" until its first day, and a single-day closure shows one date.

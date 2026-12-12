@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * Help's signed-in reads. The medic card is the phone's `MedicLines` (mobile/src/app/help.tsx): the patient's
- * own name, sex, MedSync number, conditions (never a private one, S18), medicine names (never amounts, L5),
+ * own name, sex, Tether number, conditions (never a private one, S18), medicine names (never amounts, L5),
  * allergies in their own words and the last blood pressure, all from their own rows. Signed out, nothing here
  * runs (S23). The active share is `location_shares` under RLS, so a share started on the phone shows too.
  */

@@ -262,7 +262,7 @@ export async function enterDowntimeRow(ctx: PharmacyCtx, input: RowInputT): Prom
         : refusal.words,
     );
 
-  // What the row is about: a MedSync line (locked, ADR 0265), a paper prescription, or a paper line.
+  // What the row is about: a Tether line (locked, ADR 0265), a paper prescription, or a paper line.
   const rx = input.prescription;
   let medsync: Awaited<ReturnType<typeof lockedLine>> | null = null;
   if (rx.kind === "medsync") {
@@ -828,7 +828,7 @@ export async function loadSheetEntry(
 }
 
 /**
- * The patient for a row (5.12): found by MedSync number, exactly; a number that is not registered gives
+ * The patient for a row (5.12): found by Tether number, exactly; a number that is not registered gives
  * null ("Register this patient at reception first"; nobody is created here, S73). With them, their
  * prescriptions at this hospital (newest first) and the paper lines already transcribed for them here.
  */

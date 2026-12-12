@@ -54,7 +54,7 @@ export function CsoSign({
             : kind === "range"
               ? "Signed. This range is now in force."
               : kind === "limits"
-                ? "Signed. MedSync now flags against these limits."
+                ? "Signed. Tether now flags against these limits."
                 : "Signed. These response times are now in force.",
       });
       router.refresh();

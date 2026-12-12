@@ -297,7 +297,7 @@ const Decide = z.discriminatedUnion("state", [
   }),
 ]);
 
-/** TM-11: the MedSync catalogue team (superadmin). "Added" names a test a signed addendum made active. */
+/** TM-11: the Tether catalogue team (superadmin). "Added" names a test a signed addendum made active. */
 export async function decideRequestAction(raw: unknown): Promise<ActionResult> {
   const p = Decide.safeParse(raw);
   if (!p.success)
@@ -305,7 +305,7 @@ export async function decideRequestAction(raw: unknown): Promise<ActionResult> {
   try {
     const state = await getAuthState();
     if (!state.user || state.aal !== "aal2" || !state.roles.includes("superadmin"))
-      throw new EmrWriteError("forbidden", "Only the MedSync catalogue team decides requests.");
+      throw new EmrWriteError("forbidden", "Only the Tether catalogue team decides requests.");
     const d = p.data;
     const [req] = await (await import("@/db")).db
       .select({ hospitalId: labCatalogueRequests.hospitalId, state: labCatalogueRequests.state })

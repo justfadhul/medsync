@@ -5,7 +5,7 @@ import { listMySupervisees } from "@/lib/doctor/cosign";
 import { requireDoctorScope } from "@/lib/doctor/scope";
 import { DoctorEmptyState } from "../_components/empty-state";
 
-export const metadata: Metadata = { title: "Supervisees · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Supervisees · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function DoctorSuperviseesPage() {

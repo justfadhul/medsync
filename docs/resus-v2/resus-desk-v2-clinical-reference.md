@@ -1,4 +1,4 @@
-# MedSync — Resus Desk v2: Clinical Reference
+# Tether — Resus Desk v2: Clinical Reference
 
 ### Cardiac arrest (ALS console) · ROSC and post-ROSC care · termination and confirmation of death · close-out, handover and level of care
 
@@ -118,7 +118,7 @@ AHA 2025 post-arrest: MAP ≥ 65 mmHg and temperature control 32–37.5 °C for 
 - Rectilinear or truncated-exponential biphasic: first shock **≥ 150 J**. Pulsed biphasic: first shock **130–150 J**. Escalate after a failed shock if the device allows.
 - Energy settings unknown: **use the highest setting for every shock**. Standard energy in obesity.
 - AHA: follow the manufacturer's setting; unknown → maximum.
-- **MedSync encoding:** the default energy sequence comes from the bay's _registered defibrillator profile_ (waveform + manufacturer sequence, entered by biomedical engineering, CSO-approved). With no profile, the only rule shown is "highest available setting". No hard-coded joule number without a profile.
+- **Tether encoding:** the default energy sequence comes from the bay's _registered defibrillator profile_ (waveform + manufacturer sequence, entered by biomedical engineering, CSO-approved). With no profile, the only rule shown is "highest available setting". No hard-coded joule number without a profile.
 
 ### 3.3 Non-shockable (PEA / asystole)
 
@@ -373,7 +373,7 @@ Debriefing should be data-driven and performance-focused [RCUK-ALS25]. The desk 
 
 ## 13. Guideline divergence register
 
-| Topic                          | ERC / RCUK 2025                                                           | AHA 2025                                   | Proposed MedSync house default                                                |
+| Topic                          | ERC / RCUK 2025                                                           | AHA 2025                                   | Proposed Tether house default                                                 |
 | ------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
 | First adrenaline, shockable    | after the 3rd shock                                                       | after initial defibrillation attempts fail | ERC (after 3rd shock) — same practice, exact count                            |
 | Energy                         | biphasic ≥ 150 J (RLB/BTE), pulsed 130–150 J; escalate; unknown → highest | manufacturer setting; unknown → maximum    | device profile; unknown → highest                                             |

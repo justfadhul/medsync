@@ -85,7 +85,7 @@ export type EntryPatient = NonNullable<Awaited<ReturnType<typeof entry.patientFo
 };
 
 /**
- * The row's patient, by MedSync number, at this hospital (5.12). A read: Zod, the actor, the flag,
+ * The row's patient, by Tether number, at this hospital (5.12). A read: Zod, the actor, the flag,
  * `pharmacy.dispense`. Not registered → null, and the screen says to register at reception (S73).
  */
 export async function findPatientForEntry(raw: unknown): Promise<EntryPatient | null> {

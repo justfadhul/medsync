@@ -12,7 +12,7 @@ Reference for PROMPT-PHARMACY-CATALOGUE.md. Brands are demo brands, registration
 | Medicine.dc.html | 5 A medicine |
 | Prices.dc.html | 6 Products and prices |
 | Import.dc.html | 7 Import a spreadsheet |
-| Curate.dc.html | 8 MedSync catalogue team |
+| Curate.dc.html | 8 Tether catalogue team |
 | Bill.dc.html | 9 The patient's bill (later slice) |
 | StockMap.dc.html | 10 Every place that holds medicines |
 | Requisition.dc.html | 11 Issue a requisition, picked by scan |
@@ -21,6 +21,6 @@ Reference for PROMPT-PHARMACY-CATALOGUE.md. Brands are demo brands, registration
 | Cart.dc.html | 14 Check and restock an emergency cart |
 | Trace.dc.html | 15 Follow one medicine |
 | ws.css, rx.css, rx2.css, rx3.css | Desk styles; rx3.css holds the pieces new here |
-| ds/medsync-tide/tokens.json | MedSync Tide tokens |
+| ds/medsync-tide/tokens.json | Tether Tide tokens |
 
 Each .dc.html loads ./support.js, which only the design canvas provides; read them as source.

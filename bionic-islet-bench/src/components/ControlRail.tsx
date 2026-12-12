@@ -85,13 +85,13 @@ function faultActions(): Action[] {
     },
     {
       label: "Telemetry loss",
-      tip: "The radio stops. MedSync sees nothing. Nothing inside the body changes, and the loop keeps running.",
+      tip: "The radio stops. Tether sees nothing. Nothing inside the body changes, and the loop keeps running.",
       event: state?.telemetryOk ? { kind: "telemetry-loss" } : { kind: "telemetry-restore" },
       active: () => !(state?.telemetryOk ?? true),
     },
     {
       label: "Phone lost",
-      tip: "The phone goes out of range. MedSync raises silence detection after 30 min. Nothing inside the body changes.",
+      tip: "The phone goes out of range. Tether raises silence detection after 30 min. Nothing inside the body changes.",
       event: state?.phonePresent ? { kind: "phone-lost" } : { kind: "phone-found" },
       active: () => !(state?.phonePresent ?? true),
     },

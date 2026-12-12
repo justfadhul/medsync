@@ -1,4 +1,4 @@
-# MedSync Laboratory: complete documentation
+# Tether Laboratory: complete documentation
 
 Version of 17 Oct 2026, written at the end of Lab Phase 5 (branch `feat/lab-beyond-lis`). It describes the whole
 laboratory module, Phases 0 to 5: what it does, who uses it, how it is built, how it is switched on, what is signed,
@@ -34,7 +34,7 @@ hazard log, user guide and final report; this document is the map over them.
 
 ## 1. What the laboratory module is
 
-MedSync's laboratory module runs a hospital laboratory inside the same record as the doctor's orders and the
+Tether's laboratory module runs a hospital laboratory inside the same record as the doctor's orders and the
 patient's chart. A test ordered on the ward is collected with a checked label, received by scan, resulted with fixed
 units and the hospital's own signed ranges, released with a critical alert where needed, and read by the doctor and,
 since Phase 5, by the patient. Around that path sit quality control, stock and lots, equipment, external quality
@@ -220,7 +220,7 @@ Offerings live in `diagnostic_offerings` keyed by test id (`code = test_catalogu
 
 - **Stack.** Next.js 16 App Router (server components and server actions), Supabase Postgres with row-level security on
   every table, Drizzle schema (`db/schema/lab-*.ts`) kept in parity with SQL migrations by a test, Tailwind v4 with the
-  MedSync Chroma design system.
+  Tether Chroma design system.
 - **Pure engines** in `lib/lab/*.ts`, `lib/ipc/lab-alerts.ts`, `lib/notify/results-ready.ts`, `lib/exchange/*`: no I/O,
   no clock, every rule code tested (for example `turnaround.ts`, `ranges.ts`, `flags.ts`, `criticals/escalation.ts`,
   `interpretation.ts`, `egfr.ts`, `one-menu.ts`, `qc-rules.ts`, `hmis105.ts`, `referral.ts`, `match.ts`,

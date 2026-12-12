@@ -1334,7 +1334,7 @@ export function PlanStep(props: Props) {
                 </Group>
                 <Notice>
                   You choose the medicine. A dose is typed by you, or picked from a signed regimen
-                  where the formulary has one. MedSync never chooses a medicine.
+                  where the formulary has one. Tether never chooses a medicine.
                 </Notice>
               </div>
             ) : part === "labs" ? (

@@ -1,4 +1,4 @@
-# MedSync Book — handoff (2026-09-22, after ADR 0098)
+# Tether Book — handoff (2026-09-22, after ADR 0098)
 
 **Read this first in the next session.** It says where the build stands, what is not applied yet, what was interrupted,
 and how to resume. **§0 is the newest state; §1–§5 are the gate-by-gate record.** The rules that govern everything are unchanged: `AGENTS.md`, the PRD at `docs/booking-app-prd.md`, the
@@ -112,7 +112,7 @@ Deployed 2026-09-21 with the owner's named authorisation, in this order: `npm ru
 - **Phone `Screen`**: the title scrolls with the content and takes `subtitle`; only the Back row is fixed; the page
   fades into its ground under the floating tab bar (`expo-linear-gradient`, in `(tabs)/_layout.tsx`).
 - **Doctor hero** (phone): photo only if there is one, else the monogram disc beside the name; a row of facts that are
-  true (time on MedSync, patients, rating+count, video visits, seen you before). No second Back, no dead circles.
+  true (time on Tether, patients, rating+count, video visits, seen you before). No second Back, no dead circles.
 
 ### Open items for the next session
 
@@ -180,7 +180,7 @@ npm run db:backfill-phone-hmac    # once, if not yet run: patient_profiles.phone
 | 0065      | `appointments.symptoms jsonb` (list CHECK), `availability_blocks.kind` + `custom`, `availability_blocks.label` (≤ 40, required for custom)                                                                                              | ADR 0095 — applied 2026-09-21                                                       |
 
 Secrets — Supabase Functions: `MEDSYNC_PHI_KEY` and **`MEDSYNC_SYSTEM_ACTOR_UUID`** are both **set** (the actor is
-`fadhulusama+medsync-system@gmail.com`, created 2026-09-14, no role, mirrored as "MedSync System" — never delete it:
+`fadhulusama+medsync-system@gmail.com`, created 2026-09-14, no role, mirrored as "Tether System" — never delete it:
 `sa_audit_log.actor_id` is a NOT NULL FK). Vercel:
 `SMS_WEBHOOK_SECRET`, `USSD_WEBHOOK_SECRET` (`openssl rand -hex 32` each), `AT_CALLBACK_IPS` (optional),
 `EXPO_PUSH_ACCESS_TOKEN` (optional), `AFRICASTALKING\__`when the owner provides them (after F — nothing in the repo

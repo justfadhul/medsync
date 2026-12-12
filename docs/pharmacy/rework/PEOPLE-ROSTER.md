@@ -166,7 +166,7 @@ The working reference is `prototype/people-roster.dc.html`. It is a Design-canva
   - "Tip: drag a card onto an empty slot to move it."
 - **Contact** (click a ward card):
   - `<Cadre> at <Place>. Ward rosters are made by the ward in-charge, so you can see and contact, not change.`
-  - The phone number, with **Call** (`tel:`), **SMS** (`sms:`) and **Message in MedSync**. The MedSync message is inline: an input + Send, then a flash `Message sent to <Name> in MedSync`.
+  - The phone number, with **Call** (`tel:`), **SMS** (`sms:`) and **Message in Tether**. The Tether message is inline: an input + Send, then a flash `Message sent to <Name> in Tether`.
   - **Doctors and clinical officers:** "Prescriptions written · <date>", each row with:
     - the time
     - the medicine
@@ -384,7 +384,7 @@ The working reference is `prototype/people-roster.dc.html`. It is a Design-canva
 
 ## 12. Attendance
 
-- Sign-in happens on the pharmacy device (or MedSync login at that place) at shift start. It is stored per person, date and shift.
+- Sign-in happens on the pharmacy device (or Tether login at that place) at shift start. It is stored per person, date and shift.
 - **Status:**
   - `ok`: signed in within 10 minutes of the start → `In HH:MM`
   - `late`: more than 10 minutes after the start → `Late · in HH:MM`
@@ -400,7 +400,7 @@ The working reference is `prototype/people-roster.dc.html`. It is a Design-canva
   - **When a published shift changes:** both people are told, e.g. after a swap or leave is approved
   - **Next week not published by Thursday:** reminds the in-charge and any delegates
   - **30 days before a licence expires:** reminds the person and the in-charge
-- Example SMS: `MedSync: Hello Brian, you are on Day shift tomorrow, Wed 4 Nov, at OPD dispensary, 08:00–17:00. (sent at 18:00)`
+- Example SMS: `Tether: Hello Brian, you are on Day shift tomorrow, Wed 4 Nov, at OPD dispensary, 08:00–17:00. (sent at 18:00)`
 - Opt-outs and the provider are handled by the Messages tab.
 
 ## 14. Public holidays and printing

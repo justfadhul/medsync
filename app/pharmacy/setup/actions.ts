@@ -51,7 +51,7 @@ export async function setEpiVaccineAction(raw: unknown) {
   );
 }
 
-/** Set-up › Medicines: picks from MedSync's catalogue become the hospital's products. */
+/** Set-up › Medicines: picks from Tether's catalogue become the hospital's products. */
 export async function addFromCatalogueAction(raw: unknown) {
   const r = await storeAct(
     "addFromCatalogue",

@@ -196,8 +196,8 @@ booked patient, prefer **Expected** (Block 4).
 
 **Heads-up. This is the biggest gap for a clinic.**
 
-- **A walk-in must already have a MedSync patient code.** The form finds people by code only. A person with
-  **no MedSync account** cannot be registered here. (Only the emergency chips allow "Unknown".)
+- **A walk-in must already have a Tether patient code.** The form finds people by code only. A person with
+  **no Tether account** cannot be registered here. (Only the emergency chips allow "Unknown".)
 - What to do today: **help them make an account on their own phone** (`/signup/patient`, with an email and a
   password of 12 or more characters), then register them. Or, once they have an account, they open the
   app and tap **Open now · Come to the hospital today**. They then show on **Expected** as **Coming

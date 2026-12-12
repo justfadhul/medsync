@@ -6,7 +6,7 @@
  *   npm run lab:trial -- --config trial.json --apply --actor <id>  # create the trial hospital
  *   npm run lab:trial -- --close --apply --actor <id>              # close it down afterwards
  *
- * Creates "MedSync Trial Hospital" in `provisioning` (so no patient directory, booking or USSD list
+ * Creates "Tether Trial Hospital" in `provisioning` (so no patient directory, booking or USSD list
  * shows it), the participants' accounts, invented patients with lab orders, and the set-up the
  * Phase 1 flags need there: units from the signed test catalogue, invented response times and
  * level-1 contacts, every one labelled as a trial fixture. No real patient, no real hospital.
@@ -129,7 +129,7 @@ export async function seedTrial(
 ): Promise<{ mrn: Map<string, string> }> {
   const D = TRIAL_DEPT;
   await q(
-    `INSERT INTO public.hospitals (id, name, slug, level, state) VALUES ($1, 'MedSync Trial Hospital', $2, 'private', 'provisioning')`,
+    `INSERT INTO public.hospitals (id, name, slug, level, state) VALUES ($1, 'Tether Trial Hospital', $2, 'private', 'provisioning')`,
     [TRIAL_HOSPITAL, TRIAL_SLUG],
   );
   await q(
@@ -439,7 +439,7 @@ async function main() {
       });
       if (error || !data.user)
         throw new Error(
-          `${email}: ${error?.message ?? "not created"} (use an address that has no MedSync account).`,
+          `${email}: ${error?.message ?? "not created"} (use an address that has no Tether account).`,
         );
       if (staff) made.push({ name, email, password, id: data.user.id });
       return { id: data.user.id, name, email };

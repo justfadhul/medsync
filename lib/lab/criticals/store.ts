@@ -960,7 +960,7 @@ export async function logCriticalCall(
         channel: "phone",
         data: { loggedBy: actor.userId },
       });
-      // A phone acknowledgement is not the clinician's review of the report in MedSync: it can be
+      // A phone acknowledgement is not the clinician's review of the report in Tether: it can be
       // disputed, and a review record cannot be taken back. That review stays theirs (CA-12).
     }
   }

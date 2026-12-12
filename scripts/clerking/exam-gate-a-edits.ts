@@ -407,7 +407,7 @@ export function applyGateAEdits(handoff: any): any {
     resolution: [
       "AMTS cut-off 6 (BGS), signed.",
       "At or above (IDF), as drafted: signed with the pack.",
-      "MedSync respiratory grading signed as drafted.",
+      "Tether respiratory grading signed as drafted.",
       "The four-grade pitting scale in scales.pitting_oedema, signed as the house standard.",
       "SC1: below 3.0 urgent for everyone; 3.0 to 3.8 urgent with diabetes, caution otherwise.",
       "Verified (SC3); +1 signs count only when new.",

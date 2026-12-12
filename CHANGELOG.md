@@ -1,9 +1,30 @@
 # Changelog
 
-All notable changes to MedSync are documented here.
+All notable changes to Tether (formerly MedSync) are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning will follow [SemVer](https://semver.org/spec/v2.0.0.html) once we tag.
 
 ## [Unreleased]
+
+### Changed — The product is called Tether: visible text only — 12 Dec 2026
+
+The owner's rename, "visible text only". Every place a person reads the brand now says Tether: page titles and
+metadata, the web manifest, JSX text, aria labels and alt text, toasts, SMS and email wording, `content/` copy,
+the phone app's strings and permission prompts, Edge Function messages, and the prose of the docs, design notes
+and code comments. No migration, no flag.
+
+- **Unchanged on purpose:** code identifiers (`MedSyncCalendar`, `MEDSYNC_URL`), import paths, file and folder
+  names (`components/medsync/`, `DESIGN-medsync.md`), package, app slug and scheme, env vars, database, table,
+  column and Edge Function names, storage keys, cookies, CSS classes, test ids, URLs, domains and email
+  addresses; `supabase/migrations/`, `docs/adr/`, `db/schema/` and earlier entries in this file.
+- **Signed wording still says MedSync** until the CSO re-signs it: the copy whose status is signed (Lab Phases
+  0 to 5, the lab critical copy, Pharmacy Phases 0 and 1, the national list, controlled drugs, reconciliation),
+  the signed rows in `lib/pharmacy` (notices, SMS, print titles, the dispensing log heading), the landing's
+  CSO honesty line, the hero's locked strings, the founders' own words, and the Appendix rows in the docs that
+  quote them. Reference data in `data/` and the JSON catalogues and canvases in `docs/` and `design/` keep
+  their text, as their sign-off hashes and generated files depend on it; so does the hash-pinned printed
+  prescription page.
+- Lines that set the Tether domain against the MedSync deployment keep both names. The SMS sender ID stays
+  `MEDSYNC` (a registered sender, not wording).
 
 ### Changed — The patient website follows the phone's 19 Nov changes: See a doctor previews, and the header Help rule (ADR 0528) (web) — 19 Nov 2026
 

@@ -77,7 +77,7 @@ describe("settingsLine", () => {
         "Medicine",
       ),
     ).toBe(
-      "15-minute slots, back to back — MedSync's default. Neither you nor Medicine has set one.",
+      "15-minute slots, back to back — Tether's default. Neither you nor Medicine has set one.",
     );
   });
 });

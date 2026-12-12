@@ -21,7 +21,7 @@ import { departmentsAction } from "../_actions/lookup";
 /*
  * "Where you work" for both staff forms (§5.4): hospital (searched locally, the list ships with the
  * page), then its departments (loaded on pick; cleared when the hospital changes), then employment.
- * `afterHospital` holds the clinical form's "My hospital isn't on MedSync".
+ * `afterHospital` holds the clinical form's "My hospital isn't on Tether".
  */
 
 export interface HospitalOption {

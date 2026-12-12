@@ -1,4 +1,4 @@
-/* Pharmacy Phase 1 on MedSync Tide. Loads after ws.css (the Lab Workspace v2 desk sheet) and adds only what the pharmacy needs.
+/* Pharmacy Phase 1 on Tether Tide. Loads after ws.css (the Lab Workspace v2 desk sheet) and adds only what the pharmacy needs.
    Lagoon acts, navy holds, plum marks the place you are working at, amber is caution with an icon and a word.
    No green for workflow states, red only for Emergency and Help, no left-edge bars. Paper (pf) prints black on white. */
 :root { --area-medicines: #7c3aed; --place: #a21caf; --place-tint: #fdf3f9; }

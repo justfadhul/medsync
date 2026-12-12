@@ -1,10 +1,10 @@
 # Prompt for Claude Code: execute the pharmacy rework
 
-Paste everything below the line into Claude Code, opened at the root of the MedSync repo. Copy this kit to `docs/pharmacy/rework/` first.
+Paste everything below the line into Claude Code, opened at the root of the Tether repo. Copy this kit to `docs/pharmacy/rework/` first.
 
 ---
 
-You are rebuilding the MedSync pharmacy workspace. Build it end to end in this session, on a branch `feat/pharmacy-rework`. Commit after each phase.
+You are rebuilding the Tether pharmacy workspace. Build it end to end in this session, on a branch `feat/pharmacy-rework`. Commit after each phase.
 
 ## Sources of truth (read only these, in this order, as needed)
 

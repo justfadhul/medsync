@@ -1045,7 +1045,7 @@ export function seed(role: Role = "pharmacist"): PharmState {
         owner: null,
         status: "new",
         due: "Due in 6 h",
-        steps: [{ at: "Thu 10 Dec, 17:10", what: "Case opened", by: "MedSync" }],
+        steps: [{ at: "Thu 10 Dec, 17:10", what: "Case opened", by: "Tether" }],
       },
       {
         id: "CS-020",
@@ -1059,7 +1059,7 @@ export function seed(role: Role = "pharmacist"): PharmState {
         due: "Due in 52 h",
         fixed: "Number fixed: recounted, matches · Agnes Namuli, Thu 10 Dec",
         steps: [
-          { at: "Thu 10 Dec, 15:20", what: "Case opened", by: "MedSync" },
+          { at: "Thu 10 Dec, 15:20", what: "Case opened", by: "Tether" },
           { at: "Thu 10 Dec, 16:00", what: "Case assigned", by: "Edward Byaruhanga" },
         ],
       },
@@ -1076,7 +1076,7 @@ export function seed(role: Role = "pharmacist"): PharmState {
         overdue: true,
         fixed: "Number fixed: excess confirmed · Ivan Kizza, Tue 8 Dec",
         steps: [
-          { at: "Tue 8 Dec, 08:05", what: "Case opened", by: "MedSync" },
+          { at: "Tue 8 Dec, 08:05", what: "Case opened", by: "Tether" },
           { at: "Tue 8 Dec, 09:00", what: "Case taken on", by: "Ivan Kizza" },
           { at: "Wed 9 Dec, 12:10", what: "Findings submitted", by: "Ivan Kizza" },
         ],
@@ -1098,7 +1098,7 @@ export function seed(role: Role = "pharmacist"): PharmState {
         due: "Closed Thu 3 Dec",
         fixed: "Number fixed: late entry made · Harriet Achieng, Wed 2 Dec",
         steps: [
-          { at: "Tue 1 Dec", what: "Case opened", by: "MedSync" },
+          { at: "Tue 1 Dec", what: "Case opened", by: "Tether" },
           { at: "Thu 3 Dec", what: "Case signed off", by: "Edward Byaruhanga" },
         ],
       },

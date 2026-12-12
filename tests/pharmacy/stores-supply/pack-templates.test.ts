@@ -1,7 +1,7 @@
 /**
- * Owner item 12, ADR 0469: signed packs start from MedSync's sourced drafts. Every pack kind has a starting draft that
+ * Owner item 12, ADR 0469: signed packs start from Tether's sourced drafts. Every pack kind has a starting draft that
  * fits its schema once the hospital's own fields are answered; every national value names its source; the recall
- * template passes the banned-term scan; the tracer ids are MedSync medicines; Write a draft opens with the template only
+ * template passes the banned-term scan; the tracer ids are Tether medicines; Write a draft opens with the template only
  * when the hospital has neither a draft nor a version in force.
  */
 import { readFileSync } from "node:fs";
@@ -79,7 +79,7 @@ describe("signed packs' starting drafts (ADR 0469)", () => {
     const o = PACK_TEMPLATES.packs.order_parameters;
     expect([o.cycleMonths!.value, o.maxMonths!.value, o.minMonths!.value]).toEqual([2, 4, 2]);
     expect(o.cycleMonths!.basis).toBe("national");
-    // No national emergency order point: MedSync's proposal, never presented as national.
+    // No national emergency order point: Tether's proposal, never presented as national.
     expect(o.emergencyOrderPointMonths).toMatchObject({ value: "not_kept", basis: "medsync" });
     expect(PACK_TEMPLATES.packs.cart_lookahead.days).toMatchObject({ value: 90, basis: "medsync" });
   });
@@ -93,7 +93,7 @@ describe("signed packs' starting drafts (ADR 0469)", () => {
     expect(body).toBe(STORES_B.recallPatientMessage("{messageName}", "{phone}"));
   });
 
-  it("the tracer list is HMIS 105 section 6: every id a MedSync medicine, every item mapped or listed", () => {
+  it("the tracer list is HMIS 105 section 6: every id a Tether medicine, every item mapped or listed", () => {
     const t = PACK_TEMPLATES.packs.tracer_list.medicineIds! as unknown as {
       value: string[];
       mapped: Record<string, string>;

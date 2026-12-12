@@ -3,7 +3,7 @@ import type { DepartmentKind, VerificationState } from "@/supabase/functions/_sh
 import { capabilityKey } from "@/supabase/functions/_shared/services-hub";
 
 /**
- * The capability profile (PRF-1…PRF-3, ADR 0159): what the rest of MedSync reads about a hospital's
+ * The capability profile (PRF-1…PRF-3, ADR 0159): what the rest of Tether reads about a hospital's
  * departments, clinics, diagnostics, verified capabilities, availability, hours, places and holidays.
  *
  * Pure builder — no personal data can enter it because none is passed in: no user ids, names,

@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const K = PHWS2.kit;
 
 /**
- * The limits line (D-PW-08, NavMap rule 4): one slim line saying what MedSync checks here; the link opens the full
+ * The limits line (D-PW-08, NavMap rule 4): one slim line saying what Tether checks here; the link opens the full
  * signed notice (rendered by the server and passed as `notice`) in a centred dialog.
  */
 export function LimitsLineView({

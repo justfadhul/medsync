@@ -35,7 +35,7 @@ After Phase 1 the dispensing window records every supply against a batch, but th
 - month end reconciles what came in, went out and was counted, and produces the stock status report;
 - the order is worked out from recorded consumption by the method the Ministry's manual sets out.
 
-MedSync does not send the order anywhere.
+Tether does not send the order anywhere.
 
 **Done when:**
 - the monthly stock status report is produced from the ledger with no paper tally;
@@ -48,7 +48,7 @@ MedSync does not send the order anywhere.
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap and the canvases. Report every disagreement at STOP 0.
-2. **The plan:** the *MedSync Pharmacy Roadmap*, "Phase 2: Stores, wards and supply" (https://claude.ai/artifact/WfJbaaKpAKVdYvu1Tmpxkn). Where this prompt departs from it, Section 5.13 says where and why.
+2. **The plan:** the *Tether Pharmacy Roadmap*, "Phase 2: Stores, wards and supply" (https://claude.ai/artifact/WfJbaaKpAKVdYvu1Tmpxkn). Where this prompt departs from it, Section 5.13 says where and why.
 3. **The UI reference.**
    - Interaction patterns come from *Pharmacy Phase 1 · Tide* (https://claude.ai/artifact/BMmzSYKf4CU8dYUUy2RtUY): the shell, the queue table, numbered sections, centred dialogs, blind counts and paper.
    - The Phase 2 screens are previewed as boards **2.1 to 2.6** in *Pharmacy UI Preview · Tide* (https://claude.ai/artifact/72auX94F4FPogmCi32ELDf), a mechanical reskin of the Chroma originals in *Pharmacy UI Preview* (https://claude.ai/artifact/QWr8hAaEyDhmEdiCbYUBTT). These are previews to react to, not specifications; 5.13 lists where this prompt overrules them.
@@ -141,10 +141,10 @@ MedSync does not send the order anywhere.
    - no change to a closed period;
    - no write-off without its reason and register entry.
 8. **A recall finds people, it does not guess them.** A patient is listed as having received a batch only from a recorded supply of that batch. A patient on a ward that held the batch is listed separately, in words, as *"may have received it"*, and is never merged into the first list.
-9. **The paper still applies where the law keeps it.** The statutory controlled-drug books, the signed delivery note and the stamped requisition voucher keep their place. MedSync prints its entries and never says they replace the paper. Controlled drugs keep Phase 1's witnessed path at every location.
-10. **MedSync does not order.** It proposes quantities and prints the forms. No link to the NMS portal, JMS or any supplier system, no purchase sent electronically, no payment.
+9. **The paper still applies where the law keeps it.** The statutory controlled-drug books, the signed delivery note and the stamped requisition voucher keep their place. Tether prints its entries and never says they replace the paper. Controlled drugs keep Phase 1's witnessed path at every location.
+10. **Tether does not order.** It proposes quantities and prints the forms. No link to the NMS portal, JMS or any supplier system, no purchase sent electronically, no payment.
 11. **Fail loud.** A requisition not issued, a delivery not finished, a count with an unexplained difference, a period not closed and a recall not completed each stay listed for the person who must act, in words, until they act.
-12. **No patient details off the platform.** A recall message never names a medicine, a batch, a condition, a clinic or a prescriber (banned-term scan, Phase 1 Law 12). Reports that leave MedSync carry no patient identifiers, except the recall list, which prints only for pharmacy staff and is logged.
+12. **No patient details off the platform.** A recall message never names a medicine, a batch, a condition, a clinic or a prescriber (banned-term scan, Phase 1 Law 12). Reports that leave Tether carry no patient identifiers, except the recall list, which prints only for pharmacy staff and is logged.
 13. **Red is a safety property.** This slice adds no red.
     - Short, out, expired, quarantined, recalled, a difference, overdue and unclosed are amber, each with an icon and a word.
     - "Matches" and "in stock" are neutral; nothing is green.
@@ -240,7 +240,7 @@ MedSync does not send the order anywhere.
 - **An expired item on delivery** cannot enter stock; it goes on the discrepancy report.
 - **Damaged, wrong-product and rejected quantities** never reach a usable shelf (RG-3).
 - **A short-dated item** (inside Phase 1's expiry look-ahead, applied at receipt) enters stock only with a recorded decision: accept · accept and tell the supplier · reject. Each is listed on the report.
-- **Discrepancy report:** every line that is not Matches, in the layout of HMIS 087 (columns confirmed by the pharmacy in charge at Step 1), with the deliverer's name, vehicle registration and the signature lines the SOP names. **Print the report.** It is never sent by MedSync.
+- **Discrepancy report:** every line that is not Matches, in the layout of HMIS 087 (columns confirmed by the pharmacy in charge at Step 1), with the deliverer's name, vehicle registration and the signature lines the SOP names. **Print the report.** It is never sent by Tether.
 - **Still owed on the order:** lines short of the order stay open on the order until received or closed with a reason.
 - **Buttons:**
   - Save and finish later (the delivery stays listed as *Counting*, with no stock moved);
@@ -287,7 +287,7 @@ Behind `pharmacyWardStock`, for wards switched to ward stock (D-PH2-05).
 - **Ward count** (by the ward nurse in charge or pharmacy staff): the same blind count as any location (the count screen hides the last count, issues, returns, doses and suggested top-up until the count is committed), per product (batches where the ward keeps them apart, otherwise one figure per product, D-PH2-07). The ward's ledger balance minus the count is its **use since the last count** (WS-3), recorded as `ward_used` (a consumption movement at the ward, counted as consumption of the hospital, 6.5). A figure that would be negative (more counted than could be there) is amber with *"More on the ward than was issued. Check returns and the last count."*
 - **Raise a requisition** from the page: the suggested top-ups as lines, editable, then submit to the issuing point.
 - **Ward stock and recalls:** issues to a ward carry their batch, so a recall finds the ward (5.7). Where the ward keeps one figure per product, batches at the ward are not distinguished after mixing, and the recall says so.
-- **Controlled drugs on the ward** keep their own paper register. MedSync records the issue to the ward with a witness at the issuing end and the nurse's confirmation at the other; it keeps no running ward controlled register in this slice and says so.
+- **Controlled drugs on the ward** keep their own paper register. Tether records the issue to the ward with a witness at the issuing end and the nurse's confirmation at the other; it keeps no running ward controlled register in this slice and says so.
 
 ### 5.5 Emergency carts (board 2.3)
 Behind `pharmacyCarts`.
@@ -297,7 +297,7 @@ Behind `pharmacyCarts`.
   - **Count**, blind, per product and batch, and each batch's expiry. The cart list quantity and the recorded uses are hidden until the count is committed.
   - **Restock:** cart quantity minus counted, from the issuing location's first-expiring unexpired batches, written as an issue with both legs.
   - **Short-dated items** (inside the cart look-ahead) are swapped by default, with the old batch returned to the issuer or quarantined.
-  - **A difference** is a question for a person: used and not recorded · broken or discarded · moved to another cart · cannot explain, with a note. Each answer writes the movement EC-3 names, and is sent to the unit's nurse in charge. MedSync never decides which it was.
+  - **A difference** is a question for a person: used and not recorded · broken or discarded · moved to another cart · cannot explain, with a note. Each answer writes the movement EC-3 names, and is sent to the unit's nurse in charge. Tether never decides which it was.
   - **Seal number** (if the site seals carts): recorded with the check.
   - Confirmed by the nurse in charge signing in with their second factor.
 - **Carts overdue for a check** (past the signed check interval) are listed for the pharmacy in charge, amber with an icon.
@@ -308,12 +308,12 @@ Behind `pharmacyRecall`.
 - **Expired:** every expired batch still at a location. **Move to quarantine** writes the two-leg movement into the quarantine location. An expired batch cannot be issued, supplied or transferred anywhere except quarantine (Law 7).
 - **Quarantine page:** what is held, why (expired · damaged · recalled · rejected at receipt · returned not fit), since when.
 - **Write off** (holders of `pharmacy.manage`, witnessed): a reason, and the entry in the **Expired or Spoiled Medicines Register** (EMHS Table 27; HMIS 088 in the NMS SOP), printed in its layout. Write-off writes `written_off` from quarantine.
-- **Disposal** is done off-system under the hospital's procedure (board of survey, NDA-supervised destruction or the supplier's reverse logistics). MedSync records the reference and the date as a note on the write-off. It does not record or certify destruction.
+- **Disposal** is done off-system under the hospital's procedure (board of survey, NDA-supervised destruction or the supplier's reverse logistics). Tether records the reference and the date as a note on the write-off. It does not record or certify destruction.
 - **Damaged** stock found anywhere goes to quarantine the same way, with its reason.
 
 ### 5.7 Recall (board 2.6)
 Behind `pharmacyRecall`.
-- **Start a recall:** batch number and product (or scan), the source of the notice (NDA, supplier, manufacturer, the hospital's own finding), the notice reference and date, the **class as stated in the notice** (A, B, C or "not stated": MedSync never assigns one), the level the notice names, and what the notice says to do (text).
+- **Start a recall:** batch number and product (or scan), the source of the notice (NDA, supplier, manufacturer, the hospital's own finding), the notice reference and date, the **class as stated in the notice** (A, B, C or "not stated": Tether never assigns one), the level the notice names, and what the notice says to do (text).
 - **What the trace shows:**
   1. **Received:** each receipt of the batch (delivery, supplier, date, quantity).
   2. **Supplied to patients:** every supply of the batch at a window: patient (two identifiers), date, quantity, location, and how they can be reached (app, phone on file, a guardian's phone, no phone on file). Exact.
@@ -324,8 +324,8 @@ Behind `pharmacyRecall`.
   7. **Accounted for:** the RC-4 formula, every term shown, and any gap as a number to explain.
 - **Quarantine everything:** one action moves every balance of the batch, at every location, into quarantine. It is witnessed for a controlled product. The batch has been blocked since the recall started (RC-1); this action moves what is still on shelves.
 - **Tell the patients:** the PHI-free template (Appendix B), sent only by a person, only to patients in list 2 (and, if the CSO approves for this recall, list 4) with a number on file. Patients without one stay on the printed list for follow-up. Each send and each follow-up is recorded per patient (told · reached by phone · reached at a visit · could not reach).
-- **Tell the wards:** each ward in list 3 gets a notice in its Ward stock page and on the nurse's workspace, naming the product and batch (staff-facing, inside MedSync).
-- **Close the recall:** with the returned or destroyed quantity, the outcome per patient, and a **reconciliation print** in the shape the NDA guideline asks of the importer (quantities received, issued, returned, outstanding), for the hospital to give its supplier or the NDA on request. MedSync does not send it.
+- **Tell the wards:** each ward in list 3 gets a notice in its Ward stock page and on the nurse's workspace, naming the product and batch (staff-facing, inside Tether).
+- **Close the recall:** with the returned or destroyed quantity, the outcome per patient, and a **reconciliation print** in the shape the NDA guideline asks of the importer (quantities received, issued, returned, outstanding), for the hospital to give its supplier or the NDA on request. Tether does not send it.
 - **A recall of a product, not a batch** (all batches): the same trace across every batch of the product, grouped by batch.
 
 ### 5.8 Month end (board 2.5)
@@ -355,7 +355,7 @@ Behind `pharmacyMonthEnd`.
 - **Close the month** (holders of `pharmacy.manage`, second approver through four-eyes): fixes every figure. Afterwards:
   - a movement whose `effective_at` falls in the closed month (a downtime back-entry, a late receipt) is shown in the **next open month** as *"Belongs to {month}, recorded {date}"*, and the closed month's report is unchanged;
   - re-opening a month is not possible (D-PH2-12).
-- **Stock status report** (Section 6 of HMIS 105) for the tracer list: each tracer medicine's stock on hand at month end, days out of stock in the month (from the stock-out projection, Phase 1 SL-9, counted in whole days by the rule in 6.5), and any other column the national form asks for, in its column order, confirmed by the pharmacy in charge at Step 1. Until confirmed, the print says *"Columns not yet confirmed against this hospital's HMIS 105 form."* MedSync does not submit to DHIS2.
+- **Stock status report** (Section 6 of HMIS 105) for the tracer list: each tracer medicine's stock on hand at month end, days out of stock in the month (from the stock-out projection, Phase 1 SL-9, counted in whole days by the rule in 6.5), and any other column the national form asks for, in its column order, confirmed by the pharmacy in charge at Step 1. Until confirmed, the print says *"Columns not yet confirmed against this hospital's HMIS 105 form."* Tether does not submit to DHIS2.
 - **Quarterly tracer-medicine audit** (EMHS Table 3): per tracer medicine for the quarter, received, issued, supplied, adjusted, written off and counted, with differences, as a print for the in-charge.
 
 ### 5.9 The order proposal (board 2.4)
@@ -387,7 +387,7 @@ Behind `pharmacyOrdering`.
   - **Print as a purchase list** for a private or PNFP supplier.
 - **Save as an order:** an order record with lines and quantities, which deliveries (5.2) fill and which shows what is still owed. Saving sends nothing.
 - **Emergency order:** the same screen for chosen products outside the cycle, labelled as an emergency order on the print.
-- **The screen says:** *"MedSync does not send this order. A public hospital enters these quantities in the National Medical Stores portal."*
+- **The screen says:** *"Tether does not send this order. A public hospital enters these quantities in the National Medical Stores portal."*
 
 ### 5.10 Orders and what is still owed
 - A list of saved orders with supplier, cycle, lines, received so far, still owed, and status (open · part received · received · closed).
@@ -834,7 +834,7 @@ As Section 4, plus:
 
 ## 12. Security, privacy, audit
 - Every movement, print, recall contact and period close is audited.
-- The recall patient list is pharmacy-only, printed with a log entry, and never exported as a file. No identifiers leave MedSync on any HMIS or order print.
+- The recall patient list is pharmacy-only, printed with a log entry, and never exported as a file. No identifiers leave Tether on any HMIS or order print.
 - Nurses and unit leads see only their own ward or cart.
 - Reads of the administration record and the emergency record for context go through server functions returning counts and times, never doses or patient names, except for list 4 of a recall, which returns two identifiers per patient to pharmacy staff only and is logged.
 
@@ -852,7 +852,7 @@ As Section 4, plus:
 | Receipt of a 20-line delivery, minutes | Step 0 | Report | |
 | Order lines differing from the paper calculation, explained | Step 9 | All explained | |
 | Recall trace time | None | < 2 s | |
-| Patients in recall list 2 for the fixture batch found by hand and not by MedSync | None | 0 | |
+| Patients in recall list 2 for the fixture batch found by hand and not by Tether | None | 0 | |
 | axe serious or critical | Step 0 | 0 | |
 | Red added | None | 0 | |
 
@@ -877,7 +877,7 @@ As Section 4, plus:
 | D-PH2-15 | Tracer list | The current national tracer list for the hospital's level, entered as signed data from the MoH document, with its source. None proposed here |
 | D-PH2-16 | Order parameters | Signed per hospital: cycle months, maximum months (the manual's four months as reference), any minimum or emergency order point, review window, minimum history. None pre-filled |
 | D-PH2-17 | Recall messages | Sent by a person, to exact-list patients; to "may have received" patients only if the CSO approves for that recall |
-| D-PH2-18 | Disposal | Off-system; MedSync records the write-off, the register entry and the disposal reference |
+| D-PH2-18 | Disposal | Off-system; Tether records the write-off, the register entry and the disposal reference |
 | D-PH2-19 | Controlled drugs outside the dispensary | Witnessed receipt, issue, return and write-off; ward controlled registers stay on paper |
 | D-PH2-20 | Scanning | Keyboard-wedge only, GS1 parse optional, nothing requires a scan |
 | E-PH2-01 | One ledger | Phase 1's, extended; no stock card table |
@@ -905,7 +905,7 @@ As Section 4, plus:
 - Receiving at counted quantity; discrepancies reported, never absorbed.
 - Ward and cart use from counts; why no dose-to-unit conversion.
 - The consumption definition.
-- The order method from EMHS 2023; why MedSync does not send it.
+- The order method from EMHS 2023; why Tether does not send it.
 - Month close: immutable snapshots, late entries forward.
 - Recall: exact and "may have received" lists.
 - Expiry, quarantine and write-off; disposal off-system.
@@ -945,7 +945,7 @@ Phase 1's map stands, amended as follows. This slice adds a seventh permission, 
 
 | Key | Text |
 |---|---|
-| Not sent | MedSync does not send this order. A public hospital enters these quantities in the National Medical Stores portal. |
+| Not sent | Tether does not send this order. A public hospital enters these quantities in the National Medical Stores portal. |
 | Count first | Count the ward first. The last count is older than {interval}. |
 | Doses context | {n} doses charted on the administration record since the last count. They are not taken from the stock figure. |
 | More than issued | More on the ward than was issued. Check returns and the last count. |

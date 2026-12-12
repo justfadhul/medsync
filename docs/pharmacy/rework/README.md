@@ -1,7 +1,7 @@
 # Pharmacy rework kit
 
 **How to use it:**
-1. Copy this folder into the MedSync repo as `docs/pharmacy/rework/`.
+1. Copy this folder into the Tether repo as `docs/pharmacy/rework/`.
 2. Open Claude Code at the repo root.
 3. Paste everything below the line in `PROMPT.md`.
 4. Then run, in order: `PROMPT-MEDICINES.md`, `PROMPT-ROSTER.md`, `PROMPT-SETUP.md`, `PROMPT-STORE.md`, `PROMPT-RECEIVE.md` (each on its own branch).

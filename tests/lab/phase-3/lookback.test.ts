@@ -167,7 +167,7 @@ describe("look-back (§6.6 LB)", () => {
 });
 
 describe("nonconformities (§6.8)", () => {
-  it("NC-1 automatic sources are opened by MedSync with the lead as owner; only a QC reject halts", () => {
+  it("NC-1 automatic sources are opened by Tether with the lead as owner; only a QC reject halts", () => {
     expect(AUTOMATIC_SOURCES).toEqual([
       "qc_reject",
       "kit_qc_fail",

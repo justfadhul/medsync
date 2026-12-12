@@ -146,7 +146,7 @@ describe.skipIf(!laneOn)("pharmacy downtime entry and the dispensing log (Step 8
     );
 
   let rowNo = 0;
-  /** One supply row of the first sheet, about a MedSync line, unless told otherwise. */
+  /** One supply row of the first sheet, about a Tether line, unless told otherwise. */
   const row = (o: Record<string, unknown> = {}, who = tech()) =>
     write(
       entry.RowInput,

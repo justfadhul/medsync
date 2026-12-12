@@ -1,9 +1,9 @@
 /**
- * Shared CORS for MedSync Edge Functions.
+ * Shared CORS for Tether Edge Functions.
  *
  * Browsers won't call our Edge Functions directly in Phase 0 (everything goes
  * via the Next server). But Supabase's Studio + curl examples preflight with
- * OPTIONS, so we accept them. Origins are intentionally locked to MedSync
+ * OPTIONS, so we accept them. Origins are intentionally locked to Tether
  * surfaces; widen here when (if) we expose functions to third parties.
  */
 

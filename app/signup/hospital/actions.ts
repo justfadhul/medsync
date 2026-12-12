@@ -173,7 +173,7 @@ export async function submitHospitalApplication(
 }
 
 /**
- * D15: the short lead — "Ask us to call you" (hospital door) and "My hospital isn't on MedSync"
+ * D15: the short lead — "Ask us to call you" (hospital door) and "My hospital isn't on Tether"
  * (clinical form). Creates no account. The old submitHospitalLeadAction stays for its callers (none).
  */
 export async function submitHospitalLead(

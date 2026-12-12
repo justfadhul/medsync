@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * ends up on a forgotten metformin.
  *
  * Amber and a minus, where every reference design reaches for red and a
- * cross. On a MedSync surface red means a clinician has declared a life
+ * cross. On a Tether surface red means a clinician has declared a life
  * threat, and nothing in the patient self-tracking model can produce one —
  * spending red here trains the patient to ignore red where it matters. The
  * cross is refused at glyph level for the same reason: an X-in-a-circle is

@@ -112,7 +112,7 @@ The `patient_or_unknown` CHECK is the **emergency never-block** rule encoded in 
 
 ## 4. Who registers entries? — Reception/records as a future role; today it's hospital-admin + nurse
 
-The kickoff §4 asks whether MedSync needs a reception/records role. My recommendation: **NOT a new role for MVP.** Two reasons:
+The kickoff §4 asks whether Tether needs a reception/records role. My recommendation: **NOT a new role for MVP.** Two reasons:
 
 1. **Hospital-admin already has the tenant-scoped, audited shell + identity** — `/hospital-admin/intake` is the natural home for the reception function. A registry clerk at a small hospital may BE the hospital admin (or work under their account); at a large hospital this becomes the dedicated reception role later.
 2. **Nurses can also register entries** for their ward (especially emergency walk-ins arriving at the unit door, where a nurse is on the spot). They reuse their existing scope.

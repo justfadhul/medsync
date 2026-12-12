@@ -91,7 +91,7 @@ export function ReceptionShell({
               href="/reception"
               className="font-display text-foreground text-body-m font-semibold"
             >
-              MedSync
+              Tether
             </Link>
           </div>
 

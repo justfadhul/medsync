@@ -12,7 +12,7 @@ device.
 ## 1. Where the bench lives, and how it is kept out of the way
 
 The bench is a self-contained Vite application in `bionic-islet-bench/` inside
-the MedSync repository, with its own `package.json`, `tsconfig.json`,
+the Tether repository, with its own `package.json`, `tsconfig.json`,
 `node_modules` and test runner. It shares nothing with the Next.js application
 except the design tokens, which are copied rather than imported.
 
@@ -557,14 +557,14 @@ copy the count is the only thing that happens, which is at least honest.
 
 ---
 
-## 32. The bench ships on the MedSync deployment, at /bioniccell
+## 32. The bench ships on the Tether deployment, at /bioniccell
 
 Not as its own Vercel project. It is committed as static files under
 `public/bioniccell/`, a rewrite in `next.config.ts` makes the bare
 `/bioniccell` path work, and the `proxy.ts` matcher excludes it so it is never
 auth-gated.
 
-**The MedSync build deliberately does not build the bench.** Chaining them
+**The Tether build deliberately does not build the bench.** Chaining them
 would mean a broken bench build takes the hospital application's deployment
 down with it, which is a bad trade for a demonstration tool. The built output
 is committed instead, and `npm run bench:embed` at the repository root

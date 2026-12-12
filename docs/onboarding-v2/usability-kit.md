@@ -20,10 +20,10 @@ For Fadhul, to run with real testers (Phase 7). Each session takes 15–20 minut
 
 ## Tasks (read aloud)
 
-- **Patient:** "Create a MedSync account for yourself. Use your real area. You can stop when you see the next page."
+- **Patient:** "Create a Tether account for yourself. Use your real area. You can stop when you see the next page."
 - **Clinical:** "Sign up to work at [Mulago] as you. If you don't have your licence with you, carry on without it."
 - **Non-clinical:** "Sign up to work at [Mulago]'s front desk."
-- **Hospital:** "Apply for [your facility] to join MedSync. You don't have the signed letter with you."
+- **Hospital:** "Apply for [your facility] to join Tether. You don't have the signed letter with you."
 
 ## Results sheet (one row per tester)
 

@@ -8,7 +8,7 @@ import { doctorWorkspace } from "@/lib/workspace/feature";
 import { DoctorEmptyState } from "../_components/empty-state";
 import { AssignedRow } from "./_components/assigned-row";
 
-export const metadata: Metadata = { title: "Assigned · Doctor · MedSync" };
+export const metadata: Metadata = { title: "Assigned · Doctor · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function DoctorAssignedPage() {

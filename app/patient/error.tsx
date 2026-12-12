@@ -25,7 +25,7 @@ export default function PatientError({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <PatientPageHeader eyebrow="MedSync" title="This didn’t load" />
+      <PatientPageHeader eyebrow="Tether" title="This didn’t load" />
 
       <p className="text-foreground text-body-m max-w-[60ch] leading-relaxed">
         We couldn&rsquo;t load this. Your data is safe.

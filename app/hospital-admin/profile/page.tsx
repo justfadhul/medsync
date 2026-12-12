@@ -7,7 +7,7 @@ import { fetchEmergencySettings } from "@/lib/emergency/queries";
 import { requireHospitalAdminScope } from "@/lib/hospital-admin/scope";
 import { ProfileView } from "./_components/profile-view";
 
-export const metadata: Metadata = { title: "Profile · Hospital admin · MedSync" };
+export const metadata: Metadata = { title: "Profile · Hospital admin · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

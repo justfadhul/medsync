@@ -65,7 +65,7 @@ def vignette_rows():
 fam = man["families"]; lanes = man["lanes"]
 open_part = [f for f in log["findings"] if f["status"] != "fixed"]
 
-HANDBACK = f"""# MedSync diabetes knowledge pack: hand-back
+HANDBACK = f"""# Tether diabetes knowledge pack: hand-back
 
 **{PACK['id']} · version {V} · {PACK['generated']} · for the Clinical Safety Officer**
 Draft content for dossier MS-NCD-DM-DOSSIER-001 (Gate 2). Extends `DIABETES_CATALOG` v0.1.0. Written against briefing commit `{PACK['briefingCommit']}`.
@@ -513,7 +513,7 @@ Full text, alternatives and reasons are in the hand-back, section 3.
 - **Pharmacy:** the Pharmacy Board of Uganda, never PSU. EMHSLU levels of care are unread for the endocrine section.
 """
 
-README = f"""# MedSync diabetes knowledge pack {V}
+README = f"""# Tether diabetes knowledge pack {V}
 
 {PACK['id']} · generated {PACK['generated']} · **draft: nothing here is signed or live**
 

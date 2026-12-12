@@ -6,7 +6,7 @@ import { PatientPageHeader } from "../_components/page-header";
 import { TintedRow } from "../_components/tinted-row";
 import { AcceptConsentForm } from "./_components/accept-form";
 
-export const metadata: Metadata = { title: "Consent & sharing · MedSync" };
+export const metadata: Metadata = { title: "Consent & sharing · Tether" };
 export const dynamic = "force-dynamic";
 
 /** What will land here when sharing ships — patient words, not ours. */
@@ -41,9 +41,9 @@ export default async function PatientConsentPage() {
     return (
       <div className="stagger-children flex flex-col gap-6">
         <PatientPageHeader
-          eyebrow="MedSync · Consent"
+          eyebrow="Tether · Consent"
           title="Please read and accept"
-          description="We have no record of you accepting the current data-processing notice — your account may predate it. Read it below and agree to continue using MedSync."
+          description="We have no record of you accepting the current data-processing notice — your account may predate it. Read it below and agree to continue using Tether."
         />
         <AcceptConsentForm
           version={consent.version}
@@ -58,7 +58,7 @@ export default async function PatientConsentPage() {
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Consent"
+        eyebrow="Tether · Consent"
         title="Consent & sharing"
         description="A single place to see who can see what — your hospital, individual clinicians, and any caregivers you grant access to. None of it is built yet."
         backHref="/patient/menu"

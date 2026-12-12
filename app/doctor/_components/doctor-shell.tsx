@@ -16,7 +16,7 @@ import { FullBleedGate } from "./full-bleed-gate";
 /**
  * Doctor workspace shell — sidebar + top bar + main slot.
  *
- * MedSync Chroma shell (ADR 0162): the shared 248px sidebar with the
+ * Tether Chroma shell (ADR 0162): the shared 248px sidebar with the
  * facility mark, ⌘K search and domain-tiled items, and a 48px top bar.
  * Differences worth noting:
  *
@@ -146,7 +146,7 @@ export function DoctorShell({
                 href="/doctor"
                 className="font-display text-foreground text-body-m font-semibold"
               >
-                MedSync
+                Tether
               </Link>
             </div>
 

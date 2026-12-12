@@ -32,7 +32,7 @@ Prompt: [PROMPT-LAB-PHASE-1.md](PROMPT-LAB-PHASE-1.md). Evidence: [STOP-REPORTS.
 
 ```
  Back to the worklist
- ⚠ Automatic critical flagging is off. MedSync will not flag … mark critical results by hand.     (amber, role=status)
+ ⚠ Automatic critical flagging is off. Tether will not flag … mark critical results by hand.     (amber, role=status)
  Enter results — Urea and electrolytes · Patient Seven-7 · MS-2026-00007 · F · 58 y · Urgent
  ┌ Analyte ─────┬ Result ──┬ Unit ──────────┬ Reference range ─────────┬ Flag ───────┬──────────────┐
  │ Sodium       │ [ 138  ] │ mmol/L 🔒      │ 135 – 145  (signed)      │ In range    │ ⋯ Mark crit. │
@@ -78,7 +78,7 @@ After release the panel shows the alert's status (§2.3), never a bare "done". I
  Patient Two-2        Glucose 1.2 mmol/L ▼         10:31                  Escalated 10:57 · waiting        (amber)
  Patient Nine-9       Creatinine …                  09:58                  Acknowledged 10:05 by Medical officer
  ─ detail ─ two identifiers · timeline (created, notified, seen, escalated, acknowledged, each with time and actor)
-   Log a phone call: Who did you speak to? [staff search | Someone not on MedSync: name, role]
+   Log a phone call: Who did you speak to? [staff search | Someone not on Tether: name, role]
                      ☐ They read the result back correctly   [Log call]   [Could not reach anyone]
 ```
 

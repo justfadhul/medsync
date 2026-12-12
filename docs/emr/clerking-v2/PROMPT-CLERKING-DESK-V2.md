@@ -7,7 +7,7 @@
 > - `clerking-history-catalogue.v1.json` (MS-EMR-CLERK-CAT-001), the clinical content;
 > - `prototype/Main.dc.html`, the approved interactive prototype (markup and logic);
 > - `screenshots/01-complaint.png` to `07-social-history.png`, renders of that prototype at 1440×1024;
-> - `ds/medsync-chroma-tokens.json`, the MedSync Chroma tokens the prototype uses.
+> - `ds/medsync-chroma-tokens.json`, the Tether Chroma tokens the prototype uses.
 >
 > **Mode:** gated. Eight phases (0 to 7), each ending in a **STOP**. Documents use Stage 1 (draft → critique against the checklist → revise, max two passes → present → STOP). Code uses Stage 2 (build → run the real checks → fix → re-run until green → report numbers → STOP). Self-refinement never replaces a real check.
 >
@@ -41,7 +41,7 @@ All clinical content comes from one signed catalogue (data, not code), so the fo
    - `docs/emr/HARMONISATION.md`, `docs/emr/UI-BRIEF.md` and `docs/emr/STOP-REPORTS.md`;
    - ADRs 0130–0139 and ADR 0161 (every pop-up is a centred dialog);
    - `SPEC-CLINICAL-FACT-CONTRACT-v1.md` (findings, qualifiers, restricted classes);
-   - `DESIGN-medsync.md` and the MedSync Chroma README and tokens.
+   - `DESIGN-medsync.md` and the Tether Chroma README and tokens.
 4. **Code:**
    - `app/doctor/encounters/[id]/**` (the clerking desk) and the note template and draft modules;
    - `lib/emr/**`, `lib/facts/**`, `lib/prescribing/**`, `lib/triage/**` (NEWS2 bands);

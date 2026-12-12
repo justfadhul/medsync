@@ -1,5 +1,5 @@
 /**
- * Strings MedSync Tide changes (prompt Law 4, Appendix A). Draft until the CSO signs; nothing here is clinical.
+ * Strings Tether Tide changes (prompt Law 4, Appendix A). Draft until the CSO signs; nothing here is clinical.
  */
 export const TIDE_COPY = {
   status: "draft" as "draft" | "signed",

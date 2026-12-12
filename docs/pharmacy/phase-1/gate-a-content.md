@@ -80,7 +80,7 @@ The slip (B-31 to B-37) and the label (B-15, B-41) are paper the patient carries
 | B-10 | Earlier, still open               | Written before today, still without an outcome                                                                                                                               | Queue divider (5.2)                                                                      | Staff                            | CSO                                                   | draft  |                                                                                                                                                                        |
 | B-11 | Before go-live                    | Written before this pharmacy began recording in MedSync.                                                                                                                     | Phase 0 view of an earlier prescription, beside **Bring into the queue** (5.1, LO-6)     | Staff                            | CSO                                                   | draft  |                                                                                                                                                                        |
 | B-12 | Ward prescriptions                | Ward doses come from ward stock, which MedSync does not count yet.                                                                                                           | Review screen, ward prescription with inpatient supply off (5.10, D-PH1-02)              | Staff                            | CSO                                                   | draft  |                                                                                                                                                                        |
-| B-13 | Controlled, before Step 7         | Supply this on paper as you do today. MedSync does not record controlled supplies yet.                                                                                       | Review screen, controlled line, before Step 7 ships                                      | Staff                            | CSO                                                   | draft  | Retired when Step 7 ships.                                                                                                                                             |
+| B-13 | Controlled, before Step 7         | Supply this on paper as you do today. Tether does not record controlled supplies yet.                                                                                        | Review screen, controlled line, before Step 7 ships                                      | Staff                            | CSO                                                   | draft  | Retired when Step 7 ships.                                                                                                                                             |
 | B-14 | Substitution note                 | A pharmacist may change the pack or strength only when the dose and the form the patient takes stay the same. Any other change goes back to the prescriber.                  | Under the lines, review screen (5.3)                                                     | Staff                            | CSO; must agree with the substitution rule (PR + CSO) | draft  | **Conflict C3** with D-PH1-14 and 5.3.1. See N-4, N-5.                                                                                                                 |
 | B-15 | Pharmacist's line, label          | From the pharmacist: {line}                                                                                                                                                  | Label, patient's list, review screen (5.3.1, LB-2, 5.11)                                 | Patient                          | CSO + PR                                              | draft  | {line} is typed by a holder of `pharmacy.review` (80 characters); never a technician's line.                                                                           |
 | B-16 | No product                        | No product is set up for this medicine at {point}.                                                                                                                           | Review screen, product picker (5.3.1)                                                    | Staff                            | CSO                                                   | draft  | [PT]                                                                                                                                                                   |
@@ -477,7 +477,7 @@ close it with a note (5.9).
 > A different pack of the same medicine, form and strength may be supplied by anyone who may dispense, with no reason.
 > A different strength may be supplied only by a pharmacist, only when the dose and the form the patient takes stay the
 > same, with a coded reason and the pharmacist's own typed line on how to take it. That line is printed on the label
-> and the patient's list as the pharmacist's, under the prescribed directions, and the prescriber is informed. MedSync
+> and the patient's list as the pharmacist's, under the prescribed directions, and the prescriber is informed. Tether
 > converts nothing. Any other change returns to the prescriber.
 
 **The cautious alternative:** no strength change in this slice.
@@ -507,7 +507,7 @@ close it with a note (5.9).
 
 **Fields and their order** (the proposal in 5.6, for signature; reorder freely):
 
-| Order | Field                                                       | Source in MedSync                      | Required by (to be filled from Q6) | Signed |
+| Order | Field                                                       | Source in Tether                       | Required by (to be filled from Q6) | Signed |
 | ----- | ----------------------------------------------------------- | -------------------------------------- | ---------------------------------- | ------ |
 | 1     | Patient's name                                              | Patient record                         |                                    |        |
 | 2     | Medicine by generic name, form and strength as supplied     | Product on the supply                  |                                    |        |
@@ -595,9 +595,9 @@ also kept in `pharmacy_stock_answers`.
   manual (s. 8.5) calls it the "Daily Dispensing Log". Confirm the current name and columns against the book in use.
 - **While unconfirmed:** the printed log carries B-77 at the top.
 
-| Position | Column heading, as in the hospital's book | The MedSync fact it maps to | MedSync cannot fill it (yes/no) |
-| -------- | ----------------------------------------- | --------------------------- | ------------------------------- |
-|          |                                           |                             |                                 |
+| Position | Column heading, as in the hospital's book | The Tether fact it maps to | Tether cannot fill it (yes/no) |
+| -------- | ----------------------------------------- | -------------------------- | ------------------------------ |
+|          |                                           |                            |                                |
 
 ### 2.19 Operational figures (not signed by the CSO)
 
@@ -674,7 +674,7 @@ Minister's regulations) applies to a hospital pharmacy. Which regulations exist.
 - **Interim answer on record:** none.
 - **Who must give it:** the lawyer; the regulations themselves, if any exist.
 - **What the build does, by answer:**
-  - _Either way:_ MedSync's record is never called the Prescription Book, the Classified Drugs Book or the register in
+  - _Either way:_ Tether's record is never called the Prescription Book, the Classified Drugs Book or the register in
     this slice. B-47 and B-49 keep the paper, and the register slip says it is not the register (B-52).
   - _An electronic record cannot serve:_ B-47, B-49 and B-52 stand as written; both paper ticks stay required.
     _It can:_ nothing changes in this slice; replacing the paper would be a separate decision and ADR.
@@ -688,7 +688,7 @@ writing, dated and signed").**
 - **Who must give it:** the lawyer.
 - **What the build does, by answer:**
   - _It does not satisfy s. 20(2):_ a controlled supply requires the signed paper prescription. B-48 is a required tick
-    and **Record supply** stays off without it (already the design). A prescription written only in MedSync cannot be
+    and **Record supply** stays off without it (already the design). A prescription written only in Tether cannot be
     supplied as a controlled drug until the paper exists.
   - _It does:_ the tick stays in this slice; removing it is a later decision.
   - _Either way:_ the slip to fill elsewhere never carries a controlled drug (B-37, B-53, LB-5).
@@ -740,7 +740,7 @@ what consent it needs.**
   consent is required, a send checks `consent_records` (`sms_communication`, not revoked) and `sms_opt_outs` first;
   the answer fixes which. The in-app list behind sign-in is not gated by Q7.
 
-**Q8. How long MedSync must keep supply records.**
+**Q8. How long Tether must keep supply records.**
 
 - **Interim answer on record:** none.
 - **Who must give it:** the lawyer.

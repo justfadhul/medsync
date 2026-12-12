@@ -388,9 +388,9 @@ Each is specified in the prompt (6.8 to 6.13). This section records how each lan
     neither).
 - **Controlled drugs (CD, D-PH1-26 to 28, D-PH1-42):**
   - **Order on screen:** the witness attests first. The supplier then types the count per batch; it is written
-    as a witnessed count event before MedSync's balance is returned. Then the two paper attestations and the
+    as a witnessed count event before Tether's balance is returned. Then the two paper attestations and the
     witness's agreement.
-  - **Paper:** MedSync never names its record the register.
+  - **Paper:** Tether never names its record the register.
   - **Until Step 7 is built:** a controlled line has no supply decision, and its product cannot be added.
 - **Availability (AV, Step 9):**
   - `getAvailability` answers from the live point whose `serves` matches where the prescription is being written

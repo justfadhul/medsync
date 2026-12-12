@@ -50,7 +50,7 @@ export async function lookupBarcode(code: string): Promise<Lookup> {
   try {
     // Open Food Facts asks every app to name itself.
     const res = await fetch(`${OFF}/${encodeURIComponent(code)}.json?fields=${FIELDS}`, {
-      headers: { "User-Agent": "MedSync patient app/1.0" },
+      headers: { "User-Agent": "Tether patient app/1.0" },
       signal: abort.signal,
     });
     if (res.status === 404) return { kind: "missing" };

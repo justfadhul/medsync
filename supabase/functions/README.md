@@ -1,4 +1,4 @@
-# MedSync Edge Functions
+# Tether Edge Functions
 
 Supabase Edge Functions run on Deno, not Node. Imports use `npm:` specifiers (e.g. `npm:zod@4.4.3`, `npm:@supabase/supabase-js@2.106.1`) which the Edge runtime caches reliably. Avoid `https://esm.sh/...` URL imports — they re-fetch on cold start and cause intermittent `BOOT_ERROR` when the CDN hiccups. These functions cannot see the Next-side `@/lib/...` modules; share code via `_shared/`.
 

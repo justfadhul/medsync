@@ -17,7 +17,7 @@ export const PHARMACY_STORES_COPY: SignedCopy = {
 /** Appendix B, word for word. */
 export const STORES_B = {
   notSent:
-    "MedSync does not send this order. A public hospital enters these quantities in the National Medical Stores portal.",
+    "Tether does not send this order. A public hospital enters these quantities in the National Medical Stores portal.",
   countFirst: (interval: string) =>
     `Count the ward first. The last count is older than ${interval}.`,
   dosesContext: (n: number) =>

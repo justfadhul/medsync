@@ -32,7 +32,7 @@ import { requireNurseScope } from "@/lib/nurse/scope";
 import { NurseMonitoring } from "./_components/nurse-monitoring";
 import { NurseOrders } from "./_orders/nurse-orders";
 
-export const metadata: Metadata = { title: "Patient · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Patient · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

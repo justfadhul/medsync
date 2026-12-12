@@ -22,7 +22,7 @@ import { SettingsPanel } from "./_components/settings-panel";
 import { SlotPreview } from "./_components/slot-preview";
 
 export const metadata: Metadata = {
-  title: "Availability · MedSync",
+  title: "Availability · Tether",
   robots: { index: false, follow: false },
 };
 

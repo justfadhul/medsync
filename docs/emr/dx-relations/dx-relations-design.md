@@ -1,4 +1,4 @@
-# dx-relations-design.md: how diagnoses relate on MedSync's Impression step
+# dx-relations-design.md: how diagnoses relate on Tether's Impression step
 
 Reply to BRIEF-DX-RELATIONS (9 October 2026). Status: **draft, awaiting CSO**. Nothing here is clinical content until signed.
 
@@ -61,8 +61,8 @@ Reading direction for every relation is "condition — relation — related cond
   - "Diabetic ketoacidosis, complication of known type 1 diabetes; precipitated by community-acquired pneumonia and by missed insulin."
   - Chains read in order: "Acute kidney injury, KDIGO stage 2, secondary to sepsis, secondary to acute pyelonephritis."
   - When the child's own name already names the parent (diabetic retinopathy under diabetes), the note does not repeat "complication of diabetes".
-- _ICD-11._ The effect's stem, post-coordinated with **has causing condition** pointing to the cause's stem, where the MMS sanctions that axis on the stem. Where it is not sanctioned, both stems are coded separately (or as a cluster) and the link lives only in MedSync's record. `precipitated_by` has no ICD-11 axis; both are coded separately. **Has manifestation** applies only where the MMS models the child as a manifestation of the parent. Every pairing is "to verify" against the MMS API.
-- _FHIR._ On the effect's Condition, the extension `condition-dueTo` with `valueReference` to the cause's Condition, plus a MedSync extension carrying the label. `condition-occurredFollowing` is an alternative for `precipitated_by` if a downstream system expects it. Extension URLs are "to verify" against the R4 registry.
+- _ICD-11._ The effect's stem, post-coordinated with **has causing condition** pointing to the cause's stem, where the MMS sanctions that axis on the stem. Where it is not sanctioned, both stems are coded separately (or as a cluster) and the link lives only in Tether's record. `precipitated_by` has no ICD-11 axis; both are coded separately. **Has manifestation** applies only where the MMS models the child as a manifestation of the parent. Every pairing is "to verify" against the MMS API.
+- _FHIR._ On the effect's Condition, the extension `condition-dueTo` with `valueReference` to the cause's Condition, plus a Tether extension carrying the label. `condition-occurredFollowing` is an alternative for `precipitated_by` if a downstream system expects it. Extension URLs are "to verify" against the R4 registry.
 - _HMIS and DHIS2._ Each diagnosis is counted on its own line (D-REL-07); the relation does not suppress either count. At death, the `due_to` chain _proposes_ the Part I sequence of the medical certificate of cause of death (a: effect; b: its cause; and so on, up to d), for the certifying doctor to confirm, shorten or reorder. The underlying cause is the last line the doctor keeps. Nothing is written to the certificate automatically.
 - _When either end changes:_
   - _The cause is refined_ (malaria uncomplicated to severe). The relation points at the logical condition, so it follows the new version; the note text updates.
@@ -92,7 +92,7 @@ Reading direction for every relation is "condition — relation — related cond
 - _What it is._ Not a cause. The desk _derives_ one line under the outcome from three places: the problem list, this visit's diagnoses and the social history (tobacco, alcohol, inactivity). For example: "Risk factors on record: type 2 diabetes, hypertension, dyslipidaemia; current tobacco use."
 - _When it is stored._ Only if the clinician ticks "include in note" (D-REL-04). Then one `risk_factor_for` row per factor that is a condition; exposures stay in the social history.
 - _Not named twice._ If a factor is already linked as this outcome's cause, the line leaves it out. The risk-factor file lists 12 pairs that can be both, for example hypertension with heart failure.
-- _Coding and counting._ Not coded as a relation in ICD-11. In FHIR, `condition-related` with a MedSync relation-type code `risk-factor`. Never counted in HMIS. Never adds anything to the problem list.
+- _Coding and counting._ Not coded as a relation in ICD-11. In FHIR, `condition-related` with a Tether relation-type code `risk-factor`. Never counted in HMIS. Never adds anything to the problem list.
 - _Restricted classes._ The line carries the restricted classes of the outcome and of every factor it names (DXV-10: a TB outcome makes the whole line TB-restricted).
 
 **`episode_of`** (R5, when a known condition is active this visit)
@@ -100,7 +100,7 @@ Reading direction for every relation is "condition — relation — related cond
 - _What it is._ The clinician taps "Active this visit" on a background chip. This creates a this-visit diagnosis (`encounter_diagnosis`) linked `episode_of` the problem-list condition.
 - _What it avoids._ No duplicate problem-list entry is ever created, and the problem-list entry is not re-diagnosed.
 - _What the note says._ "Hypertension, known since 2019: not controlled at this visit, BP 172/104…" (DXV-12).
-- _FHIR._ The idiomatic export needs no new Condition: `Encounter.diagnosis.condition` references the problem-list Condition, with its rank. The this-visit row exists in MedSync so that the visit can carry its own status, stage and supports.
+- _FHIR._ The idiomatic export needs no new Condition: `Encounter.diagnosis.condition` references the problem-list Condition, with its rank. The this-visit row exists in Tether so that the visit can carry its own status, stage and supports.
 - _HMIS._ Counted as a revisit, not a new case, where the return separates the two.
 - _If the background condition itself changes_ (for example HIV refined to advanced HIV disease), that is a new version of the problem-list condition, made through this link (DXV-05).
 

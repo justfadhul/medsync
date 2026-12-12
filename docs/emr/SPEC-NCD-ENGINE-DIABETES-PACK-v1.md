@@ -1,4 +1,4 @@
-# MedSync — NCD Engine Framework and Diabetes Pack Structure v1.0
+# Tether — NCD Engine Framework and Diabetes Pack Structure v1.0
 
 ### Condition profiles that suspect, confirm, classify, stratify and act
 
@@ -22,9 +22,9 @@ Three facts shaped the design.
 
 ## [01] Intended use (draft for the regulatory file)
 
-> MedSync condition profiles are clinician-facing decision support. The software assembles facts already recorded in MedSync into guideline-referenced profiles and proposes next steps (tests, screening, referral, individual targets, recall) for a qualified clinician to accept or decline. It does not diagnose, prescribe, dose or act without clinician confirmation, and it is not intended for patients to assess themselves. Signals of acute danger are handed to the triage, resuscitation and monitoring engines, which own emergency response.
+> Tether condition profiles are clinician-facing decision support. The software assembles facts already recorded in Tether into guideline-referenced profiles and proposes next steps (tests, screening, referral, individual targets, recall) for a qualified clinician to accept or decline. It does not diagnose, prescribe, dose or act without clinician confirmation, and it is not intended for patients to assess themselves. Signals of acute danger are handed to the triage, resuscitation and monitoring engines, which own emergency response.
 >
-> Users: registered clinicians, by cadre as decided at GATE A. Settings: MedSync facilities at every level of the Ministry of Health (MoH) ladder. Population: all ages; for patients under 16, version 1 is limited to recognition, classification support and referral.
+> Users: registered clinicians, by cadre as decided at GATE A. Settings: Tether facilities at every level of the Ministry of Health (MoH) ladder. Population: all ages; for patients under 16, version 1 is limited to recognition, classification support and referral.
 
 **Regulatory posture.** The wording keeps outputs at "propose; the clinician decides". That is consistent with the read-and-alert posture already adopted for the bionic islet work, and with keeping the patient app signpost-only. The intended-use statement determines the software's risk class, so it is signed before any build, and any later change of wording (therapy suggestions in v1.1, for example) re-opens classification.
 

@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
 /**
- * Call a `system-*` Edge Function as MedSync's own server (Gate F, ADR
+ * Call a `system-*` Edge Function as Tether's own server (Gate F, ADR
  * 0091): the project's service-role key is the Bearer token — it never
  * leaves the server env — and the function refuses anything else. The
  * envelope is flattened like `lib/supabase/edge.ts` does; the HTTP status

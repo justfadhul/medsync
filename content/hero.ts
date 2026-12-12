@@ -38,7 +38,7 @@ export const HERO = {
     text: "A digital hospital that doesn’t stop at the gate.",
     em: "at the gate.",
   } satisfies Heading,
-  sub: "MedSync runs the ward and follows the patient home, so worrying readings reach the care team, not a notebook.",
+  sub: "Tether runs the ward and follows the patient home, so worrying readings reach the care team, not a notebook.",
   beats: ["① Logged at home", "② Seen at the hospital", "③ Answered at home"],
   caption: "Illustrative. No real patients.",
   /** The figure's internals are aria-hidden; this sentence tells the story. */

@@ -9,7 +9,7 @@ import { DEFAULT_TIME_ZONE, startOfLocalDay } from "@/supabase/functions/_shared
 import { IncomingBoard } from "./_components/incoming-board";
 import { markArrivedAction, searchPatientsAction, updatePreArrivalAction } from "./actions";
 
-export const metadata: Metadata = { title: "Incoming · Reception · MedSync" };
+export const metadata: Metadata = { title: "Incoming · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

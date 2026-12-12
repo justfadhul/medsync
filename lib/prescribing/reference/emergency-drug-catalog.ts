@@ -1,5 +1,5 @@
 /**
- * MedSync — Emergency & Crash-Cart Drug Catalog (structured reference data).
+ * Tether — Emergency & Crash-Cart Drug Catalog (structured reference data).
  *
  * Encodes docs/clinical/emergency-crash-cart-drug-catalog.md (the CSO-supplied
  * "medicine") as VERSIONED, SOURCED reference data the prescribing engine

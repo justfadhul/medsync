@@ -101,7 +101,7 @@ describe("EC-3 a gap is a question for a person", () => {
       movement: { kind: "issued", quantity: 3, toCartLocationId: "cart-2", countTarget: true },
     });
   });
-  it("MedSync never decides: no answer, no movement", () => {
+  it("Tether never decides: no answer, no movement", () => {
     expect(gapMovement({ ...g, explanation: null })).toEqual({
       ok: false,
       reason: "explanation_needed",

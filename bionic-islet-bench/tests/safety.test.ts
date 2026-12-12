@@ -295,7 +295,7 @@ describe("nothing outside the body can command a dose", () => {
       expect(disconnected.state.plasmaGlucose).toBe(control.state.plasmaGlucose);
     }
     expect(disconnected.state.totalInsulinU).toBe(control.state.totalInsulinU);
-    // The only difference is what MedSync outside the body knows about it.
+    // The only difference is what Tether outside the body knows about it.
     expect(disconnected.state.silenceS).toBeGreaterThan(control.state.silenceS);
     expect(disconnected.log.some((l) => l.code === "SLNT")).toBe(true);
   });

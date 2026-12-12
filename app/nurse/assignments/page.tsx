@@ -12,7 +12,7 @@ import { users } from "@/db/schema/users";
 import { NURSE_CADRE_CODES, requireNurseScope } from "@/lib/nurse/scope";
 import { AssignForm } from "./_components/assign-form";
 
-export const metadata: Metadata = { title: "Assignments · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Assignments · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function NurseAssignmentsPage() {

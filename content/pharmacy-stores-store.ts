@@ -227,7 +227,7 @@ export const STORE = {
     noteSaid: (delivered: string, note: string) => `${delivered} (the note says ${note})`,
     signatures: ["Received by", "Witnessed by", "Delivered by"],
     signature: "Name, signature and date",
-    neverSent: "MedSync does not send this report.",
+    neverSent: "Tether does not send this report.",
     print: "Print",
   },
 
@@ -334,7 +334,7 @@ export const STORE = {
       expiry: "Expiry",
     },
     zero: "0 · not issued",
-    stamp: "The stamped paper voucher keeps its place. MedSync prints its entry.",
+    stamp: "The stamped paper voucher keeps its place. Tether prints its entry.",
   },
 
   loans: {

@@ -150,7 +150,7 @@ Their current content inside the phone shell, unchanged. The examination phone d
 | "Nothing else" | 32 px | 44 px via hit slop |
 
 - Type: body 15 to 16 px (inputs 16 px so iOS does not zoom); labels 12.5 to 13.5 px; nothing below 12 px except the uppercase tile labels (11 px, semibold, letter-spaced).
-- Tokens: MedSync Chroma as merged (D-CV-11). Page background is the light neutral surface; panels are the base surface with a hairline ring; no left-edge accent bars.
+- Tokens: Tether Chroma as merged (D-CV-11). Page background is the light neutral surface; panels are the base surface with a hairline ring; no left-edge accent bars.
 - Dark mode: supported with the same structure. Clinical colours keep their meanings.
 - The prototype's iOS-style status bar is a mock-up of the device, not part of the app. Do not build it.
 

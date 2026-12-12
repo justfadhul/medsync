@@ -6,7 +6,7 @@ import { loadBedBoard } from "@/lib/wards/board";
 import { wardBuilderLiveFor } from "@/lib/wards/feature";
 import { BoardClient } from "./board-client";
 
-export const metadata: Metadata = { title: "Bed board · Hospital admin · MedSync" };
+export const metadata: Metadata = { title: "Bed board · Hospital admin · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

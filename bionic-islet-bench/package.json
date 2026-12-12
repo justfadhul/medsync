@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Virtual prototype bench for the MedSync bionic islet glucose-sensing subsystem. Illustrative simulation, not a medical device.",
+  "description": "Virtual prototype bench for the Tether bionic islet glucose-sensing subsystem. Illustrative simulation, not a medical device.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

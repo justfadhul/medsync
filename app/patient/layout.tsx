@@ -57,7 +57,7 @@ export default async function PatientLayout({ children }: { children: ReactNode 
             href="/patient"
             className="font-display text-foreground text-body-m inline-flex min-h-11 items-center font-semibold"
           >
-            MedSync
+            Tether
           </Link>
           {scope.primaryHospitalName ? (
             <span

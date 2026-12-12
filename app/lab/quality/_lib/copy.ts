@@ -151,7 +151,7 @@ export const QUALITY = {
   },
   nc: {
     title: "Nonconformities",
-    lede: "Opened by MedSync on a QC reject, a failed kit control, an EQA result, a temperature excursion or a rejected lot; or by you. Nothing closes by itself.",
+    lede: "Opened by Tether on a QC reject, a failed kit control, an EQA result, a temperature excursion or a rejected lot; or by you. Nothing closes by itself.",
     columns: ["Number", "Title", "Source", "Opened", "Status"],
     none: "No nonconformities.",
     open: "Open a nonconformity",
@@ -176,7 +176,7 @@ export const QUALITY = {
     owner: "Owner",
     actions: "Actions",
     actionColumns: ["Action", "Who", "By", "State"],
-    medsync: "MedSync",
+    medsync: "Tether",
     addAction: "Add an action",
     what: "Action",
     who: "Who",
@@ -297,7 +297,7 @@ export const QUALITY = {
     testerWarning: (names: string) =>
       `${names} released no patient result for these tests in the window before the panel arrived.`,
     scores: "Enter the provider's scores",
-    scoresLede: "Copy each score and limit from the provider's report. MedSync does not re-score.",
+    scoresLede: "Copy each score and limit from the provider's report. Tether does not re-score.",
     target: "Target",
     score: "Score",
     scoreKind: "Reported as",

@@ -125,7 +125,7 @@ interface`; `interface` reserved). Trust per D-EMR-08:
 | Point-of-care test by staff           | T3 (`source='poc_staff'`, `point_of_care=true`)                                          |
 
 The laboratory's reference range and flag travel per result in `context.referenceRange` and
-`context.labInterpretation`, shown as text. MedSync marks a value critical only from a signed REF-CRIT entry; none
+`context.labInterpretation`, shown as text. Tether marks a value critical only from a signed REF-CRIT entry; none
 is signed, so none is marked.
 
 ## Part B — harmonised items

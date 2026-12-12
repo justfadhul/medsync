@@ -1,6 +1,6 @@
 # NCDSync final report
 
-Build of `docs/ncd/PROMPT-NCDSYNC-BUILD-v2.md` (phases P0 to P11) inside MedSync, branch `feat/ncd-registry` in the
+Build of `docs/ncd/PROMPT-NCDSYNC-BUILD-v2.md` (phases P0 to P11) inside Tether, branch `feat/ncd-registry` in the
 worktree `~/Desktop/medsync-ncdreg`, cut from `origin/main` 8e45d34. Nothing has been pushed, deployed or applied to a
 hosted database. Migration `0093_ncd_registry.sql` is GATED and unapplied.
 

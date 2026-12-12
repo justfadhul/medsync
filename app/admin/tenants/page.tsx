@@ -10,7 +10,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { TenantsTable } from "../_components/tenants/table";
 
 export const metadata: Metadata = {
-  title: "Tenants · Superadmin · MedSync",
+  title: "Tenants · Superadmin · Tether",
   robots: { index: false, follow: false },
 };
 

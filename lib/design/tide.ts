@@ -1,5 +1,5 @@
 /**
- * Which surface groups render in MedSync Tide (D-TW-10, D-TW-15). `TIDE_SURFACES` is "1" for every group, or a
+ * Which surface groups render in Tether Tide (D-TW-10, D-TW-15). `TIDE_SURFACES` is "1" for every group, or a
  * comma-separated list of group names; unset, nothing changes. Step 10 deletes this file with Chroma.
  */
 export const TIDE_GROUPS = [

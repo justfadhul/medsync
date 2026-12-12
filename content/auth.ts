@@ -17,14 +17,14 @@
 export const PHONE_SIGN_IN = false;
 
 export const AUTH_SHELL = {
-  wordmark: "MedSync",
+  wordmark: "Tether",
   footer: ["Privacy (in legal review)", "Terms (in legal review)"],
   /** Followed by lib/legal.ts `legalEntityName`. */
   copyright: "© 2026",
 } as const;
 
 export const SIGN_IN = {
-  title: "Sign in to MedSync",
+  title: "Sign in to Tether",
   methods: { email: "Email", phone: "Phone" },
   labels: {
     email: "Email",
@@ -38,7 +38,7 @@ export const SIGN_IN = {
   submit: "Sign in",
   submitting: "Signing in…",
   helper: "Staff use two-step verification. On a shared ward computer, sign out when you finish.",
-  create: { lead: "New to MedSync?", label: "Create an account →", href: "/get-started" },
+  create: { lead: "New to Tether?", label: "Create an account →", href: "/get-started" },
   signedUp: "Account created. Sign in to continue.",
   passwordChanged: "Password changed. Sign in with your new password.",
   errors: {
@@ -110,7 +110,7 @@ export const ACCOUNTS = {
 
 export const MFA = {
   title: "Enter your authentication code",
-  helper: "Open your authenticator app and enter the 6-digit code for MedSync.",
+  helper: "Open your authenticator app and enter the 6-digit code for Tether.",
   label: "Authentication code",
   /** Gate 0: a staff account with no authenticator yet hit a dead end here. */
   noFactor: "This account has no authenticator yet.",
@@ -144,7 +144,7 @@ export interface Door {
 }
 
 export const GET_STARTED = {
-  title: "How will you use MedSync?",
+  title: "How will you use Tether?",
   sub: "Patients can start right away. Staff and hospitals are verified first, to protect patient data.",
   /** Production only, while sign-ups are closed (lib/legal.ts, landing S8 D1). */
   closed:
@@ -157,7 +157,7 @@ export const GET_STARTED = {
         {
           title: "I’m a patient",
           description:
-            "Your health record, readings and reminders in one place. Your care team sees them once your hospital is on MedSync.",
+            "Your health record, readings and reminders in one place. Your care team sees them once your hospital is on Tether.",
           need: "an email address and a Ugandan mobile number",
           next: "Ready as soon as you sign up",
           href: "/signup/patient",
@@ -190,7 +190,7 @@ export const GET_STARTED = {
           title: "I represent a hospital",
           description: "Apply to join as a founding pilot hospital.",
           need: "a signed letter from a senior officer authorising you (it can follow), and for a private facility its operating licence",
-          next: "Reviewed by MedSync, then you sign the data-processing agreement",
+          next: "Reviewed by Tether, then you sign the data-processing agreement",
           href: "/signup/hospital",
         },
       ],

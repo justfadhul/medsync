@@ -42,7 +42,7 @@ several tables and one existing table or pattern already does the job, this prop
 | P15 | Held component not released, others released (QH-2)                                                                                              | Release is per report today. The release writes the `final` version with the held components' observations at observation status `preliminary` and the report's `qc_held` list; releasing them later writes a **completion version** (`final` after `final`, only for held components, no correction alert) (E-LAB3-08)      | No new report status that every reader would have to learn; the doctor's view already distinguishes observation status |
 | P16 | `hmis.sign`, `hmis.focal` permissions                                                                                                            | A small `hmis_designations` table (role `in_charge` or `focal`, user, from, to), set by the hospital admin (E-LAB3-11)                                                                                                                                                                                                       | No such role exists (STOP 0, Q15); a designation is time-bound like `department_heads`                                 |
 | P17 | 10.5 "by reason" from the availability snapshot reason                                                                                           | The snapshot gains `reason` (the hub's reason code) at placement; orders placed before carry none and count under "Others"                                                                                                                                                                                                   | The snapshot has no reason today (STOP 0, H6)                                                                          |
-| P18 | 10.1 and 10.7 by specimen type (Blood, Stool, Urine, Sputum, CSF, Pus swab, Genital swab, Skin snip, Others)                                     | `specimens.specimen_type` gains `sputum`, `stool`, `csf`, `pus_swab`, `genital_swab`, `skin_snip`, `other` (E-LAB3-10); the mapping groups blood and urine types into the form's columns                                                                                                                                     | MedSync has blood and urine types only; sputum tests record `unknown` today                                            |
+| P18 | 10.1 and 10.7 by specimen type (Blood, Stool, Urine, Sputum, CSF, Pus swab, Genital swab, Skin snip, Others)                                     | `specimens.specimen_type` gains `sputum`, `stool`, `csf`, `pus_swab`, `genital_swab`, `skin_snip`, `other` (E-LAB3-10); the mapping groups blood and urine types into the form's columns                                                                                                                                     | Tether has blood and urine types only; sputum tests record `unknown` today                                             |
 | P19 | Table names `stock_items`, `stock_lots`, …                                                                                                       | Prefixed `lab_` (`lab_stock_items`, `lab_stock_lots`, …)                                                                                                                                                                                                                                                                     | Pharmacy Phase 1 (unmerged) has its own stock ledger; the prefix keeps the two apart (STOP 0, D7)                      |
 
 ## 2. Decisions (all accepted as recommended, 13 Oct 2026, on the owner's instruction)
@@ -128,7 +128,7 @@ state (received|in_acceptance|accepted|in_use|finished|quarantined|rejected), ac
 (plan|qc|certificate|none|before_medsync) NULL, statement NULL, insert_ranges jsonb NULL`; `UNIQUE (item_id, lot)`.
   `expired` is not stored: it is the clock's verdict at the end of the use-by day, hospital-local (ST-2, ST-8).
 - `lab_stock_lot_events` (append-only): `lot_id, hospital_id, from_state, to_state, reason, ref_kind, ref_id,
-actor (NULL = MedSync), at`. A trigger allows a lot's `state` to change only with a matching event in the same
+actor (NULL = Tether), at`. A trigger allows a lot's `state` to change only with a matching event in the same
   transaction and only along §5.1.
 - `lab_stock_transactions` (append-only): `id, hospital_id, item_id, lot_id NULL, kind
 (receipt|issue|adjustment|count|write_off|return), quantity integer (signed, units of issue), to_kind
@@ -180,7 +180,7 @@ boolean, operator, at, client_key`.
 - `lab_nonconformities`: `id, hospital_id, number (NC-YYYY-NNN), source (qc_reject|kit_qc_fail|eqa_unacceptable|
 temperature|lot_rejected|equipment|complaint|specimen|other), source_ref, subject_device_id NULL,
 subject_concept_id NULL, title, what_happened, risk_text, testing_halted, owner, state (open|closed),
-cause_category NULL, effectiveness_plan NULL, effectiveness_met NULL, opened_at, opened_by NULL (MedSync),
+cause_category NULL, effectiveness_plan NULL, effectiveness_met NULL, opened_at, opened_by NULL (Tether),
 resumed_at/by NULL, closed_at/by NULL`; fields after opening change only through `lab_nc_events`.
 - `lab_nc_events` (append-only): `nc_id, hospital_id, kind (action_added|action_updated|linked|notified|resumed|
 closed|note), payload jsonb, actor NULL, at`.
@@ -306,11 +306,11 @@ flowchart LR
 | Step | What happens                                                                                                                                                             | Who            |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
 | 1    | Technologist types each level's result; `z = (value − target) ÷ SD` per level, from the plan version in force and the control lot's target                               | Technologist   |
-| 2    | `evaluateRules(plan, run, history)` (pure) lists breaks; history = same control lot, same plan version (QR-3)                                                            | MedSync        |
+| 2    | `evaluateRules(plan, run, history)` (pure) lists breaks; history = same control lot, same plan version (QR-3)                                                            | Tether         |
 | 3    | No break → **Accept run** → status `passed` (or `provisional_target` while targets are the maker's)                                                                      | Technologist   |
 | 4    | Warn rule only → "Warning: accepted" → **Accept run** → status `warning` (the warning is recorded)                                                                       | Technologist   |
 | 5    | Any reject rule → the run **cannot be accepted**; the decision block names the rules and their meaning; **Reject run and hold {analyte}** with the first corrective step | Technologist   |
-| 6    | On reject, one transaction: run row, status `failed` and `held`, nonconformity opened (owner: lead), look-back items listed (LB-1), action "Hold release" by MedSync     | MedSync        |
+| 6    | On reject, one transaction: run row, status `failed` and `held`, nonconformity opened (owner: lead), look-back items listed (LB-1), action "Hold release" by Tether      | Tether         |
 | 7    | Release of that component from that device: refused while `held` with `labQcHold` on (QH-2); other components release, held ones stay preliminary (E-LAB3-08)            | Server         |
 | 8    | Corrective action, then a new run. A passing run after the rejection is the first resumption condition                                                                   | Technologist   |
 | 9    | **Authorise resumption** (lead): needs a passing run after the rejected one and the look-back finished; clears `held`                                                    | Lead           |
@@ -357,9 +357,9 @@ stateDiagram-v2
 
 | Example (fixture)                | Opened by | Halted | Resumes when                                    | Closes when                                                      |
 | -------------------------------- | --------- | ------ | ----------------------------------------------- | ---------------------------------------------------------------- |
-| QC 2-2s on potassium, analyser 1 | MedSync   | yes    | a passing run after correction + look-back done | cause "Calibration", 14 of 14 decided, effectiveness met, signed |
-| Fridge read outside range        | MedSync   | no     | —                                               | stored lots reviewed (quarantined or kept with a reason), signed |
-| EQA potassium unacceptable       | MedSync   | no     | —                                               | look-back over the round period decided, cause, effectiveness    |
+| QC 2-2s on potassium, analyser 1 | Tether    | yes    | a passing run after correction + look-back done | cause "Calibration", 14 of 14 decided, effectiveness met, signed |
+| Fridge read outside range        | Tether    | no     | —                                               | stored lots reviewed (quarantined or kept with a reason), signed |
+| EQA potassium unacceptable       | Tether    | no     | —                                               | look-back over the round period decided, cause, effectiveness    |
 | Complaint from a ward            | Lab user  | no     | —                                               | as any                                                           |
 
 ### 5.5 Equipment
@@ -547,7 +547,7 @@ confirm); `maintenance`, `building_works`, `other` → Others. Confirmatory and 
 
 **10.6 AMR.** Manual until microbiology (HM-8).
 
-**10.7 Rejections**, rows by MedSync code (STOP 0 Q8 table) × the 10.1 specimen columns.
+**10.7 Rejections**, rows by Tether code (STOP 0 Q8 table) × the 10.1 specimen columns.
 
 **Section 6 tracer stock.** SS07 Determine, SS08 Stat-pak, SS09 SD Bioline, SS10 CD4 reagent, SS11 Malaria RDTs,
 SS12 GeneXpert cartridges ← stock items carrying that `hmis_tracer_code`; SS26 Blood 450 ml: no item (blood bank).
@@ -661,7 +661,7 @@ for due, not run and new lot; `EditorDialog` (centred, landscape) for every pop-
   alternative assessment; schemes table; round panel (results, provider's scores as given, tested by with the
   warning, report attachment); alternative-assessment form (no artboard) in an `EditorDialog`.
 - **5.9 Nonconformity, `/lab/quality/nc/[id]` (artboard 9).** Title and status chip (Open · testing halted / Open /
-  Closed), What happened, linked records, Actions (MedSync as actor for automatic ones), Resume testing with its two
+  Closed), What happened, linked records, Actions (Tether as actor for automatic ones), Resume testing with its two
   conditions and **Authorise resumption**, Close with cause radios, effectiveness, the lead's signature.
 - **5.10 Device checks, `/nurse/bedside/devices` (artboard 10).** Nurse workspace. Control rows with reading, the
   strip lot's accepted range (read-only, from the lot) and result; **Save check**; caution note; competency table

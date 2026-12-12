@@ -29,7 +29,7 @@
 - [Lab Phase 2 build](lab-phase-2-build.md) — merged to main; 0107–0111 applied; copy signed 13 Oct; v1.6 addendum unsigned; ADRs 0251–0259
 - [Lab Phase 3 build](lab-phase-3-build.md) — merged (PRs #236/#237); 0112–0118 applied; copy signed 16 Oct; HMIS rows unverified; live handoff docs/lab/HANDOFF.md
 - [Main folder on main](main-folder-on-main.md) — since 2026-10-17 ~/Desktop/medsync is on main (446a0cc9); old leftovers in a stash; commit with NODE_OPTIONS heap; no `content` commit type
-- [MedSync Claude Code mod](medsync-mod-build.md) — DISABLED by owner (asked twice, 17 Oct); settings false AND dev-mods link moved to ~/.claude/dev-mods-disabled; don't re-enable unasked
+- [Tether Claude Code mod](medsync-mod-build.md) — DISABLED by owner (asked twice, 17 Oct); settings false AND dev-mods link moved to ~/.claude/dev-mods-disabled; don't re-enable unasked
 - [Pharmacy Phase 1 build](pharmacy-phase-1-build.md) — MERGED to main (67fec373); 0122–0136 + loader applied in prod; worktree removed; handout docs/pharmacy/HANDOFF.md (uncommitted in main folder); open: national-list links, message name, signed-set/template UIs, hazard log, legal Q1–6
 - [Lab Phase 4 build](lab-phase-4-build.md) — DONE 17 Oct 2026, feat/lab-connect-outward pushed; 0150–0153 applied; copy + ADR 0327 signed (0a872a51, pushed); hazard scores unsigned; read FINAL-REPORT first
 - [Mobile Tide v1 build](mobile-tide-v1-build.md) — 2026-10-17 patient app in Tide on real data, worktree medsync-tide, feat/mobile-tide-v1 pushed (no PR yet); ADRs 0340–0342; 0170 unapplied; Expo Go LAN setup notes

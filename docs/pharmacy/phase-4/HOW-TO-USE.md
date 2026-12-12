@@ -67,7 +67,7 @@ The Steps 2 to 5 wording (`PHARMACY_NETWORK_COPY` in `content/pharmacy-network.t
 
 Hold rules and decline reasons take two signers here, where Appendix D names one. That is stricter, never looser.
 
-**What each pack holds.** Every value is the hospital's own decision. MedSync proposes none, and nothing has a default.
+**What each pack holds.** Every value is the hospital's own decision. Tether proposes none, and nothing has a default.
 
 ```jsonc
 // repeat_rules
@@ -199,7 +199,7 @@ Tap **Send the request**. While a request is open, the button is hidden. A secon
 
 **Prepared, waiting / Not collected → Hand over.**
 
-1. Ask the collector for the patient's date of birth or phone number, and type it as they say it. MedSync checks it without showing the stored value. A mismatch says how many tries are left today; after the daily limit the typed check closes until the pharmacy in charge reopens it (Phase 1).
+1. Ask the collector for the patient's date of birth or phone number, and type it as they say it. Tether checks it without showing the stored value. A mismatch says how many tries are left today; after the daily limit the typed check closes until the pharmacy in charge reopens it (Phase 1).
 2. Record the payment: Paid, Insured, Emergency or Not recorded. Where the hospital requires a payment status, Not recorded is refused.
 3. Tap **Hand over**. Each line is checked again first. Nothing is handed over if the refill was released, the prescriber stopped or changed the line, the repeats no longer allow it, or a held batch has expired or been recalled. The refusal says which; release the refill instead.
 

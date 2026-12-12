@@ -19,7 +19,7 @@ import {
 import { giveClaimCodeAction, registerWalkInAction } from "../actions";
 import { receptionRegisterIntakeAction, receptionSearchPatientsAction } from "./actions";
 
-export const metadata: Metadata = { title: "Register · Reception · MedSync" };
+export const metadata: Metadata = { title: "Register · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function ReceptionIntakePage() {

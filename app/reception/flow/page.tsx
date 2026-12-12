@@ -9,7 +9,7 @@ import { requireReceptionScope } from "@/lib/reception/scope";
 import { DEFAULT_TIME_ZONE } from "@/supabase/functions/_shared/slots";
 import { AutoRefresh } from "../_components/auto-refresh";
 
-export const metadata: Metadata = { title: "Flow · Reception · MedSync" };
+export const metadata: Metadata = { title: "Flow · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 const STAGE_LABEL: Record<string, string> = {

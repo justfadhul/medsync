@@ -45,7 +45,7 @@ export const GL = {
           ? `${blockers} ${pl(blockers, "thing blocks", "things block")} going live`
           : "Ready to go live",
     liveSub:
-      "Paper registers continue for the 2-week parallel run. Differences between paper and MedSync are checked daily.",
+      "Paper registers continue for the 2-week parallel run. Differences between paper and Tether are checked daily.",
     sub: (done: number, all: number, overdue: number, late: number) =>
       `${done} of ${all} done` +
       (overdue ? ` · ${overdue} overdue` : "") +
@@ -157,7 +157,7 @@ export const GL = {
   },
   go: {
     title: (target: string | null) => (target ? `Go live on ${dayLabel(target)}` : "Go live"),
-    lead: "From then, every dispense, count and handover is recorded in MedSync. Paper registers continue beside it for the 2-week parallel run.",
+    lead: "From then, every dispense, count and handover is recorded in Tether. Paper registers continue beside it for the 2-week parallel run.",
     nothingBlocks: "Nothing blocks",
     practiceDone: "Practice day done",
     left: (n: number) =>
@@ -183,8 +183,8 @@ export const GL = {
     owner: "Owner and due date saved",
     practiceOn: "Practice mode is on for everyone. Sample patients only.",
     practiceOff: "Practice day ended. Practice data was wiped.",
-    retired: "Paper registers retired. MedSync is the only record.",
-    live: "MedSync is live. The parallel run has started.",
+    retired: "Paper registers retired. Tether is the only record.",
+    live: "Tether is live. The parallel run has started.",
     signed: "Signed. Waiting for the other signature.",
   },
 };
@@ -196,7 +196,7 @@ export function eventText(e: {
   item: ItemKey | null;
   detail: string | null;
 }) {
-  const who = e.who ?? "MedSync";
+  const who = e.who ?? "Tether";
   const name = nameOf(e.item);
   switch (e.kind) {
     case "target":

@@ -173,7 +173,7 @@ describe("composeReminderSms", () => {
   });
 
   it("carries no patient identity and no clinical reason", () => {
-    expect(body).toMatch(/^MedSync: your appointment/);
+    expect(body).toMatch(/^Tether: your appointment/);
     expect(body.toLowerCase()).not.toContain("follow");
   });
 
@@ -217,7 +217,7 @@ describe("deliverSms", () => {
   const job = (n: number) => ({
     reminderId: `rem-${n}`,
     toE164: `+2567000000${n}`,
-    body: "MedSync: your appointment is on Fri 13 Mar at 10:30.",
+    body: "Tether: your appointment is on Fri 13 Mar at 10:30.",
   });
 
   it("sends each job exactly once and reports per-job outcomes", async () => {
@@ -281,7 +281,7 @@ describe("planReminderDispatch — receipts (ADR 0088)", () => {
   it("a due receipt is composed by the receipt composer, not the reminder one", () => {
     const { sends } = plan([receipt()]);
     expect(sends).toHaveLength(1);
-    expect(sends[0]?.body).toMatch(/^MedSync: Mulago NRH\. Diabetes Clinic\. /);
+    expect(sends[0]?.body).toMatch(/^Tether: Mulago NRH\. Diabetes Clinic\. /);
     expect(sends[0]?.body).toContain("position 7");
     expect(sends[0]?.body).toContain("Code ABC123.");
     expect(sends[0]?.body.length).toBeLessThanOrEqual(SMS_MAX_BODY_CHARS);

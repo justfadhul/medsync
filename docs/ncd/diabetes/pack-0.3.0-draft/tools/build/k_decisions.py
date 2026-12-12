@@ -3,7 +3,7 @@ D = []
 def dec(n, title, question, options, why, affects, needs=None):
     D.append({"id": f"D-DM-{n:02d}", "title": title, "question": question, "recommended": options[0], "alternatives": options[1:], "why": why, "affects": affects, "needsFromCso": needs, "decision": None, "signedBy": None, "signedOn": None})
 
-dec(1, "Default criteria set for Uganda", "Which diagnostic criteria set does MedSync apply by default?",
+dec(1, "Default criteria set for Uganda", "Which diagnostic criteria set does Tether apply by default?",
     ["WHO HEARTS-D 2020 now; replace it with Uganda's own set as soon as the text is supplied (UCG 2023 section 8.1.3, or the 2026 Integrated Diabetes Management Guidelines if they are in force).",
      "Enable no diagnostic rule until the Uganda text has been read."],
     "D-NCD-11 names UCG 2023, but no copy of its diabetes section could be read: every copy is one large PDF and the reading tool stops in the front matter. WHO HEARTS-D is the document UCG is built on and was read in full.",
@@ -24,7 +24,7 @@ dec(5, "Who is offered a test without symptoms", "Which eligibility rules run?",
     "No diabetes risk score has been validated in Uganda, so the pack uses published eligibility rules and no points score. Universal testing from 35 would load laboratories with low-yield tests.", "DM-SUS-RISK-01 to -03, DM-SUS-RISK-NEVER")
 dec(6, "What counts as 'tested and negative'", "When may the engine record that diabetes has been excluded?",
     ["'Full' only with a normal 2-hour OGTT. A normal fasting glucose or HbA1c alone is 'limited', with a re-test date.", "Accept a normal fasting glucose as full exclusion."],
-    "In African cohorts a single fasting glucose or HbA1c missed roughly a third to a half of OGTT-defined diabetes. No guideline states what excludes diabetes in a high-risk African adult: this grade is a MedSync rule.", "DM-CON-GRADE-01")
+    "In African cohorts a single fasting glucose or HbA1c missed roughly a third to a half of OGTT-defined diabetes. No guideline states what excludes diabetes in a high-risk African adult: this grade is a Tether rule.", "DM-CON-GRADE-01")
 dec(7, "How near is 'near the threshold'", "ADA says to repeat a result 'close to' the threshold in 3 to 6 months. How close?",
     ["Within the fasting glucose's own within-person variation (REF-DM-VAL-FPG-CV) below the threshold.", "A fixed band you choose."],
     "ADA gives no number. The variation figure is the only sourced quantity that bears on it.", "DM-CON-DISC-02")
@@ -116,7 +116,7 @@ dec(35, "Type 1 as must-not-miss on the clerking desk", "The amendment sets must
 dec(36, "Pregnancy not recorded", "A woman who could be pregnant, with no answer recorded: what may the engine conclude?",
      ["Nothing that applies only outside pregnancy: the non-pregnant criteria set, the targets and the treatment steps wait for the answer. Acute and suspicion rules still run.", "Block only HbA1c; let glucose criteria run."],
      "HbA1c is not valid in pregnancy and several medicines are contraindicated. One recorded answer releases everything.", "appliesTo.pregnancy on criteria sets, targets, therapy steps; feature pregnancy_possible")
-dec(37, "Rules with no sentence to quote", "Six items rest on reasoning, not on a quotable sentence. Sign each as a MedSync rule or strike it.",
+dec(37, "Rules with no sentence to quote", "Six items rest on reasoning, not on a quotable sentence. Sign each as a Tether rule or strike it.",
      ["Sign all six with their reasons.", "Strike any you do not accept; the build removes its vignette."],
      "(1) Diabetes and unwell with no glucose on record: test today (DM-ACU-ROUTE-13); drowsy: test now (DM-ACU-ROUTE-20). (2) No antiplatelet after a bleeding or untyped stroke. (3) Any meter reading of 12.2 or more, or HI, with symptoms is diagnostic. (4) The three pregnancy meter rules. (5) The count of two features for suspected type 1. (6) Repeated self-treated lows prompt the same review as one severe low.",
      "The items whose citation carries needsCsoInput")

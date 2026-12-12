@@ -8,7 +8,7 @@ interface SectionNumberProps extends HTMLAttributes<HTMLSpanElement> {
 
 /**
  * The bracket number `[01]` that anchors the eye through a dense form. Neutral
- * ink under MedSync Chroma (ADR 0162): place hues belong to the hospital's
+ * ink under Tether Chroma (ADR 0162): place hues belong to the hospital's
  * domains, and a step number is structure, not a place.
  */
 export function SectionNumber({ n, className, ...props }: SectionNumberProps) {

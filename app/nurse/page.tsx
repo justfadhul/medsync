@@ -20,7 +20,7 @@ import { fetchHospitalIncomingIntakes } from "@/lib/intake/queries";
 import { requireNurseScope } from "@/lib/nurse/scope";
 import { nurseWardNotices } from "@/lib/nurse/ward-stock";
 
-export const metadata: Metadata = { title: "Overview · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Overview · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

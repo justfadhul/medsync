@@ -13,8 +13,8 @@ import { DOWNTIME_COPY, transcribedText } from "@/lib/pharmacy/downtime";
 import * as actions from "../entry-actions";
 
 /**
- * One row of a downtime sheet (5.12, wireframe §12.2). The patient by MedSync number (nobody is
- * created here); the prescription MedSync holds, a paper line already transcribed, or A paper
+ * One row of a downtime sheet (5.12, wireframe §12.2). The patient by Tether number (nobody is
+ * created here); the prescription Tether holds, a paper line already transcribed, or A paper
  * prescription typed as written; then the supply (product, batch, quantity, time from the sheet,
  * supplied by, the identity tick, the pharmacist's initials, and for a controlled drug the witness and
  * the register tick) or the not-supplied outcome. Save row · Save and next row · Sheet complete.

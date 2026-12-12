@@ -40,7 +40,7 @@ import { SymptomQuickPick } from "./_components/symptom-quick-pick";
 import { TintedRow } from "./_components/tinted-row";
 import { Watermark } from "./symptoms/_components/watermark";
 
-export const metadata: Metadata = { title: "Home · MedSync" };
+export const metadata: Metadata = { title: "Home · Tether" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -64,7 +64,7 @@ export const dynamic = "force-dynamic";
 export default async function PatientHome() {
   const scope = await requirePatientScope();
   // A new patient's home is the hospital directory until they choose one:
-  // MedSync Book starts with "where", not with a vitals log.
+  // Tether Book starts with "where", not with a vitals log.
   if (!scope.primaryHospitalId) redirect("/patient/hospitals");
   const hospitalId = scope.primaryHospitalId;
   // One clock read: the ticket's day, the arrival gate and the 24-hour

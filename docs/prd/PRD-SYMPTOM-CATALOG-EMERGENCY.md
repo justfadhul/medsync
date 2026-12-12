@@ -1,4 +1,4 @@
-# MedSync — PRD: Symptom Catalog & Emergency Pathway
+# Tether — PRD: Symptom Catalog & Emergency Pathway
 
 ### Update to the existing booking system (patient workspace, book-or-queue, scheduling engine)
 
@@ -16,7 +16,7 @@
 
 ## 0. One-paragraph summary
 
-Patients booking on MedSync today describe why they are coming in free text or not at all. This update adds a **plain-language symptom catalog** in front of booking. The patient taps what they feel (in words a layperson uses, with icons), the catalog sorts the selection into one of three deterministic tiers — **Emergency (go now)**, **Urgent (be seen today)**, **Routine (book)** — and hands the structured symptoms to the booking or queue flow, and later to triage. Any emergency-tier selection interrupts booking and opens the **Emergency Pathway**: one tap to call the right emergency number for where the patient is, and two taps to **pre-alert a MedSync hospital** ("I am coming, this is what is wrong, about 20 minutes, by boda"). The hospital sees the incoming patient on its reception board in real time, acknowledges, and on arrival converts the alert into an intake record already flagged for priority triage. The catalog is not a diagnosis tool and never tells anyone they are fine.
+Patients booking on Tether today describe why they are coming in free text or not at all. This update adds a **plain-language symptom catalog** in front of booking. The patient taps what they feel (in words a layperson uses, with icons), the catalog sorts the selection into one of three deterministic tiers — **Emergency (go now)**, **Urgent (be seen today)**, **Routine (book)** — and hands the structured symptoms to the booking or queue flow, and later to triage. Any emergency-tier selection interrupts booking and opens the **Emergency Pathway**: one tap to call the right emergency number for where the patient is, and two taps to **pre-alert a Tether hospital** ("I am coming, this is what is wrong, about 20 minutes, by boda"). The hospital sees the incoming patient on its reception board in real time, acknowledges, and on arrival converts the alert into an intake record already flagged for priority triage. The catalog is not a diagnosis tool and never tells anyone they are fine.
 
 ---
 
@@ -24,10 +24,10 @@ Patients booking on MedSync today describe why they are coming in free text or n
 
 1. **Booking has no clinical signal.** Appointments arrive without structured reason-for-visit, so the scheduling engine cannot prioritise, reception cannot route to the right service line, and triage starts from zero.
 2. **Dangerous presentations enter the booking funnel.** A patient with chest pain or a child who cannot drink should never be offered "next Tuesday at 10:00". Without a catalog, the app cannot tell the difference.
-3. **Ugandans largely do not know how to summon emergency help.** A Twaweza _Sauti za Wananchi_ survey found that about 95% of Ugandans did not know the medical emergency number; many rely on boda bodas, private vehicles or calling a health worker they know. The Ministry of Health's Department of Emergency Medical Services announced a dedicated ambulance short code, **912**, secured through UCC; as of late 2025 the DGHS stated it would be introduced by year-end. General emergency remains **112 (mobile) / 999**, routed through the Uganda Police National Emergency Call Centre. MedSync can close part of this knowledge gap by putting the correct number, for the patient's location, one tap away at the moment it is needed.
+3. **Ugandans largely do not know how to summon emergency help.** A Twaweza _Sauti za Wananchi_ survey found that about 95% of Ugandans did not know the medical emergency number; many rely on boda bodas, private vehicles or calling a health worker they know. The Ministry of Health's Department of Emergency Medical Services announced a dedicated ambulance short code, **912**, secured through UCC; as of late 2025 the DGHS stated it would be introduced by year-end. General emergency remains **112 (mobile) / 999**, routed through the Uganda Police National Emergency Call Centre. Tether can close part of this knowledge gap by putting the correct number, for the patient's location, one tap away at the moment it is needed.
 4. **Hospitals receive emergencies cold.** Most patients self-transport. A pre-arrival notice (who, what, when, how) lets the emergency unit prepare a bed, a clinician, oxygen or an isolation space before the patient walks in. This is the civilian equivalent of an ambulance pre-alert, and it is achievable with software alone.
 
-**MedSync-specific correlation.** The concept note's premise (the monitoring gap) produces exactly these patients: the diabetic at home with vomiting and drowsiness, the hypertensive with a new one-sided weakness. The catalog carries a dedicated "Blood pressure & sugar" category so MedSync's core NCD population is recognised first.
+**Tether-specific correlation.** The concept note's premise (the monitoring gap) produces exactly these patients: the diabetic at home with vomiting and drowsiness, the hypertensive with a new one-sided weakness. The catalog carries a dedicated "Blood pressure & sugar" category so Tether's core NCD population is recognised first.
 
 ---
 
@@ -38,7 +38,7 @@ Patients booking on MedSync today describe why they are coming in free text or n
 - G1. A lay person finds any catalogued symptom in **≤ 3 taps and at most one short scroll** on a 360×640 phone (measurable; §7.3).
 - G2. Every emergency-tier symptom routes to the Emergency Pathway; **no emergency-tier selection can end in a routine booking** without the patient explicitly stating the danger sign is not present now (logged).
 - G3. From any screen, a patient reaches a tel: call to the correct emergency number in **≤ 2 taps**.
-- G4. A MedSync hospital can be pre-alerted in **≤ 2 taps after opening the emergency sheet** (all fields pre-filled with safe defaults).
+- G4. A Tether hospital can be pre-alerted in **≤ 2 taps after opening the emergency sheet** (all fields pre-filled with safe defaults).
 - G5. Structured symptoms (catalog item keys + qualifiers + catalog version) attach to every appointment/queue entry and to the intake record, ready for triage v2 and the clinical reasoning engine.
 - G6. Works offline for everything except sending data: catalog, tiering and calling are fully offline.
 
@@ -47,7 +47,7 @@ Patients booking on MedSync today describe why they are coming in free text or n
 - No diagnosis, no differential, no "likely condition" output to patients. Service-line hints ("Eye clinic") are navigation, not diagnosis.
 - No reassurance. The app never says "this is not serious" or "you can wait".
 - No dosing, no drug names, no drug first aid (standing law). Non-drug first-aid micro-cards are behind a CSO flag, off by default (§5.6).
-- MedSync does not dispatch ambulances and never implies it does. It connects the patient to those who do.
+- Tether does not dispatch ambulances and never implies it does. It connects the patient to those who do.
 - No free-text AI classification. Free text is passed to humans only.
 - No numeric vital-sign thresholds on the patient catalog (those belong to the monitoring engine's clinician-defined thresholds, Tier 3).
 
@@ -60,8 +60,8 @@ Patients booking on MedSync today describe why they are coming in free text or n
 | Registered patient (self) | Has had a cough and fever for 3 days; taps Fever & infection → "Fever with shivering, body pains" (Urgent) → offered same-day slot or queue, and advised to get a malaria test today.                |
 | Parent / caregiver        | Child (2 months–5 years) "not able to drink or breastfeed" → immediate Emergency interrupt with IMCI-derived wording.                                                                                |
 | Pregnant patient          | Pregnancy toggle on; "severe headache with blurred vision" → Emergency.                                                                                                                              |
-| Bystander, not logged in  | Taps the persistent Emergency pill on the public site; calls 112; optionally pre-alerts nearest MedSync hospital with a callback number (unverified flag).                                           |
-| MedSync NCD patient       | "Sugar very high with vomiting, deep fast breathing or drowsiness" → Emergency; pre-alert to their own facility pre-selected.                                                                        |
+| Bystander, not logged in  | Taps the persistent Emergency pill on the public site; calls 112; optionally pre-alerts nearest Tether hospital with a callback number (unverified flag).                                            |
+| Tether NCD patient        | "Sugar very high with vomiting, deep fast breathing or drowsiness" → Emergency; pre-alert to their own facility pre-selected.                                                                        |
 | Receptionist (hospital)   | Sees "Incoming emergency — ETA 15–30 min — by boda — chest pain spreading to arm — adult male" card; acknowledges; on arrival taps "Arrived" → intake created, `awaiting_triage`, priority flag set. |
 
 ---
@@ -180,7 +180,7 @@ type CatalogItem = {
   tier: "E" | "U" | "R";
   labelKey: string; // i18n key; English ≤ 9 words, reading age ~11
   helperKey?: string; // one short line of plain explanation
-  icon: IconKey; // from MedSync icon set; never a body-horror image
+  icon: IconKey; // from Tether icon set; never a body-horror image
   synonyms: string[]; // lay search terms
   qualifiers?: Qualifier[]; // max 2
   serviceLineHint?: ServiceLineKey;
@@ -282,16 +282,16 @@ Catalog JSON is bundled in both clients (versioned) and refreshed when online. C
 
 ### 8.3 E2 Pre-alert (defaults make it two taps)
 
-| Field                                | Default                                                                                                                                     | Notes                                                                                                                                                                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hospital                             | Nearest MedSync facility with `emergency_capability = 24h` and `pre_alert_enabled`; for linked patients, their own facility if within range | Top 3 shown with distance; non-MedSync facilities listed as "Call only" with phone number. Nearest is computed **on device** from the cached facility list; location never leaves the phone unless §8.3 last row is chosen. |
-| Who                                  | Me (logged in) / Someone else (age band, sex, pregnant)                                                                                     |                                                                                                                                                                                                                             |
-| What                                 | Items from catalog or E1 tiles; else "Not sure"                                                                                             |                                                                                                                                                                                                                             |
-| When it started                      | "Just now"                                                                                                                                  | Stroke flag prompts "When were they last normal?"                                                                                                                                                                           |
-| Getting there by                     | Boda / Car / Taxi / Ambulance / Walking                                                                                                     |                                                                                                                                                                                                                             |
-| Arriving in                          | "15–30 min"                                                                                                                                 | Bands, not fake precision                                                                                                                                                                                                   |
-| Callback number                      | Account phone / entered                                                                                                                     |                                                                                                                                                                                                                             |
-| Share my location with this hospital | Off                                                                                                                                         | Only for facilities that run their own ambulance; explicit, one-time                                                                                                                                                        |
+| Field                                | Default                                                                                                                                    | Notes                                                                                                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hospital                             | Nearest Tether facility with `emergency_capability = 24h` and `pre_alert_enabled`; for linked patients, their own facility if within range | Top 3 shown with distance; non-MedSync facilities listed as "Call only" with phone number. Nearest is computed **on device** from the cached facility list; location never leaves the phone unless §8.3 last row is chosen. |
+| Who                                  | Me (logged in) / Someone else (age band, sex, pregnant)                                                                                    |                                                                                                                                                                                                                             |
+| What                                 | Items from catalog or E1 tiles; else "Not sure"                                                                                            |                                                                                                                                                                                                                             |
+| When it started                      | "Just now"                                                                                                                                 | Stroke flag prompts "When were they last normal?"                                                                                                                                                                           |
+| Getting there by                     | Boda / Car / Taxi / Ambulance / Walking                                                                                                    |                                                                                                                                                                                                                             |
+| Arriving in                          | "15–30 min"                                                                                                                                | Bands, not fake precision                                                                                                                                                                                                   |
+| Callback number                      | Account phone / entered                                                                                                                    |                                                                                                                                                                                                                             |
+| Share my location with this hospital | Off                                                                                                                                        | Only for facilities that run their own ambulance; explicit, one-time                                                                                                                                                        |
 
 ### 8.4 E3 Status
 

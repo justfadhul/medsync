@@ -25,7 +25,7 @@
 
 ## 0. What we are building, in one paragraph
 
-**The gap.** The "Departments & wards" area is a placeholder ("Nothing here yet"), and onboarding v2 took the department and service questions out of the hospital application. Both point to the same gap: MedSync has no permanent, editable record of **what a hospital runs, where, and when**.
+**The gap.** The "Departments & wards" area is a placeholder ("Nothing here yet"), and onboarding v2 took the department and service questions out of the hospital application. Both point to the same gap: Tether has no permanent, editable record of **what a hospital runs, where, and when**.
 
 **What we build.** A **Departments & services hub** in the hospital admin shell. Admins **select** from catalogues and refine on demand, with no Next buttons. They can start, if they like, from the MoH standard for their facility level. The hub covers:
 
@@ -44,7 +44,7 @@
 - tests are the ordering catalogue, seen through the facility;
 - emergency fields are the emergency pathway's own fields.
 
-What the hub adds is **one editable, audited source**, plus a **capability profile** with no personal data in it that the rest of MedSync reads.
+What the hub adds is **one editable, audited source**, plus a **capability profile** with no personal data in it that the rest of Tether reads.
 
 ---
 
@@ -104,7 +104,7 @@ What the hub adds is **one editable, audited source**, plus a **capability profi
    - Plum = place: the active nav item, and the current tab as an underline. Never a left-edge bar.
    - Red `#DC2626` = the Emergency affordance only.
    - Amber, always with an icon and a word = Unavailable, Limited, Unverified, Unconfirmed.
-   - Record states (Live, Not on MedSync yet, Planned, Archived, Available) are neutral chips with words. **Nothing is green.**
+   - Record states (Live, Not on Tether yet, Planned, Archived, Available) are neutral chips with words. **Nothing is green.**
    - Extend the red-scarcity tests to every hub route.
 10. **Shell contract.**
     - Tenant scope comes from the shell's accessor only.
@@ -193,7 +193,7 @@ What the hub adds is **one editable, audited source**, plus a **capability profi
 
 ```
 ┌───────────────┬──────────────────────────────────────────────────────────────────────────────┐
-│ MedSync       │ TEST HOSPITAL 5 · REGIONAL REFERRAL · PROVISIONING          ⌕ Jump to…  ⌘K     │
+│ Tether        │ TEST HOSPITAL 5 · REGIONAL REFERRAL · PROVISIONING          ⌕ Jump to…  ⌘K     │
 │ TEST HOSP. 5  ├──────────────────────────────────────────────────────────────────────────────┤
 │ Overview      │ Departments & services                     ▲ 2 services unavailable · View   │
 │ Staff         │ What your hospital runs, where and when. Staff sign-up, booking, ordering and │
@@ -205,11 +205,11 @@ What the hub adds is **one editable, audited source**, plus a **capability profi
 │ Reports       │                                   [ Start from ▾ ]   [ + Add departments ]    │
 │ Admins        │ CLINICAL                                                                      │
 │ Audit         │  Internal Medicine    Live · start dept   Head: Dr …    6 units · 3 wards  ›  │
-│ Hospital      │  Surgery              Not on MedSync yet  Head: —       2 wards            ›  │
-│  profile      │  Paediatrics          Not on MedSync yet  Head: Dr …    1 ward · 2 clinics ›  │
+│ Hospital      │  Surgery              Not on Tether yet  Head: —       2 wards            ›   │
+│  profile      │  Paediatrics          Not on Tether yet  Head: Dr …    1 ward · 2 clinics ›   │
 │               │ DIAGNOSTIC                                                                    │
 │               │  Laboratory           Live                In-charge: …  6 sections         ›  │
-│               │  Radiology & imaging  Not on MedSync yet                4 services         ›  │
+│               │  Radiology & imaging  Not on Tether yet                4 services         ›   │
 │               │ SUPPORT                                                                       │
 │               │  Pharmacy · Nutrition & dietetics                                          ›  │
 │               │ ADMINISTRATIVE                                                                │
@@ -235,13 +235,13 @@ An empty hub (nothing beyond the seed) offers three ways in, side by side:
 **The list**
 
 - Grouped by kind: Clinical · Diagnostic · Support · Administrative.
-- Each row: name · MedSync status (Live / Not on MedSync yet) · start-department marker · head · counts (units, wards, clinics, services) · ›.
+- Each row: name · Tether status (Live / Not on Tether yet) · start-department marker · head · counts (units, wards, clinics, services) · ›.
 - **+ Add departments** opens a grouped checklist from the catalogue (Appendix A.1), with search. IM sub-specialties nest under Internal Medicine as units. "Other" takes free text.
 
 ```
 ┌ Internal Medicine ─────────────────────────────────────── ✕ ┐
 │ Clinical · Start department                                  │
-│ Live on MedSync        (● On) ( Off)                         │
+│ Live on Tether        (● On) ( Off)                          │
 │ Head of department     Dr …  since …          [ Change ]     │
 │ Acting head            —                      [ Add ]        │
 │ Units   Wards   Clinics   Services   Staff   History         │
@@ -256,7 +256,7 @@ An empty hub (nothing beyond the seed) offers three ways in, side by side:
 
 **The department panel**
 
-- **Live on MedSync** (D-SVC-02).
+- **Live on Tether** (D-SVC-02).
   - Live departments appear in staff sign-up, triage queues and booking.
   - Switching it off hides the department from _new_ sign-ups and bookings only. Existing staff and bookings are untouched, and the counts show before you confirm.
 - **Start department.** One per hospital. Taken from the application's primary department where there is one.
@@ -485,7 +485,7 @@ History (90 days) ▸
 - **STR-1** A department has:
   - a kind: clinical | diagnostic | support | administrative;
   - an optional parent (which makes it a unit);
-  - an archive date and a MedSync live date.
+  - an archive date and a Tether live date.
 - **STR-2** Exactly one start department per hospital, once any department is live.
 - **STR-3** Heads of department and ward in-charges are effective-dated.
   - One current per department or ward, plus at most one acting.
@@ -548,7 +548,7 @@ History (90 days) ▸
 - **PRF-1** `computeCapabilityProfile(hospitalId, audience)` returns a versioned document with no personal data. It contains: departments (live, with kinds), clinics (public ones only for the `public` audience), diagnostics, verified capabilities, availability now, hours, places and holidays.
 - **PRF-2** There are three audiences:
   - `internal`: staff of that hospital;
-  - `network`: other MedSync surfaces, such as the emergency pathway and referral;
+  - `network`: other Tether surfaces, such as the emergency pathway and referral;
   - `public`: patients, and only items marked public.
 - **PRF-3** A schema test proves there are no personal-data fields, and there are snapshot tests per audience.
 
@@ -826,7 +826,7 @@ Build the Section 6 engines and the Section 7 changes, with the catalogue import
 | #        | Decision                       | Recommendation                                                                                                                                                                                                                                                                 |
 | -------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | D-SVC-01 | Name and place                 | Rename the nav item "Departments & services". Keep the route. Seven tabs                                                                                                                                                                                                       |
-| D-SVC-02 | MedSync status per department  | A "Live on MedSync" switch. Only live departments appear in staff sign-up, triage queues and booking. Switching it off affects new sign-ups and bookings only                                                                                                                  |
+| D-SVC-02 | Tether status per department  | A "Live on Tether" switch. Only live departments appear in staff sign-up, triage queues and booking. Switching it off affects new sign-ups and bookings only                                                                                                                  |
 | D-SVC-03 | Level presets                  | Build them from the MoH Service Standards and Service Delivery Standards (2016) and the national standard test menu (2017 revision), with page references. Fadhul signs each level before it shows. Applying one adds items as Planned only                                    |
 | D-SVC-04 | Department kinds and additions | Four kinds: clinical, diagnostic, support, administrative. Add Laboratory, Radiology & imaging, Pharmacy, Nutrition & dietetics, Mortuary, Records & health information, and Reception & front desk (A.1). This gives reception and records staff a real department at sign-up |
 | D-SVC-05 | Heads and in-charges           | Effective-dated, and acting is allowed. Heads come from approved staff affiliated to the department; ward in-charges from approved nursing staff                                                                                                                               |
@@ -838,12 +838,12 @@ Build the Section 6 engines and the Section 7 changes, with the catalogue import
 | D-SVC-11 | Emergency-routing capabilities | The keys marked R in A.7 need a second person: another hospital admin, or a superadmin. Authors can't verify their own changes. Unverified values reach signposting only as "unverified"                                                                                       |
 | D-SVC-12 | Availability                   | Admins and heads report it now; in-charges later, from their own workspaces. After the expected-back date it becomes "unconfirmed". It never blocks a clinical action, and the last-confirmed time is always shown                                                             |
 | D-SVC-13 | Capability profile             | Three audiences (internal, network, public). No personal data. Items reach the public only if marked public                                                                                                                                                                    |
-| D-SVC-14 | Standards comparison           | Visible to the hospital's own admins. Superadmins see cross-tenant aggregates only. Nothing leaves MedSync (to MoH or partners) without the hospital's agreement                                                                                                               |
+| D-SVC-14 | Standards comparison           | Visible to the hospital's own admins. Superadmins see cross-tenant aggregates only. Nothing leaves Tether (to MoH or partners) without the hospital's agreement                                                                                                               |
 | D-SVC-15 | Legacy application data        | Offer a one-time import to hospitals that applied through the old form (Appendix B)                                                                                                                                                                                            |
 | D-SVC-16 | Head-of-department editing     | Server actions accept department-scoped edits by the current head now. The heads' own interface comes with the HOD surfaces                                                                                                                                                    |
 | D-SVC-17 | Onboarding v2                  | Its setup checklist links here for departments, wards, clinics, diagnostics, and emergency & support. Location, contacts and infrastructure go to the Hospital profile area. The Departments task is done when a start department is live                                      |
 | E-SVC-01 | Reuse map                      | Extend what Phase 0 finds: the setup-wizard tables, the booking engine, the emergency pathway, the orders catalogue. New tables only where nothing exists                                                                                                                      |
-| E-SVC-02 | Clinic columns                 | A 1:1 extension table on the booking engine's service record if MedSync Desk shares that schema; plain columns otherwise                                                                                                                                                       |
+| E-SVC-02 | Clinic columns                 | A 1:1 extension table on the booking engine's service record if Tether Desk shares that schema; plain columns otherwise                                                                                                                                                       |
 | E-SVC-03 | Capability storage             | A typed key catalogue plus one values table, so new keys need no migration. Emergency pathway keys stay in their own columns (CAP-2)                                                                                                                                           |
 | E-SVC-04 | Availability storage           | Append-only events, plus a projection                                                                                                                                                                                                                                          |
 | E-SVC-05 | Presets                        | Versioned data files, plus an import script that records sources and page references. The signature is stored                                                                                                                                                                  |
@@ -858,7 +858,7 @@ Build the Section 6 engines and the Section 7 changes, with the catalogue import
 
 **Not built here**
 
-- **Referral routing between facilities, and sharing the profile outside MedSync** (MoH, partners).
+- **Referral routing between facilities, and sharing the profile outside Tether** (MoH, partners).
 - **Prices, billing and insurance.**
 - **Analyser/LIS integration, reference ranges and specimen rules.**
 - **Staff duty rosters.**
@@ -877,7 +877,7 @@ Build the Section 6 engines and the Section 7 changes, with the catalogue import
 
 - The Departments & services hub as the single editor of hospital structure and services.
 - The reuse map: one store per fact.
-- Department kinds, and MedSync live status per department.
+- Department kinds, and Tether live status per department.
 - Effective-dated heads and in-charges.
 - Clinics as booking services; clinic days as session templates.
 - Confidential clinics in patient messages.
@@ -988,7 +988,7 @@ Every imported value that is routing-relevant arrives **unverified** (CAP-5).
 - **Movable:** Good Friday · Easter Monday · Eid al-Fitr · Eid al-Adha.
 - Verify against the government's announcement each year. Source: https://en.wikipedia.org/wiki/Public_holidays_in_Uganda
 
-**MedSync prompts this builds on**
+**Tether prompts this builds on**
 
 - The hospital admin shell contract.
 - The hospital registration upgrade (setup wizard).

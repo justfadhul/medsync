@@ -30,10 +30,10 @@ describe("health card back (ADR 0414)", () => {
       </SafeAreaProvider>,
     );
     // The back is hidden from screen readers (and so from queries) until the card is turned.
-    expect(screen.queryByText("MEDSYNC NUMBER")).toBeNull();
+    expect(screen.queryByText("TETHER NUMBER")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Health card, front. Tap to turn over"));
     expect(screen.getByLabelText("Health card, back. Tap to turn over")).toBeTruthy();
-    expect(screen.getByText("MEDSYNC NUMBER")).toBeTruthy();
+    expect(screen.getByText("TETHER NUMBER")).toBeTruthy();
     expect(screen.getByText("Penicillins")).toBeTruthy();
     expect(screen.getByText("Hidden by the card holder")).toBeTruthy();
     expect(screen.getByText("If found, please return it to [Hospital]")).toBeTruthy();

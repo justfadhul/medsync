@@ -79,7 +79,7 @@ export const HELP = {
  * ways to join are content/auth.ts GET_STARTED, word for word. These are the only new lines.
  */
 export const AUTH = {
-  /** Canvas: "Sign in". The hospital app says "Sign in to MedSync". */
+  /** Canvas: "Sign in". The hospital app says "Sign in to Tether". */
   title: "Sign in",
   lead: "Welcome back to Tether.",
   join: {
@@ -382,8 +382,8 @@ export const FOOTER = {
     },
   ],
   /** Open under D-LP-10 (the registered company name). Canvas text, unchanged. */
-  copyright: "© 2026 MedSync · Kampala, Uganda",
-  copyrightPhone: "© 2026 MedSync · Privacy and terms: in legal review",
+  copyright: "© 2026 Tether · Kampala, Uganda",
+  copyrightPhone: "© 2026 Tether · Privacy and terms: in legal review",
   legal: "Privacy and terms: in legal review",
 } as const;
 

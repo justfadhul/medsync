@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { HmisPrintBody } from "../_views/print";
 import { labV2 } from "../../../_lib/places";
 
-export const metadata: Metadata = { title: "HMIS 105 form · Reports · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "HMIS 105 form · Reports · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /** Reports → HMIS 105 → Print form (gate-a §3; S31): the same print as /lab/hmis/print. */

@@ -200,7 +200,7 @@ Behind **`PRESCRIBE_V2`** (`protocolsLiveFor`, `lib/emr/feature.ts`: + `EMR_PRES
 
 - `canStart`: signed only in production (`VERCEL_ENV=production`); in dev and Vercel preview a draft starts, labelled
   "prototype values, need local sign-off". The DB does not refuse a draft start (it cannot know the environment).
-- Signers: 2 consultants (CONSULTANT or SENIOR_CONSULTANT). The DTC chair has no role in MedSync: the DB allows
+- Signers: 2 consultants (CONSULTANT or SENIOR_CONSULTANT). The DTC chair has no role in Tether: the DB allows
   `DTC_CHAIR`, but nothing grants it yet.
 - Local sign-off: seeds (hospital NULL) are never signed; the first signature makes the hospital's own copy.
 - Supply lines are `kind: drug`, `frequency: stat`, `course: single`, no `doseNum`; the protocol's dose words are the

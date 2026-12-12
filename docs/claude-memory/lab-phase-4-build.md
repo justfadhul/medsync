@@ -23,6 +23,6 @@ Steps 9, 10 and 11 are gap reports (no partner interface, no analyser maker's do
   tests/emr-db/lab-{referral,exchange,phase4-data}.test.ts.
 
 **Why:** the next session needs to know where Phase 4 stands without re-reading 13 STOP reports.
-**How to apply:** ask before pushing; never apply the migrations yourself ([[medsync-owner-rules]]). The MedSync mod
+**How to apply:** ask before pushing; never apply the migrations yourself ([[medsync-owner-rules]]). The Tether mod
 blocks a capitalised name next to an ISO date (it reads it as a patient), so write dates as "17 Oct 2026" in
 docs. Continues [[lab-phase-3-build]].

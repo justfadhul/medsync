@@ -628,7 +628,7 @@ describe("red is reserved — the Expo app", () => {
     }
   });
 
-  // ADR 0162 (MedSync Chroma): a booking state is not a clinical state. Since Tide v1
+  // ADR 0162 (Tether Chroma): a booking state is not a clinical state. Since Tide v1
   // (ADR 0340) the Visits screen shows it as a word and nothing else: no tone at all.
   it("an appointment status is a word, never a tone", () => {
     const visits = MOBILE.find(([p]) => p === "mobile/src/app/(app)/(tabs)/visits.tsx")?.[1];

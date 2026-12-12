@@ -98,7 +98,7 @@ export function minorNote(name: string): string {
   return `${name} accounts are for adults. A parent or guardian can add a child from their own account, under "People I care for".`;
 }
 
-export const MINOR_NOTE = minorNote("MedSync");
+export const MINOR_NOTE = minorNote("Tether");
 
 /* ─── Date of birth ──────────────────────────────────────────────────── */
 

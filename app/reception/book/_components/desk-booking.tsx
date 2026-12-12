@@ -305,7 +305,7 @@ export function DeskBooking({
       {stepId === "line" ? (
         eligible.filter((l) => l.capacityMode !== "open_queue").length === 0 ? (
           <p className="text-muted-foreground text-body-s">
-            No clinic at {hospitalName} takes this reason with days on MedSync. Register them as a
+            No clinic at {hospitalName} takes this reason with days on Tether. Register them as a
             walk-in on the day instead.
           </p>
         ) : (

@@ -55,10 +55,10 @@ This slice connects the lab to ordering, the bedside and chronic care:
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap and the canvas. Report every disagreement at STOP 0.
-2. **The plan.** The *MedSync Laboratory Roadmap*, version 2, section "Phase 2: One menu, one record" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
+2. **The plan.** The *Tether Laboratory Roadmap*, version 2, section "Phase 2: One menu, one record" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
 3. **The catalogue research.** `docs/lab/phase-2/lab-catalogue-research.v1.json` and its notes. The product owner accepted CD-01 to CD-09 on 12 Oct 2026, and LD-02 as the default proposed to the lab lead and the CSO. The other LD items are recommendations awaiting their signatures.
 4. **The UI reference.** The design canvas *Lab Phase 2 UI Preview* (https://claude.ai/artifact/LQqsGKR9Rk4fGBRAN3NW4k). It has artboards 1–14, and Section 5 names the artboard for each screen.
-   - It is drawn in MedSync Chroma. Build with the design system in force on this branch (Law 15).
+   - It is drawn in Tether Chroma. Build with the design system in force on this branch (Law 15).
    - Every patient, range, cut-off, price, elevation, device, lot and code on it is **an example, not a signed value**. Copy none of them into code or seeds.
    - Where this prompt and the canvas differ, this prompt wins. The known differences are in 5.15.
 5. **The Phase 1 canvas** (https://claude.ai/artifact/HUw8JeHp5qin66iZ8hC3Kv) for the screens this slice extends: result entry, the catalogue and ranges.
@@ -181,7 +181,7 @@ This slice connects the lab to ordering, the bedside and chronic care:
 |---|---|---|---|
 | G1 | Two menus exist. Doctors order from the EMR `test_catalogue` (44 tests). The hub's diagnostic offerings (in-house, referred, not offered, hours, machine down) are read by nothing | `test_catalogue`, hub | Delay, wasted samples |
 | G2 | HARMONISATION §9 already calls for a nullable offering code on `test_catalogue` | docs | Context |
-| G3 | No payment status exists anywhere in MedSync | — | Adoption at PNFP and private sites |
+| G3 | No payment status exists anywhere in Tether | — | Adoption at PNFP and private sites |
 | G4 | The label number prints. No check at collection, no scan to receive | labels, `/lab` | **Safety: wrong-patient sample** |
 | G5 | Realtime broadcasts on `chart:<patient>` only (migration 0073). The worklist refreshes on action. Phase 1 added a per-user alert channel | realtime | Bench delay |
 | G6 | The clerking desk holds a working diagnosis and a fever-with-bleeding rule used with `outbreak_mode` | clerking desk | **Safety: lab exposure** |
@@ -265,7 +265,7 @@ This slice connects the lab to ordering, the bedside and chronic care:
   - **Restricted tests are counted, never named:** *"Full blood count, and 1 restricted test"*.
   - Emergencies are never listed.
 - **Record payment:** Paid (receipt number) · Insured (insurer, authorisation number) · Waived (reason, approver from a staff search).
-- No prices. MedSync does not hold them in this slice (the billing seam, Section 15).
+- No prices. Tether does not hold them in this slice (the billing seam, Section 15).
 - The cashier sees no results, no clinical question and no working diagnosis.
 
 ### 5.4 Label and request form (artboard 4)
@@ -363,7 +363,7 @@ This slice connects the lab to ordering, the bedside and chronic care:
 ### 5.11 Set-up: analyser profiles (artboard 11)
 - Profile cards: model, bench, kind (5-part, 3-part, chemistry, other), count of parameters.
 - **Mapping table:**
-  - On the analyser (code) · Result in MedSync (concept, component version) · Unit · **Who sees it** (Clinicians and lab · Lab only · Never released);
+  - On the analyser (code) · Result in Tether (concept, component version) · Unit · **Who sees it** (Clinicians and lab · Lab only · Never released);
   - research-use codes appear once as a locked **Never released** row and cannot be mapped.
   - Amber notes flag what still needs confirming (*"Measured or calculated? Confirm in the manual"*, *"Unit to confirm on the printed report"*).
 - **Before this profile is used:**
@@ -622,7 +622,7 @@ This slice connects the lab to ordering, the bedside and chronic care:
   - (b) a clinician's manual flag on the order, *"Suspected high-risk infection"*, with a reason (D-LAB2-06).
 - **HR-2** The warning attaches to every open and future order and specimen of that encounter until a clinician clears it with a reason. The lab cannot clear it. Clearing is an event.
 - **HR-3** It is shown on the collection list and panel, the label, the request form, the worklist row and the specimen page. A test asserts every surface.
-- **HR-4** It never changes routing, testing or release. The testing pathway is the Ministry of Health's. MedSync shows the warning and links the hospital's procedure.
+- **HR-4** It never changes routing, testing or release. The testing pathway is the Ministry of Health's. Tether shows the warning and links the hospital's procedure.
 - **HR-5** It survives downtime: the downtime form (Phase 1) gains a high-risk box, ticked when printed for a flagged encounter.
 
 ### 6.13 Bedside tests (`lib/lab/bedside.ts`)
@@ -1409,7 +1409,7 @@ For each hazard: cause, effect, control built, the test that proves the control,
 
 ## Appendix D — Sources checked (12 Oct 2026; re-verify at build time)
 
-- **MedSync lab catalogue research v1**, with its notes. It holds:
+- **Tether lab catalogue research v1**, with its notes. It holds:
   - 119 concepts, 64 range sets and 497 bands, each with its source;
   - spot-checks against Eller 2008, Karita 2009 and Lugada 2004;
   - the Lugada CD4 verification flag.

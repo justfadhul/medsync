@@ -1,4 +1,4 @@
-# MedSync — EMR Clinical Documentation Reference v1.0
+# Tether — EMR Clinical Documentation Reference v1.0
 
 ### The medicine behind the Encounter/EMR engine
 
@@ -12,7 +12,7 @@
 ## [00] Scope and how to sign
 
 This reference defines:
-- what a MedSync clinical record must contain;
+- what a Tether clinical record must contain;
 - how each note type is structured;
 - which items become structured facts;
 - the rules for findings, diagnoses, allergies, medicines, orders and results.
@@ -200,10 +200,10 @@ The scripted visit the build uses to measure effort (taps, keystrokes and second
 - **Honest labels.** Symptom-level diagnoses (for example "fever, cause not yet known") are allowed and preferred to a premature disease label. They prevent anchoring, and they keep the statistics truthful.
 - **Test-supported diagnoses.** Where national guidance expects confirmation before treatment, a diagnosis without a supporting result this visit shows a prompt, never a block. Malaria is the first example: UCG 2023 expects parasitological confirmation (confirm the wording and page at signing). The list of such diagnoses is signed (REF-DX-TESTFIRST).
 - **Coding.**
-  - The clinician picks a MedSync term, and the term carries the codes.
+  - The clinician picks a Tether term, and the term carries the codes.
   - ICD-11 is primary: it is free for commercial use under CC BY-ND 3.0 IGO, with codes and titles unmodified and attributed.
   - WHO ICD-10 codes are added only once a WHO licence is recorded.
-  - Local synonyms live on the MedSync term, never inside the classification.
+  - Local synonyms live on the Tether term, never inside the classification.
 - **Notifiable diagnoses.** Terms with an IDSR class show a confirm sheet with the signed action text (for example notify the district surveillance focal person; isolate). They create a pending notification intent and an IPC prompt, and never block.
 
 **Signature:** the rules above; the starter term list with its ICD-11 codes (REF-DX-TERMS); the test-first list (REF-DX-TESTFIRST).
@@ -265,19 +265,19 @@ The scripted visit the build uses to measure effort (taps, keystrokes and second
 - **Rejection reasons:** haemolysed, clotted, insufficient, unlabelled or mislabelled, wrong container, delayed. A rejected specimen returns its order to "to collect", with the reason visible to the orderer.
 
 ### 7.3 Results
-- **Reference ranges.** Each result carries the performing laboratory's own range. MedSync never invents a range.
+- **Reference ranges.** Each result carries the performing laboratory's own range. Tether never invents a range.
 - **Status.** Preliminary, final, amended or corrected. An amended result asks the orderer to acknowledge again.
 - **Entry mode.** Direct (laboratory staff), transcribed (a clinician copying a paper report; lower trust until verified) or interface (reserved for later).
 - **Uncatalogued tests** can be recorded as typed. They are displayed, and never read by engines.
 
 ### 7.4 Critical results (policy skeleton for signature)
 This follows the elements of Joint Commission NPSG.02.03.01: define critical results; say who reports them to whom; set a time frame; evaluate timeliness.
-1. **Definition.** A signed list per test, agreed with the laboratory lead (REF-CRIT-*). Until an entry is signed, no value is flagged critical by MedSync; the laboratory's own flag is still displayed as text.
+1. **Definition.** A signed list per test, agreed with the laboratory lead (REF-CRIT-*). Until an entry is signed, no value is flagged critical by Tether; the laboratory's own flag is still displayed as text.
 2. **By whom, to whom.** The laboratory person who finds the result tells the ordering clinician. If they cannot be reached, the covering clinician; then the in-charge.
 3. **Time frame.** A signed time from the result being available to the responsible clinician being told (REF-CRIT-TIMEFRAME).
 4. **Read-back.** The receiver reads the result back, and the laboratory records that it was read back.
-5. **Documentation.** Who told whom, how, when, and whether it was read back, recorded in MedSync.
-6. **Acknowledgement and escalation.** The responsible clinician acknowledges in MedSync. An unacknowledged critical result escalates to the in-charge after the signed time frame.
+5. **Documentation.** Who told whom, how, when, and whether it was read back, recorded in Tether.
+6. **Acknowledgement and escalation.** The responsible clinician acknowledges in Tether. An unacknowledged critical result escalates to the in-charge after the signed time frame.
 7. **Monitoring.** Timeliness is reported to the head of department (a later reporting prompt).
 
 ### 7.5 Acknowledgement of routine results
@@ -393,7 +393,7 @@ Standard conversions to add to `lib/units` (derivable from molar masses; mark th
 
 Uganda's HMIS runs on paper registers and monthly reports compiled by hand, which is slow and error-prone. The record should capture, at the point of care, everything the main outpatient tools need, so that reports can later be generated rather than tallied.
 
-| HMIS tool | What MedSync captures now |
+| HMIS tool | What Tether captures now |
 |---|---|
 | Form 031, outpatient register | Date, patient number (MRN), new or re-attendance, age, sex, residence (administrative, from the patient model; never a clinical engine input), primary diagnosis, treatment summary, referral in or out |
 | Form 105, outpatient monthly report | Attendances, referrals and diagnoses by age group and sex, derived from encounters and their primary diagnoses |

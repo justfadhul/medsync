@@ -17,7 +17,7 @@ Branch `feat/tide-everywhere` (worktree `~/Desktop/medsync-tideweb`), cut from `
 
 **Disagreements with the prompt:**
 
-- There are **two** systems in the web app today, not three. The original MedSync look (Fraunces) is already gone; Chroma and the lab's Tide remain.
+- There are **two** systems in the web app today, not three. The original Tether look (Fraunces) is already gone; Chroma and the lab's Tide remain.
 - 55 native `type="date"` or `datetime-local` inputs remain outside the lab, and 4 `border-l-*` uses.
 
 ## GATE A: how

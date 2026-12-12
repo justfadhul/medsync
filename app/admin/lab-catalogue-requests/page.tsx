@@ -8,11 +8,11 @@ import { hospitals, labCatalogueRequests } from "@/db/schema";
 import { getAuthState } from "@/lib/auth";
 import { RequestQueue } from "./_components/request-queue";
 
-export const metadata: Metadata = { title: "Lab catalogue requests · Admin · MedSync" };
+export const metadata: Metadata = { title: "Lab catalogue requests · Admin · Tether" };
 export const dynamic = "force-dynamic";
 
 /**
- * The MedSync catalogue team's queue (TM-11, TM-D08): hospitals ask for a test; the team reviews it, adds it
+ * The Tether catalogue team's queue (TM-11, TM-D08): hospitals ask for a test; the team reviews it, adds it
  * through a signed addendum, or declines it with a reason the requester sees. The admin layout gates auth and AAL2;
  * this also requires superadmin. Requests carry no patient data (§9).
  */

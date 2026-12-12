@@ -16,7 +16,7 @@ export const PHARMACY_CLINICAL_COPY: SignedCopy = {
 /** Appendix B, word for word (first merge). */
 export const CLINICAL_B = {
   noticePartial: (n: number) =>
-    `MedSync checks ${n} signed interaction ${n === 1 ? "pair" : "pairs"} between medicines on this hospital's list. It does not check medicines bought outside, herbal medicines, or pairs not yet signed. No alert does not mean no interaction.`,
+    `Tether checks ${n} signed interaction ${n === 1 ? "pair" : "pairs"} between medicines on this hospital's list. It does not check medicines bought outside, herbal medicines, or pairs not yet signed. No alert does not mean no interaction.`,
   dialogNothingFired: (n: number) =>
     `Checked against ${n} signed ${n === 1 ? "pair" : "pairs"}. Medicines bought outside and herbal medicines are not checked.`,
   levelsUnsigned: "Interaction alert levels are not signed yet.",
@@ -192,11 +192,11 @@ export const INTERVENTIONS_UI = {
 /** Suspected reactions (5.6). Draft with the rest of this file. */
 export const REACTIONS_UI = {
   title: "Reactions",
-  lead: "Every suspected reaction, quality problem and medication error recorded here. It is the hospital's own record; MedSync does not send the report.",
+  lead: "Every suspected reaction, quality problem and medication error recorded here. It is the hospital's own record; Tether does not send the report.",
   emergency:
     "If the patient is unwell now, use Emergency. This form is a record and treats nobody.",
   notSent:
-    "MedSync does not send the report. Submit it by the National Drug Authority's own route, then record it here.",
+    "Tether does not send the report. Submit it by the National Drug Authority's own route, then record it here.",
   allergyLine: (medicine: string, reaction: string, date: string) =>
     `${medicine}: ${reaction} (suspected, ${date})`,
   record: "Record a suspected reaction",

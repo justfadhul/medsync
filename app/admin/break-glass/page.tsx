@@ -11,7 +11,7 @@ import { CloseBreakGlassButton } from "./_components/close-button";
 import { OpenBreakGlassForm } from "./_components/open-form";
 
 export const metadata: Metadata = {
-  title: "Break-glass · Superadmin · MedSync",
+  title: "Break-glass · Superadmin · Tether",
   robots: { index: false, follow: false },
 };
 

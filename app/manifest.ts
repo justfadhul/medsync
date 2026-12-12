@@ -9,8 +9,8 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "MedSync",
-    short_name: "MedSync",
+    name: "Tether",
+    short_name: "Tether",
     description: "Ask your hospital for a day, or save your place in line.",
     start_url: "/patient",
     scope: "/",

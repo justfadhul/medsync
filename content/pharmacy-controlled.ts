@@ -4,7 +4,7 @@
  * (B-08, B-47 to B-53) live in `lib/pharmacy/controlled.ts` (CONTROLLED_COPY, READY_COPY) and
  * `lib/pharmacy/print/register.ts` (REGISTER_COPY) and are quoted from there. Signed 13 Oct 2026.
  *
- * Law 9: nothing here says or implies that MedSync's record replaces the signed prescription or the
+ * Law 9: nothing here says or implies that Tether's record replaces the signed prescription or the
  * hospital's controlled drugs register.
  */
 

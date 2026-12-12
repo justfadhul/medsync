@@ -54,7 +54,7 @@ do not exist yet: nothing is applied or live.
 | Live pharmacist-first supplies with neither an acceptance nor a D-PH1-05 reason      | 0                           | **0 in tests** (S13, S54); SU-2 under the line lock                                                                                                                                                  |
 | Supplies on the look-back list with no look-back after 7 days                        | report                      | No production data                                                                                                                                                                                   |
 | Controlled supplies without a committed count, both attestations and a witness       | 0                           | **0 by the database.** CHECK `pce_supply` and the witness guard (0127); S57                                                                                                                          |
-| Screens that say or imply MedSync replaces the statutory paper                       | 0                           | **0.** Law 9 wording scans; the register slip's heading                                                                                                                                              |
+| Screens that say or imply Tether replaces the statutory paper                        | 0                           | **0.** Law 9 wording scans; the register slip's heading                                                                                                                                              |
 | Screens that say or imply the prescriber knows before an answer                      | 0                           | **0.** "Query sent · not answered"; S20                                                                                                                                                              |
 | Screens, prints or audit lines that call a technician a pharmacist                   | 0                           | **0.** `tests/pharmacy/ui.test.ts` scans every content file; audit lines carry the cadre's own name                                                                                                  |
 | Stock quantities readable on the prescriber's side                                   | 0                           | **0.** AV-6: a type that cannot hold a number and a deep walk; RLS gives prescribers no stock table; a static scan of the prescriber's reads                                                         |
@@ -92,7 +92,7 @@ do not exist yet: nothing is applied or live.
    prescription. Ward lines can still be reviewed.
 8. **The doctor's print** still lists stopped and completed lines (HZ-49, R17). This slice does not change printing.
 9. **Smaller items:**
-   - Patient search at back-entry is by MedSync number only.
+   - Patient search at back-entry is by Tether number only.
    - Pharmacist's initials on a sheet are not stored.
    - Look-back offers "Looked at" but not "Send a query".
    - The doctor-workspace lane badge is not built.

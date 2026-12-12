@@ -1,10 +1,10 @@
-# Prompt for Claude Code: add the prescribing and protocol features to MedSync
+# Prompt for Claude Code: add the prescribing and protocol features to Tether
 
-Copy this kit into the MedSync repo as `docs/prescribing/kit/`. Open Claude Code at the repo root and paste everything below the line.
+Copy this kit into the Tether repo as `docs/prescribing/kit/`. Open Claude Code at the repo root and paste everything below the line.
 
 ---
 
-You are adding a set of features from a clickable prototype to the existing MedSync system. **Do not build a separate app.** Each feature goes where it fits in what already exists: the prescriber's patient record, the pharmacy dispense queue, nursing tasks and the medicine chart, results and vitals. Only what has no home today (the protocol charts) becomes a new module. Work on a branch `feat/prescribing-protocols`. Commit after each phase.
+You are adding a set of features from a clickable prototype to the existing Tether system. **Do not build a separate app.** Each feature goes where it fits in what already exists: the prescriber's patient record, the pharmacy dispense queue, nursing tasks and the medicine chart, results and vitals. Only what has no home today (the protocol charts) becomes a new module. Work on a branch `feat/prescribing-protocols`. Commit after each phase.
 
 ## Sources of truth (read only these, as needed)
 1. `docs/prescribing/kit/FEATURES.md`. What to add: features F1–F9 with acceptance criteria, the 10 protocol rule sheets, the safety rules P1–P12, and the acceptance scenarios.

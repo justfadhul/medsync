@@ -377,7 +377,7 @@ export const SCENARIOS: readonly Scenario[] = [
       { atSeconds: at(0, 8, 0), event: { kind: "phone-found" } },
     ],
     expectation:
-      "MedSync raises silence detection. The insulin trace is bit-identical to the same run with the phone present.",
+      "Tether raises silence detection. The insulin trace is bit-identical to the same run with the phone present.",
     check: (r) => {
       const silence = r.log.some((entry) => entry.code === "SLNT");
       return {

@@ -39,7 +39,7 @@ import { canMoveLot, countLine, fefoChoice, lotRefusal } from "./stock";
  * Stock, lots and acceptance on the database (Lab Phase 3 Step 4, §6.1–§6.3; GATE A §3.2 0112, §5.1). Every
  * write runs in the caller's clinical-writer transaction (audited by trigger). On hand is the ledger's sum; a
  * lot's state moves only with its event in the same transaction (the 0112 trigger refuses anything else).
- * Hospital-local days are Africa/Kampala (DEFAULT_TIME_ZONE): MedSync has no per-hospital zone yet.
+ * Hospital-local days are Africa/Kampala (DEFAULT_TIME_ZONE): Tether has no per-hospital zone yet.
  */
 
 type Actor = { userId: string; hospitalId: string };
@@ -696,7 +696,7 @@ export async function rejectLot(
   return r!.id;
 }
 
-/** LA-6, S10: lots on hand at switch-on, accepted (before MedSync) on the lead's written statement. */
+/** LA-6, S10: lots on hand at switch-on, accepted (before Tether) on the lead's written statement. */
 export async function grandfatherLots(
   tx: EmrTx,
   a: Actor,

@@ -18,7 +18,7 @@ import { font, motion, space } from "@/theme/tokens";
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /**
- * The MedSync loading mark, ported from `components/medsync/ecg-loader.tsx`.
+ * The Tether loading mark, ported from `components/medsync/ecg-loader.tsx`.
  *
  * One cardiac cycle drawn left→right — baseline · P wave · PR · QRS spike ·
  * ST · T wave · baseline — that sweeps across and then out behind itself, the

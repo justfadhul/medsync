@@ -1,12 +1,12 @@
-# MedSync Book — Patient Booking Application
+# Tether Book — Patient Booking Application
 
 ## Product Requirements Document + Claude Code Build Prompt
 
 **Document ID:** MS-BOOK-PRD-001 · **Status:** Draft for CSO and founder sign-off · **Owner:** Usama Fadhul (Founder, Clinical Safety Officer)
 
-> **What this document is.** The complete product definition for MedSync's patient-facing booking application: strategy, clinical safety design, functional specification, architecture, compliance, UX, and the gated Claude Code build prompt (Part 7).
+> **What this document is.** The complete product definition for Tether's patient-facing booking application: strategy, clinical safety design, functional specification, architecture, compliance, UX, and the gated Claude Code build prompt (Part 7).
 >
-> **Relationship to existing MedSync work.** `prompts/scheduling-appointments-prd.md` (the scheduling engine PRD) and `prompts/scheduling-ui-calendar-addendum.md` remain **authoritative for engine behaviour**: the appointment lifecycle, availability blocks, urgent-from-alert widening fallback, auto-confirm versus manual approval, and the arrival to queue to encounter handoff. This document specifies the **application layer** that sits on top of that engine and extends it in four specific directions: cross-facility discovery, a standalone thin-tenant mode, non-smartphone channels, and payments. Where this document appears to change engine behaviour, the engine PRD wins and the conflict is a `[GATE]` item, not a silent override.
+> **Relationship to existing Tether work.** `prompts/scheduling-appointments-prd.md` (the scheduling engine PRD) and `prompts/scheduling-ui-calendar-addendum.md` remain **authoritative for engine behaviour**: the appointment lifecycle, availability blocks, urgent-from-alert widening fallback, auto-confirm versus manual approval, and the arrival to queue to encounter handoff. This document specifies the **application layer** that sits on top of that engine and extends it in four specific directions: cross-facility discovery, a standalone thin-tenant mode, non-smartphone channels, and payments. Where this document appears to change engine behaviour, the engine PRD wins and the conflict is a `[GATE]` item, not a silent override.
 >
 > **Standing law that governs this build.** The engine-first law: no surface ships that reads or writes an engine which does not exist with real tables, real RLS, and passing tests. Red is reserved for clinical emergencies. No dosing content anywhere near a public surface. DPPA compliance is non-negotiable. ID requirements are non-blocking. An emergency affordance is persistent on every screen.
 
@@ -16,14 +16,14 @@
 
 **The product is two surfaces over one engine.**
 
-|              | **MedSync Book**                               | **MedSync Desk**                              |
+|              | **Tether Book**                                | **Tether Desk**                               |
 | ------------ | ---------------------------------------------- | --------------------------------------------- |
 | Who          | Patients and their families                    | Facility front desk, clinic in-charge         |
 | Form         | Expo app, responsive PWA, USSD, SMS            | Web console (Attio-grade shell)               |
 | Job          | Find care, secure a place, arrive knowing when | Publish capacity, run the day, close the loop |
-| Runs against | The MedSync scheduling engine                  | The same engine, tenant-scoped                |
+| Runs against | The Tether scheduling engine                   | The same engine, tenant-scoped                |
 
-**The single most important design decision.** MedSync Book does **not** sell appointment times. Most Ugandan outpatient care does not run on appointment times and pretending otherwise is how booking products die here. It sells **three kinds of capacity**, and the facility chooses which applies per service:
+**The single most important design decision.** Tether Book does **not** sell appointment times. Most Ugandan outpatient care does not run on appointment times and pretending otherwise is how booking products die here. It sells **three kinds of capacity**, and the facility chooses which applies per service:
 
 1. **Slot** — a real time (private clinics, specialist reviews, procedures, virtual consults).
 2. **Session position** — a place in a named clinic session with a capacity cap and an honest arrival window ("Tuesday diabetes clinic, position 23, arrive 09:30 to 11:00"). This is the Ugandan public-OPD mode and the product's centre of gravity.
@@ -33,7 +33,7 @@ All three resolve into the same `appointments` and `queue_entries` objects the e
 
 **The second most important decision.** The app is an **access** tool, never an **assessment** tool. It never asks what is wrong, never lists symptoms, never scores anything, never advises. It routes people to a place where clinical assessment happens, and it measures how long that took. Triage is the Tier 2 triage engine's job, on arrival, by a clinician. This line is what keeps the product outside medical-device regulation and is also, separately, the clinically correct division of labour.
 
-**The strategic role.** The booking app is the cheapest possible first contract with a facility. A hospital will not buy a hospital operating system on a cold call. It will publish its clinic capacity for free, and once its patients are arriving through MedSync, the queue module, then triage, then the encounter record are incremental rather than existential. Booking is customer acquisition for the operating system, disguised as a product that stands on its own.
+**The strategic role.** The booking app is the cheapest possible first contract with a facility. A hospital will not buy a hospital operating system on a cold call. It will publish its clinic capacity for free, and once its patients are arriving through Tether, the queue module, then triage, then the encounter record are incremental rather than existential. Booking is customer acquisition for the operating system, disguised as a product that stands on its own.
 
 ---
 
@@ -49,13 +49,13 @@ The problem is not that Ugandan patients cannot pick a time. It is that **they c
 - Facilities cannot forecast. Staffing, drugs and consumables are planned against last month's tally, not next Tuesday's booked demand.
 - Missed appointments are not measured, so the system cannot act on them. <cite index="70-1">Uganda's doctor-to-patient ratio has been reported at roughly 1:25,000, with a shortage of patient-centred models and little post-hospital follow-up for chronic patients</cite>, which means every wasted clinical hour is expensive in a way that is hard to overstate.
 
-The monitoring gap and the adherence gap that MedSync exists to close both terminate in the same bottleneck: **the visit that did not happen, or happened too late**. Booking is the mechanism that converts a detected problem into a seen patient. Without it, monitoring produces alerts nobody can act on.
+The monitoring gap and the adherence gap that Tether exists to close both terminate in the same bottleneck: **the visit that did not happen, or happened too late**. Booking is the mechanism that converts a detected problem into a seen patient. Without it, monitoring produces alerts nobody can act on.
 
 ## 1.2 Why this is the right wedge
 
-- **It is the only MedSync module a facility can adopt without changing clinical practice.** No new documentation burden, no retraining of clinicians, no data migration. Publishing a clinic timetable is an administrative act.
+- **It is the only Tether module a facility can adopt without changing clinical practice.** No new documentation burden, no retraining of clinicians, no data migration. Publishing a clinic timetable is an administrative act.
 - **It produces immediate, visible value.** Shorter physical queues, fewer wasted journeys, a filled clinic session. All observable within one clinic day.
-- **It is the acquisition surface for patients.** Everything else in MedSync requires the patient already to be inside a facility's system. Booking is how a person who has never heard of MedSync arrives inside it.
+- **It is the acquisition surface for patients.** Everything else in Tether requires the patient already to be inside a facility's system. Booking is how a person who has never heard of Tether arrives inside it.
 - **It generates the two datasets that make everything later defensible:** a facility and service directory, and a longitudinal record of who sought care where and when.
 
 ## 1.3 What this product is not
@@ -64,21 +64,21 @@ The monitoring gap and the adherence gap that MedSync exists to close both termi
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A second scheduling engine      | The engine exists. This is a client of it. Forking scheduling logic guarantees divergence and a clinical incident.                                                      |
 | A symptom checker or triage app | Assessment output makes it a regulated medical device and puts unsupervised clinical judgement in a patient's hands.                                                    |
-| A telemedicine marketplace      | MedSync does not employ clinicians or sell consultations. That is a different business with a different regulatory posture, and it is already occupied.                 |
+| A telemedicine marketplace      | Tether does not employ clinicians or sell consultations. That is a different business with a different regulatory posture, and it is already occupied.                  |
 | A doctor-rating site            | Public ratings of individual Ugandan clinicians invite defamation exposure and professional-council conflict for no clinical benefit. Facility-level service data only. |
-| A payments company              | Payments are a feature of booking where the facility charges. MedSync does not hold patient funds any longer than settlement requires.                                  |
+| A payments company              | Payments are a feature of booking where the facility charges. Tether does not hold patient funds any longer than settlement requires.                                   |
 
 ## 1.4 Competitive position
 
 Uganda's digital health field is crowded on the **demand side**: <cite index="66-1">Rocket Health, founded in Kampala in 2012 and funded at Series A, runs an online platform combining medicine delivery, teleconsultation, laboratory testing, vaccination and clinic appointment booking</cite>, and <cite index="65-1">the category includes roughly two dozen Ugandan telemedicine startups such as Dokitari, KetiAi and Afro Health Connect</cite>. <cite index="69-1">The incumbent model is consultation-first and channel-rich, reachable by USSD, phone, SMS and WhatsApp</cite>.
 
-Every one of these is a **provider**. They compete for the consultation itself. MedSync Book is **supply-side infrastructure**: it does not want the consultation, it wants to run the facility's capacity. That distinction matters commercially in three ways.
+Every one of these is a **provider**. They compete for the consultation itself. Tether Book is **supply-side infrastructure**: it does not want the consultation, it wants to run the facility's capacity. That distinction matters commercially in three ways.
 
-1. **No head-on fight with a funded incumbent.** A hospital that uses Rocket Health for teleconsults can still use MedSync to run its OPD.
+1. **No head-on fight with a funded incumbent.** A hospital that uses Rocket Health for teleconsults can still use Tether to run its OPD.
 2. **A different buyer.** The buyer is the hospital administrator or clinic owner, not the patient. Buyers with budgets and an operational pain.
-3. **A defensible moat that compounds.** Directory coverage plus published capacity is a two-sided asset. Clinical depth (triage, monitoring, encounters) is not replicable by a generic booking startup, and generic booking is not replicable at MedSync's clinical fidelity by a marketplace.
+3. **A defensible moat that compounds.** Directory coverage plus published capacity is a two-sided asset. Clinical depth (triage, monitoring, encounters) is not replicable by a generic booking startup, and generic booking is not replicable at Tether's clinical fidelity by a marketplace.
 
-**Reference models to learn from, not copy:** Zocdoc (directory plus booking, US), Doctolib (facility software plus patient app, EU), Practo (India, marketplace). The European model — sell software to the practice, give the app to the patient free — is the correct one for MedSync. The US marketplace model, where the platform charges per new patient, does not survive Ugandan price points.
+**Reference models to learn from, not copy:** Zocdoc (directory plus booking, US), Doctolib (facility software plus patient app, EU), Practo (India, marketplace). The European model — sell software to the practice, give the app to the patient free — is the correct one for Tether. The US marketplace model, where the platform charges per new patient, does not survive Ugandan price points.
 
 ## 1.5 Business model
 
@@ -101,7 +101,7 @@ Every one of these is a **provider**. They compete for the consultation itself. 
 
 ## 1.6 Success metrics
 
-**North star: completed visits originating from a MedSync booking, per facility per week.** Not bookings. Not downloads. Completed visits, because that is the only number that means a patient actually received care.
+**North star: completed visits originating from a Tether booking, per facility per week.** Not bookings. Not downloads. Completed visits, because that is the only number that means a patient actually received care.
 
 | Layer                  | Metric                                                                                                    | Target direction                      |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------- |
@@ -124,7 +124,7 @@ This is the part of the document that makes the difference between a booking app
 
 ## 2.1 The access/assessment line
 
-**Rule: MedSync Book collects the administrative reason for a visit. It never elicits, records, interprets or displays clinical information used to judge urgency.**
+**Rule: Tether Book collects the administrative reason for a visit. It never elicits, records, interprets or displays clinical information used to judge urgency.**
 
 | Permitted (administrative)                                                                                                       | Prohibited (assessment)                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -134,7 +134,7 @@ This is the part of the document that makes the difference between a booking app
 | Free-text "anything the clinic should know before your visit", stored, never parsed, shown to the clinician, never used to route | Any routing, ranking or escalation driven by that free text                        |
 | A static, identical-for-everyone emergency signpost                                                                              | "Based on what you described, you should…"                                         |
 
-**Why the line sits exactly here.** The moment the application produces an output that a reasonable person would act on as a judgement about their clinical state, it is software performing a medical purpose and the regulatory characterisation changes, in Uganda and in every market MedSync would later enter. It also changes the negligence exposure: an assessment that under-triages is MedSync's failure, whereas a directory that offers a Tuesday clinic is not. The line is also clinically right. Self-reported symptom text is a poor triage input, and the correct place to triage is at the door, with vital signs, by someone who can act.
+**Why the line sits exactly here.** The moment the application produces an output that a reasonable person would act on as a judgement about their clinical state, it is software performing a medical purpose and the regulatory characterisation changes, in Uganda and in every market Tether would later enter. It also changes the negligence exposure: an assessment that under-triages is Tether's failure, whereas a directory that offers a Tuesday clinic is not. The line is also clinically right. Self-reported symptom text is a poor triage input, and the correct place to triage is at the door, with vital signs, by someone who can act.
 
 **The corollary that makes it safe rather than merely defensible:** because the app refuses to assess, it must be **aggressive about routing people to assessment**. That is the rest of this Part.
 
@@ -200,13 +200,13 @@ Two mechanisms, both static, both non-assessing, both CSO-signed.
 
 ## 2.6 The deterioration channel
 
-The clinically riskiest state in any booking product is a patient who booked three weeks out and is deteriorating today. They have a MedSync relationship, which means they may wait rather than seek care, and that is a harm the product created.
+The clinically riskiest state in any booking product is a patient who booked three weeks out and is deteriorating today. They have a Tether relationship, which means they may wait rather than seek care, and that is a harm the product created.
 
 **"My situation has changed"** is an action on every upcoming booking. It does not ask what changed. It does three things:
 
 1. Shows the emergency signpost first.
 2. Offers immediate access options: today's walk-in queue, the earliest slot in the service, or another facility with today's capacity.
-3. For patients of a facility running the full MedSync OS, raises a **non-clinical flag** to the care team or clinic in-charge: "this patient has asked to be seen sooner." Not an alert, not a severity, not a triage output. A human sees it and decides.
+3. For patients of a facility running the full Tether OS, raises a **non-clinical flag** to the care team or clinic in-charge: "this patient has asked to be seen sooner." Not an alert, not a severity, not a triage output. A human sees it and decides.
 
 The flag is a notification, not a clinical record. It is audited. It does not enter the encounter record.
 
@@ -242,7 +242,7 @@ Most Ugandan patients will be booked by someone else: a son with the only smartp
 
 - **One account, many patients.** A person can hold a household list and book for any member.
 - Each member is a distinct patient identity with its own record, name and age. The booker is recorded as the **booking agent** on every booking they make.
-- **Minors** require a declared guardian relationship. The minor-and-guardian model is an open `[GATE A]` decision in the MedSync backlog and this feature is blocked on it.
+- **Minors** require a declared guardian relationship. The minor-and-guardian model is an open `[GATE A]` decision in the Tether backlog and this feature is blocked on it.
 - **Adults booked by a proxy** consent separately when they first interact directly with the platform. Until then, the proxy sees booking logistics only: date, place, service. Never clinical content, never history, never results.
 - Removal of a member from a household list is one action and revokes the proxy's visibility immediately.
 
@@ -310,7 +310,7 @@ Nothing in the following list ships without a signed artifact from Fadhul as Cli
 
 - Facility records: name, MoH facility level (existing 14-option catalogue), ownership (existing 7-option catalogue, PNFP bureau sub-field), location to parish via the UBOS hierarchy with village free-text fallback, contact, emergency unit yes/no, services offered, fees where published, whether it accepts bookings.
 - Search by service, by location, by "near me" (device location, **separately consented**, never required), and by facility name.
-- **Verified badge** for facilities whose registration has been confirmed by MedSync (the hospital registration flow already exists).
+- **Verified badge** for facilities whose registration has been confirmed by Tether (the hospital registration flow already exists).
 - **Honesty rule:** a facility that has published no capacity for 14 days is shown as not currently accepting bookings. The directory never implies availability it cannot prove.
 - Unverified or unregistered facilities may appear as information-only records with no booking affordance, provided the source of the record is shown. `[GATE A]` Decide whether the launch directory is registered-facilities-only. **Recommendation: registered-only at launch.** A directory of facilities that cannot be booked teaches patients the app does not work.
 
@@ -334,7 +334,7 @@ One decision per screen on mobile. Steps: reason → (emergency interstitial) �
 
 - Reschedule within facility policy, reason captured from a short list.
 - Cancellation is one tap and is framed pro-socially: the released place goes to someone waiting.
-- **No punitive automation. No auto-bans, no scores, no fees that function as punishment.** Repeated no-shows surface as an operational signal to the clinic, which may act humanely (a phone call often reveals a transport problem, not indifference). This follows from MedSync's wellbeing principles and is not negotiable in the build.
+- **No punitive automation. No auto-bans, no scores, no fees that function as punishment.** Repeated no-shows surface as an operational signal to the clinic, which may act humanely (a phone call often reveals a transport problem, not indifference). This follows from Tether's wellbeing principles and is not negotiable in the build.
 - A no-show is marked by the facility, never inferred by the system alone, because inference here is frequently wrong and the consequence lands on the patient.
 
 ### 3.3.5 Payments (optional per facility)
@@ -343,8 +343,8 @@ One decision per screen on mobile. Steps: reason → (emergency interstitial) �
 - **Three payment postures per service:** none (public facilities), deposit (creditable against the consultation, refundable per policy), full prepayment.
 - Refunds are automatic on facility-side cancellation, within a stated window, without the patient asking. Any manual refund is a sensitive, audited, four-eyes action.
 - Payment failure never destroys the booking; it leaves it in `payment_pending` with a clear path, and facility policy decides whether the capacity is held.
-- MedSync never holds patient funds beyond settlement. Reconciliation reports are per facility, daily.
-- `[GATE A]` Aggregator selection, settlement terms, PCI-adjacent obligations, and whether MedSync is a payment intermediary requiring Bank of Uganda consideration. **This needs legal input before any payment code is written.**
+- Tether never holds patient funds beyond settlement. Reconciliation reports are per facility, daily.
+- `[GATE A]` Aggregator selection, settlement terms, PCI-adjacent obligations, and whether Tether is a payment intermediary requiring Bank of Uganda consideration. **This needs legal input before any payment code is written.**
 
 ### 3.3.6 Notifications
 
@@ -367,7 +367,7 @@ Content rules: never disclose the service line in an SMS to a shared phone for `
 
 A simple list: upcoming, past, cancelled. Each entry shows logistics only. **No clinical content appears in the booking app for a patient, ever, at launch**, because the open governance gate `CG` blocks mobile clinical PHI read until a signed governance artifact exists.
 
-## 3.4 MedSync Desk — the facility console
+## 3.4 Tether Desk — the facility console
 
 For facilities not running the full OS. Attio-grade shell, desktop-first, reusing the hospital admin shell contract.
 
@@ -456,9 +456,9 @@ Every table: RLS on, tenant-scoped, append-only audit via the existing trigger, 
 
 ## 4.3 Lifecycle and FHIR mapping
 
-MedSync stores its own statuses and maps at the API boundary. It does not store literal FHIR, consistent with the existing FHIR-compatible-not-FHIR-native decision. <cite index="51-1">The FHIR AppointmentStatus value set provides proposed, pending, booked, arrived, fulfilled, cancelled, noshow, entered-in-error, checked-in and waitlist</cite>, which maps cleanly:
+Tether stores its own statuses and maps at the API boundary. It does not store literal FHIR, consistent with the existing FHIR-compatible-not-FHIR-native decision. <cite index="51-1">The FHIR AppointmentStatus value set provides proposed, pending, booked, arrived, fulfilled, cancelled, noshow, entered-in-error, checked-in and waitlist</cite>, which maps cleanly:
 
-| MedSync status              | FHIR AppointmentStatus | Note                                        |
+| Tether status               | FHIR AppointmentStatus | Note                                        |
 | --------------------------- | ---------------------- | ------------------------------------------- |
 | `held`                      | `proposed`             | Server-side capacity hold, pre-confirmation |
 | `requested`                 | `pending`              | Manual-approval clinics                     |
@@ -527,13 +527,13 @@ Module-specific additions:
 
 ## 5.1 Data protection
 
-Uganda's regime is the binding one. <cite index="9-1">The Data Protection and Privacy Act, Cap. 97 sets out the principles every data collector, processor or controller must follow: accountability, fairness, lawfulness, purpose limitation and minimality, with collection and processing generally requiring the data subject's consent for a specified purpose</cite>. Note the citation form: the 2019 Act is now **Cap. 97** in the revised edition, and MedSync documents should use that form.
+Uganda's regime is the binding one. <cite index="9-1">The Data Protection and Privacy Act, Cap. 97 sets out the principles every data collector, processor or controller must follow: accountability, fairness, lawfulness, purpose limitation and minimality, with collection and processing generally requiring the data subject's consent for a specified purpose</cite>. Note the citation form: the 2019 Act is now **Cap. 97** in the revised edition, and Tether documents should use that form.
 
 **Registration is mandatory and is a launch blocker.** <cite index="11-1">Under Section 29, registration with the Personal Data Protection Office is mandatory for every data collector, processor and controller handling personal data in Uganda, with no minimum-size threshold</cite>, and <cite index="10-1">registered entities must submit an annual compliance report to the Office within 90 days after the end of each financial year, with failure to register or renew constituting an offence</cite>. <cite index="5-1">Registration must be renewed annually, and the Office has confirmed that a controller need not seek advance permission for each cross-border transfer but must maintain records of the legal basis, safeguards and justification, available for inspection</cite>.
 
 **Operational consequences for this module:**
 
-- MedSync must be PDPO-registered before the first patient books. Add: registration, annual renewal, annual compliance report, information security policy and data retention policy as named artifacts (both policies are required at application).
+- Tether must be PDPO-registered before the first patient books. Add: registration, annual renewal, annual compliance report, information security policy and data retention policy as named artifacts (both policies are required at application).
 - Every third-party processor in the booking path (SMS gateway, USSD aggregator, payment aggregator, push service, hosting) needs a documented processing basis, and any data leaving Uganda needs the transfer record described above.
 - The existing rejection of the email-photo-fetch pattern as a cross-border transfer violation stands and generalises: **no patient identifier goes to a foreign service without a recorded justification.**
 
@@ -544,7 +544,7 @@ Four independently declinable consents, none bundled:
 1. **Service consent** — necessary to book. Explains what is collected, who sees it, retention.
 2. **Communication consent** — SMS and push for booking logistics. Declining means in-app only, and the app says plainly that this makes missed appointments more likely.
 3. **Location consent** — for "near me". Declining falls back to district selection. Never required.
-4. **Secondary use consent** — anonymised, aggregated service-demand analytics. Separately declinable, refusable without any loss of function. Epidemiological use of location data specifically requires its own consent, per standing MedSync policy.
+4. **Secondary use consent** — anonymised, aggregated service-demand analytics. Separately declinable, refusable without any loss of function. Epidemiological use of location data specifically requires its own consent, per standing Tether policy.
 
 Proxy consent, minor consent and confidential service lines per 2.9, pending legal input.
 
@@ -552,13 +552,13 @@ Proxy consent, minor consent and confidential service lines per 2.9, pending leg
 
 <cite index="43-1">Uganda's MoH guidelines for the introduction of digital health solutions require solutions and innovations to undergo an approval process, beginning with registration capturing preliminary information and assessment against the Digital Health Solutions Assessment Criteria, with submissions made through the Digital Health Technical Registry electronic portal, and validated guidelines endorsed through the Ministry's Health Information Innovation and Research Technical Working Group and senior management</cite>.
 
-**Action:** treat MoH registration and DHSAC assessment as a parallel workstream starting now, not at launch. Approval timelines are not under MedSync's control and the assessment will ask for exactly the artifacts this document names (architecture, interoperability approach, data protection posture, clinical governance). Prepare them once, use them twice.
+**Action:** treat MoH registration and DHSAC assessment as a parallel workstream starting now, not at launch. Approval timelines are not under Tether's control and the assessment will ask for exactly the artifacts this document names (architecture, interoperability approach, data protection posture, clinical governance). Prepare them once, use them twice.
 
-Uganda's governing digital health instrument at the time of writing is <cite index="31-1">the Health Information and Digital Health Strategic Plan 2020/21 to 2024/25</cite>, now past its period; MedSync should track its successor and align the booking module's interoperability claims to whatever replaces it.
+Uganda's governing digital health instrument at the time of writing is <cite index="31-1">the Health Information and Digital Health Strategic Plan 2020/21 to 2024/25</cite>, now past its period; Tether should track its successor and align the booking module's interoperability claims to whatever replaces it.
 
 ## 5.4 Not a medical device: the positioning and what would break it
 
-MedSync Book performs no medical purpose. It does not diagnose, does not prognose, does not recommend treatment, does not prioritise patients by clinical state. It is an administrative access tool.
+Tether Book performs no medical purpose. It does not diagnose, does not prognose, does not recommend treatment, does not prioritise patients by clinical state. It is an administrative access tool.
 
 **Things that would break this, and are therefore prohibited without a full regulatory reassessment and CSO approval:**
 
@@ -586,7 +586,7 @@ A booking product's biggest failure mode is contractual, not technical. The faci
 
 - A commitment to honour published capacity and booked positions.
 - A commitment to publish cancellations through the console rather than turning patients away at the door.
-- Data processing terms naming MedSync's role (processor for facility-held clinical data, controller for platform account data — `[GATE — legal]` confirm this split, it is not obvious and it determines who answers to the PDPO for what).
+- Data processing terms naming Tether's role (processor for facility-held clinical data, controller for platform account data — `[GATE — legal]` confirm this split, it is not obvious and it determines who answers to the PDPO for what).
 - Service levels for notification delivery, and honesty about SMS delivery being best-effort.
 
 ## 5.7 Risk register
@@ -610,7 +610,7 @@ A booking product's biggest failure mode is contractual, not technical. The faci
 
 ## 6.1 System
 
-MedSync design system without exception: monochrome plus teal-600 and teal-900, Neue Haas Grotesk with Fira Code for codes and numbers, 4px grid, bracket section numbers. **Red is reserved for clinical emergencies** and in this module appears in exactly one place: the emergency affordance and interstitial. Not on cancellations, not on errors, not on no-shows. This is enforced by invariant test.
+Tether design system without exception: monochrome plus teal-600 and teal-900, Neue Haas Grotesk with Fira Code for codes and numbers, 4px grid, bracket section numbers. **Red is reserved for clinical emergencies** and in this module appears in exactly one place: the emergency affordance and interstitial. Not on cancellations, not on errors, not on no-shows. This is enforced by invariant test.
 
 Clinical surfaces are permanently light. The patient app is a clinical-adjacent surface and is light-only.
 
@@ -642,7 +642,7 @@ WCAG 2.2 AA across both surfaces. Reduced-motion safe. Screen-reader tested on t
 
 # PART 7 — CLAUDE CODE BUILD PROMPT
 
-> **For Claude Code.** Build the MedSync booking application per Parts 1 to 6 above. This is an **application layer over the existing scheduling engine**. Do not fork, duplicate or reimplement scheduling logic. Read `prompts/scheduling-appointments-prd.md` and `prompts/scheduling-ui-calendar-addendum.md` first; they are authoritative for engine behaviour. **No design system in this prompt** — visuals come from `DESIGN-medsync.md` and the `frontend-design` skill. **Stop at every `[GATE]`.**
+> **For Claude Code.** Build the Tether booking application per Parts 1 to 6 above. This is an **application layer over the existing scheduling engine**. Do not fork, duplicate or reimplement scheduling logic. Read `prompts/scheduling-appointments-prd.md` and `prompts/scheduling-ui-calendar-addendum.md` first; they are authoritative for engine behaviour. **No design system in this prompt** — visuals come from `DESIGN-medsync.md` and the `frontend-design` skill. **Stop at every `[GATE]`.**
 
 ## 7.0 Integration directive
 
@@ -706,7 +706,7 @@ Phase 0; onboarding and the reference-data layer; hospital registration and veri
 
 Resolve at `[GATE A]` unless marked otherwise.
 
-1. **Standalone or tenant-only at launch?** Should MedSync Desk be sold to facilities not running the MedSync OS? _Recommendation: yes, and it is the whole strategic point. A thin-tenant facility record with booking-only scope, upgradeable in place._
+1. **Standalone or tenant-only at launch?** Should Tether Desk be sold to facilities not running the Tether OS? _Recommendation: yes, and it is the whole strategic point. A thin-tenant facility record with booking-only scope, upgradeable in place._
 2. **Directory scope at launch.** Registered facilities only, or a broader informational directory? _Recommendation: registered only. A directory full of unbookable facilities teaches patients the product does not work._
 3. **Default capacity mode.** _Recommendation: session mode as the default for new facilities, slot mode opt-in. Most facilities cannot honour precise times and will discredit the product trying._
 4. **Booked/walk-in split default and interleave ratio.** _Recommendation: 60/40 booked-to-walk-in, interleaved 2:1, both facility-adjustable. Protects walk-in access, which is an equity requirement._
@@ -717,9 +717,9 @@ Resolve at `[GATE A]` unless marked otherwise.
 9. **USSD funding model.** Prepaid (patient pays per session) or postpaid (facility funds, toll-free)? _Recommendation: offer both; make postpaid a paid-tier feature. A facility that wants rural patients booking will pay for it, and patient-paid USSD suppresses exactly the users the equity metric tracks._
 10. **WhatsApp at launch?** _Recommendation: no. High adoption but template approval and per-conversation cost make it a Phase 2 decision once booking volumes justify it._
 11. **Second clinician for red-flag escape co-review.** Who? _This must be named before launch and cannot be you._ **Governance.**
-12. **Minor and guardian model.** Still open in the MedSync backlog and this module is blocked on it for proxy booking of children. **CSO plus legal.**
+12. **Minor and guardian model.** Still open in the Tether backlog and this module is blocked on it for proxy booking of children. **CSO plus legal.**
 13. **Emergency numbers to display.** Must be verified, not assumed. **CSO.**
-14. **Data controller/processor split** between MedSync and facilities, which determines PDPO answerability. **Legal.**
+14. **Data controller/processor split** between Tether and facilities, which determines PDPO answerability. **Legal.**
 15. **Referral booking (Phase 2).** The directory plus capacity makes cross-facility referral booking natural: a referring clinician books the receiving facility's slot and the patient leaves with a real appointment rather than a letter. _Recommendation: keep the seam clean, do not build now, and treat it as the highest-value Phase 2 extension. Closing Uganda's referral loop is a genuine health-system contribution and a strong MoH conversation._
 
 ---

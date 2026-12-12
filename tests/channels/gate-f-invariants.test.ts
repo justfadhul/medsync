@@ -61,7 +61,7 @@ describe("SMS keywords (pure)", () => {
       const text = composeSmsReply(key, "K7M2XQ");
       expect(text.length, key).toBeLessThanOrEqual(160);
       expect(text, key).toMatch(/^[\x20-\x7E]+$/);
-      expect(text, key).toMatch(/^MedSync: /);
+      expect(text, key).toMatch(/^Tether: /);
     }
     expect(composeSmsReply("confirmed", "k7m2xq")).toContain("Code K7M2XQ");
     expect(composeSmsReply("stopped", null)).toContain("SMS is off for this number");

@@ -61,7 +61,7 @@ export default function NotFound() {
               )}
             >
               <HouseIcon className="size-3.5" strokeWidth={1.75} />
-              Back to MedSync home
+              Back to Tether home
             </Link>
             <Link
               href="/#faq"

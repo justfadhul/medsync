@@ -14,7 +14,7 @@ import { firstOpenDay } from "./_lib/booking";
 
 // ADR 0084 §2: no jargon anywhere in the flow, and that includes the browser
 // tab. "Book" is one of the five words the rule names.
-export const metadata: Metadata = { title: "Ask for a day · MedSync" };
+export const metadata: Metadata = { title: "Ask for a day · Tether" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -36,7 +36,7 @@ export default async function PatientBookPage({
     return (
       <div className="stagger-children mx-auto flex w-full max-w-3xl flex-col gap-6">
         <PatientPageHeader
-          eyebrow="MedSync"
+          eyebrow="Tether"
           title="Choose your hospital first"
           description="A day can only be asked for at the hospital you go to. Choose one, then come back."
         />
@@ -76,7 +76,7 @@ export default async function PatientBookPage({
           title="No days open yet"
           // Nothing here promises a message: no transport carries one. What
           // replaces it is the other door, open by default (ADR 0084 §14).
-          description={`${hospitalName} has not put any clinic days on MedSync yet. You can still be seen — going to the hospital does not depend on this app.`}
+          description={`${hospitalName} has not put any clinic days on Tether yet. You can still be seen — going to the hospital does not depend on this app.`}
         />
         <div className="flex flex-col gap-3">
           <Link

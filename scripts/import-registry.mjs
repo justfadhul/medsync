@@ -21,7 +21,7 @@ async function fetchAll() {
   for (let page = 1; ; page++) {
     const res = await fetch(`${API}?page=${page}&page_size=100`, {
       headers: {
-        "user-agent": "MedSync registry import (hello@medsync.health)",
+        "user-agent": "Tether registry import (hello@medsync.health)",
         accept: "application/json",
       },
     });

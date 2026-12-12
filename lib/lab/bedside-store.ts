@@ -266,7 +266,7 @@ export async function setDeviceState(
 
 /**
  * Phase 2's "add a lot" for a bedside device, writing the stock ledger (Lab Phase 3 Step 4): with stock off the
- * lot is recorded as before (in use at once, the lead's own entry, basis "before MedSync") under the device
+ * lot is recorded as before (in use at once, the lead's own entry, basis "before Tether") under the device
  * test's item; with stock on, lots arrive through a delivery and acceptance and are set in use from Stock.
  */
 export async function addLot(

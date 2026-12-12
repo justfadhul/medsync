@@ -6,7 +6,7 @@
  */
 
 /**
- * The owner's decision of 13 Oct 2026, replacing the STOP 1 condition for now: until MedSync has a
+ * The owner's decision of 13 Oct 2026, replacing the STOP 1 condition for now: until Tether has a
  * pharmacist reviewer, the CSO (a superadmin) signs the clinical packs, the hazard log and the patient
  * wording alone, and each signed set records that as its exception in words (0122).
  * ponytail: the pharmacist's co-signature is switched off, not removed; set `required: true` when it

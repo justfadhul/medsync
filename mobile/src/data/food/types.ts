@@ -22,7 +22,7 @@ export type SourceRef = { source: SourceId; item: string; where?: string };
 
 export type LocalName = { name: string; language: string };
 
-/** A portion without `source` is a MedSync household estimate, not a table value. */
+/** A portion without `source` is a Tether household estimate, not a table value. */
 export type Portion = { label: string; grams: number; source?: SourceRef };
 
 export type Per100g = {

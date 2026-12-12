@@ -1,4 +1,4 @@
-# MedSync Book — how to test what was built (A′–H)
+# Tether Book — how to test what was built (A′–H)
 
 A hands-on walkthrough for the owner and anyone they hand a phone to. It covers what only a person can see;
 the machine already checks the rest (§0). Every step is **Do → Expect**. Where a step is expected to be
@@ -236,7 +236,7 @@ FROM public.consent_versions WHERE consent_type = 'data_processing' AND version 
   is at the top (the Emergency tab is behind the gate, so the block travels). The full text, a checkbox, "Agree
   and continue", "Sign out instead".
 - **Do:** while still signed in, turn Wi-Fi/data **off**, then kill and reopen the app (the stored session
-  restores on its own — do not sign out first; an offline sign-in only shows "Couldn't reach MedSync").
+  restores on its own — do not sign out first; an offline sign-in only shows "Couldn't reach Tether").
 - **Expect:** "We couldn't check your account" with **Try again** — the app does **not** open onto the tabs.
   Data back on, Try again → the consent screen (or the tabs, if already accepted).
 - **Do:** with data on, tick and Agree.
@@ -579,7 +579,7 @@ Walked as Sarah (patient), receptionistth1, clinicianth1 and adminth1 at Test Ho
 - The phone's visit screen has the same two gaps as D3 and D4 (helpers exist in `mobile/src/lib/notifications.ts`,
   no screen uses them).
 - "Next open day" on the Book page ignores the chosen reason (D5).
-- Page titles repeat "MedSync" ("Schedule · Doctor · MedSync · MedSync"); a missing React `key` in
+- Page titles repeat "Tether" ("Schedule · Doctor · Tether · Tether"); a missing React `key` in
   `MedSyncCalendar`; the landing page's theme toggle has a hydration warning.
 
 ---

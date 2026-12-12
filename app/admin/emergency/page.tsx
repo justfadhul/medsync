@@ -10,7 +10,7 @@ import { CATALOG_CHECKSUM } from "@/supabase/functions/_shared/symptom-catalog/c
 import { SignVersionForm, VerifyContactForm } from "./_components/governance-forms";
 
 export const metadata: Metadata = {
-  title: "Emergency · Superadmin · MedSync",
+  title: "Emergency · Superadmin · Tether",
   robots: { index: false, follow: false },
 };
 

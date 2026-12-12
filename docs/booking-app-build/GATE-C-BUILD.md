@@ -21,8 +21,8 @@ ground truth: read supabase/migrations/0058_service_lines_and_sessions.sql and d
   present; one dismiss: "Continue to book". Shown once per booking flow when the reason is `new_concern`, BEFORE any capacity step.
 - Copy for the durable receipt (GSM-7, <=160 chars, ASCII only, `isGsmSafe` true), composed in ONE place (lib/notifications/receipt.ts,
   pure, tested) and used by the dispatcher:
-  slot: "MedSync: {hospital}. {line}. {Tue 22 Sep, 9:30 AM}. Code {ABC123}. Show this at the desk."
-  session: "MedSync: {hospital}. {line}. {Tue 22 Sep}, position {23}, arrive {9:30-11:00 AM}. Code {ABC123}. Show this at the desk."
+  slot: "Tether: {hospital}. {line}. {Tue 22 Sep, 9:30 AM}. Code {ABC123}. Show this at the desk."
+  session: "Tether: {hospital}. {line}. {Tue 22 Sep}, position {23}, arrive {9:30-11:00 AM}. Code {ABC123}. Show this at the desk."
   Truncate hospital/line names to fit; never truncate the code.
 
 ## Phase 1 — server (one agent; blocking)

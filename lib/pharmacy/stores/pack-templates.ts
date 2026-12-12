@@ -4,9 +4,9 @@ import type { SignedCopy } from "@/content/signed-copy";
 import RAW from "@/data/pharmacy/packs/templates.v1.json";
 
 /**
- * Signed packs start from MedSync's sourced drafts (ADR 0469, owner 29 Oct 2026): every pack kind has a starting
+ * Signed packs start from Tether's sourced drafts (ADR 0469, owner 29 Oct 2026): every pack kind has a starting
  * draft in `data/pharmacy/packs/templates.v1.json`, each field with its basis: a national figure and where it is
- * printed, MedSync's proposal and why, or the hospital's own choice (left empty). A pack still takes effect only when
+ * printed, Tether's proposal and why, or the hospital's own choice (left empty). A pack still takes effect only when
  * signed. Pure and client-safe: the Write a draft dialog reads it.
  */
 
@@ -24,7 +24,7 @@ interface Templates {
 }
 
 export const PACK_TEMPLATES = RAW as unknown as Templates;
-/** Draft until the CSO signs it as MedSync's national template. */
+/** Draft until the CSO signs it as Tether's national template. */
 export const PACK_TEMPLATES_COPY: SignedCopy = PACK_TEMPLATES.copy;
 
 const setPath = (o: Record<string, unknown>, path: string, v: unknown) => {
@@ -41,7 +41,7 @@ export function templateContent(kind: PackKind): Record<string, unknown> {
   return out;
 }
 
-/** What Write a draft opens with: the hospital's draft, else its signed version, else MedSync's starting draft. */
+/** What Write a draft opens with: the hospital's draft, else its signed version, else Tether's starting draft. */
 export function startingDraft(
   kind: PackKind,
   row: { draft: { content: unknown } | null; signed: { content: unknown } | null },

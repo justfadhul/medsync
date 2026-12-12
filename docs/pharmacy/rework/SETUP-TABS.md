@@ -46,7 +46,7 @@ In each one, the markup uses `{{holes}}`, `<sc-for>` and `<sc-if>`, and all beha
 - **Four cards:**
   1. **Set up:** "Work through the checklist. Nothing here affects patients."
   2. **Practice day:** "Everyone signs in in practice mode and dispenses sample prescriptions. Practice data is wiped." Button: **Start practice day** / **End practice day**.
-  3. **Parallel run · 2 weeks:** "MedSync is the record. Paper registers continue beside it, and differences are checked daily."
+  3. **Parallel run · 2 weeks:** "Tether is the record. Paper registers continue beside it, and differences are checked daily."
   4. **Paper retired:** "The in-charge and the medical superintendent stop the paper registers." Button: **Retire paper** (only when live).
 - **States:** `Done` (green ✓) · `Now` (teal ring) · `Next`.
 - **Practice mode is a real system mode.** It uses a separate practice dataset and a "Practice" banner on every screen, and it is wiped on end. Nothing in practice touches real stock or records.
@@ -100,7 +100,7 @@ In each one, the markup uses `{{holes}}`, `<sc-for>` and `<sc-if>`, and all beha
   - the progress bar or the answer
   - meta: `Done by … · when · Owner: … · due Fri 6 Nov (in 3 days)`. A late item reads `was due … (1 day late)`; a blocker due after the go-live date adds `· due after the go-live date`.
   - a status chip: `Done`, `In progress`, `Overdue` (red) or `To do`
-  - **Open <tab>** link, the action button, and **Owner and date**. The last one opens inline: an Owner select (In-charge, Medical superintendent, Store keeper, IT officer, Records officer, MedSync support, A Luganda speaker, Ward in-charges), a Due date, and **Done**.
+  - **Open <tab>** link, the action button, and **Owner and date**. The last one opens inline: an Owner select (In-charge, Medical superintendent, Store keeper, IT officer, Records officer, Tether support, A Luganda speaker, Ward in-charges), a Due date, and **Done**.
 - When live, the action buttons are hidden. The checklist stays as a record.
 
 ### A4. Activity
@@ -212,7 +212,7 @@ In each one, the markup uses `{{holes}}`, `<sc-for>` and `<sc-if>`, and all beha
 
 ### C1. Header
 
-- `Every rule MedSync enforces · 46 rules in 10 groups`, a one-line explanation, and a search (rule, wording, applies to, group).
+- `Every rule Tether enforces · 46 rules in 10 groups`, a one-line explanation, and a search (rule, wording, applies to, group).
 - **Tiles:**
   - Rules in force
   - Waiting for signatures: `n with one signature`
@@ -401,7 +401,7 @@ In each one, the markup uses `{{holes}}`, `<sc-for>` and `<sc-if>`, and all beha
 | Medical superintendent                      | Signs go-live. Owns the legal answers and the prescriber list.                                |
 | Store keeper                                | Records fridge readings, edits suppliers, opening counts.                                     |
 | Other pharmacy staff                        | View. Record fridge readings. Propose rule changes.                                           |
-| MedSync support                             | Marks support items.                                                                          |
+| Tether support                              | Marks support items.                                                                          |
 
 ## I. Acceptance (add to the PRD scenarios)
 

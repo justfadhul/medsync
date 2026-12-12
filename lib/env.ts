@@ -2,7 +2,7 @@ import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
 /**
- * Validated environment variables for MedSync.
+ * Validated environment variables for Tether.
  *
  * - Required server vars throw on first access if absent.
  * - Required public vars throw at build/runtime if absent.

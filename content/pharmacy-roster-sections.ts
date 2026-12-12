@@ -259,7 +259,7 @@ export const RS = {
       time: string,
       sent: string | null,
     ) =>
-      `MedSync: Hello ${first(name)}, you are on ${shift} shift tomorrow, ${day}, at ${place}, ${time}.${
+      `Tether: Hello ${first(name)}, you are on ${shift} shift tomorrow, ${day}, at ${place}, ${time}.${
         sent ? ` (sent at ${sent})` : " (evening reminder is off)"
       }`,
     /** The spec's example, when nobody is on tomorrow's roster. */

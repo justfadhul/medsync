@@ -25,7 +25,7 @@ import {
   SmsTemplateDialog,
 } from "./_components/release-forms";
 
-export const metadata: Metadata = { title: "What patients see · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "What patients see · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 const W = LABWS2_SETUP.sweep;
@@ -43,7 +43,7 @@ const KIND: Record<string, string> = {
  * What patients see (Lab Phase 5 §5.5, artboard 5; PR-2, PR-11, PW-1..6, PS-1, PS-4). For `lab.manage`: the signed
  * release table, plain words per test and language, the minors rule, the results-ready message and additions to the
  * never-in-the-app floor. Each is drafted here, signed by another laboratory lead, and countersigned by the CSO.
- * Nothing reaches a patient until both have signed. MedSync suggests no group setting, window or wording.
+ * Nothing reaches a patient until both have signed. Tether suggests no group setting, window or wording.
  */
 export default async function PatientReleaseSetupPage() {
   const scope = await requireLabTechScope();

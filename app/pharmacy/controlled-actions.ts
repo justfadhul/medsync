@@ -65,7 +65,7 @@ export async function attestWitness(
   return { ...bare(r), cadre: r.data.cadre, at: r.data.at };
 }
 
-/** CD-3: the typed figures are committed first; MedSync's figures come back only with them. */
+/** CD-3: the typed figures are committed first; Tether's figures come back only with them. */
 export async function recordControlledCount(raw: unknown) {
   const r = await act(
     store.ControlledCountInput,

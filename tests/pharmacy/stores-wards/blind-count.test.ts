@@ -51,7 +51,7 @@ describe("S20b: the count screens are blind", () => {
     expect(Object.keys(items[0]!.batches[0]!).sort()).toEqual(["batchNumber", "expiryText", "id"]);
   });
 
-  it("the ward count renders no figure MedSync holds", () => {
+  it("the ward count renders no figure Tether holds", () => {
     const html = renderToStaticMarkup(
       h(WardCount, {
         locationId: "loc",

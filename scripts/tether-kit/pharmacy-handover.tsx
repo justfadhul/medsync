@@ -847,7 +847,7 @@ function openHoCase(d: PharmState, l: CountLine, counted: number, me: string) {
     owner: null,
     status: "new",
     due: "Due in 24 h",
-    steps: [{ at: `today ${NOW.time}`, what: "Case opened", by: "MedSync" }],
+    steps: [{ at: `today ${NOW.time}`, what: "Case opened", by: "Tether" }],
   });
   return id;
 }

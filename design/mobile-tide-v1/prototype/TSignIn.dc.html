@@ -21,7 +21,7 @@ button,a{font:inherit;border:0;margin:0;cursor:pointer;text-decoration:none}
 [data-scroll]>*,[data-scroll]>sc-if>*{flex-shrink:0}
 @keyframes rise{0%{transform:translateY(12px);opacity:0}100%{transform:none;opacity:1}}
 input::placeholder{color:#8a93ab}
-/* MedSync Tide motion */
+/* Tether Tide motion */
 @keyframes msPageIn{0%{opacity:0;scale:.985;translate:0 10px}100%{opacity:1;scale:1;translate:0 0}}
 @keyframes msUp{0%{opacity:0;translate:0 16px}100%{opacity:1;translate:0 0}}
 @keyframes msCard{0%{opacity:0;translate:0 26px;scale:.97}100%{opacity:1;translate:0 0;scale:1}}
@@ -37,7 +37,7 @@ button:active,a:active{scale:.96}
 button:hover,a:hover{filter:brightness(1.04)}
 input,textarea{transition:box-shadow .2s ease,background-color .2s ease}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-/* MedSync Tide dark (auto) */
+/* Tether Tide dark (auto) */
 @media (prefers-color-scheme: dark){
 [data-screen]{background-color:#0b1120!important;color:#e8ecf3!important}
 [style*="background: #f6f7f9"]{background:#0b1120!important}
@@ -115,9 +115,9 @@ input,textarea{color:#e8ecf3!important}
     <sc-if value="{{stepPass}}" hint-placeholder-val="{{false}}">
       <div style="display: flex; flex-direction: column; gap: 6px; animation: rise .4s ease-out both">
         <h1 style="margin: 0; font: 600 22px/27px Figtree, sans-serif; letter-spacing: -0.02em">Sign in with password</h1>
-        <span style="font: 500 15px/21px Figtree, sans-serif; color: #4a5574">Use your MedSync number, phone or email.</span>
+        <span style="font: 500 15px/21px Figtree, sans-serif; color: #4a5574">Use your Tether number, phone or email.</span>
       </div>
-      <label style="display: flex; flex-direction: column; gap: 6px"><span style="font: 600 13px Figtree, sans-serif; color: #4a5574">MedSync number, phone or email</span>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="font: 600 13px Figtree, sans-serif; color: #4a5574">Tether number, phone or email</span>
         <input type="text" autocomplete="username" placeholder="MS 0042 1187" value="{{user}}" onInput="{{setUser}}" style="height: 56px; border-radius: 18px; border: 0; outline: none; background: #f6f7f9; box-shadow: inset 0 0 0 2px {{userRing}}; padding: 0 16px; color: #1b2540; font: 600 17px Figtree, sans-serif"></label>
       <label style="display: flex; flex-direction: column; gap: 6px"><span style="display: flex; justify-content: space-between; font: 600 13px Figtree, sans-serif; color: #4a5574"><span>Password</span><span style="color: #0f766e">Forgot password?</span></span>
         <span style="display: flex; align-items: center; height: 56px; border-radius: 18px; background: #f6f7f9; box-shadow: inset 0 0 0 2px {{pwRing}}">
@@ -181,7 +181,7 @@ input,textarea{color:#e8ecf3!important}
       <button type="button" onClick="{{fillDemo}}" style="align-self: flex-start; background: transparent; padding: 0; font: 600 13px Figtree, sans-serif; color: #4f46e5">Demo: fill the code for me</button>
       <a href="{{goHref}}" aria-disabled="{{goOff}}" style="height: 56px; border-radius: 999px; background: {{goBg}}; color: #ffffff; display: flex; align-items: center; justify-content: center; font: 600 17px Figtree, sans-serif">Sign in</a>
       <span style="display: flex; justify-content: space-between; font: 600 13px Figtree, sans-serif"><span style="color: #5f6987">Send again in 0:42</span><button type="button" onClick="{{back}}" style="background: transparent; padding: 0; color: #0f766e; font: 600 13px Figtree, sans-serif">Change number</button></span>
-      <span style="display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: #eef2ff; font: 500 12px/17px Figtree, sans-serif"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="color: #4f46e5" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>MedSync staff will never ask you for this code.</span>
+      <span style="display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: #eef2ff; font: 500 12px/17px Figtree, sans-serif"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="color: #4f46e5" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>Tether staff will never ask you for this code.</span>
     </sc-if>
   </div>
   <span style="position: absolute; z-index: 4; left: 0; right: 0; bottom: 24px; text-align: center; font: 500 12px Figtree, sans-serif; color: #5f6987">By signing in you agree to the terms and privacy notice · Illustrative</span>

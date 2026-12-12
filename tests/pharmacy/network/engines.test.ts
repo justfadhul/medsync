@@ -554,7 +554,7 @@ describe("NM messages", () => {
     const r = renderNetworkMessage("refill_ready", { messageName: "Mulago", date: "8 November" });
     expect(r).toEqual({
       ok: true,
-      text: "Mulago pharmacy: your medicines are ready to collect until 8 November. Bring your MedSync number.",
+      text: "Mulago pharmacy: your medicines are ready to collect until 8 November. Bring your Tether number.",
       fitsOneSms: true,
     });
     expect(

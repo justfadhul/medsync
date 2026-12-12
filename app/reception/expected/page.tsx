@@ -27,7 +27,7 @@ import { NoShowButton } from "./_components/no-show-button";
 import { QueuePanel } from "./_components/queue-panel";
 import { ReconcilePanel } from "./_components/reconcile-panel";
 
-export const metadata: Metadata = { title: "Expected · Reception · MedSync" };
+export const metadata: Metadata = { title: "Expected · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 const STATUS_LABEL: Record<string, string> = {

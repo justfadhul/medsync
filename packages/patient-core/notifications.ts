@@ -90,7 +90,7 @@ export const KIND_WORDS: Record<string, KindWords> = {
   },
   payment: {
     title: "About a payment",
-    line: "Open MedSync for details.",
+    line: "Open Tether for details.",
     icon: "wallet",
     type: "care",
   },
@@ -104,7 +104,7 @@ export const KIND_WORDS: Record<string, KindWords> = {
 
 export const FALLBACK: KindWords = {
   title: "An update about your visit",
-  line: "Open MedSync for details.",
+  line: "Open Tether for details.",
   icon: "bell",
   type: "care",
 };

@@ -186,26 +186,26 @@ with a conditional UPDATE as `dispatch-reminders` does). No route accepts a mach
 Documents only. Drafted, critiqued against the Step 1 checklist (two gaps found and fixed: the ASTM and HL7
 store-before-acknowledge sequences, and the example Bundles in and out), revised once.
 
-| Part of Step 1                                                                | Where                                                                                  |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Annotated screens                                                             | `gate-a-proposal.md` §8                                                                |
-| Referral and manifest state machines, worked examples                         | §5.1 (lost, rejected, cancelled after handover, late status), §5.2                     |
-| Message store, outbox, inbound; store before acknowledge for HTTPS, HL7, ASTM | §5.3, §5.3a, §5.4                                                                      |
-| Matching rule, a worked example per reason code                               | §6                                                                                     |
-| FHIR mapping, example Bundle out and in                                       | §7 (structural check runs on them at Step 3)                                           |
-| Bridge decision (D-LAB4-14)                                                   | `bridge-and-security.md` §1: adopt the OpenELIS bridge unchanged + a MedSync companion |
-| Security design for GATE S                                                    | `bridge-and-security.md` §2–3 (16-item checklist)                                      |
-| Schema diff, RLS probe plan, service identities                               | §3 (0150–0153), §4; `test-and-rollout-plan.md` a.4                                     |
-| Sign-off packs                                                                | §9 (templates; no values)                                                              |
-| Appendix A strings and status                                                 | §10 (all draft; one string added, A20)                                                 |
-| Hazard log                                                                    | `hazard-log.md`: 40 hazards (25 seeded + 15 found)                                     |
-| Test plan, rollout, user-guide outline, ADR drafts                            | `test-and-rollout-plan.md` (ADRs 0312–0326)                                            |
-| Decision table and signature block                                            | §2 (26 D, 3 E, 21 A, 5 B), §11                                                         |
+| Part of Step 1                                                                | Where                                                                                 |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Annotated screens                                                             | `gate-a-proposal.md` §8                                                               |
+| Referral and manifest state machines, worked examples                         | §5.1 (lost, rejected, cancelled after handover, late status), §5.2                    |
+| Message store, outbox, inbound; store before acknowledge for HTTPS, HL7, ASTM | §5.3, §5.3a, §5.4                                                                     |
+| Matching rule, a worked example per reason code                               | §6                                                                                    |
+| FHIR mapping, example Bundle out and in                                       | §7 (structural check runs on them at Step 3)                                          |
+| Bridge decision (D-LAB4-14)                                                   | `bridge-and-security.md` §1: adopt the OpenELIS bridge unchanged + a Tether companion |
+| Security design for GATE S                                                    | `bridge-and-security.md` §2–3 (16-item checklist)                                     |
+| Schema diff, RLS probe plan, service identities                               | §3 (0150–0153), §4; `test-and-rollout-plan.md` a.4                                    |
+| Sign-off packs                                                                | §9 (templates; no values)                                                             |
+| Appendix A strings and status                                                 | §10 (all draft; one string added, A20)                                                |
+| Hazard log                                                                    | `hazard-log.md`: 40 hazards (25 seeded + 15 found)                                    |
+| Test plan, rollout, user-guide outline, ADR drafts                            | `test-and-rollout-plan.md` (ADRs 0312–0326)                                           |
+| Decision table and signature block                                            | §2 (26 D, 3 E, 21 A, 5 B), §11                                                        |
 
 **Waiting for Fadhul's signature on §2.** Nothing is built before it.
 
 **Signed 17 OCT 2026** by Fadhul: §2 D-LAB4-01…26 and E-LAB4-01…03 as recommended; D-LAB4-09 and D-LAB4-12 as CSO;
-A1–A21 accepted; B1–B5 (adopt the OpenELIS bridge with a MedSync companion). Recorded in `gate-a-proposal.md` §11.
+A1–A21 accepted; B1–B5 (adopt the OpenELIS bridge with a Tether companion). Recorded in `gate-a-proposal.md` §11.
 Step 2 starts.
 
 ## STOP 2: Data layer (17 Oct 2026)
@@ -255,7 +255,7 @@ lab-phase4 13, parity 298.
 ## STOP 3: Engines (17 Oct 2026)
 
 Pure engines, no I/O and no screen. Written directly in this session: the three engine subagents stopped on a
-model error at launch (and again on resume) after the MedSync mod's tools appeared in the session; nothing they
+model error at launch (and again on resume) after the Tether mod's tools appeared in the session; nothing they
 started was kept. **275 engine tests** (plus 3 flags, 3 baseline `it.fails`), all pass. Typecheck and lint clean;
 lab, EMR, design and FHIR suites 3,929 pass.
 
@@ -288,7 +288,7 @@ lead reviews it against the test file; until then it is "prepared by Claude".
 
 **Decisions made in the engines (within the signed decisions):**
 
-1. **EX-7 reads "arrival order".** Events are taken in the order they reached MedSync (the database sequence); each
+1. **EX-7 reads "arrival order".** Events are taken in the order they reached Tether (the database sequence); each
    applies only if its event time is later than the last one applied. A status that arrives after a later one
    never moves the referral back (§5.1 example 4).
 2. **HM-16 is a signed declaration, not a guess.** The repo keeps no history of when a flag was switched on, so
@@ -318,36 +318,36 @@ two parts: the store layer (`6b710211`), then the screens.
 
 ### Scenario results (PGlite lane, `tests/emr-db/lab-referral.test.ts`, 14 pass; engines in `tests/lab/phase-4`)
 
-| S   | Result                      | Where proven                                                                                                                                                                                                                                                           |
-| --- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1  | Pass                        | Partner tests signed by the lab lead; unmapped test "Map before sending" (`partners.test.ts`, the send panel)                                                                                                                                                          |
-| S2  | Pass                        | Field list has no diagnosis, phone or address key; legal record and field list signed only by the designated data protection lead (lane)                                                                                                                               |
-| S3  | Pass                        | Abroad refused without consent; allowed with it (lane, `partners.test.ts`)                                                                                                                                                                                             |
-| S4  | **Partly**                  | Review date passed shows amber on Partners and the desk, and electronic sending stops after the operational days (`partners.test.ts`). **"Both leads notified" is not built**: MedSync has no generic notification to a named person (STOP 0 recon); recorded as a gap |
-| S5  | Pass                        | Add to manifest refused with the Appendix A reason until every identifier and packing item is done; seals; prints (lane)                                                                                                                                               |
-| S6  | Pass                        | No patient field can reach the sheet (type-level test); Code 128 number; reprint "Copy" (lane, `manifest.test.ts`)                                                                                                                                                     |
-| S7  | Pass                        | Handover moves every referral to handed over with the rider's name; a handover dated before the seal is refused; the doctor's order line reads "Sent to …" (overlay in `loadEncounterOrders`)                                                                          |
-| S8  | Pass                        | Aliquot with its own `L` number and parent; two referrals (lane)                                                                                                                                                                                                       |
-| S9  | Pass                        | High-risk refused on a routine manifest (store and the database trigger); outbreak referral needs who was told; shows "Handed to the outbreak team"                                                                                                                    |
-| S10 | Pass                        | A restricted test prints as the partner's code and "Restricted", never its name (A18). On screen the lab sees the Restricted mark (Phase 1 Law 12 as built)                                                                                                            |
-| S11 | Pass                        | Broken tube → discrepancy and a nonconformity (lane)                                                                                                                                                                                                                   |
-| S12 | Pass                        | 2 days from Monday 10:00 → Wednesday 10:00; Thursday 11:00 "Overdue 1 day" (`referral.test.ts`); amber on Referrals and the doctor's line                                                                                                                              |
-| S13 | Pass                        | No stated turnaround → "Not stated", never overdue                                                                                                                                                                                                                     |
-| S14 | Pass                        | Each update records the person and the document (lane)                                                                                                                                                                                                                 |
-| S15 | Pass                        | A status dated earlier than the last applied is kept, shown "arrived late, not applied", not applied (lane, engine)                                                                                                                                                    |
-| S16 | Pass                        | Rejected needs a reason code; terminal; Recollect needs a new specimen (engine); the doctor's line reads Appendix A "Rejected by reference lab"                                                                                                                        |
-| S17 | Pass                        | Cancel after handover is a request; a result that still comes back carries "Cancelled by the doctor after sending"                                                                                                                                                     |
-| S18 | Pass                        | Lost needs a call note and a specimen that left; nonconformity opened (lane)                                                                                                                                                                                           |
-| S19 | Pass (screen)               | Every tile is a link to its rows; an empty month shows "No data"                                                                                                                                                                                                       |
-| S20 | Pass                        | On the original order, performer external, transcribed, trust 4 with a checker; snapshot in our unit by the registry with the printed value, unit and range kept; no new order (lane)                                                                                  |
-| S21 | Pass                        | A different name keeps a reconciliation item (values never stored in it), nothing filed (lane)                                                                                                                                                                         |
-| S22 | Pass                        | Unknown unit blocks release with the Appendix A words (lane)                                                                                                                                                                                                           |
-| S23 | Pass                        | No printed range: no flag, "No range printed" (lane)                                                                                                                                                                                                                   |
-| S24 | **Wired, not lane-tested**  | The snapshot holds the value in our unit and `alertAfterRelease` runs Phase 1's critical flow on release; a lane test needs signed critical limits in the fixture (added at Step 12)                                                                                   |
-| S25 | Pass                        | Alone → "Entered by one person", trust 3, a check task; the next shift's check (another person, scan confirmed) closes it (lane)                                                                                                                                       |
-| S26 | **Path exists, not tested** | A corrected report goes through `amendResults`; the referral and provenance carry forward on the new version; scans are append-only. Step 12 adds the test                                                                                                             |
-| S27 | Pass (same path)            | A dashboard printout is a paper result from a partner whose results come back "portal_print", with the printout as the scan                                                                                                                                            |
-| S28 | Pass                        | 10.4 counted from records from the declared month; hand-entered 10.4 cells retired then (lane)                                                                                                                                                                         |
+| S   | Result                      | Where proven                                                                                                                                                                                                                                                          |
+| --- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | Pass                        | Partner tests signed by the lab lead; unmapped test "Map before sending" (`partners.test.ts`, the send panel)                                                                                                                                                         |
+| S2  | Pass                        | Field list has no diagnosis, phone or address key; legal record and field list signed only by the designated data protection lead (lane)                                                                                                                              |
+| S3  | Pass                        | Abroad refused without consent; allowed with it (lane, `partners.test.ts`)                                                                                                                                                                                            |
+| S4  | **Partly**                  | Review date passed shows amber on Partners and the desk, and electronic sending stops after the operational days (`partners.test.ts`). **"Both leads notified" is not built**: Tether has no generic notification to a named person (STOP 0 recon); recorded as a gap |
+| S5  | Pass                        | Add to manifest refused with the Appendix A reason until every identifier and packing item is done; seals; prints (lane)                                                                                                                                              |
+| S6  | Pass                        | No patient field can reach the sheet (type-level test); Code 128 number; reprint "Copy" (lane, `manifest.test.ts`)                                                                                                                                                    |
+| S7  | Pass                        | Handover moves every referral to handed over with the rider's name; a handover dated before the seal is refused; the doctor's order line reads "Sent to …" (overlay in `loadEncounterOrders`)                                                                         |
+| S8  | Pass                        | Aliquot with its own `L` number and parent; two referrals (lane)                                                                                                                                                                                                      |
+| S9  | Pass                        | High-risk refused on a routine manifest (store and the database trigger); outbreak referral needs who was told; shows "Handed to the outbreak team"                                                                                                                   |
+| S10 | Pass                        | A restricted test prints as the partner's code and "Restricted", never its name (A18). On screen the lab sees the Restricted mark (Phase 1 Law 12 as built)                                                                                                           |
+| S11 | Pass                        | Broken tube → discrepancy and a nonconformity (lane)                                                                                                                                                                                                                  |
+| S12 | Pass                        | 2 days from Monday 10:00 → Wednesday 10:00; Thursday 11:00 "Overdue 1 day" (`referral.test.ts`); amber on Referrals and the doctor's line                                                                                                                             |
+| S13 | Pass                        | No stated turnaround → "Not stated", never overdue                                                                                                                                                                                                                    |
+| S14 | Pass                        | Each update records the person and the document (lane)                                                                                                                                                                                                                |
+| S15 | Pass                        | A status dated earlier than the last applied is kept, shown "arrived late, not applied", not applied (lane, engine)                                                                                                                                                   |
+| S16 | Pass                        | Rejected needs a reason code; terminal; Recollect needs a new specimen (engine); the doctor's line reads Appendix A "Rejected by reference lab"                                                                                                                       |
+| S17 | Pass                        | Cancel after handover is a request; a result that still comes back carries "Cancelled by the doctor after sending"                                                                                                                                                    |
+| S18 | Pass                        | Lost needs a call note and a specimen that left; nonconformity opened (lane)                                                                                                                                                                                          |
+| S19 | Pass (screen)               | Every tile is a link to its rows; an empty month shows "No data"                                                                                                                                                                                                      |
+| S20 | Pass                        | On the original order, performer external, transcribed, trust 4 with a checker; snapshot in our unit by the registry with the printed value, unit and range kept; no new order (lane)                                                                                 |
+| S21 | Pass                        | A different name keeps a reconciliation item (values never stored in it), nothing filed (lane)                                                                                                                                                                        |
+| S22 | Pass                        | Unknown unit blocks release with the Appendix A words (lane)                                                                                                                                                                                                          |
+| S23 | Pass                        | No printed range: no flag, "No range printed" (lane)                                                                                                                                                                                                                  |
+| S24 | **Wired, not lane-tested**  | The snapshot holds the value in our unit and `alertAfterRelease` runs Phase 1's critical flow on release; a lane test needs signed critical limits in the fixture (added at Step 12)                                                                                  |
+| S25 | Pass                        | Alone → "Entered by one person", trust 3, a check task; the next shift's check (another person, scan confirmed) closes it (lane)                                                                                                                                      |
+| S26 | **Path exists, not tested** | A corrected report goes through `amendResults`; the referral and provenance carry forward on the new version; scans are append-only. Step 12 adds the test                                                                                                            |
+| S27 | Pass (same path)            | A dashboard printout is a paper result from a partner whose results come back "portal_print", with the printout as the scan                                                                                                                                           |
+| S28 | Pass                        | 10.4 counted from records from the declared month; hand-entered 10.4 cells retired then (lane)                                                                                                                                                                        |
 
 ### Decisions made while building (within GATE A)
 
@@ -367,7 +367,7 @@ two parts: the store layer (`6b710211`), then the screens.
 ### Gaps (stated, not hidden)
 
 - No notification to named people (the lab lead, the DP lead, the doctor on lost or rejected): the information is
-  on their screens; push and SMS need a notification module MedSync does not have.
+  on their screens; push and SMS need a notification module Tether does not have.
 - Screenshots against artboards 1–5, 7 and 10, the manifest print at 100 % and the timed trials (ten specimens to
   a sealed manifest; a five-component paper result) are done with the harness at Step 12; the timed trials need
   real lab users (owner action).
@@ -430,7 +430,7 @@ Checks: typecheck clean; lint clean on every new file; lab, design and EMR suite
   transport is "unavailable" and no partner endpoint is configured.
 - **HL7 v2** inbound is not built: the simulator speaks FHIR R4. HL7 arrives with the analyser bridge (Step 10, a
   gap) or a partner that needs it.
-- **Ask the partner** and **Fix the mapping** on a dead letter are a person's actions outside MedSync; the page
+- **Ask the partner** and **Fix the mapping** on a dead letter are a person's actions outside Tether; the page
   records Retry or Set aside with a reason.
 - **Clock skew note** (EX-8): sender times are stored as given with the zone assumed and the parsed UTC; the note
   on Connections waits for a real sender's clock.

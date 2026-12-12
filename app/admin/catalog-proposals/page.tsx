@@ -6,7 +6,7 @@ import { listPendingProposals } from "@/lib/catalog/governance";
 import { encounterEngineLive } from "@/lib/encounter/feature";
 import { ProposalReview } from "./_components/proposal-review";
 
-export const metadata: Metadata = { title: "Catalog proposals · Admin · MedSync" };
+export const metadata: Metadata = { title: "Catalog proposals · Admin · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

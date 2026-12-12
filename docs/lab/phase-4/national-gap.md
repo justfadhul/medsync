@@ -18,8 +18,8 @@ Division of Health Information). It goes from the hospital on its letterhead, si
 | System                                | Spec             | Agreement | Test environment | Contact | Outcome            | What the lab does now                                                    |
 | ------------------------------------- | ---------------- | --------- | ---------------- | ------- | ------------------ | ------------------------------------------------------------------------ |
 | IRRDS (requests and results dispatch) | None public (H1) | None      | None             | None    | Gap                | CPHL's paper form, the hub rider, results typed from the returned report |
-| ResTrack (sample tracking)            | None public (H2) | None      | None             | None    | Gap                | Manifest and handover recorded in MedSync; tracking by phone             |
-| A-LIS                                 | None public (H3) | None      | None             | None    | Gap; not used here | This hospital's lab runs on MedSync                                      |
+| ResTrack (sample tracking)            | None public (H2) | None      | None             | None    | Gap                | Manifest and handover recorded in Tether; tracking by phone              |
+| A-LIS                                 | None public (H3) | None      | None             | None    | Gap; not used here | This hospital's lab runs on Tether                                       |
 | National Laboratory Data Repository   | None public (H4) | None      | None             | None    | Gap                | HMIS 105 section 10 from records (Phase 3, HM-16)                        |
 
 H1–H4 are carried from `LAB-PHASE-4-RESEARCH.md` (13 Oct 2026). They are re-checked when an answer arrives.

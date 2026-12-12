@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Notifications" };
 export const dynamic = "force-dynamic";
 
 /**
- * Notifications (F-06, the phone's app/(app)/notifications.tsx): the messages MedSync sent this patient, grouped by
+ * Notifications (F-06, the phone's app/(app)/notifications.tsx): the messages Tether sent this patient, grouped by
  * day and filterable, each with the action it asks for inside the row.
  */
 export default async function NotificationsPage() {

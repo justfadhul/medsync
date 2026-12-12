@@ -1,4 +1,4 @@
-# MedSync — Resus · CIRCULATION: Clinical Findings & Action Catalog
+# Tether — Resus · CIRCULATION: Clinical Findings & Action Catalog
 
 ### Emergency-medicine-grade content for the Circulation (C) step of the ABCDE resus surface
 

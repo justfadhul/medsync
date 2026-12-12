@@ -4,7 +4,7 @@ import { InfoIcon, TriangleAlertIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Standing information that says what MedSync is not doing (Lab Phase 0 §5.6, Pharmacy Phase 0
+ * Standing information that says what Tether is not doing (Lab Phase 0 §5.6, Pharmacy Phase 0
  * §5.6). `role="status"`, not an alert, and no close button. Caution is amber with a triangle and
  * the words, never colour alone; neutral is the info variant (the pharmacy's cart notice).
  */

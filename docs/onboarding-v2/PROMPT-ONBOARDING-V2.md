@@ -1,6 +1,6 @@
 # PROMPT: Onboarding v2 — one page per form, no Next, ask only what approval needs
 
-> **For Claude Code.** Work at the repo root on a new branch `feat/onboarding-v2`. Cut it from the branch that holds the current onboarding code. The 25 Sep extraction was taken from `feat/doctor-workspace`. If that branch has not merged, confirm at STOP 0 that the onboarding code on `main` is identical, and cut from `main`. Do not touch `app/doctor/**`. First copy this prompt into `docs/onboarding-v2/`, together with the extraction _"MedSync — onboarding forms, extracted from the code"_ (ask Fadhul for it if it is not in the repo). The extraction is the baseline.
+> **For Claude Code.** Work at the repo root on a new branch `feat/onboarding-v2`. Cut it from the branch that holds the current onboarding code. The 25 Sep extraction was taken from `feat/doctor-workspace`. If that branch has not merged, confirm at STOP 0 that the onboarding code on `main` is identical, and cut from `main`. Do not touch `app/doctor/**`. First copy this prompt into `docs/onboarding-v2/`, together with the extraction _"Tether — onboarding forms, extracted from the code"_ (ask Fadhul for it if it is not in the repo). The extraction is the baseline.
 >
 > **Mode:** gated. Eight phases (0–7), each ending in a **STOP**.
 >
@@ -175,7 +175,7 @@ The clinical required count barely moves because the licence becomes required (L
 
 **Header**
 
-- As today: MedSync · ← Choose a different door · Sign in. On phones the link shortens to "← Other doors".
+- As today: Tether · ← Choose a different door · Sign in. On phones the link shortens to "← Other doors".
 - The Emergency affordance goes wherever the app-wide pattern puts it (Q17). It never covers a field or the submit button.
 
 **Top of the page**
@@ -220,12 +220,12 @@ The clinical required count barely moves because the licence becomes required (L
 
 ```
 ┌──────────────────────────────────────┐
-│ MedSync   ← Other doors     Sign in  │
+│ Tether   ← Other doors     Sign in   │
 │                          (Emergency) │ ← existing affordance; never over a field
 │ ■■■■■■■■■■■■□□□□□□□□□□□□ 1 of 3 done │ ← sticky; one segment per section
 ├──────────────────────────────────────┤
 │ CLINICAL STAFF                       │
-│ Join your hospital on MedSync        │
+│ Join your hospital on Tether         │
 │ You'll need your council registration│
 │ number and your practising licence   │
 │ (a phone photo is fine; you can add  │
@@ -256,7 +256,7 @@ The clinical required count barely moves because the licence becomes required (L
 │ [03] WHERE YOU WORK                  │
 │ Hospital                             │
 │ [ ⌕ Search hospitals             ▾ ] │
-│ My hospital isn't on MedSync         │
+│ My hospital isn't on Tether          │
 │ Department                           │
 │ [ ⌕ Choose your hospital first   ▾ ] │
 │ Employment                           │
@@ -266,7 +266,7 @@ The clinical required count barely moves because the licence becomes required (L
 │ How we use your details              │
 │ · two or three lines from v1.0 …     │
 │ Read the full notice (v1.0) ▸        │
-│ ☐ I agree to MedSync's data-         │
+│ ☐ I agree to Tether's data-          │
 │   processing notice                  │
 │ [        Submit for approval       ] │ ← teal; the only primary button
 │ Your hospital admin reviews this,    │
@@ -288,10 +288,10 @@ Consultants and senior consultants also choose a **Specialty**. After approval a
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│ MedSync   ← Other doors                                     Sign in  (Emergency) │
+│ Tether   ← Other doors                                     Sign in  (Emergency)  │
 ├──────────────────────┬──────────────────────────────────────────────────────────┤
 │ [01] Your facility   │ HOSPITAL APPLICATION                                     │
-│      ✓ Done          │ Apply to bring your hospital onto MedSync                │
+│      ✓ Done          │ Apply to bring your hospital onto Tether                 │
 │ [02] You             │ For whoever applies on the hospital's behalf, clinical   │
 │    • 2 to go         │ or not. You'll need a signed letter from a senior        │
 │ [03] Proof and       │ officer authorising you (you can upload it after you     │
@@ -324,7 +324,7 @@ Consultants and senior consultants also choose a **Specialty**. After approval a
 │                      │ [ Take a photo · Upload a file ]   Add it later          │
 │                      │                                                          │
 │                      │ How we use your details · Read the full notice ▸         │
-│                      │ ☐ I agree to MedSync's data-processing notice            │
+│                      │ ☐ I agree to Tether's data-processing notice             │
 │                      │ [ Submit application ]                                   │
 │                      │ Next: we check your documents and contact the officer    │
 │                      │ who authorised you. Then you sign the data-processing    │
@@ -342,7 +342,7 @@ The full keep / derive / defer ledger is in Appendix A.
 - **[02] Where you live:** location (search or Use my location), then "Village or cell (optional)", which appears after a choice.
 - **[03] Your sign-in:** email · password.
 - **Then:** the notice and consent, and the optional, unticked "SMS about my bookings".
-- **Under 18** (from the date of birth): the submit is replaced by _"MedSync accounts for people under 18 need a parent or guardian. This isn't available online yet."_ Nothing is stored. The copy is for CSO and lawyer sign-off.
+- **Under 18** (from the date of birth): the submit is replaced by _"Tether accounts for people under 18 need a parent or guardian. This isn't available online yet."_ Nothing is stored. The copy is for CSO and lawyer sign-off.
 - **After signup:** the welcome shows a **Complete your profile** card with:
   - your ID (NIN, passport, other: D12);
   - someone we can call in an emergency (next of kin);
@@ -358,10 +358,10 @@ The full keep / derive / defer ledger is in Appendix A.
   - registration number (the label names the council);
   - practising licence (or "add later").
 - **[03] Where you work:**
-  - hospital, plus "My hospital isn't on MedSync";
+  - hospital, plus "My hospital isn't on Tether";
   - department;
   - employment: Full-time (default) · Visiting/part-time · Locum.
-- **"My hospital isn't on MedSync"** opens a short form: hospital name, district, and an optional contact at the hospital. It saves a hospital lead through the existing action and creates no account.
+- **"My hospital isn't on Tether"** opens a short form: hospital name, district, and an optional contact at the hospital. It saves a hospital lead through the existing action and creates no account.
 - **Then:** consent.
 - **Deferred to the staff profile:** photo; grades that don't change scope; licence expiry (the approving admin can record it from the document).
 
@@ -481,7 +481,7 @@ The full keep / derive / defer ledger is in Appendix A.
 
 - **"How we use your details":** 2–3 lines restating clauses of the published notice only. No new commitments.
 - **"Read the full notice (v1.0, effective 23 May 2026)"** expands the exact text.
-- **Checkbox:** "I agree to MedSync's data-processing notice". The version and SHA-256 are recorded as today.
+- **Checkbox:** "I agree to Tether's data-processing notice". The version and SHA-256 are recorded as today.
 - **A gap to flag, not fix in copy:** the v1.0 notice lists four purposes, and none is verifying a staff member's credentials. Don't paper over this in UI copy; flag it for the lawyer (D19).
 - **Patient only:** the separate, unticked SMS box, unchanged.
 
@@ -746,7 +746,7 @@ Reuse, don't duplicate.
 - `recordOnboardingEvent(...)`: public, rate-limited, with a PII-free schema (EV-1).
 - Setup checklist: `saveDepartments`, `saveServices`, `saveOperatingProfile`, `saveFacilityContacts`, `setFacilityLocation`, `confirmFacilityLocation`. Reuse existing wizard actions where they exist.
 - `signAgreement`: reuse the step 6 logic.
-- Hospital lead: link the existing action from the hospital door and from "My hospital isn't on MedSync".
+- Hospital lead: link the existing action from the hospital door and from "My hospital isn't on Tether".
 
 **Contract, as elsewhere**
 
@@ -870,7 +870,7 @@ Write component tests, plus a kit test page behind the flag.
 - Clinical and non-clinical forms v2.
 - Pending pages: split copy, "Still needed" cards.
 - The approval precondition, register link and licence date.
-- The "My hospital isn't on MedSync" lead.
+- The "My hospital isn't on Tether" lead.
 
 **STOP 5.** S5–S8, counts against budget, screenshots.
 
@@ -1023,7 +1023,7 @@ Write component tests, plus a kit test page behind the flag.
 | D12 | Patient ID and extras                          | Move them to "Complete your profile". Add "Refugee ID" as an ID type, for inclusion and to honour the non-blocking ID law                                                                                                              |
 | D13 | Under-18 self-signup                           | Block it with an honest message until the guardian model exists (DPPA s.8)                                                                                                                                                             |
 | D14 | Passwords                                      | 12–72 on every form, plus a blocklist, show/hide and paste. Record the deviation from NIST SP 800-63B-4, which asks for 15 characters when a password is the only factor (patients). Revisit when phone codes arrive                   |
-| D15 | Leads                                          | Link the existing lead action from the hospital door ("Ask us to call you") and from "My hospital isn't on MedSync"                                                                                                                    |
+| D15 | Leads                                          | Link the existing lead action from the hospital door ("Ask us to call you") and from "My hospital isn't on Tether"                                                                                                                    |
 | D16 | Measurement                                    | PII-free funnel events, plus a small report                                                                                                                                                                                            |
 | D17 | Needed to go live                              | The DPA (before provisioning), departments with a start department, a backup admin, and wards per the existing rule. Location and services are recommended, not required                                                               |
 | D18 | Rollout                                        | Behind the flag `onboardingV2`. The old forms stay until the Phase 7 targets are met                                                                                                                                                   |

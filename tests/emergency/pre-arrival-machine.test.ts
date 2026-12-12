@@ -111,10 +111,10 @@ describe("composeFacilitySms — the offline fallback body (PRD §8.6)", () => {
 
   it("reads as tier, danger sign, ETA band, transport, callback — and nothing else", () => {
     expect(composeFacilitySms(base)).toBe(
-      "MedSync pre-alert: EMERGENCY. Chest pain spreading to arm or jaw. Arriving 15-30 min by boda. Call back +256772123456",
+      "Tether pre-alert: EMERGENCY. Chest pain spreading to arm or jaw. Arriving 15-30 min by boda. Call back +256772123456",
     );
     expect(composeFacilitySms({ ...base, tier: "U", dangerSign: null })).toBe(
-      "MedSync pre-alert: URGENT. Not sure. Arriving 15-30 min by boda. Call back +256772123456",
+      "Tether pre-alert: URGENT. Not sure. Arriving 15-30 min by boda. Call back +256772123456",
     );
   });
 
@@ -132,7 +132,7 @@ describe("composeFacilitySms — the offline fallback body (PRD §8.6)", () => {
           });
           expect(sms.length, `${tier}/${etaBand}/${transport}`).toBeLessThanOrEqual(SMS_MAX);
           // The structured fields always survive; only the sign is cut.
-          expect(sms).toMatch(/^MedSync pre-alert: (EMERGENCY|URGENT|ROUTINE)\. /);
+          expect(sms).toMatch(/^Tether pre-alert: (EMERGENCY|URGENT|ROUTINE)\. /);
           expect(sms).toContain(`by ${transport}. Call back +256772123456`);
           expect(sms).toMatch(/^[\x20-\x7e]+$/);
         }

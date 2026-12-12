@@ -313,7 +313,7 @@ designb("DM-CON-DISC-03", "DM-CON-DISC", "confirm", "Fasting glucose in the WHO 
 designb("DM-CON-GRADE-01", "DM-CON-CRIT", "confirm", "Grade a negative: 'full' needs a normal 2-hour OGTT; fasting glucose or HbA1c alone is 'limited'", "ruleOutGrade",
         {"evidence": "REF-DM-SUS-ONE-TEST-WEAK", "rescreen": "REF-DM-SUS-RESCREEN", "ifg": "REF-DM-IH-IFG-WHO", "igt": "REF-DM-IH-IGT"},
         ["obs.glucose", "obs.hba1c"], ["state"], ["A11-42", "A11-09", "A11-24"], minTrust=3,
-        note="Invariant I2. No guideline states what excludes diabetes in a high-risk African adult; this grade is a MedSync rule for CSO signature (D-DM-06). A symptomatic person is never screened_negative on one test.")
+        note="Invariant I2. No guideline states what excludes diabetes in a high-risk African adult; this grade is a Tether rule for CSO signature (D-DM-06). A symptomatic person is never screened_negative on one test.")
 designb("DM-SUS-INCID-WINDOW", "DM-SUS-INCID", "suspect", "A past glucose above the reference with no later test or diagnosis", "incidentalNoFollowUp",
         {"hospital": "REF-DM-SUS-HOSP-GLU", "random": "REF-DM-DX-RANDOM"}, ["obs.glucose", "obs.hba1c", "cond.diabetes"], ["state", "proposal"], ["A11-36", "A2-04"], minTrust=2,
         note="The look-back window and the 'no follow-up within N days' window are product parameters, not guideline numbers (D-DM-08).")

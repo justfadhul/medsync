@@ -615,7 +615,7 @@ describe("composeDispatchSms — one GSM-7 part, plain, never punitive", () => {
     const body = composeDispatchSms({ ...args, kind });
     expect(body.length).toBeLessThanOrEqual(SMS_MAX_BODY_CHARS);
     expect(isGsmSafe(body)).toBe(true);
-    expect(body.startsWith("MedSync: ")).toBe(true);
+    expect(body.startsWith("Tether: ")).toBe(true);
   });
 
   it("says the thing that matters, in words the patient can act on", () => {
@@ -650,7 +650,7 @@ describe("composeDispatchSms — one GSM-7 part, plain, never punitive", () => {
   it("the push shares the body and has a short title", () => {
     const push = composeDispatchPush({ ...args, kind: "waitlist_offer" });
     expect(push.title).toBe("A place has opened");
-    expect(push.body.startsWith("MedSync: ")).toBe(false);
+    expect(push.body.startsWith("Tether: ")).toBe(false);
   });
 });
 

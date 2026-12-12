@@ -19,7 +19,7 @@ import { ResusDesk } from "./_components/resus-desk";
 import { ResusDeskV2 } from "./_components/v2/desk";
 
 export const metadata: Metadata = {
-  title: "Resus desk · MedSync",
+  title: "Resus desk · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

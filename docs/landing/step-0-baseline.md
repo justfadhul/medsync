@@ -67,7 +67,7 @@ Accessibility-tree crawl at 1440, 834, 390, with the phone menu open: `baseline/
 
 | Destination                                                | Names                                                        |
 | ---------------------------------------------------------- | ------------------------------------------------------------ |
-| `/`                                                        | MedSync                                                      |
+| `/`                                                        | Tether                                                       |
 | `/emergency`                                               | Emergency                                                    |
 | `/sign-in`                                                 | Sign in                                                      |
 | `/get-started`                                             | Get started                                                  |
@@ -122,7 +122,7 @@ Script used: a scratch CDP script with Node 24's built-in WebSocket (no dependen
 4. **Headline weight.** The brief and Tide say display 500 in Figtree; `DESIGN-medsync.md` says headings take 600 and marketing headlines use Bricolage. Proposal: Tide rules inside the Tide scope, as on the other Tide surfaces.
 5. **Tide on `/` is gated by `TIDE_SURFACES`.** Proposal: the new page renders its own Tide scope behind `LANDING_TETHER`, whatever `TIDE_SURFACES` says.
 6. **Eight canvas colours have no token** (Q2 table). Proposal: map each to the nearest token at GATE A, or add the cascade step `#1f9a9c` as a token.
-7. **Shared pieces.** `SiteNav`, `SiteFooter`, `primitives` and `EmergencyButton` serve other pages, so Step 7 cannot delete them. `/about` stays and keeps the MedSync founders pitch.
+7. **Shared pieces.** `SiteNav`, `SiteFooter`, `primitives` and `EmergencyButton` serve other pages, so Step 7 cannot delete them. `/about` stays and keeps the Tether founders pitch.
 8. **Brand in the root layout.** `lang="en"`, title template "· MedSync", JSON-LD and OG say MedSync, and they apply to every route. `lang="en-UG"` and the Tether title touch the whole site.
 9. **Budgets.** JS 266 KB and CSS 60 KB are already over the 120 KB and 30 KB budgets on today's page. The CSS budget cannot be met while every route shares one `globals.css`.
 10. **Breakpoint.** The phone layout switches at 760 px; Tailwind's `md` is 768. Needs a custom breakpoint or a ruling for 768.

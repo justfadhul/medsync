@@ -1,7 +1,7 @@
 # Monitoring charts opened by the Plan
 
 **Status:** draft, for CSO review. Written 28 Sep 2026 alongside Prototype 7.
-**Rule behind every chart:** a chart is *opened by something in the plan*, and it says what opened it. MedSync never flags a value on these charts automatically unless a signed rule does so. Thresholds drawn on a graph are reference lines for the reader, labelled with their source; lines marked "to verify" are drafts.
+**Rule behind every chart:** a chart is *opened by something in the plan*, and it says what opened it. Tether never flags a value on these charts automatically unless a signed rule does so. Thresholds drawn on a graph are reference lines for the reader, labelled with their source; lines marked "to verify" are drafts.
 
 ## 1. Why charts belong to the plan
 
@@ -53,7 +53,7 @@ The "opened by" conditions marked *proposed* need the CSO's agreement. The first
 2. **Urine output per hour** against a dashed line at 0.5 mL/kg/h × weight.
    - For 58 kg that line is 29 mL/h.
    - The line is labelled "KDIGO oliguria threshold, to verify".
-   - Hours below it are **not** flagged by MedSync unless a signed rule says so.
+   - Hours below it are **not** flagged by Tether unless a signed rule says so.
 
 **24-hour summary row**
 - Total in, total out, net balance, and hours with urine output below the reference line.

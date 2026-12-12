@@ -17,7 +17,7 @@ import { ACK_ACTIONS, ackIssues, reviewWords } from "./model";
  * Results to review (gate-a E.10, D-EMR-07). Critical first. Each row carries two identifiers with
  * age and sex, the test, every value with the laboratory's own flag as text, and its state in
  * amber words ("Awaiting acknowledgement", "Amended — acknowledge again"). Only a value the saved
- * report marks MedSync-critical takes the critical style — the row and its state stay amber.
+ * report marks Tether-critical takes the critical style — the row and its state stay amber.
  * Acknowledge one row, or select several and acknowledge them together.
  */
 

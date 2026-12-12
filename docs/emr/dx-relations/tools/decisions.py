@@ -99,7 +99,7 @@ DECISIONS = [
       "The first cause added wins and later ones are refused.",
       ["Part A §1", "DXV-02"]),
     d(13, "Heart-failure classes: ESC 2026 or the 2021 scheme",
-      "The 2026 ESC guideline (28 August 2026) removed HFmrEF: HFrEF is now LVEF <50%. The 2021 ESC guideline and the Universal Definition keep three classes (≤40, 41–49, ≥50). Which does MedSync show?",
+      "The 2026 ESC guideline (28 August 2026) removed HFmrEF: HFrEF is now LVEF <50%. The 2021 ESC guideline and the Universal Definition keep three classes (≤40, 41–49, ≥50). Which does Tether show?",
       [o("A. Store the LVEF number always; show ESC 2026 classes (HFrEF <50%, HFpEF ≥50%). Keep dx.hfmref unsigned.", "Alignment with older documents and with the AHA/ACC 2022 guideline."),
        o("B. Show the 2021 three classes.", "Alignment with the newest European guidance."),
        o("C. Show the number only, no class.", "The refinement prompt and class-specific medicine reviews.")],

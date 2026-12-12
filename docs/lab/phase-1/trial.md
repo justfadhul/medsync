@@ -2,7 +2,7 @@
 
 Measures the two budgets the build could not measure without people (FINAL-REPORT, Section 13): a doctor acknowledges
 a critical result in **1 tap**, with the alert visible within **≤ 5 s**; a four-result paper form is back-entered in
-**≤ 90 s** (median). Runs in production at **MedSync Trial Hospital**, a test hospital with invented patients, created
+**≤ 90 s** (median). Runs in production at **Tether Trial Hospital**, a test hospital with invented patients, created
 by `scripts/lab/trial.ts`.
 
 ## Before: in this order
@@ -28,7 +28,7 @@ by `scripts/lab/trial.ts`.
    }
    ```
 
-   1–4 doctors and 1–4 technologists. Every address must be new to MedSync: a `+trial` address of their own email
+   1–4 doctors and 1–4 technologists. Every address must be new to Tether: a `+trial` address of their own email
    works. The lab-lead and on-call accounts are support accounts, not participants; use addresses you control.
 
 4. **Dry run, then create:**

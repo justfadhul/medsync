@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { requireNurseScope } from "@/lib/nurse/scope";
 import { BedsideScreen } from "./_components/bedside-screen";
 
-export const metadata: Metadata = { title: "Bedside test · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Bedside test · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function BedsidePage({ params }: { params: Promise<{ patientId: string }> }) {

@@ -1,6 +1,6 @@
 /**
  * Pharmacy Phase 3: suspected reactions (AR-1 to AR-8). Pure: the report's patient identifiers, its due-by and its
- * printed fields. The report carries initials, age and sex and a MedSync reference; never a name, number, phone or
+ * printed fields. The report carries initials, age and sex and a Tether reference; never a name, number, phone or
  * address (Law 10, D-PH3-24). Nothing here sends anything.
  */
 
@@ -99,7 +99,7 @@ export function reportFields(
     { section: "B", label: "Patient initials", value: initials(r.patient.fullName) },
     { section: "B", label: "Age", value: ageWords(r.patient.dateOfBirth, now) },
     { section: "B", label: "Sex", value: r.patient.sex ?? "Not recorded" },
-    { section: "B", label: "MedSync reference", value: r.reference },
+    { section: "B", label: "Tether reference", value: r.reference },
     { section: "C", label: "Suspected medicines", value: meds.join("; ") || "Not known" },
     { section: "E", label: "Reaction", value: r.reactionText },
     { section: "E", label: "Started", value: r.startedOn ?? "Not recorded" },

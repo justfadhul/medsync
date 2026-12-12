@@ -87,7 +87,7 @@ export const LABWS2_SEND_OUTS = {
     late: "{when}, late",
     enterResult: "Enter the result",
     fromTheirSystem: "From their system, message {id}",
-    system: "MedSync",
+    system: "Tether",
     labWho: "Lab",
     fromDocument: "from {doc}",
     lateNotApplied: "arrived late, not applied",

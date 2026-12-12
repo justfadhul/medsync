@@ -22,7 +22,7 @@ import {
   TrialButton,
 } from "./_components/delta-forms";
 
-export const metadata: Metadata = { title: "Delta checks · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Delta checks · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 const W = LABWS2_SETUP.sweep;
@@ -96,7 +96,7 @@ export default async function DeltaRulesPage() {
       />
       <p role="note" className="border-border bg-muted text-body-s max-w-4xl rounded-md border p-3">
         {LAB5.deltaNote} A rule runs only once the laboratory lead has signed it with the source of
-        its limit and the CSO has countersigned it. No limit is suggested by MedSync.
+        its limit and the CSO has countersigned it. No limit is suggested by Tether.
       </p>
       <div className="flex flex-wrap gap-2">
         <DeltaRuleDialog concepts={concepts} />

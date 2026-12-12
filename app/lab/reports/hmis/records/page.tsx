@@ -5,7 +5,7 @@ import { HmisRecordsBody } from "../_views/records";
 import { labV2 } from "../../../_lib/places";
 
 export const metadata: Metadata = {
-  title: "Records counted · HMIS 105 · Reports · Laboratory · MedSync",
+  title: "Records counted · HMIS 105 · Reports · Laboratory · Tether",
 };
 export const dynamic = "force-dynamic";
 

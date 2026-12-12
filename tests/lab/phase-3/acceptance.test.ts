@@ -157,7 +157,7 @@ describe("lot acceptance (§6.2)", () => {
     expect(Object.keys(out.pairs[0]!)).not.toContain("patientUserId");
   });
 
-  it("LA-6 go-live lots are accepted (before MedSync) only with the lead's statement", () => {
+  it("LA-6 go-live lots are accepted (before Tether) only with the lead's statement", () => {
     expect(grandfatherLot("  ")).toBeNull();
     expect(grandfatherLot("Fixture statement by the lead.")).toEqual({
       state: "accepted",

@@ -53,7 +53,7 @@ const LIVE_STATUSES = [
 /**
  * Appointment states are scheduling workflow, not a patient's clinical state,
  * so they render as square tags in cool place hues — never red, amber or
- * green (ADR 0162, MedSync Chroma). The word always carries the meaning.
+ * green (ADR 0162, Tether Chroma). The word always carries the meaning.
  */
 export const STATUS_TONES: Record<string, PillTone> = {
   requested: "notice",

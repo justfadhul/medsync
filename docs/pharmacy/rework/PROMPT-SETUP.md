@@ -1,6 +1,6 @@
 # Prompt for Claude Code: replace Set-up › Going live, Places, Rules and Messages
 
-Paste everything below the line into Claude Code, opened at the root of the MedSync repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it after `PROMPT-MEDICINES.md` and `PROMPT-ROSTER.md`: it reuses their rules machinery, roster and licence data.
+Paste everything below the line into Claude Code, opened at the root of the Tether repo. Before you do, copy the updated kit to `docs/pharmacy/rework/`. Run it after `PROMPT-MEDICINES.md` and `PROMPT-ROSTER.md`: it reuses their rules machinery, roster and licence data.
 
 ---
 

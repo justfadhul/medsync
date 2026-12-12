@@ -316,7 +316,7 @@ async function countLinesOf(ctx: PharmacyCtx, countId: string): Promise<Controll
 
 /**
  * CD-3: the supplier's typed figures, batch by batch, written as a witnessed count event first; the
- * balances MedSync held are returned only with them, after the transaction commits. A figure cannot be
+ * balances Tether held are returned only with them, after the transaction commits. A figure cannot be
  * retyped: a repeat of the key returns this count, and counting again is a second count. Each batch that
  * differs gets a `pharmacy_controlled_differences` row (both figures, the supplier, the witness) and a
  * witnessed `count_correction` to the counted figure, so the supply proceeds from the count.

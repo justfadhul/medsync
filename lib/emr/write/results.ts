@@ -65,7 +65,7 @@ import {
  * Results (PROMPT §5.8, D-EMR-06/07/08). A report is versioned: entry, release, amendment and
  * withdrawal each insert a new diagnostic_reports row, and every version carries its own
  * observation rows (report_id), each the next version of the same logical value with the same
- * concept. Nothing is updated. MedSync's critical flag comes only from lib/emr/results.ts over
+ * concept. Nothing is updated. Tether's critical flag comes only from lib/emr/results.ts over
  * signed REF-CRIT entries (none signed yet); the lab's own flag and range travel as context.
  */
 
@@ -86,7 +86,7 @@ export interface ResultValueInput {
   /** Coded or ordinal answer. */
   code?: string;
   method?: string;
-  /** The performing lab's own range for this result (MedSync never supplies one). */
+  /** The performing lab's own range for this result (Tether never supplies one). */
   referenceRange?: { low?: number; high?: number; unit: string };
   labInterpretation?: LabInterpretation;
   restricted?: boolean;

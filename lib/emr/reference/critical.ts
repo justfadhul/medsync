@@ -5,7 +5,7 @@ import { CONCEPTS } from "@/lib/facts/catalogue.generated";
 import { indexRefs } from "@/lib/resus/reference/ref";
 
 /**
- * Critical-result definitions (D-EMR-06; emr-clinical-reference §7.4). MedSync marks a value
+ * Critical-result definitions (D-EMR-06; emr-clinical-reference §7.4). Tether marks a value
  * critical ONLY from a signed REF-CRIT-* entry, agreed with the laboratory lead. None is signed:
  * every entry is `pending_cso` with the value withheld, so nothing is flagged critical and the
  * laboratory's own flag is shown as text (lib/emr/results.ts).

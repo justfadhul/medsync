@@ -12,7 +12,7 @@ import { placeRegisters } from "@/lib/pharmacy/cd/read";
 import { wardsOf } from "@/lib/pharmacy/stores/ward-read";
 import { DoseButton } from "./_components/dose-dialog";
 
-export const metadata: Metadata = { title: "Controlled drugs · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Controlled drugs · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 /** The ward's controlled-drug registers for the nurse: record a dose given, with a witness on duty. */

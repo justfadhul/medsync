@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ManifestPrint } from "../../../_views/manifest-print";
 import { labV2 } from "../../../../_lib/places";
 
-export const metadata: Metadata = { title: "Manifest · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Manifest · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /** The printed manifest under Send-outs (prompt 5.6; gate-a §3). */

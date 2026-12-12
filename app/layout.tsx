@@ -9,7 +9,7 @@ import { Providers, ScrubbedAnalytics } from "./providers";
 import "./globals.css";
 
 /**
- * MedSync Chroma type system (ADR 0162):
+ * Tether Chroma type system (ADR 0162):
  *   - Bricolage Grotesque: display face for marketing headlines and workspace
  *     page titles only, on its opsz axis so each size draws correctly.
  *   - Geist: all product UI, headings included.
@@ -45,13 +45,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: SITE_TITLE,
-    template: "%s · MedSync",
+    template: "%s · Tether",
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   authors: [{ name: "Usama Fadhul" }],
-  creator: "MedSync founding team",
-  publisher: "MedSync",
+  creator: "Tether founding team",
+  publisher: "Tether",
   category: "health",
   keywords: [
     "hospital operating system",
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     "clinical workflow",
     "patient record",
     "digital health Africa",
-    "MedSync",
+    "Tether",
   ],
   formatDetection: { telephone: false, email: false, address: false },
   // No root canonical: every page inherited "/" — "/" and "/about" set their own (landing v4).
@@ -88,7 +88,7 @@ export const viewport: Viewport = {
 const ORGANIZATION_JSONLD = {
   "@context": "https://schema.org",
   "@type": "MedicalOrganization",
-  name: "MedSync",
+  name: "Tether",
   url: SITE_URL,
   description: SITE_DESCRIPTION,
   founder: { "@type": "Person", name: "Usama Fadhul" },

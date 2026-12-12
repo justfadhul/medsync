@@ -101,7 +101,7 @@ export default async function LiveLocationPage({ params }: { params: Promise<{ t
       )}
 
       <p className="text-body-s text-muted-foreground">
-        The position updates only while the MedSync app is open on the phone. This page checks again
+        The position updates only while the Tether app is open on the phone. This page checks again
         every 30 seconds.
       </p>
     </main>

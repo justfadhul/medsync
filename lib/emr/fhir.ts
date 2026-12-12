@@ -21,7 +21,7 @@ import { NOTE_TEMPLATES } from "./notes";
  * FHIR R4 projection (ADR 0138, E7) — for export TESTS only; there is no endpoint until a DPA/MoU
  * exists. PURE: facts and rows in, plain JSON resources out.
  *
- * Codes: the MedSync concept id is the primary coding. An external code (LOINC, ICD-11, ATC) is
+ * Codes: the Tether concept id is the primary coding. An external code (LOINC, ICD-11, ATC) is
  * emitted only when the code index lists it with a verified status (verified, verified-mirror,
  * verified-secondary), so a candidate code is never exported. ICD-10 has no system here at all
  * (unlicensed, O-3), so it is never emitted. Restricted facts and rows are left out of a bundle
@@ -55,7 +55,7 @@ export const SYSTEMS = {
   fact: `${MEDSYNC}/NamingSystem/fact`,
   mrn: `${MEDSYNC}/NamingSystem/mrn`,
 } as const;
-/** The only external systems MedSync exports. ICD-10 is deliberately absent. */
+/** The only external systems Tether exports. ICD-10 is deliberately absent. */
 const EXTERNAL: Readonly<Record<string, string>> = {
   LOINC: "http://loinc.org",
   "ICD-11": "http://id.who.int/icd/release/11/mms",
@@ -80,7 +80,7 @@ const external = (c: Pick<ExternalCode, "system" | "code">) => ({
 
 const def = (id: string): ConceptDef | undefined => (CONCEPTS as Record<string, ConceptDef>)[id];
 
-/** The concept's codeable concept: the MedSync id first, then its verified external codes. */
+/** The concept's codeable concept: the Tether id first, then its verified external codes. */
 export function conceptCode(conceptId: string, codes?: CodeIndex): Json {
   const display = def(conceptId)?.display ?? conceptId;
   return {
@@ -275,7 +275,7 @@ export function toFhirObservation(
           },
         ]
       : undefined,
-    // The laboratory's own range only; MedSync never supplies one.
+    // The laboratory's own range only; Tether never supplies one.
     referenceRange:
       range && range.source === "lab"
         ? [
@@ -857,7 +857,7 @@ const SERVICE_REQUEST_STATUS = new Set([
 ]);
 
 /**
- * FX-7, A8: a structural check of the five resources MedSync sends (required elements, cardinality and the value
+ * FX-7, A8: a structural check of the five resources Tether sends (required elements, cardinality and the value
  * sets used). NOT a full R4 validator: no profiles, no terminology server, no invariants beyond these.
  */
 export function checkR4Structure(bundle: unknown): string[] {

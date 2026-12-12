@@ -7,7 +7,7 @@ import { PrintToolbar } from "@/components/emr/print-toolbar";
 import { identityOf, ReferralPrint } from "@/components/emr/print-views";
 import { includeSet, loadPrint, restrictedChoices } from "../_lib/load";
 
-export const metadata: Metadata = { title: "Referral note · MedSync" };
+export const metadata: Metadata = { title: "Referral note · Tether" };
 export const dynamic = "force-dynamic";
 
 export default async function ReferralPrintPage({ params, searchParams }: PrintPageProps) {

@@ -67,7 +67,7 @@ export interface HmisMapping {
   visits: Record<string, string>;
   /** Specimen type → 10.1 / 10.7 column. */
   specimenColumns: Record<string, string>;
-  /** MedSync rejection code → 10.7 row. */
+  /** Tether rejection code → 10.7 row. */
   rejection: Record<string, string>;
   /** Hub availability reason → 10.5 column (P17; `none` for orders placed before the reason was recorded). */
   reasons: Record<string, string>;
@@ -555,7 +555,7 @@ export function referralCells104(o: {
 /**
  * HM-16: records replace the hand-entered 10.4 cells only from the first month the laboratory lead declares
  * referral tracking complete (signed `referral_ops.hmis104RecordsFrom`, "YYYY-MM"): the repo keeps no history of
- * when a flag was switched on, so the lead says it rather than MedSync guessing.
+ * when a flag was switched on, so the lead says it rather than Tether guessing.
  */
 export function recordsCover104(month: string, recordsFrom: string | null | undefined): boolean {
   return !!recordsFrom && month >= recordsFrom;

@@ -156,7 +156,7 @@ describe("AR: reactions", () => {
     const text = reportText(reportFields(input, at("2026-10-25T00:00:00Z")));
     expect(text).not.toMatch(/Fixture Patient Nine|Patient Nine/);
     expect(text).toMatch(/Patient initials: FPN/);
-    expect(text).toMatch(/MedSync reference: R-ABCDEFGH/);
+    expect(text).toMatch(/Tether reference: R-ABCDEFGH/);
     expect(text).not.toMatch(/\+?256\d{6,}|MS-\d{4}-\d+/);
   });
   it("a medication error names no staff member", () => {

@@ -228,7 +228,7 @@ function FormBody({
         dangerSign: picks[0] ? t(CATALOG, items.get(picks[0])?.labelKey ?? "") : null,
         etaBand: eta,
         transport,
-        callback: callback.trim() || "see MedSync",
+        callback: callback.trim() || "see Tether",
       })
     : null;
 

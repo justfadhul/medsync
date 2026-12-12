@@ -11,7 +11,7 @@ import { requireReceptionScope } from "@/lib/reception/scope";
 import { DEFAULT_TIME_ZONE } from "@/supabase/functions/_shared/slots";
 import { RouteControl } from "../_components/route-control";
 
-export const metadata: Metadata = { title: "Find · Reception · MedSync" };
+export const metadata: Metadata = { title: "Find · Reception · Tether" };
 export const dynamic = "force-dynamic";
 
 const SEX_LABEL: Record<string, string> = {

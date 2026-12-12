@@ -281,7 +281,7 @@ signed):
   consent versions, which the switch records against (the existing consent helpers, now typed by consent kind).
 - **Copy requests (PR-15):** one `records_requests` row per hospital, due in 30 days; `/hospital-admin/records-requests`
   lists open ones by hospital number with "A result is held in the app: ask the clinician first", and **Mark sent**.
-- **Device privacy (PR-14):** the tab titles are "Results · MedSync" and "Result · MedSync"; nothing is written to
+- **Device privacy (PR-14):** the tab titles are "Results · Tether" and "Result · Tether"; nothing is written to
   `localStorage` or IndexedDB; the service worker caches only the static offline page (ADR 0088), so there is no
   offline copy of results to clear.
 

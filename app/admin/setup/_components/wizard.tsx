@@ -109,17 +109,17 @@ export function SetupWizard(props: WizardProps) {
           done={needed.departments}
           summary={
             hub.start
-              ? `${hub.live} live · MedSync starts in ${hub.start}`
+              ? `${hub.live} live · Tether starts in ${hub.start}`
               : hub.departments
                 ? `${hub.departments} set up, none live yet — set one live to start`
-                : "Choose the departments you run and where MedSync starts"
+                : "Choose the departments you run and where Tether starts"
           }
           action={needed.departments ? A.change : A.start}
         >
           <HubLink
             href="/hospital-admin/departments"
             label="Open Departments"
-            lead="Pick your departments (or start from the MoH standard for your level), set one live, and it becomes where MedSync starts. Heads of department and units are there too."
+            lead="Pick your departments (or start from the MoH standard for your level), set one live, and it becomes where Tether starts. Heads of department and units are there too."
           />
         </Task>
         <Task

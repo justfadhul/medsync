@@ -627,9 +627,9 @@ describe.skipIf(!laneOn)("receiving against the catalogue (Step 7, 0256)", () =>
     const classes = await controlledMedicineIds(held.db, L.h);
     const is = await controlledSet(held.db as never, L.h);
     for (const [c, cls] of [
-      [ketamine, "Controlled by MedSync policy"],
+      [ketamine, "Controlled by Tether policy"],
       [diazepam, "Psychotropic substance (Cap. 37, Schedule 3)"],
-      [thiopental, "Controlled by MedSync policy"],
+      [thiopental, "Controlled by Tether policy"],
     ] as const) {
       const p = await product(c.medicine);
       expect(p).toEqual({

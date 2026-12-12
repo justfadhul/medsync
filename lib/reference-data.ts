@@ -205,7 +205,7 @@ export async function listDepartments(opts: { hospitalId: string }): Promise<Hos
       and(
         eq(hospitalDepartments.hospitalId, opts.hospitalId),
         isNull(hospitalDepartments.parentId),
-        // D-SVC-02: only departments live on MedSync, of every kind (reception gets
+        // D-SVC-02: only departments live on Tether, of every kind (reception gets
         // Reception & front desk once it's live); archived ones never.
         isNotNull(hospitalDepartments.medsyncLiveAt),
         isNull(hospitalDepartments.archivedAt),

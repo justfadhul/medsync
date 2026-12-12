@@ -56,7 +56,7 @@ The **committed working diagnoses (`encounter_diagnoses` status=working) + the c
 
 ## 5. UX (consistent with examination-UI-v2 + the reasoning rail)
 
-Three zones in the Assessment tab: the **abnormal summary** (assembled, vitals-up, editable), the **suggested differential + Agree/Disagree/Add-own**, the **proposed problem list (vitals-first) + confirm/edit/merge/remove**. Status language consistent with the workspace (normal-quiet / positive-accent / **must-not-miss reserved-red** / not-examined distinct; never colour-alone); the **reasoning rail stays live** (it's the source); tap-first; ICD-10 typeahead; merges clear + reversible + clinician-driven; MedSync easing, reduced-motion-safe; both themes; no left-edge accents; WCAG 2.2 AA; offline-friendly (reuse the autosave/offline work).
+Three zones in the Assessment tab: the **abnormal summary** (assembled, vitals-up, editable), the **suggested differential + Agree/Disagree/Add-own**, the **proposed problem list (vitals-first) + confirm/edit/merge/remove**. Status language consistent with the workspace (normal-quiet / positive-accent / **must-not-miss reserved-red** / not-examined distinct; never colour-alone); the **reasoning rail stays live** (it's the source); tap-first; ICD-10 typeahead; merges clear + reversible + clinician-driven; Tether easing, reduced-motion-safe; both themes; no left-edge accents; WCAG 2.2 AA; offline-friendly (reuse the autosave/offline work).
 
 ## 6. Confirmations
 

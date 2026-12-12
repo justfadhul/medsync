@@ -22,7 +22,7 @@ import { balancesAt, batchRef, fail, loadLocation, move, movePair, requireLive }
 /**
  * The cart check (Pharmacy Phase 2, 5.5, 6.8: EC-1 to EC-4; D-PH2-06, D-PH2-21). A pharmacy person counts
  * the cart blind; the list quantity and the uses recorded on the resus desk come back only with the
- * committed count, and the uses are never subtracted (EC-2). The person explains each gap; MedSync never
+ * committed count, and the uses are never subtracted (EC-2). The person explains each gap; Tether never
  * decides which it was (EC-3). Short-dated batches are swapped by default (EC-4); the restock is an issue
  * with both legs from the first-expiring unexpired stock (EC-1). The unit's nurse in charge confirms with
  * their second factor; confirmer and checker differ.

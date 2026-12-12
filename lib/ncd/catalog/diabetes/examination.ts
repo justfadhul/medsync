@@ -110,7 +110,7 @@ export const FLEMING_2011_VITALS = {
 /** A measurement is a clinical claim about a body; the convention is still ours. */
 const MEASUREMENT = {
   standard: "local" as const,
-  version: "MedSync clinical reasoning",
+  version: "Tether clinical reasoning",
   title: "Measurement convention — not a guideline position",
   retrieved: RETRIEVED,
   csoSigned: false,

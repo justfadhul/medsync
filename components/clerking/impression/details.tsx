@@ -291,7 +291,7 @@ export function DetailsBody(props: DetailsProps) {
             onPick={(s) => setMeta({ severity: s })}
           />
           <p className="text-caption text-muted-foreground">
-            Your grading. MedSync does not grade automatically without a signed rule.
+            Your grading. Tether does not grade automatically without a signed rule.
           </p>
         </Group>
       ) : null}

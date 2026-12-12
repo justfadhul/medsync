@@ -18,7 +18,7 @@ import { PatientPageHeader } from "../../_components/page-header";
 import { CancelDeclaredIntakeButton } from "./_components/cancel-button";
 
 export const metadata: Metadata = {
-  title: "Your place in line · MedSync",
+  title: "Your place in line · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

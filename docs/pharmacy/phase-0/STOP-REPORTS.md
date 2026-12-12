@@ -807,7 +807,7 @@ The services hub is on the branch, so this was built.
   - the panel shows both points, with "Wards" and "Outpatients, clinics and discharges";
   - section [06] shows "2" and "Yes", each from the dispensing points;
   - axe: 0 on both.
-- **Not built** (§5.11): the canvas's "Live on MedSync" chip and the per-unit Archive button. The hub has neither. Archiving a department keeps the hub's existing block while staff are assigned.
+- **Not built** (§5.11): the canvas's "Live on Tether" chip and the per-unit Archive button. The hub has neither. Archiving a department keeps the hub's existing block while staff are assigned.
 
 ### Scenarios
 

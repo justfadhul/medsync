@@ -13,7 +13,7 @@ import { AuditExportButton } from "./_components/export-button";
 import { AuditFilters } from "./_components/filters";
 
 export const metadata: Metadata = {
-  title: "Audit · Superadmin · MedSync",
+  title: "Audit · Superadmin · Tether",
   robots: { index: false, follow: false },
 };
 

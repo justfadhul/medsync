@@ -2,7 +2,7 @@ import { PointList, Section, SectionHeader } from "@/components/landing/primitiv
 import { GAP } from "@/content/landing";
 
 /**
- * S2 — The gap. Why MedSync exists: a founder's bedside quote beside the
+ * S2 — The gap. Why Tether exists: a founder's bedside quote beside the
  * three places care goes silent once the patient leaves the gate.
  */
 export function Gap() {

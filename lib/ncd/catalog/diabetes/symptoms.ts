@@ -121,7 +121,7 @@ const IWGDF_FOOT_SIDE = c({
 /** Reasoning that is ours, not a guideline's. Named so it cannot borrow authority. */
 const OUR_REASONING = c({
   standard: "local",
-  version: "MedSync clinical reasoning",
+  version: "Tether clinical reasoning",
   title: "Not a guideline position — implementation reasoning, unratified",
   needsCsoInput: "Clinically defensible but not stated by the cited sources. CSO to ratify.",
 });

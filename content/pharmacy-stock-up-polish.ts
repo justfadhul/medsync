@@ -67,30 +67,30 @@ export const STOCK_UP_POLISH = {
     severalLoose:
       "More than one of your products is linked to this medicine, loose. Open a line and choose the product.",
     unclear:
-      "This medicine is linked to the prescribing list in a way MedSync cannot read on its own. Open a line and choose the product.",
+      "This medicine is linked to the prescribing list in a way Tether cannot read on its own. Open a line and choose the product.",
     noIssueUnit:
       "The catalogue does not say how this medicine is issued. Open a line and choose the product.",
   },
-  /** Signed packs start from MedSync's sourced drafts (owner item 12, ADR 0469). */
+  /** Signed packs start from Tether's sourced drafts (owner item 12, ADR 0469). */
   packs: {
     intro:
-      "Each pack is a hospital's own figures and lists. Write a draft opens with MedSync's starting draft: a national figure where one is printed, MedSync's proposal where none is, and empty where only your hospital can say. A pack acts only once signed.",
-    unsigned: "MedSync's starting draft, not yet signed by MedSync's clinical safety officer.",
+      "Each pack is a hospital's own figures and lists. Write a draft opens with Tether's starting draft: a national figure where one is printed, Tether's proposal where none is, and empty where only your hospital can say. A pack acts only once signed.",
+    unsigned: "Tether's starting draft, not yet signed by Tether's clinical safety officer.",
     fromTemplate:
-      "Starts from MedSync's draft. Check each field, change what does not fit your hospital, then save.",
+      "Starts from Tether's draft. Check each field, change what does not fit your hospital, then save.",
     fromSigned: "Starts from the version in force.",
     basis: {
       national: (source: string) => `National figure · ${source}`,
-      medsync: (reason: string) => `MedSync's proposal · ${reason}`,
+      medsync: (reason: string) => `Tether's proposal · ${reason}`,
       hospital: (reason: string) => `Your hospital decides · ${reason}`,
     },
     choose: (value: string) => `Use ${value}`,
     fieldBasis: "Where each part comes from",
-    unmapped: (items: string) => `Not on MedSync's medicine list, so not included: ${items}.`,
+    unmapped: (items: string) => `Not on Tether's medicine list, so not included: ${items}.`,
   },
-  /** Store › Places and suppliers › Add: suppliers from MedSync's list in one click (owner item 1). */
+  /** Store › Places and suppliers › Add: suppliers from Tether's list in one click (owner item 1). */
   suppliers: {
-    fromList: "From MedSync's list",
+    fromList: "From Tether's list",
     pick: (name: string, short: string) => `${name} (${short})`,
     added: "Added",
     orType: "Or type another supplier or facility below.",
@@ -101,7 +101,7 @@ export const STOCK_UP_POLISH = {
     classes: {
       narcotic: "Narcotic drug (Cap. 37, Schedule 2)",
       psychotropic: "Psychotropic substance (Cap. 37, Schedule 3)",
-      policy: "Controlled by MedSync policy",
+      policy: "Controlled by Tether policy",
     },
     made: (cls: string) => `It is controlled (${cls}): it moves only with a witness.`,
     noIngredients:

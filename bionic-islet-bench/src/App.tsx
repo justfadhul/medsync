@@ -138,7 +138,7 @@ function TitleBar() {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="text-heading-m">Bionic islet sensor bench</h1>
         <p className="text-micro text-muted">
-          MedSync glucose-sensing subsystem, running in a simulated body
+          Tether glucose-sensing subsystem, running in a simulated body
         </p>
       </div>
       <div className="text-micro text-muted flex flex-wrap items-baseline gap-x-3">

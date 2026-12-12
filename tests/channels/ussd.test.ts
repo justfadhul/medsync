@@ -102,7 +102,7 @@ describe("the booking path — six levels, every screen inside the budget", () =
       bookingData,
     );
     expect(screens[0]).toMatch(
-      /^CON MedSync\n1 Book a visit\n2 My next visit\n3 Cancel my visit\n4 Confirm I'm coming\nIf very sick go to emergency now\.$/,
+      /^CON Tether\n1 Book a visit\n2 My next visit\n3 Cancel my visit\n4 Confirm I'm coming\nIf very sick go to emergency now\.$/,
     );
     expect(screens[1]).toContain("Choose a language");
     expect(screens[2]).toContain("Choose a hospital");

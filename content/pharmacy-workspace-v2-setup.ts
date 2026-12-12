@@ -8,7 +8,7 @@ export const PHWS2_SETUP = {
   goLive: "Going live",
   packs: {
     explainer:
-      "A signed pack is content a named person has checked and signed for this hospital. MedSync only acts on what is signed. Each row says what stays switched off until it is.",
+      "A signed pack is content a named person has checked and signed for this hospital. Tether only acts on what is signed. Each row says what stays switched off until it is.",
     title: "Signed packs",
     count: "{signed} of {total} signed",
     columns: { pack: "Pack", state: "State", missing: "While it is missing", action: "Action" },
@@ -25,7 +25,7 @@ export const PHWS2_SETUP = {
   },
   goingLive: {
     title: "Going live",
-    lead: "Each dispensing point you work at, and whether MedSync is live there. Switching a point on or off is done by the hospital admin.",
+    lead: "Each dispensing point you work at, and whether Tether is live there. Switching a point on or off is done by the hospital admin.",
     columns: { point: "Point", state: "State" },
     live: "Live since {date}",
     notLive: "Not live",

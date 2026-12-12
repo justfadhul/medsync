@@ -53,7 +53,7 @@ This slice moves all of it onto the same record as the results:
 
 **Done when:**
 
-- the lab submits its monthly HMIS 105 laboratory section from MedSync, after a one-month parallel run with the paper tally, with no paper tally afterwards;
+- the lab submits its monthly HMIS 105 laboratory section from Tether, after a one-month parallel run with the paper tally, with no paper tally afterwards;
 - turnaround and rejection rate are visible by ward;
 - no patient result has been released from an analyte whose latest QC failed, except through a recorded override;
 - no lot has been used for patients before it was accepted.
@@ -63,13 +63,13 @@ This slice moves all of it onto the same record as the results:
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap, the research notes and the canvas. Report every disagreement at STOP 0.
-2. **The plan.** The _MedSync Laboratory Roadmap_, version 2, section "Phase 3: Registers, reports and quality" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
+2. **The plan.** The _Tether Laboratory Roadmap_, version 2, section "Phase 3: Registers, reports and quality" (https://claude.ai/artifact/SQPdW66RcaAnu3QWQTYVTw).
    - **Site profiles:** a public hospital on **A-LIS** skips this phase. The lab keeps its QC, stock and HMIS in A-LIS.
 3. **The research notes.** `docs/lab/phase-3/LAB-PHASE-3-RESEARCH.md`, compiled 13 Oct 2026, with sources and a confidence mark on each fact.
    - Part A: HMIS 105, registers, A-LIS and stock tools.
    - Part B: ISO 15189:2022 clauses, Westgard, CLSI C24, WHO LQMS, kit and stain QC, Uganda EQA, SLIPTA v3, IFCC quality indicators, inventory and CLSI EP26.
 4. **The UI reference.** The design canvas _Lab Phase 3 UI Preview_ (https://claude.ai/artifact/WyFvKanF3KcGNCYMDhXphi). It has artboards 1–13, and Section 5 names the artboard for each screen.
-   - It is drawn in MedSync Chroma. Build with the design system in force on this branch.
+   - It is drawn in Tether Chroma. Build with the design system in force on this branch.
    - Every patient, target, SD, range, stock level, count, score and HMIS figure on it is **an example, not a real or signed value**.
    - HMIS row codes on the canvas follow the September 2019 print version and must be checked (H1).
    - Where this prompt and the canvas differ, this prompt wins. The known differences are in 5.14.
@@ -194,7 +194,7 @@ This slice moves all of it onto the same record as the results:
 | H2  | HMIS 105 Section 6 reports lab tracer items monthly (SS07–SS12: HIV kits, CD4 reagent, malaria RDTs, GeneXpert cartridges; SS26 blood): consumed, days out of stock, stock on hand, expired                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | research Part A | Reporting                    |
 | H3  | A-LIS v3 (June 2021) auto-generates a printable HMIS 105 lab summary; DHIS2 upload "later"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | research Part A | Benchmark                    |
 | H4  | MoH lab registers (2010 numbering): HMIS 055A1–A4, 089 TB, 090 clinical chemistry, 092, 093, 094, 095. **Their columns were not obtained**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | research Part A | Register layout              |
-| H5  | The hub lists machines. There is no stock, lot, maintenance, QC or EQA anywhere in MedSync                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | roadmap         | Gap                          |
+| H5  | The hub lists machines. There is no stock, lot, maintenance, QC or EQA anywhere in Tether                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | roadmap         | Gap                          |
 | H6  | Phase 2 delivered: analyser profiles, bedside devices and `poct_lots`, the test menu, To refer, and the availability snapshot with its reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `lib/lab/**`    | Dependency                   |
 | H7  | Coded rejection reasons exist on specimen rejection                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `/lab`          | Needed for 10.7              |
 | H8  | Hospital-admin reports have no lab metrics                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | admin reports   | Gap                          |
@@ -373,7 +373,7 @@ Each item appears only when its flag is on and the viewer holds the permission.
   - source (QC failure, EQA, equipment, temperature, lot rejected, complaint, other), linked;
   - linked nonconformities;
   - the risk to patients, in words.
-- **Actions:** action · who · by · state. The automatic actions (hold, look-back) are listed with MedSync as the actor.
+- **Actions:** action · who · by · state. The automatic actions (hold, look-back) are listed with Tether as the actor.
 - **Resume testing:** conditions (QC passes after correction; look-back finished), then **Authorise resumption** (laboratory lead).
 - **Close:**
   - cause category;
@@ -487,7 +487,7 @@ Each item appears only when its flag is on and the viewer holds the permission.
 - **LA-3** `evaluateLotComparison(plan, pairs)` is pure and table-tested at the criterion boundaries.
 - **LA-4** A lot in `received` or `in_acceptance` cannot be selected for patient testing (Law 6). Test it at the server for the bench, the analyser lots-in-use and the bedside form.
 - **LA-5** The samples used for comparison are recorded by result id. They are shown as _Sample n_ with their level, never with patient identity on this screen.
-- **LA-6** **Grandfathering at go-live:** lots on hand when `labStock` is first switched on are recorded as `accepted (before MedSync)`, with a statement by the laboratory lead. This is listed in the hazard log.
+- **LA-6** **Grandfathering at go-live:** lots on hand when `labStock` is first switched on are recorded as `accepted (before Tether)`, with a statement by the laboratory lead. This is listed in the hazard log.
 
 ### 6.3 Lots in use (`lib/lab/lots-in-use.ts`)
 
@@ -599,7 +599,7 @@ Each item appears only when its flag is on and the viewer holds the permission.
   - **tested by** (a user who released patient results for that component in the 30 days before; operational check, warning only);
   - results entered;
   - submitted date.
-- **EA-3** Scores are entered as the provider reports them (acceptable or unacceptable; %, SDI or z with the provider's limits), and the report file is attached. MedSync does not re-score.
+- **EA-3** Scores are entered as the provider reports them (acceptable or unacceptable; %, SDI or z with the provider's limits), and the report file is attached. Tether does not re-score.
 - **EA-4** An unacceptable result opens a nonconformity with a patient look-back over the period between the round's receipt and its scoring (LB-\* without the bias estimate, unless the provider's report gives a bias).
 - **EA-5** **Coverage:** every orderable in-house test is enrolled in a scheme or has an **alternative assessment** record within the period set by the laboratory lead (split samples, interlaboratory comparison, retained samples, with results and a conclusion). Tests with neither are counted (Intra-EQA).
 - **EA-6** HIV EQA panel tests are counted in HMIS 105 10.3 under EQA, by kit.
@@ -609,7 +609,7 @@ Each item appears only when its flag is on and the viewer holds the permission.
 - **NC-1** **Sources:**
   - automatic: QC reject, kit QC fail, EQA unacceptable, temperature excursion, lot rejected after acceptance testing;
   - manual: equipment, complaint, specimen issue, other.
-  - Automatic ones are opened by MedSync with the laboratory lead as owner.
+  - Automatic ones are opened by Tether with the laboratory lead as owner.
 - **NC-2** Fields:
   - what happened;
   - linked records;
@@ -672,7 +672,7 @@ Each item appears only when its flag is on and the viewer holds the permission.
   - test, component or coded-answer → row;
   - the **positive rule** per row (specific coded answers, for example MTB detected at any level for ML01 MTB+, rifampicin resistance detected for RR; malaria parasites seen or RDT Pf/Pan positive; reactive for serology);
   - specimen type → 10.1 and 10.7 columns;
-  - MedSync rejection codes → RS01–RS14;
+  - Tether rejection codes → RS01–RS14;
   - availability reasons → 10.5 columns;
   - stock items → Section 6 tracer rows.
   - **Unmapped orderable tests are listed** on the report. A test goes to an "Others" row (HE09, MB08, CX07) only by an explicit mapping.
@@ -1004,7 +1004,7 @@ Scenarios:
 - **S7** Months of stock and quantity to maximum compute from issues. An item with 1 month of history shows "Not enough history".
 - **S8** A weekly count with a discrepancy needs a reason and adjusts the ledger.
 - **S9** Expected use from released tests differs from issues beyond the tolerance; the item is listed as possible wastage. Nothing blocks.
-- **S10** Lots on hand at switch-on are recorded as accepted (before MedSync) with the laboratory lead's statement.
+- **S10** Lots on hand at switch-on are recorded as accepted (before Tether) with the laboratory lead's statement.
 
 **STOP 4.** Report scenario results, screenshots against artboards 5 and 6, and the migration check.
 

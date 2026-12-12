@@ -5,7 +5,7 @@ import { getAuthState } from "@/lib/auth";
 import { ClaimInvitationForm } from "./_components/form";
 
 export const metadata: Metadata = {
-  title: "Claim hospital admin role · MedSync",
+  title: "Claim hospital admin role · Tether",
   robots: { index: false, follow: false },
 };
 

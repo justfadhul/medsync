@@ -6,7 +6,7 @@ import { PointList, Section, SectionHeader } from "./primitives";
 
 /**
  * S4 — For patients. What the patient gets on their own phone, the phone mock,
- * and the CSO honesty line (visible, not a footnote: MedSync is not an
+ * and the CSO honesty line (visible, not a footnote: Tether is not an
  * emergency service, and the team only sees readings once the hospital is on).
  */
 export function Patients() {

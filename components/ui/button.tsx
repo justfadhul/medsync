@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 /**
- * MedSync Chroma button (ADR 0162): 32px default, `label` 13/500, `radius-md`.
+ * Tether Chroma button (ADR 0162): 32px default, `label` 13/500, `radius-md`.
  * One teal primary per view; place hues never colour a button; red is the
  * emergency button only.
  */

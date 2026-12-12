@@ -279,7 +279,7 @@ export const EXPIRY = {
   disposalRef: "Reference (board of survey, NDA supervision or the supplier's note)",
   disposalOn: "Date of disposal",
   disposalNote:
-    "Disposal is done outside MedSync under the hospital's procedure. MedSync records the reference and the date; it does not record or certify destruction.",
+    "Disposal is done outside Tether under the hospital's procedure. Tether records the reference and the date; it does not record or certify destruction.",
   returnToSupplier: "Return to supplier",
   returnTitle: (what: string) => `Return ${what} to the supplier`,
   supplier: "Supplier (one that takes returns)",
@@ -315,7 +315,7 @@ export const RECALL = {
   noticeDate: "Notice date",
   statedClass: "Class, as stated in the notice",
   classes: { A: "Class A", B: "Class B", C: "Class C", not_stated: "Not stated" },
-  classNote: "MedSync never assigns a class.",
+  classNote: "Tether never assigns a class.",
   level: "Level the notice names",
   instructions: "What the notice says to do",
   blockedNow:
@@ -392,10 +392,10 @@ export const RECALL = {
   printReconciliation: "Print the reconciliation",
   reconciliationTitle: "Recall stock reconciliation",
   reconciliationNote:
-    "For the hospital to give its supplier or the NDA on request. MedSync does not send it.",
+    "For the hospital to give its supplier or the NDA on request. Tether does not send it.",
   listPrintNote: "For pharmacy staff only. This print is logged.",
   sent: (n: number, printed: number) => `${n} sent; ${printed} on the printed list for follow-up.`,
-  ncdNote: "Only a person sends; MedSync never sends on its own.",
+  ncdNote: "Only a person sends; Tether never sends on its own.",
   figures: {
     received: "Received",
     issued: "Issued",

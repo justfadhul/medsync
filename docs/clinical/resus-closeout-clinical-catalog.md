@@ -1,4 +1,4 @@
-# MedSync — Resus · Close-out: Clinical Catalog
+# Tether — Resus · Close-out: Clinical Catalog
 
 ### Handover, level of care, capability-aware destination, boarding, after-death tasks, Utstein data, debrief, idle episodes
 

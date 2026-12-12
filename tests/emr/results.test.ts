@@ -131,7 +131,7 @@ describe("trust (D-EMR-08)", () => {
 });
 
 describe("lab context", () => {
-  it("ignores a MedSync range: MedSync never supplies one", () => {
+  it("ignores a Tether range: Tether never supplies one", () => {
     expect(
       readLabContext({ referenceRange: { low: 1, high: 2, unit: "x", source: "medsync" } })
         .referenceRange,
@@ -151,7 +151,7 @@ describe("lab context", () => {
 });
 
 describe("abnormal flag from the laboratory's own range", () => {
-  it("no range and no lab flag → no flag (never a MedSync range)", () => {
+  it("no range and no lab flag → no flag (never a Tether range)", () => {
     expect(labFlag(v())).toEqual({ flag: null, basis: "no_range", text: null });
   });
   it("below the lab's low → L", () =>

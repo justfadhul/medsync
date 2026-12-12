@@ -7,7 +7,7 @@ import { suggestedReadingKinds } from "@/lib/patient/self-tracking";
 import { READING_KINDS } from "@/lib/patient/self-tracking-constants";
 import { LogReadingForm } from "../_components/log-reading-form";
 
-export const metadata: Metadata = { title: "Log a reading · MedSync" };
+export const metadata: Metadata = { title: "Log a reading · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {
@@ -29,7 +29,7 @@ export default async function LogReadingPage({ searchParams }: PageProps) {
   return (
     <div className="flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Tracking"
+        eyebrow="Tether · Tracking"
         title="Log a reading"
         description="A small entry is better than a perfect one. Only you can see this."
         backHref="/patient/track"

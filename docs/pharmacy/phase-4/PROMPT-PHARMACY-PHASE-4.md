@@ -56,7 +56,7 @@
 
 ## 0. What we are building, in one paragraph
 
-After Phases 1 to 3 the hospital supplies, stocks and reviews medicines well, but a patient on long-term treatment still comes back to clinic, queues, and sees a doctor only to be given the same prescription. When the hospital is out of stock, the patient leaves with a slip and walks the town. MedSync already knows when each supply will run out (Phase 1 ML-3), and every supply record can name a dispensing point outside the hospital (Phase 1 E-PH1-04). This slice closes the loop:
+After Phases 1 to 3 the hospital supplies, stocks and reviews medicines well, but a patient on long-term treatment still comes back to clinic, queues, and sees a doctor only to be given the same prescription. When the hospital is out of stock, the patient leaves with a slip and walks the town. Tether already knows when each supply will run out (Phase 1 ML-3), and every supply record can name a dispensing point outside the hospital (Phase 1 E-PH1-04). This slice closes the loop:
 
 - **Repeats.** A prescriber may authorise further supplies of a long-term medicine on the prescription itself. They set how many, at what interval and until when, as the law reads (s.37(5) of the 2026 Act; Appendix F). Without that authorisation, a refill is a **renewal request** to a clinician, never a supply.
 - **Refills.** The patient, or the pharmacy, asks for a refill when it falls due. The pharmacy prepares it against a prescription that still allows it and sets it aside for a stated time. The patient is told it is ready without the medicine being named, and it is handed over with the same identity checks as any supply.
@@ -78,7 +78,7 @@ After Phases 1 to 3 the hospital supplies, stocks and reviews medicines well, bu
 ## 1. Ground truth and reading order
 
 1. **The repo wins** over this prompt, the roadmap and the canvases. Report every disagreement at STOP 0.
-2. **The plan:** the *MedSync Pharmacy Roadmap*, "Phase 4: The network" and the e-pharmacy section (https://claude.ai/artifact/WfJbaaKpAKVdYvu1Tmpxkn). Where this prompt departs from it, 5.12 says where and why.
+2. **The plan:** the *Tether Pharmacy Roadmap*, "Phase 4: The network" and the e-pharmacy section (https://claude.ai/artifact/WfJbaaKpAKVdYvu1Tmpxkn). Where this prompt departs from it, 5.12 says where and why.
 3. **The UI reference:** boards **4.1 to 4.4** in *Pharmacy UI Preview · Tide* (https://claude.ai/artifact/72auX94F4FPogmCi32ELDf):
    - 4.1, the patient's refill page;
    - 4.2, refill requests at the pharmacy;
@@ -170,7 +170,7 @@ After Phases 1 to 3 the hospital supplies, stocks and reviews medicines well, bu
    - the prescriber's name, cadre and council number;
    - the hospital, its pharmacy's phone, and the routing reference.
 
-   It never sees a diagnosis, a problem, other medicines, results, the date of birth, the phone number, the MedSync number or any other record. A test proves the partner read returns these fields and no others.
+   It never sees a diagnosis, a problem, other medicines, results, the date of birth, the phone number, the Tether number or any other record. A test proves the partner read returns these fields and no others.
 7. **One supply per authorised quantity, wherever it happens.** The first supply belongs to the line, as in Phase 1. Each repeat after it is a **repeat instance** (RI-1), supplied once.
    - The hospital and the partner lock the same line, or the same instance, and the second attempt is refused with the first supply named.
    - A routing code works once.
@@ -186,7 +186,7 @@ After Phases 1 to 3 the hospital supplies, stocks and reviews medicines well, bu
    - A collector named by the patient is recorded with their relationship.
    - The partner never sees the value it checks.
 10. **The paper still applies until the law says otherwise.**
-    - A partner supply is recorded against the patient's **printed prescription**, presented at the partner, carrying the routing code. MedSync's record is the verification and the closure, not the prescription, until legal question 1 is answered in writing.
+    - A partner supply is recorded against the patient's **printed prescription**, presented at the partner, carrying the routing code. Tether's record is the verification and the closure, not the prescription, until legal question 1 is answered in writing.
     - A repeat is printed on the prescription in the signed wording.
 11. **Informs, never blocks care.** Nothing in this slice prevents a prescriber prescribing, a patient attending clinic, or the window supplying a new prescription. **The only hard stops in this slice are:**
     - no repeat beyond the authorisation;
@@ -202,13 +202,13 @@ After Phases 1 to 3 the hospital supplies, stocks and reviews medicines well, bu
     - Messages never name a medicine, a condition, a clinic or a prescriber.
     - A message may name the hospital by its message name and a partner pharmacy by its trading name, because neither reveals a condition. The CSO signs this reading (D-PH4-16).
     - The banned-term scan covers every new template.
-13. **Neutral choice.** Partners are offered to a patient by distance or alphabetically, never ranked by any commercial relationship. Any interest MedSync, its owners or the hospital hold in a partner is disclosed on the partner's record and to the patient on the choosing screen (D-PH4-14).
+13. **Neutral choice.** Partners are offered to a patient by distance or alphabetically, never ranked by any commercial relationship. Any interest Tether, its owners or the hospital hold in a partner is disclosed on the partner's record and to the patient on the choosing screen (D-PH4-14).
 14. **Red is a safety property.** This slice adds no red.
     - Past due, early, no repeats left, licence expiring, licence expired, declined and not collected are amber, each with an icon and a word.
     - Nothing is green.
 15. **Behind flags, stack as found.**
     - Four per-hospital flags, off by default: `pharmacyRepeats`, `pharmacyRefills`, `pharmacyNetwork`, `pharmacyNetworkMessages`.
-    - One platform flag, off by default: `networkRegistry`, the MedSync-level partner register.
+    - One platform flag, off by default: `networkRegistry`, the Tether-level partner register.
     - With all off, behaviour matches the Phase 1 baseline.
     - TypeScript strict, no `any`, Zod on every action, AAL2, the house action contract.
     - No new dependency without stopping to flag it. Tokens only. Print with CSS only. Node 22 and pnpm. en-GB.
@@ -246,7 +246,7 @@ After Phases 1 to 3 the hospital supplies, stocks and reviews medicines well, bu
 5. **The patient chooses where.** The hospital, or a partner they choose, after being told in plain words what the partner will see.
 6. **A partner sees one line, not a record.**
 7. **A code works once.** Every routed line has one code, printed on the patient's paper, and it stops working when supplied.
-8. **Say what is not done.** No delivery. No payment taken or recorded for partners. No routing of controlled drugs. No online ordering from a pharmacy MedSync does not know.
+8. **Say what is not done.** No delivery. No payment taken or recorded for partners. No routing of controlled drugs. No online ordering from a pharmacy Tether does not know.
 
 **Budgets** (baseline at Step 0 where one exists; met by Step 10)
 
@@ -327,10 +327,10 @@ Behind `pharmacyRefills`. **Web only** (Gate CG); the data contract is built so 
 - **Partner pharmacies,** behind `pharmacyNetwork`:
   - those with an agreement with this hospital in force, whose licence is in date, and whose routing list covers every chosen medicine;
   - listed by district and then alphabetically (Law 13), with the area, opening times as text, and any disclosed interest;
-  - **no stock and no price are shown**, because MedSync does not know a partner's stock or prices. The partner confirms before the patient travels (5.9).
+  - **no stock and no price are shown**, because Tether does not know a partner's stock or prices. The partner confirms before the patient travels (5.9).
 - **Choosing a partner shows, before anything is sent**, in signed wording:
 
-  > {Pharmacy} will see your name, age and sex, these medicines and how to take them, and your prescriber's name. It will not see anything else in your record. When you collect, it will ask your date of birth or phone number and MedSync will check it, without showing it to them. You will pay {Pharmacy} directly. Take your printed prescription with you.
+  > {Pharmacy} will see your name, age and sex, these medicines and how to take them, and your prescriber's name. It will not see anything else in your record. When you collect, it will ask your date of birth or phone number and Tether will check it, without showing it to them. You will pay {Pharmacy} directly. Take your printed prescription with you.
 
   The patient ticks **I agree to {Pharmacy} seeing this**. That is the consent (RT-2). Without it, the partner cannot be chosen.
 - A medicine that cannot be routed (never-routed list, controlled, not on the routing list) is shown as *"Collect this one at the hospital"*, and the request is split.
@@ -369,12 +369,12 @@ Behind `networkRegistry`.
   - premises address with district (UBOS hierarchy);
   - the responsible pharmacist's name and Pharmacy Board registration number, with the certificate's expiry if it has one;
   - phone, opening times (text);
-  - **disclosed interests** (any ownership or commercial link to MedSync, its owners, or a hospital it partners with, in words);
+  - **disclosed interests** (any ownership or commercial link to Tether, its owners, or a hospital it partners with, in words);
   - status, a projection (PN-2): `applied` · `in_force` · `re-verification overdue` · `licence expired` · `suspended` · `withdrawn`.
-- **Verification** (D-PH4-09): the verifier checks the uploaded licence and the responsible pharmacist's registration against the documents, and against the regulator's public records where one can be consulted, and records what was checked, how and when. A second approver confirms (four-eyes). **MedSync never says the regulator verified anything.** The record says *"Documents checked by MedSync on {date}"*.
+- **Verification** (D-PH4-09): the verifier checks the uploaded licence and the responsible pharmacist's registration against the documents, and against the regulator's public records where one can be consulted, and records what was checked, how and when. A second approver confirms (four-eyes). **Tether never says the regulator verified anything.** The record says *"Documents checked by Tether on {date}"*.
 - **Expiry:** the partner shows as *licence expired* from the day after the licence's expiry date, by the projection, not by a job that might fail. From that day it is offered to no patient and can record no supply (Law 11). Re-verification is due each year (the signed period) and at every licence renewal.
-- **Suspension** (by MedSync or by any partnering hospital for its own agreement): with a reason; open routings return to the hospital's With a partner tab as *"Partner suspended: arrange supply"*.
-- **Partner staff:** partner pharmacists and pharmacy technicians join through onboarding's clinical-staff path, anchored to their council registration, attached to the partner organisation, MFA on. A partner's responsible pharmacist approves its own staff; MedSync's verifier confirms the first one.
+- **Suspension** (by Tether or by any partnering hospital for its own agreement): with a reason; open routings return to the hospital's With a partner tab as *"Partner suspended: arrange supply"*.
+- **Partner staff:** partner pharmacists and pharmacy technicians join through onboarding's clinical-staff path, anchored to their council registration, attached to the partner organisation, MFA on. A partner's responsible pharmacist approves its own staff; Tether's verifier confirms the first one.
 
 ### 5.7 Agreements (hospital side)
 Behind `pharmacyNetwork`, in the hospital admin's Departments and services area under Pharmacy.
@@ -417,7 +417,7 @@ Behind `pharmacyNetwork` for the routing hospital, at `/network`, for partner st
   - **Explained** (tick, with the language).
   - **The supplying pharmacist:** the signed-in user's name and registration. A technician's supply names the supervising pharmacist on duty (s.32), chosen from the partner's `network.supply` users.
   - **Record supply:** the hospital's line closes as `supplied` with the partner as supplying organisation (Phase 1 E-PH1-04), the patient's list shows *"Supplied by {Pharmacy}"*, the prescriber sees it on the problem card, and the code stops working. A part supply leaves the rest open with the hospital.
-- **Supplied:** the partner's own record of what it supplied through MedSync, for its own books (s.40). It holds no other patient data.
+- **Supplied:** the partner's own record of what it supplied through Tether, for its own books (s.40). It holds no other patient data.
 - **Licence and staff:** the partner's licence and expiry, its responsible pharmacist, its staff, its agreements (which hospitals, which medicines), and a warning from the signed renewal window before expiry: *"Your licence expires on {date}. Upload the renewed licence to keep receiving prescriptions."*
 - **What a partner can never do:** see a patient who has not been routed to it; search patients; route onward; change a prescription; record a supply without a code; record a controlled drug.
 
@@ -426,10 +426,10 @@ Behind `pharmacyNetworkMessages` and the hospital's live-SMS setting (Phase 1 MS
 
 | Kind | Wording |
 |---|---|
-| Refill due (opt-in by the patient) | *"{Hospital} pharmacy: a medicine supply is due soon. You can ask for it in MedSync or at the pharmacy."* |
-| Refill ready | *"{Hospital} pharmacy: your medicines are ready to collect until {date}. Bring your MedSync number."* Sent only while held |
+| Refill due (opt-in by the patient) | *"{Hospital} pharmacy: a medicine supply is due soon. You can ask for it in Tether or at the pharmacy."* |
+| Refill ready | *"{Hospital} pharmacy: your medicines are ready to collect until {date}. Bring your Tether number."* Sent only while held |
 | Sent to clinic | *"{Hospital}: your clinic has been asked to renew a medicine. We will tell you when it is done."* |
-| Renewal answered | *"{Hospital}: your clinic has answered about your medicine. Open MedSync or call {phone}."* |
+| Renewal answered | *"{Hospital}: your clinic has answered about your medicine. Open Tether or call {phone}."* |
 | Partner accepted | *"{Pharmacy} can supply your medicines. Take your printed prescription with you."* |
 | Partner declined or no answer | *"{Pharmacy} cannot supply your medicines. Contact {Hospital} pharmacy on {phone}."* |
 | Not collected | *"{Hospital} pharmacy: your medicines are still waiting until {date}."* Once only |
@@ -451,8 +451,8 @@ A CSV of counts for holders of `pharmacy.manage`, logged, with no identifiers.
 - **Refills need a repeat the prescriber authorised, or a renewal.** The roadmap says the pharmacy "prepares it against a valid prescription". Under s.37(5) of the 2026 Act a prescription is fully dispensed after one supply unless it states repeats and intervals, so the Repeats step and the renewal request are built here.
 - **Board 4.1** shows strengths, quantities and "About 5 days left". The page shows `[strength]` and `[quantity]` until signed, and a due date only from a recorded refill date.
 - **Board 4.2's** "Prescription allows 2 more supplies" is exactly what the authorisation stores; "Ran out about 12 days ago" is shown only from a recorded refill date.
-- **Board 4.3** says the partner was "checked by MedSync … each year". The record says what was checked and how, and never that the regulator verified it.
-- **Board 4.4** shows partner stock ("Both in stock") and a price. MedSync knows neither. The partner accepts or declines before the patient travels, and no price is shown.
+- **Board 4.3** says the partner was "checked by Tether … each year". The record says what was checked and how, and never that the regulator verified it.
+- **Board 4.4** shows partner stock ("Both in stock") and a price. Tether knows neither. The partner accepts or declines before the patient travels, and no price is shown.
 - **"Ready from tomorrow, 10:00"** promises a time. The patient is told only when it is ready, and how long it is held.
 - **No figure on any board is a signed value.**
 
@@ -502,7 +502,7 @@ A CSV of counts for holders of `pharmacy.manage`, logged, with no identifiers.
 - **RN-4** It never closes by itself (test as RF-5).
 
 ### 6.5 The partner register (`lib/network/partners.ts`)
-- **PN-1** A partner pharmacy is an organisation of kind `partner_pharmacy`, global to MedSync, with the fields in 5.6. One partner may have agreements with many hospitals.
+- **PN-1** A partner pharmacy is an organisation of kind `partner_pharmacy`, global to Tether, with the fields in 5.6. One partner may have agreements with many hospitals.
 - **PN-2** **In force on a date** = verified and confirmed, not suspended or withdrawn, licence expiry ≥ that date, re-verification not overdue (PN-3), the responsible pharmacist recorded, and, where the signed rule asks, their registration in date. Status is a pure projection, evaluated at every routing and every supply; no scheduled job is relied on.
 - **PN-3** Re-verification due = last verification + the signed period, or the licence's expiry if earlier. Due and overdue are listed for the verifier; overdue makes the partner **not in force** (D-PH4-09).
 - **PN-4** Verification and its confirmation are two different people (four-eyes), and neither may hold a disclosed interest in the partner. The same exclusion applies to `savePartnerAgreement`, `switchAgreementOn` and their second approver.
@@ -606,7 +606,7 @@ Claim a block in `docs/NUMBERS.md` before writing any migration or ADR: 20 migra
 | Prescriber who may prescribe for the patient | Write and stop repeat authorisations; read and answer renewal requests for their patients |
 | The patient | Their own refill requests, renewal requests, collectors, routings and consents; create and withdraw their own |
 | Partner pharmacy staff | `partnerLineView` for lines routed to their pharmacy, only while routed, accepted or supplied; their own supplies; their organisation's record. **Nothing else, including other partners' data** |
-| MedSync network verifier (superadmin role) | Partner records, verifications, status; no patient data |
+| Tether network verifier (superadmin role) | Partner records, verifications, status; no patient data |
 | Hospital admin | Agreements and settings; aggregates; no PHI |
 | Lab staff, reception, other hospitals, superadmin without break-glass, anonymous | Denied |
 | Any client, direct INSERT, UPDATE or DELETE | Denied everywhere |
@@ -629,11 +629,11 @@ All follow the house contract: Zod with a client key → `getUser()` → AAL2 �
 | `recordConsent`, `withdrawConsent` | The patient (or proxy) in the app; `pharmacy.dispense` at the window, naming the patient |
 | `routeLine`, `withdrawRouting` | `pharmacy.dispense` at the routing point |
 | `applyAsPartner`, `uploadPartnerDocument` | An authenticated applicant who has completed onboarding's council-anchored pharmacist path; becomes `network.admin` once the partner is verified |
-| `confirmFirstPartnerStaff` | MedSync network verifier |
+| `confirmFirstPartnerStaff` | Tether network verifier |
 | `pauseAgreement` | `pharmacy.manage` + second approver |
 | `lookupRoutingCode` | `network.supply`, `network.record` (rate-limited) |
 | `checkPartnerIdentifier`, `recordPartnerIdentifiedAnotherWay` | `network.supply`, `network.record` (attempt cap per routing) |
-| `verifyPartner`, `confirmVerification`, `suspendPartner`, `reinstatePartner` | MedSync network verifier; confirmation by a second one |
+| `verifyPartner`, `confirmVerification`, `suspendPartner`, `reinstatePartner` | Tether network verifier; confirmation by a second one |
 | `savePartnerAgreement`, `switchAgreementOn`, `endAgreement` | `pharmacy.manage` + hospital admin, second approver |
 | `answerRouting` (accept, decline) | `network.supply`, `network.record` |
 | `recordPartnerSupply` | `network.supply`; `network.record` naming the supervising pharmacist |
@@ -816,7 +816,7 @@ As Section 4, plus: the partner workspace under 120 KB of JS gzipped (partners m
 - **The partner read is logged per open**, and the hospital's pharmacy in charge can see which partner opened which routed line and when.
 - **Codes:** single use; random; not guessable; no patient data; rate-limited lookups (signed limit) with lockout, and lookups by partners only.
 - **Data protection:** a routing shares personal data with a third party. Consent per routing (RT-2), the agreement's data-sharing terms (D-PH4-10), the minimum fields (Law 6), and the legal answer (Appendix E, question 3) are all required before `pharmacyNetwork` goes live.
-- **The governance gap stays documented.** Fadhul holds superadmin, CSO and audit-reviewer roles. Any partner in which he or another MedSync owner has an interest is disclosed (Law 13), and that person does not verify or approve that partner, or any agreement with it.
+- **The governance gap stays documented.** Fadhul holds superadmin, CSO and audit-reviewer roles. Any partner in which he or another Tether owner has an interest is disclosed (Law 13), and that person does not verify or approve that partner, or any agreement with it.
 
 ## 13. Numbers to report at the final STOP
 
@@ -848,26 +848,26 @@ As Section 4, plus: the partner workspace under 120 KB of JS gzipped (partners m
 | D-PH4-06 | Holding | A prepared refill is set aside in a `prepared` location for signed days, released only by a person; this reverses Phase 1 E-PH1-03 for refills only |
 | D-PH4-07 | Early and late | Too early (before the interval less the signed tolerance) goes to the clinic; late is supplied and shown to the clinic |
 | D-PH4-08 | Not collected | Listed after the hold; released or held longer by a person; the clinic told after a second miss in a row; the NCD recall list reads it |
-| D-PH4-09 | Verifying partners | A named MedSync verifier checks licence and responsible pharmacist documents, against public records where one can be consulted, with a second approver; annual re-verification and at licence renewal; the record never claims regulator verification. **Name the verifier** |
-| D-PH4-10 | The agreement | A service and data-sharing agreement per hospital and partner, drafted by the lawyer: minimum data, purpose, retention, no onward routing or marketing, breach notice, audit access, termination. MedSync is not a party unless the lawyer advises otherwise |
+| D-PH4-09 | Verifying partners | A named Tether verifier checks licence and responsible pharmacist documents, against public records where one can be consulted, with a second approver; annual re-verification and at licence renewal; the record never claims regulator verification. **Name the verifier** |
+| D-PH4-10 | The agreement | A service and data-sharing agreement per hospital and partner, drafted by the lawyer: minimum data, purpose, retention, no onward routing or marketing, breach notice, audit access, termination. Tether is not a party unless the lawyer advises otherwise |
 | D-PH4-11 | The paper at the partner | The printed prescription with the routing code is presented at the partner until legal question 1 allows an electronic-only routed prescription |
 | D-PH4-12 | Who supplies at a partner | A pharmacist, or a technician under a named supervising pharmacist on duty (s.32) |
-| D-PH4-13 | Payment at a partner | Between the patient and the partner. MedSync records no price and no payment for partner supplies |
-| D-PH4-14 | Neutral listing and disclosed interests | By district then alphabetically; any interest of MedSync, its owners or the hospital disclosed on the partner record and on the choosing screen; an interested person never verifies or approves that partner. **This applies to any pharmacy Fadhul or MedSync owns** |
-| D-PH4-15 | Partner staff identity | Onboarding's council-anchored clinical-staff path; MFA; the responsible pharmacist approves staff after MedSync confirms the first |
+| D-PH4-13 | Payment at a partner | Between the patient and the partner. Tether records no price and no payment for partner supplies |
+| D-PH4-14 | Neutral listing and disclosed interests | By district then alphabetically; any interest of Tether, its owners or the hospital disclosed on the partner record and on the choosing screen; an interested person never verifies or approves that partner. **This applies to any pharmacy Fadhul or Tether owns** |
+| D-PH4-15 | Partner staff identity | Onboarding's council-anchored clinical-staff path; MFA; the responsible pharmacist approves staff after Tether confirms the first |
 | D-PH4-16 | Names in messages | The hospital's message name and the partner's trading name may appear; never a medicine, quantity, clinic, prescriber or condition |
 | D-PH4-17 | Delivery | Not in this slice (legal question 4) |
 | D-PH4-18 | The e-pharmacy | Not in this slice. This slice builds its anchors: repeats, refills, the partner register, consent and single-use routing |
 | D-PH4-19 | Regulator's name in copy | One signed string, "National Drug Authority" until the 2026 Act commences, then "National Drug and Health Products Authority" |
-| D-PH4-20 | The permission map, version 5 | Appendix A: no new `pharmacy.*` permission; three `network.*` permissions for partner staff; a MedSync network verifier role |
+| D-PH4-20 | The permission map, version 5 | Appendix A: no new `pharmacy.*` permission; three `network.*` permissions for partner staff; a Tether network verifier role |
 | D-PH4-21 | Pharmacist-first repeats | Each repeat instance of a pharmacist-first line needs a fresh pharmacist's acceptance, at the hospital, before it is prepared or routed |
 | E-PH4-01 | One supply record | Partner supplies are Phase 1 supply rows of a partner variant (RT-5), naming the partner as supplying organisation; no second table |
-| E-PH4-02 | No partner stock | MedSync holds no partner stock or prices; the partner accepts or declines |
+| E-PH4-02 | No partner stock | Tether holds no partner stock or prices; the partner accepts or declines |
 | E-PH4-03 | One code | A routed line has one single-use code |
 | E-PH4-04 | Delivery | Three merges; refills live without the network |
 
 ## 15. Out of scope (leave clean seams)
-- **The e-pharmacy:** online ordering from a pharmacy not in the network, delivery and couriers, online payment, MedSync operating a pharmacy, marketing to patients.
+- **The e-pharmacy:** online ordering from a pharmacy not in the network, delivery and couriers, online payment, Tether operating a pharmacy, marketing to patients.
 - **Not here at all:**
   - any automatic repeat or renewal;
   - repeats of controlled drugs;
@@ -913,7 +913,7 @@ Earlier versions stand. This slice adds no `pharmacy.*` permission.
 | Partner responsible pharmacist (`network.admin`) | The partner's record, documents and staff |
 | Partner pharmacist (`network.supply`) | Answer routings; record supplies |
 | Partner pharmacy technician (`network.record`) | Answer routings; record supplies naming the supervising pharmacist |
-| MedSync network verifier (superadmin role, two people) | Verify, confirm, suspend and reinstate partners; no patient data |
+| Tether network verifier (superadmin role, two people) | Verify, confirm, suspend and reinstate partners; no patient data |
 | Hospital admin | Agreements (with the pharmacy in charge), settings, aggregates; no PHI |
 | The patient, or a recorded proxy | Request refills, name collectors, choose where, give and withdraw consent |
 | Superadmin | Nothing new without break-glass, beyond the verifier role |
@@ -932,13 +932,13 @@ Earlier versions stand. This slice adds no `pharmacy.*` permission.
 | Patient, allowed | {n} more supplies allowed until {date}. Next review by {date}. |
 | Patient, ready | Ready to collect at {place}, until {date}. |
 | Patient, not possible | Not possible: {reason}. {What to do}. |
-| Consent | {Pharmacy} will see your name, age and sex, these medicines and how to take them, and your prescriber's name. It will not see anything else in your record. When you collect, it will ask your date of birth or phone number and MedSync will check it, without showing it to them. You will pay {Pharmacy} directly. Take your printed prescription with you. |
+| Consent | {Pharmacy} will see your name, age and sex, these medicines and how to take them, and your prescriber's name. It will not see anything else in your record. When you collect, it will ask your date of birth or phone number and Tether will check it, without showing it to them. You will pay {Pharmacy} directly. Take your printed prescription with you. |
 | Consent tick | I agree to {Pharmacy} seeing this. |
 | Collect here instead | Collect this one at the hospital. |
 | Routed print | Routed to {Pharmacy}. Code {code}. This prescription can be supplied once. |
 | Partner, minimum | You see only what is needed to supply this medicine. The patient's diagnosis, other medicines and results stay with the hospital. |
 | Partner, licence warning | Your licence expires on {date}. Upload the renewed licence to keep receiving prescriptions. |
-| Verified | Documents checked by MedSync on {date}. |
+| Verified | Documents checked by Tether on {date}. |
 | Partner suspended | Partner suspended: arrange supply. |
 | Messages | The seven kinds in 5.10 |
 
@@ -971,7 +971,7 @@ Earlier versions stand. This slice adds no `pharmacy.*` permission.
 | Minimum repeat interval (at least one day), partner identity-attempt cap | Pharmacist reviewer + CSO | No Repeats step is shown; no routing can be supplied |
 | Renewal decline reasons | CSO | Renewals can be answered only by Renew or Book a visit |
 | Routing list, never-routed list, response window, decline and withdrawal reasons | Pharmacist reviewer + CSO (lists); pharmacy in charge (reasons, window) | Nothing can be routed |
-| Verification standard, re-verification period, licence warning window (platform) | CSO + MedSync's legal adviser | No partner can be verified |
+| Verification standard, re-verification period, licence warning window (platform) | CSO + Tether's legal adviser | No partner can be verified |
 | Agreement template | Lawyer + CSO | No agreement can be switched on |
 | Consent wording, print wording, patient copy, message templates (two-user approval) | CSO + pharmacist reviewer | The matching screen, print or message is unavailable |
 
@@ -988,7 +988,7 @@ Earlier versions stand. This slice adds no `pharmacy.*` permission.
 
 1. Is an electronic prescription, or an electronic record of repeats, valid under the 2026 Act (s.37) and the Electronic Signatures Act? Until answered, the paper prescription is presented (D-PH4-11).
 2. Does a repeat authorisation printed as in Appendix B satisfy s.37(5) ("the number of times and the intervals")? Must the "not after" date also appear? What is the position under the 1993 Act while the 2026 Act has not commenced?
-3. Under the Data Protection and Privacy Act 2019, is per-routing consent in the signed wording a sufficient basis to share the Law 6 fields with a partner pharmacy, and must the hospital, the partner or MedSync register with the Personal Data Protection Office for this processing?
+3. Under the Data Protection and Privacy Act 2019, is per-routing consent in the signed wording a sufficient basis to share the Law 6 fields with a partner pharmacy, and must the hospital, the partner or Tether register with the Personal Data Protection Office for this processing?
 4. May a hospital or partner deliver medicines to a patient's home, or hand them to a courier? (Out of scope until answered.)
 5. May a hospital pharmacy set aside dispensed medicines for later collection by a named collector, and may a partner supply against a prescription issued by another facility, under the hospital's and the partner's licences?
 6. For programme medicines, which authority approves a community retail pharmacy distribution arrangement (D-PH4-05)?
@@ -999,7 +999,7 @@ Earlier versions stand. This slice adds no `pharmacy.*` permission.
 - *Optimizing the Community Retail Pharmacy Distribution Points*, Kabale RRH, ICAP CQUIN poster B25 (2022).
 - *Community drug distribution points (CDDPs), Uganda*, differentiatedservicedelivery.org (TASO model).
 - The roadmap's sources on online pharmacy services in Kampala (January 2026) and NDA's position, not re-opened.
-- Not established: whether the 2026 Act has commenced; any online-pharmacy regulation since January 2026; a public, searchable register of licensed pharmacies or registered pharmacists that MedSync could consult.
+- Not established: whether the 2026 Act has commenced; any online-pharmacy regulation since January 2026; a public, searchable register of licensed pharmacies or registered pharmacists that Tether could consult.
 
 ## Appendix F: The law changed since Phases 1 to 3 (for the lawyer and the CSO)
 

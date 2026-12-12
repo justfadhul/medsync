@@ -410,7 +410,7 @@ interface CountAnswer {
 }
 
 /**
- * The count screen: names, units and batches only (S20b). What MedSync held comes back only in the
+ * The count screen: names, units and batches only (S20b). What Tether held comes back only in the
  * server's answer, after the figures are committed. One figure per product is offered only when the
  * ward's allocation rule is signed, and never for a controlled product (D-PH2-07).
  */

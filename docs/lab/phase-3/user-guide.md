@@ -3,7 +3,7 @@
 **Draft wording**, for the CSO to check before go-live. Everything below appears only where the hospital's flag is
 on (`labStock`, `labEquipment`, `labQc`, `labQcHold`, `labEqa`, `labPoctQuality`, `labHmis`, `labReports`), and no
 flag goes live in production until the Phase 3 copy (`LAB3_COPY_STATUS`) is signed. Every target, range, level,
-window and validity the screens use is entered and signed by the hospital's laboratory lead: MedSync ships none.
+window and validity the screens use is entered and signed by the hospital's laboratory lead: Tether ships none.
 
 ## The technologist (QC run, the hold, the look-back)
 
@@ -44,7 +44,7 @@ window and validity the screens use is entered and signed by the hospital's labo
 - **Accept or reject a new lot** (Stock, Receive): a lot waits in acceptance until its plan is met (comparison
   samples within the criterion and, if the plan says so, an accepted QC run on the new lot). **Accept lot** or **Reject
   lot** with a reason; a rejected lot opens a nonconformity. Lots on the shelf at switch-on are recorded once as
-  "accepted (before MedSync)" with your written statement.
+  "accepted (before Tether)" with your written statement.
 - **Nonconformities**: you own the automatic ones (QC reject, failed control, rejected lot, temperature, EQA). Add
   actions, and after a QC reject **Authorise resumption** once a run has passed and the look-back is finished. **Close**
   needs the cause, every look-back result decided, every action done or cancelled with a reason, the effectiveness
@@ -61,7 +61,7 @@ window and validity the screens use is entered and signed by the hospital's labo
   after signing, the page says "{n} numbers changed after signing" and you **Prepare revision**. The mapping
   (`/lab/hmis/mapping`) is signed by you and the HMIS focal person, and only once every row is verified against the
   printed form or eHMIS.
-- **The parallel month**: keep the paper tally for one full month beside MedSync and explain every difference
+- **The parallel month**: keep the paper tally for one full month beside Tether and explain every difference
   (`docs/lab/phase-3/parallel-run.md`) before the paper tally stops.
 
 ## The store

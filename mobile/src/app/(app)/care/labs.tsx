@@ -9,7 +9,7 @@ import { tSpace, tType } from "@/theme/tide";
 
 /**
  * Lab tests (F-17, ADR 0342 §2). Real: the tests ordered on each shared visit,
- * newest first. No result values exist for patients anywhere in MedSync yet,
+ * newest first. No result values exist for patients anywhere in Tether yet,
  * so the screen shows none and says when they come, in the summary's words.
  */
 export default function LabsScreen() {

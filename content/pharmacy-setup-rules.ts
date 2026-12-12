@@ -36,7 +36,7 @@ export const RULES_TAB = {
   needsDb: "Rules need the 0274 database update. Until it is applied, nothing here can be changed.",
 
   // C1 header
-  heading: "Every rule MedSync enforces",
+  heading: "Every rule Tether enforces",
   count: (rules: number, groups: number) => `${rules} rules in ${groups} groups`,
   explain:
     "The same rules show as badges on Medicines, Places and People. A change applies once the in-charge and a second signer have both signed, and the checks use the new value from then on.",

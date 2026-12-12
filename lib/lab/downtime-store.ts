@@ -176,7 +176,7 @@ export interface DowntimeFormInput {
   resultedAt: Date;
   releasedOnPaperBy: string;
   outsidePeriodReason: string | null;
-  /** The MedSync order the paper form answers; or a new one transcribed from the paper request. */
+  /** The Tether order the paper form answers; or a new one transcribed from the paper request. */
   orderId: string | null;
   newOrder: {
     encounterId: string;
@@ -238,7 +238,7 @@ export async function enterDowntimeForm(ctx: WriteCtx, input: DowntimeFormInput)
     ); // S40, DT-4
   if (input.releasedOnPaperBy.trim().length < 2) throw invalid("Who released the result on paper?");
 
-  // The order: the one in MedSync, or transcribed from the paper request on the open visit.
+  // The order: the one in Tether, or transcribed from the paper request on the open visit.
   let orderId = input.orderId;
   if (!orderId) {
     if (!input.newOrder) throw invalid("Choose the request this form answers.");
@@ -287,7 +287,7 @@ export async function enterDowntimeForm(ctx: WriteCtx, input: DowntimeFormInput)
   )
     throw new EmrWriteError(
       "conflict",
-      "That request already has a result in MedSync, or was cancelled.",
+      "That request already has a result in Tether, or was cancelled.",
     );
 
   // The specimen, at the form's collection time (Law 9), then received.
@@ -308,7 +308,7 @@ export async function enterDowntimeForm(ctx: WriteCtx, input: DowntimeFormInput)
       .from(specimens)
       .where(eq(specimens.id, specimenId));
     if (sp && sp.at > input.resultedAt)
-      throw invalid("The specimen in MedSync was collected after the form's result time.");
+      throw invalid("The specimen in Tether was collected after the form's result time.");
   }
   if (status.state !== "in_progress")
     await receiveSpecimen(ctx, {

@@ -128,7 +128,7 @@ export const CHECKLIST: readonly ChecklistItem[] = [
     0,
     "Development overrides unset",
     "Production will not start with an override on.",
-    "MedSync support",
+    "Tether support",
     true,
     "mark",
     null,
@@ -138,7 +138,7 @@ export const CHECKLIST: readonly ChecklistItem[] = [
     0,
     "Demo data kept in its own project",
     "Nothing marked demo is in this hospital.",
-    "MedSync support",
+    "Tether support",
     true,
     "mark",
     null,
@@ -202,7 +202,7 @@ export const CHECKLIST: readonly ChecklistItem[] = [
     "opening",
     1,
     "Opening stock counted at every place",
-    "The first balance in MedSync. Count blind, then sign.",
+    "The first balance in Tether. Count blind, then sign.",
     "Store keeper",
     true,
     "auto",
@@ -325,7 +325,7 @@ export const OWNERS = [
   "Store keeper",
   "IT officer",
   "Records officer",
-  "MedSync support",
+  "Tether support",
   "A Luganda speaker",
   "Ward in-charges",
 ] as const;
@@ -338,7 +338,7 @@ export const PHASES = [
   ],
   [
     "Parallel run · 2 weeks",
-    "MedSync is the record. Paper registers continue beside it, and differences are checked daily.",
+    "Tether is the record. Paper registers continue beside it, and differences are checked daily.",
   ],
   ["Paper retired", "The in-charge and the medical superintendent stop the paper registers."],
 ] as const;
@@ -419,7 +419,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Days before the refill date",
     "e.g. 3",
     "3",
-    "MedSync {facility}: {first name}, your medicine refill is due on {date}. Please come to the OPD pharmacy. Reply STOP to stop.",
+    "Tether {facility}: {first name}, your medicine refill is due on {date}. Please come to the OPD pharmacy. Reply STOP to stop.",
   ),
   T(
     "refill_missed",
@@ -428,7 +428,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Days after the missed date",
     "comma-separated, e.g. 1, 7",
     "1, 7",
-    "MedSync {facility}: {first name}, we missed you on {date}. Please come for your medicine refill soon. Reply STOP to stop.",
+    "Tether {facility}: {first name}, we missed you on {date}. Please come for your medicine refill soon. Reply STOP to stop.",
   ),
   T(
     "course",
@@ -437,7 +437,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Day of the course to remind",
     "e.g. 3",
     "3",
-    "MedSync {facility}: {first name}, keep taking {medicine} until the course is finished, even if you feel better. Reply STOP to stop.",
+    "Tether {facility}: {first name}, keep taking {medicine} until the course is finished, even if you feel better. Reply STOP to stop.",
   ),
   T(
     "epi_tomorrow",
@@ -446,7 +446,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Days before the visit",
     "e.g. 1",
     "1",
-    "MedSync {facility}: {child name} is due for immunisation on {date}. Please bring the child health card. Reply STOP to stop.",
+    "Tether {facility}: {child name} is due for immunisation on {date}. Please bring the child health card. Reply STOP to stop.",
   ),
   T(
     "epi_defaulter",
@@ -455,7 +455,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Days after the missed visit",
     "comma-separated, e.g. 3, 14",
     "3, 14",
-    "MedSync {facility}: {child name} missed an immunisation on {date}. Please come to the EPI clinic this week. Reply STOP to stop.",
+    "Tether {facility}: {child name} missed an immunisation on {date}. Please come to the EPI clinic this week. Reply STOP to stop.",
     false,
   ),
   T(
@@ -465,7 +465,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Time to send, the evening before",
     "e.g. 18:00",
     "18:00",
-    "MedSync: Hello {first name}, you are on {shift} shift tomorrow, {date}, at {place}, {time}.",
+    "Tether: Hello {first name}, you are on {shift} shift tomorrow, {date}, at {place}, {time}.",
   ),
   T(
     "staff_change",
@@ -474,7 +474,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Sent when a published shift changes",
     "at once",
     "at once",
-    "MedSync: {first name}, your {date} shift changed. You are now on {shift} at {place}, {time}.",
+    "Tether: {first name}, your {date} shift changed. You are now on {shift} at {place}, {time}.",
   ),
   T(
     "staff_unpub",
@@ -483,7 +483,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Day to remind the in-charge",
     "e.g. Thursday 16:00",
     "Thursday 16:00",
-    "MedSync: next week's pharmacy roster is not published yet. Please publish it today.",
+    "Tether: next week's pharmacy roster is not published yet. Please publish it today.",
   ),
   T(
     "staff_licence",
@@ -492,7 +492,7 @@ export const SMS_TEMPLATES: readonly SmsTemplate[] = [
     "Days before the licence expires",
     "e.g. 30",
     "30",
-    "MedSync: {first name}, your practising licence expires on {date}. Please renew it and bring the new licence to the in-charge.",
+    "Tether: {first name}, your practising licence expires on {date}. Please renew it and bring the new licence to the in-charge.",
   ),
 ];
 
@@ -527,9 +527,9 @@ export const SETUP_REFUSAL: [string, string][] = [
   ["pharmacy_golive: no practice day is running", "No practice day is running."],
   [
     "pharmacy_golive: paper is retired only when live",
-    "Paper is retired only once MedSync is live.",
+    "Paper is retired only once Tether is live.",
   ],
-  ["pharmacy_golive: already live", "MedSync is already live."],
+  ["pharmacy_golive: already live", "Tether is already live."],
   ["things still block going live", "Something still blocks going live. Check again."],
   ["only the in-charge signs as in-charge", "Only the in-charge signs as in-charge."],
   ["only the medical superintendent signs", "Only the medical superintendent signs here."],

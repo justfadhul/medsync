@@ -7,9 +7,9 @@ import { DEFAULT_TIME_ZONE } from "@/supabase/functions/_shared/slots";
  *
  * Copy (CSO-provisional, GSM-7, ASCII only, one SMS part):
  *
- *   slot:    MedSync: {hospital}. {line}. {Tue 22 Sep, 9:30 AM}. Code {ABC123}.
+ *   slot:    Tether: {hospital}. {line}. {Tue 22 Sep, 9:30 AM}. Code {ABC123}.
  *            Show this at the desk.
- *   session: MedSync: {hospital}. {line}. {Tue 22 Sep}, position {23},
+ *   session: Tether: {hospital}. {line}. {Tue 22 Sep}, position {23},
  *            arrive {9:30-11:00 AM}. Code {ABC123}. Show this at the desk.
  *
  * Names are truncated to fit 160 characters; the code, the date and the
@@ -22,7 +22,7 @@ import { DEFAULT_TIME_ZONE } from "@/supabase/functions/_shared/slots";
 
 /** One GSM-7 part. Duplicated from sink.ts on purpose: this file imports nothing from it. */
 const MAX_CHARS = 160;
-const PREFIX = "MedSync: ";
+const PREFIX = "Tether: ";
 const SUFFIX = " Show this at the desk.";
 
 export interface ReceiptArgs {

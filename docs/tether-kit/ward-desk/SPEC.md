@@ -276,7 +276,7 @@ Reads `REVIEWS`. Stats: asked of your team · waiting for a reply.
 Opened from any list. Header: ← back; "Nurse {name} · {bed} · {room}"; name; "{who} · day {day} on Ward 3B ·
 {dx} · no known drug allergies"; score pill; round tag. Actions: **Round card**, **Prescribe** (§8),
 **Order**, **Call up** (if seniors above me; §5), **Clerking desk** (toast "On the real desk this opens
-MedSync's clerking desk for this admission, as it is").
+Tether's clerking desk for this admission, as it is").
 
 **Stay bar**: live counter "On the ward d hh:mm:ss" (from the first vitals set); "Day n · admitted {date}"; a
 seven-day strip with a dot per review that day, earlier/later week arrows; picking a day shows that day's

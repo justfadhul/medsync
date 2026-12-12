@@ -573,7 +573,7 @@ export async function saveLineDecisions(ctx: PharmacyCtx, input: z.infer<typeof 
   return { id: first! };
 }
 
-/** SU-12, 0131: the payment status, set before the hand-over. MedSync checks no payment. */
+/** SU-12, 0131: the payment status, set before the hand-over. Tether checks no payment. */
 export async function setPaymentStatus(ctx: PharmacyCtx, input: z.infer<typeof PaymentInput>) {
   const [done] = await ctx.tx
     .select({ id: pharmacyPaymentStatuses.id })

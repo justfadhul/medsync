@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { QcRunView } from "../../_views/run";
 import { labV2 } from "../../../_lib/places";
 
-export const metadata: Metadata = { title: "QC run · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "QC run · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

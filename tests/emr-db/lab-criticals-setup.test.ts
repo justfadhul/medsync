@@ -256,7 +256,7 @@ describe.skipIf(!laneOn)("Lab Phase 1 critical-results set-up", () => {
         editSmsTemplate(
           t,
           { userId: lead, hospitalId: h },
-          { kind: "level0", body: "MedSync: potassium 6.9 mmol/L on {place}." },
+          { kind: "level0", body: "Tether: potassium 6.9 mmol/L on {place}." },
           NOW,
         ),
       ),
@@ -266,7 +266,7 @@ describe.skipIf(!laneOn)("Lab Phase 1 critical-results set-up", () => {
         editSmsTemplate(
           t,
           { userId: lead, hospitalId: h },
-          { kind: "level0", body: "MedSync: result for {patient} on {place}." },
+          { kind: "level0", body: "Tether: result for {patient} on {place}." },
           NOW,
         ),
       ),

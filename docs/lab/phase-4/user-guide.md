@@ -19,7 +19,7 @@ Everything here appears only where the hospital has switched on `labReferral` (a
 2. Scan or type the partner's form number for each tube and tick every packing item. **Add to manifest** stays off
    until every identifier and item is done, and says what is missing.
 3. A tube for two destinations needs an **aliquot**: it gets its own lab number.
-4. A **high-risk** specimen never goes on a manifest. MedSync shows the outbreak procedure; record who you told. It
+4. A **high-risk** specimen never goes on a manifest. Tether shows the outbreak procedure; record who you told. It
    does not arrange the transport.
 5. **Seal** the manifest, **print** it (A4; a reprint says "Copy"), and record the **handover**: who took it and
    when. The manifest carries no patient names. Patient details travel on the request forms inside the package.
@@ -40,7 +40,7 @@ Everything here appears only where the hospital has switched on `labReferral` (a
 2. Type their number, the name and date of birth as printed, their report number, when it was reported and who
    authorised it. If these do not match the referral, nothing is filed: the report waits under **Waiting for a
    match**.
-3. Type each value **with the unit and range exactly as printed**. MedSync converts to this hospital's unit. An
+3. Type each value **with the unit and range exactly as printed**. Tether converts to this hospital's unit. An
    unknown unit blocks release. The flag compares only against their printed range.
 4. If another lab person is on duty, they check it against the scan before release. Alone, the result says
    "Entered by one person" and the next shift's check task appears.
@@ -53,7 +53,7 @@ Everything here appears only where the hospital has switched on `labReferral` (a
 Results that could not file by themselves, with the reason in words. The comparison says Same, Differs or Cannot
 compare. **Values stay hidden** until you decide. Start with **Ask the reference lab**. **File after confirming**
 needs how it was confirmed (a corrected report, or a phone call with the name of the person you spoke to), a second
-lab person and a reason. The doctor sees "Filed by hand after a mismatch". MedSync never creates a patient or an
+lab person and a reason. The doctor sees "Filed by hand after a mismatch". Tether never creates a patient or an
 order from a result, and never picks between two.
 
 ## Connections (laboratory lead)

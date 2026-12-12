@@ -118,7 +118,7 @@ describe("/patient home — colour roles and decoration", () => {
     }
   });
 
-  // ADR 0162 (MedSync Chroma): colour places, it never judges. The patient
+  // ADR 0162 (Tether Chroma): colour places, it never judges. The patient
   // domain's hue is sky; any place hue on the home must mark a place.
   it("2 · place hues mark a place: every tag that paints one carries data-place", () => {
     const PLACE =
@@ -205,7 +205,7 @@ describe("/patient home — safety and access", () => {
   it("7 · one 'Log a reading', no 'Quick actions', no hero", () => {
     const all = HOME.map(([, src]) => src).join("\n");
     expect(all.match(/Log a reading/g)).toHaveLength(1);
-    expect(all).not.toMatch(/Quick actions|Start with one reading|MedSync · Your space/);
+    expect(all).not.toMatch(/Quick actions|Start with one reading|Tether · Your space/);
     expect(page).not.toMatch(/HeroCard|hero-card|DangerStrip/);
   });
 

@@ -26,7 +26,7 @@ import { TintedRow } from "../_components/tinted-row";
 import { MarkTakenButton } from "./_components/mark-taken-button";
 import { ReadingActions } from "./_components/reading-actions";
 
-export const metadata: Metadata = { title: "Track · MedSync" };
+export const metadata: Metadata = { title: "Track · Tether" };
 export const dynamic = "force-dynamic";
 
 /** How many readings the list shows. The count chip says so when it bites. */
@@ -64,7 +64,7 @@ export default async function PatientTrackHub() {
   return (
     <div className="stagger-children flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow="MedSync · Tracking"
+        eyebrow="Tether · Tracking"
         title="Day to day"
         description="Only you can see this — it is not shared with a clinician yet."
       />

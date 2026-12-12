@@ -1,4 +1,4 @@
-"""Shared helpers for the MedSync diabetes knowledge pack builder.
+"""Shared helpers for the Tether diabetes knowledge pack builder.
 
 Everything clinical is traced to a research claim (research/A*.json). A number is
 typed once, in a REF-DM entry; every predicate that needs it points at the REF.

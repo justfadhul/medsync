@@ -1,6 +1,6 @@
 ---
 name: medsync-owner-rules
-description: Standing constraints the owner (Usama Fadhul, founder + CSO) has set for MedSync work — secrets, .env.example, migrations, deploys, fabricated data, ADR supersession
+description: Standing constraints the owner (Usama Fadhul, founder + CSO) has set for Tether work — secrets, .env.example, migrations, deploys, fabricated data, ADR supersession
 metadata:
   type: feedback
 ---

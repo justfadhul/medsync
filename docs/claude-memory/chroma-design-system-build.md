@@ -1,6 +1,6 @@
 ---
 name: chroma-design-system-build
-description: "MedSync Chroma (ADR 0162) implemented 2026-09-27 in worktree ~/Desktop/medsync-chroma on feat/chroma-design-system — uncommitted; mobile migrated; prod deploy blocked for Claude, owner runs it"
+description: "Tether Chroma (ADR 0162) implemented 2026-09-27 in worktree ~/Desktop/medsync-chroma on feat/chroma-design-system — uncommitted; mobile migrated; prod deploy blocked for Claude, owner runs it"
 metadata:
   node_type: memory
   type: project
@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-26T21:02:36.225Z
 ---
 
-The owner (who is also the CSO) approved the "MedSync Chroma" design-system artifact (https://claude.ai/artifact/H43pExc1ttptFCt9vmdbpk) and asked for all of it to be implemented. Built 2026-09-26/27 in worktree `~/Desktop/medsync-chroma`, branch `feat/chroma-design-system` cut from `816ebb5`. **Uncommitted, not pushed, not deployed.** Mobile (Expo) migrated too: Bricolage font package, tokens, tag chip. The live tester-feedback files were copied in (+ admin nav/schema edits) so a deploy from this tree keeps /feedback. `vercel deploy --prod` from the worktree was blocked by the classifier (Production Deploy) on 2026-09-27; the owner runs it. Rollback target `medsync-hivr19k1f` (prod at the time, = main tree content).
+The owner (who is also the CSO) approved the "Tether Chroma" design-system artifact (https://claude.ai/artifact/H43pExc1ttptFCt9vmdbpk) and asked for all of it to be implemented. Built 2026-09-26/27 in worktree `~/Desktop/medsync-chroma`, branch `feat/chroma-design-system` cut from `816ebb5`. **Uncommitted, not pushed, not deployed.** Mobile (Expo) migrated too: Bricolage font package, tokens, tag chip. The live tester-feedback files were copied in (+ admin nav/schema edits) so a deploy from this tree keeps /feedback. `vercel deploy --prod` from the worktree was blocked by the classifier (Production Deploy) on 2026-09-27; the owner runs it. Rollback target `medsync-hivr19k1f` (prod at the time, = main tree content).
 
 - Token layer generated from the artifact's tokens.json by scratch script `gen-globals.mjs` (session scratchpad); gray/brand/mint kept as aliases.
 - Place map in `lib/design/domains.ts` (Patients sky, Clinical iris, Pharmacy & lab grape, Operations plum, Admin slate).

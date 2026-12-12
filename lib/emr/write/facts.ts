@@ -697,7 +697,7 @@ export interface ConditionInput {
   patientUserId: string;
   encounterId?: string | null;
   clientKey: string;
-  /** A MedSync diagnosis term (the clinician picks a term, never a raw code). */
+  /** A Tether diagnosis term (the clinician picks a term, never a raw code). */
   termId?: string;
   /** Uncoded: shown, never HMIS-counted or engine-read. */
   text?: string;

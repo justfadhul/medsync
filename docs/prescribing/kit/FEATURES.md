@@ -1,6 +1,6 @@
 # FEATURES: prescribing tool and protocol charts
 
-What to add to MedSync from the 11 Nov 2026 prototype (`prototype/Main.dc.html`). Each feature lists:
+What to add to Tether from the 11 Nov 2026 prototype (`prototype/Main.dc.html`). Each feature lists:
 - **where it probably fits** (P0 confirms this),
 - **what to build**,
 - **what "done" means**.

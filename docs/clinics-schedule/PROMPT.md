@@ -76,7 +76,7 @@ Be **exact and lean**. Accuracy beats speed, and tokens are not free.
    - Tweaks: scenario _Getting ready / First run / Offline_, _dark_.
    - Fadhul exports it to `docs/design/canvases/clinics-schedule/`. Its sticky notes list assumed decisions; Section 11 turns them into GATE A items.
 5. **The hospital admin shell** and the **reception desk build** (shell, devices, user switch) and their ADRs.
-6. **MedSync Tide** (`docs/design/tide/`). Map every canvas colour to a token.
+6. **Tether Tide** (`docs/design/tide/`). Map every canvas colour to a token.
 7. **ADRs and invariants:** 0084 (queue honesty), 0097 (place colour), 0098 (unsigned clinical content), red reserved, persistent emergency affordance, engine-first, DPPA 2019 minimum necessary.
 8. **Project docs, if present:** `DESIGN-medsync.md`, `CLAUDE.md`, `MASTER-BUILD-ROADMAP.md`, the scheduling PRD, the entry-points and handling-flow docs.
 

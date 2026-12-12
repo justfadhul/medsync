@@ -22,7 +22,7 @@ import { DeclareIntakeForm } from "./_components/declare-intake-form";
 import { HospitalChips } from "./_components/hospital-chips";
 
 export const metadata: Metadata = {
-  title: "Coming to the hospital today · MedSync",
+  title: "Coming to the hospital today · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

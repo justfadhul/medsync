@@ -13,7 +13,7 @@ import { AskForCopy, ResultsConsentSwitch } from "./_components/results-controls
 import { identifiers } from "./_lib/identity";
 
 // PR-14: no name, test or value in the tab title.
-export const metadata: Metadata = { title: "Results · MedSync" };
+export const metadata: Metadata = { title: "Results · Tether" };
 export const dynamic = "force-dynamic";
 
 const card = "border-border bg-card flex flex-col gap-2 rounded-lg border p-4";
@@ -47,7 +47,7 @@ export default async function PatientResultsPage({
   return (
     <div className="flex flex-col gap-6">
       <PatientPageHeader
-        eyebrow={`MedSync · ${scope.primaryHospitalName ?? "Results"}`}
+        eyebrow={`Tether · ${scope.primaryHospitalName ?? "Results"}`}
         title={forChild ? `Results for ${who.name}` : "My results"}
         description={
           <span>

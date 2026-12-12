@@ -467,7 +467,7 @@ describe.skipIf(!laneOn)("Lab Phase 3 stock, lots and acceptance (Step 4)", () =
   let strip: string;
   let stripLot: string;
   let controlLot: string;
-  it("S10, LA-6: lots on hand at switch-on are recorded as accepted (before MedSync) with the lead's statement", async () => {
+  it("S10, LA-6: lots on hand at switch-on are recorded as accepted (before Tether) with the lead's statement", async () => {
     strip = await item({
       name: "Fixture glucose strips",
       kind: "strip",

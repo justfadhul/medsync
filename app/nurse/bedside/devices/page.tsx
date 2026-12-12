@@ -15,7 +15,7 @@ import { requireNurseScope } from "@/lib/nurse/scope";
 import { dateWords, dayWords, timeWords } from "../../../lab/_lib/days";
 import { DeviceCheckForm, DeviceIncident } from "./_components/device-check";
 
-export const metadata: Metadata = { title: "Device checks · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Device checks · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 const card = "border-border bg-card shadow-card flex flex-col gap-3 rounded-lg border p-4";

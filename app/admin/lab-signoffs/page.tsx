@@ -22,7 +22,7 @@ import { ConfigView } from "./_components/config-view";
 import { CsoSign } from "./_components/cso-sign";
 import { ReverseSwitch } from "./_components/reverse-switch";
 
-export const metadata: Metadata = { title: "Lab sign-offs · Admin · MedSync" };
+export const metadata: Metadata = { title: "Lab sign-offs · Admin · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

@@ -109,7 +109,7 @@ describe("RQ-2 RQ-8 what the pharmacy sees (gate-a-proposal §6)", () => {
     expect(out([{ kind: "notify_failed", at: T(0) }]).words).toBe(QUERY_COPY.notTold);
   });
 
-  it("RQ-3 S21: nobody could be resolved: 'Nobody can be told in MedSync'", () => {
+  it("RQ-3 S21: nobody could be resolved: 'Nobody can be told in Tether'", () => {
     expect(out([{ kind: "skipped", at: T(0) }])).toMatchObject({
       state: "not_sent",
       words: "Nobody can be told in MedSync. Call the ward or clinic.",

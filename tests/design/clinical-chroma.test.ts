@@ -15,7 +15,7 @@ function files(dir: string): string[] {
 }
 const sources = ["components/clerking", "components/emr"].flatMap(files);
 
-describe("the clinical desk follows MedSync Chroma", () => {
+describe("the clinical desk follows Tether Chroma", () => {
   it("marks place with iris, never plum", () => {
     const hits = sources.filter((f) =>
       /\b(?:bg|text|border|ring)-plum-/.test(readFileSync(f, "utf8")),

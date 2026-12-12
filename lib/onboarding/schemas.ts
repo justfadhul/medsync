@@ -336,7 +336,7 @@ export type HospitalInput = z.infer<typeof hospitalSchema>;
 
 export const institutionalDomain = (workEmail: string) => emailDomain(workEmail);
 
-// ── Leads ("Ask us to call you", "My hospital isn't on MedSync") ───────────
+// ── Leads ("Ask us to call you", "My hospital isn't on Tether") ───────────
 
 export const leadSchema = z
   .object({

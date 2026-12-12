@@ -16,7 +16,7 @@ import {
 import { requireResusScope } from "@/lib/resus/scope";
 
 export const metadata: Metadata = {
-  title: "Resus desk · MedSync",
+  title: "Resus desk · Tether",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";

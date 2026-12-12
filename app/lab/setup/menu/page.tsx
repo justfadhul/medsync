@@ -10,7 +10,7 @@ import { requireLabTechScope } from "@/lib/lab-tech/scope";
 import { loadTestMenuData } from "@/lib/lab/test-menu-read";
 import { SetupHeader } from "../_components/setup-header";
 
-export const metadata: Metadata = { title: "Test menu · Laboratory · MedSync" };
+export const metadata: Metadata = { title: "Test menu · Laboratory · Tether" };
 export const dynamic = "force-dynamic";
 
 /**

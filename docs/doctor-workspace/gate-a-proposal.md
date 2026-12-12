@@ -39,7 +39,7 @@ row entrance stagger (a live list would replay it on every refresh), no second b
 
 ```
 ┌ sidebar ──────┬ board ──────────────────────────────────────────────────┬ patient panel (360, sticky) ─┐
-│ MedSync       │ TEST HOSPITAL-1 · INTERNAL MEDICINE            (Emergency)│ Patient Seven-7              │
+│ Tether        │ TEST HOSPITAL-1 · INTERNAL MEDICINE            (Emergency)│ Patient Seven-7              │
 │ Test Hosp-1   │ Workspace                                                │ 45 y · Female · MS-2026-00012│
 │               │ [Mine | Department]   [ Find patient · MRN or name  ⌘K ] │ L2 Orange · triaged 10:28    │
 │ ▣ Workspace   ├──────────────────────────────────────────────────────────┤   by Nurse A                 │

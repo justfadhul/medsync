@@ -11,7 +11,7 @@ import { requireNurseScope } from "@/lib/nurse/scope";
 import { AdministerForm } from "./_components/administer-form";
 import { ChartDoses } from "./_components/chart-doses";
 
-export const metadata: Metadata = { title: "Medications · Nurse · MedSync" };
+export const metadata: Metadata = { title: "Medications · Nurse · Tether" };
 export const dynamic = "force-dynamic";
 
 interface PageProps {

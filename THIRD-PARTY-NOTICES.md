@@ -1,6 +1,6 @@
 # Third-party notices
 
-Clinical terminologies and code systems MedSync carries, their licences, and how MedSync uses them. Decision record:
+Clinical terminologies and code systems Tether carries, their licences, and how Tether uses them. Decision record:
 [ADR 0137](docs/adr/0137-coding-and-terminology-licensing.md). Open software packages carry their own licences in
 `node_modules`; this file covers terminology content only.
 
@@ -12,8 +12,8 @@ Clinical terminologies and code systems MedSync carries, their licences, and how
 - **Licence:** Creative Commons Attribution-NoDerivatives 3.0 IGO (CC BY-ND 3.0 IGO).
 - **Attribution:** "ICD-11 for Mortality and Morbidity Statistics. Geneva: World Health Organization. Licence: CC BY-ND
   3.0 IGO." Source: https://icd.who.int/.
-- **How MedSync keeps the terms:** codes and titles are reproduced **unmodified**; the WHO title is kept beside each
-  code (`icd11.title` in `data/emr/diagnosis-terms.v1.json`). MedSync's own clinician-facing wording is a separate
+- **How Tether keeps the terms:** codes and titles are reproduced **unmodified**; the WHO title is kept beside each
+  code (`icd11.title` in `data/emr/diagnosis-terms.v1.json`). Tether's own clinician-facing wording is a separate
   `display` field and never replaces or edits the WHO title. Each code carries a verification status. All 85 draft terms are
   `verified-mirror`: checked against the findacode MMS v2026-01 mirror, not yet confirmed at icd.who.int.
 
@@ -24,7 +24,7 @@ Clinical terminologies and code systems MedSync carries, their licences, and how
 - **Notice:** "This material contains content from LOINC® (http://loinc.org). LOINC is copyright © Regenstrief Institute,
   Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the
   license at http://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc."
-- **How MedSync uses it:** a LOINC code is shown or exported **only when its status is verified**. Candidate codes
+- **How Tether uses it:** a LOINC code is shown or exported **only when its status is verified**. Candidate codes
   stay internal. The FHIR projection (`lib/emr/fhir.ts`, ADR 0138) never emits one.
 
 - **Lab Phase 1:** the laboratory's test catalogue may carry an optional LOINC code per component, validated against
@@ -40,7 +40,7 @@ Clinical terminologies and code systems MedSync carries, their licences, and how
   http://unitsofmeasure.org. The current complete UCUM table, UCUM Specification are available for download at
   http://unitsofmeasure.org. The UCUM table and UCUM codes are copyright © 1995-2013, Regenstrief Institute, Inc. and
   the Unified Codes for Units of Measures (UCUM) Organization. All rights reserved."
-- **How MedSync uses it:** codes are reproduced unmodified; MedSync's display strings (`µmol/L`, `×10⁹/L`) are shown
+- **How Tether uses it:** codes are reproduced unmodified; Tether's display strings (`µmol/L`, `×10⁹/L`) are shown
   beside them and never replace the code. No value is converted between units.
 
 ## ICD-10 — World Health Organization
@@ -49,7 +49,7 @@ Clinical terminologies and code systems MedSync carries, their licences, and how
 - **Content present:** ICD-10 codes in `supabase/migrations/0041_clinical_code_reference.sql` and
   `lib/encounter/reference-codes.ts`, committed before this was recorded. Migrations are immutable, so the content
   stays.
-- **How MedSync treats it until the licence is held:**
+- **How Tether treats it until the licence is held:**
   - it is **unused by every surface**: no page, print or engine reads it;
   - it is **never exported**: the FHIR projection has no ICD-10 system;
   - `icd10_who_code` is CHECK-constrained to `NULL` on `diagnosis_terms` and `conditions` (0071).
