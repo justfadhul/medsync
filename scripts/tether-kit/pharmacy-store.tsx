@@ -107,7 +107,7 @@ function Tbl({
     <div className="overflow-x-auto">
       <table className="w-full border-collapse">
         <caption className="sr-only">{label}</caption>
-        <thead className="bg-tk-sunk border-tk-line border-b">
+        <thead className="border-tk-line border-b">
           <tr>
             {head.map((h, i) => (
               <th
@@ -180,7 +180,7 @@ function Chart({
   return (
     <section
       aria-label={title}
-      className="border-tk-line rounded-panel flex min-w-0 flex-col gap-3 border p-4"
+      className="border-tk-line flex min-w-0 flex-col gap-3 border-t pt-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
@@ -304,17 +304,22 @@ function Bar({
 
 /* ─── The page ──────────────────────────────────────────────────────────────────────────────────────── */
 
-export function StorePage() {
+export type StoreAsk = "count" | "adhoc" | "receive" | null;
+
+export function StorePage({ ask, onAsk }: { ask: StoreAsk; onAsk: (a: StoreAsk) => void }) {
   const { s, mut, say, me, inCharge, go, view } = usePharm();
   const [sec, setSec] = useState<Section>(() =>
     view("store", "main") === "receive" ? "deliveries" : "home",
   );
   const [issue, setIssue] = useState<Requisition | null>(null);
   const [count, setCount] = useState<string | null>(null);
-  const [start, setStart] = useState(false);
+  const start = ask === "count";
+  const setStart = (on: boolean) => onAsk(on ? "count" : null);
   const [counting, setCounting] = useState<Delivery | null>(null);
-  const [receive, setReceive] = useState(false);
-  const [adhoc, setAdhoc] = useState(false);
+  const receive = ask === "receive";
+  const setReceive = (on: boolean) => onAsk(on ? "receive" : null);
+  const adhoc = ask === "adhoc";
+  const setAdhoc = (on: boolean) => onAsk(on ? "adhoc" : null);
   const [loss, setLoss] = useState(false);
   const [reqId, setReqId] = useState<string | null>(null);
   const [cardMed, setCardMed] = useState("a");
@@ -355,7 +360,7 @@ export function StorePage() {
   const vitalOut = vital.filter((m) => have(s, m.id, "store") === 0);
 
   const NAV: { group: string; items: { v: Section; label: string; n?: number }[] }[] = [
-    { group: "", items: [{ v: "home", label: "Overview" }] },
+    { group: "Overview", items: [{ v: "home", label: "Overview" }] },
     {
       group: "Send out",
       items: [
@@ -391,7 +396,7 @@ export function StorePage() {
       ],
     },
   ];
-  const flat = NAV.flatMap((g) => g.items);
+  const group = NAV.find((g) => g.items.some((it) => it.v === sec))!;
 
   /** Send stock now, outside a run: fill the place back to its level from the first batches to expire. */
   const sendNow = (
@@ -543,65 +548,38 @@ export function StorePage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-ui text-tk-ink-2">
-          <b className="text-tk-ink font-semibold">Main store</b> · {storeMeds.length} lines ·{" "}
-          {ugx(storeValue)} on the shelves · as of {NOW.time}
-        </span>
-        <span className="flex flex-wrap gap-2">
-          <Button size="s" onClick={() => setStart(true)}>
-            Count a shelf
-          </Button>
-          <Button size="s" onClick={() => setAdhoc(true)}>
-            Issue without a requisition
-          </Button>
-          <Button size="s" tone="primary" onClick={() => setReceive(true)}>
-            Receive a delivery
-          </Button>
-        </span>
-      </div>
-
-      <nav
-        aria-label="Store sections"
-        className="hidden flex-wrap items-end gap-x-5 gap-y-2 @4xl:flex"
-      >
-        {NAV.map((g) => (
-          <span key={g.group || "home"} className="flex flex-col gap-1">
-            <span className="text-cap text-tk-ink-3 h-4">{g.group}</span>
-            <span className="border-tk-line rounded-ctl inline-flex border p-0.5">
-              {g.items.map((it) => (
-                <button
-                  key={it.v}
-                  type="button"
-                  aria-current={sec === it.v ? "page" : undefined}
-                  onClick={() => setSec(it.v)}
-                  className={cx(
-                    "text-ui rounded-mark inline-flex items-center gap-1.5 px-2.5 py-1 whitespace-nowrap",
-                    sec === it.v
-                      ? "bg-tk-accent-tint text-tk-ink font-medium"
-                      : "text-tk-ink-2 hover:bg-tk-hover",
-                    FOCUS,
-                  )}
-                >
-                  {it.label}
-                  {it.n ? <span className={cx("text-cap text-tk-ink-3", NUM)}>{it.n}</span> : null}
-                </button>
-              ))}
-            </span>
-          </span>
-        ))}
-      </nav>
-      <div className="@4xl:hidden">
-        <PickField
-          label="Section"
-          value={sec}
-          onChange={setSec}
-          options={flat.map((it) => ({
-            value: it.v,
-            label: it.n ? `${it.label} · ${it.n}` : it.label,
-          }))}
-        />
-      </div>
+      <Views
+        label="Store sections"
+        value={group.group}
+        onChange={(g) => setSec(NAV.find((x) => x.group === g)!.items[0]!.v)}
+        tabs={NAV.map((g) => ({
+          value: g.group,
+          label: g.group,
+          count: g.items.reduce((n, it) => n + (it.n ?? 0), 0) || undefined,
+        }))}
+      />
+      {group.items.length > 1 ? (
+        <div role="group" aria-label={group.group} className="-mt-2 flex flex-wrap gap-1.5">
+          {group.items.map((it) => (
+            <button
+              key={it.v}
+              type="button"
+              aria-pressed={sec === it.v}
+              onClick={() => setSec(it.v)}
+              className={cx(
+                "text-ui rounded-ctl inline-flex min-h-7 items-center gap-1.5 px-2.5 whitespace-nowrap",
+                sec === it.v
+                  ? "bg-tk-sunk text-tk-ink font-medium"
+                  : "text-tk-ink-2 hover:bg-tk-hover",
+                FOCUS,
+              )}
+            >
+              {it.label}
+              {it.n ? <span className={cx("text-cap text-tk-ink-3", NUM)}>{it.n}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {/* ── Overview ── */}
       {sec === "home" ? (
@@ -609,7 +587,7 @@ export function StorePage() {
           <div
             role="group"
             aria-label="Store at a glance"
-            className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @6xl:grid-cols-6"
+            className="divide-tk-line grid grid-cols-2 gap-y-2 @3xl:grid-cols-3 @6xl:grid-cols-6 @6xl:divide-x"
           >
             {tiles.map((t) => (
               <button
@@ -617,7 +595,7 @@ export function StorePage() {
                 type="button"
                 onClick={() => setSec(t.to)}
                 className={cx(
-                  "rounded-panel border-tk-line hover:bg-tk-hover flex flex-col gap-0.5 border p-3.5 text-left",
+                  "hover:bg-tk-hover rounded-ctl flex min-w-0 flex-col gap-1 px-3 py-1.5 text-left",
                   FOCUS,
                 )}
               >
@@ -767,10 +745,8 @@ export function StorePage() {
                   aria-current={sel.id === r.id ? "true" : undefined}
                   onClick={() => setReqId(r.id)}
                   className={cx(
-                    "border-tk-line rounded-panel flex flex-col gap-0.5 border px-3.5 py-2.5 text-left",
-                    sel.id === r.id
-                      ? "border-tk-accent-line bg-tk-accent-tint"
-                      : "hover:bg-tk-hover",
+                    "rounded-ctl flex flex-col gap-0.5 px-3 py-2 text-left",
+                    sel.id === r.id ? "bg-tk-accent-tint" : "hover:bg-tk-hover",
                     FOCUS,
                   )}
                 >
@@ -1062,7 +1038,7 @@ export function StorePage() {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <caption className="sr-only">Stock of every line at every place</caption>
-                <thead className="bg-tk-sunk border-tk-line border-b">
+                <thead className="border-tk-line border-b">
                   <tr>
                     {["Medicine", "Main store", ...SUPPLIED.map(placeName)].map((h, i) => (
                       <th

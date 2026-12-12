@@ -6,6 +6,7 @@
  */
 import type { DeskPageDef } from "./desk-frame";
 import type { Page, PharmState, Role, Stage } from "./pharmacy-data";
+import type { StoreAsk } from "./pharmacy-store";
 import type { Hue } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
 import {
@@ -46,9 +47,19 @@ import {
 import { DeskFrame, FormDialog, Line, Lines } from "./desk-frame";
 import { CasesPage } from "./pharmacy-cases";
 import { CdPage, HandoverPage } from "./pharmacy-controls";
-import { HOSPITAL, NOW, placeName, ROLE_NAME, ROLE_WORD, STAFF, STAGE_WORD } from "./pharmacy-data";
+import {
+  HOSPITAL,
+  MEDS,
+  NOW,
+  placeName,
+  ROLE_NAME,
+  ROLE_WORD,
+  STAFF,
+  STAGE_WORD,
+} from "./pharmacy-data";
 import { PharmContext, usePharm } from "./pharmacy-desk";
 import { DispensePage, waitingRx } from "./pharmacy-dispense";
+import { INFO, ugx } from "./pharmacy-med-info";
 import { MedicinesPage } from "./pharmacy-medicines";
 import {
   ImmunisationPage,
@@ -59,6 +70,7 @@ import {
 import { RecordsPage, SetupPage, TeamPage } from "./pharmacy-records";
 import { seed } from "./pharmacy-seed";
 import { StorePage } from "./pharmacy-store";
+import { have, valueAt } from "./pharmacy-store-logic";
 
 const PAGES: Record<Page, DeskPageDef> = {
   today: {
@@ -735,6 +747,7 @@ export function PharmacySite() {
   const [views, setViews] = useState<Partial<Record<Page, string>>>({});
   const [start, setStart] = useState(false);
   const [report, setReport] = useState(false);
+  const [storeAsk, setStoreAsk] = useState<StoreAsk>(null);
   const toasts = useToasts();
   const role = s.role;
   const me = ROLE_NAME[role];
@@ -808,7 +821,7 @@ export function PharmacySite() {
     immunisation: <ImmunisationPage />,
     reminders: <RemindersPage />,
     medicines: <MedicinesPage />,
-    store: <StorePage />,
+    store: <StorePage ask={storeAsk} onAsk={setStoreAsk} />,
     cd: <CdPage />,
     handover: <HandoverPage />,
     cases: <CasesPage report={report} onReported={() => setReport(false)} />,
@@ -895,7 +908,12 @@ export function PharmacySite() {
                 title: `${greeting(NOW.time)}, ${firstName(me)}`,
                 context: `${NOW.day} · ${ROLE_WORD[role]} at ${placeName(s.station)}`,
               }
-            : undefined
+            : page === "store"
+              ? {
+                  title: "Main store",
+                  context: `${MEDS.filter((m) => INFO[m.id]?.levels.store || have(s, m.id, "store") > 0).length} lines · ${ugx(valueAt(s, "store"))} on the shelves · as of ${NOW.time}`,
+                }
+              : undefined
         }
         action={
           page === "today" ? (
@@ -906,6 +924,14 @@ export function PharmacySite() {
             <Button tone="primary" onClick={() => setReport(true)}>
               Report a discrepancy
             </Button>
+          ) : page === "store" ? (
+            <>
+              <Button onClick={() => setStoreAsk("count")}>Count a shelf</Button>
+              <Button onClick={() => setStoreAsk("adhoc")}>Issue without a requisition</Button>
+              <Button tone="primary" onClick={() => setStoreAsk("receive")}>
+                Receive a delivery
+              </Button>
+            </>
           ) : undefined
         }
         look="attio"

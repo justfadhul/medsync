@@ -281,7 +281,7 @@ export function ReceiveFlow({ onClose }: { onClose: () => void }) {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <caption className="sr-only">Goods-received note</caption>
-            <thead className="bg-tk-sunk border-tk-line border-b">
+            <thead className="border-tk-line border-b">
               <tr>
                 {["Medicine", "Batch", "Expiry", "Received", "Rejected or short", "Cost"].map(
                   (h, i) => (
