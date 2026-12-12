@@ -6,6 +6,7 @@
  * catalogue the desk names it and shows no number. QC control targets are invented for the demo and say so.
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
+import type { MenuState } from "./lab-menu-data";
 import { createContext, useContext } from "react";
 
 export type Page =
@@ -23,7 +24,8 @@ export type Page =
   | "reports"
   | "hmis"
   | "audit"
-  | "setup";
+  | "setup"
+  | "menu";
 export type Role = "tech" | "lead";
 export const ROLE_WORD: Record<Role, string> = {
   tech: "Lab technologist",
@@ -88,6 +90,8 @@ export interface Test {
   /** Sample stated time in minutes (the live lab's are signed per hospital). */
   stated: number;
   partner?: string;
+  /** A whole test with several results: each with its own unit and decimals (catalogue proposal, sample). */
+  parts?: { id: string; name: string; unit: string; dp: number }[];
 }
 export const TESTS: Test[] = [
   {
@@ -169,6 +173,22 @@ export const TESTS: Test[] = [
     dp: 0,
     specimen: "EDTA whole blood",
     stated: 60,
+  },
+  {
+    id: "iron",
+    name: "Iron studies",
+    section: "chem",
+    on: "an1",
+    unit: "µmol/L",
+    dp: 1,
+    specimen: "Serum",
+    stated: 240,
+    parts: [
+      { id: "fe", name: "Serum iron", unit: "µmol/L", dp: 1 },
+      { id: "tibc", name: "Total iron-binding capacity (TIBC)", unit: "µmol/L", dp: 1 },
+      { id: "tsat", name: "Transferrin saturation", unit: "%", dp: 0 },
+      { id: "ferr", name: "Ferritin", unit: "ng/mL", dp: 1 },
+    ],
   },
   {
     id: "pct",
@@ -290,6 +310,15 @@ export interface Spec {
   loaded?: string;
   stage: Stage;
   value?: string;
+  /** Each result of a whole test, by part id (the headline value is the first). */
+  parts?: Record<string, string>;
+  /** The patient's last results for this test, for the "Last time" column (sample). */
+  last?: { at: string; values: Record<string, string> };
+  /** The clinical question on the request, and the working diagnosis behind a logged reveal. */
+  question?: string;
+  diagnosis?: string;
+  /** The ward was asked about this specimen (a delta, a label) from the bench. */
+  asked?: { at: string; by: string; to: string };
   comment?: string;
   enteredBy?: string;
   entered?: string;
@@ -561,10 +590,18 @@ export interface DowntimePeriod {
   to: string | null;
   why: string;
   by: string;
+  /** Network, power, Tether or another cause. */
+  cause?: "network" | "power" | "tether" | "other";
 }
+/** A numbered paper form: blank in stock, filled during a downtime and waiting to be typed in, entered, or void. */
 export interface PaperForm {
   no: string;
-  state: "reserved" | "entered" | "voided";
+  state: "reserved" | "to_enter" | "entered" | "voided";
+  /** The downtime it was used in. */
+  period?: string;
+  test?: string;
+  /** What is written on the form, kept as written: the hospital number and the form's own times. */
+  written?: { no: string; collected: string; received: string; released: string };
   spec?: string;
 }
 export interface SignItem {
@@ -628,6 +665,8 @@ export interface LabState {
   };
   prints: { at: string; what: string; by: string }[];
   audit: Audit[];
+  /** The hospital's test menu, profiles and level (Set-up, the lead's). */
+  menu: MenuState;
   /** The receipt that can still be undone (within 5 minutes). */
   undo?: { id: string; at: string };
 }
@@ -737,15 +776,14 @@ export type Ask =
   | { kind: "receive"; id?: string }
   | { kind: "reject"; id: string }
   | { kind: "load"; ids: string[] }
-  | { kind: "result"; id: string }
+  | { kind: "result"; id: string; vals?: Record<string, string>; crit?: boolean }
   | { kind: "verify"; id: string }
   | { kind: "release"; id: string }
-  | { kind: "delta"; id: string }
+  | { kind: "delta"; id: string; out?: DeltaOutcome }
   | { kind: "override"; id: string }
   | { kind: "amend"; id: string }
   | { kind: "call"; id: string }
   | { kind: "unreached"; id: string }
-  | { kind: "paper" }
   | { kind: "period" }
   | { kind: "forms" }
   | { kind: "drill" }
@@ -754,6 +792,7 @@ export type Ask =
   | { kind: "back"; id: string }
   | { kind: "match"; id: string }
   | { kind: "qcrun"; plan?: string }
+  | { kind: "qcplan" }
   | { kind: "qcfix"; id: string }
   | { kind: "eqa"; id: string }
   | { kind: "nc"; source?: NcSource; title?: string }
@@ -766,7 +805,11 @@ export type Ask =
   | { kind: "accept"; lot: string }
   | { kind: "order" }
   | { kind: "sign"; id: string }
-  | { kind: "propose"; rule: string };
+  | { kind: "propose"; rule: string }
+  | { kind: "menu_test"; id: string }
+  | { kind: "menu_start" }
+  | { kind: "menu_add"; q?: string }
+  | { kind: "menu_profile"; id?: string };
 
 export interface LabDesk {
   s: LabState;

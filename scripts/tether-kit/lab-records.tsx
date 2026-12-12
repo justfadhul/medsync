@@ -5,15 +5,20 @@
  * data/lab (unverified, OA-1) taken through count, check, sign and export; and the audit trail.
  */
 import type { Audit, SectionId, Spec } from "./lab-data";
+import type { DateRange } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
 import {
   BellRingIcon,
   ClockIcon,
   DownloadIcon,
   FlaskConicalIcon,
+  PencilLineIcon,
   PrinterIcon,
   SearchIcon,
+  ShieldAlertIcon,
+  TagIcon,
   TimerIcon,
+  WrenchIcon,
   XCircleIcon,
 } from "lucide-react";
 
@@ -22,10 +27,10 @@ import {
   Button,
   Code,
   cx,
+  DateRangePicker,
   Input,
   NUM,
   SavedViews,
-  Segments,
   Stepper,
   Tag,
 } from "@/components/tether-kit";
@@ -169,21 +174,65 @@ export function RegisterPage() {
 
 /* ─── Reports ─────────────────────────────────────────────────────────────────────────────────────── */
 
-type Period = "today" | "week" | "month";
+type Period = "today" | "7d" | "month" | "last" | "3m" | "pick";
+const PERIOD_WORD: Record<Period, string> = {
+  today: "Today",
+  "7d": "Last 7 days",
+  month: "This month",
+  last: "Last month",
+  "3m": "Last 3 months",
+  pick: "Pick dates",
+};
+const PERIOD_LINE: Record<Exclude<Period, "pick">, string> = {
+  today: "Friday 11 December 2026",
+  "7d": "5 to 11 December 2026",
+  month: "December 2026 · to 11 December",
+  last: "November 2026",
+  "3m": "September to November 2026",
+};
+const isoDay = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 export function ReportsPage() {
-  const { s, mut, say, me } = useLab();
+  const { s, mut, say, me, go } = useLab();
   const [period, setPeriod] = useState<Period>("today");
+  const [range, setRange] = useState<DateRange>({ from: "", to: "" });
+  const [ward, setWard] = useState("");
+  const [section, setSection] = useState<SectionId | "">("");
+  const [priority, setPriority] = useState<"" | "urgent" | "routine">("");
   const [focus, setFocus] = useState<"tat" | "rej" | "crit">("tat");
-  const today = period === "today";
-  const got = s.specs.filter((x) => x.stage !== "to_receive");
-  const rel = s.specs.filter((x) => x.stage === "released" && test(x.test).section !== "ref");
-  const rej = s.specs.filter((x) => x.stage === "rejected");
+  const today =
+    period === "today" ||
+    (period === "pick" && range.from === "2026-12-11" && (!range.to || range.to === "2026-12-11"));
+  const keep = (x: Spec) =>
+    (!ward || x.from === ward) &&
+    (!section || test(x.test).section === section) &&
+    (!priority || (priority === "urgent" ? !!x.urgent : !x.urgent));
+  const specs = s.specs.filter(keep);
+  const got = specs.filter((x) => x.stage !== "to_receive");
+  const rel = specs.filter((x) => x.stage === "released" && test(x.test).section !== "ref");
+  const rej = specs.filter((x) => x.stage === "rejected");
   const tat = median(rel.map((x) => x.waited));
   const late = rel.filter((x) => lateBy(x) > 0).length;
   const acked = s.alerts.filter((a) => a.ack);
+  const todayRuns = s.runs.filter((r) => r.day === 0);
+  const failedRuns = todayRuns.filter((r) => r.status === "failed");
+  const caught = s.ncs.filter((n) => n.source === "mislabel").length;
+  const amended = rel.filter((x) => x.amended).length;
+  const down = s.equipment.filter((e) => e.state === "down").length;
+  const line =
+    period === "pick"
+      ? range.from
+        ? `${isoDay(range.from)}${range.to ? ` to ${isoDay(range.to)}` : ""}`
+        : "Choose the days"
+      : PERIOD_LINE[period];
   const download = (what: string) => {
-    mut((d) => log(d, me, "Reports", "Downloaded a report", `${what} · ${period}`));
+    mut((d) => log(d, me, "Reports", "Downloaded a report", `${what} · ${line}`));
     say(`${what} downloaded (demo: no file is made).`);
   };
   const bySection = (list: Spec[]) =>
@@ -192,22 +241,76 @@ export function ReportsPage() {
       label: SECTION_WORD[k],
       value: list.filter((x) => test(x.test).section === k).length,
     }));
+  const nd = (v: string | number) => (today ? v : "No data");
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Segments
-          label="Period"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: "today", label: "Today" },
-            { value: "week", label: "This week" },
-            { value: "month", label: "This month" },
-          ]}
-        />
+      <div className={cx(CARD, "flex flex-col gap-3 p-4")}>
+        <span className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-head text-tk-ink font-semibold">{line}</span>
+          <Button
+            size="s"
+            icon={<DownloadIcon aria-hidden className="size-4" />}
+            onClick={() => download("Indicators")}
+          >
+            Download CSV
+          </Button>
+        </span>
+        <div role="group" aria-label="Period" className="flex flex-wrap gap-1.5">
+          {(Object.keys(PERIOD_WORD) as Period[]).map((k) => (
+            <FilterChip
+              key={k}
+              label={PERIOD_WORD[k]}
+              on={period === k}
+              onClick={() => setPeriod(k)}
+            />
+          ))}
+        </div>
+        {period === "pick" ? (
+          <div className="flex max-w-sm flex-col gap-1">
+            <span className="text-cap text-tk-ink-2 font-medium">Days</span>
+            <DateRangePicker
+              label="Report period"
+              placeholder="Choose the days"
+              value={range}
+              onChange={setRange}
+              today="2026-12-11"
+              max="2026-12-11"
+            />
+          </div>
+        ) : null}
+        <div className="grid gap-3 @2xl:grid-cols-3">
+          <PickField
+            label="Ward"
+            value={ward}
+            onChange={setWard}
+            placeholder="All wards"
+            options={[...new Set(s.specs.map((x) => x.from))].map((w) => ({ value: w, label: w }))}
+          />
+          <PickField
+            label="Section"
+            value={section}
+            onChange={setSection}
+            placeholder="All sections"
+            options={(["chem", "haem", "ref"] as const).map((k) => ({
+              value: k,
+              label: SECTION_WORD[k],
+            }))}
+          />
+          <PickField
+            label="Priority"
+            value={priority}
+            onChange={setPriority}
+            placeholder="All priorities"
+            options={[
+              { value: "urgent", label: "Urgent" },
+              { value: "routine", label: "Routine" },
+            ]}
+          />
+        </div>
         {!today ? (
           <span className="text-cap text-tk-ink-3">
-            The demo holds today only: a longer period shows No data.
+            The demo holds today only, so this period shows No data: nothing was recorded, which is
+            not the same as 0.
           </span>
         ) : null}
       </div>
@@ -215,24 +318,24 @@ export function ReportsPage() {
         cols={4}
         items={[
           {
-            label: "Received",
-            value: today ? got.length : "No data",
-            note: "Specimens in the lab",
+            label: "Tests released",
+            value: nd(rel.length),
+            note: today ? `${got.length} received` : "Nothing counted",
             icon: FlaskConicalIcon,
-            open: () => setFocus("tat"),
-          },
-          {
-            label: "Median turnaround",
-            value: today && tat !== null ? `${tat} min` : "No data",
-            note: today
-              ? `${pctOr(rel.length - late, rel.length)} in the stated time (sample)`
-              : "Nothing counted",
-            icon: TimerIcon,
             open: () => setFocus("tat"),
             on: focus === "tat",
           },
           {
-            label: "Rejection rate",
+            label: "Later than stated",
+            value: today ? pctOr(late, rel.length) : "No data",
+            note: today
+              ? `${late} of ${rel.length} · median ${tat ?? "no"} min (sample times)`
+              : "Nothing counted",
+            icon: TimerIcon,
+            open: () => setFocus("tat"),
+          },
+          {
+            label: "Specimens rejected",
             value: today ? pctOr(rej.length, got.length) : "No data",
             note: today ? `${rej.length} of ${got.length}` : "Nothing counted",
             icon: XCircleIcon,
@@ -241,11 +344,41 @@ export function ReportsPage() {
           },
           {
             label: "Criticals acknowledged",
-            value: today ? `${acked.length} of ${s.alerts.length}` : "No data",
-            note: "From the call log",
+            value: today ? pctOr(acked.length, s.alerts.length) : "No data",
+            note: today
+              ? `${acked.length} of ${s.alerts.length}, from the call log`
+              : "Nothing counted",
             icon: BellRingIcon,
             open: () => setFocus("crit"),
             on: focus === "crit",
+          },
+          {
+            label: "QC runs rejected",
+            value: today ? pctOr(failedRuns.length, todayRuns.length) : "No data",
+            note: today ? `Of ${todayRuns.length} runs today` : "Nothing counted",
+            icon: ShieldAlertIcon,
+            open: () => go("quality", "iqc"),
+          },
+          {
+            label: "Wrong label caught",
+            value: nd(caught),
+            note: "Nonconformities from a confirmed wrong sample",
+            icon: TagIcon,
+            open: () => go("quality", "nc"),
+          },
+          {
+            label: "Corrected after release",
+            value: today ? pctOr(amended, rel.length) : "No data",
+            note: today ? `${amended} amended` : "Nothing counted",
+            icon: PencilLineIcon,
+            open: () => go("results"),
+          },
+          {
+            label: "Equipment down",
+            value: nd(down),
+            note: "Machines out of service now",
+            icon: WrenchIcon,
+            open: () => go("equipment"),
           },
         ]}
       />

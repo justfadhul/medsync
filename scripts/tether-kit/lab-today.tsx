@@ -6,7 +6,7 @@
  */
 import type { DeskPageDef } from "./desk-frame";
 import type { ShiftMark } from "./desk-parts";
-import type { Ask, LabState, Page, Role, Stage } from "./lab-data";
+import type { Ask, LabState, Page, Role, SectionId, Stage } from "./lab-data";
 import type { Hue } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
 import {
@@ -27,6 +27,7 @@ import {
   Segments,
   Tag,
 } from "@/components/tether-kit";
+import { Empty } from "./desk-fields";
 import {
   Activity,
   CARD,
@@ -36,6 +37,7 @@ import {
   Figures,
   FilterChip,
   OnShift,
+  PeekHead,
   PlaceIcon,
   ShiftTrack,
   StageFlow,
@@ -50,6 +52,7 @@ import {
   ptLine,
   qcStatus,
   ROLE_WORD,
+  SECTION_WORD,
   STAFF,
   STAGE_WORD,
   test,
@@ -286,7 +289,11 @@ export function work(s: LabState): Work[] {
 
 type NeedGroup = "now" | "lab" | "today";
 type NeedFilter = "results" | "quality" | "send_outs" | "setup";
-const GROUP_WORD: Record<NeedGroup, string> = { now: "Now", lab: "In the lab", today: "Today" };
+const GROUP_WORD: Record<NeedGroup, string> = {
+  now: "Now",
+  lab: "Waiting on the lab",
+  today: "Today",
+};
 const FILTER_WORD: Record<NeedFilter, string> = {
   results: "Results",
   quality: "Quality",
@@ -328,6 +335,34 @@ export function NeedsPage({ places }: { places: Record<Page, DeskPageDef> }) {
     go(...n.to);
     if (n.ask) setAsk(n.ask);
   };
+  const acked = s.alerts.filter((a) => a.ack);
+  const deltas = s.specs.filter((x) => x.delta);
+  const matched = s.unmatched.filter((u) => u.resolved);
+  const week = [
+    {
+      label: "Criticals acknowledged",
+      value: s.alerts.length ? `${acked.length} of ${s.alerts.length}` : "No data",
+      n: acked.length,
+      of: s.alerts.length,
+      note: "From the call log, today's sample",
+    },
+    {
+      label: "Delta checks decided",
+      value: deltas.length
+        ? `${deltas.filter((x) => x.delta!.outcome).length}/${deltas.length}`
+        : "No data",
+      n: deltas.filter((x) => x.delta!.outcome).length,
+      of: deltas.length,
+      note: "Each with a note on the record",
+    },
+    {
+      label: "Matches resolved",
+      value: s.unmatched.length ? `${matched.length} of ${s.unmatched.length}` : "No data",
+      n: matched.length,
+      of: s.unmatched.length,
+      note: "Never created or picked: matched by a person",
+    },
+  ];
   return (
     <>
       <div role="group" aria-label="Show only" className="flex flex-wrap gap-1.5">
@@ -342,46 +377,236 @@ export function NeedsPage({ places }: { places: Record<Page, DeskPageDef> }) {
           />
         ))}
       </div>
-      <div className={CARD}>
-        {list.length ? (
-          (Object.keys(GROUP_WORD) as NeedGroup[]).map((g) => {
-            const items = list.filter((n) => n.in === g);
-            return (
-              <DoorGroup key={g} title={GROUP_WORD[g]} n={items.length}>
-                {items.map((n) => (
-                  <DoorRow
-                    key={n.key}
-                    onOpen={() => open(n)}
-                    label={`Open: ${n.title}`}
-                    lead={
-                      <PlaceIcon
-                        icon={places[n.to[0]].icon}
-                        hue={places[n.to[0]].hue}
-                        size="size-3.5"
-                        box="size-7"
-                      />
-                    }
-                    title={n.title}
-                    tags={
-                      <>
-                        {n.late ? <Tag state="doing">Late</Tag> : null}
-                        {n.roles.includes(role) ? null : <Tag>{ROLE_WORD.lead}</Tag>}
-                      </>
-                    }
-                    sub={n.sub}
-                    meta={n.group}
-                  />
-                ))}
-              </DoorGroup>
-            );
-          })
-        ) : (
-          <p className="text-ui text-tk-ink-3 m-0 px-4 py-6">
-            Nothing is waiting on anyone here. New work appears as it arrives.
-          </p>
-        )}
+      <span className="text-cap text-tk-ink-3 -mt-2">
+        The most pressing group first · updates as work arrives · a finished item leaves by itself
+      </span>
+      <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className={CARD}>
+          {list.length ? (
+            (Object.keys(GROUP_WORD) as NeedGroup[]).map((g) => {
+              const items = list.filter((n) => n.in === g);
+              return (
+                <DoorGroup key={g} title={GROUP_WORD[g]} n={items.length}>
+                  {items.map((n) => (
+                    <DoorRow
+                      key={n.key}
+                      onOpen={() => open(n)}
+                      label={`Open: ${n.title}`}
+                      lead={
+                        <PlaceIcon
+                          icon={places[n.to[0]].icon}
+                          hue={places[n.to[0]].hue}
+                          size="size-3.5"
+                          box="size-7"
+                        />
+                      }
+                      title={n.title}
+                      tags={
+                        <>
+                          {n.late ? <Tag state="doing">Late</Tag> : null}
+                          {n.roles.includes(role) ? null : <Tag>{ROLE_WORD.lead}</Tag>}
+                        </>
+                      }
+                      sub={n.sub}
+                      meta={n.group}
+                    />
+                  ))}
+                </DoorGroup>
+              );
+            })
+          ) : (
+            <Empty
+              title="Nothing is waiting on anyone"
+              why="Criticals, delta decisions, QC holds, matches, overdue referrals, lots to accept and signatures land here as they happen."
+            />
+          )}
+        </div>
+        <aside aria-label="This week" className="flex min-w-0 flex-col gap-4">
+          <section className={cx(CARD, "flex flex-col gap-3 p-4")}>
+            <PeekHead>This week</PeekHead>
+            {week.map((w) => (
+              <div key={w.label} className="flex flex-col gap-1">
+                <span className="text-cap text-tk-ink-2 flex justify-between gap-2">
+                  {w.label}
+                  <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>{w.value}</span>
+                </span>
+                {w.of ? (
+                  <span className="bg-tk-sunk rounded-ctl block h-1.5 overflow-hidden">
+                    <span
+                      className="bg-tk-ink-3 block h-full"
+                      style={{ width: `${Math.round((w.n / w.of) * 100)}%` }}
+                    />
+                  </span>
+                ) : null}
+                <span className="text-cap text-tk-ink-3">{w.note}</span>
+              </div>
+            ))}
+          </section>
+          <section className="flex flex-col gap-1.5 px-1">
+            <PeekHead>What lands here</PeekHead>
+            <span className="text-cap text-tk-ink-3">
+              Open criticals, delta decisions, QC holds, results waiting for a match, overdue
+              referrals, lots waiting for acceptance and signatures due. Nothing else. A finished
+              item leaves the list by itself.
+            </span>
+          </section>
+        </aside>
       </div>
     </>
+  );
+}
+
+/* ─── The lab at a glance: sections today, and the hours ──────────────────────────────────────────── */
+
+const HOURS = ["07", "08", "09", "10"];
+function Glance() {
+  const { s, go } = useLab();
+  const [section, setSection] = useState<"" | SectionId>("");
+  const secs = (["haem", "chem", "ref"] as const).filter((k) => !section || k === section);
+  const rows = secs.map((k) => {
+    const sp = s.specs.filter((x) => test(x.test).section === k);
+    const rel = sp.filter((x) => x.stage === "released" && x.received && x.released);
+    const tats = rel.map((x) => (clockMins(x.released!) ?? 0) - (clockMins(x.received!) ?? 0));
+    const med = tats.length ? [...tats].sort((a, b) => a - b)[Math.floor(tats.length / 2)]! : null;
+    const plans = s.plans.filter((p) => test(p.test).section === k);
+    const worst =
+      plans.map((p) => qcStatus(s, p.id)).find((x) => x === "failed") ??
+      plans.map((p) => qcStatus(s, p.id))[0];
+    return {
+      k,
+      inLab: sp.filter((x) => ["received", "analyser", "verify", "release"].includes(x.stage))
+        .length,
+      rel: rel.length,
+      late: sp.filter((x) => x.stage !== "released" && x.stage !== "rejected" && lateBy(x) > 0)
+        .length,
+      med,
+      rej: sp.filter((x) => x.stage === "rejected").length,
+      worst,
+    };
+  });
+  const scope = s.specs.filter((x) => !section || test(x.test).section === section);
+  const hour = (t?: string) => t?.slice(0, 2);
+  return (
+    <section aria-labelledby="glance" className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="glance" className="text-title text-tk-ink m-0 font-semibold">
+          The lab at a glance
+        </h2>
+        <span className="text-cap text-tk-ink-3">
+          {NOW.day} · {NOW.time} · no comparison with last week: the demo holds today only
+        </span>
+      </div>
+      <div role="group" aria-label="Section" className="flex flex-wrap gap-1.5">
+        <FilterChip label="All sections" on={!section} onClick={() => setSection("")} />
+        {(["haem", "chem", "ref"] as const).map((k) => (
+          <FilterChip
+            key={k}
+            label={SECTION_WORD[k]}
+            on={section === k}
+            onClick={() => setSection(section === k ? "" : k)}
+          />
+        ))}
+      </div>
+      <div className="grid items-start gap-3 @4xl:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className={cx(CARD, "overflow-x-auto")}>
+          <table className="w-full min-w-[34rem] border-collapse">
+            <caption className="sr-only">Sections today</caption>
+            <thead>
+              <tr className="text-cap text-tk-ink-3 border-tk-line bg-tk-sunk border-b text-left">
+                {[
+                  "Section",
+                  "In the lab",
+                  "Released",
+                  "Late now",
+                  "Turnaround",
+                  "Rejected",
+                  "QC",
+                ].map((h, i) => (
+                  <th
+                    key={h}
+                    scope="col"
+                    className={cx("px-3 py-1.5 font-medium", i > 0 && i < 6 && "text-right")}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-tk-line divide-y">
+              {rows.map((r) => (
+                <tr key={r.k} className="text-ui">
+                  <th scope="row" className="text-tk-ink px-3 py-2 text-left font-medium">
+                    <button
+                      type="button"
+                      onClick={() => go("bench", "analyser")}
+                      className="rounded-ctl hover:underline"
+                    >
+                      {SECTION_WORD[r.k]}
+                    </button>
+                  </th>
+                  <td className={cx("px-3 py-2 text-right", NUM)}>{r.inLab}</td>
+                  <td className={cx("px-3 py-2 text-right", NUM)}>{r.rel}</td>
+                  <td className={cx("px-3 py-2 text-right", NUM)}>{r.late}</td>
+                  <td className={cx("px-3 py-2 text-right", NUM)}>
+                    {r.med === null ? (
+                      <span className="text-cap text-tk-ink-3">No data</span>
+                    ) : (
+                      `${r.med} min`
+                    )}
+                  </td>
+                  <td className={cx("px-3 py-2 text-right", NUM)}>{r.rej}</td>
+                  <td className="px-3 py-2">
+                    {r.k === "ref" ? (
+                      <span className="text-cap text-tk-ink-3">At the partner</span>
+                    ) : r.worst ? (
+                      <QcTag st={r.worst} />
+                    ) : (
+                      <span className="text-cap text-tk-ink-3">No plan</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className={cx(CARD, "flex flex-col gap-2 p-4")}>
+          <PeekHead>Received and released, per hour</PeekHead>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="text-cap text-tk-ink-3 text-left">
+                <th scope="col" className="py-1 font-medium">
+                  Hour
+                </th>
+                <th scope="col" className="py-1 text-right font-medium">
+                  Received
+                </th>
+                <th scope="col" className="py-1 text-right font-medium">
+                  Released
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-tk-line divide-y">
+              {HOURS.map((h) => (
+                <tr key={h} className={cx("text-ui", NUM)}>
+                  <th scope="row" className="text-tk-ink-2 py-1 text-left font-normal">
+                    {h}:00{h === NOW.time.slice(0, 2) ? " (so far)" : ""}
+                  </th>
+                  <td className="py-1 text-right">
+                    {scope.filter((x) => hour(x.received) === h).length}
+                  </td>
+                  <td className="py-1 text-right">
+                    {scope.filter((x) => hour(x.released) === h).length}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <span className="text-cap text-tk-ink-3">
+            From the sample day. The last hour is the hour so far.
+          </span>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -616,6 +841,8 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
           open: () => go("bench", st === "released" ? "released" : st),
         }))}
       />
+
+      <Glance />
 
       <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
         <section aria-labelledby="lab-work" className="flex min-w-0 scroll-mt-4 flex-col gap-3">

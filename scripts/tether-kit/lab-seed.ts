@@ -5,6 +5,7 @@
 import type { Audit, LabState, QcRun, Role, Spec } from "./lab-data";
 
 import { evaluate } from "./lab-data";
+import { menuSeed } from "./lab-menu-data";
 
 const at = (t: string) => {
   const [h, m] = t.split(":").map(Number);
@@ -339,6 +340,7 @@ export function seed(role: Role = "tech"): LabState {
         test: "po4",
         from: "Medical ward 3",
         urgent: true,
+        question: "Weak and confused; check the phosphate",
         collected: "09:30",
         received: "09:38",
         receivedBy: "Sarah Nabirye",
@@ -355,6 +357,25 @@ export function seed(role: Role = "tech"): LabState {
         receivedBy: "Sarah Nabirye",
         loaded: "09:50",
         stage: "analyser",
+        question: "Raised CK after a fall?",
+        diagnosis: "Rhabdomyolysis, to rule out",
+      }),
+      sp({
+        id: "LB-4114",
+        pt: "p5",
+        test: "iron",
+        from: "Medical ward 3",
+        collected: "09:36",
+        received: "09:44",
+        receivedBy: "Sarah Nabirye",
+        loaded: "09:55",
+        stage: "analyser",
+        question: "Anaemia, on treatment?",
+        diagnosis: "Iron deficiency anaemia, on oral iron",
+        last: {
+          at: "Mon 16 Nov",
+          values: { fe: "6.1", tibc: "78.4", tsat: "8", ferr: "9.6" },
+        },
       }),
       sp({
         id: "LB-4110",
@@ -399,6 +420,9 @@ export function seed(role: Role = "tech"): LabState {
         entered: "09:02",
         verifiedBy: "Sarah Nabirye",
         delta: { prev: "0.74", prevAt: "Thursday 10 December, 08:15" },
+        question: "Low magnesium on the last result; replaced overnight",
+        diagnosis: "Refeeding risk after a long admission",
+        last: { at: "Thu 10 Dec", values: { main: "0.74" } },
       }),
       sp({
         id: "LB-4105",
@@ -517,7 +541,7 @@ export function seed(role: Role = "tech"): LabState {
         verifiedBy: "Sarah Nabirye",
         released: "08:04",
         releasedBy: "Denis Opio",
-        downtimeForm: "DF-0418",
+        downtimeForm: "DF-0409",
       }),
       sp({
         id: "LB-4097",
@@ -1192,14 +1216,33 @@ export function seed(role: Role = "tech"): LabState {
         to: "Thursday 10 December, 10:25",
         why: "Network down on the ward side",
         by: "Sarah Nabirye",
+        cause: "network",
       },
     ],
     forms: [
-      { no: "DF-0418", state: "entered", spec: "LB-4093" },
-      { no: "DF-0419", state: "reserved" },
-      { no: "DF-0420", state: "reserved" },
-      { no: "DF-0421", state: "reserved" },
-      { no: "DF-0417", state: "voided" },
+      ...(
+        [
+          ["DF-0412", "mg", "SH-0105", "09:15", "09:24", "09:58", "to_enter"],
+          ["DF-0413", "pcv", "SH-0103", "09:18", "09:26", "09:40", "to_enter"],
+          ["DF-0414", "po4", "SH-0108", "09:20", "09:31", "10:05", "to_enter"],
+          ["DF-0415", "ca", "SH-0104", "09:31", "09:36", "09:50", "to_enter"],
+          ["DF-0416", "ua", "SH-0199", "09:40", "09:47", "10:15", "to_enter"],
+          ["DF-0417", "retic", "SH-0106", "09:44", "09:52", "10:20", "to_enter"],
+          ["DF-0409", "po4", "SH-0106", "09:12", "09:20", "09:45", "entered"],
+          ["DF-0410", "ck", "SH-0107", "09:14", "09:22", "09:59", "entered"],
+          ["DF-0411", "", "", "", "", "", "voided"],
+        ] as const
+      ).map(([no, t, pt, c, r, rel, state]) => ({
+        no,
+        state,
+        period: "DT-08",
+        test: t || undefined,
+        written: pt ? { no: pt, collected: c, received: r, released: rel } : undefined,
+      })),
+      ...Array.from({ length: 14 }, (_, i) => ({
+        no: `DF-${String(418 + i).padStart(4, "0")}`,
+        state: "reserved" as const,
+      })),
     ],
     drills: [
       {
@@ -1253,5 +1296,6 @@ export function seed(role: Role = "tech"): LabState {
       },
     ],
     audit,
+    menu: menuSeed(),
   };
 }

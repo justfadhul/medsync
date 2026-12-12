@@ -22,9 +22,9 @@ import {
   RadioGroup,
   Segments,
   StatusTag,
-  Tag,
   Timeline,
 } from "@/components/tether-kit";
+import { LockedUnit } from "./desk-fields";
 import { FormDialog, Inset, PickField, TextField, Views } from "./desk-frame";
 import {
   DialogCols,
@@ -60,6 +60,7 @@ import {
   useLab,
 } from "./lab-data";
 import { byLine, Recorded, SpecCell, SpecTags, Value } from "./lab-parts";
+import { Gates, partError, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
 
 /* ─── Bench ───────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -74,171 +75,6 @@ const TABS: Stage[] = [
 ];
 type Section = "" | "chem" | "haem" | "ref";
 
-function Gates({ sp }: { sp: Spec }) {
-  const { s } = useLab();
-  return (
-    <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
-      {gates(s, sp).map((g) => (
-        <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-          <span className="text-ui text-tk-ink w-16 shrink-0 font-medium">{g.label}</span>
-          <span className="text-cap text-tk-ink-2 min-w-0 flex-1">{g.word}</span>
-          <Tag state={g.ok ? "done" : "doing"}>{g.ok ? "Clear" : "Waiting"}</Tag>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** What one specimen does next, by stage: the buttons in its panel. */
-function Acts({ sp }: { sp: Spec }) {
-  const { s, setAsk, go, lead } = useLab();
-  const g = gates(s, sp);
-  const blocked = g.find((x) => !x.ok);
-  if (sp.stage === "to_receive")
-    return (
-      <>
-        <Button size="s" tone="primary" onClick={() => setAsk({ kind: "receive", id: sp.id })}>
-          Receive
-        </Button>
-        <Button size="s" onClick={() => setAsk({ kind: "reject", id: sp.id })}>
-          Reject
-        </Button>
-      </>
-    );
-  if (sp.stage === "received")
-    return (
-      <>
-        <Button size="s" tone="primary" onClick={() => setAsk({ kind: "load", ids: [sp.id] })}>
-          Put on the analyser
-        </Button>
-        {test(sp.test).on === "man" ? (
-          <Button size="s" onClick={() => setAsk({ kind: "result", id: sp.id })}>
-            Enter the result
-          </Button>
-        ) : null}
-        <Button size="s" onClick={() => setAsk({ kind: "reject", id: sp.id })}>
-          Reject
-        </Button>
-      </>
-    );
-  if (sp.stage === "analyser")
-    return (
-      <Button size="s" tone="primary" onClick={() => setAsk({ kind: "result", id: sp.id })}>
-        Enter the result
-      </Button>
-    );
-  if (sp.stage === "verify")
-    return (
-      <Button size="s" tone="primary" onClick={() => setAsk({ kind: "verify", id: sp.id })}>
-        Verify
-      </Button>
-    );
-  if (sp.stage === "release")
-    return (
-      <>
-        {sp.delta && !sp.delta.outcome ? (
-          <Button size="s" tone="primary" onClick={() => setAsk({ kind: "delta", id: sp.id })}>
-            Decide the delta check
-          </Button>
-        ) : (
-          <Button
-            size="s"
-            tone="primary"
-            disabledReason={blocked ? `${blocked.label}: ${blocked.word}` : undefined}
-            onClick={() => setAsk({ kind: "release", id: sp.id })}
-          >
-            {sp.critical ? "Release and alert" : "Release"}
-          </Button>
-        )}
-        {qcHeld(s, sp.test) && !sp.qcOverride ? (
-          <Button
-            size="s"
-            disabledReason={lead ? undefined : LEAD_ONLY}
-            onClick={() => setAsk({ kind: "override", id: sp.id })}
-          >
-            Override the QC hold
-          </Button>
-        ) : null}
-      </>
-    );
-  if (sp.stage === "released")
-    return (
-      <Button size="s" onClick={() => go("results", `open:${sp.id}`)}>
-        Open in Results
-      </Button>
-    );
-  return null;
-}
-
-function SpecPeek({ sp }: { sp: Spec }) {
-  const t = test(sp.test);
-  const late = lateBy(sp);
-  return (
-    <>
-      <PeekFacts
-        items={[
-          ["Patient", `${PTS[sp.pt]!.name} · ${ptMore(sp.pt)}`],
-          [
-            "Specimen",
-            <span key="s">
-              <Code>{sp.id}</Code> · {t.specimen}
-            </span>,
-          ],
-          ["From", sp.from],
-          ["Collected", sp.collected],
-          [
-            "Received",
-            sp.received ? `${sp.received} by ${sp.receivedBy ?? "the bench"}` : "Not yet",
-          ],
-          ["Section", `${SECTION_WORD[t.section]} · ${analyser(t.on).name}`],
-          ["Stated time", `${t.stated} min (sample)`],
-          ["Waited", late ? `${sp.waited} min · late by ${late} min` : `${sp.waited} min`],
-        ]}
-      />
-      {sp.value ? (
-        <div className="flex flex-col gap-1.5">
-          <PeekHead>Result</PeekHead>
-          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <Value sp={sp} />
-            <span className="text-cap text-tk-ink-3">
-              Entered by {sp.enteredBy} at {sp.entered}
-              {sp.verifiedBy ? ` · verified by ${sp.verifiedBy}` : ""}
-            </span>
-          </span>
-          <span className="text-cap text-tk-ink-3">
-            Flag: against the signed reference range. None is signed in the sample, so no flag.
-          </span>
-          {sp.delta ? (
-            <span className="text-cap text-tk-ink-2">
-              Last result {sp.delta.prev} {t.unit} on {sp.delta.prevAt}.{" "}
-              {sp.delta.outcome
-                ? `Decided: ${DELTA_WORD[sp.delta.outcome]}.`
-                : "The signed delta rule fired: release waits for a decision."}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      {sp.rejected ? (
-        <Inset>
-          <span className="font-medium">Rejected: {REJECT_WORD[sp.rejected.reason]}</span>
-          <span className="text-cap text-tk-ink-2">
-            {sp.rejected.note ?? "The ward sees the reason."} · {sp.rejected.by} at {sp.rejected.at}
-          </span>
-        </Inset>
-      ) : null}
-      {sp.stage === "verify" || sp.stage === "release" ? (
-        <div className="flex flex-col gap-1.5">
-          <PeekHead>Before release</PeekHead>
-          <Gates sp={sp} />
-        </div>
-      ) : null}
-      <span className="flex flex-wrap gap-1.5">
-        <Acts sp={sp} />
-      </span>
-    </>
-  );
-}
-
 export function BenchPage() {
   const { s, mut, say, me, setAsk, view, setView } = useLab();
   const [stage, openId] = view("bench", "to_receive").split("|") as [Stage, string?];
@@ -247,9 +83,12 @@ export function BenchPage() {
   const n = (st: Stage) => s.specs.filter((x) => x.stage === st).length;
   const rows = s.specs
     .filter((x) => x.stage === stage && (!section || test(x.test).section === section))
-    .sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || b.waited - a.waited);
-  const urgent = rows.filter((x) => x.urgent);
-  const routine = rows.filter((x) => !x.urgent);
+    .sort(
+      (a, b) =>
+        Number(!!b.urgent) - Number(!!a.urgent) ||
+        Number(lateBy(b) > 0) - Number(lateBy(a) > 0) ||
+        b.waited - a.waited,
+    );
   const doScan = () => {
     const id = scan.trim().toUpperCase();
     const sp = s.specs.find((x) => x.id === id);
@@ -346,66 +185,11 @@ export function BenchPage() {
           </Button>
         </div>
       ) : null}
-      <PeekTable
-        label={`Bench, ${STAGE_WORD[stage]}`}
-        cols={[
-          {
-            key: "who",
-            head: "Patient and test",
-            cell: (sp) => (
-              <span className="flex min-w-0 flex-col gap-1">
-                <SpecCell sp={sp} />
-                <span className="text-cap text-tk-ink-2">
-                  {test(sp.test).name} · <Code>{sp.id}</Code>
-                </span>
-                <SpecTags sp={sp} />
-              </span>
-            ),
-          },
-          { key: "from", head: "From", wide: true, cell: (sp) => sp.from },
-          {
-            key: "time",
-            head: stage === "released" ? "Released" : "Waited",
-            wide: true,
-            right: true,
-            cell: (sp) => (
-              <span className={NUM}>
-                {stage === "released"
-                  ? sp.released
-                  : stage === "rejected"
-                    ? sp.rejected?.at
-                    : `${sp.waited} min`}
-              </span>
-            ),
-          },
-          {
-            key: "value",
-            head: stage === "rejected" ? "Reason" : "Result",
-            wide: true,
-            right: true,
-            cell: (sp) =>
-              sp.rejected ? (
-                REJECT_WORD[sp.rejected.reason]
-              ) : sp.value ? (
-                <Value sp={sp} />
-              ) : (
-                <span className="text-cap text-tk-ink-3">Not entered</span>
-              ),
-          },
-        ]}
-        groups={
-          stage === "released" || stage === "rejected"
-            ? [{ title: "", rows }]
-            : [
-                { title: "Urgent", rows: urgent },
-                { title: "Routine", rows: routine },
-              ]
-        }
-        rowKey={(sp) => sp.id}
-        open={openId ?? null}
+      <Workspace
+        rows={rows}
+        stage={stage}
+        openId={openId ?? null}
         onOpen={(k) => setView("bench", k ? `${stage}|${k}` : stage)}
-        peek={(sp) => <SpecPeek sp={sp} />}
-        empty={`Nothing is ${STAGE_WORD[stage].toLowerCase()}${section ? ` in ${SECTION_WORD[section]}` : ""}.`}
       />
     </>
   );
@@ -1016,17 +800,29 @@ function LoadDialog({ ids, onClose }: { ids: string[]; onClose: () => void }) {
   );
 }
 
-function ResultDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function ResultDialog({
+  id,
+  vals: given,
+  crit: critFirst,
+  onClose,
+}: {
+  id: string;
+  vals?: Record<string, string>;
+  crit?: boolean;
+  onClose: () => void;
+}) {
   const { s, mut, say, me } = useLab();
   const sp = s.specs.find((x) => x.id === id)!;
   const t = test(sp.test);
-  const [value, setValue] = useState("");
+  const ps = partsOf(t);
+  const [vals, setVals] = useState<Record<string, string>>(() => given ?? valuesOf(sp));
   const [comment, setComment] = useState("");
-  const [crit, setCrit] = useState(false);
+  const [crit, setCrit] = useState(!!critFirst);
   const [check, setCheck] = useState<CheckKind | null>(null);
   const [cannot, setCannot] = useState<keyof typeof CANNOT_WORD | "">("");
-  const pattern = t.dp ? new RegExp(`^\\d+\\.\\d{${t.dp}}$`) : /^\d+$/;
-  const bad = value.trim() !== "" && !pattern.test(value.trim());
+  const gap = ps.find((p) => !(vals[p.id] ?? "").trim());
+  const bad = ps.find((p) => partError(p.dp, vals[p.id] ?? ""));
+  const head = ps[0]!;
   return (
     <FormDialog
       open
@@ -1034,12 +830,12 @@ function ResultDialog({ id, onClose }: { id: string; onClose: () => void }) {
       onClose={onClose}
       title={`Enter the result · ${t.name}`}
       description="Typed in the test's fixed unit, exactly as the analyser prints it."
-      submit="Save as preliminary"
+      submit="Save preliminary"
       missing={
-        !value.trim()
-          ? "Type the value"
+        gap
+          ? `Type ${gap.name}`
           : bad
-            ? `Type it with ${t.dp ? `${t.dp} decimals` : "no decimals"}`
+            ? `${bad.name}: ${partError(bad.dp, vals[bad.id]!)}`
             : crit && !check
               ? "Say how the critical was checked"
               : crit && check === "could_not_check" && !cannot
@@ -1048,12 +844,8 @@ function ResultDialog({ id, onClose }: { id: string; onClose: () => void }) {
       }
       onSubmit={() => {
         mut((d) => {
-          const x = d.specs.find((y) => y.id === id)!;
-          x.stage = "verify";
-          x.value = value.trim();
+          const x = writeResult(d, id, vals, me);
           x.comment = comment.trim() || undefined;
-          x.enteredBy = me;
-          x.entered = NOW.time;
           x.critical =
             crit && check
               ? { check, why: cannot ? CANNOT_WORD[cannot] : undefined, by: me }
@@ -1063,10 +855,10 @@ function ResultDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Bench",
             "Entered a result",
-            `${x.id} · ${t.name} ${x.value} ${t.unit}${crit ? " · marked critical" : ""}`,
+            `${x.id} · ${t.name} ${x.value} ${head.unit}${crit ? " · marked critical" : ""}`,
           );
         });
-        say(`${t.name} saved as preliminary. It waits for a second look.`);
+        say(`${t.name} saved as preliminary. It waits in To verify for a second look.`);
         onClose();
       }}
     >
@@ -1076,8 +868,9 @@ function ResultDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <>
             <Who sp={sp} />
             <Recorded
-              head={`Preliminary · ${t.name} ${value.trim() || "…"} ${t.unit}`}
+              head={`Preliminary · ${t.name}`}
               lines={[
+                ...ps.map((p) => `${p.name} ${vals[p.id]?.trim() || "…"} ${p.unit}`),
                 "Flag: against the signed range at release (none in the sample)",
                 sp.delta && `Last result ${sp.delta.prev} ${t.unit}, ${sp.delta.prevAt}`,
                 crit &&
@@ -1090,22 +883,27 @@ function ResultDialog({ id, onClose }: { id: string; onClose: () => void }) {
           </>
         }
       >
-        <div className="flex flex-col gap-1">
-          <span className="text-cap text-tk-ink-2 font-medium">{t.name}</span>
-          <Input
-            aria-label={`${t.name}, in ${t.unit}`}
-            inputMode="decimal"
-            unit={t.unit}
-            value={value}
-            onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
-            className={cx("w-48", NUM)}
-          />
-          <span className={cx("text-cap", bad ? "text-tk-ink" : "text-tk-ink-3")}>
-            {bad
-              ? `Not saved: type it with ${t.dp ? `${t.dp} decimals` : "no decimals"}, as the analyser prints it.`
-              : `Unit and decimals from the catalogue (sample): ${t.unit}, ${t.dp} decimals. Never converted.`}
-          </span>
-        </div>
+        {ps.map((p) => {
+          const err = partError(p.dp, vals[p.id] ?? "");
+          return (
+            <div key={p.id} className="flex flex-col gap-1">
+              <span className="text-cap text-tk-ink-2 font-medium">{p.name}</span>
+              <LockedUnit
+                label={p.name}
+                unit={p.unit}
+                value={vals[p.id] ?? ""}
+                error={err}
+                onChange={(v) => setVals({ ...vals, [p.id]: v.replace(/[^\d.]/g, "") })}
+                className="w-48"
+              />
+              <span className={cx("text-cap", err ? "text-tk-ink font-medium" : "text-tk-ink-3")}>
+                {err
+                  ? `Not saved: ${err.toLowerCase()}, as the analyser prints it.`
+                  : `Unit fixed by the test: ${p.unit}, ${p.dp} decimal${p.dp === 1 ? "" : "s"}. Never converted.`}
+              </span>
+            </div>
+          );
+        })}
         <TextField
           label="Comment for the report"
           optional
@@ -1336,11 +1134,19 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-function DeltaDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function DeltaDialog({
+  id,
+  out: first,
+  onClose,
+}: {
+  id: string;
+  out?: DeltaOutcome;
+  onClose: () => void;
+}) {
   const { s, mut, say, me } = useLab();
   const sp = s.specs.find((x) => x.id === id)!;
   const t = test(sp.test);
-  const [out, setOut] = useState<DeltaOutcome | null>(null);
+  const [out, setOut] = useState<DeltaOutcome | null>(first ?? null);
   const [note, setNote] = useState("");
   const effect = (o: DeltaOutcome | null) =>
     o === "recollect"
@@ -1797,13 +1603,13 @@ export function BenchDialogs() {
     case "load":
       return <LoadDialog ids={ask.ids} onClose={close} />;
     case "result":
-      return <ResultDialog id={ask.id} onClose={close} />;
+      return <ResultDialog id={ask.id} vals={ask.vals} crit={ask.crit} onClose={close} />;
     case "verify":
       return <VerifyDialog id={ask.id} onClose={close} />;
     case "release":
       return <ReleaseDialog id={ask.id} onClose={close} />;
     case "delta":
-      return <DeltaDialog id={ask.id} onClose={close} />;
+      return <DeltaDialog id={ask.id} out={ask.out} onClose={close} />;
     case "override":
       return <OverrideDialog id={ask.id} onClose={close} />;
     case "amend":

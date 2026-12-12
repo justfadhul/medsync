@@ -54,8 +54,9 @@ import {
   useLab,
 } from "./lab-data";
 import { byLine, QcTag, Recorded } from "./lab-parts";
+import { QcPlanDialog, QualityToday } from "./lab-quality-today";
 
-type QView = "iqc" | "eqa" | "nc" | "bedside";
+type QView = "today" | "iqc" | "eqa" | "nc" | "bedside";
 const RUN_WORD: Record<RunStatus, string> = {
   passed: "Passed",
   warning: "Warning",
@@ -343,8 +344,8 @@ function NcPeek({ nc }: { nc: Nc }) {
 }
 
 export function QualityPage() {
-  const { s, mut, say, me, setAsk, view, setView } = useLab();
-  const [v, openId] = view("quality", "iqc").split("|") as [QView, string?];
+  const { s, mut, say, me, setAsk, view, setView, lead } = useLab();
+  const [v, openId] = view("quality", "today").split("|") as [QView, string?];
   const [qcOnly, setQcOnly] = useState("");
   const set = (x: string) => setView("quality", x);
   const st = (p: QcPlan) => qcStatus(s, p.id);
@@ -360,9 +361,10 @@ export function QualityPage() {
         value={v}
         onChange={set}
         tabs={[
+          { value: "today", label: "Today" },
           {
             value: "iqc",
-            label: "Internal QC",
+            label: "QC plans and runs",
             count: s.plans.filter((p) => ["failed", "not_run_in_window"].includes(st(p))).length,
           },
           {
@@ -374,8 +376,18 @@ export function QualityPage() {
           { value: "bedside", label: "Bedside", count: s.devices.filter((d) => d.due).length },
         ]}
       />
+      {v === "today" ? <QualityToday onView={set} /> : null}
       {v === "iqc" ? (
         <>
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="s"
+              disabledReason={lead ? undefined : LEAD_ONLY}
+              onClick={() => setAsk({ kind: "qcplan" })}
+            >
+              New QC plan
+            </Button>
+          </span>
           <Figures
             cols={4}
             items={[
@@ -1280,6 +1292,7 @@ export function QualityDialogs() {
   const close = () => setAsk(null);
   if (!ask) return null;
   if (ask.kind === "qcrun") return <QcRunDialog planId={ask.plan} onClose={close} />;
+  if (ask.kind === "qcplan") return <QcPlanDialog onClose={close} />;
   if (ask.kind === "qcfix") return <QcFixDialog runId={ask.id} onClose={close} />;
   if (ask.kind === "eqa") return <EqaDialog id={ask.id} onClose={close} />;
   if (ask.kind === "nc") return <NcDialog source={ask.source} title={ask.title} onClose={close} />;

@@ -3,14 +3,15 @@
  * draft, a signature needs a fresh second factor, and clinical rules wait for the CSO after the lead. Then the
  * lab's settings by group. Values are "from the signed catalogue" and the demo shows no number for any of them.
  */
-import type { SignItem } from "./lab-data";
+import type { Page, SignItem } from "./lab-data";
 import { useState } from "react";
 import { PenLineIcon } from "lucide-react";
 
 import { Button, cx, Input, NUM, Tag } from "@/components/tether-kit";
 import { FormDialog, TextField, Views } from "./desk-frame";
-import { DialogCols, PeekFacts, PeekTable, Related } from "./desk-parts";
+import { CARD, DialogCols, PeekFacts, PeekTable } from "./desk-parts";
 import { LEAD_ONLY, log, NOW, useLab } from "./lab-data";
+import { MenuWhy } from "./lab-menu";
 import { byLine, Recorded } from "./lab-parts";
 
 interface Rule {
@@ -18,78 +19,171 @@ interface Rule {
   group: string;
   title: string;
   note: string;
+  /** Where the item opens, when it has its own page. */
+  to?: [Page, string];
 }
+const GROUP_NOTE: Record<string, string> = {
+  Tests: "Whole tests, as doctors order them",
+  "Result safety": "Clinical rules: the lead signs, then the CSO",
+  Patients: "What reaches the patient, and when",
+  "Quality plans": "QC, kits, lots and equipment",
+  "Partners and machines": "Who receives referrals, and what is connected",
+  "This laboratory": "Settings for this hospital only",
+};
 const RULES: Rule[] = [
   {
-    id: "cat",
-    group: "Catalogue and menu",
-    title: "Test catalogue",
-    note: "Names, specimens, units and decimals. From the signed catalogue.",
+    id: "menu",
+    group: "Tests",
+    title: "Test menu",
+    note: "Whole tests by section, in-house or referred, hours and stated turnaround.",
+    to: ["menu", "menu"],
   },
   {
-    id: "menu",
-    group: "Catalogue and menu",
-    title: "Order menu and profiles",
-    note: "What wards can order, and the profiles that group tests.",
+    id: "profiles",
+    group: "Tests",
+    title: "Hospital profiles",
+    note: "Several tests, one order.",
+    to: ["menu", "profiles"],
+  },
+  {
+    id: "cat",
+    group: "Tests",
+    title: "Test catalogue",
+    note: "Names, results, units, decimals and codes. The same at every hospital.",
+  },
+  {
+    id: "analyser_profiles",
+    group: "Tests",
+    title: "Analyser profiles",
+    note: "Which results each analyser sends, by code.",
   },
   {
     id: "ranges",
-    group: "Ranges and limits",
-    title: "Reference ranges",
+    group: "Result safety",
+    title: "Reference ranges and cut-offs",
     note: "By age and sex. From the signed catalogue; none shown here.",
   },
   {
     id: "limits",
-    group: "Ranges and limits",
+    group: "Result safety",
     title: "Critical limits",
     note: "Results beyond them are phoned with read-back. From the signed catalogue.",
   },
   {
     id: "contacts",
-    group: "Criticals and contacts",
-    title: "Who is phoned, in what order",
+    group: "Result safety",
+    title: "Response times and contacts",
     note: "The orderer, then department contacts, then hospital contacts.",
   },
   {
     id: "delta",
-    group: "Delta rules",
-    title: "Delta rules",
+    group: "Result safety",
+    title: "Delta checks",
     note: "A large change from the last result holds release until decided.",
   },
   {
     id: "release",
-    group: "Patient release",
-    title: "Results patients can see",
+    group: "Patients",
+    title: "What patients see, and when",
     note: "Which tests reach the patient app, and after how long.",
   },
   {
+    id: "plain",
+    group: "Patients",
+    title: "Plain words",
+    note: "A short explanation per test, in words a patient reads.",
+  },
+  {
+    id: "sms",
+    group: "Patients",
+    title: "Results-ready text message",
+    note: "Says a result is ready; never the value.",
+  },
+  {
+    id: "qc",
+    group: "Quality plans",
+    title: "QC plans and policy",
+    note: "Plans per test and analyser, and when this lab's own target takes over.",
+    to: ["quality", "iqc"],
+  },
+  {
+    id: "kits",
+    group: "Quality plans",
+    title: "Kit, stain and bedside device rules",
+    note: "Kit QC by lot, and bedside device checks.",
+  },
+  {
+    id: "lots",
+    group: "Quality plans",
+    title: "Lot acceptance and stock levels",
+    note: "Expiry warning window: not set. Minimum stock per item.",
+  },
+  {
+    id: "eq",
+    group: "Quality plans",
+    title: "Equipment schedules and EQA",
+    note: "Maintenance, calibration and the outside schemes.",
+  },
+  {
+    id: "partners",
+    group: "Partners and machines",
+    title: "Partner laboratories",
+    note: "Who receives referrals, and their stated times.",
+    to: ["sendouts", "partners"],
+  },
+  {
     id: "analysers",
-    group: "Analysers and connections",
-    title: "Analysers and their tests",
+    group: "Partners and machines",
+    title: "Analyser bridge and code maps",
     note: "Pairing is done with the maker; the menu follows an analyser that is down.",
   },
   {
+    id: "connections",
+    group: "Partners and machines",
+    title: "Connections",
+    note: "Read-only states of each link.",
+    to: ["sendouts", "connections"],
+  },
+  {
+    id: "settings",
+    group: "This laboratory",
+    title: "Lab settings",
+    note: "Undo window for a receipt (5 minutes), eGFR, payment.",
+  },
+  {
     id: "hmis",
-    group: "HMIS mapping",
-    title: "HMIS 105 mapping",
+    group: "This laboratory",
+    title: "Registers and HMIS mapping",
     note: "Which desk counts fill which form cells. Proposed, not signed.",
   },
   {
-    id: "times",
-    group: "Settings",
-    title: "Stated turnaround times",
-    note: "Per test. Sample in this demo.",
-  },
-  {
-    id: "undo",
-    group: "Settings",
-    title: "Undo window for a receipt",
-    note: "A wrong receipt can be undone for five minutes.",
+    id: "research",
+    group: "This laboratory",
+    title: "Research drafts",
+    note: "Imported research measures, to verify before use.",
   },
 ];
 
 export function SetupPage() {
-  const { s, me, lead, setAsk, view, setView } = useLab();
+  const { s, me, lead, setAsk, view, setView, go } = useLab();
+  const onMenu = Object.keys(s.menu.entries).length;
+  const status = (r: Rule): { word: string; draft?: boolean } => {
+    const waiting = s.signs.filter(
+      (g) => !g.signed && (g.group === r.group || g.title.startsWith(r.title)),
+    );
+    if (r.id === "menu") return { word: onMenu ? `${onMenu} tests` : "No tests yet" };
+    if (r.id === "profiles") return { word: `${s.menu.profiles.length} profiles` };
+    if (r.id === "lots") return { word: "Expiry window not set", draft: true };
+    if (r.id === "partners") return { word: `${s.partners.length} partners` };
+    if (r.id === "connections")
+      return { word: `${s.connections.filter((c) => c.state === "connected").length} live` };
+    if (r.id === "research") return { word: "Not simulated" };
+    if (waiting.some((g) => g.title.startsWith(r.title)))
+      return { word: "Draft waiting", draft: true };
+    if (r.id === "qc" && s.plans.some((p) => !p.signed))
+      return { word: "Draft to sign", draft: true };
+    return { word: "Signed (sample)" };
+  };
   const v = view("setup", "sign") as "sign" | "settings";
   const [open, setOpen] = useState<string | null>(null);
   const why = (g: SignItem) =>
@@ -115,6 +209,10 @@ export function SetupPage() {
           { value: "settings", label: "Settings" },
         ]}
       />
+      <span className="text-cap text-tk-ink-3 -mt-2">
+        Only the laboratory lead changes Set-up. Every change is a draft until it is signed, and a
+        fresh authenticator code is asked at signing.
+      </span>
       {v === "sign" ? (
         <PeekTable<SignItem>
           label="Waiting for a signature"
@@ -137,6 +235,17 @@ export function SetupPage() {
               ),
             },
             { key: "e", head: "What it changes", wide: true, cell: (g) => g.effect },
+            {
+              key: "w",
+              head: "Second signer",
+              wide: true,
+              cell: (g) => (
+                <span className="flex flex-col">
+                  <span>{g.second}</span>
+                  <span className="text-cap text-tk-ink-3">Drafted by {g.author}</span>
+                </span>
+              ),
+            },
           ]}
           groups={[...new Set(s.signs.map((g) => g.group))].map((t) => ({
             title: t,
@@ -170,37 +279,54 @@ export function SetupPage() {
           )}
         />
       ) : (
-        <div className="flex flex-col gap-4">
-          {[...new Set(RULES.map((r) => r.group))].map((grp) => (
-            <section key={grp} className="flex flex-col gap-1.5">
-              <span className="text-cap text-tk-ink-3 font-medium">{grp}</span>
-              <Related
-                rows={RULES.filter((r) => r.group === grp).map((r) => ({
-                  key: r.id,
-                  title: (
-                    <span className="flex flex-wrap items-center gap-2">
-                      {r.title}
-                      {s.signs.some((g) => g.title.startsWith(r.title) && !g.signed) ? (
-                        <Tag>Draft waiting</Tag>
-                      ) : null}
-                    </span>
-                  ),
-                  note: r.note,
-                  action: (
-                    <Button
-                      size="s"
-                      tone="ghost"
-                      aria-label={`Propose a change to ${r.title}`}
-                      onClick={() => setAsk({ kind: "propose", rule: r.id })}
+        <div className="flex flex-col gap-5">
+          <div className="grid items-start gap-4 @3xl:grid-cols-2">
+            {[...new Set(RULES.map((r) => r.group))].map((grp) => (
+              <section key={grp} aria-label={grp} className={cx(CARD, "flex flex-col")}>
+                <span className="border-tk-line flex flex-wrap items-baseline gap-x-2 border-b px-4 py-2.5">
+                  <h2 className="text-ui text-tk-ink m-0 font-semibold">{grp}</h2>
+                  <span className="text-cap text-tk-ink-3">{GROUP_NOTE[grp]}</span>
+                </span>
+                <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
+                  {RULES.filter((r) => r.group === grp).map((r) => (
+                    <li
+                      key={r.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
                     >
-                      Propose a change
-                    </Button>
-                  ),
-                }))}
-                empty=""
-              />
-            </section>
-          ))}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-ui text-tk-ink flex flex-wrap items-center gap-2">
+                          {r.title}
+                          <Tag state={status(r).draft ? "doing" : undefined}>{status(r).word}</Tag>
+                        </span>
+                        <span className="text-cap text-tk-ink-3">{r.note}</span>
+                      </span>
+                      {r.to ? (
+                        <Button size="s" tone="ghost" onClick={() => go(...r.to!)}>
+                          Open
+                        </Button>
+                      ) : (
+                        <Button
+                          size="s"
+                          tone="ghost"
+                          aria-label={`Propose a change to ${r.title}`}
+                          onClick={() => setAsk({ kind: "propose", rule: r.id })}
+                        >
+                          Propose a change
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <section
+            aria-label="Set up tests, not results"
+            className={cx(CARD, "flex flex-col gap-2 p-4")}
+          >
+            <h2 className="text-head text-tk-ink m-0 font-semibold">Set up tests, not results</h2>
+            <MenuWhy />
+          </section>
         </div>
       )}
     </>

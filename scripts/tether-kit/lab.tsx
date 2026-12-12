@@ -19,6 +19,7 @@ import {
   HouseIcon,
   InboxIcon,
   LandmarkIcon,
+  ListChecksIcon,
   PackageIcon,
   SettingsIcon,
   ShieldCheckIcon,
@@ -30,11 +31,25 @@ import {
 import { Button, RadioGroup, useToasts } from "@/components/tether-kit";
 import { DeskFrame, FormDialog, Line, Lines } from "./desk-frame";
 import { BenchDialogs, BenchPage, CriticalsPage, ResultsPage } from "./lab-bench";
-import { HOSPITAL, LabContext, NOW, ROLE_NAME, ROLE_WORD, test, WARDS } from "./lab-data";
+import {
+  HOSPITAL,
+  LabContext,
+  LEAD_ONLY,
+  NOW,
+  ptLine,
+  PTS,
+  ROLE_NAME,
+  ROLE_WORD,
+  STAGE_WORD,
+  test,
+  WARDS,
+} from "./lab-data";
+import { DowntimeDialogs, DowntimePage } from "./lab-downtime";
+import { MenuDialogs, MenuPage } from "./lab-menu";
 import { QualityDialogs, QualityPage } from "./lab-quality";
 import { AuditPage, HmisPage, RegisterPage, ReportsPage } from "./lab-records";
 import { seed } from "./lab-seed";
-import { DowntimePage, SendoutDialogs, SendoutsPage } from "./lab-sendouts";
+import { SendoutDialogs, SendoutsPage } from "./lab-sendouts";
 import { SetupDialogs, SetupPage } from "./lab-setup";
 import { EquipmentDialogs, EquipmentPage, StockDialogs, StockPage } from "./lab-stock";
 import { needs, NeedsPage, TodayPage, work } from "./lab-today";
@@ -125,12 +140,22 @@ const PAGES: Record<Page, DeskPageDef> = {
     hue: "slate",
     icon: SettingsIcon,
   },
+  menu: {
+    title: "Test menu",
+    context: "What this lab offers: whole tests by section, profiles, and where each is done.",
+    hue: "slate",
+    icon: ListChecksIcon,
+  },
 };
 const GROUPS = [
   { hue: "violet", ids: ["today", "needs"] },
   { title: "Bench", hue: "sky", ids: ["bench", "results", "criticals", "sendouts", "downtime"] },
   { title: "Quality", hue: "plum", ids: ["quality", "equipment", "stock"] },
-  { title: "Records", hue: "slate", ids: ["register", "reports", "hmis", "audit", "setup"] },
+  {
+    title: "Records",
+    hue: "slate",
+    ids: ["register", "reports", "hmis", "audit", "setup", "menu"],
+  },
 ] as const;
 
 /** The jobs the shell's Start offers, each sent to the page that does it. */
@@ -151,16 +176,15 @@ const JOBS: { id: string; label: string; note: string; to: [Page, string?]; ask?
   {
     id: "qc",
     label: "Record a QC run",
-    note: "Quality · Internal QC",
+    note: "Quality · QC plans and runs",
     to: ["quality", "iqc"],
     ask: { kind: "qcrun" },
   },
   {
     id: "paper",
-    label: "Enter a result from paper",
-    note: "Downtime · Enter from paper",
+    label: "Enter paper forms",
+    note: "Downtime · forms from the last downtime",
     to: ["downtime", "enter"],
-    ask: { kind: "paper" },
   },
   {
     id: "manifest",
@@ -189,6 +213,24 @@ const JOBS: { id: string; label: string; note: string; to: [Page, string?]; ask?
     to: ["equipment"],
     ask: { kind: "eqlog", id: "eq1" },
   },
+];
+
+/** Places the palette can open directly, a page's own view included (the canvas's "Where every menu item went"). */
+const GOTO: { page: Page; view?: string; label: string }[] = [
+  ...(Object.keys(PAGES) as Page[]).map((page) => ({ page, label: PAGES[page].title })),
+  { page: "bench", view: "to_receive", label: "To receive" },
+  { page: "bench", view: "analyser", label: "To result (on the analyser)" },
+  { page: "bench", view: "verify", label: "Preliminary, to verify" },
+  { page: "bench", view: "released", label: "Released today" },
+  { page: "bench", view: "rejected", label: "Rejected" },
+  { page: "quality", view: "today", label: "Quality today" },
+  { page: "quality", view: "iqc", label: "QC plans and runs" },
+  { page: "quality", view: "nc", label: "Nonconformities" },
+  { page: "sendouts", view: "match", label: "Waiting for a match" },
+  { page: "downtime", view: "enter", label: "Enter paper forms" },
+  { page: "menu", view: "menu", label: "Tests by section" },
+  { page: "menu", view: "profiles", label: "Hospital profiles" },
+  { page: "setup", view: "settings", label: "Critical limits, ranges and delta checks" },
 ];
 
 const greeting = (time: string) => {
@@ -284,8 +326,26 @@ export function LabSite() {
     hmis: <HmisPage />,
     audit: <AuditPage />,
     setup: <SetupPage />,
+    menu: <MenuPage />,
   };
   const actions: Partial<Record<Page, ReactNode>> = {
+    menu: (
+      <>
+        <Button
+          disabledReason={desk.lead ? undefined : LEAD_ONLY}
+          onClick={() => setAsk({ kind: "menu_start" })}
+        >
+          Start from your level
+        </Button>
+        <Button
+          tone="primary"
+          disabledReason={desk.lead ? undefined : LEAD_ONLY}
+          onClick={() => setAsk({ kind: "menu_add" })}
+        >
+          Add tests
+        </Button>
+      </>
+    ),
     today: (
       <Button tone="primary" onClick={() => setAsk({ kind: "start" })}>
         Start
@@ -320,8 +380,8 @@ export function LabSite() {
     downtime: (
       <>
         <Button onClick={() => setAsk({ kind: "period" })}>Record a downtime</Button>
-        <Button tone="primary" onClick={() => setAsk({ kind: "paper" })}>
-          Enter a result from paper
+        <Button tone="primary" onClick={() => go("downtime", "enter")}>
+          Enter paper forms
         </Button>
       </>
     ),
@@ -346,30 +406,47 @@ export function LabSite() {
           empty: "Nothing matches. Try a specimen number, a page or a job.",
         }}
         commands={[
+          ...s.specs.map((x) => ({
+            id: `spec:${x.id}`,
+            label: `${x.id} · ${ptLine(x.pt)} · ${test(x.test).name}`,
+            group: "Specimens",
+            hint: STAGE_WORD[x.stage],
+            alt: x.stage === "to_receive" ? { id: `recv:${x.id}`, label: "Receive" } : undefined,
+          })),
           ...s.specs
-            .filter((x) => x.stage !== "rejected")
+            .filter((x) => x.stage === "to_receive")
             .map((x) => ({
-              id: `spec:${x.id}`,
-              label: `${x.id} · ${test(x.test).name}`,
-              group: "Specimens",
-              hint: x.stage === "to_receive" ? "Receive" : "Open on the bench",
+              id: `recv:${x.id}`,
+              label: `Receive ${x.id}`,
+              group: "Do",
+              hint: `${PTS[x.pt]!.name} · ${test(x.test).name}`,
+              kbd: "Ctrl ↵",
             })),
-          ...JOBS.map((j) => ({ id: `job:${j.id}`, label: j.label, group: "Start", hint: j.note })),
-          ...(Object.keys(PAGES) as Page[]).map((p) => ({
-            id: `go:${p}`,
-            label: PAGES[p].title,
+          ...JOBS.map((j) => ({ id: `job:${j.id}`, label: j.label, group: "Do", hint: j.note })),
+          ...GOTO.map((g) => ({
+            id: `go:${g.page}:${g.view ?? ""}`,
+            label: g.view ? `${PAGES[g.page].title} · ${g.label}` : PAGES[g.page].title,
             group: "Go to",
+            hint: g.view ? PAGES[g.page].title : undefined,
           })),
         ]}
+        scan={{
+          match: (q) => {
+            const id = q.trim().toUpperCase();
+            return /^LB-\d{4}$/.test(id) && s.specs.some((x) => x.id === id) ? `spec:${id}` : null;
+          },
+          foot: "A scanned label opens its specimen at once",
+        }}
         onRun={(id) => {
-          if (id.startsWith("job:")) runJob(id.slice(4));
-          else if (id.startsWith("spec:")) {
-            const sp = s.specs.find((x) => x.id === id.slice(5));
+          const [kind, key, sub] = id.split(":") as [string, string, string?];
+          if (kind === "job") runJob(key);
+          else if (kind === "spec" || kind === "recv") {
+            const sp = s.specs.find((x) => x.id === key);
             if (!sp) return;
             if (sp.stage === "released") go("results", `open:${sp.id}`);
             else go("bench", `${sp.stage}|${sp.id}`);
-            if (sp.stage === "to_receive") setAsk({ kind: "receive", id: sp.id });
-          } else go(id.slice(3) as Page);
+            if (kind === "recv") setAsk({ kind: "receive", id: sp.id });
+          } else go(key as Page, sub || undefined);
         }}
         demoLabel="Demo"
         demo={(shut) => (
@@ -396,6 +473,19 @@ export function LabSite() {
               }}
             >
               A specimen arrives
+            </Button>
+            <Button
+              size="s"
+              onClick={() => {
+                mut((d) => {
+                  d.menu.entries = {};
+                  d.menu.level = null;
+                });
+                go("menu", "menu");
+                shut();
+              }}
+            >
+              Empty the test menu
             </Button>
           </>
         )}
@@ -442,10 +532,12 @@ export function LabSite() {
             </FormDialog>
             <BenchDialogs />
             <SendoutDialogs />
+            <DowntimeDialogs />
             <QualityDialogs />
             <EquipmentDialogs />
             <StockDialogs />
             <SetupDialogs />
+            <MenuDialogs />
           </>
         }
       >
