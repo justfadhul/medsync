@@ -1,111 +1,536 @@
 /**
- * Sample data for the lab desk preview. Everything is invented and says so: patients "Patient One-1", staff "Lab
- * technologist A", tests "Sample test A", values in "units". No reference range, critical limit, delta limit or QC
- * limit appears anywhere: where the real workspace holds one it is a signed rule, and the preview only names it.
- * The shape follows the real workspace (`lib/lab/places.ts`): Today, Bench, Send-outs, Quality, Reports, Set-up,
- * and Needs you.
+ * Sample data for the Tether Lab Desk. The people, patients, wards, machines, partners, lots and values are
+ * invented. Test names, their units and their decimals come from the catalogue proposal
+ * (`docs/lab/test-menu-v2/lab-catalogue-v2.json`, not signed) and are shown as sample. No reference range,
+ * critical limit, delta limit or unit conversion appears anywhere: where the live lab reads one from the signed
+ * catalogue the desk names it and shows no number. QC control targets are invented for the demo and say so.
+ * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
 import { createContext, useContext } from "react";
 
-export type Page = "today" | "needs" | "bench" | "sendouts" | "quality" | "reports" | "setup";
+export type Page =
+  | "today"
+  | "needs"
+  | "bench"
+  | "results"
+  | "criticals"
+  | "sendouts"
+  | "downtime"
+  | "quality"
+  | "equipment"
+  | "stock"
+  | "register"
+  | "reports"
+  | "hmis"
+  | "audit"
+  | "setup";
 export type Role = "tech" | "lead";
-export const ROLE_WORD: Record<Role, string> = { tech: "Lab technologist", lead: "Lab lead" };
-export const ROLE_NAME: Record<Role, string> = { tech: "Lab technologist A", lead: "Lab lead A" };
-export const HOSPITAL = "Sample Hospital";
-export const NOW = { day: "Friday 11 December", time: "10:40" };
-export const UNIT = "units";
-
-export const PTS: Record<string, { name: string; no: string }> = {
-  p1: { name: "Patient One-1", no: "SH-0101" },
-  p2: { name: "Patient Two-2", no: "SH-0102" },
-  p3: { name: "Patient Three-3", no: "SH-0103" },
-  p4: { name: "Patient Four-4", no: "SH-0104" },
-  p5: { name: "Patient Five-5", no: "SH-0105" },
-  p6: { name: "Patient Six-6", no: "SH-0106" },
-  p7: { name: "Patient Seven-7", no: "SH-0107" },
-  p8: { name: "Patient Eight-8", no: "SH-0108" },
+export const ROLE_WORD: Record<Role, string> = {
+  tech: "Lab technologist",
+  lead: "Laboratory lead",
 };
-export const ptLine = (id: string) => `${PTS[id]!.name} · ${PTS[id]!.no}`;
+export const ROLE_NAME: Record<Role, string> = { tech: "Sarah Nabirye", lead: "Moses Tumusiime" };
+export const HOSPITAL = "Lubiri Regional Referral Hospital";
+export const NOW = { day: "Friday 11 December", time: "10:40" };
+export const STAFF = [
+  { name: "Sarah Nabirye", role: "Lab technologist", shift: "until 17:00" },
+  { name: "Denis Opio", role: "Lab technician", shift: "until 17:00" },
+  { name: "Esther Kyomuhendo", role: "Lab technologist", shift: "until 13:00" },
+  { name: "Moses Tumusiime", role: "Laboratory lead", shift: "on call, 24 h" },
+] as const;
+export const LEAD_ONLY = "Only the laboratory lead does this. Change who is signed in under Demo.";
 
+/* ─── Patients, tests and machines ───────────────────────────────────────────────────────────────── */
+
+export interface Pt {
+  name: string;
+  no: string;
+  age: string;
+  sex: "Female" | "Male";
+}
+export const PTS: Record<string, Pt> = {
+  p1: { name: "Grace Namutebi", no: "SH-0101", age: "34 y", sex: "Female" },
+  p2: { name: "Robert Ssekandi", no: "SH-0102", age: "58 y", sex: "Male" },
+  p3: { name: "Aisha Nansubuga", no: "SH-0103", age: "7 y", sex: "Female" },
+  p4: { name: "Peter Okello", no: "SH-0104", age: "41 y", sex: "Male" },
+  p5: { name: "Florence Akello", no: "SH-0105", age: "66 y", sex: "Female" },
+  p6: { name: "Brian Mugisha", no: "SH-0106", age: "12 y", sex: "Male" },
+  p7: { name: "Juliet Atuhaire", no: "SH-0107", age: "29 y", sex: "Female" },
+  p8: { name: "Samuel Wasswa", no: "SH-0108", age: "73 y", sex: "Male" },
+};
+/** Name, then the second identifier: every row and every confirmation carries both. */
+export const ptLine = (id: string) => `${PTS[id]!.name} · ${PTS[id]!.no}`;
+export const ptMore = (id: string) => `${PTS[id]!.no} · ${PTS[id]!.age} · ${PTS[id]!.sex}`;
+
+export type SectionId = "chem" | "haem" | "ref";
+export const SECTION_WORD: Record<SectionId, string> = {
+  chem: "Clinical chemistry",
+  haem: "Haematology",
+  ref: "Referred",
+};
 export const ANALYSERS = [
-  { id: "an1", name: "Sample analyser A", section: "Section A" },
-  { id: "an2", name: "Sample analyser B", section: "Section B" },
-  { id: "man", name: "Manual bench", section: "Section B" },
+  { id: "an1", name: "Chemistry analyser 1", section: "chem" as SectionId },
+  { id: "an2", name: "Haematology analyser 1", section: "haem" as SectionId },
+  { id: "man", name: "Manual bench", section: "haem" as SectionId },
 ] as const;
 export type AnalyserId = (typeof ANALYSERS)[number]["id"];
 export const analyser = (id: string) => ANALYSERS.find((a) => a.id === id)!;
 
-export const TESTS = [
-  { id: "a", name: "Sample test A", section: "Section A", on: "an1", sendOut: false },
-  { id: "b", name: "Sample test B", section: "Section A", on: "an1", sendOut: false },
-  { id: "c", name: "Sample test C", section: "Section B", on: "an2", sendOut: false },
-  { id: "d", name: "Sample test D", section: "Section B", on: "man", sendOut: false },
-  { id: "e", name: "Sample test E", section: "Sent out", on: "man", sendOut: true },
-  { id: "f", name: "Sample test F", section: "Sent out", on: "man", sendOut: true },
-] as const;
+/** Name, unit and decimals as the catalogue proposal gives them (sample, not signed). */
+export interface Test {
+  id: string;
+  name: string;
+  section: SectionId;
+  on: AnalyserId;
+  unit: string;
+  dp: number;
+  specimen: string;
+  /** Sample stated time in minutes (the live lab's are signed per hospital). */
+  stated: number;
+  partner?: string;
+}
+export const TESTS: Test[] = [
+  {
+    id: "mg",
+    name: "Magnesium",
+    section: "chem",
+    on: "an1",
+    unit: "mmol/L",
+    dp: 2,
+    specimen: "Serum",
+    stated: 120,
+  },
+  {
+    id: "po4",
+    name: "Phosphate",
+    section: "chem",
+    on: "an1",
+    unit: "mmol/L",
+    dp: 2,
+    specimen: "Serum",
+    stated: 120,
+  },
+  {
+    id: "ca",
+    name: "Ionised calcium",
+    section: "chem",
+    on: "an1",
+    unit: "mmol/L",
+    dp: 2,
+    specimen: "Whole blood",
+    stated: 60,
+  },
+  {
+    id: "ldh",
+    name: "Lactate dehydrogenase (LDH)",
+    section: "chem",
+    on: "an1",
+    unit: "U/L",
+    dp: 0,
+    specimen: "Serum",
+    stated: 240,
+  },
+  {
+    id: "ck",
+    name: "Creatine kinase (CK)",
+    section: "chem",
+    on: "an1",
+    unit: "U/L",
+    dp: 0,
+    specimen: "Serum",
+    stated: 240,
+  },
+  {
+    id: "ua",
+    name: "Uric acid",
+    section: "chem",
+    on: "an1",
+    unit: "µmol/L",
+    dp: 0,
+    specimen: "Serum",
+    stated: 240,
+  },
+  {
+    id: "retic",
+    name: "Reticulocyte count",
+    section: "haem",
+    on: "an2",
+    unit: "%",
+    dp: 1,
+    specimen: "EDTA whole blood",
+    stated: 180,
+  },
+  {
+    id: "pcv",
+    name: "Packed cell volume (PCV)",
+    section: "haem",
+    on: "man",
+    unit: "%",
+    dp: 0,
+    specimen: "EDTA whole blood",
+    stated: 60,
+  },
+  {
+    id: "pct",
+    name: "Procalcitonin (PCT)",
+    section: "ref",
+    on: "man",
+    unit: "µg/L",
+    dp: 2,
+    specimen: "Serum",
+    stated: 4320,
+    partner: "pa",
+  },
+  {
+    id: "b12",
+    name: "Vitamin B12",
+    section: "ref",
+    on: "man",
+    unit: "pmol/L",
+    dp: 0,
+    specimen: "Serum",
+    stated: 7200,
+    partner: "pa",
+  },
+  {
+    id: "hbv",
+    name: "Hepatitis B viral load (HBV DNA)",
+    section: "ref",
+    on: "man",
+    unit: "IU/mL",
+    dp: 0,
+    specimen: "EDTA plasma",
+    stated: 10080,
+    partner: "pb",
+  },
+];
 export const test = (id: string) => TESTS.find((t) => t.id === id)!;
-export const STAFF = ["Lab technologist A", "Lab technologist B", "Lab lead A"] as const;
+export const WARDS = [
+  "Medical ward 3",
+  "Surgical ward 1",
+  "Children's ward",
+  "Medical outpatients",
+  "Emergency unit",
+];
 
-export type Stage = "to_receive" | "to_result" | "prelim" | "released" | "rejected";
+/* ─── Specimens on the bench ─────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The live worklist has To receive, To result and Preliminary; the desk splits To result into Received and On the
+ * analyser, and Preliminary into To verify (a second look at what was typed) and To release (held at a gate).
+ */
+export type Stage =
+  | "to_receive"
+  | "received"
+  | "analyser"
+  | "verify"
+  | "release"
+  | "released"
+  | "rejected";
 export const STAGE_WORD: Record<Stage, string> = {
   to_receive: "To receive",
-  to_result: "To result",
-  prelim: "Preliminary",
+  received: "Received",
+  analyser: "On the analyser",
+  verify: "To verify",
+  release: "To release",
   released: "Released",
   rejected: "Rejected",
 };
-export interface Call {
-  at: string;
-  to: string;
-  outcome: "reached" | "no_answer";
-  by: string;
-}
+export const BENCH_STAGES: Stage[] = ["to_receive", "received", "analyser", "verify", "release"];
+
+/** `REJECTION_REASON_TEXT` in lib/emr/orders.ts: the ward sees the reason. */
+export const REJECT_WORD = {
+  haemolysed: "Haemolysed",
+  clotted: "Clotted",
+  insufficient: "Insufficient",
+  unlabelled_or_mislabelled: "Unlabelled or mislabelled",
+  wrong_container: "Wrong container",
+  delayed: "Delayed",
+  possible_wrong_sample: "Possible wrong sample (delta check)",
+} as const;
+export type RejectReason = keyof typeof REJECT_WORD;
+
+/** The live delta outcomes (lib/lab/delta.ts, words from the delta panel). */
+export const DELTA_WORD = {
+  physiological_or_treatment: "Explained by the illness or its treatment",
+  transfusion_or_dialysis: "Explained by a transfusion or dialysis",
+  confirmed_same_patient: "Confirmed this patient's sample with the ward",
+  contamination_suspected: "Contamination suspected",
+  previous_specimen_suspect: "The previous specimen is the suspect one",
+  recollect: "Hold and ask for a new sample",
+  mislabel_confirmed: "Wrong sample confirmed (mislabel)",
+} as const;
+export type DeltaOutcome = keyof typeof DELTA_WORD;
+
+/** The critical mark's check (lib/lab/criticals/marks.ts). */
+export const CHECK_WORD = {
+  repeated: "Repeated on the same specimen",
+  checked_not_repeated: "Checked, not repeated",
+  could_not_check: "Could not check",
+} as const;
+export type CheckKind = keyof typeof CHECK_WORD;
+export const CANNOT_WORD = {
+  not_enough_sample: "Not enough sample",
+  analyser_down: "Analyser down",
+  no_reagent: "No reagent",
+  other: "Another reason",
+} as const;
+
 export interface Spec {
   id: string;
   pt: string;
   test: string;
   from: string;
   urgent?: boolean;
+  /** An amber high-risk block from collection: the procedure must be followed (HR-1/2). */
+  highRisk?: boolean;
   collected: string;
+  received?: string;
+  receivedBy?: string;
+  loaded?: string;
   stage: Stage;
   value?: string;
   comment?: string;
-  prev?: { value: string; at: string };
-  /** Held by the signed delta rule until someone decides. */
-  delta?: "held" | "accepted" | "repeat";
-  critical?: { by: string; at: string; calls: Call[]; ack?: string };
-  by?: string;
-  at?: string;
-  rejected?: string;
-  downtime?: boolean;
+  enteredBy?: string;
+  entered?: string;
+  verifiedBy?: string;
+  /** The signed delta rule fired; the decision, once made. */
+  delta?: { prev: string; prevAt: string; outcome?: DeltaOutcome; note?: string; by?: string };
+  critical?: { check: CheckKind; why?: string; by: string };
+  /** QC held this result; the lead's override, with the reason. */
+  qcOverride?: { why: string; by: string };
+  released?: string;
+  releasedBy?: string;
+  rejected?: { reason: RejectReason; note?: string; by: string; at: string };
+  downtimeForm?: string;
+  amended?: { from: string; why: string; by: string; at: string };
+  /** Minutes the specimen has waited since receipt (or collection, before receipt), at the desk's clock. */
+  waited: number;
 }
 
-export type SoStage = "to_pack" | "in_transit" | "at_partner" | "result_back" | "matched";
+/* ─── Critical alerts ────────────────────────────────────────────────────────────────────────────── */
+
+export interface Call {
+  at: string;
+  to: string;
+  role: string;
+  outcome: "reached" | "no_answer";
+  readBack: boolean;
+  by: string;
+}
+export interface Alert {
+  id: string;
+  spec: string;
+  pt: string;
+  test: string;
+  value: string;
+  /** 0 the orderer, 1 the department contacts, 2 the hospital contacts (ES-1..5). */
+  level: 0 | 1 | 2;
+  state: "open" | "acknowledged";
+  raised: string;
+  events: { at: string; what: string; by: string }[];
+  calls: Call[];
+  ack?: { by: string; at: string; how: "app" | "phone" };
+}
+export const LEVEL_WORD = ["The orderer", "Department contacts", "Hospital contacts"] as const;
+
+/* ─── Quality ────────────────────────────────────────────────────────────────────────────────────── */
+
+export type RuleId = "1-2s" | "1-3s" | "2-2s" | "R-4s" | "4-1s" | "10-x";
+export interface QcLevel {
+  lot: string;
+  /** Invented for the demo; a real lab sets its own target from its runs. */
+  mean: number;
+  sd: number;
+}
+export interface QcPlan {
+  id: string;
+  test: string;
+  analyser: AnalyserId;
+  levels: QcLevel[];
+  when: string;
+  rejects: RuleId[];
+  warns: RuleId[];
+  signed: boolean;
+  /** The lab's own target is not set yet: the maker's range stands in. */
+  provisional?: boolean;
+}
+export type RunStatus = "passed" | "warning" | "failed";
+export interface QcRun {
+  id: string;
+  plan: string;
+  /** Days back from today: 0 is today. */
+  day: number;
+  at: string;
+  by: string;
+  /** Position against the target in SDs, one per level. */
+  z: number[];
+  status: RunStatus;
+  rule?: string;
+  /** For a failed run: what was done, and whether the hold is lifted. */
+  fixed?: { what: string; by: string };
+}
+export type QcStatus =
+  | "passed"
+  | "warning"
+  | "failed"
+  | "not_run_in_window"
+  | "no_plan"
+  | "provisional_target";
+export const QC_WORD: Record<QcStatus, string> = {
+  passed: "Passed",
+  warning: "Warning",
+  failed: "Failed, held",
+  not_run_in_window: "Not run today",
+  no_plan: "No QC plan",
+  provisional_target: "Provisional target",
+};
+export interface Eqa {
+  id: string;
+  scheme: string;
+  round: string;
+  tests: string[];
+  due: string;
+  state: "to_run" | "submitted" | "scored";
+  score?: "acceptable" | "unacceptable";
+}
+export type NcSource =
+  | "qc_reject"
+  | "eqa_unacceptable"
+  | "temperature"
+  | "lot_rejected"
+  | "equipment"
+  | "mislabel"
+  | "lost_referral"
+  | "by_hand";
+export const NC_SOURCE_WORD: Record<NcSource, string> = {
+  qc_reject: "QC run rejected",
+  eqa_unacceptable: "EQA score unacceptable",
+  temperature: "Temperature out of range",
+  lot_rejected: "Lot rejected",
+  equipment: "Equipment fault",
+  mislabel: "Wrong sample confirmed",
+  lost_referral: "Referral lost",
+  by_hand: "Raised by hand",
+};
+export interface Nc {
+  id: string;
+  title: string;
+  source: NcSource;
+  found: string;
+  by: string;
+  owner: string | null;
+  status: "open" | "resumption" | "closed";
+  actions: { what: string; who: string; done: boolean }[];
+  /** Released results since the last good QC, each needing a decision (LB-1..4). */
+  lookback?: { id: string; spec: string; decision?: "stands" | "repeat" | "amend" }[];
+}
+export interface Device {
+  id: string;
+  name: string;
+  ward: string;
+  lastCheck: string;
+  due: boolean;
+  blocked: boolean;
+}
+export interface Operator {
+  name: string;
+  ward: string;
+  status: "valid" | "grace" | "lapsed";
+  until: string;
+}
+
+/* ─── Equipment and stock ────────────────────────────────────────────────────────────────────────── */
+
+export type LogKind = "maintenance" | "calibration" | "temperature" | "repair" | "error";
+export interface Equipment {
+  id: string;
+  name: string;
+  kind: string;
+  section: SectionId;
+  analyser?: AnalyserId;
+  state: "in_service" | "down";
+  downWhy?: string;
+  schedule: { what: string; every: string; due: string; overdue?: boolean }[];
+  logs: { at: string; kind: LogKind; what: string; by: string }[];
+  /** A fridge or incubator: the reading the person typed, and whether it was inside the band on its label. */
+  temps?: { slot: "am" | "pm"; value: string; inBand: boolean; by: string }[];
+}
+export type StockKind = "reagent" | "control" | "calibrator" | "consumable";
+export const KIND_WORD: Record<StockKind, string> = {
+  reagent: "Reagents",
+  control: "Controls",
+  calibrator: "Calibrators",
+  consumable: "Consumables",
+};
+export interface StockItem {
+  id: string;
+  name: string;
+  kind: StockKind;
+  unit: string;
+  /** Sample reorder level, in the item's unit. */
+  reorder: number;
+  useWeek: number;
+  for: string[];
+}
+export type LotState =
+  | "received"
+  | "in_acceptance"
+  | "accepted"
+  | "in_use"
+  | "finished"
+  | "quarantined";
+export const LOT_WORD: Record<LotState, string> = {
+  received: "Received",
+  in_acceptance: "In acceptance",
+  accepted: "Accepted",
+  in_use: "In use",
+  finished: "Finished",
+  quarantined: "Quarantined",
+};
+export interface Lot {
+  id: string;
+  item: string;
+  lot: string;
+  expires: string;
+  /** Months to expiry, for first-expiry-first-out. */
+  months: number;
+  qty: number;
+  state: LotState;
+  note?: string;
+}
+
+/* ─── Send-outs, downtime, sign-offs, audit ──────────────────────────────────────────────────────── */
+
+export type SoStage = "to_refer" | "on_manifest" | "out" | "back";
 export const SO_WORD: Record<SoStage, string> = {
-  to_pack: "To pack",
-  in_transit: "In transit",
-  at_partner: "At the partner",
-  result_back: "Result back",
-  matched: "Matched",
+  to_refer: "To refer",
+  on_manifest: "On a manifest",
+  out: "Out",
+  back: "Back",
 };
 export interface SendOut {
   id: string;
+  spec: string;
   pt: string;
   test: string;
   partner: string;
   stage: SoStage;
+  formNo?: string;
   manifest?: string;
+  sent?: string;
   due: string;
   overdue?: boolean;
-  followed?: string;
+  events: { at: string; what: string; by: string }[];
+  result?: { value: string; unit: string; range: string; checkedBy: string; by: string };
 }
 export interface Manifest {
   id: string;
   partner: string;
-  courier: string;
-  packed: string;
   items: string[];
-  state: "sent" | "received";
+  state: "open" | "sealed" | "handed_over" | "received";
+  prints: number;
+  courier?: string;
 }
 export interface Unmatched {
   id: string;
@@ -114,97 +539,61 @@ export interface Unmatched {
   test: string;
   nameOnReport: string;
   arrived: string;
-  matched?: string;
+  resolved?: string;
 }
 export interface Partner {
   id: string;
   name: string;
   tests: string[];
   contact: string;
-  agreed: string;
+  signed: boolean;
 }
 export interface Connection {
   id: string;
   name: string;
   kind: string;
-  state: "connected" | "down";
+  state: "connected" | "waiting" | "not_paired";
   last: string;
 }
-
-export interface QcPlan {
+export interface DowntimePeriod {
   id: string;
-  test: string;
-  analyser: AnalyserId;
-  levels: string;
-  when: string;
-  signed: boolean;
-}
-export interface QcRun {
-  id: string;
-  analyser: AnalyserId;
-  test: string;
-  level: string;
-  at: string;
+  from: string;
+  to: string | null;
+  why: string;
   by: string;
-  value: string;
-  result: "within" | "outside";
-  fixed?: string;
 }
-export interface Lot {
-  id: string;
-  name: string;
-  lot: string;
-  expires: string;
-  onHand: number;
-  state: "in_use" | "new" | "finished";
-  started?: string;
-}
-export interface Equipment {
-  id: string;
-  name: string;
-  kind: string;
-  last: string;
-  next: string;
-  due?: boolean;
-  out?: boolean;
-  log: { at: string; what: string; by: string }[];
-}
-export interface Eqa {
-  id: string;
-  scheme: string;
-  round: string;
-  due: string;
-  state: "to_run" | "submitted" | "report_back";
-}
-export interface Poct {
-  id: string;
-  device: string;
-  ward: string;
-  lastCheck: string;
-  due?: boolean;
-  operators: number;
-}
-export interface Nc {
-  id: string;
-  title: string;
-  kind: string;
-  found: string;
-  by: string;
-  owner: string | null;
-  status: "open" | "closed";
-  action?: string;
+export interface PaperForm {
+  no: string;
+  state: "reserved" | "entered" | "voided";
+  spec?: string;
 }
 export interface SignItem {
   id: string;
   group: string;
   title: string;
-  by: string;
+  author: string;
+  second: string;
   effect: string;
   signed?: string;
 }
-export interface HmisRow {
-  test: string;
-  done: number;
+export interface Audit {
+  id: string;
+  /** Days back from today: 0 is today. */
+  day: number;
+  at: string;
+  who: string;
+  cat:
+    | "Bench"
+    | "Criticals"
+    | "Quality"
+    | "Equipment"
+    | "Stock"
+    | "Send-outs"
+    | "Downtime"
+    | "Reports"
+    | "Set-up";
+  action: string;
+  details: string;
 }
 
 export interface LabState {
@@ -212,569 +601,180 @@ export interface LabState {
   role: Role;
   sim: number;
   specs: Spec[];
+  alerts: Alert[];
+  plans: QcPlan[];
+  runs: QcRun[];
+  eqa: Eqa[];
+  ncs: Nc[];
+  devices: Device[];
+  operators: Operator[];
+  equipment: Equipment[];
+  items: StockItem[];
+  lots: Lot[];
   sendouts: SendOut[];
   manifests: Manifest[];
   unmatched: Unmatched[];
   partners: Partner[];
   connections: Connection[];
-  plans: QcPlan[];
-  runs: QcRun[];
-  lots: Lot[];
-  equipment: Equipment[];
-  eqa: Eqa[];
-  poct: Poct[];
-  ncs: Nc[];
+  downtime: DowntimePeriod[];
+  forms: PaperForm[];
+  drills: { id: string; at: string; by: string; note: string }[];
   signs: SignItem[];
-  hmis: "draft" | "checked" | "submitted";
-}
-
-/** An analyser is on hold while its latest run for any test is outside limits and not yet corrected. */
-export const onHold = (s: LabState, id: string) =>
-  s.runs.some((r) => r.analyser === id && r.result === "outside" && !r.fixed);
-export const qcToday = (s: LabState, id: string) =>
-  s.runs.find((r) => r.analyser === id && r.at.startsWith("today"));
-
-export function seed(role: Role = "tech"): LabState {
-  return {
-    seq: 300,
-    role,
-    sim: 0,
-    hmis: "draft",
-    specs: [
-      {
-        id: "LB-4118",
-        pt: "p1",
-        test: "a",
-        from: "Sample Ward A",
-        urgent: true,
-        collected: "10:05",
-        stage: "to_receive",
-      },
-      {
-        id: "LB-4119",
-        pt: "p2",
-        test: "c",
-        from: "Medical outpatients",
-        collected: "10:12",
-        stage: "to_receive",
-      },
-      {
-        id: "LB-4120",
-        pt: "p3",
-        test: "e",
-        from: "Children's outpatients",
-        collected: "10:20",
-        stage: "to_receive",
-      },
-      {
-        id: "LB-4110",
-        pt: "p4",
-        test: "a",
-        from: "Sample Ward B",
-        urgent: true,
-        collected: "09:10",
-        stage: "to_result",
-        prev: { value: "12", at: "Wed 9 Dec" },
-      },
-      {
-        id: "LB-4111",
-        pt: "p5",
-        test: "b",
-        from: "Medical outpatients",
-        collected: "09:25",
-        stage: "to_result",
-      },
-      {
-        id: "LB-4112",
-        pt: "p6",
-        test: "c",
-        from: "Sample Ward A",
-        collected: "09:30",
-        stage: "to_result",
-      },
-      {
-        id: "LB-4113",
-        pt: "p7",
-        test: "d",
-        from: "Medical outpatients",
-        collected: "09:41",
-        stage: "to_result",
-      },
-      {
-        id: "LB-4104",
-        pt: "p8",
-        test: "b",
-        from: "Sample Ward A",
-        collected: "08:20",
-        stage: "prelim",
-        value: "31",
-        prev: { value: "18", at: "Thu 10 Dec" },
-        delta: "held",
-        by: "Lab technologist B",
-        at: "09:02",
-      },
-      {
-        id: "LB-4105",
-        pt: "p2",
-        test: "a",
-        from: "Medical outpatients",
-        collected: "08:32",
-        stage: "prelim",
-        value: "14",
-        by: "Lab technologist A",
-        at: "09:15",
-      },
-      {
-        id: "LB-4098",
-        pt: "p5",
-        test: "a",
-        from: "Sample Ward B",
-        urgent: true,
-        collected: "07:40",
-        stage: "released",
-        value: "44",
-        by: "Lab technologist B",
-        at: "08:10",
-        critical: {
-          by: "Lab technologist B",
-          at: "08:10",
-          calls: [
-            {
-              at: "08:14",
-              to: "Sample Ward B desk",
-              outcome: "no_answer",
-              by: "Lab technologist B",
-            },
-          ],
-        },
-      },
-      {
-        id: "LB-4096",
-        pt: "p1",
-        test: "b",
-        from: "Sample Ward A",
-        collected: "07:15",
-        stage: "released",
-        value: "9",
-        by: "Lab technologist A",
-        at: "07:58",
-      },
-      {
-        id: "LB-4095",
-        pt: "p3",
-        test: "d",
-        from: "Children's outpatients",
-        collected: "07:05",
-        stage: "released",
-        value: "Sample text result",
-        by: "Lab technologist A",
-        at: "07:50",
-      },
-      {
-        id: "LB-4101",
-        pt: "p6",
-        test: "c",
-        from: "Sample Ward A",
-        collected: "08:02",
-        stage: "rejected",
-        rejected: "Unlabelled",
-        by: "Lab technologist A",
-        at: "08:20",
-      },
-    ],
-    sendouts: [
-      { id: "SO-207", pt: "p7", test: "e", partner: "pa", stage: "to_pack", due: "Mon 14 Dec" },
-      { id: "SO-206", pt: "p4", test: "f", partner: "pb", stage: "to_pack", due: "Tue 15 Dec" },
-      {
-        id: "SO-205",
-        pt: "p2",
-        test: "e",
-        partner: "pa",
-        stage: "in_transit",
-        manifest: "MF-31",
-        due: "Mon 14 Dec",
-      },
-      {
-        id: "SO-201",
-        pt: "p8",
-        test: "f",
-        partner: "pb",
-        stage: "at_partner",
-        manifest: "MF-30",
-        due: "Wed 9 Dec",
-        overdue: true,
-      },
-      {
-        id: "SO-199",
-        pt: "p1",
-        test: "e",
-        partner: "pa",
-        stage: "result_back",
-        manifest: "MF-29",
-        due: "Thu 10 Dec",
-      },
-    ],
-    manifests: [
-      {
-        id: "MF-31",
-        partner: "pa",
-        courier: "Courier A",
-        packed: "today 08:30",
-        items: ["SO-205"],
-        state: "sent",
-      },
-      {
-        id: "MF-30",
-        partner: "pb",
-        courier: "Courier B",
-        packed: "Fri 4 Dec",
-        items: ["SO-201"],
-        state: "received",
-      },
-      {
-        id: "MF-29",
-        partner: "pa",
-        courier: "Courier A",
-        packed: "Thu 3 Dec",
-        items: ["SO-199"],
-        state: "received",
-      },
-    ],
-    unmatched: [
-      {
-        id: "um1",
-        partner: "pa",
-        ref: "REF-88412",
-        test: "e",
-        nameOnReport: "Patient One 1 (spelt differently)",
-        arrived: "today 09:48",
-      },
-    ],
-    partners: [
-      {
-        id: "pa",
-        name: "Sample reference lab A",
-        tests: ["e"],
-        contact: "Sample desk A",
-        agreed: "3 working days",
-      },
-      {
-        id: "pb",
-        name: "Sample reference lab B",
-        tests: ["f"],
-        contact: "Sample desk B",
-        agreed: "5 working days",
-      },
-    ],
-    connections: [
-      {
-        id: "c1",
-        name: "Sample analyser A",
-        kind: "Analyser link",
-        state: "connected",
-        last: "10:39",
-      },
-      {
-        id: "c2",
-        name: "Sample analyser B",
-        kind: "Analyser link",
-        state: "connected",
-        last: "10:38",
-      },
-      {
-        id: "c3",
-        name: "Sample reference lab A",
-        kind: "Results feed",
-        state: "connected",
-        last: "09:48",
-      },
-      {
-        id: "c4",
-        name: "Sample reference lab B",
-        kind: "Results feed",
-        state: "down",
-        last: "Tue 8 Dec",
-      },
-    ],
-    plans: [
-      {
-        id: "qp1",
-        test: "a",
-        analyser: "an1",
-        levels: "Two levels",
-        when: "Every day before patients",
-        signed: true,
-      },
-      {
-        id: "qp2",
-        test: "b",
-        analyser: "an1",
-        levels: "Two levels",
-        when: "Every day before patients",
-        signed: true,
-      },
-      {
-        id: "qp3",
-        test: "c",
-        analyser: "an2",
-        levels: "Two levels",
-        when: "Every day before patients",
-        signed: true,
-      },
-      {
-        id: "qp4",
-        test: "d",
-        analyser: "man",
-        levels: "One level",
-        when: "Each new lot",
-        signed: false,
-      },
-    ],
-    runs: [
-      {
-        id: "QC-512",
-        analyser: "an2",
-        test: "c",
-        level: "Level 2",
-        at: "today 07:52",
-        by: "Lab technologist B",
-        value: "27",
-        result: "outside",
-      },
-      {
-        id: "QC-511",
-        analyser: "an2",
-        test: "c",
-        level: "Level 1",
-        at: "today 07:50",
-        by: "Lab technologist B",
-        value: "11",
-        result: "within",
-      },
-      {
-        id: "QC-510",
-        analyser: "an1",
-        test: "a",
-        level: "Level 1",
-        at: "today 07:40",
-        by: "Lab technologist A",
-        value: "10",
-        result: "within",
-      },
-      {
-        id: "QC-509",
-        analyser: "an1",
-        test: "b",
-        level: "Level 1",
-        at: "today 07:42",
-        by: "Lab technologist A",
-        value: "20",
-        result: "within",
-      },
-      {
-        id: "QC-498",
-        analyser: "an1",
-        test: "a",
-        level: "Level 1",
-        at: "Thu 10 Dec, 07:38",
-        by: "Lab technologist B",
-        value: "10",
-        result: "within",
-      },
-    ],
-    lots: [
-      {
-        id: "lt1",
-        name: "Sample reagent A",
-        lot: "RA-2207",
-        expires: "Jun 2027",
-        onHand: 14,
-        state: "in_use",
-        started: "Mon 2 Nov",
-      },
-      {
-        id: "lt2",
-        name: "Sample reagent A",
-        lot: "RA-2301",
-        expires: "Nov 2027",
-        onHand: 40,
-        state: "new",
-      },
-      {
-        id: "lt3",
-        name: "Sample reagent C",
-        lot: "RC-0918",
-        expires: "Jan 2027",
-        onHand: 6,
-        state: "in_use",
-        started: "Mon 5 Oct",
-      },
-      {
-        id: "lt4",
-        name: "Sample control material",
-        lot: "CM-0440",
-        expires: "Mar 2027",
-        onHand: 9,
-        state: "in_use",
-        started: "Tue 1 Sep",
-      },
-    ],
-    equipment: [
-      {
-        id: "eq1",
-        name: "Sample analyser A",
-        kind: "Analyser",
-        last: "Mon 7 Dec",
-        next: "Mon 14 Dec",
-        log: [{ at: "Mon 7 Dec", what: "Weekly maintenance", by: "Lab technologist A" }],
-      },
-      {
-        id: "eq2",
-        name: "Sample analyser B",
-        kind: "Analyser",
-        last: "Fri 27 Nov",
-        next: "Fri 4 Dec",
-        due: true,
-        log: [{ at: "Fri 27 Nov", what: "Weekly maintenance", by: "Lab technologist B" }],
-      },
-      {
-        id: "eq3",
-        name: "Sample centrifuge",
-        kind: "Centrifuge",
-        last: "Tue 1 Dec",
-        next: "Fri 1 Jan",
-        log: [],
-      },
-      {
-        id: "eq4",
-        name: "Specimen fridge",
-        kind: "Fridge",
-        last: "today 08:00",
-        next: "today 16:00",
-        log: [],
-      },
-    ],
-    eqa: [
-      {
-        id: "eq-a",
-        scheme: "Sample scheme A",
-        round: "Round 4",
-        due: "Fri 18 Dec",
-        state: "to_run",
-      },
-      {
-        id: "eq-b",
-        scheme: "Sample scheme B",
-        round: "Round 3",
-        due: "Mon 30 Nov",
-        state: "submitted",
-      },
-      {
-        id: "eq-c",
-        scheme: "Sample scheme A",
-        round: "Round 3",
-        due: "Fri 18 Sep",
-        state: "report_back",
-      },
-    ],
-    poct: [
-      {
-        id: "po1",
-        device: "Sample bedside meter 1",
-        ward: "Sample Ward A",
-        lastCheck: "today 07:10",
-        operators: 6,
-      },
-      {
-        id: "po2",
-        device: "Sample bedside meter 2",
-        ward: "Sample Ward B",
-        lastCheck: "Wed 9 Dec",
-        due: true,
-        operators: 4,
-      },
-    ],
-    ncs: [
-      {
-        id: "NC-044",
-        title: "Unlabelled specimen from Sample Ward A",
-        kind: "Before the test",
-        found: "today 08:20",
-        by: "Lab technologist A",
-        owner: null,
-        status: "open",
-      },
-      {
-        id: "NC-043",
-        title: "Sample analyser B: control outside limits",
-        kind: "Quality control",
-        found: "today 07:52",
-        by: "Lab technologist B",
-        owner: "Lab technologist B",
-        status: "open",
-      },
-      {
-        id: "NC-039",
-        title: "Send-out returned late by Sample reference lab B",
-        kind: "After the test",
-        found: "Tue 1 Dec",
-        by: "Lab lead A",
-        owner: "Lab lead A",
-        status: "closed",
-        action: "Raised with the partner; agreed turnaround restated",
-      },
-    ],
-    signs: [
-      {
-        id: "sg1",
-        group: "Result safety",
-        title: "Critical result rules",
-        by: "Clinical Safety Officer draft",
-        effect:
-          "Until signed, automatic critical flagging is off: a result is marked critical by hand.",
-      },
-      {
-        id: "sg2",
-        group: "Quality plans",
-        title: "QC plan for Sample test D",
-        by: "Lab technologist B",
-        effect: "Until signed, Sample test D has no QC gate before release.",
-      },
-      {
-        id: "sg3",
-        group: "Tests",
-        title: "New test: Sample test G",
-        by: "Lab technologist A",
-        effect: "Until signed, the test cannot be ordered.",
-      },
-      {
-        id: "sg4",
-        group: "Partners and machines",
-        title: "Sample reference lab B: results feed",
-        by: "Lab lead A",
-        effect: "Signed and in use.",
-        signed: "Lab lead A, Mon 2 Nov",
-      },
-    ],
+  hmis: {
+    month: string;
+    state: "draft" | "checked" | "signed" | "exported";
+    hand: Record<string, number>;
+    revision: number;
   };
+  prints: { at: string; what: string; by: string }[];
+  audit: Audit[];
+  /** The receipt that can still be undone (within 5 minutes). */
+  undo?: { id: string; at: string };
 }
+
+/* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
+
+/** Westgard structure over SD positions (lib/lab/qc-rules.ts). Which rules reject and which warn is the plan's. */
+export function evaluate(
+  plan: QcPlan,
+  history: QcRun[],
+  z: number[],
+): { status: RunStatus; rule?: string } {
+  const prev = history.filter((r) => r.plan === plan.id).sort((a, b) => a.day - b.day)[0];
+  const broke = (rule: RuleId) => {
+    if (rule === "1-3s") return z.some((v) => Math.abs(v) > 3);
+    if (rule === "1-2s") return z.some((v) => Math.abs(v) > 2);
+    if (rule === "R-4s") return z.some((v) => v > 2) && z.some((v) => v < -2);
+    if (rule === "2-2s") {
+      const both = z.length > 1 && (z.every((v) => v > 2) || z.every((v) => v < -2));
+      const again =
+        !!prev && z.some((v, i) => (v > 2 && prev.z[i]! > 2) || (v < -2 && prev.z[i]! < -2));
+      return both || again;
+    }
+    return false;
+  };
+  const rej = plan.rejects.find(broke);
+  if (rej) return { status: "failed", rule: rej };
+  const warn = plan.warns.find(broke);
+  return warn ? { status: "warning", rule: warn } : { status: "passed" };
+}
+
+export const lastRun = (s: LabState, planId: string) =>
+  s.runs
+    .filter((r) => r.plan === planId)
+    .sort((a, b) => a.day - b.day || b.at.localeCompare(a.at))[0];
+
+export function qcStatus(s: LabState, planId: string | undefined): QcStatus {
+  if (!planId) return "no_plan";
+  const plan = s.plans.find((p) => p.id === planId)!;
+  const r = lastRun(s, planId);
+  if (r?.status === "failed" && !r.fixed) return "failed";
+  if (!r || r.day > 0) return "not_run_in_window";
+  if (plan.provisional) return "provisional_target";
+  return r.status === "warning" ? "warning" : "passed";
+}
+export const planFor = (s: LabState, testId: string) => s.plans.find((p) => p.test === testId);
+/** A test is held while its QC failed and the run is not fixed (QH-1). */
+export const qcHeld = (s: LabState, testId: string) =>
+  qcStatus(s, planFor(s, testId)?.id) === "failed";
+export const analyserDown = (s: LabState, id: string) =>
+  s.equipment.some((e) => e.analyser === id && e.state === "down");
+
+/** The four gates the live bench shows before a release ("Before release"). */
+export function gates(s: LabState, sp: Spec) {
+  const t = test(sp.test);
+  const held = qcHeld(s, t.id) && !sp.qcOverride;
+  const st = qcStatus(s, planFor(s, t.id)?.id);
+  return [
+    { id: "units", label: "Units", ok: true, word: `Fixed by the test: ${t.unit}` },
+    {
+      id: "qc",
+      label: "QC",
+      ok: !held,
+      word: sp.qcOverride
+        ? `Overridden by ${sp.qcOverride.by}: ${sp.qcOverride.why}`
+        : held
+          ? "To follow: held for quality control"
+          : t.on === "man"
+            ? "Manual bench: QC by kit rule"
+            : QC_WORD[st],
+    },
+    {
+      id: "delta",
+      label: "Delta",
+      ok: !sp.delta || !!sp.delta.outcome,
+      word: !sp.delta
+        ? "No signed delta rule fired"
+        : sp.delta.outcome
+          ? DELTA_WORD[sp.delta.outcome]
+          : "The signed rule fired: decide first",
+    },
+    {
+      id: "critical",
+      label: "Critical",
+      ok: true,
+      word: sp.critical
+        ? `Marked critical · ${CHECK_WORD[sp.critical.check].toLowerCase()}`
+        : "No signed limit in the sample: mark it by hand",
+    },
+  ];
+}
+
+/** Late against the test's stated time, in minutes over (0 when not late). */
+export const lateBy = (sp: Spec) => Math.max(0, sp.waited - test(sp.test).stated);
+
+/** Every act goes to the audit trail. */
+export function log(d: LabState, who: string, cat: Audit["cat"], action: string, details: string) {
+  d.seq += 1;
+  d.audit.unshift({ id: `au${d.seq}`, day: 0, at: NOW.time, who, cat, action, details });
+}
+
+/* ─── The desk's context and the dialog it has open ──────────────────────────────────────────────── */
 
 export type Ask =
-  | { kind: "receive" | "result" | "call" | "delta" | "view"; id: string }
-  | { kind: "downtime" | "manifest" | "partner" | "qcrun" | "nc" }
-  | {
-      kind: "match" | "follow" | "qcfix" | "lot" | "maint" | "eqa" | "poct" | "ncopen" | "sign";
-      id: string;
-    }
-  | null;
+  | null
+  | { kind: "start" }
+  | { kind: "receive"; id?: string }
+  | { kind: "reject"; id: string }
+  | { kind: "load"; ids: string[] }
+  | { kind: "result"; id: string }
+  | { kind: "verify"; id: string }
+  | { kind: "release"; id: string }
+  | { kind: "delta"; id: string }
+  | { kind: "override"; id: string }
+  | { kind: "amend"; id: string }
+  | { kind: "call"; id: string }
+  | { kind: "unreached"; id: string }
+  | { kind: "paper" }
+  | { kind: "period" }
+  | { kind: "forms" }
+  | { kind: "drill" }
+  | { kind: "send"; id: string }
+  | { kind: "seal"; id: string }
+  | { kind: "back"; id: string }
+  | { kind: "match"; id: string }
+  | { kind: "qcrun"; plan?: string }
+  | { kind: "qcfix"; id: string }
+  | { kind: "eqa"; id: string }
+  | { kind: "nc"; source?: NcSource; title?: string }
+  | { kind: "lookback"; id: string }
+  | { kind: "eqlog"; id: string; log?: LogKind }
+  | { kind: "eqdown"; id: string }
+  | { kind: "stockin" }
+  | { kind: "issue"; item: string }
+  | { kind: "count"; item: string }
+  | { kind: "accept"; lot: string }
+  | { kind: "order" }
+  | { kind: "sign"; id: string }
+  | { kind: "propose"; rule: string };
 
 export interface LabDesk {
   s: LabState;
   mut: (fn: (d: LabState) => void) => void;
   say: (text: string) => void;
-  go: (page: Page, view?: string) => void;
-  view: (page: Page, first: string) => string;
-  setView: (page: Page, view: string) => void;
+  go: (p: Page, view?: string) => void;
+  view: (p: Page, first: string) => string;
+  setView: (p: Page, v: string) => void;
   ask: Ask;
   setAsk: (a: Ask) => void;
   role: Role;
@@ -783,8 +783,7 @@ export interface LabDesk {
 }
 export const LabContext = createContext<LabDesk | null>(null);
 export function useLab(): LabDesk {
-  const d = useContext(LabContext);
-  if (!d) throw new Error("The lab desk is not mounted");
-  return d;
+  const v = useContext(LabContext);
+  if (!v) throw new Error("useLab outside the lab desk");
+  return v;
 }
-export const LEAD_ONLY = "Only the lab lead does this. Change who is signed in under Demo.";

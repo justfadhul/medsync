@@ -1,1098 +1,1288 @@
 /**
- * Quality and Set-up (real workspace: /lab/quality, /lab/setup). Quality has the real tabs: Today, QC plans, QC
- * runs, Stock and lots, Equipment, External quality, Bedside and Nonconformities. Set-up is the lab lead's, with
- * the "Waiting for your signature" queue. QC limits are a signed plan the sample does not hold: a run records the
- * outcome the plan gave, and the preview never judges a control value itself.
+ * Quality (live: /lab/quality, tabs today, plans, runs, eqa, bedside, nc). Internal QC per test with a
+ * Levey-Jennings chart drawn by the kit's LineChart in SD units (the lines at 1, 2 and 3 SD are bands), the plan's
+ * rules in words, a failed run that holds the test's results until it is fixed and rerun, outside schemes (EQA),
+ * nonconformities with actions, look-back and resumption, and bedside devices and competency. The sample plans
+ * use the rules the lab documentation lists; their control targets are invented for the demo and say so.
  */
-import type { AnalyserId } from "./lab-data";
+import type { Nc, NcSource, QcPlan, QcRun, RunStatus } from "./lab-data";
 import { useState } from "react";
+import {
+  CircleCheckIcon,
+  ClipboardListIcon,
+  ShieldAlertIcon,
+  TimerIcon,
+  UserCheckIcon,
+} from "lucide-react";
 
 import {
   Button,
   Checkbox,
   Code,
-  DataTable,
-  Label,
-  NumberInput,
+  cx,
+  Input,
+  LineChart,
+  NUM,
   RadioGroup,
-  Stat,
-  StatRow,
+  Segments,
+  Sparkline,
+  StatusTag,
   Tag,
-  Timeline,
 } from "@/components/tether-kit";
+import { FormDialog, Inset, PickField, TextField, Views } from "./desk-frame";
 import {
-  FormDialog,
-  Inset,
-  Line,
-  Lines,
-  Panel,
-  PickField,
-  Quiet,
-  Sub,
-  TextField,
-  Views,
-} from "./desk-frame";
-import { analyser, ANALYSERS, LEAD_ONLY, NOW, test, TESTS, UNIT, useLab } from "./lab-data";
+  DialogCols,
+  Figures,
+  Group,
+  PeekFacts,
+  PeekHead,
+  PeekTable,
+  Related,
+  Side,
+} from "./desk-parts";
+import {
+  analyser,
+  evaluate,
+  lastRun,
+  LEAD_ONLY,
+  log,
+  NC_SOURCE_WORD,
+  NOW,
+  QC_WORD,
+  qcStatus,
+  test,
+  useLab,
+} from "./lab-data";
+import { byLine, QcTag, Recorded } from "./lab-parts";
 
-type QView = "today" | "plans" | "runs" | "lots" | "equipment" | "eqa" | "poct" | "ncs";
-const EQA_WORD = { to_run: "To run", submitted: "Submitted", report_back: "Report back" };
-const EQA_TAG = { to_run: "todo", submitted: "doing", report_back: "done" } as const;
-const LOT_WORD = { in_use: "In use", new: "New, not started", finished: "Finished" };
+type QView = "iqc" | "eqa" | "nc" | "bedside";
+const RUN_WORD: Record<RunStatus, string> = {
+  passed: "Passed",
+  warning: "Warning",
+  failed: "Failed",
+};
+const BANDS = [
+  { from: -3, to: 3, label: "±3 SD" },
+  { from: -2, to: 2, label: "±2 SD" },
+  { from: -1, to: 1, label: "±1 SD" },
+];
+const runsOf = (runs: QcRun[], plan: string) =>
+  runs.filter((r) => r.plan === plan).sort((a, b) => b.day - a.day || a.at.localeCompare(b.at));
+/** Day of the month for a run, counted back from Friday 11 December. */
+const dom = (day: number) => {
+  const d = 11 - day;
+  return d > 0 ? `${d}` : `${30 + d}`;
+};
+const z2 = (z: number) => `${z > 0 ? "+" : z < 0 ? "−" : ""}${Math.abs(z).toFixed(1)} SD`;
+
+function RunTag({ r }: { r: QcRun }) {
+  if (r.status === "passed") return <StatusTag tone="ok">Passed</StatusTag>;
+  return (
+    <StatusTag tone="caution">
+      {RUN_WORD[r.status]} · {r.rule}
+      {r.fixed ? " · fixed" : ""}
+    </StatusTag>
+  );
+}
+
+function Lj({ plan, level }: { plan: QcPlan; level: number }) {
+  const { s } = useLab();
+  const pts = runsOf(s.runs, plan.id)
+    .slice(-20)
+    .map((r) => ({ at: dom(r.day), value: r.z[level] ?? null }));
+  return (
+    <LineChart
+      label={`Levey-Jennings chart, ${test(plan.test).name} level ${level + 1}, in SD from the target`}
+      unit="SD"
+      points={pts}
+      bands={BANDS}
+      min={-4}
+      max={4}
+      height={150}
+      readout={{ label: `Read level ${level + 1}`, gap: "No run" }}
+    />
+  );
+}
+
+function PlanPeek({ plan }: { plan: QcPlan }) {
+  const { s, setAsk } = useLab();
+  const t = test(plan.test);
+  const st = qcStatus(s, plan.id);
+  const runs = runsOf(s.runs, plan.id).reverse().slice(0, 5);
+  const failed = lastRun(s, plan.id);
+  return (
+    <>
+      <div className="grid gap-4 @3xl:grid-cols-2">
+        {plan.levels.map((_, i) => (
+          <div key={i} className="flex min-w-0 flex-col gap-1.5">
+            <PeekHead>Level {i + 1}, last 20 runs</PeekHead>
+            <Lj plan={plan} level={i} />
+          </div>
+        ))}
+      </div>
+      <PeekFacts
+        items={[
+          ["Runs", plan.when],
+          ["Rejects on", plan.rejects.join(", ")],
+          ["Warns on", plan.warns.join(", ")],
+          ["Plan", plan.signed ? "Signed (sample)" : "Draft: waits for the lead and the CSO"],
+          ...plan.levels.map((l, i): [string, string] => [
+            `Level ${i + 1} target`,
+            `${l.mean.toFixed(t.dp)} ± ${l.sd.toFixed(t.dp)} ${t.unit}, lot ${l.lot} (invented for the demo)`,
+          ]),
+        ]}
+      />
+      {plan.provisional ? (
+        <span className="text-cap text-tk-ink-3">
+          Provisional target: the maker&apos;s range stands in until the lab sets its own from 20
+          runs.
+        </span>
+      ) : null}
+      <div className="flex flex-col gap-1.5">
+        <PeekHead>Latest runs</PeekHead>
+        <Related
+          rows={runs.map((r) => ({
+            key: r.id,
+            title: (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className={NUM}>
+                  {r.day === 0 ? `Today ${r.at}` : `${dom(r.day)} Dec ${r.at}`}
+                </span>
+                <RunTag r={r} />
+              </span>
+            ),
+            note: `${r.z.map((z, i) => `L${i + 1} ${z2(z)}`).join(" · ")} · ${r.by}${r.fixed ? ` · ${r.fixed.what}` : ""}`,
+          }))}
+          empty="No run recorded."
+        />
+      </div>
+      <span className="flex flex-wrap gap-1.5">
+        {st === "failed" && failed ? (
+          <Button size="s" tone="primary" onClick={() => setAsk({ kind: "qcfix", id: failed.id })}>
+            Fix and rerun
+          </Button>
+        ) : (
+          <Button size="s" tone="primary" onClick={() => setAsk({ kind: "qcrun", plan: plan.id })}>
+            Record a run
+          </Button>
+        )}
+        <Button
+          size="s"
+          onClick={() =>
+            setAsk({
+              kind: "nc",
+              source: "qc_reject",
+              title: `${t.name} QC on ${analyser(plan.analyser).name}`,
+            })
+          }
+        >
+          Raise a nonconformity
+        </Button>
+      </span>
+    </>
+  );
+}
+
+function NcPeek({ nc }: { nc: Nc }) {
+  const { mut, say, me, lead, setAsk } = useLab();
+  const [what, setWhat] = useState("");
+  const allDone = nc.actions.every((a) => a.done);
+  const decided = (nc.lookback ?? []).every((l) => l.decision);
+  const patch = (fn: (n: Nc) => void, action: string, toast: string) => {
+    mut((d) => {
+      fn(d.ncs.find((x) => x.id === nc.id)!);
+      log(d, me, "Quality", action, `${nc.id} · ${nc.title}`);
+    });
+    say(toast);
+  };
+  return (
+    <>
+      <PeekFacts
+        items={[
+          ["From", NC_SOURCE_WORD[nc.source]],
+          ["Found", `${nc.found} by ${nc.by}`],
+          ["Owner", nc.owner ?? "Not given out"],
+          [
+            "State",
+            nc.status === "open"
+              ? "Open"
+              : nc.status === "resumption"
+                ? "Resumption authorised"
+                : "Closed",
+          ],
+        ]}
+      />
+      <div className="flex flex-col gap-1.5">
+        <PeekHead>Actions</PeekHead>
+        {nc.actions.length ? (
+          nc.actions.map((a, i) => (
+            <Checkbox
+              key={i}
+              label={a.what}
+              note={a.who}
+              checked={a.done}
+              disabledReason={nc.status === "closed" ? "The nonconformity is closed" : undefined}
+              onChange={() =>
+                patch(
+                  (n) => (n.actions[i]!.done = !a.done),
+                  a.done ? "Reopened an action" : "Finished an action",
+                  a.done ? "Action reopened." : "Action done.",
+                )
+              }
+            />
+          ))
+        ) : (
+          <span className="text-cap text-tk-ink-3">No action yet.</span>
+        )}
+        {nc.status !== "closed" ? (
+          <form
+            className="flex flex-wrap items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (what.trim().length < 3) return;
+              patch(
+                (n) => n.actions.push({ what: what.trim(), who: me, done: false }),
+                "Added an action",
+                "Action added.",
+              );
+              setWhat("");
+            }}
+          >
+            <Input
+              aria-label="New action"
+              placeholder="Add an action"
+              value={what}
+              onChange={(e) => setWhat(e.target.value)}
+              className="w-64 max-w-full"
+            />
+            <Button
+              size="s"
+              type="submit"
+              disabledReason={what.trim().length < 3 ? "Type the action" : undefined}
+            >
+              Add
+            </Button>
+          </form>
+        ) : null}
+      </div>
+      {nc.lookback?.length ? (
+        <div className="flex flex-col gap-1.5">
+          <PeekHead>Look-back: results released since the last good QC</PeekHead>
+          <Related
+            rows={nc.lookback.map((l) => ({
+              key: l.id,
+              title: <Code>{l.spec}</Code>,
+              note: l.decision
+                ? {
+                    stands: "The result stands",
+                    repeat: "Repeat the test",
+                    amend: "Amend the result",
+                  }[l.decision]
+                : "Not decided",
+            }))}
+            empty="Nothing to look back on."
+          />
+          {!decided ? (
+            <span>
+              <Button size="s" onClick={() => setAsk({ kind: "lookback", id: nc.id })}>
+                Decide the look-back
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {nc.status !== "closed" ? (
+        <span className="flex flex-wrap gap-1.5">
+          {!nc.owner ? (
+            <Button
+              size="s"
+              tone="primary"
+              onClick={() => patch((n) => (n.owner = me), "Took a nonconformity", "It is yours.")}
+            >
+              Take it
+            </Button>
+          ) : null}
+          {nc.status === "open" ? (
+            <Button
+              size="s"
+              disabledReason={
+                !lead ? LEAD_ONLY : !decided ? "Decide the look-back first" : undefined
+              }
+              onClick={() =>
+                patch(
+                  (n) => (n.status = "resumption"),
+                  "Authorised resumption",
+                  "Resumption authorised. Testing may restart.",
+                )
+              }
+            >
+              Authorise resumption
+            </Button>
+          ) : null}
+          <Button
+            size="s"
+            disabledReason={
+              !lead
+                ? LEAD_ONLY
+                : !allDone
+                  ? "Finish every action first"
+                  : !decided
+                    ? "Decide the look-back first"
+                    : undefined
+            }
+            onClick={() =>
+              patch((n) => (n.status = "closed"), "Closed a nonconformity", `${nc.id} closed.`)
+            }
+          >
+            Close
+          </Button>
+        </span>
+      ) : null}
+    </>
+  );
+}
 
 export function QualityPage() {
-  const { s, mut, say, setAsk, lead, view, setView } = useLab();
-  const v = view("quality", "today") as QView;
-  const holds = s.runs.filter((r) => r.result === "outside" && !r.fixed);
-  const newLots = s.lots.filter((l) => l.state === "new");
-  const due = s.equipment.filter((e) => e.due);
-  const openNc = s.ncs.filter((n) => n.status === "open");
+  const { s, mut, say, me, setAsk, view, setView } = useLab();
+  const [v, openId] = view("quality", "iqc").split("|") as [QView, string?];
+  const [qcOnly, setQcOnly] = useState("");
+  const set = (x: string) => setView("quality", x);
+  const st = (p: QcPlan) => qcStatus(s, p.id);
+  const openNc = s.ncs.filter((n) => n.status !== "closed");
+  const tests = ["mg", "ca", "po4", "ldh", "ck", "ua", "retic", "pcv"];
+  const plans = s.plans.filter(
+    (p) => !qcOnly || st(p) === qcOnly || (qcOnly === "warning" && st(p) === "provisional_target"),
+  );
   return (
     <>
       <Views
         label="Quality views"
         value={v}
-        onChange={(x) => setView("quality", x)}
+        onChange={set}
         tabs={[
-          { value: "today", label: "Today" },
-          { value: "plans", label: "QC plans" },
-          { value: "runs", label: "QC runs", count: holds.length },
-          { value: "lots", label: "Stock and lots", count: newLots.length },
-          { value: "equipment", label: "Equipment", count: due.length },
+          {
+            value: "iqc",
+            label: "Internal QC",
+            count: s.plans.filter((p) => ["failed", "not_run_in_window"].includes(st(p))).length,
+          },
           {
             value: "eqa",
             label: "External quality",
             count: s.eqa.filter((e) => e.state === "to_run").length,
           },
-          { value: "poct", label: "Bedside", count: s.poct.filter((p) => p.due).length },
-          { value: "ncs", label: "Nonconformities", count: openNc.length },
+          { value: "nc", label: "Nonconformities", count: openNc.length },
+          { value: "bedside", label: "Bedside", count: s.devices.filter((d) => d.due).length },
         ]}
       />
-      {v === "today" ? (
+      {v === "iqc" ? (
         <>
-          <StatRow>
-            <Stat label="Machines on hold" value={holds.length} />
-            <Stat
-              label="QC runs today"
-              value={s.runs.filter((r) => r.at.startsWith("today")).length}
-            />
-            <Stat label="New lots to start" value={newLots.length} />
-            <Stat label="Open nonconformities" value={openNc.length} />
-          </StatRow>
-          <Panel
-            title="Due today"
-            aside="What quality asks of the lab before and between patients."
-          >
-            <Lines label="Due today">
-              {holds.map((r) => (
-                <Line
-                  key={r.id}
-                  title={`${analyser(r.analyser).name} is on hold`}
-                  note={`${r.id} · ${test(r.test).name} ${r.level} outside limits at ${r.at.replace("today ", "")}`}
-                  tags={<Tag state="doing">On hold</Tag>}
-                  action={
+          <Figures
+            cols={4}
+            items={[
+              {
+                label: "Passed today",
+                value: s.plans.filter((p) => st(p) === "passed").length,
+                note: `of ${s.plans.length} plans`,
+                icon: CircleCheckIcon,
+                on: qcOnly === "passed",
+                open: () => setQcOnly(qcOnly === "passed" ? "" : "passed"),
+              },
+              {
+                label: "Warnings",
+                value: s.plans.filter((p) => st(p) === "warning" || st(p) === "provisional_target")
+                  .length,
+                note: "Run on; watch the trend",
+                icon: ShieldAlertIcon,
+                on: qcOnly === "warning",
+                open: () => setQcOnly(qcOnly === "warning" ? "" : "warning"),
+              },
+              {
+                label: "Failed, held",
+                value: s.plans.filter((p) => st(p) === "failed").length,
+                note: "Results wait at the gate",
+                icon: ShieldAlertIcon,
+                on: qcOnly === "failed",
+                open: () => setQcOnly(qcOnly === "failed" ? "" : "failed"),
+              },
+              {
+                label: "Not run today",
+                value: s.plans.filter((p) => st(p) === "not_run_in_window").length,
+                note: "Due before patients",
+                icon: TimerIcon,
+                on: qcOnly === "not_run_in_window",
+                open: () => setQcOnly(qcOnly === "not_run_in_window" ? "" : "not_run_in_window"),
+              },
+            ]}
+          />
+          <PeekTable<QcPlan>
+            label="QC plans and today's state"
+            cols={[
+              {
+                key: "t",
+                head: "Test",
+                cell: (p) => (
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="text-ui text-tk-ink font-semibold">{test(p.test).name}</span>
+                    <span className="text-cap text-tk-ink-3">
+                      {analyser(p.analyser).name} · {p.levels.length} levels
+                    </span>
+                    <span className="flex flex-wrap gap-1">
+                      <QcTag st={st(p)} />
+                      {!p.signed ? <Tag>Draft plan</Tag> : null}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "last",
+                head: "Last run",
+                wide: true,
+                cell: (p) => {
+                  const r = lastRun(s, p.id);
+                  return r ? (
+                    <span className="flex flex-col">
+                      <span className={NUM}>
+                        {r.day === 0 ? `Today ${r.at}` : `${dom(r.day)} Dec`}
+                      </span>
+                      <span className="text-cap text-tk-ink-3">{r.by}</span>
+                    </span>
+                  ) : (
+                    "Not run"
+                  );
+                },
+              },
+              {
+                key: "lj",
+                head: "Level 1, 20 runs",
+                wide: true,
+                cell: (p) => (
+                  <Sparkline
+                    label={`${test(p.test).name} level 1 trend`}
+                    points={runsOf(s.runs, p.id)
+                      .slice(-20)
+                      .map((r) => r.z[0] ?? 0)}
+                    width={96}
+                  />
+                ),
+              },
+            ]}
+            groups={[{ title: "", rows: plans }]}
+            rowKey={(p) => p.id}
+            open={openId ?? null}
+            onOpen={(k) => set(k ? `iqc|${k}` : "iqc")}
+            peek={(p) => <PlanPeek plan={p} />}
+            empty="No plan in this state."
+          />
+          <span className="text-cap text-tk-ink-3">
+            Coverage: {s.plans.length} of {tests.length} in-house tests have a QC plan. Packed cell
+            volume, LDH, CK and uric acid show as &ldquo;{QC_WORD.no_plan}&rdquo; until the lead
+            signs one.
+          </span>
+        </>
+      ) : null}
+      {v === "eqa" ? (
+        <>
+          <PeekTable
+            label="External quality rounds"
+            cols={[
+              {
+                key: "r",
+                head: "Scheme and round",
+                cell: (e) => (
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="text-ui text-tk-ink font-semibold">{e.scheme}</span>
+                    <span className="text-cap text-tk-ink-3">
+                      {e.round} · due {e.due}
+                    </span>
+                    <span className="flex flex-wrap gap-1">
+                      <Tag
+                        state={
+                          e.state === "to_run" ? "todo" : e.state === "submitted" ? "doing" : "done"
+                        }
+                      >
+                        {e.state === "to_run"
+                          ? "To run"
+                          : e.state === "submitted"
+                            ? "Submitted, waiting for scores"
+                            : "Scored"}
+                      </Tag>
+                      {e.score ? (
+                        <Tag>{e.score === "acceptable" ? "Acceptable" : "Unacceptable"}</Tag>
+                      ) : null}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "tests",
+                head: "Tests",
+                wide: true,
+                cell: (e) => e.tests.map((t) => test(t).name).join(", "),
+              },
+            ]}
+            groups={[{ title: "", rows: s.eqa }]}
+            rowKey={(e) => e.id}
+            empty="No EQA round."
+            peek={(e) => (
+              <>
+                <span className="text-cap text-tk-ink-2">
+                  The provider&apos;s panel is run like a patient specimen, by the usual staff, and
+                  the results are sent before the due date. Their scores come back here; an
+                  unacceptable score opens a nonconformity.
+                </span>
+                {e.state !== "scored" ? (
+                  <span>
                     <Button
                       size="s"
                       tone="primary"
-                      onClick={() => setAsk({ kind: "qcfix", id: r.id })}
+                      onClick={() => setAsk({ kind: "eqa", id: e.id })}
                     >
-                      Open the run
+                      {e.state === "to_run" ? "Record the results sent" : "Record the scores"}
                     </Button>
-                  }
-                />
-              ))}
-              {newLots.map((l) => (
-                <Line
-                  key={l.id}
-                  title={`New lot to start: ${l.name} ${l.lot}`}
-                  note={`${l.onHand} on hand · expires ${l.expires}`}
-                  tags={<Tag state="todo">Not started</Tag>}
-                  action={
-                    <Button size="s" onClick={() => setAsk({ kind: "lot", id: l.id })}>
-                      Start
-                    </Button>
-                  }
-                />
-              ))}
-              {due.map((e) => (
-                <Line
-                  key={e.id}
-                  title={`Maintenance due: ${e.name}`}
-                  note={`Was due ${e.next} · last done ${e.last}`}
-                  tags={<Tag state="doing">Late</Tag>}
-                  action={
-                    <Button size="s" onClick={() => setAsk({ kind: "maint", id: e.id })}>
-                      Log maintenance
-                    </Button>
-                  }
-                />
-              ))}
-              {s.poct
-                .filter((p) => p.due)
-                .map((p) => (
-                  <Line
-                    key={p.id}
-                    title={`Bedside check due: ${p.device}`}
-                    note={`${p.ward} · last checked ${p.lastCheck}`}
-                    tags={<Tag state="doing">Late</Tag>}
-                    action={
-                      <Button size="s" onClick={() => setAsk({ kind: "poct", id: p.id })}>
-                        Record a check
-                      </Button>
-                    }
-                  />
-                ))}
-            </Lines>
-            {holds.length +
-            newLots.length +
-            due.length +
-            s.poct.filter((p) => p.due).length ? null : (
-              <Quiet>Nothing is due. Every machine is released and every check is in date.</Quiet>
+                  </span>
+                ) : null}
+              </>
             )}
-          </Panel>
+          />
+          <span className="text-cap text-tk-ink-3">
+            Tests with no scheme are covered by an alternative assessment (split samples with a
+            partner), recorded the same way.
+          </span>
         </>
       ) : null}
-      {v === "plans" ? (
-        <Panel
-          title="QC plans"
-          count={s.plans.length}
-          aside="Which controls run, when, and on what. The limits and rules of each plan are signed and not shown here."
-        >
-          <DataTable
-            label="QC plans"
-            rows={s.plans}
-            rowKey={(p) => p.id}
-            columns={[
-              { key: "t", head: "Test", primary: true, cell: (p) => test(p.test).name },
-              { key: "a", head: "On", cell: (p) => analyser(p.analyser).name },
-              { key: "l", head: "Controls", cell: (p) => p.levels },
-              { key: "w", head: "When", cell: (p) => p.when },
+      {v === "nc" ? (
+        <>
+          <Figures
+            cols={4}
+            items={[
               {
-                key: "s",
-                head: "State",
-                cell: (p) => (
-                  <Tag state={p.signed ? "done" : "todo"}>
-                    {p.signed ? "Signed" : "Waiting for a signature"}
-                  </Tag>
-                ),
+                label: "Open",
+                value: s.ncs.filter((n) => n.status === "open").length,
+                note: "Actions under way",
+                icon: ClipboardListIcon,
+                open: () => set("nc"),
+              },
+              {
+                label: "Not given out",
+                value: openNc.filter((n) => !n.owner).length,
+                note: "The lead gives them out",
+                icon: UserCheckIcon,
+                open: () => set("nc"),
+              },
+              {
+                label: "Resumption",
+                value: s.ncs.filter((n) => n.status === "resumption").length,
+                note: "Testing restarted",
+                icon: TimerIcon,
+                open: () => set("nc"),
+              },
+              {
+                label: "Closed",
+                value: s.ncs.filter((n) => n.status === "closed").length,
+                note: "This month",
+                icon: CircleCheckIcon,
+                open: () => set("nc"),
               },
             ]}
           />
-          <Quiet>An unsigned plan gates nothing. It is in Set-up, waiting for the lab lead.</Quiet>
-        </Panel>
-      ) : null}
-      {v === "runs" ? (
-        <Panel
-          title="QC runs"
-          count={s.runs.length}
-          aside="Newest first. A run outside limits puts its machine on hold until it is corrected and rerun."
-          actions={
-            <Button size="s" tone="primary" onClick={() => setAsk({ kind: "qcrun" })}>
-              Record a run
-            </Button>
-          }
-        >
-          <DataTable
-            label="QC runs"
-            rows={s.runs}
-            rowKey={(r) => r.id}
-            columns={[
-              { key: "id", head: "Run", cell: (r) => <Code>{r.id}</Code> },
+          <PeekTable<Nc>
+            label="Nonconformities"
+            cols={[
               {
                 key: "t",
-                head: "Control",
-                primary: true,
-                cell: (r) => (
-                  <span className="flex flex-col">
-                    <span className="text-tk-ink font-medium">
-                      {test(r.test).name} · {r.level}
+                head: "Nonconformity",
+                cell: (n) => (
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="text-ui text-tk-ink font-semibold">{n.title}</span>
+                    <span className="text-cap text-tk-ink-3">
+                      <Code>{n.id}</Code> · {NC_SOURCE_WORD[n.source]} · {n.found}
                     </span>
-                    <span className="text-cap text-tk-ink-3">{analyser(r.analyser).name}</span>
-                  </span>
-                ),
-              },
-              { key: "at", head: "When", cell: (r) => r.at },
-              { key: "v", head: "Value", align: "right", cell: (r) => `${r.value} ${UNIT}` },
-              {
-                key: "res",
-                head: "Against the plan",
-                cell: (r) => (
-                  <span className="flex flex-col gap-0.5">
-                    <span>
-                      <Tag state={r.result === "within" ? "done" : r.fixed ? "todo" : "doing"}>
-                        {r.result === "within"
-                          ? "Within limits"
-                          : r.fixed
-                            ? "Outside limits, corrected"
-                            : "Outside limits: on hold"}
+                    <span className="flex flex-wrap gap-1">
+                      <Tag
+                        state={
+                          n.status === "closed"
+                            ? "done"
+                            : n.status === "resumption"
+                              ? "live"
+                              : "doing"
+                        }
+                      >
+                        {n.status === "closed"
+                          ? "Closed"
+                          : n.status === "resumption"
+                            ? "Resumption"
+                            : "Open"}
                       </Tag>
+                      {!n.owner && n.status !== "closed" ? <Tag>Not given out</Tag> : null}
                     </span>
-                    {r.fixed ? <span className="text-cap text-tk-ink-3">{r.fixed}</span> : null}
                   </span>
                 ),
               },
-              { key: "by", head: "By", cell: (r) => r.by },
+              { key: "o", head: "Owner", wide: true, cell: (n) => n.owner ?? "Not given out" },
               {
-                key: "act",
-                head: "",
-                align: "right",
-                cell: (r) =>
-                  r.result === "outside" && !r.fixed ? (
-                    <Button
-                      size="s"
-                      aria-label={`Open ${r.id}`}
-                      onClick={() => setAsk({ kind: "qcfix", id: r.id })}
-                    >
-                      Open the run
-                    </Button>
-                  ) : null,
-              },
-            ]}
-          />
-        </Panel>
-      ) : null}
-      {v === "lots" ? (
-        <Panel
-          title="Stock and lots"
-          count={s.lots.length}
-          aside="Reagents and controls by lot. A new lot is checked against the one in use before it touches a patient's specimen."
-        >
-          <DataTable
-            label="Stock and lots"
-            rows={s.lots}
-            rowKey={(l) => l.id}
-            columns={[
-              { key: "n", head: "Item", primary: true, cell: (l) => l.name },
-              { key: "l", head: "Lot", cell: (l) => <Code>{l.lot}</Code> },
-              { key: "e", head: "Expires", cell: (l) => l.expires },
-              { key: "o", head: "On hand", align: "right", cell: (l) => l.onHand },
-              {
-                key: "s",
-                head: "State",
-                cell: (l) => (
-                  <Tag state={l.state === "in_use" ? "live" : l.state === "new" ? "todo" : "done"}>
-                    {LOT_WORD[l.state]}
-                    {l.started ? ` since ${l.started}` : ""}
-                  </Tag>
+                key: "a",
+                head: "Actions",
+                wide: true,
+                right: true,
+                cell: (n) => (
+                  <span className={NUM}>
+                    {n.actions.filter((a) => a.done).length} of {n.actions.length}
+                  </span>
                 ),
               },
+            ]}
+            groups={[
+              { title: "Open", rows: s.ncs.filter((n) => n.status !== "closed") },
+              { title: "Closed", rows: s.ncs.filter((n) => n.status === "closed") },
+            ]}
+            rowKey={(n) => n.id}
+            open={openId ?? null}
+            onOpen={(k) => set(k ? `nc|${k}` : "nc")}
+            peek={(n) => <NcPeek nc={n} />}
+            empty="No nonconformity."
+          />
+        </>
+      ) : null}
+      {v === "bedside" ? (
+        <div className="grid items-start gap-4 @4xl:grid-cols-2">
+          <PeekTable
+            label="Bedside devices"
+            cols={[
               {
-                key: "act",
-                head: "",
-                align: "right",
-                cell: (l) =>
-                  l.state === "new" ? (
-                    <Button
-                      size="s"
-                      aria-label={`Start lot ${l.lot}`}
-                      onClick={() => setAsk({ kind: "lot", id: l.id })}
-                    >
-                      Start
-                    </Button>
-                  ) : null,
+                key: "d",
+                head: "Device",
+                cell: (d) => (
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="text-ui text-tk-ink font-semibold">{d.name}</span>
+                    <span className="text-cap text-tk-ink-3">
+                      {d.ward} · last control check {d.lastCheck}
+                    </span>
+                    <span>
+                      {d.blocked ? (
+                        <StatusTag tone="caution">Blocked: control check due</StatusTag>
+                      ) : d.due ? (
+                        <Tag state="doing">Check due today</Tag>
+                      ) : (
+                        <StatusTag tone="ok">Checked</StatusTag>
+                      )}
+                    </span>
+                  </span>
+                ),
               },
             ]}
-          />
-        </Panel>
-      ) : null}
-      {v === "equipment" ? (
-        <Panel
-          title="Equipment"
-          count={s.equipment.length}
-          aside="Each machine's maintenance, and whether it is in service."
-        >
-          <Lines label="Equipment">
-            {s.equipment.map((e) => (
-              <Line
-                key={e.id}
-                title={e.name}
-                note={`${e.kind} · last maintenance ${e.last} · next ${e.next}`}
-                tags={
-                  <>
-                    <Tag state={e.out ? "doing" : "live"}>
-                      {e.out ? "Out of service" : "In service"}
-                    </Tag>
-                    {e.due ? <Tag state="doing">Maintenance late</Tag> : null}
-                  </>
-                }
-                action={
-                  <>
-                    <Button
-                      size="s"
-                      tone="ghost"
-                      disabledReason={lead ? undefined : LEAD_ONLY}
-                      aria-label={`${e.out ? "Return" : "Take"} ${e.name} ${e.out ? "to" : "out of"} service`}
-                      onClick={() => {
-                        mut((d) => {
-                          const x = d.equipment.find((y) => y.id === e.id)!;
-                          x.out = !x.out;
-                        });
-                        say(
-                          e.out ? `${e.name} is back in service.` : `${e.name} is out of service.`,
+            groups={[{ title: "", rows: s.devices }]}
+            rowKey={(d) => d.id}
+            empty="No bedside device."
+            peek={(d) => (
+              <>
+                <span className="text-cap text-tk-ink-2">
+                  A blocked device takes no patient reading until its control check passes. The rule
+                  (each day of use, each new strip lot) is the lead&apos;s, signed.
+                </span>
+                <span>
+                  <Button
+                    size="s"
+                    tone="primary"
+                    onClick={() => {
+                      mut((x) => {
+                        const dv = x.devices.find((y) => y.id === d.id)!;
+                        dv.blocked = false;
+                        dv.due = false;
+                        dv.lastCheck = `today ${NOW.time}`;
+                        log(
+                          x,
+                          me,
+                          "Quality",
+                          "Recorded a device control check",
+                          `${d.name} · ${d.ward} · passed`,
                         );
-                      }}
-                    >
-                      {e.out ? "Return to service" : "Take out of service"}
-                    </Button>
-                    <Button
-                      size="s"
-                      aria-label={`Log maintenance on ${e.name}`}
-                      onClick={() => setAsk({ kind: "maint", id: e.id })}
-                    >
-                      Log maintenance
-                    </Button>
-                  </>
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
-      {v === "eqa" ? (
-        <Panel
-          title="External quality"
-          count={s.eqa.length}
-          aside="Samples from an outside scheme, run like a patient's and sent back to be marked."
-        >
-          <Lines label="External quality">
-            {s.eqa.map((e) => (
-              <Line
-                key={e.id}
-                title={`${e.scheme} · ${e.round}`}
-                note={`Due ${e.due}${e.state === "report_back" ? " · the scheme's report is filed; no score is shown in the sample" : ""}`}
-                tags={<Tag state={EQA_TAG[e.state]}>{EQA_WORD[e.state]}</Tag>}
-                action={
-                  e.state === "to_run" ? (
-                    <Button size="s" onClick={() => setAsk({ kind: "eqa", id: e.id })}>
-                      Record the submission
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
-      {v === "poct" ? (
-        <Panel
-          title="Bedside"
-          count={s.poct.length}
-          aside="Testing done on the wards with the lab's devices: the lab still answers for it."
-        >
-          <Lines label="Bedside devices">
-            {s.poct.map((p) => (
-              <Line
-                key={p.id}
-                title={p.device}
-                note={`${p.ward} · last checked ${p.lastCheck} · ${p.operators} trained operators`}
-                tags={
-                  <Tag state={p.due ? "doing" : "done"}>
-                    {p.due ? "Check late" : "Check in date"}
-                  </Tag>
-                }
-                action={
-                  <Button
-                    size="s"
-                    aria-label={`Record a check on ${p.device}`}
-                    onClick={() => setAsk({ kind: "poct", id: p.id })}
+                      });
+                      say(`${d.name} checked. It can take readings.`);
+                    }}
                   >
-                    Record a check
+                    Record a passed control check
                   </Button>
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
-      {v === "ncs" ? (
-        <Panel
-          title="Nonconformities"
-          count={s.ncs.length}
-          aside="Anything that did not go as the lab's own procedures say. Each has an owner and a corrective action."
-          actions={
-            <Button size="s" tone="primary" onClick={() => setAsk({ kind: "nc" })}>
-              Raise a nonconformity
-            </Button>
-          }
-        >
-          <Lines label="Nonconformities">
-            {s.ncs.map((n) => (
-              <Line
-                key={n.id}
-                title={n.title}
-                note={`${n.kind} · found ${n.found} by ${n.by} · ${n.owner ?? "Not assigned"}${n.action ? ` · ${n.action}` : ""}`}
-                tags={
-                  <Tag state={n.status === "open" ? "doing" : "done"}>
-                    {n.status === "open" ? "Open" : "Closed"}
-                  </Tag>
-                }
-                meta={<Code>{n.id}</Code>}
-                action={
-                  n.status === "open" ? (
-                    <Button
-                      size="s"
-                      aria-label={`Open ${n.id}`}
-                      onClick={() => setAsk({ kind: "ncopen", id: n.id })}
-                    >
-                      Open
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ))}
-          </Lines>
-        </Panel>
-      ) : null}
-    </>
-  );
-}
-
-/* ─── Set-up ────────────────────────────────────────────────────────────────────────────────────────── */
-
-const GROUPS = [
-  { name: "Tests", note: "The catalogue: each test, its unit, its section and its machine." },
-  {
-    name: "Result safety",
-    note: "Reference ranges, critical rules and delta rules. Signed twice; none is in the sample.",
-  },
-  {
-    name: "Patients",
-    note: "How a specimen is tied to a patient, and what is checked at receipt.",
-  },
-  { name: "Quality plans", note: "Which controls run, when, and their limits." },
-  {
-    name: "Partners and machines",
-    note: "Reference laboratories, analysers and the links between them.",
-  },
-  { name: "This laboratory", note: "Sections, opening hours, people and who may release." },
-];
-
-export function SetupPage() {
-  const { s, setAsk, lead } = useLab();
-  const waiting = s.signs.filter((x) => !x.signed);
-  return (
-    <>
-      {lead ? null : (
-        <Panel title="Read only" pad>
-          <p className="text-ui text-tk-ink-2 m-0 max-w-[65ch]">
-            Set-up is the lab lead&rsquo;s. You can read it; signing is off. Change who is signed in
-            under Demo to try it.
-          </p>
-        </Panel>
-      )}
-      <Panel
-        title="Waiting for your signature"
-        count={waiting.length}
-        aside="Nothing here takes effect until it is signed."
-      >
-        {waiting.length ? (
-          <Lines label="Waiting for your signature">
-            {waiting.map((g, i) => (
-              <Line
-                key={g.id}
-                title={g.title}
-                note={`${g.group} · written by ${g.by} · ${g.effect}`}
-                tags={<Tag state="todo">Not signed</Tag>}
-                action={
-                  <Button
-                    size="s"
-                    tone={i === 0 ? "primary" : "secondary"}
-                    aria-label={`Review and sign: ${g.title}`}
-                    onClick={() => setAsk({ kind: "sign", id: g.id })}
-                  >
-                    Review and sign
-                  </Button>
-                }
-              />
-            ))}
-          </Lines>
-        ) : (
-          <Quiet>Nothing is waiting. Every rule in use is signed.</Quiet>
-        )}
-      </Panel>
-      <Panel title="Set-up" aside="Six groups, as on the real page.">
-        <Lines label="Set-up groups">
-          {GROUPS.map((g) => {
-            const items = s.signs.filter((x) => x.group === g.name);
-            const open = items.filter((x) => !x.signed).length;
-            return (
-              <Line
-                key={g.name}
-                title={g.name}
-                note={g.note}
-                tags={
-                  <>
-                    <Tag state={open ? "todo" : "done"}>
-                      {open ? `${open} waiting for a signature` : "All signed"}
-                    </Tag>
-                    {g.name === "Result safety" && open ? (
-                      <Label>Automatic critical flagging is off</Label>
-                    ) : null}
-                  </>
-                }
-                meta={
-                  g.name === "Tests"
-                    ? `${TESTS.length} tests`
-                    : g.name === "Partners and machines"
-                      ? `${s.partners.length} partners · ${ANALYSERS.length - 1} analysers`
-                      : g.name === "Quality plans"
-                        ? `${s.plans.length} plans`
-                        : undefined
-                }
-              />
-            );
-          })}
-        </Lines>
-        <Quiet>
-          The content of each group is not drawn in this preview: the real pages hold ranges, limits
-          and rules that only signed sources may supply.
-        </Quiet>
-      </Panel>
-      <Panel title="Signed" count={s.signs.filter((x) => x.signed).length}>
-        <Lines label="Signed">
-          {s.signs
-            .filter((x) => x.signed)
-            .map((g) => (
-              <Line
-                key={g.id}
-                title={g.title}
-                note={`${g.group} · signed ${g.signed}`}
-                tags={<Tag state="done">Signed</Tag>}
-              />
-            ))}
-        </Lines>
-      </Panel>
-    </>
-  );
-}
-
-/* ─── Dialogs ───────────────────────────────────────────────────────────────────────────────────────── */
-
-export function QualityDialogs() {
-  const { s, mut, say, ask, setAsk, me, lead } = useLab();
-  const [a, setA] = useState("");
-  const [b, setB] = useState("");
-  const [value, setValue] = useState("");
-  const [pick, setPick] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [ok, setOk] = useState(false);
-  const [ok2, setOk2] = useState(false);
-  const close = () => {
-    setAsk(null);
-    setA("");
-    setB("");
-    setValue("");
-    setPick(null);
-    setText("");
-    setOk(false);
-    setOk2(false);
-  };
-  if (!ask) return null;
-  if (ask.kind === "qcrun") {
-    const tests = TESTS.filter((t) => t.on === a);
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title="Record a QC run"
-        description="The plan's limits are signed and not held in the sample: record what the plan gave."
-        submit="Sign the run"
-        missing={
-          !a
-            ? "Choose the machine"
-            : !b
-              ? "Choose the test"
-              : !pick
-                ? "Choose the control level"
-                : !value.trim()
-                  ? "Enter the control value"
-                  : !text
-                    ? "Say how it sat against the plan"
-                    : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
-            d.seq += 1;
-            d.runs.unshift({
-              id: `QC-${d.seq + 213}`,
-              analyser: a as AnalyserId,
-              test: b,
-              level: pick!,
-              at: `today ${NOW.time}`,
-              by: me,
-              value: value.trim(),
-              result: text as "within" | "outside",
-            });
-          });
-          say(
-            text === "within"
-              ? "Run signed. The machine is released for this test."
-              : `Run signed. ${analyser(a).name} is on hold: nothing from it can be released.`,
-          );
-          close();
-        }}
-      >
-        <PickField
-          label="Machine"
-          value={a}
-          onChange={(x) => {
-            setA(x);
-            setB("");
-          }}
-          placeholder="Choose the machine"
-          options={ANALYSERS.map((x) => ({ value: x.id as string, label: x.name }))}
-        />
-        <PickField
-          label="Test"
-          value={b}
-          onChange={setB}
-          placeholder="Choose the test"
-          options={tests.map((t) => ({ value: t.id as string, label: t.name }))}
-        />
-        <RadioGroup
-          label="Control level"
-          value={pick}
-          onChange={setPick}
-          options={["Level 1", "Level 2"].map((x) => ({ value: x, label: x }))}
-        />
-        <div className="flex flex-col gap-1">
-          <Sub>Control value</Sub>
-          <NumberInput
-            label="Control value"
-            value={value}
-            onChange={setValue}
-            unit={UNIT}
-            min={0}
+                </span>
+              </>
+            )}
           />
+          <div className="border-tk-line rounded-panel overflow-hidden border">
+            <h3 className="text-cap text-tk-ink-3 bg-tk-sunk border-tk-line m-0 border-b px-3 py-2 font-medium">
+              Operators and competency
+            </h3>
+            <ul className="divide-tk-line m-0 list-none divide-y p-0">
+              {s.operators.map((o) => (
+                <li
+                  key={o.name}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-ui text-tk-ink font-medium">{o.name}</span>
+                    <span className="text-cap text-tk-ink-3">
+                      {o.ward} · until {o.until}
+                    </span>
+                  </span>
+                  <Tag
+                    state={o.status === "valid" ? "done" : o.status === "grace" ? "doing" : "todo"}
+                  >
+                    {o.status === "valid"
+                      ? "Valid"
+                      : o.status === "grace"
+                        ? "In grace"
+                        : "Lapsed: may not test"}
+                  </Tag>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <RadioGroup
-          label="Against the plan"
-          value={text || null}
-          onChange={setText}
-          options={[
-            { value: "within", label: "Within limits" },
-            {
-              value: "outside",
-              label: "Outside limits",
-              note: "Puts the machine on hold and opens a nonconformity.",
-            },
-          ]}
-        />
-      </FormDialog>
-    );
-  }
-  if (ask.kind === "qcfix") {
-    const r = s.runs.find((x) => x.id === ask.id);
-    if (!r) return null;
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title={`${r.id} · control outside limits`}
-        description={`${analyser(r.analyser).name} is on hold. Correct the cause, rerun the control, then release the machine.`}
-        submit="Sign and release the machine"
-        missing={
-          !pick
-            ? "Say what was done"
-            : !ok
-              ? "Rerun the control first"
-              : !ok2
-                ? "Decide about the patients' results"
-                : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
-            d.runs.find((x) => x.id === r.id)!.fixed =
-              `${pick} · rerun within limits · ${me}, today ${NOW.time}`;
-            d.seq += 1;
-            d.runs.unshift({
-              id: `QC-${d.seq + 213}`,
-              analyser: r.analyser,
-              test: r.test,
-              level: r.level,
-              at: `today ${NOW.time}`,
-              by: me,
-              value: "Rerun",
-              result: "within",
-            });
-            const nc = d.ncs.find((n) => n.status === "open" && n.kind === "Quality control");
-            if (nc) nc.action = `${pick}; control rerun within limits`;
-          });
-          say(`${analyser(r.analyser).name} is released. Its waiting results can go out.`);
-          close();
-        }}
-      >
-        <Inset>
-          <span className="font-medium">
-            {test(r.test).name} · {r.level} · {r.value} {UNIT}
+      ) : null}
+    </>
+  );
+}
+
+/* ─── Dialogs ─────────────────────────────────────────────────────────────────────────────────────── */
+
+function RunFields({
+  plan,
+  vals,
+  setVals,
+}: {
+  plan: QcPlan;
+  vals: string[];
+  setVals: (v: string[]) => void;
+}) {
+  const t = test(plan.test);
+  return (
+    <div className="grid gap-3 @md:grid-cols-2">
+      {plan.levels.map((l, i) => (
+        <div key={i} className="flex flex-col gap-1">
+          <span className="text-cap text-tk-ink-2 font-medium">
+            Level {i + 1} · lot {l.lot}
           </span>
-          <span className="text-cap text-tk-ink-2">
-            {r.at} · {r.by} ·{" "}
-            {
-              s.specs.filter(
-                (x) =>
-                  test(x.test).on === r.analyser &&
-                  (x.stage === "to_result" || x.stage === "prelim"),
-              ).length
-            }{" "}
-            patient results are waiting behind this hold
-          </span>
-        </Inset>
-        <RadioGroup
-          label="What was done"
-          value={pick}
-          onChange={setPick}
-          options={[
-            "Fresh control material",
-            "Recalibrated",
-            "Reagent changed",
-            "Maintenance done",
-            "Engineer called",
-          ].map((x) => ({ value: x, label: x }))}
-        />
-        <Checkbox
-          label="The control was rerun and is within limits"
-          note="The rerun is recorded as its own run."
-          checked={ok}
-          onChange={(e) => setOk(e.target.checked)}
-        />
-        <Checkbox
-          label="Patient results since the last good run have been looked at"
-          note="None was released from this machine while it was on hold."
-          checked={ok2}
-          onChange={(e) => setOk2(e.target.checked)}
-        />
-      </FormDialog>
-    );
-  }
-  if (ask.kind === "lot") {
-    const l = s.lots.find((x) => x.id === ask.id);
-    if (!l) return null;
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title="Start a new lot"
-        description={`${l.name} · lot ${l.lot} · expires ${l.expires}`}
-        submit="Sign and start the lot"
-        missing={
-          !ok
-            ? "Run it beside the lot in use first"
-            : !ok2
-              ? "Run the controls on the new lot"
-              : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
-            for (const x of d.lots)
-              if (x.name === l.name && x.state === "in_use") x.state = "finished";
-            const x = d.lots.find((y) => y.id === l.id)!;
-            x.state = "in_use";
-            x.started = `today ${NOW.time}`;
-          });
-          say(`Lot ${l.lot} is in use. The old lot is marked finished.`);
-          close();
-        }}
-      >
-        <Checkbox
-          label="Run beside the lot in use, on the same specimens"
-          note="The acceptance rule is in the signed plan, not here."
-          checked={ok}
-          onChange={(e) => setOk(e.target.checked)}
-        />
-        <Checkbox
-          label="Controls run on the new lot and within limits"
-          checked={ok2}
-          onChange={(e) => setOk2(e.target.checked)}
-        />
-        <TextField label="Note" optional value={text} onChange={setText} rows={2} />
-      </FormDialog>
-    );
-  }
-  if (ask.kind === "maint") {
-    const e = s.equipment.find((x) => x.id === ask.id);
-    if (!e) return null;
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title={`Log maintenance · ${e.name}`}
-        description={`Last ${e.last} · next was ${e.next}`}
-        submit="Sign the log"
-        missing={!pick ? "Say what was done" : undefined}
-        onSubmit={() => {
-          mut((d) => {
-            const x = d.equipment.find((y) => y.id === e.id)!;
-            x.log.unshift({ at: `today ${NOW.time}`, what: pick!, by: me });
-            x.last = `today ${NOW.time}`;
-            x.next = "Fri 18 Dec";
-            x.due = false;
-          });
-          say("Logged. The next maintenance is set.");
-          close();
-        }}
-      >
-        <RadioGroup
-          label="What was done"
-          value={pick}
-          onChange={setPick}
-          options={[
-            "Daily maintenance",
-            "Weekly maintenance",
-            "Fault repaired",
-            "Service by the engineer",
-          ].map((x) => ({ value: x, label: x }))}
-        />
-        <TextField label="Note" optional value={text} onChange={setText} rows={2} />
-        {e.log.length ? (
-          <>
-            <Sub>Earlier</Sub>
-            <Timeline
-              label="Maintenance log"
-              events={e.log.map((x, i) => ({ key: String(i), at: x.at, title: x.what, by: x.by }))}
-            />
-          </>
-        ) : null}
-      </FormDialog>
-    );
-  }
-  if (ask.kind === "eqa") {
-    const e = s.eqa.find((x) => x.id === ask.id);
-    if (!e) return null;
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title={`${e.scheme} · ${e.round}`}
-        description={`Due ${e.due}. Run by the usual staff, the usual way, once.`}
-        submit="Record the submission"
-        missing={
-          !ok
-            ? "Tick that it was run like a patient's"
-            : text.trim().length < 3
-              ? "Type the scheme's submission reference"
-              : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
-            d.eqa.find((x) => x.id === e.id)!.state = "submitted";
-          });
-          say("Recorded. The scheme's report is filed here when it comes back.");
-          close();
-        }}
-      >
-        <Checkbox
-          label="Run like a patient's specimen, with no extra repeats"
-          checked={ok}
-          onChange={(x) => setOk(x.target.checked)}
-        />
-        <TextField
-          label="Submission reference"
-          value={text}
-          onChange={setText}
-          placeholder="SUB-0001"
-        />
-      </FormDialog>
-    );
-  }
-  if (ask.kind === "poct") {
-    const p = s.poct.find((x) => x.id === ask.id);
-    if (!p) return null;
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title={`Record a check · ${p.device}`}
-        description={`${p.ward} · last checked ${p.lastCheck}`}
-        submit="Sign the check"
-        missing={!pick ? "Say how the check went" : undefined}
-        onSubmit={() => {
-          mut((d) => {
-            const x = d.poct.find((y) => y.id === p.id)!;
-            x.lastCheck = `today ${NOW.time}`;
-            x.due = pick !== "ok";
-            if (pick !== "ok") {
-              d.seq += 1;
-              d.ncs.unshift({
-                id: `NC-${d.seq}`,
-                title: `${p.device}: check not passed`,
-                kind: "Bedside",
-                found: `today ${NOW.time}`,
-                by: me,
-                owner: null,
-                status: "open",
-              });
+          <Input
+            aria-label={`Level ${i + 1}, in ${t.unit}`}
+            inputMode="decimal"
+            unit={t.unit}
+            value={vals[i] ?? ""}
+            onChange={(e) =>
+              setVals(vals.map((x, j) => (j === i ? e.target.value.replace(/[^\d.]/g, "") : x)))
             }
+            className={cx("w-40", NUM)}
+          />
+          <span className="text-cap text-tk-ink-3">
+            Sample target {l.mean.toFixed(t.dp)} ± {l.sd.toFixed(t.dp)} {t.unit}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function useRun(plan: QcPlan | undefined, vals: string[]) {
+  const { s } = useLab();
+  if (!plan) return null;
+  const z = plan.levels.map((l, i) => (Number(vals[i]) - l.mean) / l.sd);
+  if (vals.some((v) => !v.trim() || !Number.isFinite(Number(v)))) return null;
+  const zr = z.map((x) => Math.round(x * 100) / 100);
+  return { z: zr, ...evaluate(plan, s.runs, zr) };
+}
+
+function QcRunDialog({ planId, onClose }: { planId?: string; onClose: () => void }) {
+  const { s, mut, say, me } = useLab();
+  const [pid, setPid] = useState(planId ?? "");
+  const plan = s.plans.find((p) => p.id === pid);
+  const [vals, setVals] = useState<string[]>(["", ""]);
+  const res = useRun(plan, vals);
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title="Record a QC run"
+      description="Type each control as the analyser prints it. The plan's rules judge the run."
+      submit={res?.status === "failed" ? "Record, reject the run and hold" : "Record the run"}
+      missing={!plan ? "Choose the plan" : !res ? "Type every level" : undefined}
+      onSubmit={() => {
+        const p = plan!;
+        mut((d) => {
+          d.seq += 1;
+          d.runs.push({
+            id: `${p.id}-r${d.seq}`,
+            plan: p.id,
+            day: 0,
+            at: NOW.time,
+            by: me,
+            z: res!.z,
+            status: res!.status,
+            rule: res!.rule,
           });
-          say(
-            pick === "ok"
-              ? "Check signed. The device is in date."
-              : "Signed. The device is withdrawn and a nonconformity is open.",
-          );
-          close();
-        }}
-      >
-        <RadioGroup
-          label="How the check went"
-          value={pick}
-          onChange={setPick}
-          options={[
-            { value: "ok", label: "Control within the device's limits" },
-            {
-              value: "fail",
-              label: "Control outside limits",
-              note: "The device is withdrawn from the ward.",
-            },
-          ]}
-        />
-      </FormDialog>
-    );
-  }
-  if (ask.kind === "nc")
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title="Raise a nonconformity"
-        description="Say what happened. Who and why come later, in the review."
-        submit="Raise it"
-        missing={
-          !pick
-            ? "Choose where it happened"
-            : text.trim().length < 5
-              ? "Say what happened"
-              : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
+          if (res!.status === "failed") {
             d.seq += 1;
             d.ncs.unshift({
-              id: `NC-${d.seq}`,
-              title: text.trim(),
-              kind: pick!,
+              id: `NC-00${d.seq}`,
+              title: `${test(p.test).name} QC failed (${res!.rule}) on ${analyser(p.analyser).name}`,
+              source: "qc_reject",
               found: `today ${NOW.time}`,
               by: me,
               owner: null,
               status: "open",
+              actions: [],
             });
-          });
-          say("Raised. It is not assigned to anyone yet.");
-          close();
-        }}
-      >
-        <RadioGroup
-          label="Where it happened"
-          value={pick}
-          onChange={setPick}
-          options={[
-            "Before the test",
-            "During the test",
-            "After the test",
-            "Quality control",
-            "Bedside",
-          ].map((x) => ({ value: x, label: x }))}
-        />
-        <TextField label="What happened" value={text} onChange={setText} rows={2} />
-      </FormDialog>
-    );
-  if (ask.kind === "ncopen") {
-    const n = s.ncs.find((x) => x.id === ask.id);
-    if (!n) return null;
-    const mine = n.owner === me;
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title={`${n.id} · ${n.title}`}
-        description={`${n.kind} · found ${n.found} by ${n.by} · ${n.owner ?? "Not assigned"}`}
-        submit={n.owner ? "Close with this action" : "Take it"}
-        missing={
-          n.owner
-            ? !lead && !mine
-              ? `Only the owner, ${n.owner}, or the lab lead closes it`
-              : text.trim().length < 5
-                ? "Write the corrective action"
-                : undefined
-            : undefined
+          }
+          log(
+            d,
+            me,
+            "Quality",
+            `QC run ${RUN_WORD[res!.status].toLowerCase()}${res!.rule ? `: ${res!.rule}` : ""}`,
+            `${test(p.test).name} · ${analyser(p.analyser).name}`,
+          );
+        });
+        say(
+          res!.status === "failed"
+            ? `Run rejected. ${test(p.test).name} results are held and a nonconformity is open.`
+            : `QC ${RUN_WORD[res!.status].toLowerCase()} for ${test(p.test).name}.`,
+        );
+        onClose();
+      }}
+    >
+      <DialogCols
+        asideLabel="What the run will record"
+        aside={
+          plan ? (
+            <>
+              <Recorded
+                head={
+                  res
+                    ? `${RUN_WORD[res.status]}${res.rule ? ` · ${res.rule}` : ""}`
+                    : "Type the levels"
+                }
+                lines={[
+                  `${test(plan.test).name} · ${analyser(plan.analyser).name}`,
+                  res && res.z.map((z, i) => `Level ${i + 1}: ${z2(z)}`).join(" · "),
+                  res?.status === "failed" &&
+                    "Results for this test are held until it is fixed and rerun",
+                  res?.status === "failed" && "A nonconformity opens with a look-back",
+                  res?.status === "warning" && "A warning only: patients run, watch the trend",
+                  byLine(me),
+                ]}
+              />
+              {res ? <Lj plan={{ ...plan }} level={0} /> : null}
+            </>
+          ) : (
+            <span className="text-cap text-tk-ink-3">Choose a plan to see its levels.</span>
+          )
         }
-        onSubmit={() => {
-          mut((d) => {
-            const x = d.ncs.find((y) => y.id === n.id)!;
-            if (!x.owner) x.owner = me;
-            else {
-              x.status = "closed";
-              x.action = text.trim();
-            }
-          });
-          say(n.owner ? `${n.id} closed. It stays on the record.` : `${n.id} is yours.`);
-          close();
-        }}
       >
-        {n.action ? (
-          <Inset>
-            <span className="text-cap text-tk-ink-2">So far: {n.action}</span>
-          </Inset>
+        <PickField
+          label="Plan"
+          value={pid}
+          onChange={(v) => {
+            setPid(v);
+            setVals(["", ""]);
+          }}
+          placeholder="Choose the test"
+          options={s.plans.map((p) => ({
+            value: p.id,
+            label: `${test(p.test).name} · ${analyser(p.analyser).name}`,
+          }))}
+        />
+        {plan ? (
+          <>
+            <RunFields plan={plan} vals={vals} setVals={setVals} />
+            <span className="text-cap text-tk-ink-3">
+              Rejects on {plan.rejects.join(", ")}; warns on {plan.warns.join(", ")}. Targets are
+              invented for the demo.
+            </span>
+          </>
         ) : null}
-        {n.owner ? (
-          <TextField
-            label="Corrective action"
-            hint="What was done, and what stops it happening again."
-            value={text}
-            onChange={setText}
-            rows={3}
-          />
-        ) : (
-          <p className="text-cap text-tk-ink-2 m-0">
-            Nobody owns this yet. Taking it puts your name on it.
-          </p>
-        )}
-      </FormDialog>
-    );
-  }
-  if (ask.kind === "sign") {
-    const g = s.signs.find((x) => x.id === ask.id);
-    if (!g) return null;
-    return (
-      <FormDialog
-        open
-        onClose={close}
-        title={`Review and sign · ${g.title}`}
-        description={`${g.group} · written by ${g.by}`}
-        submit="Sign"
-        missing={
-          !lead
-            ? LEAD_ONLY
-            : g.group === "Result safety"
-              ? "The Clinical Safety Officer signs result-safety rules first. Not possible in this preview."
-              : !ok
-                ? "Tick that you have read it"
-                : undefined
-        }
-        onSubmit={() => {
-          mut((d) => {
-            const x = d.signs.find((y) => y.id === g.id)!;
-            x.signed = `${me}, today ${NOW.time}`;
-            x.effect = "Signed and in use.";
-            if (g.id === "sg2") for (const p of d.plans) if (p.test === "d") p.signed = true;
+      </DialogCols>
+    </FormDialog>
+  );
+}
+
+const FIXES = [
+  "Recalibrated",
+  "New control vial opened",
+  "Maintenance done",
+  "Reagent replaced",
+  "Another fix",
+] as const;
+
+function QcFixDialog({ runId, onClose }: { runId: string; onClose: () => void }) {
+  const { s, mut, say, me } = useLab();
+  const run = s.runs.find((r) => r.id === runId)!;
+  const plan = s.plans.find((p) => p.id === run.plan)!;
+  const [fix, setFix] = useState<(typeof FIXES)[number] | null>(null);
+  const [note, setNote] = useState("");
+  const [vals, setVals] = useState<string[]>(["", ""]);
+  const res = useRun(plan, vals);
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title={`Fix and rerun · ${test(plan.test).name}`}
+      description="Say what was done, then run both levels again. The hold lifts only when the rerun passes."
+      submit="Record the fix and the rerun"
+      missing={
+        !fix
+          ? "Say what was done"
+          : fix === "Another fix" && note.trim().length < 4
+            ? "Describe the fix"
+            : !res
+              ? "Type the rerun"
+              : undefined
+      }
+      onSubmit={() => {
+        mut((d) => {
+          d.runs.find((r) => r.id === runId)!.fixed = {
+            what: fix === "Another fix" ? note.trim() : fix!,
+            by: me,
+          };
+          d.seq += 1;
+          d.runs.push({
+            id: `${plan.id}-r${d.seq}`,
+            plan: plan.id,
+            day: 0,
+            at: NOW.time,
+            by: me,
+            z: res!.z,
+            status: res!.status,
+            rule: res!.rule,
           });
-          say(`${g.title}: signed.`);
-          close();
-        }}
+          log(
+            d,
+            me,
+            "Quality",
+            `Fixed QC and reran: ${RUN_WORD[res!.status].toLowerCase()}`,
+            `${test(plan.test).name} · ${fix}`,
+          );
+        });
+        say(
+          res!.status === "failed"
+            ? "The rerun failed too. Results stay held."
+            : `Rerun ${RUN_WORD[res!.status].toLowerCase()}. ${test(plan.test).name} results can be released.`,
+        );
+        onClose();
+      }}
+    >
+      <DialogCols
+        asideLabel="What the fix will record"
+        aside={
+          <Recorded
+            head={res ? `Rerun ${RUN_WORD[res.status].toLowerCase()}` : "Rerun to come"}
+            lines={[
+              `Failed run ${run.at} · ${run.rule} · ${run.by}`,
+              fix && `Fix: ${fix === "Another fix" ? note.trim() || "…" : fix}`,
+              res && (res.status === "failed" ? "Still held" : "Hold lifted for new results"),
+              "Results released before the failure go to the look-back",
+              byLine(me),
+            ]}
+          />
+        }
       >
-        <Inset>
-          <span className="font-medium">{g.effect}</span>
-        </Inset>
-        <p className="text-cap text-tk-ink-3 m-0 max-w-[65ch]">
-          The real screen shows the full content with what changed since the last signed version.
-          This preview holds none, so nothing here can be mistaken for a range, a limit or a rule.
-          Clinical rules also need the Clinical Safety Officer&rsquo;s signature.
-        </p>
-        <Checkbox
-          label="I have read the full content and what it changes"
-          checked={ok}
-          onChange={(e) => setOk(e.target.checked)}
+        <Group label="What was done">
+          <RadioGroup
+            label="What was done"
+            value={fix}
+            onChange={setFix}
+            options={FIXES.map((f) => ({ value: f, label: f }))}
+          />
+        </Group>
+        {fix === "Another fix" ? (
+          <TextField label="The fix" value={note} onChange={setNote} rows={2} />
+        ) : null}
+        <RunFields plan={plan} vals={vals} setVals={setVals} />
+      </DialogCols>
+    </FormDialog>
+  );
+}
+
+function EqaDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { s, mut, say, me } = useLab();
+  const e = s.eqa.find((x) => x.id === id)!;
+  const scoring = e.state === "submitted";
+  const [score, setScore] = useState<"acceptable" | "unacceptable" | null>(null);
+  const [sent, setSent] = useState(false);
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title={scoring ? "Record the scores" : "Record the results sent"}
+      description={`${e.scheme} · ${e.round}`}
+      submit={scoring ? "Record the scores" : "Record as submitted"}
+      missing={
+        scoring
+          ? !score
+            ? "Choose the provider's verdict"
+            : undefined
+          : !sent
+            ? "Confirm the results were sent"
+            : undefined
+      }
+      onSubmit={() => {
+        mut((d) => {
+          const x = d.eqa.find((y) => y.id === id)!;
+          if (scoring) {
+            x.state = "scored";
+            x.score = score!;
+            if (score === "unacceptable") {
+              d.seq += 1;
+              d.ncs.unshift({
+                id: `NC-00${d.seq}`,
+                title: `EQA unacceptable: ${e.scheme}, ${e.round}`,
+                source: "eqa_unacceptable",
+                found: `today ${NOW.time}`,
+                by: me,
+                owner: null,
+                status: "open",
+                actions: [],
+              });
+            }
+          } else x.state = "submitted";
+          log(
+            d,
+            me,
+            "Quality",
+            scoring ? `EQA scored ${score}` : "EQA results submitted",
+            `${e.scheme} · ${e.round}`,
+          );
+        });
+        say(
+          scoring
+            ? score === "unacceptable"
+              ? "Scored unacceptable. A nonconformity is open."
+              : "Scored acceptable."
+            : "Recorded as submitted.",
+        );
+        onClose();
+      }}
+    >
+      <DialogCols
+        asideLabel="What will be recorded"
+        aside={
+          <Recorded
+            head={scoring ? `Scored · ${score ?? "…"}` : "Submitted to the provider"}
+            lines={[
+              `Tests: ${e.tests.map((t) => test(t).name).join(", ")}`,
+              score === "unacceptable" && "Opens a nonconformity",
+              byLine(me),
+            ]}
+          />
+        }
+      >
+        {scoring ? (
+          <Group label="The provider's verdict">
+            <Segments
+              label="The provider's verdict"
+              value={score ?? "acceptable"}
+              onChange={setScore}
+              options={[
+                { value: "acceptable", label: "Acceptable" },
+                { value: "unacceptable", label: "Unacceptable" },
+              ]}
+            />
+          </Group>
+        ) : (
+          <Checkbox
+            label="The panel was run like patient specimens and the results were sent"
+            note="By the provider's portal or form, before the due date"
+            checked={sent}
+            onChange={(x) => setSent(x.target.checked)}
+          />
+        )}
+      </DialogCols>
+    </FormDialog>
+  );
+}
+
+const SOURCES: NcSource[] = [
+  "by_hand",
+  "qc_reject",
+  "eqa_unacceptable",
+  "temperature",
+  "lot_rejected",
+  "equipment",
+  "mislabel",
+  "lost_referral",
+];
+
+function NcDialog({
+  source,
+  title,
+  onClose,
+}: {
+  source?: NcSource;
+  title?: string;
+  onClose: () => void;
+}) {
+  const { s, mut, say, me, setView } = useLab();
+  const [src, setSrc] = useState<NcSource>(source ?? "by_hand");
+  const [what, setWhat] = useState(title ?? "");
+  const [act, setAct] = useState("");
+  const [take, setTake] = useState(false);
+  const id = `NC-00${s.seq + 1}`;
+  const like = s.ncs.filter(
+    (n) =>
+      n.status !== "closed" &&
+      (n.source === src ||
+        (what.length > 3 && n.title.toLowerCase().includes(what.toLowerCase().slice(0, 12)))),
+  );
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title="Raise a nonconformity"
+      description="Anything that went wrong with a specimen, a run, a machine or a referral."
+      submit={take ? "Raise it and take it" : "Raise it"}
+      missing={what.trim().length < 6 ? "Say what went wrong" : undefined}
+      onSubmit={() => {
+        mut((d) => {
+          d.seq += 1;
+          d.ncs.unshift({
+            id,
+            title: what.trim(),
+            source: src,
+            found: `today ${NOW.time}`,
+            by: me,
+            owner: take ? me : null,
+            status: "open",
+            actions: act.trim() ? [{ what: act.trim(), who: me, done: false }] : [],
+          });
+          log(d, me, "Quality", "Raised a nonconformity", `${id} · ${what.trim()}`);
+        });
+        say(`${id} raised${take ? " and it is yours" : ". The lead gives it out"}.`);
+        setView("quality", `nc|${id}`);
+        onClose();
+      }}
+    >
+      <DialogCols
+        asideLabel="The nonconformity it will raise"
+        aside={
+          <>
+            <Recorded
+              head={`${id} · ${what.trim() || "…"}`}
+              lines={[NC_SOURCE_WORD[src], take ? `Owner: ${me}` : "Not given out", byLine(me)]}
+            />
+            <Side label={`Already open like this · ${like.length}`}>
+              <Related
+                rows={like
+                  .slice(0, 3)
+                  .map((n) => ({ key: n.id, title: n.title, note: `${n.id} · ${n.found}` }))}
+                empty="Nothing open like this."
+              />
+            </Side>
+          </>
+        }
+      >
+        <PickField
+          label="Where it came from"
+          value={src}
+          onChange={setSrc}
+          options={SOURCES.map((k) => ({ value: k, label: NC_SOURCE_WORD[k] }))}
         />
-      </FormDialog>
-    );
-  }
+        <TextField label="What went wrong" value={what} onChange={setWhat} rows={3} />
+        <TextField
+          label="First action"
+          optional
+          value={act}
+          onChange={setAct}
+          placeholder="What will be done first"
+        />
+        <Checkbox
+          label="Take it myself"
+          note="Otherwise the laboratory lead gives it out"
+          checked={take}
+          onChange={(e) => setTake(e.target.checked)}
+        />
+      </DialogCols>
+    </FormDialog>
+  );
+}
+
+function LookbackDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { s, mut, say, me } = useLab();
+  const nc = s.ncs.find((n) => n.id === id)!;
+  const [dec, setDec] = useState<Record<string, "stands" | "repeat" | "amend">>(() =>
+    Object.fromEntries(
+      (nc.lookback ?? []).filter((l) => l.decision).map((l) => [l.id, l.decision!]),
+    ),
+  );
+  const left = (nc.lookback ?? []).filter((l) => !dec[l.id]).length;
+  return (
+    <FormDialog
+      open
+      wide
+      onClose={onClose}
+      title="Look-back"
+      description="Each result released since the last good QC: does it stand, need a repeat, or need amending?"
+      submit="Record the decisions"
+      missing={left ? `${left} still to decide` : undefined}
+      onSubmit={() => {
+        mut((d) => {
+          const n = d.ncs.find((x) => x.id === id)!;
+          for (const l of n.lookback ?? []) l.decision = dec[l.id];
+          log(
+            d,
+            me,
+            "Quality",
+            "Decided a look-back",
+            `${id} · ${(n.lookback ?? []).length} results`,
+          );
+        });
+        say("Look-back decided.");
+        onClose();
+      }}
+    >
+      <DialogCols
+        asideLabel="What will be recorded"
+        aside={
+          <Recorded
+            head={`Look-back · ${nc.id}`}
+            lines={[
+              nc.title,
+              "A repeat goes back to the bench; an amendment tells the ward",
+              byLine(me),
+            ]}
+          />
+        }
+      >
+        {(nc.lookback ?? []).map((l) => (
+          <Group key={l.id} label={l.spec}>
+            <Segments
+              label={`Decision for ${l.spec}`}
+              value={dec[l.id] ?? "stands"}
+              onChange={(v) => setDec((x) => ({ ...x, [l.id]: v }))}
+              options={[
+                { value: "stands", label: "Stands" },
+                { value: "repeat", label: "Repeat" },
+                { value: "amend", label: "Amend" },
+              ]}
+            />
+          </Group>
+        ))}
+        <Inset>
+          <span className="text-cap text-tk-ink-2">
+            Sorted the way the live look-back sorts: where the flag might change first, then near a
+            critical, then unchanged.
+          </span>
+        </Inset>
+      </DialogCols>
+    </FormDialog>
+  );
+}
+
+export function QualityDialogs() {
+  const { ask, setAsk } = useLab();
+  const close = () => setAsk(null);
+  if (!ask) return null;
+  if (ask.kind === "qcrun") return <QcRunDialog planId={ask.plan} onClose={close} />;
+  if (ask.kind === "qcfix") return <QcFixDialog runId={ask.id} onClose={close} />;
+  if (ask.kind === "eqa") return <EqaDialog id={ask.id} onClose={close} />;
+  if (ask.kind === "nc") return <NcDialog source={ask.source} title={ask.title} onClose={close} />;
+  if (ask.kind === "lookback") return <LookbackDialog id={ask.id} onClose={close} />;
   return null;
 }
