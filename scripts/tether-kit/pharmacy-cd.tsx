@@ -51,12 +51,12 @@ import {
   Tag,
 } from "@/components/tether-kit";
 import { Details, FormDialog, Inset, Panel, Person, PickField, Sub, TextField } from "./desk-frame";
+import { Change, DialogCols, Group, Related, Side } from "./desk-parts";
 import { CD_KIND, CD_NOW, CD_PRESCRIBERS, CD_WARD_STAFF, cdAt } from "./pharmacy-cd-seed";
 import { med, medName, placeName, PTS, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { Flag, FLAG_TEXT } from "./pharmacy-flags";
 import { WitnessStep } from "./pharmacy-parts";
-import { Change, DialogCols, Group, Related, Side } from "./pharmacy-stock";
 
 /* ─── Words and small helpers ───────────────────────────────────────────────────────────────────────── */
 

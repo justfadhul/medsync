@@ -4,17 +4,14 @@
  * units from sample batches.
  */
 import type { Batch, CountSheet, Delivery, PlaceId, Requisition } from "./pharmacy-data";
-import type { ReactNode } from "react";
 import { useState } from "react";
 
 import {
   Button,
   Checkbox,
   Code,
-  cx,
   DataTable,
   Label,
-  NUM,
   NumberInput,
   RadioGroup,
   Segments,
@@ -22,6 +19,7 @@ import {
   Stepper,
 } from "@/components/tether-kit";
 import { FormDialog, Inset, PickField, TextField } from "./desk-frame";
+import { DialogCols, Group, Related, Side } from "./desk-parts";
 import { medName, MEDS, NOW, placeName, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
 import { INFO, ugx } from "./pharmacy-med-info";
@@ -29,90 +27,6 @@ import { MedName, WitnessStep } from "./pharmacy-parts";
 import { samplePatients, startRecall } from "./pharmacy-recall";
 
 const total = (bs: Batch[]) => bs.reduce((n, b) => n + b.units, 0);
-
-/* ─── The house shape of a "record something" dialog (as Report a discrepancy): form left, what it will do right ── */
-
-/** Two columns at @2xl: the form, then an aside that previews what the form will write. */
-export function DialogCols({
-  children,
-  aside,
-  asideLabel,
-}: {
-  children: ReactNode;
-  aside: ReactNode;
-  asideLabel: string;
-}) {
-  return (
-    <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
-      <aside className="flex min-w-0 flex-col gap-4" aria-label={asideLabel}>
-        {aside}
-      </aside>
-    </div>
-  );
-}
-
-/** A visible label over a control that has none of its own (Segments, RadioGroup, a row of inputs). */
-export function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-cap text-tk-ink-2 font-medium">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-/** One block of the aside: a quiet heading and what is under it. */
-export function Side({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-cap text-tk-ink-3 font-medium">{label}</span>
-      {children}
-    </section>
-  );
-}
-
-export interface RelatedRow {
-  key: string;
-  title: ReactNode;
-  note?: ReactNode;
-  action?: ReactNode;
-}
-/** Things already open or recorded that this one may duplicate, each with a way to go to it. */
-export function Related({ rows, empty }: { rows: RelatedRow[]; empty: string }) {
-  return rows.length ? (
-    <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
-      {rows.map((r) => (
-        <li key={r.key} className="flex items-center gap-2 py-1.5">
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-ui text-tk-ink">{r.title}</span>
-            {r.note ? <span className="text-cap text-tk-ink-3">{r.note}</span> : null}
-          </span>
-          {r.action}
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <span className="text-cap text-tk-ink-3">{empty}</span>
-  );
-}
-
-/** One figure before and after the write: "In the store  120 → 108". */
-export function Change({ label, from, to }: { label: string; from: ReactNode; to: ReactNode }) {
-  return (
-    <span className="text-cap flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-      <span className="text-tk-ink-2">{label}</span>
-      <span className={cx("text-tk-ink inline-flex flex-wrap items-center gap-1.5", NUM)}>
-        {from}
-        <span aria-hidden className="text-tk-ink-3">
-          →
-        </span>
-        <span className="sr-only">becomes</span>
-        {to}
-      </span>
-    </span>
-  );
-}
 
 /* ─── Recall (used by the Medicines record) ───── */
 

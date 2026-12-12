@@ -4,32 +4,36 @@
  * asks, the cold chain and stock watch, recent activity and who is on shift. Sample data only.
  */
 import type { DeskPageDef } from "./desk-frame";
+import type { ShiftMark } from "./desk-parts";
 import type { Page, PharmState, Role, Stage } from "./pharmacy-data";
 import type { Hue } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
-import {
-  ArrowRightIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  FileTextIcon,
-  PackageIcon,
-  PillIcon,
-} from "lucide-react";
+import { ArrowRightIcon, ClockIcon, FileTextIcon, PackageIcon, PillIcon } from "lucide-react";
 
 import {
   Avatar,
   Button,
   cx,
   FOCUS,
-  HUE_DOT,
   ICON,
   NUM,
-  PLACE,
-  RollNumber,
   Segments,
   StatusTag,
   Tag,
 } from "@/components/tether-kit";
+import {
+  Activity,
+  CARD,
+  clockMins,
+  DoorGroup,
+  DoorRow,
+  Figures,
+  FilterChip,
+  OnShift,
+  PlaceIcon,
+  ShiftTrack,
+  StageFlow,
+} from "./desk-parts";
 import { coldNow, openExcursions, TempTag, todayReading } from "./pharmacy-cold";
 import { medName, NOW, placeName, ROLE_WORD, STAFF, STAGE_WORD } from "./pharmacy-data";
 import { usePharm } from "./pharmacy-desk";
@@ -258,27 +262,6 @@ const STAGE_VIEW: Record<Stage, string> = {
 
 const START = 8 * 60;
 const END = 17 * 60;
-const mins = (t: string) => {
-  const m = /(\d{2}):(\d{2})$/.exec(t);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-};
-const hhmm = (m: number) =>
-  `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-const pct = (m: number) =>
-  `${((Math.min(END, Math.max(START, m)) - START) / (END - START)) * 100}%`;
-const left = (m: number) => {
-  const h = Math.floor(m / 60);
-  return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`;
-};
-
-interface Mark {
-  id: string;
-  at: number;
-  title: string;
-  note: string;
-  done: boolean;
-  to: [Page, string?];
-}
 
 /**
  * The shift from 08:00 to the 17:00 handover. What has been signed today sits behind the now line as
@@ -286,10 +269,10 @@ interface Mark {
  */
 function ShiftLine() {
   const { s, go } = usePharm();
-  const now = mins(NOW.time) ?? START;
-  const marks: Mark[] = [];
+  const now = clockMins(NOW.time) ?? START;
+  const marks: ShiftMark[] = [];
   for (const a of s.audit.filter((x) => x.today)) {
-    const t = mins(a.at);
+    const t = clockMins(a.at);
     if (t === null || t < START || t > END) continue;
     marks.push({
       id: a.id,
@@ -297,7 +280,7 @@ function ShiftLine() {
       title: a.action,
       note: `${a.who} · ${a.details}`,
       done: true,
-      to: ["records", "audit"],
+      open: () => go("records", "audit"),
     });
   }
   const fr = s.fridges[0];
@@ -310,7 +293,7 @@ function ShiftLine() {
       title: am ? "Fridge reading, am" : "Fridge reading, am: not typed",
       note: am ? `${fr.name} · ${am.by}` : `${fr.name} · due at 08:00`,
       done: !!am,
-      to: ["immunisation", "cold"],
+      open: () => go("immunisation", "cold"),
     });
     marks.push({
       id: "pm",
@@ -318,7 +301,7 @@ function ShiftLine() {
       title: pm ? "Fridge reading, pm" : "Fridge reading, pm",
       note: pm ? `${fr.name} · ${pm.by}` : `${fr.name} · due after 14:00`,
       done: !!pm,
-      to: ["immunisation", "cold"],
+      open: () => go("immunisation", "cold"),
     });
   }
   marks.push({
@@ -327,97 +310,17 @@ function ShiftLine() {
     title: s.handoverSent ? "Shift handed over" : "Hand over the shift",
     note: `${placeName(s.station)} · count, keys and open items`,
     done: !!s.handoverSent,
-    to: ["handover"],
+    open: () => go("handover"),
   });
-  marks.sort((a, b) => a.at - b.at);
-  const ahead = marks.filter((m) => !m.done && m.at >= now);
-  const nextDue = ahead[0];
-  const [focus, setFocus] = useState<string | null>(null);
-  const shown = marks.find((m) => m.id === focus) ?? nextDue ?? marks[marks.length - 1];
-  const hours = Array.from({ length: (END - START) / 60 + 1 }, (_, i) => START + i * 60);
   return (
-    <section
-      aria-labelledby="shift-line"
-      className="border-tk-line bg-tk-surface rounded-panel flex flex-col gap-3 border p-4"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="shift-line" className="text-ui text-tk-ink m-0 font-semibold">
-          Your shift <span className={cx("text-tk-ink-3 font-normal", NUM)}>08:00 – 17:00</span>
-        </h2>
-        <span className={cx("text-cap text-tk-ink-3", NUM)}>
-          {now < END ? `${left(END - now)} to handover` : "Past handover time"} ·{" "}
-          {marks.filter((m) => m.done).length} signed today · {ahead.length} still due
-        </span>
-      </div>
-      <div className="relative mx-2 h-12">
-        <span aria-hidden className="bg-tk-line absolute inset-x-0 top-5 h-0.5 rounded-full" />
-        <span
-          aria-hidden
-          className="bg-tk-ink-3 absolute top-5 left-0 h-0.5 rounded-full"
-          style={{ width: pct(now) }}
-        />
-        <span
-          aria-hidden
-          className="bg-tk-accent absolute top-1 h-8 w-0.5 -translate-x-1/2 rounded-full"
-          style={{ left: pct(now) }}
-        />
-        <ol className="m-0 list-none p-0">
-          {marks.map((m) => (
-            <li
-              key={m.id}
-              className="absolute top-5 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: pct(m.at) }}
-            >
-              <button
-                type="button"
-                aria-label={`${hhmm(m.at)} ${m.title}. ${m.note}`}
-                onPointerEnter={() => setFocus(m.id)}
-                onPointerLeave={() => setFocus(null)}
-                onFocus={() => setFocus(m.id)}
-                onBlur={() => setFocus(null)}
-                onClick={() => go(...m.to)}
-                className={cx("group flex size-5 items-center justify-center rounded-full", FOCUS)}
-              >
-                <span
-                  className={cx(
-                    "ease-tk block rounded-full transition-transform duration-100 group-hover:scale-125 motion-reduce:transition-none",
-                    m.done
-                      ? "bg-tk-ink-2 size-2"
-                      : "border-tk-ink-2 bg-tk-surface size-2.5 border-2",
-                    shown?.id === m.id && "ring-tk-accent ring-2 ring-offset-1",
-                  )}
-                />
-              </button>
-            </li>
-          ))}
-        </ol>
-        {hours.map((h) => (
-          <span
-            key={h}
-            aria-hidden
-            className={cx(
-              "text-cap text-tk-ink-4 absolute top-8 -translate-x-1/2",
-              NUM,
-              (h - START) % 120 ? "hidden @3xl:block" : undefined,
-            )}
-            style={{ left: pct(h) }}
-          >
-            {hhmm(h).slice(0, 2)}
-          </span>
-        ))}
-      </div>
-      {shown ? (
-        <p
-          aria-live="polite"
-          className="text-cap text-tk-ink-2 m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
-        >
-          <span className={cx("text-tk-ink font-semibold", NUM)}>{hhmm(shown.at)}</span>
-          <span className="text-tk-ink">{shown.title}</span>
-          <span className="text-tk-ink-3 min-w-0">{shown.note}</span>
-          {!focus && shown === nextDue ? <Tag state="live">Next on the clock</Tag> : null}
-        </p>
-      ) : null}
-    </section>
+    <ShiftTrack
+      start={START}
+      end={END}
+      now={now}
+      marks={marks}
+      endWord="handover"
+      doneWord="signed"
+    />
   );
 }
 
@@ -458,21 +361,10 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
   const pick = (a: string) => {
     setArea((x) => (x === a ? "" : a));
   };
-  const card = "border-tk-line bg-tk-surface rounded-panel overflow-hidden border";
-  const placeIcon = (p: Page, size = "size-4", box = "size-8") => {
-    const Icon = places[p].icon;
-    return (
-      <span
-        className={cx(
-          "rounded-ctl bg-tk-place-tint text-tk-place-text inline-flex shrink-0 items-center justify-center",
-          box,
-          PLACE[places[p].hue],
-        )}
-      >
-        <Icon {...ICON} className={size} />
-      </span>
-    );
-  };
+  const card = CARD;
+  const placeIcon = (p: Page, size = "size-4", box = "size-8") => (
+    <PlaceIcon icon={places[p].icon} hue={places[p].hue} size={size} box={box} />
+  );
 
   /* A figure is a door: it opens the list it counts. */
   const figures = [
@@ -512,61 +404,29 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
 
   /* One piece of work: the whole row opens where it leads. */
   const row = (w: Work) => (
-    <li key={w.key}>
-      <button
-        type="button"
-        onClick={() => go(...w.to)}
-        aria-label={`Open: ${w.title}`}
-        className={cx(
-          "group hover:bg-tk-hover ease-tk flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-100 motion-reduce:transition-none",
-          FOCUS,
-        )}
-      >
-        {placeIcon(w.to[0], "size-3.5", "size-7")}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-ui text-tk-ink flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-            {w.title}
-            {w.late ? <Tag state="doing">Late</Tag> : null}
-            {w.roles.includes(role) ? null : (
-              <Tag>{w.roles.map((r) => ROLE_WORD[r]).join(", ")}</Tag>
-            )}
-          </span>
-          <span className="text-cap text-tk-ink-3 truncate">{w.sub}</span>
-        </span>
-        <span className="text-cap text-tk-ink-3 hidden shrink-0 @2xl:inline">{w.group}</span>
-        <ChevronRightIcon
-          {...ICON}
-          className="text-tk-ink-4 group-hover:text-tk-ink-2 ease-tk size-4 shrink-0 transition-transform duration-100 group-hover:translate-x-0.5 motion-reduce:transition-none"
-        />
-      </button>
-    </li>
+    <DoorRow
+      key={w.key}
+      onOpen={() => go(...w.to)}
+      label={`Open: ${w.title}`}
+      lead={placeIcon(w.to[0], "size-3.5", "size-7")}
+      title={w.title}
+      tags={
+        <>
+          {w.late ? <Tag state="doing">Late</Tag> : null}
+          {w.roles.includes(role) ? null : <Tag>{w.roles.map((r) => ROLE_WORD[r]).join(", ")}</Tag>}
+        </>
+      }
+      sub={w.sub}
+      meta={w.group}
+    />
   );
-  const group = (title: string, items: Work[]) =>
-    items.length ? (
-      <div>
-        <h3 className="text-cap text-tk-ink-3 bg-tk-sunk border-tk-line m-0 border-b px-4 py-1.5 font-medium">
-          {title} <span className={cx("text-tk-ink-4", NUM)}>{items.length}</span>
-        </h3>
-        <ul className="divide-tk-line m-0 list-none divide-y p-0">{items.map(row)}</ul>
-      </div>
-    ) : null;
+  const group = (title: string, items: Work[]) => (
+    <DoorGroup title={title} n={items.length}>
+      {items.map(row)}
+    </DoorGroup>
+  );
   const chip = (id: string, label: string, n: number) => (
-    <button
-      key={id}
-      type="button"
-      aria-pressed={area === id}
-      onClick={() => pick(id)}
-      className={cx(
-        "text-cap rounded-ctl ease-tk inline-flex h-7 items-center gap-1.5 border px-2.5 transition-colors duration-100 motion-reduce:transition-none",
-        area === id
-          ? "border-tk-ink bg-tk-ink text-tk-surface"
-          : "border-tk-line text-tk-ink-2 hover:bg-tk-hover",
-        FOCUS,
-      )}
-    >
-      {label}
-      <span className={cx(NUM, area === id ? "opacity-80" : "text-tk-ink-4")}>{n}</span>
-    </button>
+    <FilterChip key={id} label={label} n={n} on={area === id} onClick={() => pick(id)} />
   );
 
   return (
@@ -625,83 +485,20 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
           )}
         </section>
 
-        <div className="grid grid-cols-2 gap-3">
-          {figures.map((f) => (
-            <button
-              key={f.label}
-              type="button"
-              onClick={f.open}
-              className={cx(
-                "rounded-panel border-tk-line bg-tk-surface hover:bg-tk-hover ease-tk flex flex-col gap-1 border p-3.5 text-left transition-colors duration-100 motion-reduce:transition-none",
-                FOCUS,
-              )}
-            >
-              <span className="text-cap text-tk-ink-2 flex items-center justify-between gap-2">
-                {f.label}
-                <f.icon {...ICON} className="text-tk-ink-3 size-3.5" />
-              </span>
-              <span className={cx("text-fig text-tk-ink font-semibold", NUM)}>
-                <RollNumber value={f.value} />
-              </span>
-              <span className="text-cap text-tk-ink-3">{f.note}</span>
-            </button>
-          ))}
-        </div>
+        <Figures items={figures} />
       </div>
 
-      <section aria-labelledby="by-stage" className={cx(card, "flex flex-col gap-3 p-4")}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="by-stage" className="text-ui text-tk-ink m-0 font-semibold">
-            Prescriptions today, by stage
-          </h2>
-          <span className={cx("text-cap text-tk-ink-3", NUM)}>
-            {s.rx.length} in all · each stage opens its list
-          </span>
-        </div>
-        <ol className="m-0 grid list-none grid-cols-1 gap-1.5 p-0 @3xl:grid-cols-5 @3xl:gap-2">
-          {STAGES.map((st, i) => (
-            <li key={st} className="relative flex min-w-0">
-              <button
-                type="button"
-                onClick={() => go("dispense", STAGE_VIEW[st])}
-                aria-label={`${STAGE_WORD[st]}: ${byStage[st]}. Open the list`}
-                className={cx(
-                  "rounded-ctl border-tk-line hover:bg-tk-hover ease-tk flex w-full min-w-0 items-center justify-between gap-1 border px-3 py-2 text-left transition-colors duration-100 motion-reduce:transition-none @3xl:flex-col @3xl:items-start @3xl:py-2.5",
-                  FOCUS,
-                )}
-              >
-                <span className="text-cap text-tk-ink-2 flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className={cx("size-2 shrink-0 rounded-full", HUE_DOT[STAGE_HUE[st]])}
-                  />
-                  <span className="truncate">{STAGE_WORD[st]}</span>
-                </span>
-                <span className={cx("text-head text-tk-ink font-semibold", NUM)}>
-                  {byStage[st]}
-                </span>
-              </button>
-              {i < STAGES.length - 1 ? (
-                <ChevronRightIcon
-                  {...ICON}
-                  aria-hidden
-                  className="text-tk-ink-4 absolute top-1/2 -right-2 z-10 hidden size-3.5 -translate-y-1/2 @3xl:block"
-                />
-              ) : null}
-            </li>
-          ))}
-        </ol>
-        {/* A stage bar: one segment per stage, its width the share of today's prescriptions. */}
-        <div aria-hidden className="flex h-1.5 gap-0.5">
-          {STAGES.filter((st) => byStage[st] > 0).map((st) => (
-            <span
-              key={st}
-              className={cx("rounded-mark h-full", HUE_DOT[STAGE_HUE[st]])}
-              style={{ flexGrow: byStage[st] }}
-            />
-          ))}
-        </div>
-      </section>
+      <StageFlow
+        title="Prescriptions today, by stage"
+        note={`${s.rx.length} in all · each stage opens its list`}
+        steps={STAGES.map((st) => ({
+          id: st,
+          label: STAGE_WORD[st],
+          n: byStage[st],
+          hue: STAGE_HUE[st],
+          open: () => go("dispense", STAGE_VIEW[st]),
+        }))}
+      />
 
       <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
         <section aria-labelledby="your-work" className="flex min-w-0 scroll-mt-4 flex-col gap-3">
@@ -883,58 +680,14 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
                 View all
               </Button>
             </div>
-            <ol className={cx(card, "m-0 flex list-none flex-col p-0")}>
-              {recent.map((a, i) => (
-                <li key={a.id} className="relative flex items-start gap-3 px-4 py-2.5">
-                  {i < recent.length - 1 ? (
-                    <span
-                      aria-hidden
-                      className="bg-tk-line absolute top-9 bottom-0 left-[1.6rem] w-px"
-                    />
-                  ) : null}
-                  <Avatar name={a.who} size="s" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-ui text-tk-ink">{a.action}</span>
-                    <span className="text-cap text-tk-ink-3 truncate">{a.details}</span>
-                  </span>
-                  <span className={cx("text-cap text-tk-ink-3 shrink-0", NUM)}>{a.at}</span>
-                </li>
-              ))}
-            </ol>
+            <Activity items={recent} />
           </section>
 
           <section aria-labelledby="on-shift" className="flex flex-col gap-2.5">
             <h2 id="on-shift" className="text-title text-tk-ink m-0 font-semibold">
               On shift <span className={cx("text-tk-ink-3 font-normal", NUM)}>{STAFF.length}</span>
             </h2>
-            <ul className={cx(card, "divide-tk-line m-0 list-none divide-y p-0")}>
-              {STAFF.map((p) => (
-                <li key={p.name} className="flex items-center gap-3 px-4 py-2">
-                  <Avatar name={p.name} size="s" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-ui text-tk-ink truncate font-medium">
-                      {p.name}
-                      {p.name === me ? (
-                        <span className="text-tk-ink-3 font-normal"> (you)</span>
-                      ) : null}
-                    </span>
-                    <span className="text-cap text-tk-ink-3">{p.role}</span>
-                  </span>
-                  <span
-                    className={cx("text-cap text-tk-ink-3 flex shrink-0 items-center gap-1.5", NUM)}
-                  >
-                    <span
-                      aria-hidden
-                      className={cx(
-                        "size-1.5 rounded-full",
-                        p.shift.startsWith("on call") ? "border-tk-ink-3 border" : "bg-tk-accent",
-                      )}
-                    />
-                    {p.shift}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <OnShift people={STAFF} me={me} />
           </section>
         </aside>
       </div>

@@ -46,6 +46,7 @@ import {
   TextField,
   Views,
 } from "./desk-frame";
+import { Change, DialogCols, Group, Related, Side } from "./desk-parts";
 import { ColdChain } from "./pharmacy-cold";
 import { medName, MEDS, NOW, placeName, STAFF } from "./pharmacy-data";
 import { IN_CHARGE_ONLY, usePharm } from "./pharmacy-desk";
@@ -54,17 +55,7 @@ import { derive, FLAG_WORD, INFO, ugx } from "./pharmacy-med-info";
 import { MedName, WitnessStep } from "./pharmacy-parts";
 import { RecallList } from "./pharmacy-recall";
 import { ReceiveFlow } from "./pharmacy-receive";
-import {
-  Change,
-  CountDialog,
-  DialogCols,
-  Group,
-  IssueDialog,
-  ReceiveDialog,
-  Related,
-  Side,
-  StartCountDialog,
-} from "./pharmacy-stock";
+import { CountDialog, IssueDialog, ReceiveDialog, StartCountDialog } from "./pharmacy-stock";
 import {
   BAND_WORD,
   confirm,

@@ -52,14 +52,14 @@ const PAGES = {
     root: "PharmacySite",
     html: "tether-pharmacy.html",
     title: "Pharmacy Desk",
-    scan: ["desk-frame"],
+    scan: ["desk"],
   },
   lab: {
     file: "lab",
     root: "LabSite",
     html: "tether-lab.html",
     title: "Lab Desk",
-    scan: ["desk-frame"],
+    scan: ["desk"],
   },
   library: {
     file: "library",
