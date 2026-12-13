@@ -619,18 +619,91 @@ export interface Operator {
 /* ─── Equipment and stock ────────────────────────────────────────────────────────────────────────── */
 
 export type LogKind = "maintenance" | "calibration" | "temperature" | "repair" | "error";
+/** In service and down are the instrument's state; awaiting verification and retired are workflow (ISO 6.4.7 k). */
+export type EqState = "in_service" | "down" | "pending" | "retired";
+export type EqType =
+  | "analyser"
+  | "centrifuge"
+  | "cold"
+  | "incubator"
+  | "microscope"
+  | "safety"
+  | "measure"
+  | "power";
+/** How often a task comes round (WHO LQMS 3-3: daily, weekly and monthly tasks; the maker's manual governs). */
+export type Every = "daily" | "weekly" | "monthly" | "six_monthly" | "annual";
+/** Who does it (MoH equipment guidelines 2024, 4.3): the user, the engineer, or the maker under contract. */
+export type EqWho = "user" | "engineer" | "maker";
+export interface PmTask {
+  what: string;
+  every: string;
+  due: string;
+  overdue?: boolean;
+  freq?: Every;
+  who?: EqWho;
+  /** Days from today to the due date in the sample; negative is overdue. */
+  dueIn?: number;
+  last?: string;
+}
+export interface CalRecord {
+  at: string;
+  kind: "maker" | "external" | "in_house";
+  by: string;
+  cert?: string;
+  trace: string;
+  passed: boolean;
+  reviewedBy?: string;
+}
+export interface EqFault {
+  id: string;
+  at: string;
+  what: string;
+  /** Minutes out of service; an open fault counts to now in the sample. */
+  mins: number;
+  open: boolean;
+  ticket?: string;
+  engineer?: string;
+  fixed?: string;
+  back?: string;
+  /** This month's downtime counts toward uptime. */
+  month: boolean;
+}
 export interface Equipment {
   id: string;
   name: string;
   kind: string;
   section: SectionId;
   analyser?: AnalyserId;
-  state: "in_service" | "down";
+  state: EqState;
   downWhy?: string;
-  schedule: { what: string; every: string; due: string; overdue?: boolean }[];
+  schedule: PmTask[];
   logs: { at: string; kind: LogKind; what: string; by: string }[];
   /** A fridge or incubator: the reading the person typed, and whether it was inside the band on its label. */
   temps?: { slot: "am" | "pm"; value: string; inBand: boolean; by: string }[];
+  type?: EqType;
+  make?: string;
+  serial?: string;
+  asset?: string;
+  location?: string;
+  /** How the lab holds it (MoH equipment guidelines 2024, 3.7). */
+  held?: "purchase" | "placement" | "donation" | "lease";
+  received?: string;
+  condition?: "new" | "used" | "reconditioned";
+  warrantyTo?: string;
+  warrantyOk?: boolean;
+  contract?: { who: string; ref: string; until: string };
+  firmware?: string;
+  /** Verification before use (ISO 6.4.3). */
+  verified?: { at: string; how: string; by: string };
+  calEvery?: string;
+  calDue?: string;
+  calDueIn?: number;
+  cals?: CalRecord[];
+  faults?: EqFault[];
+  /** The storage band and where it comes from; the reading is checked against it. */
+  band?: { lo: number; hi: number; source: string };
+  tempDays?: { day: string; am: string; pm: string; out?: boolean }[];
+  retired?: { at: string; why: string; by: string };
 }
 export type StockKind = "reagent" | "control" | "calibrator" | "consumable";
 export const KIND_WORD: Record<StockKind, string> = {
@@ -1122,6 +1195,11 @@ export type Ask =
   | { kind: "competency"; name: string }
   | { kind: "eqlog"; id: string; log?: LogKind }
   | { kind: "eqdown"; id: string }
+  | { kind: "eqpm"; ids: string[] }
+  | { kind: "eqcal"; id: string }
+  | { kind: "eqtemp"; id: string }
+  | { kind: "eqadd" }
+  | { kind: "eqretire"; id: string }
   | { kind: "stockin"; order?: string }
   | { kind: "issue"; item: string }
   | { kind: "count"; items: string[] }
