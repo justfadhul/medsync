@@ -7,7 +7,12 @@
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
 import type { MenuState } from "./lab-menu-data";
+import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
+
+import { judge, westgard } from "./lab-westgard";
+
+export type { RuleId } from "./lab-westgard";
 
 export type Page =
   | "today"
@@ -399,12 +404,22 @@ export const LEVEL_WORD = ["The orderer", "Department contacts", "Hospital conta
 
 /* ─── Quality ────────────────────────────────────────────────────────────────────────────────────── */
 
-export type RuleId = "1-2s" | "1-3s" | "2-2s" | "R-4s" | "4-1s" | "10-x";
 export interface QcLevel {
   lot: string;
   /** Invented for the demo; a real lab sets its own target from its runs. */
   mean: number;
   sd: number;
+  /** Use-by of the control lot (invented). */
+  expires?: string;
+}
+/** A new control lot run beside the old one, unjudged, until its own target is set (WHO LQMS 7-3, Westgard). */
+export interface QcCross {
+  lot: string;
+  expires: string;
+  started: string;
+  by: string;
+  /** The new lot's values in the test's unit, per level, oldest first. */
+  values: number[][];
 }
 export interface QcPlan {
   id: string;
@@ -417,6 +432,9 @@ export interface QcPlan {
   signed: boolean;
   /** The lab's own target is not set yet: the maker's range stands in. */
   provisional?: boolean;
+  /** The last periodic review of this plan's QC data (ISO 15189 7.3.7.2 f). */
+  reviewed?: { by: string; at: string; note?: string };
+  crossover?: QcCross;
 }
 export type RunStatus = "passed" | "warning" | "failed";
 export interface QcRun {
@@ -428,10 +446,21 @@ export interface QcRun {
   by: string;
   /** Position against the target in SDs, one per level. */
   z: number[];
+  /** What was typed, in the test's unit, when the desk recorded it. */
+  values?: number[];
+  /** The control lot of each level at the time of the run. */
+  lots?: string[];
   status: RunStatus;
   rule?: string;
+  /** Every rule the run broke, and why the deciding one fired, in words. */
+  broken?: RuleId[];
+  why?: string;
+  /** The levels the deciding rule fired on (from 0); the chart names the rule on those points. */
+  on?: number[];
+  /** Results held when the run failed (specimen numbers). */
+  held?: string[];
   /** For a failed run: what was done, and whether the hold is lifted. */
-  fixed?: { what: string; by: string };
+  fixed?: { what: string; by: string; cause?: string; at?: string };
 }
 export type QcStatus =
   | "passed"
@@ -448,16 +477,38 @@ export const QC_WORD: Record<QcStatus, string> = {
   no_plan: "No QC plan",
   provisional_target: "Provisional target",
 };
+/** A panel sample of an EQA round: our result, and the scheme's assigned value and SD, or its grade. */
+export interface EqaSample {
+  id: string;
+  test: string;
+  ours?: number;
+  assigned?: number;
+  /** The scheme's SD for proficiency assessment, when it scores by z. */
+  sdpa?: number;
+  /** The scheme's own grade, when it grades instead of scoring by z. */
+  grade?: ZBand;
+}
 export interface Eqa {
   id: string;
   scheme: string;
   round: string;
   tests: string[];
   due: string;
+  /** Days from today to the due date (negative: past). */
+  dueIn?: number;
   state: "to_run" | "submitted" | "scored";
-  score?: "acceptable" | "unacceptable";
+  score?: ZBand;
   /** How the results went to the provider, and its reference. */
   sent?: string;
+  /** A proficiency-testing round from a scheme, or an alternative assessment (ISO 15189 7.3.7.3 f). */
+  kind?: "pt" | "alt";
+  /** Why an alternative stands in for a scheme. */
+  why?: string;
+  samples?: EqaSample[];
+  ranBy?: string;
+  /** The nonconformity opened from this round. */
+  nc?: string;
+  reviewed?: { by: string; at: string; note: string };
 }
 export type NcSource =
   | "qc_reject"
@@ -467,6 +518,8 @@ export type NcSource =
   | "equipment"
   | "mislabel"
   | "lost_referral"
+  | "complaint"
+  | "audit"
   | "by_hand";
 export const NC_SOURCE_WORD: Record<NcSource, string> = {
   qc_reject: "QC run rejected",
@@ -476,7 +529,23 @@ export const NC_SOURCE_WORD: Record<NcSource, string> = {
   equipment: "Equipment fault",
   mislabel: "Wrong sample confirmed",
   lost_referral: "Referral lost",
+  complaint: "Complaint",
+  audit: "Audit finding",
   by_hand: "Raised by hand",
+};
+export type NcPhase = "pre" | "analytical" | "post" | "management";
+export const NC_PHASE_WORD: Record<NcPhase, string> = {
+  pre: "Before testing",
+  analytical: "Testing",
+  post: "After testing",
+  management: "Management system",
+};
+export type NcRisk = "low" | "medium" | "high";
+export type ActionKind = "correction" | "corrective" | "preventive";
+export const ACTION_WORD: Record<ActionKind, string> = {
+  correction: "Correction",
+  corrective: "Corrective",
+  preventive: "Preventive",
 };
 export interface Nc {
   id: string;
@@ -486,9 +555,51 @@ export interface Nc {
   by: string;
   owner: string | null;
   status: "open" | "resumption" | "closed";
-  actions: { what: string; who: string; done: boolean }[];
+  actions: { what: string; who: string; done: boolean; kind?: ActionKind; due?: string }[];
   /** Released results since the last good QC, each needing a decision (LB-1..4). */
   lookback?: { id: string; spec: string; decision?: "stands" | "repeat" | "amend" }[];
+  phase?: NcPhase;
+  risk?: NcRisk;
+  /** The immediate action taken (ISO 15189 8.7.1 a). */
+  immediate?: string;
+  /** Testing halted and results withheld; the requester told (ISO 15189 7.5 c, f). */
+  halted?: boolean;
+  told?: boolean;
+  /** The root cause, found before corrective action (SLIPTA 10.2). */
+  cause?: { method: string; category: string; text: string; by: string };
+  /** The effectiveness check before closure (ISO 15189 8.7.1 e). */
+  verify?: { how: string; effective: boolean; by: string; at: string; note?: string };
+  /** The run or round it came from. */
+  link?: { kind: "run" | "eqa"; id: string };
+}
+/** A technologist's competency this cycle: the methods assessed (ISO 15189 6.2.2 note). */
+export type CompMethod = "observe" | "records" | "worklogs" | "problem" | "blind" | "qc_eqa";
+export const COMP_WORD: Record<CompMethod, string> = {
+  observe: "Direct observation",
+  records: "Recording and reporting",
+  worklogs: "Work records",
+  problem: "Problem solving",
+  blind: "Blind or retested samples",
+  qc_eqa: "QC and EQA review",
+};
+export interface Competency {
+  name: string;
+  role: string;
+  area: string;
+  done: CompMethod[];
+  due: string;
+  /** Past its due date. */
+  overdue?: boolean;
+  last?: string;
+}
+/** An internal audit of one SLIPTA section (points from the SLIPTA checklist v2:2015). */
+export interface InternalAudit {
+  id: string;
+  section: string;
+  points: number;
+  last: string;
+  next: string;
+  findings: number;
 }
 export interface Device {
   id: string;
@@ -786,6 +897,8 @@ export interface LabState {
   ncs: Nc[];
   devices: Device[];
   operators: Operator[];
+  competency: Competency[];
+  audits: InternalAudit[];
   equipment: Equipment[];
   items: StockItem[];
   lots: Lot[];
@@ -816,35 +929,33 @@ export interface LabState {
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
 
-/** Westgard structure over SD positions (lib/lab/qc-rules.ts). Which rules reject and which warn is the plan's. */
+/** A plan's runs oldest first: by day back, then time, then the order they were recorded. */
+export const runsInOrder = (runs: readonly QcRun[], plan: string) =>
+  runs
+    .map((r, i) => ({ r, i }))
+    .filter((x) => x.r.plan === plan)
+    .sort((a, b) => b.r.day - a.r.day || a.r.at.localeCompare(b.r.at) || a.i - b.i)
+    .map((x) => x.r);
+
+/**
+ * Westgard multirule over SD positions (lab-westgard.ts). Across-run rules read the plan's accepted runs before this
+ * one. Which rules reject and which warn is the plan's.
+ */
 export function evaluate(
   plan: QcPlan,
   history: QcRun[],
   z: number[],
-): { status: RunStatus; rule?: string } {
-  const prev = history.filter((r) => r.plan === plan.id).sort((a, b) => a.day - b.day)[0];
-  const broke = (rule: RuleId) => {
-    if (rule === "1-3s") return z.some((v) => Math.abs(v) > 3);
-    if (rule === "1-2s") return z.some((v) => Math.abs(v) > 2);
-    if (rule === "R-4s") return z.some((v) => v > 2) && z.some((v) => v < -2);
-    if (rule === "2-2s") {
-      const both = z.length > 1 && (z.every((v) => v > 2) || z.every((v) => v < -2));
-      const again =
-        !!prev && z.some((v, i) => (v > 2 && prev.z[i]! > 2) || (v < -2 && prev.z[i]! < -2));
-      return both || again;
-    }
-    return false;
-  };
-  const rej = plan.rejects.find(broke);
-  if (rej) return { status: "failed", rule: rej };
-  const warn = plan.warns.find(broke);
-  return warn ? { status: "warning", rule: warn } : { status: "passed" };
+): { status: RunStatus; rule?: string; why?: string; on?: number[]; broken: RuleId[] } {
+  const before = runsInOrder(history, plan.id)
+    .filter((r) => r.status !== "failed")
+    .map((r) => r.z);
+  const broken = westgard(z, before);
+  const v = judge(broken, plan.rejects, plan.warns);
+  return { ...v, broken: broken.map((b) => b.rule) };
 }
 
-export const lastRun = (s: LabState, planId: string) =>
-  s.runs
-    .filter((r) => r.plan === planId)
-    .sort((a, b) => a.day - b.day || b.at.localeCompare(a.at))[0];
+export const lastRun = (s: LabState, planId: string): QcRun | undefined =>
+  runsInOrder(s.runs, planId).at(-1);
 
 export function qcStatus(s: LabState, planId: string | undefined): QcStatus {
   if (!planId) return "no_plan";
@@ -1002,6 +1113,13 @@ export type Ask =
   | { kind: "eqa"; id: string }
   | { kind: "nc"; source?: NcSource; title?: string }
   | { kind: "lookback"; id: string }
+  | { kind: "qclot"; plan: string }
+  | { kind: "qctarget"; plan: string }
+  | { kind: "qcreview"; ids: string[] }
+  | { kind: "eqareview"; id: string }
+  | { kind: "nccause"; id: string }
+  | { kind: "ncverify"; id: string }
+  | { kind: "competency"; name: string }
   | { kind: "eqlog"; id: string; log?: LogKind }
   | { kind: "eqdown"; id: string }
   | { kind: "stockin"; order?: string }

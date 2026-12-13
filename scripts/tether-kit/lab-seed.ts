@@ -2,9 +2,9 @@
  * The Tether Lab Desk's sample start: one Friday morning in a regional hospital laboratory. Everything is invented;
  * see lab-data.ts for what comes from the catalogue proposal and what may never appear.
  */
-import type { Audit, BinRow, LabState, QcRun, Role, Spec } from "./lab-data";
+import type { Audit, BinRow, LabState, QcPlan, QcRun, Role, Spec } from "./lab-data";
 
-import { evaluate } from "./lab-data";
+import { evaluate, test } from "./lab-data";
 import { menuSeed } from "./lab-menu-data";
 
 const at = (t: string) => {
@@ -33,111 +33,186 @@ const noise = (seed: number) => {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
   return (x - Math.floor(x)) * 2 - 1;
 };
-function history(): QcRun[] {
-  const out: QcRun[] = [];
-  const plans: [string, number, number[]][] = [
-    ["qp-mg", 2, []],
-    ["qp-ca", 2, []],
-    ["qp-po4", 2, []],
-    ["qp-ret", 2, []],
-  ];
-  const who = ["Denis Opio", "Esther Kyomuhendo", "Sarah Nabirye"];
-  plans.forEach(([plan, levels], pi) => {
-    for (let day = 19; day >= 1; day -= 1) {
-      const z = Array.from(
-        { length: levels },
-        (_, l) => Math.round(noise(day * 7 + pi * 31 + l * 3) * 1.4 * 100) / 100,
-      );
-      out.push({
-        id: `${plan}-${day}`,
-        plan,
-        day,
-        at: "07:45",
-        by: who[(day + pi) % 3]!,
-        z,
-        status: "passed",
-      });
-    }
-  });
-  /* A warning last week on calcium, and a 1-2s on magnesium yesterday that stayed a warning. */
-  const w = out.find((r) => r.id === "qp-ca-6")!;
-  w.z = [2.3, 0.6];
-  w.status = "warning";
-  w.rule = "1-2s";
-  const m = out.find((r) => r.id === "qp-mg-1")!;
-  m.z = [2.2, 1.1];
-  m.status = "warning";
-  m.rule = "1-2s";
-  return out;
-}
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const WHO = ["Denis Opio", "Esther Kyomuhendo", "Sarah Nabirye"];
 
-export function seed(role: Role = "tech"): LabState {
-  const runs = history();
-  const plans: LabState["plans"] = [
+/* The sample plans. Control targets, lots and use-by dates are invented for the demo. */
+function samplePlans(): QcPlan[] {
+  const strict: Pick<QcPlan, "rejects" | "warns"> = {
+    rejects: ["1-3s", "2-2s", "R-4s", "4-1s", "10-x"],
+    warns: ["1-2s"],
+  };
+  const basic: Pick<QcPlan, "rejects" | "warns"> = {
+    rejects: ["1-3s", "2-2s", "R-4s"],
+    warns: ["1-2s"],
+  };
+  const day = "Two levels, every day before patients";
+  const chem = (mean: number, sd: number, lot: string) => ({
+    lot,
+    mean,
+    sd,
+    expires: "31 March 2027",
+  });
+  return [
     {
       id: "qp-mg",
       test: "mg",
       analyser: "an1",
-      levels: [
-        { lot: "CM-0440", mean: 0.82, sd: 0.03 },
-        { lot: "CM-0441", mean: 2.05, sd: 0.06 },
-      ],
-      when: "Two levels, every day before patients",
-      rejects: ["1-3s", "2-2s", "R-4s", "4-1s", "10-x"],
-      warns: ["1-2s"],
+      levels: [chem(0.82, 0.03, "CM-0440"), chem(2.05, 0.06, "CM-0441")],
+      when: day,
+      ...strict,
       signed: true,
+      reviewed: { by: "Moses Tumusiime", at: "Monday 30 November" },
     },
     {
       id: "qp-ca",
       test: "ca",
       analyser: "an1",
-      levels: [
-        { lot: "CM-0440", mean: 0.95, sd: 0.02 },
-        { lot: "CM-0441", mean: 1.55, sd: 0.03 },
-      ],
-      when: "Two levels, every day before patients",
-      rejects: ["1-3s", "2-2s", "R-4s", "4-1s", "10-x"],
-      warns: ["1-2s"],
+      levels: [chem(0.95, 0.02, "CM-0440"), chem(1.55, 0.03, "CM-0441")],
+      when: day,
+      ...strict,
       signed: true,
+      reviewed: { by: "Moses Tumusiime", at: "Monday 30 November" },
     },
     {
       id: "qp-po4",
       test: "po4",
       analyser: "an1",
       levels: [
-        { lot: "CM-0440", mean: 0.9, sd: 0.04 },
-        { lot: "CM-0441", mean: 2.4, sd: 0.08 },
+        { ...chem(0.9, 0.04, "CM-0440"), expires: "Thursday 31 December" },
+        { ...chem(2.4, 0.08, "CM-0441"), expires: "Thursday 31 December" },
       ],
-      when: "Two levels, every day before patients",
-      rejects: ["1-3s", "2-2s", "R-4s"],
-      warns: ["1-2s"],
+      when: day,
+      ...basic,
       signed: true,
       provisional: true,
+      crossover: {
+        lot: "CM-0502",
+        expires: "30 September 2027",
+        started: "Saturday 28 November",
+        by: "Denis Opio",
+        values: [
+          Array.from({ length: 14 }, (_, i) => r2(0.92 + noise(i * 5 + 1) * 0.05)),
+          Array.from({ length: 14 }, (_, i) => r2(2.36 + noise(i * 5 + 2) * 0.1)),
+        ],
+      },
+    },
+    {
+      id: "qp-ldh",
+      test: "ldh",
+      analyser: "an1",
+      levels: [chem(180, 8, "CE-1120"), chem(420, 15, "CE-1121")],
+      when: day,
+      ...strict,
+      signed: true,
+    },
+    {
+      id: "qp-ck",
+      test: "ck",
+      analyser: "an1",
+      levels: [chem(150, 7, "CE-1120"), chem(610, 22, "CE-1121")],
+      when: day,
+      ...strict,
+      signed: true,
+      reviewed: { by: "Moses Tumusiime", at: "Monday 30 November" },
+    },
+    {
+      id: "qp-ua",
+      test: "ua",
+      analyser: "an1",
+      levels: [chem(240, 9, "CE-1120"), chem(520, 16, "CE-1121")],
+      when: day,
+      ...strict,
+      signed: true,
+      crossover: {
+        lot: "CE-1210",
+        expires: "31 October 2027",
+        started: "Thursday 12 November",
+        by: "Esther Kyomuhendo",
+        values: [
+          Array.from({ length: 20 }, (_, i) => Math.round(246 + noise(i * 3 + 7) * 12)),
+          Array.from({ length: 20 }, (_, i) => Math.round(512 + noise(i * 3 + 8) * 20)),
+        ],
+      },
     },
     {
       id: "qp-ret",
       test: "retic",
       analyser: "an2",
       levels: [
-        { lot: "HC-2210", mean: 1.2, sd: 0.15 },
-        { lot: "HC-2211", mean: 5.1, sd: 0.4 },
+        { lot: "HC-2210", mean: 1.2, sd: 0.15, expires: "Sunday 20 December" },
+        { lot: "HC-2211", mean: 5.1, sd: 0.4, expires: "Sunday 20 December" },
       ],
-      when: "Two levels, every day before patients",
-      rejects: ["1-3s", "2-2s", "R-4s"],
-      warns: ["1-2s"],
+      when: day,
+      ...basic,
       signed: false,
     },
   ];
-  /* Today: magnesium and phosphate passed; calcium failed a 2-2s across both levels and is held; retic not run. */
+}
+
+/**
+ * Nineteen days of runs per plan, judged by the same rules the desk uses, oldest first. The patterns: a 1-2s
+ * warning on calcium last week and on magnesium yesterday; LDH level 2 has sat above its mean for nine runs, so one
+ * more above it breaks 10x.
+ */
+function history(plans: QcPlan[]): QcRun[] {
+  const out: QcRun[] = [];
+  const fixed: Record<string, number[]> = { "qp-ca-6": [2.3, 0.6], "qp-mg-1": [2.2, 1.1] };
+  plans.forEach((p, pi) => {
+    const dp = test(p.test).dp;
+    for (let day = 19; day >= 1; day -= 1) {
+      let z = p.levels.map((_, l) => r2(noise(day * 7 + pi * 31 + l * 3) * 1.4));
+      if (p.id === "qp-ldh" && day <= 9) z[1] = r2(0.3 + Math.abs(noise(day * 11)) * 0.6);
+      if (p.id === "qp-ldh" && day === 10) z[1] = -0.6;
+      z = fixed[`${p.id}-${day}`] ?? z;
+      let v = evaluate(p, out, z);
+      if (v.status === "failed") {
+        z = z.map((x) => r2(x * 0.3));
+        v = evaluate(p, out, z);
+      }
+      out.push({
+        id: `${p.id}-${day}`,
+        plan: p.id,
+        day,
+        at: "07:45",
+        by: WHO[(day + pi) % 3]!,
+        z,
+        values: z.map((x, l) => Number((p.levels[l]!.mean + x * p.levels[l]!.sd).toFixed(dp))),
+        lots: p.levels.map((l) => l.lot),
+        ...v,
+      });
+    }
+  });
+  return out;
+}
+
+export function seed(role: Role = "tech"): LabState {
+  const plans = samplePlans();
+  const runs = history(plans);
+  /* Today: magnesium, phosphate and CK passed; calcium failed a 2-2s across both levels and is held; LDH and retic
+     not run yet. */
   const today: [string, string, number[], string][] = [
     ["qp-mg", "07:42", [0.4, -0.3], "Denis Opio"],
     ["qp-po4", "07:44", [-0.8, 0.2], "Denis Opio"],
+    ["qp-ck", "07:45", [0.6, -1.1], "Denis Opio"],
+    ["qp-ua", "07:47", [-0.2, 0.5], "Denis Opio"],
     ["qp-ca", "07:46", [2.4, 2.6], "Denis Opio"],
   ];
   for (const [plan, t, z, by] of today) {
     const p = plans.find((x) => x.id === plan)!;
+    const dp = test(p.test).dp;
     const r = evaluate(p, runs, z);
-    runs.push({ id: `${plan}-0`, plan, day: 0, at: t, by, z, ...r });
+    runs.push({
+      id: `${plan}-0`,
+      plan,
+      day: 0,
+      at: t,
+      by,
+      z,
+      values: z.map((x, l) => Number((p.levels[l]!.mean + x * p.levels[l]!.sd).toFixed(dp))),
+      lots: p.levels.map((l) => l.lot),
+      ...r,
+    });
   }
   const audit: Audit[] = [
     {
@@ -674,6 +749,7 @@ export function seed(role: Role = "tech"): LabState {
     ],
     plans,
     runs,
+    /* EQA panels: our results, assigned values and SDs are invented for the demo; the schemes are not real. */
     eqa: [
       {
         id: "EQ-41",
@@ -681,24 +757,85 @@ export function seed(role: Role = "tech"): LabState {
         round: "Round 4 of 2026",
         tests: ["mg", "ca", "po4"],
         due: "Friday 18 December",
+        dueIn: 7,
         state: "to_run",
+        kind: "pt",
+        samples: [
+          { id: "C-401", test: "mg" },
+          { id: "C-402", test: "ca" },
+          { id: "C-403", test: "po4" },
+        ],
+      },
+      {
+        id: "EQ-44",
+        scheme: "Split samples with the regional hub laboratory",
+        round: "December 2026",
+        tests: ["ldh"],
+        due: "Wednesday 16 December",
+        dueIn: 5,
+        state: "to_run",
+        kind: "alt",
+        why: "No scheme offered for LDH in this demo",
+        samples: [{ id: "S-12", test: "ldh" }],
       },
       {
         id: "EQ-38",
         scheme: "Sample haematology EQA scheme",
         round: "Round 3 of 2026",
-        tests: ["retic", "pcv"],
+        tests: ["retic"],
         due: "Monday 30 November",
+        dueIn: -11,
         state: "submitted",
+        kind: "pt",
+        sent: "Provider's portal · HX-3-2201",
+        ranBy: "Esther Kyomuhendo",
+        samples: [
+          { id: "H-301", test: "retic", ours: 1.4 },
+          { id: "H-302", test: "retic", ours: 4.8 },
+        ],
       },
       {
-        id: "EQ-33",
+        id: "EQ-36",
         scheme: "Sample chemistry EQA scheme",
         round: "Round 3 of 2026",
         tests: ["mg", "ca", "po4"],
         due: "Friday 2 October",
+        dueIn: -70,
         state: "scored",
+        kind: "pt",
+        score: "unacceptable",
+        sent: "Provider's portal · CX-3-0917",
+        ranBy: "Denis Opio",
+        nc: "NC-0010",
+        samples: [
+          { id: "C-301", test: "mg", ours: 0.86, assigned: 0.84, sdpa: 0.04 },
+          { id: "C-302", test: "ca", ours: 1.31, assigned: 1.18, sdpa: 0.035 },
+          { id: "C-303", test: "po4", ours: 1.12, assigned: 1.1, sdpa: 0.06 },
+        ],
+        reviewed: {
+          by: "Moses Tumusiime",
+          at: "Monday 12 October",
+          note: "Calcium high: see NC-0010",
+        },
+      },
+      {
+        id: "EQ-33",
+        scheme: "Sample chemistry EQA scheme",
+        round: "Round 2 of 2026",
+        tests: ["mg", "ca", "po4"],
+        due: "Friday 3 July",
+        dueIn: -161,
+        state: "scored",
+        kind: "pt",
         score: "acceptable",
+        sent: "Paper form · CX-2-0611",
+        ranBy: "Sarah Nabirye",
+        samples: [
+          { id: "C-201", test: "mg", ours: 1.02, assigned: 1.0, sdpa: 0.05 },
+          { id: "C-202", test: "ca", ours: 1.09, assigned: 1.12, sdpa: 0.035 },
+          { id: "C-203", test: "po4", ours: 1.71, assigned: 1.65, sdpa: 0.08 },
+        ],
+        reviewed: { by: "Moses Tumusiime", at: "Monday 20 July", note: "All within 2" },
       },
     ],
     ncs: [
@@ -706,30 +843,87 @@ export function seed(role: Role = "tech"): LabState {
         id: "NC-0014",
         title: "Ionised calcium QC failed (2-2s) on Chemistry analyser 1",
         source: "qc_reject",
+        phase: "analytical",
+        risk: "high",
         found: "today 07:46",
         by: "Denis Opio",
         owner: null,
         status: "open",
-        actions: [{ what: "Recalibrate and rerun both levels", who: "Denis Opio", done: false }],
+        immediate: "Hold the affected results",
+        halted: true,
+        link: { kind: "run", id: "qp-ca-0" },
+        actions: [
+          {
+            what: "Recalibrate and rerun both levels",
+            who: "Denis Opio",
+            done: false,
+            kind: "correction",
+            due: "today",
+          },
+        ],
         lookback: [
           { id: "lb1", spec: "LB-4089" },
           { id: "lb2", spec: "LB-4091" },
         ],
       },
       {
+        id: "NC-0013",
+        title: "Two haemolysed samples from the Emergency unit in one morning",
+        source: "by_hand",
+        phase: "pre",
+        risk: "medium",
+        found: "Thursday 10 December",
+        by: "Sarah Nabirye",
+        owner: "Sarah Nabirye",
+        status: "open",
+        immediate: "Tell the wards affected",
+        told: true,
+        cause: {
+          method: "Five whys",
+          category: "Method",
+          text: "Samples pushed through a fine needle by syringe; new staff not shown the vacuum tubes",
+          by: "Sarah Nabirye",
+        },
+        actions: [
+          {
+            what: "Show the emergency nurses the vacuum tube draw",
+            who: "Sarah Nabirye",
+            done: true,
+            kind: "corrective",
+            due: "Monday 14 December",
+          },
+          {
+            what: "Add the draw to the ward induction list",
+            who: "Moses Tumusiime",
+            done: false,
+            kind: "preventive",
+            due: "Thursday 31 December",
+          },
+        ],
+      },
+      {
         id: "NC-0012",
         title: "Referral to Central Public Health Laboratories overdue past the stated time",
         source: "lost_referral",
+        phase: "post",
+        risk: "medium",
         found: "Wednesday 9 December",
         by: "Esther Kyomuhendo",
         owner: "Moses Tumusiime",
         status: "open",
         actions: [
-          { what: "Call the partner's reception", who: "Esther Kyomuhendo", done: true },
+          {
+            what: "Call the partner's reception",
+            who: "Esther Kyomuhendo",
+            done: true,
+            kind: "correction",
+          },
           {
             what: "Ask the ward for a new sample if not found by Monday",
             who: "Moses Tumusiime",
             done: false,
+            kind: "correction",
+            due: "Monday 14 December",
           },
         ],
       },
@@ -737,15 +931,68 @@ export function seed(role: Role = "tech"): LabState {
         id: "NC-0011",
         title: "Reagent fridge 1 above its label band overnight",
         source: "temperature",
+        phase: "pre",
+        risk: "medium",
         found: "Tuesday 8 December",
         by: "Sarah Nabirye",
         owner: "Moses Tumusiime",
         status: "closed",
+        cause: {
+          method: "Cause and effect",
+          category: "Equipment",
+          text: "Door seal worn; the alarm was set but not loud enough to hear in the next room",
+          by: "Moses Tumusiime",
+        },
         actions: [
           {
             what: "Moved reagents to fridge 2, checked with the maker",
             who: "Sarah Nabirye",
             done: true,
+            kind: "correction",
+          },
+          {
+            what: "Seal replaced, alarm moved to the bench room",
+            who: "Moses Tumusiime",
+            done: true,
+            kind: "corrective",
+          },
+        ],
+        verify: {
+          how: "Temperature log reviewed",
+          effective: true,
+          by: "Moses Tumusiime",
+          at: "Thursday 10 December",
+        },
+      },
+      {
+        id: "NC-0010",
+        title: "EQA calcium sample C-302 unacceptable (z above 3)",
+        source: "eqa_unacceptable",
+        phase: "analytical",
+        risk: "high",
+        found: "Monday 12 October",
+        by: "Moses Tumusiime",
+        owner: "Moses Tumusiime",
+        status: "open",
+        link: { kind: "eqa", id: "EQ-36" },
+        cause: {
+          method: "Five whys",
+          category: "Measurement",
+          text: "Calibrator lot changed the same day as the control lot; the shift was read as the new lot",
+          by: "Moses Tumusiime",
+        },
+        actions: [
+          {
+            what: "Recalibrated; patient results from that week reviewed",
+            who: "Denis Opio",
+            done: true,
+            kind: "correction",
+          },
+          {
+            what: "Never change control and calibrator lots on the same day",
+            who: "Moses Tumusiime",
+            done: true,
+            kind: "corrective",
           },
         ],
       },
@@ -791,6 +1038,69 @@ export function seed(role: Role = "tech"): LabState {
         until: "Sunday 29 November",
       },
       { name: "Ivan Kizza", ward: "Medical ward 3", status: "valid", until: "June 2027" },
+    ],
+    /* Staff and dates invented; the methods are ISO 15189 6.2.2's examples. */
+    competency: [
+      {
+        name: "Sarah Nabirye",
+        role: "Lab technologist",
+        area: "Chemistry and haematology",
+        done: ["observe", "records", "worklogs", "problem", "blind", "qc_eqa"],
+        due: "June 2027",
+        last: "Monday 8 June",
+      },
+      {
+        name: "Denis Opio",
+        role: "Lab technician",
+        area: "Chemistry",
+        done: ["observe", "records", "qc_eqa"],
+        due: "Thursday 31 December",
+        last: "Tuesday 2 December 2025",
+      },
+      {
+        name: "Esther Kyomuhendo",
+        role: "Lab technologist",
+        area: "Haematology",
+        done: [],
+        due: "Monday 30 November",
+        overdue: true,
+        last: "Monday 1 December 2025",
+      },
+    ],
+    /* Points per section from the SLIPTA checklist v2:2015; dates and findings invented. */
+    audits: [
+      {
+        id: "ia5",
+        section: "5 · Equipment",
+        points: 35,
+        last: "March 2026",
+        next: "March 2027",
+        findings: 2,
+      },
+      {
+        id: "ia8",
+        section: "8 · Process control",
+        points: 32,
+        last: "June 2026",
+        next: "June 2027",
+        findings: 1,
+      },
+      {
+        id: "ia10",
+        section: "10 · Nonconformities and corrective action",
+        points: 19,
+        last: "September 2026",
+        next: "September 2027",
+        findings: 0,
+      },
+      {
+        id: "ia11",
+        section: "11 · Occurrence management and process improvement",
+        points: 12,
+        last: "Not audited yet",
+        next: "January 2027",
+        findings: 0,
+      },
     ],
     equipment: [
       {
