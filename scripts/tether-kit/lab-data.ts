@@ -1,9 +1,9 @@
 /**
  * Sample data for the Tether Lab Desk. The people, patients, wards, machines, partners, lots and values are
  * invented. Test names, their units and their decimals come from the catalogue proposal
- * (`docs/lab/test-menu-v2/lab-catalogue-v2.json`, not signed) and are shown as sample. No reference range,
- * critical limit, delta limit or unit conversion appears anywhere: where the live lab reads one from the signed
- * catalogue the desk names it and shows no number. QC control targets are invented for the demo and say so.
+ * (`docs/lab/test-menu-v2/lab-catalogue-v2.json`, not signed) and are shown as sample. Reference ranges come
+ * from published laboratory documents (`lab-ranges.ts`), treated as signed for the demo; no critical limit, delta
+ * limit or unit conversion appears. QC control targets are invented for the demo and say so.
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
 import type { MenuState } from "./lab-menu-data";
@@ -206,7 +206,7 @@ export const TESTS: Test[] = [
     name: "Vitamin B12",
     section: "ref",
     on: "man",
-    unit: "pmol/L",
+    unit: "ng/L",
     dp: 0,
     specimen: "Serum",
     stated: 7200,

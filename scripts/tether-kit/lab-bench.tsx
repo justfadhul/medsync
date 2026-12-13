@@ -2,7 +2,8 @@
  * Bench, Results and Criticals (live: /lab/bench, /lab/bench/[orderId], /lab/needs-you/criticals). The bench runs a
  * specimen from receipt to release: To receive, Received, On the analyser, To verify, To release. A row opens its
  * panel underneath; every act opens a record dialog with the form on the left and what it will write on the right.
- * No signed range or limit is in the sample, so nothing is flagged by machine: a critical is marked by hand, and
+ * Results are flagged High or Low against the published sample ranges (lab-ranges.ts); no critical limit is in
+ * the sample, so a critical is marked by hand, and
  * the release raises an alert that is phoned with read-back until someone acknowledges it.
  */
 import type { Alert, CheckKind, DeltaOutcome, RejectReason, Spec, Stage } from "./lab-data";
@@ -70,6 +71,7 @@ import {
   SpecTags,
   Value,
 } from "./lab-parts";
+import { flagOf, rangeFor } from "./lab-ranges";
 import { Gates, partError, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
 
 /* ─── Bench ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -84,6 +86,22 @@ const TABS: Stage[] = [
   "rejected",
 ];
 type Section = "" | "chem" | "haem" | "ref";
+
+/** The range and flag a release snapshots, for the headline result (the first part of a whole test). */
+function releaseRange(sp: Spec): { text: string; flag: string } {
+  const t = test(sp.test);
+  const key = t.parts ? t.parts[0]!.id : t.id;
+  const value = t.parts ? (sp.parts?.[key] ?? "") : (sp.value ?? "");
+  const r = rangeFor(key, PTS[sp.pt]!, t.parts ? t.parts[0]!.dp : t.dp);
+  const f = flagOf(value, r);
+  const has = r.lo !== undefined || r.hi !== undefined;
+  return {
+    text: has
+      ? `${r.text} ${t.parts ? t.parts[0]!.unit : t.unit}${r.band ? ` (${r.band})` : ""}`
+      : r.text,
+    flag: f === "high" ? "High" : f === "low" ? "Low" : f === "in" ? "In range" : "None",
+  };
+}
 
 export function BenchPage() {
   const { s, mut, say, me, setAsk, view, setView } = useLab();
@@ -323,8 +341,8 @@ export function ResultsPage() {
                   <PeekFacts
                     items={[
                       ["Unit", `${t.unit} (fixed by the test)`],
-                      ["Reference range", "From the signed catalogue; none in the sample"],
-                      ["Flag", "None: no signed range"],
+                      ["Reference range", releaseRange(sp).text],
+                      ["Flag", releaseRange(sp).flag],
                       [
                         "QC at release",
                         sp.qcOverride ? `Overridden: ${sp.qcOverride.why}` : "Passed for this test",
@@ -979,7 +997,7 @@ function ResultDialog({
               head={`Preliminary · ${t.name}`}
               lines={[
                 ...ps.map((p) => `${p.name} ${vals[p.id]?.trim() || "…"} ${p.unit}`),
-                "Flag: against the signed range at release (none in the sample)",
+                "Flag: High or Low against the signed range, at release",
                 sp.delta && `Last result ${sp.delta.prev} ${t.unit}, ${sp.delta.prevAt}`,
                 crit &&
                   `Marked critical · ${check ? CHECK_WORD[check].toLowerCase() : "check to say"}`,
@@ -1258,7 +1276,7 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
             <Recorded
               head={`Released · ${t.name} ${sp.value} ${t.unit}`}
               lines={[
-                `Snapshot: unit ${t.unit}, range from the signed catalogue, no flag`,
+                `Snapshot: unit ${t.unit}, range ${releaseRange(sp).text}, flag ${releaseRange(sp).flag.toLowerCase()}`,
                 sp.qcOverride && `QC hold overridden by ${sp.qcOverride.by}`,
                 sp.critical &&
                   "Critical alert to the orderer; escalates on the signed response time",

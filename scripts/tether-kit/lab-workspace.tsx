@@ -2,16 +2,28 @@
  * The bench as one workspace in three columns (the lab canvas's "Bench: queue, result, checks"): the queue of the
  * stage on the left, urgent and late first; the chosen specimen in the middle (the patient band, the clinical
  * question with the working diagnosis behind a logged reveal, and the result grid: each result in its locked unit,
- * the range named "from the signed catalogue", the flag, and the last value); and on the right what must be clear
+ * the range for the patient's age and sex, the flag, and the last value); and on the right what must be clear
  * before release, the delta decision with "Ask the ward", and each result's last 30 days. Under 1,024 px the
- * columns stack. No range, limit or flag is computed: none is signed in the sample.
+ * columns stack. Ranges and the High or Low flag come from lab-ranges.ts (published, sample); critical limits
+ * are not computed.
  */
 import type { LabState, Spec, Stage, Test } from "./lab-data";
+import type { Flag, Range } from "./lab-ranges";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { EyeIcon, LockIcon, MessageSquareIcon } from "lucide-react";
 
-import { Button, Code, cx, FOCUS, ICON, LineChart, NUM, Tag } from "@/components/tether-kit";
+import {
+  Button,
+  Code,
+  cx,
+  FOCUS,
+  ICON,
+  LineChart,
+  NUM,
+  StatusTag,
+  Tag,
+} from "@/components/tether-kit";
 import { Empty, LockedUnit } from "./desk-fields";
 import { Inset, PickField } from "./desk-frame";
 import { CARD, PeekHead } from "./desk-parts";
@@ -33,6 +45,7 @@ import {
   useLab,
 } from "./lab-data";
 import { SpecTags } from "./lab-parts";
+import { flagOf, rangeFor } from "./lab-ranges";
 
 /* ─── A test's results, their values and their checks ─────────────────────────────────────────────── */
 
@@ -333,6 +346,23 @@ function Question({ sp }: { sp: Spec }) {
   );
 }
 
+function RangeCell({ r }: { r: Range }) {
+  const has = r.lo !== undefined || r.hi !== undefined;
+  return (
+    <span className="flex flex-col" title={r.source || undefined}>
+      <span className={cx(has ? "text-tk-ink-2" : "text-tk-ink-3", NUM)}>{r.text}</span>
+      {r.band ? <span className="text-tk-ink-3">{r.band}</span> : null}
+    </span>
+  );
+}
+
+function FlagCell({ f }: { f: Flag | null }) {
+  if (f === "high") return <StatusTag tone="caution">High</StatusTag>;
+  if (f === "low") return <StatusTag tone="caution">Low</StatusTag>;
+  if (f === "in") return <span className="text-tk-ink-3">In range</span>;
+  return <span className="text-tk-ink-3">—</span>;
+}
+
 function Grid({
   sp,
   vals,
@@ -347,6 +377,7 @@ function Grid({
   setPick: (id: string) => void;
 }) {
   const t = test(sp.test);
+  const pt = PTS[sp.pt]!;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[34rem] border-collapse">
@@ -411,8 +442,12 @@ function Grid({
                     <LockIcon {...ICON} aria-label="fixed by the test" className="size-3" />
                   </span>
                 </td>
-                <td className="text-cap text-tk-ink-3 px-3 py-2">From the signed catalogue</td>
-                <td className="text-cap text-tk-ink-3 px-3 py-2">Not flagged: none signed</td>
+                <td className="text-cap px-3 py-2">
+                  <RangeCell r={rangeFor(t.parts ? p.id : t.id, pt, p.dp)} />
+                </td>
+                <td className="text-cap px-3 py-2">
+                  <FlagCell f={flagOf(v, rangeFor(t.parts ? p.id : t.id, pt, p.dp))} />
+                </td>
                 <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right", NUM)}>
                   {last ?? (sp.delta && p.id === "main" ? sp.delta.prev : null) ?? (
                     <span className="text-cap text-tk-ink-3">No earlier result</span>
