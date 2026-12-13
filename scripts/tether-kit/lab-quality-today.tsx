@@ -21,20 +21,17 @@ import {
   log,
   qcHeld,
   qcStatus,
+  stockOf,
   test,
   TESTS,
   useLab,
 } from "./lab-data";
 import { byLine, QcTag, Recorded } from "./lab-parts";
 
-const USABLE = ["accepted", "in_use"];
+/** Months of stock against the minimum, from the stock page's own levels (EMHS Manual 2023, table 9). */
 const months = (s: LabState, item: string) => {
-  const it = s.items.find((i) => i.id === item)!;
-  const qty = s.lots
-    .filter((l) => l.item === item && USABLE.includes(l.state))
-    .reduce((n, l) => n + l.qty, 0);
-  const perMonth = it.useWeek * 4.33;
-  return { now: perMonth ? qty / perMonth : 0, min: perMonth ? it.reorder / perMonth : 0 };
+  const lv = stockOf(s, s.items.find((i) => i.id === item)!);
+  return { now: lv.months ?? 0, min: lv.amc ? lv.minM : 0 };
 };
 
 export function QualityToday({ onView }: { onView: (v: string) => void }) {

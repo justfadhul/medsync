@@ -528,6 +528,29 @@ export const KIND_WORD: Record<StockKind, string> = {
   calibrator: "Calibrators",
   consumable: "Consumables",
 };
+/** Storage bands from the EMHS Manual 2023, 10.2.5 (cool 25 ± 5 °C, cold 2–8 °C, frozen −20 °C and below). */
+export type StoreAt = "cool" | "cold" | "frozen";
+export const STORE_WORD: Record<StoreAt, string> = {
+  cool: "Cool, 25 ± 5 °C",
+  cold: "Cold chain, 2–8 °C",
+  frozen: "Frozen, −20 °C or below",
+};
+/** One row of an item's stock card (bin card): a receipt, issue, loss, count or redistribution. */
+export interface BinRow {
+  at: string;
+  kind: "received" | "issued" | "loss" | "count" | "redistributed";
+  /** Signed: in is positive, out negative; a count is the difference it found. */
+  qty: number;
+  lot?: string;
+  /** Delivery note, voucher or form number. */
+  ref?: string;
+  /** Physical balance after the row, in the item's unit. */
+  balance: number;
+  by: string;
+  note?: string;
+  /** A loss's cause, for the expiry and wastage report. */
+  why?: "expired" | "damaged" | "temperature" | "other";
+}
 export interface StockItem {
   id: string;
   name: string;
@@ -537,6 +560,17 @@ export interface StockItem {
   reorder: number;
   useWeek: number;
   for: string[];
+  /** Tests one unit gives, as printed on the pack (sample). */
+  testsPer?: number;
+  store: StoreAt;
+  /** Issued to the bench in each of the last six months, oldest first (sample). */
+  issued: number[];
+  /** Days out of stock in the current two-month cycle. */
+  daysOut: number;
+  /** The lab's own lower maximum, in months, for a short shelf life. */
+  maxMonths?: number;
+  lastCount?: { at: string; by: string };
+  bin: BinRow[];
 }
 export type LotState =
   | "received"
@@ -565,6 +599,59 @@ export interface Lot {
   note?: string;
   /** Where it came from and the delivery note, as received. */
   from?: string;
+  /** ISO 15189 6.6.7 records: received, condition on arrival, first use, out of service. */
+  receivedAt?: string;
+  receivedBy?: string;
+  /** The reading typed on arrival, for a cold-chain item. */
+  arrivalTemp?: string;
+  /** Arrived outside its storage band. */
+  excursion?: boolean;
+  firstUse?: string;
+  outAt?: string;
+  /** The order request it arrived against. */
+  order?: string;
+}
+
+/* ─── Order requests ─────────────────────────────────────────────────────────────────────────────── */
+
+export type StockSupplier = "nms" | "jms" | "partner" | "redistribution";
+export const SUPPLIER_WORD: Record<StockSupplier, string> = {
+  nms: "National Medical Stores",
+  jms: "Joint Medical Store",
+  partner: "Partner or donor",
+  redistribution: "Another facility",
+};
+export interface StockOrder {
+  id: string;
+  at: string;
+  by: string;
+  supplier: StockSupplier;
+  /** The facility it comes from, for a redistribution. */
+  fromFacility?: string;
+  urgency: "routine" | "emergency";
+  why?: string;
+  /** The bimonthly cycle it belongs to. */
+  cycle: string;
+  lines: { item: string; qty: number }[];
+  /** Received so far, by item. */
+  got: Record<string, number>;
+  state: "sent" | "part" | "received";
+  notes: string[];
+}
+/**
+ * Stock levels in months of AMC. Min 2 and max 4 are the MoH's (EMHS Manual 2023, table 9); the emergency order
+ * point and the short-expiry window on the shelf are the lab's own settings.
+ */
+export interface StockPolicy {
+  min: number;
+  max: number;
+  eop: number;
+  /** Expiring within this many months is short-dated (EMHS 18.2: three months). */
+  short: number;
+  /** Reject on arrival with less than this many months left (EMHS 5.3.3: three for lab supplies). */
+  rejectBelow: number;
+  cycle: string;
+  nextOrder: string;
 }
 
 /* ─── Send-outs, downtime, sign-offs, audit ──────────────────────────────────────────────────────── */
@@ -702,6 +789,8 @@ export interface LabState {
   equipment: Equipment[];
   items: StockItem[];
   lots: Lot[];
+  orders: StockOrder[];
+  stockPolicy: StockPolicy;
   sendouts: SendOut[];
   manifests: Manifest[];
   unmatched: Unmatched[];
@@ -822,6 +911,68 @@ export function log(d: LabState, who: string, cat: Audit["cat"], action: string,
   d.audit.unshift({ id: `au${d.seq}`, day: 0, at: NOW.time, who, cat, action, details });
 }
 
+/* ─── Stock levels (EMHS Manual 2023, table 9) ───────────────────────────────────────────────────── */
+
+export const USABLE_LOT: readonly LotState[] = ["accepted", "in_use"];
+export const HELD_LOT: readonly LotState[] = ["received", "in_acceptance", "quarantined"];
+export type StockFlag = "out" | "eop" | "min" | "over" | "expiring" | "held" | "excursion";
+
+/** One item's levels: usable on hand, adjusted AMC, months of stock, min, max and EOP as quantities. */
+export function stockOf(s: LabState, it: StockItem) {
+  const p = s.stockPolicy;
+  const lots = s.lots.filter((l) => l.item === it.id && l.state !== "finished");
+  const usable = lots.filter((l) => USABLE_LOT.includes(l.state) && l.qty > 0);
+  const onHand = usable.reduce((n, l) => n + l.qty, 0);
+  const physical = lots.reduce((n, l) => n + l.qty, 0);
+  const used2 = it.issued.slice(-2).reduce((n, v) => n + v, 0);
+  /** (Quantity used in the 2 months × 30) ÷ (60 − days out of stock). */
+  const amc = used2 ? (used2 * 30) / Math.max(1, 60 - it.daysOut) : 0;
+  const maxM = it.maxMonths ?? p.max;
+  const minM = Math.min(p.min, maxM / 2);
+  const q = (m: number) => Math.ceil(amc * m);
+  const minQ = q(minM);
+  const maxQ = q(maxM);
+  const eopQ = q(Math.min(p.eop, minM));
+  const months = amc ? onHand / amc : null;
+  const onOrder = s.orders
+    .filter((o) => o.state !== "received")
+    .reduce((n, o) => {
+      const line = o.lines.find((l) => l.item === it.id);
+      return n + (line ? Math.max(0, line.qty - (o.got[it.id] ?? 0)) : 0);
+    }, 0);
+  const next = [...usable].sort((a, b) => a.months - b.months)[0];
+  const expiring = usable.filter((l) => l.months <= p.short);
+  const flags: StockFlag[] = [];
+  if (amc && onHand === 0) flags.push("out");
+  else if (amc && onHand < eopQ) flags.push("eop");
+  else if (amc && onHand < minQ) flags.push("min");
+  if (amc && onHand > maxQ) flags.push("over");
+  if (expiring.length) flags.push("expiring");
+  if (lots.some((l) => HELD_LOT.includes(l.state))) flags.push("held");
+  if (lots.some((l) => l.excursion)) flags.push("excursion");
+  return {
+    lots,
+    onHand,
+    physical,
+    amc,
+    used2,
+    maxM,
+    minM,
+    minQ,
+    maxQ,
+    eopQ,
+    months,
+    onOrder,
+    next,
+    expiring,
+    flags,
+    tests: it.testsPer ? onHand * it.testsPer : null,
+    /** Quantity to order = maximum stock − stock on hand, less what is already on order. */
+    suggest: Math.max(0, maxQ - onHand - onOrder),
+  };
+}
+export type StockLevels = ReturnType<typeof stockOf>;
+
 /* ─── The desk's context and the dialog it has open ──────────────────────────────────────────────── */
 
 export type Ask =
@@ -853,11 +1004,13 @@ export type Ask =
   | { kind: "lookback"; id: string }
   | { kind: "eqlog"; id: string; log?: LogKind }
   | { kind: "eqdown"; id: string }
-  | { kind: "stockin" }
+  | { kind: "stockin"; order?: string }
   | { kind: "issue"; item: string }
-  | { kind: "count"; item: string }
+  | { kind: "count"; items: string[] }
   | { kind: "accept"; lot: string }
-  | { kind: "order" }
+  | { kind: "order"; items?: string[] }
+  | { kind: "stock_item"; item: string }
+  | { kind: "redistribute"; item: string }
   | { kind: "sign"; id: string }
   | { kind: "return"; id: string }
   | { kind: "setting"; id: string }
