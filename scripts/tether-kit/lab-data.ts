@@ -1,9 +1,9 @@
 /**
  * Sample data for the Tether Lab Desk. The people, patients, wards, machines, partners, lots and values are
  * invented. Test names, their units and their decimals come from the catalogue proposal
- * (`docs/lab/test-menu-v2/lab-catalogue-v2.json`, not signed) and are shown as sample. Reference ranges come
- * from published laboratory documents (`lab-ranges.ts`), treated as signed for the demo; no critical limit, delta
- * limit or unit conversion appears. QC control targets are invented for the demo and say so.
+ * (`docs/lab/test-menu-v2/lab-catalogue-v2.json`, not signed) and are shown as sample. Reference ranges and
+ * critical limits come from published documents (`lab-menu-ranges.ts`, read by `lab-ranges.ts`), treated as
+ * signed for the demo; no delta limit or unit conversion appears. QC control targets are invented for the demo and say so.
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
 import type { MenuState } from "./lab-menu-data";
@@ -664,6 +664,8 @@ export interface SignItem {
   done?: string;
   /** Sent back to the author with a reason; signatures so far are cleared. */
   returned?: { by: string; why: string };
+  /** A test-menu range draft (its result key): put in effect when the second signer signs. */
+  range?: string;
 }
 export interface Audit {
   id: string;
@@ -863,7 +865,8 @@ export type Ask =
   | { kind: "menu_test"; id: string }
   | { kind: "menu_start" }
   | { kind: "menu_add"; q?: string }
-  | { kind: "menu_profile"; id?: string };
+  | { kind: "menu_profile"; id?: string }
+  | { kind: "menu_range"; test: string; i: number };
 
 export interface LabDesk {
   s: LabState;

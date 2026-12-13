@@ -12,6 +12,8 @@ import { ChipPick } from "./desk-fields";
 import { FormDialog, TextField, Views } from "./desk-frame";
 import { CARD, DialogCols, FilterChip, PeekFacts, Related, Side } from "./desk-parts";
 import { LEAD_ONLY, log, NOW, useLab } from "./lab-data";
+import { settleRange } from "./lab-menu-data";
+import { seedKeys, seedRange } from "./lab-menu-ranges";
 import { byLine, Recorded } from "./lab-parts";
 
 interface Rule {
@@ -61,13 +63,15 @@ const RULES: Rule[] = [
     id: "ranges",
     group: "Result safety",
     title: "Reference ranges and cut-offs",
-    note: "By age and sex. From the signed catalogue; none shown here.",
+    note: "By age and sex, per result, in the test menu.",
+    to: ["menu", "menu"],
   },
   {
     id: "limits",
     group: "Result safety",
     title: "Critical limits",
-    note: "Results beyond them are phoned with read-back. From the signed catalogue.",
+    note: "Results beyond them are phoned with read-back. Set per result in the test menu.",
+    to: ["menu", "menu"],
   },
   {
     id: "contacts",
@@ -184,11 +188,25 @@ function ruleStatus(s: LabState, r: Rule): { word: string; draft?: boolean } {
   if (r.id === "connections")
     return { word: `${s.connections.filter((c) => c.state === "connected").length} live` };
   if (r.id === "research") return { word: "Not simulated" };
+  if (r.id === "ranges" || r.id === "limits") {
+    const n = menuRangeCount(s, r.id === "limits");
+    const open = s.signs.some((g) => !g.done && g.range);
+    return { word: open ? "Draft waiting" : `${n} results`, draft: open };
+  }
   if (s.signs.some((g) => !g.done && about(r, g.title)))
     return { word: "Draft waiting", draft: true };
   if (r.id === "qc" && s.plans.some((p) => !p.signed))
     return { word: "Draft to sign", draft: true };
   return { word: "Signed (sample)" };
+}
+
+/** Results with a reference range (or a critical limit) in effect: the menu's signed sets over the sample. */
+function menuRangeCount(s: LabState, crit: boolean): number {
+  const keys = new Set([...seedKeys(), ...Object.keys(s.menu.ranges)]);
+  return [...keys].filter((k) => {
+    const x = s.menu.ranges[k]?.signed ?? seedRange(k);
+    return crit ? !!(x?.crit?.lo || x?.crit?.hi) : !!x?.bands.length;
+  }).length;
 }
 
 export function SetupPage() {
@@ -395,7 +413,12 @@ function SettingDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 ? "The lead, then the CSO"
                 : "The lead, then a second lead",
             ],
-            ["Values", "From the signed catalogue"],
+            [
+              "Values",
+              r.id === "ranges" || r.id === "limits"
+                ? "Per result, in the test menu"
+                : "From the signed catalogue",
+            ],
           ]}
         />
         <Side label={`Drafts waiting · ${drafts.length}`}>
@@ -625,6 +648,7 @@ function SignCard({ g, lane }: { g: SignItem; lane: Lane }) {
               onClick={() => {
                 mut((d) => {
                   d.signs.find((y) => y.id === g.id)!.done = `${g.second}, ${NOW.day} ${NOW.time}`;
+                  if (g.range) settleRange(d.menu, g.range, true);
                   log(d, `${g.second} (demo)`, "Set-up", "Signed; now in effect", g.title);
                 });
                 say(`Demo: the ${g.second} signed. It is in effect.`);
@@ -650,6 +674,7 @@ function SignCard({ g, lane }: { g: SignItem; lane: Lane }) {
               onClick={() => {
                 mut((d) => {
                   d.signs = d.signs.filter((y) => y.id !== g.id);
+                  if (g.range) settleRange(d.menu, g.range, false);
                   log(d, me, "Set-up", "Withdrew a draft", g.title);
                 });
                 say("Draft withdrawn.");

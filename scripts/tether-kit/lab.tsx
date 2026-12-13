@@ -490,7 +490,7 @@ export function LabSite() {
         }
         action={actions[page]}
         look="attio"
-        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges are a published sample (Leeds Blood Sciences reference range database v3.20; transferrin saturation from Maidstone and Tunbridge Wells), treated as signed for the demo, not CSO-signed. No critical limit, delta limit or unit conversion is shown; QC control targets are invented for the demo; stated times are sample. Nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit or unit conversion is shown; QC control targets are invented for the demo; stated times are sample. Nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <>

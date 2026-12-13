@@ -4,8 +4,8 @@
  * question with the working diagnosis behind a logged reveal, and the result grid: each result in its locked unit,
  * the range for the patient's age and sex, the flag, and the last value); and on the right what must be clear
  * before release, the delta decision with "Ask the ward", and each result's last 30 days. Under 1,024 px the
- * columns stack. Ranges and the High or Low flag come from lab-ranges.ts (published, sample); critical limits
- * are not computed.
+ * columns stack. Ranges and the High or Low flag come from lab-ranges.ts (the test menu's values in effect);
+ * critical limits are not computed here.
  */
 import type { LabState, Spec, Stage, Test } from "./lab-data";
 import type { Flag, Range } from "./lab-ranges";
@@ -376,6 +376,7 @@ function Grid({
   pick: string;
   setPick: (id: string) => void;
 }) {
+  const { s } = useLab();
   const t = test(sp.test);
   const pt = PTS[sp.pt]!;
   return (
@@ -443,10 +444,12 @@ function Grid({
                   </span>
                 </td>
                 <td className="text-cap px-3 py-2">
-                  <RangeCell r={rangeFor(t.parts ? p.id : t.id, pt, p.dp)} />
+                  <RangeCell r={rangeFor(t.parts ? p.id : t.id, pt, p.dp, s.menu.ranges)} />
                 </td>
                 <td className="text-cap px-3 py-2">
-                  <FlagCell f={flagOf(v, rangeFor(t.parts ? p.id : t.id, pt, p.dp))} />
+                  <FlagCell
+                    f={flagOf(v, rangeFor(t.parts ? p.id : t.id, pt, p.dp, s.menu.ranges))}
+                  />
                 </td>
                 <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right", NUM)}>
                   {last ?? (sp.delta && p.id === "main" ? sp.delta.prev : null) ?? (

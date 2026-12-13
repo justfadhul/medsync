@@ -1,144 +1,79 @@
 /**
- * Reference ranges for the Lab Desk's demo tests, treated as signed for the prototype of a working lab. Every
- * number is copied from a published laboratory document, never invented: the Leeds Teaching Hospitals Blood
- * Sciences Reference Range Database (BSHC-REC-317a, version 3.20, 2026), and transferrin saturation from the
- * Maidstone and Tunbridge Wells biochemistry adult ranges (2025). They are a sample, not CSO-signed for any
- * Tether hospital. Ionised calcium is not in either source and stays without a range. The flag is High or Low
- * against the range for the patient's age and sex; critical limits are not here.
+ * Reference ranges for the Lab Desk's bench tests, read from the test menu's table (lab-menu-ranges.ts) so the
+ * bench and the menu show the same values: the signed set the lead and the CSO have put in effect on the menu,
+ * else the published sample (Leeds Blood Sciences v3.20; transferrin saturation from Maidstone and Tunbridge
+ * Wells). A draft waiting for a signature is never used. Packed cell volume stays without a range: the source
+ * gives it as a fraction (L/L) and the desk's unit is %, and nothing is converted. Ionised calcium is in neither
+ * source. The flag is High or Low against the band for the patient's age and sex.
  */
 import type { Pt } from "./lab-data";
+import type { RangeEdits } from "./lab-menu-data";
+import type { RangeSet } from "./lab-menu-ranges";
 
-export interface Band {
-  lo?: number;
-  hi?: number;
-  sex?: Pt["sex"];
-  /** Age in years, inclusive at the bottom and exclusive at the top. */
-  from?: number;
-  to?: number;
-}
-export interface RangeDef {
-  bands: Band[];
-  /** Where the numbers come from, in short. */
-  source: string;
-  /** Said in place of a range, when the test has none. */
-  none?: string;
-}
-const LEEDS = "Leeds Blood Sciences v3.20";
+import { bandFor, groupWord, limitsWord, rkey, seedRange } from "./lab-menu-ranges";
 
-/** Keyed by test id for a single result, or by part id for a whole test with several. */
-export const RANGES: Record<string, RangeDef> = {
-  mg: { bands: [{ lo: 0.7, hi: 1.0 }], source: `${LEEDS} (Pathology Harmony)` },
-  po4: {
-    bands: [
-      { from: 1, to: 5, lo: 1.42, hi: 1.99 },
-      { from: 5, to: 13, lo: 1.29, hi: 1.84 },
-      { from: 13, to: 16, sex: "Male", lo: 1.05, hi: 1.82 },
-      { from: 13, to: 16, sex: "Female", lo: 1.05, hi: 1.68 },
-      { from: 16, to: 19, lo: 0.87, hi: 1.57 },
-      { from: 19, lo: 0.8, hi: 1.5 },
-    ],
-    source: `${LEEDS} (Pathology Harmony; CALIPER for children)`,
-  },
-  ca: {
-    bands: [],
-    source: "Not in the source documents",
-    none: "No published range in the sample",
-  },
-  ldh: { bands: [{ lo: 120, hi: 246 }], source: `${LEEDS} (Siemens IFU)` },
-  ck: {
-    bands: [
-      { sex: "Male", lo: 40, hi: 320 },
-      { sex: "Female", lo: 25, hi: 200 },
-    ],
-    source: `${LEEDS} (Pathology Harmony)`,
-  },
-  ua: {
-    bands: [
-      { sex: "Male", lo: 200, hi: 430 },
-      { sex: "Female", lo: 140, hi: 360 },
-    ],
-    source: `${LEEDS} (Pathology Harmony)`,
-  },
-  retic: { bands: [{ lo: 0.64, hi: 2.52 }], source: `${LEEDS} (locally determined)` },
-  /** The source gives a fraction (L/L); the desk's unit is %, so the same range reads ×100. */
-  pcv: {
-    bands: [
-      { from: 1, to: 5, lo: 36, hi: 44 },
-      { from: 5, to: 12, lo: 35, hi: 45 },
-      { from: 12, sex: "Female", lo: 36, hi: 48 },
-      { from: 12, sex: "Male", lo: 40, hi: 52 },
-    ],
-    source: `${LEEDS} (0.35–0.45 L/L read as %)`,
-  },
-  fe: {
-    bands: [
-      { sex: "Female", lo: 9.0, hi: 30.4 },
-      { sex: "Male", lo: 11.6, hi: 31.3 },
-    ],
-    source: `${LEEDS} (Siemens IFU)`,
-  },
-  tibc: { bands: [{ lo: 45, hi: 76 }], source: `${LEEDS} (Siemens IFU)` },
-  tsat: {
-    bands: [{ lo: 15, hi: 45 }],
-    source: "Maidstone and Tunbridge Wells adult ranges (2025)",
-  },
-  ferr: { bands: [{ lo: 30, hi: 337 }], source: `${LEEDS} (WYAAT 2024; lower limit NICE CKS)` },
-  pct: { bands: [{ hi: 0.1 }], source: `${LEEDS} (Siemens; BRAHMS PCT)` },
-  b12: { bands: [{ lo: 211, hi: 911 }], source: `${LEEDS} (Siemens IFU)` },
-  hbv: {
-    bands: [],
-    source: "Quantified; no reference range",
-    none: "Target not detected is expected",
-  },
+/** Each bench result as the menu knows it: LOINC code and unit (the bench's own unit). */
+const BENCH: Record<string, [string, string]> = {
+  mg: ["2601-3", "mmol/L"],
+  po4: ["14879-1", "mmol/L"],
+  ca: ["1994-3", "mmol/L"],
+  ldh: ["14804-9", "U/L"],
+  ck: ["2157-6", "U/L"],
+  ua: ["14933-6", "µmol/L"],
+  retic: ["4679-7", "%"],
+  pcv: ["4545-0", "%"],
+  fe: ["14798-3", "µmol/L"],
+  tibc: ["14800-7", "µmol/L"],
+  tsat: ["14801-5", "%"],
+  ferr: ["2276-4", "ng/mL"],
+  pct: ["33959-8", "µg/L"],
+  b12: ["2132-9", "ng/L"],
 };
+/** Said in place of a range for a test that has none by its nature. */
+const NONE: Record<string, string> = { hbv: "Target not detected is expected" };
 
-const years = (age: string) => {
+/** The set in effect for a result: signed on the menu, else the published sample. */
+export function setInEffect(key: string, edits?: RangeEdits): RangeSet | undefined {
+  return edits?.[key]?.signed ?? seedRange(key);
+}
+
+const ageDays = (age: string) => {
   const n = parseFloat(age);
-  if (/m/.test(age)) return n / 12;
-  if (/w/.test(age)) return n / 52;
-  if (/d/.test(age)) return n / 365;
-  return n;
+  if (/m/.test(age)) return n * 30.4375;
+  if (/w/.test(age)) return n * 7;
+  if (/d/.test(age)) return n;
+  return n * 365.25;
 };
 
 export interface Range {
   text: string;
   lo?: number;
   hi?: number;
+  /** The upper limit includes its value (≤). */
+  le?: boolean;
   source: string;
   /** Which band was used, when the test has more than one. */
   band?: string;
 }
 
 /** The range for this result and this patient, or the reason there is none. */
-export function rangeFor(key: string, pt: Pt, dp = 0): Range {
+export function rangeFor(key: string, pt: Pt, dp = 0, edits?: RangeEdits): Range {
   /** At least the test's decimals, never fewer than the source printed. */
-  const num = (n: number) => n.toFixed(Math.max(dp, (String(n).split(".")[1] ?? "").length));
-  const def = RANGES[key];
-  if (!def) return { text: "Not in the sample", source: "" };
-  if (!def.bands.length) return { text: def.none ?? "No range", source: def.source };
-  const y = years(pt.age);
-  const b = def.bands.find(
-    (x) =>
-      (!x.sex || x.sex === pt.sex) &&
-      (x.from === undefined || y >= x.from) &&
-      (x.to === undefined || y < x.to),
-  );
+  const fix = (v: string) => Number(v).toFixed(Math.max(dp, (v.split(".")[1] ?? "").length));
+  if (NONE[key]) return { text: NONE[key], source: "Quantified; no reference range" };
+  const at = BENCH[key];
+  const def = at ? setInEffect(rkey("", at[1], at[0]), edits) : undefined;
+  if (!def || !def.bands.length) return { text: "Not set", source: "" };
+  const b = bandFor(def.bands, ageDays(pt.age), pt.sex === "Female" ? "F" : "M");
   if (!b) return { text: "No band for this age", source: def.source };
-  const text =
-    b.lo === undefined
-      ? `< ${num(b.hi!)}`
-      : b.hi === undefined
-        ? `> ${num(b.lo)}`
-        : `${num(b.lo)}–${num(b.hi)}`;
-  const parts = [
-    b.sex,
-    b.from !== undefined || b.to !== undefined
-      ? b.to === undefined
-        ? `${b.from} y and over`
-        : `${b.from ?? 0}–${b.to - 1} y`
-      : undefined,
-  ].filter(Boolean);
-  return { text, lo: b.lo, hi: b.hi, source: def.source, band: parts.join(", ") || undefined };
+  return {
+    text: limitsWord({ lo: b.lo && fix(b.lo), hi: b.hi && fix(b.hi), le: b.le }),
+    lo: b.lo ? Number(b.lo) : undefined,
+    hi: b.hi ? Number(b.hi) : undefined,
+    le: b.le,
+    source: def.source,
+    band: def.bands.length > 1 ? groupWord(b) || undefined : undefined,
+  };
 }
 
 export type Flag = "high" | "low" | "in";
@@ -146,7 +81,7 @@ export type Flag = "high" | "low" | "in";
 export function flagOf(value: string, r: Range): Flag | null {
   const v = parseFloat(value);
   if (!value || Number.isNaN(v) || (r.lo === undefined && r.hi === undefined)) return null;
-  if (r.hi !== undefined && (r.lo === undefined ? v >= r.hi : v > r.hi)) return "high";
+  if (r.hi !== undefined && (r.lo === undefined && !r.le ? v >= r.hi : v > r.hi)) return "high";
   if (r.lo !== undefined && v < r.lo) return "low";
   return "in";
 }

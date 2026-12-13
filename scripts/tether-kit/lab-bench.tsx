@@ -2,11 +2,12 @@
  * Bench, Results and Criticals (live: /lab/bench, /lab/bench/[orderId], /lab/needs-you/criticals). The bench runs a
  * specimen from receipt to release: To receive, Received, On the analyser, To verify, To release. A row opens its
  * panel underneath; every act opens a record dialog with the form on the left and what it will write on the right.
- * Results are flagged High or Low against the published sample ranges (lab-ranges.ts); no critical limit is in
- * the sample, so a critical is marked by hand, and
+ * Results are flagged High or Low against the ranges in effect on the test menu (lab-ranges.ts); the bench does
+ * not compute the menu's critical limits yet, so a critical is marked by hand, and
  * the release raises an alert that is phoned with read-back until someone acknowledges it.
  */
 import type { Alert, CheckKind, DeltaOutcome, RejectReason, Spec, Stage } from "./lab-data";
+import type { RangeEdits } from "./lab-menu-data";
 import { useState } from "react";
 import { BellRingIcon, CheckCheckIcon, ClockIcon, PhoneIcon, ScanLineIcon } from "lucide-react";
 
@@ -88,11 +89,11 @@ const TABS: Stage[] = [
 type Section = "" | "chem" | "haem" | "ref";
 
 /** The range and flag a release snapshots, for the headline result (the first part of a whole test). */
-function releaseRange(sp: Spec): { text: string; flag: string } {
+function releaseRange(sp: Spec, edits: RangeEdits): { text: string; flag: string } {
   const t = test(sp.test);
   const key = t.parts ? t.parts[0]!.id : t.id;
   const value = t.parts ? (sp.parts?.[key] ?? "") : (sp.value ?? "");
-  const r = rangeFor(key, PTS[sp.pt]!, t.parts ? t.parts[0]!.dp : t.dp);
+  const r = rangeFor(key, PTS[sp.pt]!, t.parts ? t.parts[0]!.dp : t.dp, edits);
   const f = flagOf(value, r);
   const has = r.lo !== undefined || r.hi !== undefined;
   return {
@@ -341,8 +342,8 @@ export function ResultsPage() {
                   <PeekFacts
                     items={[
                       ["Unit", `${t.unit} (fixed by the test)`],
-                      ["Reference range", releaseRange(sp).text],
-                      ["Flag", releaseRange(sp).flag],
+                      ["Reference range", releaseRange(sp, s.menu.ranges).text],
+                      ["Flag", releaseRange(sp, s.menu.ranges).flag],
                       [
                         "QC at release",
                         sp.qcOverride ? `Overridden: ${sp.qcOverride.why}` : "Passed for this test",
@@ -1276,7 +1277,7 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
             <Recorded
               head={`Released · ${t.name} ${sp.value} ${t.unit}`}
               lines={[
-                `Snapshot: unit ${t.unit}, range ${releaseRange(sp).text}, flag ${releaseRange(sp).flag.toLowerCase()}`,
+                `Snapshot: unit ${t.unit}, range ${releaseRange(sp, s.menu.ranges).text}, flag ${releaseRange(sp, s.menu.ranges).flag.toLowerCase()}`,
                 sp.qcOverride && `QC hold overridden by ${sp.qcOverride.by}`,
                 sp.critical &&
                   "Critical alert to the orderer; escalates on the signed response time",

@@ -6,6 +6,7 @@
  * empty: it is the lab's own figure, never a clinical target.
  */
 import type { CatTest, Level, SectionKey } from "./lab-menu-catalogue";
+import type { RangeSet } from "./lab-menu-ranges";
 
 import { CATALOGUE, LEVELS, SECTIONS } from "./lab-menu-catalogue";
 
@@ -40,10 +41,29 @@ export interface Profile {
   tests: string[];
   note: string;
 }
+/**
+ * The lab's own reference ranges and critical limits per result (keyed by `rkey`), over the published sample in
+ * lab-menu-ranges.ts. A saved edit is a draft waiting for the lead and the CSO; the signed set (or the sample)
+ * stays in effect until the CSO signs, then the draft becomes the signed set.
+ */
+export interface RangeEdit {
+  signed?: RangeSet;
+  draft?: { set: RangeSet; sign: string; by: string };
+}
+export type RangeEdits = Record<string, RangeEdit>;
 export interface MenuState {
   level: Level | null;
   entries: Record<string, MenuEntry>;
   profiles: Profile[];
+  ranges: RangeEdits;
+}
+
+/** When the sign queue settles a range draft: put it in effect, or drop it. */
+export function settleRange(menu: MenuState, key: string, apply: boolean) {
+  const e = menu.ranges[key];
+  if (!e?.draft) return;
+  if (apply) e.signed = e.draft.set;
+  delete e.draft;
 }
 
 export const LEVEL_WORD: Record<Level, string> = {
@@ -102,6 +122,7 @@ export function menuSeed(): MenuState {
   return {
     level: "RRH",
     entries,
+    ranges: {},
     profiles: [
       {
         id: "pf1",
