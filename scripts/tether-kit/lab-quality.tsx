@@ -1470,7 +1470,7 @@ function StaffView() {
           {s.competency.map((c) => (
             <li key={c.name} className="flex flex-col gap-1.5 px-4 py-3">
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex min-w-0 flex-[1_1_14rem] flex-col">
                   <span className="text-ui text-tk-ink font-medium">{c.name}</span>
                   <span className="text-cap text-tk-ink-3">
                     {c.role} · {c.area} · due {c.due}
@@ -1507,7 +1507,7 @@ function StaffView() {
         <ul className="divide-tk-line m-0 list-none divide-y p-0">
           {s.audits.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
-              <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex min-w-0 flex-[1_1_14rem] flex-col">
                 <span className="text-ui text-tk-ink font-medium">{a.section}</span>
                 <span className="text-cap text-tk-ink-3">
                   {a.points} points ·{" "}
