@@ -284,7 +284,7 @@ export function DeskFrame<P extends string>({
                 <span className="rounded-ctl bg-tk-place-tint text-tk-place-text inline-flex size-7 shrink-0 items-center justify-center">
                   <HereIcon {...ICON} className="size-4" />
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex min-w-40 flex-1 flex-col">
                   <h1 className="text-title text-tk-ink m-0 font-semibold">
                     {heading?.title ?? here.title}
                   </h1>
