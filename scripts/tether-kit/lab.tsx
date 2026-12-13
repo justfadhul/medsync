@@ -45,13 +45,14 @@ import {
   WARDS,
 } from "./lab-data";
 import { DowntimeDialogs, DowntimePage } from "./lab-downtime";
+import { EquipmentDialogs, EquipmentPage } from "./lab-equipment";
 import { MenuDialogs, MenuPage } from "./lab-menu";
 import { QualityDialogs, QualityPage } from "./lab-quality";
 import { AuditPage, HmisPage, RegisterPage, ReportsPage } from "./lab-records";
 import { seed } from "./lab-seed";
 import { SendoutDialogs, SendoutsPage } from "./lab-sendouts";
 import { SetupDialogs, SetupPage } from "./lab-setup";
-import { EquipmentDialogs, EquipmentPage, StockDialogs, StockPage } from "./lab-stock";
+import { StockDialogs, StockPage } from "./lab-stock";
 import { needs, NeedsPage, TodayPage, work } from "./lab-today";
 
 const PAGES: Record<Page, DeskPageDef> = {
