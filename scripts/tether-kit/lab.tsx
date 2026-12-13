@@ -356,7 +356,7 @@ export function LabSite() {
     ),
     stock: (
       <>
-        <Button onClick={() => setAsk({ kind: "order" })}>Ask for an order</Button>
+        <Button onClick={() => setAsk({ kind: "order" })}>Ask for a delivery</Button>
         <Button tone="primary" onClick={() => setAsk({ kind: "stockin" })}>
           Receive a delivery
         </Button>
