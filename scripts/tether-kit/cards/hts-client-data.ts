@@ -1,6 +1,6 @@
 /**
  * The HIV Counselling and Testing (HTS) client card: its sources, sections and fields, its record checks, an empty
- * entry and an invented sample client. ACP 018 hides "Accompanied by" over 12; the 2010 card says below 14 (an
+ * entry and an invented client. ACP 018 hides "Accompanied by" over 12; the 2010 card says below 14 (an
  * open question for the owner). Pure data and functions; the views are in `hts-client-card.tsx`.
  *
  * Where the fields come from (see SOURCES):
@@ -57,7 +57,7 @@ export const SOURCES: readonly Source[] = [
       "Ministry of Health Uganda, Consolidated Guidelines for the Prevention and Treatment of HIV and AIDS in Uganda (2022)",
     url: "https://hivpreventioncoalition.unaids.org/sites/default/files/attachments/consolidated_guidelines_for_the_prevention_and_treatment_of_hiv_and_aids_in_uganda_2022.pdf",
     status: "named",
-    note: "Named, not read. Not opened for this sample.",
+    note: "Named, not read. Not opened for this card.",
   },
   {
     id: "hts-policy",
@@ -716,7 +716,7 @@ export function htsChecks(v: Values): Problem[] {
   return out;
 }
 
-/* ─── The sample client, facility and visits (invented; labelled as samples everywhere) ───────────── */
+/* ─── The client, facility and visits: fictional people and realistic places (not real records) ───── */
 
 /** The demo's today: no date on an entry may be after it. */
 export const DEMO_TODAY = "2026-12-14";
@@ -736,36 +736,36 @@ export interface HtsFacility {
 }
 
 export const SAMPLE_CLIENT: HtsClient = {
-  name: "SAMPLE, Demo Client",
+  name: "Namusoke Sarah",
   sex: "Female",
   born: "1997-03-02",
-  id: "DEMO-HTS-0001",
+  id: "MNRH-26-018342",
   address: {
-    village: "Sample village",
-    parish: "Sample parish",
-    subCounty: "Sample sub-county",
-    lc1: "Sample LC1",
+    village: "Kiyindi",
+    parish: "Mulago II",
+    subCounty: "Kawempe Division",
+    lc1: "Kiyindi zone",
   },
 };
 
 export const SAMPLE_FACILITY: HtsFacility = {
-  healthUnit: "Sample Health Centre IV",
-  hsd: "Sample HSD",
-  district: "Sample district",
+  healthUnit: "Mulago National Referral Hospital",
+  hsd: "Kawempe Division",
+  district: "Kampala",
 };
 
 export const emptyValues = (): Values => ({ date: DEMO_TODAY });
 
-/** Three invented visits, oldest first. The results are samples for the demo, not a real person's. */
+/** Three visits in 2026, oldest first. Fictional: not a real person's results. */
 export const SAMPLE_ENTRIES: readonly Entry[] = [
   {
     id: "e1",
     savedAt: "10:12",
-    savedBy: "Sample counsellor",
+    savedBy: "Nakato Brenda",
     values: {
-      date: "2025-03-11",
+      date: "2026-02-11",
       serialNo: "14",
-      clientNoYear: "312/2024",
+      clientNoYear: "312/2026",
       age: "28",
       deliveryModel: "facility",
       approach: "pitc",
@@ -778,7 +778,7 @@ export const SAMPLE_ENTRIES: readonly Entry[] = [
       counselled: "yes",
       counselledAs: "individual",
       consent: "yes",
-      consentDate: "2025-03-11",
+      consentDate: "2026-02-11",
       determine: "nonreactive",
       finalResult: "negative",
       refLab: "no",
@@ -787,38 +787,39 @@ export const SAMPLE_ENTRIES: readonly Entry[] = [
       tbScreened: "yes",
       tbPresumptive: "no",
       linkedPrevention: "yes",
-      preventionPlace: "Sample Health Centre IV",
+      preventionPlace: "Mulago NRH, MARPI clinic",
       receivedPrevention: "yes",
       preventionServices: ["rrc", "condoms"],
-      comments: "Sample comment for the demo.",
-      counsellor: "Sample counsellor",
+      comments: "Condoms given; to return with her partner.",
+      counsellor: "Nakato Brenda",
     },
   },
   {
     id: "e2",
     savedAt: "14:40",
-    savedBy: "Sample counsellor",
+    savedBy: "Ssemakula Ivan",
     values: {
-      date: "2025-11-20",
+      date: "2026-07-20",
       serialNo: "31",
-      age: "28",
+      clientNoYear: "57/2026",
+      age: "29",
       deliveryModel: "community",
       approach: "cict",
       entryCommunity: "outreach",
       reason: "self",
       firstTime: "no",
-      lastVisitDate: "2025-03-11",
-      monthsSince: "8",
+      lastVisitDate: "2026-02-11",
+      monthsSince: "5",
       previousResult: "negative",
       timesTested12m: "1",
-      previousLocation: "Sample Health Centre IV",
+      previousLocation: "Mulago NRH, OPD",
       partners12m: "1",
       partnerTested: "no",
       atRisk: "no",
       counselled: "yes",
       counselledAs: "couple",
       consent: "yes",
-      consentDate: "2025-11-20",
+      consentDate: "2026-07-20",
       determine: "nonreactive",
       finalResult: "negative",
       receivedIndividual: "no",
@@ -827,28 +828,27 @@ export const SAMPLE_ENTRIES: readonly Entry[] = [
       tbScreened: "yes",
       tbPresumptive: "no",
       comments: "",
-      counsellor: "Sample outreach counsellor",
+      counsellor: "Ssemakula Ivan",
     },
   },
   {
     id: "e3",
     savedAt: "09:05",
-    savedBy: "Sample counsellor",
+    savedBy: "Nakato Brenda",
     values: {
       date: "2026-12-01",
       serialNo: "3",
-      clientNoYear: "88/2026",
       age: "29",
       deliveryModel: "facility",
       approach: "pitc",
       entryFacility: "anc",
       reason: "anc1",
       firstTime: "no",
-      lastVisitDate: "2025-11-20",
-      monthsSince: "12",
+      lastVisitDate: "2026-07-20",
+      monthsSince: "4",
       previousResult: "negative",
-      timesTested12m: "1",
-      previousLocation: "Sample outreach",
+      timesTested12m: "2",
+      previousLocation: "Outreach, Kyebando",
       partners12m: "1",
       partnerTested: "no",
       atRisk: "yes",
@@ -866,12 +866,12 @@ export const SAMPLE_ENTRIES: readonly Entry[] = [
       tbScreened: "yes",
       tbPresumptive: "no",
       linkedCare: "yes",
-      linkedFacility: "Sample Health Centre IV",
-      artNo: "SAMPLE-ART-001",
+      linkedFacility: "Mulago NRH, ISS clinic",
+      artNo: "ISS/26/0917",
       recencyConsent: "no",
-      testDoneBy: "Sample laboratory staff",
-      comments: "Sample comment for the demo.",
-      counsellor: "Sample counsellor",
+      testDoneBy: "Kato Moses",
+      comments: "Linked to the ISS clinic the same day.",
+      counsellor: "Nakato Brenda",
     },
   },
 ];

@@ -6,12 +6,22 @@
  */
 import type { FieldDef, Problem, SectionDef, Values } from "./card-model";
 import type { ReactNode } from "react";
-import { useId } from "react";
-import { CircleAlertIcon } from "lucide-react";
+import { useId, useState } from "react";
+import { CheckIcon, CircleAlertIcon, CircleDashedIcon } from "lucide-react";
 
-import { Chip, cx, Field, ICON, Input, Select, Textarea } from "@/components/tether-kit";
+import {
+  Chip,
+  cx,
+  Field,
+  FOCUS,
+  ICON,
+  Input,
+  NUM,
+  Select,
+  Textarea,
+} from "@/components/tether-kit";
 import { Panel } from "../desk-frame";
-import { list, shown, str } from "./card-model";
+import { answered, list, shown, str } from "./card-model";
 
 /** More answers than this draw a select in place of chips. */
 const CHIP_MAX = 6;
@@ -24,39 +34,51 @@ export function CardForm({
   problems,
   lead,
   srcWord,
+  showAll = false,
 }: {
   sections: readonly SectionDef[];
   fields: readonly FieldDef[];
   values: Values;
   onChange: (next: Values) => void;
-  /** Shown only once someone has tried to save. */
+  /**
+   * Every problem the entry has now. A field's problem shows once that field has been answered or changed (inline),
+   * and every problem shows once someone has tried to save (`showAll`).
+   */
   problems: readonly Problem[];
+  showAll?: boolean;
   /** Read-only facts drawn at the head of a section, by section id: the client's name and address. */
   lead?: Partial<Record<string, ReactNode>>;
   /** The short name of a source, for the section's aside: "2010 card". */
   srcWord: (src: string) => string;
 }) {
-  const set = (k: string, x: string | readonly string[]) => onChange({ ...values, [k]: x });
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const set = (k: string, x: string | readonly string[]) => {
+    setTouched((t) => (t.has(k) ? t : new Set(t).add(k)));
+    onChange({ ...values, [k]: x });
+  };
+  const seen = (p: Problem) => showAll || touched.has(p.key);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {sections.map((s) => {
         const here = fields.filter((f) => f.section === s.id && shown(values, f));
         return (
-          <Panel key={s.id} title={s.title} aside={`From the ${srcWord(s.src)}`} pad>
-            {s.note ? <p className="text-cap text-tk-ink-3 m-0">{s.note}</p> : null}
-            {lead?.[s.id] ?? null}
-            <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
-              {here.map((f) => (
-                <FieldControl
-                  key={f.key}
-                  f={f}
-                  values={values}
-                  error={problems.find((p) => p.key === f.key)?.text}
-                  onSet={set}
-                />
-              ))}
-            </div>
-          </Panel>
+          <div key={s.id} id={sectionAnchor(s.id)} className="scroll-mt-4">
+            <Panel title={s.title} aside={`From the ${srcWord(s.src)}`} pad>
+              {s.note ? <p className="text-cap text-tk-ink-3 m-0">{s.note}</p> : null}
+              {lead?.[s.id] ?? null}
+              <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+                {here.map((f) => (
+                  <FieldControl
+                    key={f.key}
+                    f={f}
+                    values={values}
+                    error={problems.find((p) => p.key === f.key && seen(p))?.text}
+                    onSet={set}
+                  />
+                ))}
+              </div>
+            </Panel>
+          </div>
         );
       })}
     </div>
@@ -127,7 +149,7 @@ function FieldControl({
           <Input
             {...ids}
             type={f.kind === "date" ? "date" : "text"}
-            inputMode={f.kind === "number" ? "numeric" : undefined}
+            inputMode={f.kind === "number" ? (f.decimal ? "decimal" : "numeric") : undefined}
             unit={f.unit}
             value={str(values, f.key)}
             onChange={(e) => onSet(f.key, e.target.value)}
@@ -183,5 +205,68 @@ function ChoiceField({
         </p>
       ) : null}
     </div>
+  );
+}
+
+export const sectionAnchor = (id: string) => `card-sec-${id}`;
+
+/**
+ * Where the entry stands, section by section: complete, how many things to fix, or how many answers so far. A
+ * press moves to the section. Ink only: a problem to fix is a form error, not the patient's state (rule C1).
+ */
+export function SectionProgress({
+  sections,
+  fields,
+  values,
+  problems,
+}: {
+  sections: readonly SectionDef[];
+  fields: readonly FieldDef[];
+  values: Values;
+  problems: readonly Problem[];
+}) {
+  const rows = sections.map((s) => {
+    const here = fields.filter((f) => f.section === s.id && shown(values, f));
+    const keys = new Set(here.map((f) => f.key));
+    const fix = problems.filter((p) => keys.has(p.key)).length;
+    const done = here.filter((f) => answered(values, f)).length;
+    return { s, fix, done, of: here.length };
+  });
+  const complete = rows.filter((r) => !r.fix && r.done > 0).length;
+  return (
+    <Panel title="This entry" count={`${complete}/${rows.length}`}>
+      <ol aria-label="Sections of this entry" className="m-0 flex list-none flex-col p-1.5">
+        {rows.map(({ s, fix, done, of }) => (
+          <li key={s.id}>
+            <button
+              type="button"
+              onClick={() => document.getElementById(sectionAnchor(s.id))?.scrollIntoView()}
+              className={cx(
+                "rounded-ctl hover:bg-tk-hover ease-tk flex w-full items-start gap-2 px-2 py-1.5 text-left transition-colors duration-150 motion-reduce:transition-none",
+                FOCUS,
+              )}
+            >
+              <span className="text-tk-ink-3 mt-0.5 flex shrink-0">
+                {fix ? (
+                  <CircleAlertIcon {...ICON} className="text-tk-ink size-3.5" />
+                ) : done ? (
+                  <CheckIcon {...ICON} className="size-3.5" />
+                ) : (
+                  <CircleDashedIcon {...ICON} className="size-3.5" />
+                )}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className={cx("text-ui", fix ? "text-tk-ink font-medium" : "text-tk-ink-2")}>
+                  {s.title}
+                </span>
+                <span className={cx("text-cap text-tk-ink-3", NUM)}>
+                  {fix ? `${fix} still needed` : done ? `${done} of ${of} answered` : "Not started"}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </Panel>
   );
 }

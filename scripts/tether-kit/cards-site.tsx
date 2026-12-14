@@ -2,7 +2,7 @@
  * The cards workbench: where the paper cards and charts Ugandan hospital doctors use are digitised, card by card,
  * in the lab and pharmacy desks' frame. The side menu lists wave 0 (internal medicine) from the owner's inventory;
  * a built card opens on its Fill, Card and Print views, the rest say they are not started. Everything is a sample:
- * the client, places and results are invented, and nothing is CSO-signed.
+ * the people are fictional, and nothing is CSO-signed yet.
  */
 import type { CardEntry } from "./cards/registry";
 import type { DeskPageDef } from "./desk-frame";
@@ -83,8 +83,8 @@ export function CardsSite() {
         setPage(p);
         window.scrollTo(0, 0);
       }}
-      clock="Mon 14 Dec 2026 · sample cards"
-      footer={{ name: "Sample counsellor", role: "Demo", status: "Demo" }}
+      clock="Mon 14 Dec 2026"
+      footer={{ name: "Clinic staff", role: "HTS and ART clinics", status: "On duty" }}
       find={{ label: "Find a card", placeholder: "Find a card", empty: "No card matches." }}
       commands={CARDS.map((c) => ({
         id: c.id,
@@ -95,8 +95,7 @@ export function CardsSite() {
       demoLabel="Demo"
       demo={() => (
         <p className="text-cap text-tk-ink-3 m-0">
-          Sample cards over an invented client. Saved entries and the result log live in this page
-          only.
+          Fictional people. Saved entries and the access log live in this page only.
         </p>
       )}
       onReset={() => {
@@ -104,7 +103,7 @@ export function CardsSite() {
         toasts.push("Back to the first card. Reload the page to clear saved entries.");
       }}
       look="attio"
-      notice="Demo workbench: the client, health unit, places, entries and results are invented, and labelled as samples. The card's fields are copied from the sources cited on its paper and in the card library; nothing here is CSO-signed, and nothing is clinical advice."
+      notice="The people on these cards are fictional, the places real. Fields are copied from the sources cited in the card library; nothing is CSO-signed yet, and nothing is clinical advice."
       toasts={toasts}
     >
       {card.built ? (

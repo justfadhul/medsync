@@ -63,7 +63,7 @@ function AllCards({ onOpen }: { onOpen: (id: string) => void }) {
             note={c.built ? c.built.what : "From the owner's wave 0 inventory. No source read yet."}
             tags={
               c.built ? (
-                <Tag state="doing">Sample, not signed</Tag>
+                <Tag state="doing">Not yet CSO-signed</Tag>
               ) : (
                 <Tag state="todo">Not started</Tag>
               )
@@ -83,7 +83,11 @@ function AllCards({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 function CardPage({ card, built }: { card: CardEntry; built: BuiltCard }) {
-  const sectionTitle = (id: string) => built.sections.find((s) => s.id === id)?.title ?? id;
+  const sectionTitle = (id: string) => {
+    const s = built.sections.find((x) => x.id === id);
+    const form = s?.form ? built.forms?.find((f) => f.id === s.form)?.title : undefined;
+    return form ? `${form} · ${s!.title}` : (s?.title ?? id);
+  };
   return (
     <div className="flex flex-col gap-6">
       <Panel title="What it is" icon={<BookOpenIcon {...ICON} className="size-4" />} pad>
@@ -93,6 +97,24 @@ function CardPage({ card, built }: { card: CardEntry; built: BuiltCard }) {
             { label: "What it records", value: built.what },
             { label: "Who fills and holds it", value: built.holder },
             { label: "Paper", value: built.paper },
+            ...(built.forms
+              ? [
+                  {
+                    label: "Forms",
+                    value: (
+                      <span className="flex flex-col gap-1">
+                        {built.forms.map((f) => (
+                          <span key={f.id}>
+                            <span className="text-tk-ink font-medium">{f.title}</span>
+                            <span className="text-tk-ink-3"> · {f.note}</span>
+                          </span>
+                        ))}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            { label: "Layout", value: "Tether's own, not the MoH paper layout." },
             { label: "Status", value: <Tag state="doing">{built.status}</Tag> },
             {
               label: "Fields",
@@ -141,9 +163,17 @@ function CardPage({ card, built }: { card: CardEntry; built: BuiltCard }) {
         icon={<DatabaseIcon {...ICON} className="size-4" />}
       >
         <p className="text-cap text-tk-ink-3 m-0 px-3 py-2">
-          An entry is <Code>{"{ id, savedAt, savedBy, values: Values }"}</Code>; <Code>Values</Code>{" "}
-          maps each key below to a string, or a list for a multi field. Saved entries are never
-          changed.
+          An entry is{" "}
+          <Code>
+            {built.forms
+              ? "{ id, savedAt, savedBy, form, values: Values }"
+              : "{ id, savedAt, savedBy, values: Values }"}
+          </Code>
+          ; <Code>Values</Code> maps each key below to a string, or a list for a multi field.
+          {built.forms
+            ? " A card kept over years holds many entries, each saved on one of its forms."
+            : ""}{" "}
+          Saved entries are never changed.
         </p>
         <DataTable
           label="Fields"
@@ -185,8 +215,8 @@ function CardPage({ card, built }: { card: CardEntry; built: BuiltCard }) {
             },
             {
               key: "sensitive",
-              head: "Hidden on screen",
-              cell: (f) => (f.sensitive ? "Yes, until shown" : "No"),
+              head: "Sensitive",
+              cell: (f) => (f.sensitive ? "Shows or implies HIV status" : "No"),
             },
             { key: "src", head: "Source", cell: (f) => built.srcWord[f.src] ?? f.src },
           ]}
@@ -263,7 +293,7 @@ export function CardLibrarySite() {
       counts={{ all: CARDS.length }}
       page={page}
       onGo={go}
-      clock="Wave 0 · samples"
+      clock="Wave 0 · medical cards"
       footer={{ name: "Library viewer", role: "Demo", status: "Demo" }}
       find={{ label: "Find a card", placeholder: "Find a card", empty: "No card matches." }}
       commands={Object.keys(PAGES).map((id) => ({ id, label: PAGES[id]!.title, group: "Go to" }))}
@@ -271,12 +301,13 @@ export function CardLibrarySite() {
       demoLabel="Demo"
       demo={() => (
         <p className="text-cap text-tk-ink-3 m-0">
-          Each card’s live states keep their own reveal log.
+          Each card’s live states keep their own access log. The people are fictional; nothing is
+          CSO-signed yet.
         </p>
       )}
       onReset={() => go("all")}
       look="attio"
-      notice="Demo library: the client, places, entries and results are invented and labelled as samples. Each card's fields are copied from the sources listed on its page, marked read or named and not read; nothing here is CSO-signed, and nothing is clinical advice."
+      notice="The people in these cards are fictional, the places real. Each card's fields are copied from the sources on its page; nothing is CSO-signed yet, and nothing is clinical advice."
       toasts={toasts}
     >
       {card?.built ? (

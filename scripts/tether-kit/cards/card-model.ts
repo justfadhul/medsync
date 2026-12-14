@@ -39,6 +39,10 @@ export interface FieldDef {
   unit?: string;
   /** It names the "Other, specify" answer of another field: needed whenever it is shown. */
   specifies?: boolean;
+  /** A number that may carry a decimal point (a weight); left out, a number is whole. */
+  decimal?: boolean;
+  /** A date the source lets fall after today (the next appointment); left out, no date may. */
+  future?: boolean;
 }
 
 export interface SectionDef {
@@ -47,6 +51,20 @@ export interface SectionDef {
   src: string;
   /** One line under the section's title. */
   note?: string;
+  /** On a card kept over many visits, the form the section belongs to (see `FormDef`). */
+  form?: string;
+}
+
+/**
+ * One of the forms a longitudinal card is filled on (the summary page once, a visit each time, a regimen change
+ * when it happens). A card filled on one form, like the HTS card, needs none.
+ */
+export interface FormDef {
+  id: string;
+  title: string;
+  /** What the form records and how often it is filled, in one line. */
+  note: string;
+  src: string;
 }
 
 export interface Source {
@@ -66,6 +84,8 @@ export interface Entry {
   savedAt: string;
   savedBy: string;
   values: Values;
+  /** On a card with several forms, which one this entry was saved on. */
+  form?: string;
 }
 
 /** A problem with one field, as a sentence that says what to do (rule A2), and whose rule raised it. */
@@ -151,7 +171,10 @@ export function validate(
     if (f.required && !answered(v, f)) {
       out.push({
         key: f.key,
-        text: f.kind === "choice" ? `Choose ${lower(f.label)}.` : `Enter ${lower(f.label)}.`,
+        text:
+          f.kind === "choice" || f.kind === "multi"
+            ? `Answer “${f.label}”.`
+            : `Enter ${lower(f.label)}.`,
         by: f.required,
       });
       continue;
@@ -159,11 +182,17 @@ export function validate(
     if (!x) continue;
     if (f.kind === "date") {
       if (!isDate(x)) out.push({ key: f.key, text: "Enter a whole date.", by: "record" });
-      else if (x > today)
+      else if (x > today && !f.future)
         out.push({ key: f.key, text: "Enter a date on or before today.", by: "record" });
     }
-    if (f.kind === "number" && !/^\d+$/.test(x))
+    if (f.kind === "number" && !f.decimal && !/^\d+$/.test(x))
       out.push({ key: f.key, text: "Enter a whole number, 0 or more.", by: "record" });
+    if (f.kind === "number" && f.decimal && !/^\d+(\.\d+)?$/.test(x))
+      out.push({
+        key: f.key,
+        text: "Enter a number, 0 or more, with a point for parts.",
+        by: "record",
+      });
   }
   /* "Other, specify": when the source offers it and it is chosen, the specify field must say what. */
   for (const f of fields)
@@ -172,4 +201,5 @@ export function validate(
   return [...out, ...(extra ? extra(v) : [])];
 }
 
-const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** Lower-cases the first letter, unless the word is an acronym ("WHO", "DSDM"). */
+const lower = (s: string) => (/^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
