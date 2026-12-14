@@ -1,6 +1,6 @@
 /**
  * Reference ranges and critical limits for the test menu's results, prefilled for the prototype of a working lab.
- * Every number is copied from a published document and carries its source; none is invented or converted:
+ * Every number is copied from a published document and carries its source; none is invented:
  *
  * - Reference ranges: Leeds Teaching Hospitals Blood Sciences Reference Range Database (BSHC-REC-317a, version
  *   3.20, 2026), which names its own origin per analyte (Pathology Harmony, CALIPER, maker's inserts, local
@@ -11,7 +11,8 @@
  *
  * A row matches a catalogue result by its LOINC code (by name when the result has none) and only when the units
  * are the same. Where the source writes the same unit another way (µg/L for ng/mL, kU/L for U/mL, mU/L for
- * mIU/L) the row says so in `srcUnit`; a different unit (g/L against g/dL, L/L against %, ng/L against pmol/L)
+ * mIU/L) the row says so in `srcUnit`. Haemoglobin, MCHC and haematocrit change by an exact factor (g/L ÷ 10,
+ * L/L × 100) and say so in their source line; any other unit difference (ng/L against pmol/L, mmol/mol against %)
  * is left unfilled. Age bands are read as the source prints them: a band whose top is the next band's bottom ends
  * there; integer bands such as "5-9 yrs" then "10-14 yrs" include the whole top year. Sample, not CSO-signed.
  */
@@ -90,6 +91,47 @@ const HM = L("Hall and Malia; Hinchcliffe and Lilleyman for children");
 
 const ROWS: Row[] = [
   /* ─── Haematology ─────────────────────────────────────────────────────────────────────────────── */
+  /* Exact-factor unit changes only (g/L ÷ 10 to g/dL, L/L × 100 to %); said in the source line. */
+  {
+    loinc: "718-7",
+    name: "Haemoglobin",
+    unit: "g/dL",
+    set: {
+      source: `${HM}; g/L ÷ 10`,
+      bands: [
+        b("13.0", "20.6", ab(undefined, d(14))),
+        b("9.5", "14.0", ab(w(2), w(13))),
+        b("10.5", "14.0", ab(w(13), y(1))),
+        b("11.5", "15.0", ab(y(1), y(16))),
+        F("12.0", "16.0", ab(y(16))),
+        M("13.0", "18.0", ab(y(16))),
+      ],
+      ...haem("5.0", "", "< 50 g/L ÷ 10"),
+    },
+  },
+  {
+    loinc: "786-4",
+    name: "Mean cell haemoglobin concentration",
+    unit: "g/dL",
+    set: { source: `${HM}; g/L ÷ 10`, bands: [b("32.0", "35.0")] },
+  },
+  ...(["4544-3", "4545-0"] as const).map((loinc) => ({
+    loinc,
+    name: loinc === "4544-3" ? "Haematocrit" : "Packed cell volume (spun, microhaematocrit)",
+    unit: "%",
+    set: {
+      source: `${HM}; L/L × 100`,
+      bands: [
+        b("42", "60", ab(undefined, w(2))),
+        b("32", "44", ab(w(2), w(14))),
+        b("33", "44", ab(w(14), y(1))),
+        b("36", "44", ab(y(1), y(5))),
+        b("35", "45", ab(y(5), y(12))),
+        F("36", "48", ab(y(12))),
+        M("40", "52", ab(y(12))),
+      ],
+    },
+  })),
   {
     loinc: "6690-2",
     name: "White cell count",

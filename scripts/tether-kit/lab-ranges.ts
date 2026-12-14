@@ -2,9 +2,8 @@
  * Reference ranges for the Lab Desk's bench tests, read from the test menu's table (lab-menu-ranges.ts) so the
  * bench and the menu show the same values: the signed set the lead and the CSO have put in effect on the menu,
  * else the published sample (Leeds Blood Sciences v3.20; transferrin saturation from Maidstone and Tunbridge
- * Wells). A draft waiting for a signature is never used. Packed cell volume stays without a range: the source
- * gives it as a fraction (L/L) and the desk's unit is %, and nothing is converted. Ionised calcium is in neither
- * source. The flag is High or Low against the band for the patient's age and sex.
+ * Wells). A draft waiting for a signature is never used. Packed cell volume reads the source's L/L × 100.
+ * Ionised calcium is in neither source. The flag is High or Low against the band for the patient's age and sex.
  */
 import type { Pt } from "./lab-data";
 import type { RangeEdits } from "./lab-menu-data";
@@ -84,4 +83,20 @@ export function flagOf(value: string, r: Range): Flag | null {
   if (r.hi !== undefined && (r.lo === undefined && !r.le ? v >= r.hi : v > r.hi)) return "high";
   if (r.lo !== undefined && v < r.lo) return "low";
   return "in";
+}
+
+export type CritHit = "low" | "high";
+/** The signed critical limit in effect for a bench result, in words ("≤ 0.40 · ≥ 3.00"), or nothing. */
+export function critFor(key: string, edits?: RangeEdits) {
+  const at = BENCH[key];
+  return at ? setInEffect(rkey("", at[1], at[0]), edits)?.crit : undefined;
+}
+/** Beyond the critical limit: at it when the source counts the limit itself (≤ ≥), else past it. */
+export function critHit(key: string, value: string, edits?: RangeEdits): CritHit | null {
+  const c = critFor(key, edits);
+  const v = parseFloat(value);
+  if (!c || !value || Number.isNaN(v)) return null;
+  if (c.lo !== undefined && (c.incl ? v <= Number(c.lo) : v < Number(c.lo))) return "low";
+  if (c.hi !== undefined && (c.incl ? v >= Number(c.hi) : v > Number(c.hi))) return "high";
+  return null;
 }

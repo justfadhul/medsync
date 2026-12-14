@@ -8,7 +8,7 @@
  * critical limits are not computed here.
  */
 import type { LabState, Spec, Stage, Test } from "./lab-data";
-import type { Flag, Range } from "./lab-ranges";
+import type { CritHit, Flag, Range } from "./lab-ranges";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { EyeIcon, LockIcon, MessageSquareIcon } from "lucide-react";
@@ -45,7 +45,7 @@ import {
   useLab,
 } from "./lab-data";
 import { SpecTags } from "./lab-parts";
-import { flagOf, rangeFor } from "./lab-ranges";
+import { critHit, flagOf, rangeFor } from "./lab-ranges";
 
 /* ─── A test's results, their values and their checks ─────────────────────────────────────────────── */
 
@@ -114,6 +114,9 @@ export function Acts({ sp, vals }: { sp: Spec; vals?: Record<string, string> }) 
   const firstGap = entry
     ? partsOf(t).find((p) => !(vals[p.id] ?? "").trim() || partError(p.dp, vals[p.id]!))
     : undefined;
+  const critPart = entry
+    ? partsOf(t).find((p) => critHit(t.parts ? p.id : t.id, vals[p.id] ?? "", s.menu.ranges))
+    : undefined;
   if (sp.stage === "to_receive")
     return (
       <>
@@ -148,7 +151,9 @@ export function Acts({ sp, vals }: { sp: Spec; vals?: Record<string, string> }) 
           tone="primary"
           disabledReason={
             clean
-              ? undefined
+              ? critPart
+                ? `${critPart.name} is beyond the critical limit: mark it critical`
+                : undefined
               : firstGap && (vals[firstGap.id] ?? "").trim()
                 ? `${firstGap.name}: ${partError(firstGap.dp, vals[firstGap.id]!)}`
                 : `Type ${firstGap?.name ?? "every result"} first`
@@ -356,7 +361,9 @@ function RangeCell({ r }: { r: Range }) {
   );
 }
 
-function FlagCell({ f }: { f: Flag | null }) {
+function FlagCell({ f, crit }: { f: Flag | null; crit?: CritHit | null }) {
+  if (crit === "high") return <StatusTag tone="critical">Critical high</StatusTag>;
+  if (crit === "low") return <StatusTag tone="critical">Critical low</StatusTag>;
   if (f === "high") return <StatusTag tone="caution">High</StatusTag>;
   if (f === "low") return <StatusTag tone="caution">Low</StatusTag>;
   if (f === "in") return <span className="text-tk-ink-3">In range</span>;
@@ -449,6 +456,7 @@ function Grid({
                 <td className="text-cap px-3 py-2">
                   <FlagCell
                     f={flagOf(v, rangeFor(t.parts ? p.id : t.id, pt, p.dp, s.menu.ranges))}
+                    crit={critHit(t.parts ? p.id : t.id, v, s.menu.ranges)}
                   />
                 </td>
                 <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right", NUM)}>

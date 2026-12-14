@@ -2,8 +2,8 @@
  * Bench, Results and Criticals (live: /lab/bench, /lab/bench/[orderId], /lab/needs-you/criticals). The bench runs a
  * specimen from receipt to release: To receive, Received, On the analyser, To verify, To release. A row opens its
  * panel underneath; every act opens a record dialog with the form on the left and what it will write on the right.
- * Results are flagged High or Low against the ranges in effect on the test menu (lab-ranges.ts); the bench does
- * not compute the menu's critical limits yet, so a critical is marked by hand, and
+ * Results are flagged High or Low against the ranges in effect on the test menu (lab-ranges.ts), and a value past
+ * a signed critical limit must be marked critical before it is saved or released;
  * the release raises an alert that is phoned with read-back until someone acknowledges it.
  */
 import type { Alert, CheckKind, DeltaOutcome, RejectReason, Spec, Stage } from "./lab-data";
@@ -72,7 +72,7 @@ import {
   SpecTags,
   Value,
 } from "./lab-parts";
-import { flagOf, rangeFor } from "./lab-ranges";
+import { critHit, flagOf, rangeFor } from "./lab-ranges";
 import { Gates, partError, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
 
 /* ─── Bench ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -950,6 +950,7 @@ function ResultDialog({
   const gap = ps.find((p) => !(vals[p.id] ?? "").trim());
   const bad = ps.find((p) => partError(p.dp, vals[p.id] ?? ""));
   const head = ps[0]!;
+  const hits = ps.filter((p) => critHit(t.parts ? p.id : t.id, vals[p.id] ?? "", s.menu.ranges));
   return (
     <FormDialog
       open
@@ -963,11 +964,13 @@ function ResultDialog({
           ? `Type ${gap.name}`
           : bad
             ? `${bad.name}: ${partError(bad.dp, vals[bad.id]!)}`
-            : crit && !check
-              ? "Say how the critical was checked"
-              : crit && check === "could_not_check" && !cannot
-                ? "Say why it could not be checked"
-                : undefined
+            : hits.length && !crit
+              ? `${hits.map((p) => p.name).join(", ")} is beyond the critical limit: mark it critical`
+              : crit && !check
+                ? "Say how the critical was checked"
+                : crit && check === "could_not_check" && !cannot
+                  ? "Say why it could not be checked"
+                  : undefined
       }
       onSubmit={() => {
         mut((d) => {
@@ -1040,7 +1043,11 @@ function ResultDialog({
         />
         <Checkbox
           label="Mark critical"
-          note="No critical limit is signed in the sample, so the technologist marks it by hand"
+          note={
+            hits.length
+              ? `Beyond the signed critical limit: ${hits.map((p) => p.name).join(", ")}`
+              : "Within the signed critical limits; tick to mark it critical anyway"
+          }
           checked={crit}
           onChange={(e) => setCrit(e.target.checked)}
         />

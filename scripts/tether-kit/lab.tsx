@@ -2,8 +2,8 @@
  * The Tether Lab Desk, drawn in the desks' shared frame the way the pharmacy desk is. It mirrors the live lab
  * (`lib/lab/places.ts`, `docs/lab/LAB-DOCUMENTATION.md`): Today and Needs you; the bench (Bench, Results,
  * Criticals, Send-outs, Downtime); quality (Quality, Equipment, Stock); and records (Register, Reports, HMIS 105,
- * Audit trail, Set-up). Everything is sample data held in page state: no reference range, critical limit, delta
- * limit or unit conversion is shown anywhere, and nothing here is clinical advice.
+ * Audit trail, Set-up). Everything is sample data held in page state. Reference ranges and critical limits are a
+ * published sample, not CSO-signed; no delta limit is set, and nothing here is clinical advice.
  */
 import type { DeskPageDef } from "./desk-frame";
 import type { Ask, LabState, Page, Role } from "./lab-data";
@@ -491,7 +491,7 @@ export function LabSite() {
         }
         action={actions[page]}
         look="attio"
-        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit or unit conversion is shown; QC control targets are invented for the demo; stated times are sample. Nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample. Nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <>

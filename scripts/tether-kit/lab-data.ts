@@ -10,6 +10,7 @@ import type { MenuState } from "./lab-menu-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
 
+import { critHit } from "./lab-ranges";
 import { judge, westgard } from "./lab-westgard";
 
 export type { RuleId } from "./lab-westgard";
@@ -1051,6 +1052,10 @@ export function gates(s: LabState, sp: Spec) {
   const t = test(sp.test);
   const held = qcHeld(s, t.id) && !sp.qcOverride;
   const st = qcStatus(s, planFor(s, t.id)?.id);
+  const vals: Record<string, string> = sp.parts ?? (sp.value ? { main: sp.value } : {});
+  const hits = (t.parts ?? [{ id: "main", name: t.name }])
+    .filter((p) => critHit(t.parts ? p.id : t.id, vals[p.id] ?? "", s.menu.ranges))
+    .map((p) => p.name);
   return [
     { id: "units", label: "Units", ok: true, word: `Fixed by the test: ${t.unit}` },
     {
@@ -1078,10 +1083,12 @@ export function gates(s: LabState, sp: Spec) {
     {
       id: "critical",
       label: "Critical",
-      ok: true,
+      ok: !hits.length || !!sp.critical,
       word: sp.critical
         ? `Marked critical · ${CHECK_WORD[sp.critical.check].toLowerCase()}`
-        : "No signed limit in the sample: mark it by hand",
+        : hits.length
+          ? `Beyond the critical limit: ${hits.join(", ")}. Mark it critical to phone it`
+          : "Within the signed critical limits",
     },
   ];
 }
