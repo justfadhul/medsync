@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIcon,
   CalendarClockIcon,
+  ClipboardListIcon,
   FileTextIcon,
   FlaskConicalIcon,
   HistoryIcon,
@@ -50,6 +51,7 @@ import {
 import { ORDER_PRIORITIES, ORDER_PRIORITY_WORD } from "@/lib/emr/orders";
 import { DESK_WORD, NO_TRIAGE, SAMPLE_SUBJECT, TEST_NAME, testDesk } from "./clerk-data";
 import { seed as seedDoctor } from "./doctor";
+import { WardLabRequest, wardPatient } from "./lab-request";
 import { initial, PrescribeDialog as RxDialog, RxEnvContext } from "./rx";
 import { NOW, WARD } from "./ward-data";
 
@@ -71,6 +73,7 @@ type Ask =
   | { kind: "finish"; id: string; preset?: Outcome }
   | { kind: "order"; id: string }
   | { kind: "rx"; id: string }
+  | { kind: "labreq"; id: string }
   | { kind: "record"; id: string }
   | { kind: "ticket"; id: string }
   | { kind: "late" }
@@ -573,6 +576,12 @@ function WithYou({ c, p, onClerk }: { c: Clinic; p: Pt; onClerk: () => void }) {
         </Button>
         <Button icon={<PillIcon {...PI} />} onClick={() => c.ask({ kind: "rx", id: p.id })}>
           Prescribe
+        </Button>
+        <Button
+          icon={<ClipboardListIcon {...PI} />}
+          onClick={() => c.ask({ kind: "labreq", id: p.id })}
+        >
+          Request tests
         </Button>
         <Button
           disabledReason={p.orders.some((o) => o.stage < 3) ? undefined : "Order a test first."}
@@ -1668,6 +1677,15 @@ function ClinicDialogs({ c }: { c: Clinic }) {
   if (a.kind === "finish") return <FinishDialog key={p.id} c={c} p={p} preset={a.preset} />;
   if (a.kind === "order") return <TestsDialog c={c} p={p} />;
   if (a.kind === "rx") return <RxFor c={c} p={p} />;
+  if (a.kind === "labreq")
+    return (
+      <WardLabRequest
+        patient={wardPatient(p.name, p.who, p.code ?? null)}
+        defaults={{ ward: "Medical outpatients", by: "", contact: "" }}
+        onClose={() => c.ask(null)}
+        onSent={(o) => c.say(`Lab request ${o.id} sent · ${o.tests.length} tests`)}
+      />
+    );
   if (a.kind === "ticket") return <TicketDialog c={c} p={p} />;
   return <RecordDialog c={c} p={p} />;
 }

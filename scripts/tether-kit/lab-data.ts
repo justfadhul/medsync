@@ -1791,6 +1791,8 @@ export type Ask =
 
   /** Microbiology acts on a culture (lab-micro-dialogs.tsx): gram, flag, plate, id, ast, prelim, final, call. */
   | { kind: "micro"; act: string; id: string; iso?: string }
+  /** The lab request form (lab-request.tsx). */
+  | { kind: "lab_request" }
   | PreAsk;
 
 export interface LabDesk {

@@ -85,6 +85,14 @@ export interface WardOrder {
   answered?: { at: string; by: string };
   /** A recollection the lab asked for after a rejection. */
   recollectOf?: { lb: string; reason: RejectReason };
+  /** What the lab request form (lab-request*.ts) adds: diagnosis, collector and each test's answers. */
+  form?: {
+    diagnosis: string;
+    urgency: string;
+    why?: string;
+    collector: string;
+    answers: { test: string; ask: string; answer: string }[];
+  };
 }
 
 export interface LabelPrint {
@@ -193,10 +201,12 @@ const CAT_ID: Record<string, string> = {
   b12: "vitamin_b12",
   hbv: "hbv_viral_load",
 };
+/** The desk's test ids mapped to the catalogue's, for the lab request form. */
+export const DESK_CAT: Readonly<Record<string, string>> = CAT_ID;
 export const NO_TUBE = "Tube not stated in the catalogue";
 /** The specimen and the tube or container, as the catalogue proposal gives them. */
 export function containerOf(testId: string): { specimen: string; tube: string } {
-  const c = CATALOGUE.find((x) => x.id === CAT_ID[testId]);
+  const c = CATALOGUE.find((x) => x.id === (CAT_ID[testId] ?? testId));
   if (!c) return { specimen: "Not in the catalogue", tube: NO_TUBE };
   return { specimen: c.specimen, tube: c.tube || NO_TUBE };
 }

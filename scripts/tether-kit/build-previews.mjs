@@ -34,7 +34,7 @@ const PAGES = {
     root: "WardSite",
     html: "tether-ward.html",
     title: "Ward Doctor Desk",
-    scan: ["clerk", "rx"],
+    scan: ["clerk", "rx", "desk", "lab-request", "lab-print"],
   },
   // The clerking plan opens the prescribing tool, so its classes are scanned too.
   clerk: {
