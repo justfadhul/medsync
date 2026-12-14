@@ -463,7 +463,7 @@ Many results have different ranges for children and adults, or for women and men
 
 ## Signing a set {#signing}
 
-On the Test menu (Chapter 33), the laboratory lead can propose a different range or limit for a result, with its source. It is a **draft** until the lead and the CSO sign it, and a draft is never used. Once signed, it replaces the published sample for that result. The release snapshot keeps the range in force at the moment of release, so a report printed later shows the range the clinician saw.
+On the Test menu (Chapter 34), the laboratory lead can propose a different range or limit for a result, with its source. It is a **draft** until the lead and the CSO sign it, and a draft is never used. Once signed, it replaces the published sample for that result. The release snapshot keeps the range in force at the moment of release, so a report printed later shows the range the clinician saw.
 
 ::fig numbers
 `,

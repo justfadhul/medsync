@@ -217,6 +217,19 @@ Open an instrument to see its card: identity (maker, model, serial, asset, softw
 
 **Back in service** records what was fixed, the job card number and the engineer (Uganda's National Medical Equipment Guidelines ask for a job card endorsed by both parties), that the instrument was decontaminated, and the **verification before use**. For an analyser, the desk shows the QC state of its tests: QC must have passed after the repair before the analyser is back. The downtime is recorded and counts against uptime.
 
+### Troubleshooting before calling the engineer {#trouble}
+
+WHO's LQMS handbook (3-5) gives an order for looking at a fault, so that nothing is changed blindly:
+
+1. Repeat the maintenance first if the results have drifted.
+2. Check the sample: was it the right tube, mixed, clotted, haemolysed?
+3. Check the reagents: a new lot loaded without recalibration? Expired, or stored warm?
+4. Check water and power: the water supply for the analyser, the mains and the UPS.
+5. Only then look at the instrument itself.
+6. Change **one thing at a time**, and run QC after each change.
+
+If it cannot be fixed in-house: use a backup instrument, ask the maker for a loan, or send the samples to a nearby laboratory, and tell the requesters about the delay. Put a note on the instrument: do not use faulty equipment.
+
 ## Maintenance and calibration {#pm}
 
 **Log maintenance** shows a checklist of the tasks due (daily, weekly, monthly, six-monthly, annual), who did them (user, engineer, maker), and a place to record any deviation from the maker's schedule (ISO 15189:2022 6.4.5 a). Several instruments can be logged at once from the register. **Due this week** lists every task and calibration due in 7 days or overdue.
@@ -330,6 +343,14 @@ Every row shows the item, what it is and how it is stored, the stock on hand (an
 
 ::fig deliver
 
+### A month on the stock page {#month}
+
+- **Every day**: issue from stock first expiry first out, and write each issue on the stock card. Look at **Order now**.
+- **Every week**: count the cold-chain reagents and anything near its minimum (WHO LQMS 4-7 suggests weekly counts).
+- **Before the bimonthly order**: check that the AMC is right (were there days out of stock?), and send the request with the quantities the desk suggests, changed where you know better and saying why.
+- **On delivery day**: receive, quarantine new lots, run acceptance, and file the delivery note.
+- **At month end**: losses go to the expired and spoilt register; the monthly report goes to the store.
+
 ## A new lot: quarantine and acceptance {#accept}
 
 A new reagent lot is not usable until it is accepted (ISO 15189:2022 6.6.3 to 6.6.4). It waits as **in acceptance**, kept apart from accepted stock. **Accept a lot** compares it with the lot in use and records QC. A rejected lot opens a nonconformity. In the demo, phosphate lot PH-1188 is in acceptance and haematology control lot HC-2231 is quarantined.
@@ -426,6 +447,16 @@ Storage is set out as **units** (a specimen fridge, a shelf in a reagent fridge,
 
 **Find and retrieve** searches by lab number, patient or test, and lists asks to retrieve. **Ask for** a sample records what it is for (an add-on, a repeat, a referral, an investigation), who asked, and shows what matters: for an add-on, whether the sample is still stable enough for the test. **Check out** and **Check in** record a sample leaving and returning to its place.
 
+### An add-on test at night, step by step {#addon}
+
+1. A doctor phones: they want a magnesium added to this morning's renal function sample.
+2. In **Find and retrieve**, search by the patient or the lab number. The desk shows where the sample is: unit, rack, box, position.
+3. **Ask for** it, with "an add-on" as the purpose and who asked. The desk shows whether the sample is still within the time the test allows after collection, where that is set.
+4. **Check it out**, take it to the bench, and run the added test.
+5. **Check it in** again to the same position.
+
+> rule: If the stability for the add-on is not set, or the sample is past it, say so to the doctor and ask for a new sample. Do not guess.
+
 ## Holds {#holds}
 
 A **hold** stops a sample being disposed of when its time is up. There are two kinds: a **Legal hold** (for example, the police asked the hospital to keep a sample) and an **Investigation hold** (for a complaint or a nonconformity). The hold records why, who placed it and when; releasing it needs a reason. In the demo LB-4012 is on legal hold and isolate MB-5066-1 on investigation hold.
@@ -510,7 +541,7 @@ When a storage unit goes out of its temperature band, the samples inside may be 
                   ids: ["LB-4041", "LB-4043", "LB-4045", "LB-4030"],
                 },
               },
-              { label: "Assess the excursion", ask: { kind: "st", act: "assess", id: "su2" } },
+              { label: "Assess the excursion", ask: { kind: "st", act: "assess", id: "eqx7:am" } },
             ]}
           />
         ),

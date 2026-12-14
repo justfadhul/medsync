@@ -16,6 +16,7 @@ import {
 
 import { Button, cx, FOCUS, ICON, NUM } from "@/components/tether-kit";
 import { HOSPITAL, NOW } from "./lab-data";
+import { APP } from "./lab-manual-app";
 import { CH01 } from "./lab-manual-ch01";
 import { CH04 } from "./lab-manual-ch04";
 import { CH07 } from "./lab-manual-ch07";
@@ -27,6 +28,7 @@ import { CH20 } from "./lab-manual-ch20";
 import { CH23 } from "./lab-manual-ch23";
 import { CH27 } from "./lab-manual-ch27";
 import { CH30 } from "./lab-manual-ch30";
+import { CH32 } from "./lab-manual-ch32";
 import { Callout, Figure, Inline, parse } from "./lab-manual-parts";
 
 const CHAPTERS: Chapter[] = [
@@ -41,6 +43,8 @@ const CHAPTERS: Chapter[] = [
   ...CH23,
   ...CH27,
   ...CH30,
+  ...CH32,
+  ...APP,
 ];
 
 const EDITION = "First edition, draft for review";

@@ -218,12 +218,12 @@ It is a long book on purpose. A laboratory runs on rules, and most of those rule
 
 ## How to read this manual {#how}
 
-You do not need to read it in order. The chapters follow a specimen through the laboratory, then turn to the work that keeps results trustworthy: quality control, equipment, reagents, send-outs and downtime. Then come the records the laboratory keeps and reports, and finally the parts of the desk that are still being built.
+You do not need to read it in order. The chapters follow a specimen through the laboratory, then turn to the work that keeps results trustworthy: quality control, equipment, reagents, sample storage, send-outs and downtime. Then come the records the laboratory keeps and reports, set-up and the test menu, and the Schedule. The appendices hold a glossary, every status word, the sources, the numbers, the shortcuts and the decisions still open.
 
 - **New to the desk?** Read Part I (this chapter to Chapter 3), then Chapter 4 on the life of a specimen.
 - **At reception?** Chapters 5 to 7.
 - **On the bench?** Chapters 7 to 12, then the quality chapters, which are the heart of the book.
-- **Laboratory lead or quality officer?** Part V, Quality, Chapters 17 to 26, then Chapters 27 to 33.
+- **Laboratory lead or quality officer?** Part IV, Quality, Chapters 17 to 26, then Chapters 27 to 35.
 - **Sending work from the ward?** Chapters 5, 6, 10 and 12. They tell you what the laboratory needs from you and what it will send back.
 
 Every figure in this book is the desk itself. Where a figure says **Live desk page** or **Live desk part**, it is the real component, running on the demo hospital's invented data. You can click it. Tabs switch, lists open, and buttons marked **Open this live** open the desk's real dialogs on top of the page. Nothing you do in a figure leaves it: each figure keeps its own copy of the demo laboratory, and closing the manual forgets it.
@@ -254,6 +254,30 @@ Three words appear throughout.
 - **Sample, not CSO-signed.** A rule taken from a published source and loaded so the desk can be shown working. It must be reviewed and signed by the hospital's Clinical Safety Officer before it is used on real patients.
 - **Not set.** A number the desk needs, which nobody has verified. The desk leaves it empty and says so, rather than inventing a plausible value. You will see "not set" often in this manual. It is deliberate.
 - **Owner decision pending.** A question only the product owner or the hospital can answer, such as whether an HIV result may be sent by SMS. The desk shows what it does today and the manual says that the question is open. Appendix G lists them all.
+
+## A day on the desk {#day}
+
+To see how the parts fit, here is one ordinary day, told through the chapters that cover each step. The names are the demo's.
+
+**07:30, the day shift starts.** Sarah Nabirye signs in. The **Schedule** shows who is on each bench and who holds the on-call phone (Chapter 35). On **Today**, the first things are the jobs before patients: QC on every analyser plan, kit controls on each rapid-test lot in use, the morning temperatures (Chapters 17, 22 and 27).
+
+**08:00, QC.** The magnesium run passes. The ionised calcium run breaks 2-2s: both levels high. The desk holds calcium results, raises a nonconformity, and Sarah follows the steps of Chapter 20: cause, fix, rerun, look-back.
+
+**08:30, the wards.** Requests arrive in **Ward orders** from the four-part request form (Chapters 5 and 6). One has no hospital number; it is queried, not guessed. The phlebotomy round is planned and the labels printed.
+
+**09:00 onwards, the bench.** Specimens are received or rejected with a reason the ward will see (Chapter 7), loaded, resulted, verified and released through the gates (Chapters 8 and 9). A potassium comes out critical: the call is made, the value read back, and the call recorded (Chapter 12).
+
+**10:00, microbiology.** Yesterday's blood cultures are read; a Gram stain is phoned as a critical; plates are read and set up for sensitivities (Chapters 13 to 15).
+
+**11:00, transfusion.** A theatre case needs crossmatched blood; an emergency needs group O at once (Chapter 16).
+
+**12:00, send-outs.** The viral loads are packed onto a manifest, sealed and signed for by the courier (Chapter 30). A paper result back from a partner is entered and matched to its patient.
+
+**14:00, the quality officer's hour.** An EQA round is submitted, a nonconformity closed after its action was checked, a new reagent lot accepted (Chapters 23, 25 and 28).
+
+**16:30, before the evening shift.** Stored samples go into their boxes; samples past their retention are disposed of with a witness (Chapter 29). The afternoon temperatures are read. The lead looks at the day's indicators and the register (Chapters 25 and 33).
+
+**Any time, the network fails.** The lead declares a downtime, and the paper kit comes out (Chapter 31).
 
 ## The demo hospital {#demo}
 
@@ -338,7 +362,7 @@ Two pages sit above the others. **Today** is the person's own day: their shift, 
 
 ## The clock line {#clock}
 
-At the top right the desk shows the day, the time and the laboratory's state: **Live** when everything is connected, **Downtime** while a declared downtime is running, and **Offline** when this computer has lost the network. Chapter 30 explains each. When a downtime is live, a strip across the top of every page says so and offers the way into paper form entry.
+At the top right the desk shows the day, the time and the laboratory's state: **Live** when everything is connected, **Downtime** while a declared downtime is running, and **Offline** when this computer has lost the network. Chapter 31 explains each. When a downtime is live, a strip across the top of every page says so and offers the way into paper form entry.
 
 ## The Demo controls {#demo}
 

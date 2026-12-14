@@ -203,6 +203,12 @@ The new lot is run **beside** the old one, every run, for a period. The old lot 
 
 Waiting 20 days without a target is not always possible. With fewer than 20 values, the desk allows a **provisional target**: the new lot's mean so far, with an SD worked out from the **old lot's CV** (old CV × new mean), as Westgard suggests. The plan shows **Provisional target** until the full target is set. In the demo, phosphate runs on a provisional target, with a crossover to lot CM-0502 under way.
 
+### Worked: a provisional target {#provworked}
+
+Invented numbers, to show the arithmetic only. The old lot's level 1 ran with a CV of 4.4 %. The new lot's first five values have a mean of 0.90 mmol/L. The provisional SD is the old CV applied to the new mean: 4.4 % × 0.90 = 0.0396, about 0.04 mmol/L. The new lot is then judged against 0.90 ± 0.04 for 1 SD, ± 0.08 for 2 SD, ± 0.12 for 3 SD, until 20 values allow a target of its own.
+
+Why the old CV and not the new values' own SD? Five values give a very unreliable SD: by chance it may come out half or twice the true one, and the rules would then reject good runs or pass bad ones. The method's precision does not change when the control lot does, so the old CV is the better guess.
+
 > rule: A provisional target is temporary. Replace it with a target from at least 20 values as soon as they exist.
 
 ::fig target
@@ -297,6 +303,20 @@ HIV testing in Uganda follows a national serial algorithm: a screening test, a c
 > owner: Which kits fill the three places in the algorithm is set nationally and changes; the desk names no brand. See Appendix G.
 
 ::fig kits
+
+## Running kit controls well {#well}
+
+A kit control only tells you something if it is run the way patient tests are run.
+
+1. Use the control material the kit's instructions name, or the laboratory's own known positive and negative material, stored as its instructions say.
+2. Run the controls on a device from the same kit lot as the patients' tests, at the same bench, by a person who does that test.
+3. Read at the time the kit's instructions give. A strip read too early can miss a faint line; a strip read too late can show a line that means nothing.
+4. Record what you saw, not what you expected. A faint line on the positive control is still a reading; write it, and if the instructions call it valid, it passes.
+5. If a control reads wrong, do not record patients on that lot. Take a new device and repeat once; if it fails again, the lot is held.
+
+> why: Most failures of rapid tests in the field come from heat during transport and storage, and from reading outside the reading window. Kit controls catch the first; reading discipline prevents the second.
+
+> safety: A rapid test result goes to a patient who may start lifelong treatment on it. The national algorithm, not one test, decides a diagnosis; the laboratory's part is to make each test in it trustworthy.
 
 ## Recording kit controls {#record}
 

@@ -150,6 +150,16 @@ The **Board** shows every referral by stage, in columns: **To refer** (packed on
 
 > rule: One manifest, one box, one partner. Every specimen in the box is on the manifest, and nothing on the manifest is outside the box.
 
+### Packing a box, step by step {#pack}
+
+1. On the Board, under **To refer**, check each specimen against its referral: the right tube, labelled with two identifiers, the referral form with it.
+2. Press **Pack onto a manifest**. The specimen joins the open manifest for its partner.
+3. When the box is full or the courier is due, **Seal** the manifest. Print it: one copy goes in the box, one stays with the laboratory until the courier signs it.
+4. Pack as the partner and the transport rules ask (the triple packaging of WHO's guidance on the transport of infectious substances): leak-proof primary tube, absorbent material, a sealed secondary container, an outer box; cold-chain tests in a cool box with firm ice packs and a logger or thermometer.
+5. Write the manifest number and the seal number on the box label.
+
+> tip: Seal the manifest only when the box is sealed. A manifest sealed with the box still open invites a specimen added later that is on no list.
+
 ## Each hand-over is signed {#handover}
 
 At every hand-over the person who **takes** the box signs for it: the courier, the hub, the partner's reception. The hand-over records:
@@ -289,6 +299,26 @@ Only the laboratory lead **declares a downtime**: the reason, when it started, t
 No clinical number is invented on a form. Units, decimals, ranges, critical limits, QC targets and temperature bands are read from the desk's own data when the sheet is drawn, and left blank where the desk has none.
 
 ::fig print
+
+## Who does what on paper {#roles}
+
+| Role | During the downtime |
+| Laboratory lead | Declares it; tells the wards; decides which tests continue; ends it |
+| Reception clerk | Logs each specimen on the reception log, with a downtime lab number (DL-) already printed |
+| Technologist on shift | Writes results on the bench worksheet; fills a numbered result slip per specimen; runs QC on the QC log sheet; phones criticals and writes each call on the phone log |
+| Lab technician | Reads the temperatures twice a day on the temperature log |
+| The wards | Send requests on the printed request form; collect the ward copy of each result slip |
+
+> rule: A critical result is phoned exactly as on the desk (Chapter 12), and written on the critical result phone log: to whom, the read-back, and how long it took. Paper does not slow a critical call down.
+
+> tip: Keep the reference ranges and critical limits card in the downtime box, printed from the desk. It is the card with the values in force today; an old photocopy pinned to the wall may not be.
+
+### What not to do {#dont}
+
+- Do not write results on scraps of paper "to type in later". Every result goes on a numbered slip.
+- Do not reuse a spoilt slip number. Mark it void; the number is accounted for.
+- Do not type the forms in from memory. Type from the paper, and have someone else check against the paper.
+- Do not change the form's times to the time you typed it in. The form's own times keep turnaround and HMIS counts right.
 
 ## Coming back: enter and check {#enter}
 

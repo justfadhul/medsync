@@ -327,6 +327,14 @@ EQ-36 (round 3) scored calcium sample C-302 at 1.31 mmol/L against an assigned 1
 
 > tip: Read z-scores across rounds, not one at a time. Three rounds in a row at +1.5, +1.7, +1.9 are each acceptable, and together they are a bias that is growing. Chapter 24 shows how the desk turns EQA results into a bias figure.
 
+### An unacceptable score, step by step {#unacc}
+
+1. **Check the clerical side first.** Was the result typed into the scheme's form correctly, in the right unit, against the right sample number? A transcription slip is the commonest cause of a failed EQA sample, and it is a real error too: the same slip can happen on a patient.
+2. **Look at the internal QC on the day** the EQA sample was run. Did QC pass? Was there a warning?
+3. **Look at the other samples and rounds.** Is this one sample, or a pattern (all high, all low)?
+4. **Raise or complete the nonconformity**, with the cause, the corrective action and, when the cause could have touched patients, the look-back.
+5. **Record the review**, with what was found, so the next round can show whether the action worked.
+
 ## Reviewing EQA {#review}
 
 Every scored round is **reviewed** by the lead, with a note, even when all is acceptable (ISO 15189:2022 7.3.7.3 g; SLIPTA 8.14 c). Review the scores asks for the note and records who and when. An unacceptable sample asks for a nonconformity linked to the round, and the look-back: were patient results affected in the weeks before?
@@ -492,6 +500,10 @@ The **Indicators** view works its numbers out from the desk's own data:
 
 The 90th percentile is the turnaround that 9 in 10 results beat. It is used because the median hides the long waits, and the long waits are the ones that harm patients (IFCC quality indicators).
 
+### Reading an indicator {#readqi}
+
+One month's figure says little. Read an indicator as a line over months: is it steady, getting better, getting worse? A rejection rate that rises from one ward points to a training need there. A turnaround 90th percentile that rises on weekends points to staffing. When the laboratory sets limits, they should come from its own steady months and what its users need, not from another laboratory's numbers.
+
 ## Nonconformities {#nc}
 
 A nonconformity (NC) is anything that did not go as it should: a failed QC run, an unacceptable EQA sample, a fridge out of range, a lost referral, a pattern of haemolysed samples, a complaint. ISO 15189:2022 7.5 and 8.7 ask the laboratory to record it, act on it, find the cause, fix the cause, and check the fix worked.
@@ -503,6 +515,18 @@ A nonconformity (NC) is anything that did not go as it should: a failed QC run, 
 **Raise a nonconformity** records: where it came from, the phase (before, during or after testing), what happened, what was done straight away (the correction), and a risk grade. Many are raised for you: a failed QC run, an unacceptable EQA sample and a temperature excursion each raise one with a link to it.
 
 > safety: If the nonconformity could affect results already released, mark testing halted and the requester told, and decide the look-back (Chapter 20). Testing resumes on the lead's word.
+
+### Writing a good nonconformity {#write}
+
+A nonconformity is read months later by someone who was not there: an auditor, the quality officer, a new lead. Write it for them.
+
+- **What happened, in facts.** "Ionised calcium QC level 1 read +2.4 SD and level 2 +2.6 SD at 08:05", not "QC was bad".
+- **When and where.** The time, the bench, the instrument, the lot.
+- **What was done straight away.** "Calcium results held; 2 already released this morning listed for look-back."
+- **Who.** The person who found it and the person who acted.
+- **No blame.** A nonconformity describes a process that let something go wrong. "The control vial was left out of the fridge overnight", not "Denis left the vial out". The aim is a process where it cannot happen again, whoever is on shift.
+
+> tip: If you are unsure whether something is a nonconformity, raise it. A record closed as "no action needed" costs a minute; a pattern nobody recorded costs a patient.
 
 ### Finding the cause {#cause}
 

@@ -379,7 +379,7 @@ Every specimen in the laboratory goes through the same life. It is asked for, co
 6. **Verify.** A second look at what was entered: is it this patient's, is it plausible, does it fit the last result? (Chapter 9.)
 7. **Release.** The release gates check everything that must be true before a result leaves the laboratory. Only then is it released. (Chapter 9.)
 8. **Report.** The result goes to the ward inbox and the record at once. A report can also be printed, or sent to the patient by the channels they agreed to. A critical result also starts a call. (Chapters 10 and 12.)
-9. **Store.** After testing, the specimen goes into a rack or box in a fridge or freezer for the time the laboratory keeps it, in case a test must be repeated or added. (Chapter 34, being built.)
+9. **Store.** After testing, the specimen goes into a rack or box in a fridge or freezer for the time the laboratory keeps it, in case a test must be repeated or added. (Chapter 29.)
 10. **Dispose.** At the end of its keeping time it is discarded as clinical waste, and the disposal is signed.
 
 > rule: A specimen can be rejected at receipt, and a result can be stopped at the gates, but nothing is ever deleted. A rejected specimen keeps its number, its reason and the name of the person who rejected it. A released result that turns out wrong is **amended**, not erased: the old value stays in the record beside the new one, with the reason.
@@ -451,7 +451,7 @@ A laboratory result is only as good as the request behind it. A test asked for o
 
 ## Who uses it {#who}
 
-The form is opened from the patient's record on the ward, next to Prescribe, by a doctor, clinical officer, nurse or midwife who is allowed to request tests. Laboratory staff open the same form from **New request** on the Ward orders page for walk-ins, outpatients and phoned or paper requests. On paper, during a downtime, it is a printed form with the same fields (Chapter 30).
+The form is opened from the patient's record on the ward, next to Prescribe, by a doctor, clinical officer, nurse or midwife who is allowed to request tests. Laboratory staff open the same form from **New request** on the Ward orders page for walk-ins, outpatients and phoned or paper requests. On paper, during a downtime, it is a printed form with the same fields (Chapter 31).
 
 ::fig paper
 
@@ -492,7 +492,7 @@ Once the patient is chosen, the form shows a short card of who they are and, und
 There are three ways in, and they can be mixed:
 
 - **Common tests**: chips for the tests asked for most. Press one to add it; press it again to take it off.
-- **The lab's profiles**: the hospital's sets of tests (Chapter 33). A profile is a toggle: on adds every test in it, off takes them away again.
+- **The lab's profiles**: the hospital's sets of tests (Chapter 34). A profile is a toggle: on adds every test in it, off takes them away again.
 - **Search**: by name, short name or specimen, narrowed by section if you like. Results are ranked, best match first, and **Enter** adds the top match, so a fast typist never touches the mouse.
 
 Tests that cannot be asked for here say why in the search list, instead of being hidden: a test not on this laboratory's menu ("Phone the lab before asking"), and blood transfusion, which has its own request (Chapter 16).
