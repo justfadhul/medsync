@@ -61,6 +61,7 @@ import {
   TESTS,
   useLab,
 } from "./lab-data";
+import { SPEC_WORD } from "./lab-micro-data";
 import { pctOr, QcTag, ServiceTag } from "./lab-parts";
 
 /* ─── Work, for Today and the menu counts ─────────────────────────────────────────────────────────── */
@@ -91,6 +92,16 @@ export function work(s: LabState): Work[] {
       roles: BOTH,
       to: ["criticals"],
       ask: { kind: "call", id: a.id },
+    });
+  for (const c of s.micro.cultures.filter((x) => x.crit?.state === "open"))
+    out.push({
+      key: `mc:${c.id}`,
+      group: "Criticals",
+      title: `Phone a critical: ${SPEC_WORD[c.type]}`,
+      sub: `${ptLine(c.pt)} · ${c.id} · ${c.crit!.what}`,
+      roles: BOTH,
+      to: ["micro", c.id],
+      ask: { kind: "micro", act: "call", id: c.id },
     });
   const rec = at("to_receive");
   if (rec.length) {

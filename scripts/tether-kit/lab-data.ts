@@ -7,6 +7,7 @@
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
 import type { MenuState } from "./lab-menu-data";
+import type { MicroState } from "./lab-micro-data";
 import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
@@ -33,7 +34,8 @@ export type Page =
   | "audit"
   | "setup"
   | "menu"
-  | "transfusion";
+  | "transfusion"
+  | "micro";
 export type Role = "tech" | "lead";
 export const ROLE_WORD: Record<Role, string> = {
   tech: "Lab technologist",
@@ -1402,6 +1404,8 @@ export interface LabState {
   undo?: { id: string; at: string };
   /** The blood transfusion laboratory (lab-transfusion-data.ts). */
   tx: TxState;
+  /** Microbiology: cultures in progress and this year's past isolates (lab-micro-data.ts). */
+  micro: MicroState;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1636,7 +1640,10 @@ export type Ask =
   | { kind: "menu_profile"; id?: string }
   | { kind: "menu_range"; test: string; i: number }
   | { kind: "report"; id: string }
-  | TxAsk;
+  | TxAsk
+
+  /** Microbiology acts on a culture (lab-micro-dialogs.tsx): gram, flag, plate, id, ast, prelim, final, call. */
+  | { kind: "micro"; act: string; id: string; iso?: string };
 
 export interface LabDesk {
   s: LabState;

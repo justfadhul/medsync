@@ -21,6 +21,7 @@ import {
   InboxIcon,
   LandmarkIcon,
   ListChecksIcon,
+  MicroscopeIcon,
   PackageIcon,
   SettingsIcon,
   ShieldCheckIcon,
@@ -48,6 +49,9 @@ import {
 import { DowntimeDialogs, DowntimePage } from "./lab-downtime";
 import { EquipmentDialogs, EquipmentPage } from "./lab-equipment";
 import { MenuDialogs, MenuPage } from "./lab-menu";
+import { MicroPage } from "./lab-micro";
+import { SPEC_WORD } from "./lab-micro-data";
+import { MicroDialogs } from "./lab-micro-dialogs";
 import { QualityDialogs, QualityPage } from "./lab-quality";
 import { AuditPage, HmisPage, RegisterPage, ReportsPage } from "./lab-records";
 import { ReportDialogs } from "./lab-report";
@@ -80,6 +84,11 @@ const PAGES: Record<Page, DeskPageDef> = {
     title: "Criticals",
     hue: "sky",
     icon: BellRingIcon,
+  },
+  micro: {
+    title: "Microbiology",
+    hue: "sky",
+    icon: MicroscopeIcon,
   },
   sendouts: {
     title: "Send-outs",
@@ -147,7 +156,7 @@ const GROUPS = [
   {
     title: "Bench",
     hue: "sky",
-    ids: ["bench", "results", "criticals", "sendouts", "downtime", "transfusion"],
+    ids: ["bench", "results", "criticals", "micro", "sendouts", "downtime", "transfusion"],
   },
   { title: "Quality", hue: "plum", ids: ["quality", "equipment", "stock"] },
   {
@@ -235,6 +244,9 @@ const GOTO: { page: Page; view?: string; label: string }[] = [
   { page: "sendouts", view: "match", label: "Waiting for a match" },
   { page: "downtime", view: "enter", label: "Enter paper forms" },
   { page: "menu", view: "menu", label: "Tests by section" },
+  { page: "micro", view: "work", label: "Culture worklist" },
+  { page: "micro", view: "abg", label: "Antibiogram" },
+  { page: "micro", view: "whonet", label: "WHONET export" },
   { page: "menu", view: "profiles", label: "Hospital profiles" },
   { page: "setup", view: "settings", label: "Critical limits, ranges and delta checks" },
   { page: "transfusion", view: "inventory", label: "Blood units and stock by group" },
@@ -285,6 +297,7 @@ export function LabSite() {
     needs: all.length,
     bench: n("to_receive") + n("verify") + n("release"),
     criticals: s.alerts.filter((a) => a.state === "open").length,
+    micro: s.micro.cultures.filter((c) => c.crit?.state === "open").length,
     sendouts:
       s.sendouts.filter((x) => x.stage === "to_refer" || x.overdue || x.stage === "back").length +
       s.unmatched.filter((u) => !u.resolved).length,
@@ -340,6 +353,7 @@ export function LabSite() {
     setup: <SetupPage />,
     menu: <MenuPage />,
     transfusion: <TransfusionPage />,
+    micro: <MicroPage />,
   };
   const actions: Partial<Record<Page, ReactNode>> = {
     menu: (
@@ -451,6 +465,11 @@ export function LabSite() {
             group: "Transfusion",
             hint: r.ward,
           })),
+          ...s.micro.cultures.map((c) => ({
+            id: `cul:${c.id}`,
+            label: `${c.id} · ${ptLine(c.pt)} · ${SPEC_WORD[c.type]}`,
+            group: "Cultures",
+          })),
           ...JOBS.map((j) => ({ id: `job:${j.id}`, label: j.label, group: "Do", hint: j.note })),
           ...GOTO.map((g) => ({
             id: `go:${g.page}:${g.view ?? ""}`,
@@ -462,6 +481,8 @@ export function LabSite() {
         scan={{
           match: (q) => {
             const id = q.trim().toUpperCase();
+            if (/^MB-\d{4}$/.test(id) && s.micro.cultures.some((x) => x.id === id))
+              return `cul:${id}`;
             return /^LB-\d{4}$/.test(id) && s.specs.some((x) => x.id === id) ? `spec:${id}` : null;
           },
           foot: "A scanned label opens its specimen at once",
@@ -469,6 +490,7 @@ export function LabSite() {
         onRun={(id) => {
           const [kind, key, sub] = id.split(":") as [string, string, string?];
           if (kind === "job") runJob(key);
+          else if (kind === "cul") go("micro", key);
           else if (kind === "tx") {
             go("transfusion", "requests");
             setAsk({ kind: "tx_req", id: key });
@@ -537,7 +559,7 @@ export function LabSite() {
         }
         action={actions[page]}
         look="attio"
-        notice="Demo desk: the people, patients, wards, machines, the private referral partner, lots and result values are invented. Test names, units, decimals and result word lists come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set, so delta checks are off; HMIS 105 rows for the common tests are a sample mapping, not signed; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Blood transfusion: patients, people, donation numbers and the regional blood bank are invented; compatibility, sample, storage and time-out-of-fridge rules are a published sample, not CSO-signed, from WHO The Clinical Use of Blood (2001), the BSH pre-transfusion guideline (2012) and platelet guideline (2016), SHOT and Victoria's emergency group O guidance; reaction words from ISBT; stock levels are the lab's own. Nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, machines, the private referral partner, lots and result values are invented. Test names, units, decimals and result word lists come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set, so delta checks are off; HMIS 105 rows for the common tests are a sample mapping, not signed; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Blood transfusion: patients, people, donation numbers and the regional blood bank are invented; compatibility, sample, storage and time-out-of-fridge rules are a published sample, not CSO-signed, from WHO The Clinical Use of Blood (2001), the BSH pre-transfusion guideline (2012) and platelet guideline (2016), SHOT and Victoria's emergency group O guidance; reaction words from ISBT; stock levels are the lab's own. Microbiology: cultures, zone diameters, MICs and the past year's isolates are invented; organisms and antibiotics are real; S/I/R comes only from EUCAST Clinical Breakpoint Tables v16.1 (2026), a published sample, not CSO-signed; the cascade rule is a sample. Nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <>
@@ -572,6 +594,7 @@ export function LabSite() {
             <MenuDialogs />
             <ReportDialogs />
             <TransfusionDialogs />
+            <MicroDialogs />
           </>
         }
       >
