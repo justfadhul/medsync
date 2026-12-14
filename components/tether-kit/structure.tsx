@@ -297,7 +297,7 @@ export function SideNav({
           dock ? "hidden @3xl:grid" : menu ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]",
         )}
       >
-        <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+        <div className="flex min-h-0 flex-col gap-3 overflow-hidden @3xl:overflow-y-auto @3xl:overscroll-contain">
           {search ? (
             <div className="hidden px-2 @3xl:block">
               <button
