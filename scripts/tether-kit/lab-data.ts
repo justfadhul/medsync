@@ -7,6 +7,7 @@
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
 import type { MenuState } from "./lab-menu-data";
+import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
 
@@ -31,7 +32,8 @@ export type Page =
   | "hmis"
   | "audit"
   | "setup"
-  | "menu";
+  | "menu"
+  | "transfusion";
 export type Role = "tech" | "lead";
 export const ROLE_WORD: Record<Role, string> = {
   tech: "Lab technologist",
@@ -954,7 +956,8 @@ export interface Audit {
     | "Send-outs"
     | "Downtime"
     | "Reports"
-    | "Set-up";
+    | "Set-up"
+    | "Transfusion";
   action: string;
   details: string;
 }
@@ -999,6 +1002,8 @@ export interface LabState {
   menu: MenuState;
   /** The receipt that can still be undone (within 5 minutes). */
   undo?: { id: string; at: string };
+  /** The blood transfusion laboratory (lab-transfusion-data.ts). */
+  tx: TxState;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1223,7 +1228,8 @@ export type Ask =
   | { kind: "menu_add"; q?: string }
   | { kind: "menu_profile"; id?: string }
   | { kind: "menu_range"; test: string; i: number }
-  | { kind: "report"; id: string };
+  | { kind: "report"; id: string }
+  | TxAsk;
 
 export interface LabDesk {
   s: LabState;

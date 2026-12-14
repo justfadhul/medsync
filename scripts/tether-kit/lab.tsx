@@ -14,6 +14,7 @@ import {
   BellRingIcon,
   BookOpenIcon,
   ClipboardListIcon,
+  DropletIcon,
   FlaskConicalIcon,
   HistoryIcon,
   HouseIcon,
@@ -55,6 +56,8 @@ import { SendoutDialogs, SendoutsPage } from "./lab-sendouts";
 import { SetupDialogs, SetupPage } from "./lab-setup";
 import { StockDialogs, StockPage } from "./lab-stock";
 import { needs, NeedsPage, TodayPage, work } from "./lab-today";
+import { TransfusionDialogs, TransfusionPage } from "./lab-transfusion";
+import { stageOf } from "./lab-transfusion-data";
 
 const PAGES: Record<Page, DeskPageDef> = {
   today: { title: "Today", hue: "violet", icon: HouseIcon },
@@ -87,6 +90,11 @@ const PAGES: Record<Page, DeskPageDef> = {
     title: "Downtime",
     hue: "sky",
     icon: WifiOffIcon,
+  },
+  transfusion: {
+    title: "Blood transfusion",
+    hue: "sky",
+    icon: DropletIcon,
   },
   quality: {
     title: "Quality",
@@ -136,7 +144,11 @@ const PAGES: Record<Page, DeskPageDef> = {
 };
 const GROUPS = [
   { hue: "violet", ids: ["today", "needs"] },
-  { title: "Bench", hue: "sky", ids: ["bench", "results", "criticals", "sendouts", "downtime"] },
+  {
+    title: "Bench",
+    hue: "sky",
+    ids: ["bench", "results", "criticals", "sendouts", "downtime", "transfusion"],
+  },
   { title: "Quality", hue: "plum", ids: ["quality", "equipment", "stock"] },
   {
     title: "Records",
@@ -194,6 +206,13 @@ const JOBS: { id: string; label: string; note: string; to: [Page, string?]; ask?
     ask: { kind: "stockin" },
   },
   {
+    id: "txo",
+    label: "Emergency group O",
+    note: "Blood transfusion · uncrossmatched",
+    to: ["transfusion", "requests"],
+    ask: { kind: "tx_emergency" },
+  },
+  {
     id: "maint",
     label: "Log maintenance",
     note: "Equipment",
@@ -218,6 +237,8 @@ const GOTO: { page: Page; view?: string; label: string }[] = [
   { page: "menu", view: "menu", label: "Tests by section" },
   { page: "menu", view: "profiles", label: "Hospital profiles" },
   { page: "setup", view: "settings", label: "Critical limits, ranges and delta checks" },
+  { page: "transfusion", view: "inventory", label: "Blood units and stock by group" },
+  { page: "transfusion", view: "reactions", label: "Haemovigilance" },
 ];
 
 const greeting = (time: string) => {
@@ -272,6 +293,10 @@ export function LabSite() {
       .length,
     stock: s.lots.filter((l) => l.state === "received" || l.state === "in_acceptance").length,
     setup: s.signs.filter((g) => !g.signed).length,
+    transfusion:
+      s.tx.requests.filter((r) =>
+        ["received", "grouped", "screened", "crossmatched"].includes(stageOf(s.tx, r)),
+      ).length + s.tx.reactions.filter((r) => r.state === "open").length,
   };
   const runJob = (id: string) => {
     const j = JOBS.find((x) => x.id === id);
@@ -314,6 +339,7 @@ export function LabSite() {
     audit: <AuditPage />,
     setup: <SetupPage />,
     menu: <MenuPage />,
+    transfusion: <TransfusionPage />,
   };
   const actions: Partial<Record<Page, ReactNode>> = {
     menu: (
@@ -364,6 +390,16 @@ export function LabSite() {
         </Button>
       </>
     ),
+    transfusion: (
+      <>
+        <Button onClick={() => setAsk({ kind: "tx_emergency" })}>Emergency group O</Button>
+        <Button onClick={() => setAsk({ kind: "tx_reaction" })}>Report a reaction</Button>
+        <Button onClick={() => setAsk({ kind: "tx_receive" })}>Receive units</Button>
+        <Button tone="primary" onClick={() => setAsk({ kind: "tx_new" })}>
+          New request
+        </Button>
+      </>
+    ),
     downtime: (
       <>
         <Button onClick={() => setAsk({ kind: "period" })}>Record a downtime</Button>
@@ -409,6 +445,12 @@ export function LabSite() {
               hint: `${PTS[x.pt]!.name} · ${test(x.test).name}`,
               kbd: "Ctrl ↵",
             })),
+          ...s.tx.requests.map((r) => ({
+            id: `tx:${r.id}`,
+            label: `${r.id} · blood transfusion request`,
+            group: "Transfusion",
+            hint: r.ward,
+          })),
           ...JOBS.map((j) => ({ id: `job:${j.id}`, label: j.label, group: "Do", hint: j.note })),
           ...GOTO.map((g) => ({
             id: `go:${g.page}:${g.view ?? ""}`,
@@ -427,7 +469,10 @@ export function LabSite() {
         onRun={(id) => {
           const [kind, key, sub] = id.split(":") as [string, string, string?];
           if (kind === "job") runJob(key);
-          else if (kind === "spec" || kind === "recv") {
+          else if (kind === "tx") {
+            go("transfusion", "requests");
+            setAsk({ kind: "tx_req", id: key });
+          } else if (kind === "spec" || kind === "recv") {
             const sp = s.specs.find((x) => x.id === key);
             if (!sp) return;
             if (sp.stage === "released") go("results", `open:${sp.id}`);
@@ -492,7 +537,7 @@ export function LabSite() {
         }
         action={actions[page]}
         look="attio"
-        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Blood transfusion: patients, people, donation numbers and the regional blood bank are invented; compatibility, sample, storage and time-out-of-fridge rules are a published sample, not CSO-signed, from WHO The Clinical Use of Blood (2001), the BSH pre-transfusion guideline (2012) and platelet guideline (2016), SHOT and Victoria's emergency group O guidance; reaction words from ISBT; stock levels are the lab's own. Nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <>
@@ -526,6 +571,7 @@ export function LabSite() {
             <SetupDialogs />
             <MenuDialogs />
             <ReportDialogs />
+            <TransfusionDialogs />
           </>
         }
       >

@@ -6,6 +6,7 @@ import type { Audit, BinRow, LabState, QcPlan, QcRun, Role, Spec } from "./lab-d
 
 import { evaluate, test } from "./lab-data";
 import { menuSeed } from "./lab-menu-data";
+import { txSeed } from "./lab-transfusion-seed";
 
 const at = (t: string) => {
   const [h, m] = t.split(":").map(Number);
@@ -2414,5 +2415,6 @@ export function seed(role: Role = "tech"): LabState {
     ],
     audit,
     menu: menuSeed(),
+    tx: txSeed(),
   };
 }
