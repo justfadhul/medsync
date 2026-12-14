@@ -87,13 +87,13 @@ import { critHit } from "./lab-ranges";
 import {
   cellError,
   firstGap,
+  FlagCell,
   flagged,
   flagWord,
   keyOf,
   neededParts,
   readSpec,
   ResultList,
-  ResultSummary,
   valueWord,
 } from "./lab-readout";
 import { Gates, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
@@ -283,24 +283,104 @@ const earlier = (sp: Spec) => {
   };
 };
 
+/** The test, its number and its tags: what was asked for, in one place. */
+function TestLine({ sp }: { sp: Spec }) {
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="text-ui text-tk-ink">{test(sp.test).name}</span>
+      <span className="text-cap text-tk-ink-3">
+        <Code>{sp.id}</Code> · {test(sp.test).specimen}
+      </span>
+      <SpecTags sp={sp} />
+    </span>
+  );
+}
+
+/**
+ * The result at a glance. One result: its value, unit and flag. Several: the flagged ones first, each with its
+ * flag in front so the flags line up, then how many are left and that none of them is flagged.
+ */
+function ResultBrief({ sp }: { sp: Spec }) {
+  const { s } = useLab();
+  const reads = readSpec(sp, s.menu.ranges).filter((r) => r.need);
+  const flags = reads.filter(flagged);
+  const one = reads.length === 1 ? reads[0]! : null;
+  const val = (r: (typeof reads)[number]) => (
+    <span className={cx("text-tk-ink font-semibold", NUM)}>
+      {r.v || <span className="text-tk-ink-3 font-normal">Not entered</span>}
+      {r.v && r.p.unit && !r.p.choices ? (
+        <span className="text-cap text-tk-ink-3 font-normal"> {r.p.unit}</span>
+      ) : null}
+    </span>
+  );
+  if (one)
+    return (
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {val(one)}
+        {flagged(one) ? <FlagCell f={one.flag} crit={one.crit} abn={one.abn} /> : null}
+      </span>
+    );
+  const rest = reads.length - flags.length;
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      {flags.slice(0, 4).map((r) => (
+        <span key={r.p.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <FlagCell f={r.flag} crit={r.crit} abn={r.abn} />
+          <span className="text-ui text-tk-ink-2">{r.p.name}</span>
+          {val(r)}
+        </span>
+      ))}
+      <span className="text-cap text-tk-ink-3">
+        {flags.length > 4 ? `${flags.length - 4} more flagged · ` : ""}
+        {flags.length
+          ? `${rest} of ${reads.length} not flagged`
+          : `${reads.length} results, none flagged`}
+      </span>
+    </span>
+  );
+}
+
+const SENT_WORD = /^Sent the report (to the ward|by (.+))$/;
+/** When and by whom it was released, and how the report was sent, if it has been. */
+function ReleasedCell({ sp }: { sp: Spec }) {
+  const { s } = useLab();
+  const sent = s.audit.find((a) => SENT_WORD.test(a.action) && a.details.startsWith(`${sp.id} `));
+  const how = sent ? SENT_WORD.exec(sent.action)! : null;
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <span className={cx("text-ui text-tk-ink", NUM)}>{sp.released}</span>
+      <span className="text-cap text-tk-ink-3">{sp.releasedBy}</span>
+      {how ? (
+        <span className="text-cap text-tk-ink-3">
+          Report sent {how[2] ? `by ${how[2]}` : "to the ward"}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function ResultsPage() {
   const { s, setAsk, view, setView } = useLab();
   const [q, setQ] = useState("");
-  const [only, setOnly] = useState<"" | "critical" | "amended" | "paper">("");
+  const [only, setOnly] = useState<"" | "flagged" | "critical" | "amended" | "paper">("");
   const v = view("results", "");
   const openId = v.startsWith("open:") ? v.slice(5) : null;
   const all = s.specs.filter((x) => x.stage === "released");
+  const isFlagged = (x: Spec) =>
+    !!x.critical || readSpec(x, s.menu.ranges).some((r) => r.need && flagged(r));
   const rows = all
     .filter((x) => {
       const hay = `${x.id} ${PTS[x.pt]!.name} ${PTS[x.pt]!.no} ${test(x.test).name}`.toLowerCase();
       return (
         (!q || hay.includes(q.toLowerCase())) &&
         (!only ||
-          (only === "critical"
-            ? !!x.critical
-            : only === "amended"
-              ? !!x.amended
-              : !!x.downtimeForm))
+          (only === "flagged"
+            ? isFlagged(x)
+            : only === "critical"
+              ? !!x.critical
+              : only === "amended"
+                ? !!x.amended
+                : !!x.downtimeForm))
       );
     })
     .sort((a, b) => (b.released ?? "").localeCompare(a.released ?? ""));
@@ -309,6 +389,12 @@ export function ResultsPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Show only" className="flex flex-wrap gap-1.5">
           <FilterChip label="All released" n={all.length} on={!only} onClick={() => setOnly("")} />
+          <FilterChip
+            label="Flagged"
+            n={all.filter(isFlagged).length}
+            on={only === "flagged"}
+            onClick={() => setOnly(only === "flagged" ? "" : "flagged")}
+          />
           <FilterChip
             label="Critical"
             n={all.filter((x) => x.critical).length}
@@ -341,34 +427,28 @@ export function ResultsPage() {
         cols={[
           {
             key: "who",
-            head: "Patient and test",
+            head: "Patient",
             cell: (sp) => (
-              <span className="flex min-w-0 flex-col gap-1">
+              <span className="flex min-w-0 flex-col gap-1.5">
                 <SpecCell sp={sp} />
-                <span className="text-cap text-tk-ink-2">
-                  {test(sp.test).name} · <Code>{sp.id}</Code>
+                <span className="flex flex-col gap-1.5 @3xl:hidden">
+                  <TestLine sp={sp} />
+                  <ResultBrief sp={sp} />
+                  <span className="text-cap text-tk-ink-3">
+                    Released <span className={NUM}>{sp.released}</span> · {sp.releasedBy}
+                  </span>
                 </span>
-                <SpecTags sp={sp} />
               </span>
             ),
           },
-          {
-            key: "value",
-            head: "Result",
-            right: true,
-            cell: (sp) => <ResultSummary reads={readSpec(sp, s.menu.ranges)} align="end" />,
-          },
+          { key: "test", head: "Test", wide: true, cell: (sp) => <TestLine sp={sp} /> },
+          { key: "value", head: "Result", wide: true, cell: (sp) => <ResultBrief sp={sp} /> },
           {
             key: "rel",
             head: "Released",
             wide: true,
             right: true,
-            cell: (sp) => (
-              <span className="flex flex-col items-end">
-                <span className={NUM}>{sp.released}</span>
-                <span className="text-cap text-tk-ink-3">{sp.releasedBy}</span>
-              </span>
-            ),
+            cell: (sp) => <ReleasedCell sp={sp} />,
           },
         ]}
         groups={[{ title: "Today", rows }]}
