@@ -1,0 +1,122 @@
+"use client";
+
+/**
+ * Print preview for lab documents (the patient report, a culture's final report): the document laid out on A4 or
+ * A5 sheets as the printer will cut it, with the running head and "Page n of N" on each sheet, always on white
+ * paper whatever the screen theme. It is a close preview, not the printer's own: a row the printer keeps whole
+ * may move to the next sheet.
+ */
+import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { cx, NUM } from "@/components/tether-kit";
+
+export type Paper = "A4" | "A5";
+
+/** Sheet size and margins in millimetres (top, sides, bottom), matching the print stylesheet. */
+export const PAPER: Record<
+  Paper,
+  { w: number; h: number; m: [number, number, number]; pt: number }
+> = {
+  A4: { w: 210, h: 297, m: [14, 12, 16], pt: 10 },
+  A5: { w: 148, h: 210, m: [10, 8, 12], pt: 8.5 },
+};
+
+/** The print palette from kit.css, set on the sheets so the preview is light in a dark theme too. */
+const LIGHT = {
+  "--tk-bg": "#ffffff",
+  "--tk-surface": "#ffffff",
+  "--tk-sunk": "#f5f6f9",
+  "--tk-ink": "#1b2540",
+  "--tk-ink-2": "#4a5574",
+  "--tk-ink-3": "#66708c",
+  "--tk-line": "#cdd2de",
+  "--tk-act": "#1b2540",
+  "--tk-on-act": "#ffffff",
+  "--tk-shadow": "none",
+  colorScheme: "light",
+} as CSSProperties;
+
+export function PrintPreview({
+  paper,
+  head,
+  children,
+}: {
+  paper: Paper;
+  /** The running head printed at the top of every sheet: patient, number, specimen, test. */
+  head: string;
+  children: ReactNode;
+}) {
+  const P = PAPER[paper];
+  const [top, side, bottom] = P.m;
+  const bodyH = P.h - top - bottom;
+  const measure = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState(1);
+  useLayoutEffect(() => {
+    const el = measure.current;
+    if (!el) return;
+    const count = () => {
+      const mm = el.offsetWidth / (P.w - side * 2);
+      setPages(Math.max(1, Math.ceil(el.scrollHeight / (bodyH * mm) - 0.01)));
+    };
+    count();
+    const ro = new ResizeObserver(count);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [P.w, side, bodyH]);
+  const text: CSSProperties = { fontSize: `${P.pt}pt`, lineHeight: 1.35 };
+  return (
+    <div className="flex flex-col gap-2">
+      <span className={cx("text-cap text-tk-ink-3", NUM)}>
+        {paper} · {pages} {pages === 1 ? "sheet" : "sheets"} · close preview; the printer may move a
+        row that must stay whole to the next sheet
+      </span>
+      <div className="bg-tk-sunk rounded-panel overflow-x-auto p-4">
+        <div className="mx-auto flex w-max flex-col items-center gap-4" style={LIGHT}>
+          {/* The copy the sheets are counted from, laid out at the printed width and hidden. */}
+          <div
+            ref={measure}
+            aria-hidden
+            className="pointer-events-none invisible absolute"
+            style={{ ...text, width: `${P.w - side * 2}mm` }}
+          >
+            {children}
+          </div>
+          {Array.from({ length: pages }, (_, i) => (
+            <div
+              key={i}
+              role="img"
+              aria-label={`Sheet ${i + 1} of ${pages}`}
+              className="bg-tk-surface text-tk-ink relative shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+              style={{ width: `${P.w}mm`, height: `${P.h}mm` }}
+            >
+              <span
+                className="text-tk-ink absolute"
+                style={{ top: `${top / 2 - 2}mm`, left: `${side}mm`, fontSize: "8pt" }}
+              >
+                {head}
+              </span>
+              <div
+                className="absolute overflow-hidden"
+                style={{
+                  top: `${top}mm`,
+                  left: `${side}mm`,
+                  width: `${P.w - side * 2}mm`,
+                  height: `${bodyH}mm`,
+                }}
+              >
+                <div style={{ ...text, transform: `translateY(-${i * bodyH}mm)` }}>{children}</div>
+              </div>
+              <span
+                className={cx("text-tk-ink absolute", NUM)}
+                style={{ bottom: `${bottom / 2 - 2}mm`, right: `${side}mm`, fontSize: "8pt" }}
+              >
+                Page {i + 1} of {pages}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

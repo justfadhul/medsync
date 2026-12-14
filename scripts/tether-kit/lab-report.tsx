@@ -11,6 +11,7 @@
  * days" are reused here and marked as demo.
  */
 import type { LabState, Spec, Test } from "./lab-data";
+import type { Paper } from "./lab-print";
 import type { CritHit, Flag, Range } from "./lab-ranges";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -52,6 +53,7 @@ import {
   TEST_SECTION_WORD,
   useLab,
 } from "./lab-data";
+import { PrintPreview } from "./lab-print";
 import { critHit, flagOf, rangeFor } from "./lab-ranges";
 import { partsOf, valuesOf } from "./lab-workspace";
 
@@ -724,7 +726,6 @@ export function ReportDoc({ sp }: { sp: Spec }) {
 
 /* ─── Print: the copy under <body>, printed alone ─────────────────────────────────────────────────── */
 
-type Paper = "A4" | "A5";
 const cssText = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 function printCss(sp: Spec, paper: Paper) {
   const pt = PTS[sp.pt]!;
@@ -953,6 +954,7 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const [paper, setPaper] = useState<Paper>("A4");
   const [sending, setSending] = useState(false);
+  const [preview, setPreview] = useState(false);
   const sp = s.specs.find((x) => x.id === id);
   if (!sp) return null;
   const t = test(sp.test);
@@ -984,24 +986,50 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
       () => say("Copy is blocked in this browser. Select the text under SMS instead."),
     );
   };
+  const pt = PTS[sp.pt]!;
+  const paperPick = (
+    <Segments<Paper>
+      label="Paper size"
+      value={paper}
+      onChange={setPaper}
+      options={[
+        { value: "A4", label: "A4" },
+        { value: "A5", label: "A5" },
+      ]}
+    />
+  );
+  if (preview)
+    return (
+      <FormDialog open wide onClose={onClose} title={`Print preview · ${t.name} · ${sp.id}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="s" onClick={() => setPreview(false)}>
+            Back to the report
+          </Button>
+          {paperPick}
+          <Button
+            size="s"
+            tone="primary"
+            icon={<PrinterIcon {...ICON} className="size-4" />}
+            onClick={print}
+          >
+            Print
+          </Button>
+        </div>
+        <PrintPreview paper={paper} head={`${pt.name} · ${pt.no} · ${sp.id} · ${t.name}`}>
+          <ReportDoc sp={sp} />
+        </PrintPreview>
+        <PrintCopy sp={sp} paper={paper} />
+      </FormDialog>
+    );
   return (
     <FormDialog open wide onClose={onClose} title={`Report · ${t.name} · ${sp.id}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <Segments<Paper>
-          label="Paper size"
-          value={paper}
-          onChange={setPaper}
-          options={[
-            { value: "A4", label: "A4" },
-            { value: "A5", label: "A5" },
-          ]}
-        />
         <Button
           size="s"
           tone="primary"
           icon={<PrinterIcon {...ICON} className="size-4" />}
           disabledReason={released ? undefined : "Only a released result is printed"}
-          onClick={print}
+          onClick={() => setPreview(true)}
         >
           Print
         </Button>
@@ -1061,7 +1089,6 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
               : "No diagnosis, no advice."}
         </span>
       </Inset>
-      {released ? <PrintCopy sp={sp} paper={paper} /> : null}
     </FormDialog>
   );
 }
