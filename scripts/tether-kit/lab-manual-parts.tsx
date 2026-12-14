@@ -25,6 +25,7 @@ import { BenchDialogs } from "./lab-bench";
 import { LabContext, ROLE_NAME } from "./lab-data";
 import { DowntimeDialogs } from "./lab-downtime";
 import { EquipmentDialogs } from "./lab-equipment";
+import { LiveNote } from "./lab-manual-print";
 import { MenuDialogs } from "./lab-menu";
 import { MicroDialogs } from "./lab-micro-dialogs";
 import { OrdersDialogs } from "./lab-orders-dialogs";
@@ -318,6 +319,7 @@ export function Figure({
   return (
     <figure
       id={id}
+      data-fig={def.kind}
       className="border-tk-line bg-tk-surface rounded-panel m-0 flex min-w-0 scroll-mt-16 flex-col overflow-hidden border print:break-inside-avoid"
     >
       <div className="border-tk-line text-cap text-tk-ink-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b px-3 py-1.5">
@@ -326,8 +328,10 @@ export function Figure({
         </span>
         <span>{KIND_WORD[def.kind]}</span>
       </div>
-      <div className="min-w-0 p-3">
+      <div data-bk="figbody" className="min-w-0 p-3">
         <Lazy eager={def.kind === "diagram" || def.kind === "table"}>{def.render()}</Lazy>
+        {/* Filled by the print edition: the figure cut into page-high still slices. */}
+        <div data-bk="slices" />
       </div>
       <figcaption className="border-tk-line text-ui text-tk-ink-2 border-t px-3 py-2">
         <span className="text-tk-ink font-semibold">
@@ -431,7 +435,7 @@ export function LabFigure({
       <LookContext.Provider value="attio">
         <div className="flex min-w-0 flex-col gap-2">
           {live?.length ? (
-            <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+            <div data-bk="chrome" className="flex flex-wrap items-center gap-1.5 print:hidden">
               {live.map((a) => (
                 <Button
                   key={a.label}
@@ -447,7 +451,9 @@ export function LabFigure({
               ))}
             </div>
           ) : null}
+          {live?.length ? <LiveNote labels={live.map((a) => a.label)} /> : null}
           <div
+            data-bk={scroll ? "scroll" : undefined}
             className={cx(
               "@container flex min-w-0 flex-col gap-4",
               PLACE[hue],
@@ -458,6 +464,7 @@ export function LabFigure({
             {children}
           </div>
           <p
+            data-bk={said ? undefined : "chrome"}
             aria-live="polite"
             className={cx("text-cap text-tk-ink-3 m-0 min-h-4", !said && "print:hidden")}
           >
