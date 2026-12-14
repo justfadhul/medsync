@@ -1512,6 +1512,11 @@ export interface LabState {
     state: "draft" | "checked" | "signed" | "exported";
     hand: Record<string, number>;
     revision: number;
+    /** The HMIS page (lab-hmis*.ts): months closed, the day each month was sent, outliers reviewed, 033b weeks sent. */
+    closed?: string[];
+    sent?: Record<string, string>;
+    reviewed?: string[];
+    weekly?: Record<string, string>;
   };
   prints: { at: string; what: string; by: string }[];
   audit: Audit[];

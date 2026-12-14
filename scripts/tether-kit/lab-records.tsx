@@ -1,12 +1,11 @@
 /**
- * Records (live: /lab/register, /lab/reports, /lab/hmis, /lab/audit). The daily register by section, with
+ * Records (live: /lab/register, /lab/reports, /lab/audit). The daily register by section, with
  * restricted tests counted and never named; indicators counted from the sample specimens on the page (a rate with
- * nothing under it says "No data", never 0 %); the HMIS 105 laboratory section from the research transcription in
- * data/lab (unverified, OA-1) taken through count, check, sign and export; and the audit trail.
+ * nothing under it says "No data", never 0 %); and the audit trail. HMIS 105 and 033b are in lab-hmis.tsx.
  */
 import type { Audit, Spec, TestSection } from "./lab-data";
 import type { DateRange } from "@/components/tether-kit";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   BellRingIcon,
   ClockIcon,
@@ -31,15 +30,12 @@ import {
   Input,
   NUM,
   SavedViews,
-  Stepper,
   Tag,
 } from "@/components/tether-kit";
-import hmis from "@/data/lab/hmis105-2019-09.json";
 import { Inset, PickField } from "./desk-frame";
 import { CARD, Figures, FilterChip, PeekHead, Related } from "./desk-parts";
 import {
   lateBy,
-  LEAD_ONLY,
   log,
   NOW,
   PTS,
@@ -460,263 +456,6 @@ export function ReportsPage() {
           empty=""
         />
       </div>
-    </>
-  );
-}
-
-/* ─── HMIS 105 ────────────────────────────────────────────────────────────────────────────────────── */
-
-interface HmisRow {
-  code: string | null;
-  label: string;
-  section: string;
-  group: string | null;
-  cells: { column: string }[];
-}
-const SECTIONS = hmis.sections.filter((x) => x.id.startsWith("10.") && x.columns.length);
-const ROWS = hmis.rows as HmisRow[];
-/** A proposed mapping from the desk's rejection reasons to the 10.7 rows: not signed (sample). */
-const REJECT_ROW: Record<string, string> = {
-  insufficient: "Inadequate specimen volume",
-  haemolysed: "Hemolyzed specimen",
-  unlabelled_or_mislabelled: "Wrong/Unclear specimen label",
-  delayed: "Too old specimen",
-  wrong_container: "Specimen type unacceptable for required test",
-};
-/**
- * A proposed mapping from the desk's tests to the 10.2 rows, counted from released specimens: a whole test counts
- * once per row it maps to (renal profile rows per result); positive only for a malaria or HBsAg test with an
- * abnormal word. Not signed (sample).
- */
-const TEST_ROWS: Record<string, string[]> = {
-  cbc: ["HE02"],
-  bs: ["PS01"],
-  mrdt: ["PS02"],
-  hbsag: ["SR04"],
-  rft: ["RP01", "RP03", "RP04", "RP05"],
-  lft: ["LP01", "LP02", "LP03", "CX01", "CX04"],
-  rbg: ["CX03"],
-  fbg: ["CX03"],
-  ure: ["MB06"],
-};
-const POSITIVE = new Set(["bs", "mrdt", "hbsag"]);
-/** The 10.7 column a rejected specimen counts in, from its specimen type. */
-const rejectColumn = (specimen: string) =>
-  /urine/i.test(specimen) ? "Urine" : /stool/i.test(specimen) ? "Stool/Rectal Swab" : "Blood";
-const STATE_STEP = ["draft", "checked", "signed", "exported"] as const;
-
-export function HmisPage() {
-  const { s, mut, say, me, lead } = useLab();
-  const [sec, setSec] = useState(SECTIONS.find((x) => x.id === "10.7")!.id);
-  const [all, setAll] = useState(false);
-  const h = s.hmis;
-  const at = STATE_STEP.indexOf(h.state);
-  const section = SECTIONS.find((x) => x.id === sec)!;
-  const rows = ROWS.filter((r) => r.section === sec);
-  const counted = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const x of s.specs.filter((y) => y.stage === "rejected")) {
-      const row = REJECT_ROW[x.rejected!.reason] ?? "Other reasons";
-      const col = rejectColumn(test(x.test).specimen);
-      out[`${row}|${col}`] = (out[`${row}|${col}`] ?? 0) + 1;
-    }
-    for (const x of s.specs.filter((y) => y.stage === "released")) {
-      const pos = POSITIVE.has(x.test) && readSpec(x).some((r) => r.need && r.abn);
-      for (const code of TEST_ROWS[x.test] ?? []) {
-        out[`${code}|Number Done`] = (out[`${code}|Number Done`] ?? 0) + 1;
-        if (POSITIVE.has(x.test))
-          out[`${code}|Number Positive`] = (out[`${code}|Number Positive`] ?? 0) + (pos ? 1 : 0);
-      }
-    }
-    return out;
-  }, [s.specs]);
-  const auto = (r: HmisRow, c: string) =>
-    sec === "10.7"
-      ? counted[`${r.label}|${c}`]
-      : sec === "10.2" && r.code
-        ? counted[`${r.code}|${c}`]
-        : undefined;
-  const key = (r: HmisRow, c: string) => `${r.code ?? r.label}|${c}`;
-  const cell = (r: HmisRow, c: string) => auto(r, c) ?? h.hand[key(r, c)];
-  const locked = h.state !== "draft";
-  const move = (to: (typeof STATE_STEP)[number], what: string) => {
-    mut((d) => {
-      d.hmis.state = to;
-      log(
-        d,
-        me,
-        "Reports",
-        what,
-        `HMIS 105 laboratory section · ${h.month} · revision ${h.revision}`,
-      );
-    });
-    say(`${what}.`);
-  };
-  const shown = all ? rows : rows.slice(0, 10);
-  return (
-    <>
-      <Inset>
-        <span className="font-medium">From the research transcription, unverified (OA-1)</span>
-        <span className="text-cap text-tk-ink-2">
-          Rows and columns come from data/lab/hmis105-2019-09.json, read from the 2019 print by text
-          extraction and not checked against the printed form or eHMIS. The rejection and test
-          mappings are proposed and unsigned. Counts are from the demo.
-        </span>
-      </Inset>
-      <div className={cx(CARD, "flex flex-col gap-3 p-4")}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-head text-tk-ink font-semibold">
-            {h.month} · revision {h.revision}
-          </span>
-          <span className="flex flex-wrap gap-1.5">
-            {h.state === "draft" ? (
-              <Button
-                size="s"
-                tone="primary"
-                onClick={() => move("checked", "Checked the HMIS counts")}
-              >
-                Mark checked
-              </Button>
-            ) : h.state === "checked" ? (
-              <Button
-                size="s"
-                tone="primary"
-                disabledReason={lead ? undefined : `${LEAD_ONLY} The In-Charge signs.`}
-                onClick={() => move("signed", "Signed the HMIS form as In-Charge")}
-              >
-                Sign as In-Charge
-              </Button>
-            ) : h.state === "signed" ? (
-              <Button
-                size="s"
-                tone="primary"
-                onClick={() => move("exported", "Exported the HMIS form")}
-              >
-                Export CSV
-              </Button>
-            ) : (
-              <Button
-                size="s"
-                onClick={() => {
-                  mut((d) => {
-                    d.hmis.state = "draft";
-                    d.hmis.revision += 1;
-                    log(
-                      d,
-                      me,
-                      "Reports",
-                      "Opened a revision of the HMIS form",
-                      `${h.month} · revision ${h.revision + 1}`,
-                    );
-                  });
-                  say("A new revision is open. The exported one is kept.");
-                }}
-              >
-                Open a revision
-              </Button>
-            )}
-          </span>
-        </div>
-        <Stepper
-          label="HMIS form"
-          steps={[
-            { id: "count", label: "Count", state: at === 0 ? "current" : "done" },
-            { id: "check", label: "Check", state: at === 1 ? "current" : at > 1 ? "done" : "todo" },
-            {
-              id: "sign",
-              label: "Sign (In-Charge)",
-              state: at === 2 ? "current" : at > 2 ? "done" : "todo",
-            },
-            { id: "export", label: "Export", state: at === 3 ? "done" : "todo" },
-          ]}
-        />
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full max-w-sm">
-          <PickField
-            label="Section"
-            value={sec}
-            onChange={(v) => {
-              setSec(v);
-              setAll(false);
-            }}
-            options={SECTIONS.map((x) => ({
-              value: x.id,
-              label: `${x.id} · ${x.title.split(" (")[0]}`,
-            }))}
-          />
-        </div>
-        <span className="text-cap text-tk-ink-3 pb-2">
-          {sec === "10.7"
-            ? "Counted by the desk from today's rejections, by specimen; the rest typed by hand."
-            : sec === "10.2"
-              ? "Counted by the desk from today's released tests (proposed mapping); the rest typed by hand."
-              : "Typed by hand: no signed mapping for this section yet."}
-        </span>
-      </div>
-      <div className={cx(CARD, "overflow-x-auto")}>
-        <table
-          className="text-ui w-full border-collapse"
-          style={{ minWidth: 220 + section.columns.length * 96 }}
-        >
-          <thead>
-            <tr className="text-cap text-tk-ink-3 border-tk-line border-b text-left">
-              <th className="px-3 py-2 font-medium">Row</th>
-              {section.columns.map((c) => (
-                <th key={c} className="px-2 py-2 text-right font-medium">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r, i) => (
-              <tr key={`${r.code}${i}`} className="border-tk-line border-b last:border-b-0">
-                <td className="px-3 py-1.5">
-                  {r.code ? <Code>{r.code}</Code> : null} {r.label}
-                  {r.group ? <span className="text-cap text-tk-ink-3"> · {r.group}</span> : null}
-                </td>
-                {section.columns.map((c) => {
-                  const counts = auto(r, c);
-                  return (
-                    <td key={c} className="px-2 py-1 text-right">
-                      {counts !== undefined || locked ? (
-                        <span className={NUM}>{cell(r, c) ?? ""}</span>
-                      ) : (
-                        <Input
-                          aria-label={`${r.label}, ${c}`}
-                          inputMode="numeric"
-                          value={h.hand[key(r, c)]?.toString() ?? ""}
-                          onChange={(e) => {
-                            const v = e.target.value.replace(/\D/g, "");
-                            mut((d) => {
-                              if (v) d.hmis.hand[key(r, c)] = Number(v);
-                              else delete d.hmis.hand[key(r, c)];
-                            });
-                          }}
-                          className={cx("w-16 text-right", NUM)}
-                        />
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rows.length > 10 ? (
-        <span>
-          <Button size="s" tone="ghost" onClick={() => setAll(!all)}>
-            {all ? "Show the first 10 rows" : `Show all ${rows.length} rows`}
-          </Button>
-        </span>
-      ) : null}
-      {locked ? (
-        <span className="text-cap text-tk-ink-3">
-          Checked forms are locked. Open a revision to change a count.
-        </span>
-      ) : null}
     </>
   );
 }

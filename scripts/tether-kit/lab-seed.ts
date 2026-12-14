@@ -7,6 +7,7 @@ import type { Audit, BinRow, LabState, QcPlan, QcRun, Role, Spec } from "./lab-d
 import { evaluate, test } from "./lab-data";
 import { dtSeed } from "./lab-downtime-data";
 import { eqxSeed, MORE_EQUIPMENT } from "./lab-equipment-seed";
+import { HMIS_SEED, hmisHand } from "./lab-hmis-seed";
 import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
 import { preSeed, preSpecs } from "./lab-orders-seed";
@@ -2983,7 +2984,7 @@ export function seed(role: Role = "tech"): LabState {
         effect: "Hepatitis B viral load can be sent to this partner.",
       },
     ],
-    hmis: { month: "November 2026", state: "draft", hand: {}, revision: 0 },
+    hmis: { month: "November 2026", state: "draft", hand: hmisHand(), revision: 0, ...HMIS_SEED },
     prints: [
       {
         at: "Monday 7 December, 12:40",
