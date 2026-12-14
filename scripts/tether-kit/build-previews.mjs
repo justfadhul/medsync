@@ -69,6 +69,21 @@ const PAGES = {
     title: "Tether Labs Manual",
     scan: ["desk", "lab"],
   },
+  // The cards workbench and the card library draw the cards (cards/) in the desk frame, with the lab's print preview.
+  cards: {
+    file: "cards-site",
+    root: "CardsSite",
+    html: "tether-cards.html",
+    title: "Cards",
+    scan: ["desk", "cards/", "lab-print", "lab-request-print"],
+  },
+  cardlib: {
+    file: "cardlib-site",
+    root: "CardLibrarySite",
+    html: "tether-cardlib.html",
+    title: "Medical card components",
+    scan: ["desk", "cards/", "lab-print", "lab-request-print"],
+  },
   library: {
     file: "library",
     root: "LibrarySite",
