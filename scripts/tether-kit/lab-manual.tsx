@@ -22,9 +22,22 @@ import { CH07 } from "./lab-manual-ch07";
 import { CH10 } from "./lab-manual-ch10";
 import { CH13 } from "./lab-manual-ch13";
 import { CH16 } from "./lab-manual-ch16";
+import { CH17 } from "./lab-manual-ch17";
+import { CH20 } from "./lab-manual-ch20";
+import { CH23 } from "./lab-manual-ch23";
 import { Callout, Figure, Inline, parse } from "./lab-manual-parts";
 
-const CHAPTERS: Chapter[] = [...CH01, ...CH04, ...CH07, ...CH10, ...CH13, ...CH16];
+const CHAPTERS: Chapter[] = [
+  ...CH01,
+  ...CH04,
+  ...CH07,
+  ...CH10,
+  ...CH13,
+  ...CH16,
+  ...CH17,
+  ...CH20,
+  ...CH23,
+];
 
 const EDITION = "First edition, draft for review";
 const DATE = "December 2026";
