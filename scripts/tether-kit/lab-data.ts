@@ -12,6 +12,7 @@ import type { MenuState } from "./lab-menu-data";
 import type { MicroState } from "./lab-micro-data";
 import type { PreAsk, PreState } from "./lab-orders-data";
 import type { QmAsk, QmState } from "./lab-quality-qm";
+import type { SchedAsk, SchedState } from "./lab-schedule-data";
 import type {
   BackVia,
   Custody,
@@ -54,7 +55,8 @@ export type Page =
   | "menu"
   | "transfusion"
   | "micro"
-  | "orders";
+  | "orders"
+  | "schedule";
 export type Role = "tech" | "lead";
 export const ROLE_WORD: Record<Role, string> = {
   tech: "Lab technologist",
@@ -1540,6 +1542,8 @@ export interface LabState {
   stockx: StockX;
   /** Kit controls, the SOP register, management review and SLIPTA (lab-quality-qm.ts). */
   qm: QmState;
+  /** The staff rota: shifts, benches, leave, training, swaps and its change history (lab-schedule-data.ts). */
+  sched?: SchedState;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1788,6 +1792,7 @@ export type Ask =
   | TxAsk
   | StockXAsk
   | QmAsk
+  | SchedAsk
 
   /** Microbiology acts on a culture (lab-micro-dialogs.tsx): gram, flag, plate, id, ast, prelim, final, call. */
   | { kind: "micro"; act: string; id: string; iso?: string }

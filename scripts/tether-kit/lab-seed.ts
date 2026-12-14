@@ -12,6 +12,7 @@ import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
 import { preSeed, preSpecs } from "./lab-orders-seed";
 import { qmSeed } from "./lab-quality-qm-seed";
+import { schedSeed } from "./lab-schedule-seed";
 import { PARTNER_MON, soInvoices, soManifests, soPartners, soSendouts } from "./lab-sendouts-seed";
 import { UG_ITEMS, UG_LOTS, withStockX } from "./lab-stock-x";
 import { txSeed } from "./lab-transfusion-seed";
@@ -1559,6 +1560,31 @@ export function seed(role: Role = "tech"): LabState {
         due: "Friday 29 January",
         last: "Thursday 29 January 2026",
       },
+      /* The lead, and the evening and night staff (the Schedule page's rota; invented). */
+      {
+        name: "Moses Tumusiime",
+        role: "Laboratory lead",
+        area: "All benches; microbiology and the TB room",
+        done: ["observe", "records", "worklogs", "problem", "blind", "qc_eqa"],
+        due: "March 2027",
+        last: "Monday 16 March",
+      },
+      {
+        name: "Charles Wandera",
+        role: "Lab technologist",
+        area: "Chemistry, haematology and reception, evenings and nights",
+        done: ["observe", "records", "worklogs", "problem", "blind", "qc_eqa"],
+        due: "September 2027",
+        last: "Monday 14 September",
+      },
+      {
+        name: "Fiona Namubiru",
+        role: "Lab technician",
+        area: "Chemistry, haematology and reception, evenings and nights",
+        done: ["observe", "records", "worklogs", "problem", "blind", "qc_eqa"],
+        due: "October 2027",
+        last: "Monday 12 October",
+      },
     ],
     /* Points per section from the SLIPTA checklist v2:2015; dates and findings invented. */
     audits: [
@@ -3025,5 +3051,6 @@ export function seed(role: Role = "tech"): LabState {
     eqx: eqxSeed(),
     soInvoices: soInvoices(),
     qm: qmSeed(),
+    sched: schedSeed(),
   });
 }

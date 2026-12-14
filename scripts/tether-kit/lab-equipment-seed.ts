@@ -601,6 +601,11 @@ const ANALYSER_USERS = [
   user(S, TECH, "Tuesday 6 April 2021", "Friday 16 April 2021", "April 2027"),
   user(E, TECH, "Tuesday 6 April 2021", "Friday 16 April 2021", "April 2027"),
 ];
+/** The evening and night staff (the Schedule page's rota; invented). */
+const NIGHT_USERS = [
+  user("Charles Wandera", TECH, "Monday 6 June 2022", "Friday 17 June 2022", "June 2027"),
+  user("Fiona Namubiru", TECHN, "Monday 2 October 2023", "Friday 13 October 2023", "October 2027"),
+];
 const lis = (state: EqMore["lis"]["state"], via?: string, last?: string, note?: string) => ({
   state,
   via,
@@ -616,6 +621,7 @@ const MORE: Record<string, EqMore> = {
     users: [
       ...ANALYSER_USERS,
       user(D, TECHN, "Monday 3 May 2021", "Friday 14 May 2021", "Thursday 31 December"),
+      ...NIGHT_USERS,
     ],
     decon: [
       {
@@ -650,6 +656,7 @@ const MORE: Record<string, EqMore> = {
     users: [
       ...ANALYSER_USERS,
       user(D, TECHN, "Monday 3 May 2021", "Friday 14 May 2021", "Thursday 31 December"),
+      ...NIGHT_USERS,
     ],
     decon: [
       {
@@ -705,6 +712,7 @@ const MORE: Record<string, EqMore> = {
       user(S, TECH, "Monday 12 March 2018", "Friday 23 March 2018", "March 2027"),
       user(E, TECH, "Monday 12 March 2018", "Friday 23 March 2018", "March 2027"),
       user(D, TECHN, "Monday 4 May 2020", "Friday 29 May 2020", "May 2027"),
+      ...NIGHT_USERS,
     ],
     decon: [],
     spares: [

@@ -55,7 +55,6 @@ import {
   qcStatus,
   ROLE_WORD,
   TEST_SECTION_WORD as SECTION_WORD,
-  STAFF,
   STAGE_WORD,
   test,
   TEST_SECTIONS,
@@ -64,6 +63,7 @@ import {
 } from "./lab-data";
 import { SPEC_WORD, whenWord } from "./lab-micro-data";
 import { pctOr, QcTag, ServiceTag } from "./lab-parts";
+import { onNow } from "./lab-schedule-data";
 
 /* ─── Work, for Today and the menu counts ─────────────────────────────────────────────────────────── */
 
@@ -661,7 +661,8 @@ const FLOW_HUE: Record<string, Hue> = {
 /** The live turnaround buckets (lib/lab/today.ts, TD-5), minutes from receipt to release. */
 const BUCKETS = [15, 30, 45, 60, 90, 120, 180];
 const BUCKET_WORD = ["<15", "15–30", "30–45", "45–60", "60–90", "90–120", "120–180", ">180"];
-const START = 8 * 60;
+/* The day shift on the Schedule page's rota starts at 07:30 (lab-schedule-data.ts). */
+const START = 7 * 60 + 30;
 const END = 17 * 60;
 type Who = "mine" | "all";
 
@@ -1092,9 +1093,10 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
 
           <section aria-labelledby="on-shift" className="flex flex-col gap-2.5">
             <h2 id="on-shift" className="text-title text-tk-ink m-0 font-semibold">
-              On shift <span className={cx("text-tk-ink-3 font-normal", NUM)}>{STAFF.length}</span>
+              On shift{" "}
+              <span className={cx("text-tk-ink-3 font-normal", NUM)}>{onNow(s).length}</span>
             </h2>
-            <OnShift people={STAFF} me={me} />
+            <OnShift people={onNow(s)} me={me} />
           </section>
         </aside>
       </div>
