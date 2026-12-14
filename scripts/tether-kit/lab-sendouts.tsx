@@ -56,6 +56,7 @@ import {
   feeOf,
   OUTCOME_WORD,
   PAYER_WORD,
+  problemWord,
   ROUTE_WORD,
   STABILITY,
   transitCheck,
@@ -81,7 +82,6 @@ const MF_TAG: Record<Manifest["state"], "todo" | "doing" | "live" | "done"> = {
 const partnerName = (ps: Partner[], id: string) => ps.find((p) => p.id === id)?.name ?? id;
 /** An open problem: missing in transit or refused, not closed yet. */
 const openProblem = (x: SendOut) => !!x.problem && !x.problem.outcome;
-const PROBLEM_WORD = { lost: "Missing in transit", rejected: "Refused by the partner" } as const;
 
 /* ─── Send-outs ───────────────────────────────────────────────────────────────────────────────────── */
 
@@ -301,7 +301,7 @@ export function SendoutsPage() {
                     ) : null}
                     <span className="text-cap text-tk-ink-3">
                       {openProblem(x)
-                        ? PROBLEM_WORD[x.problem!.kind]
+                        ? problemWord(x.problem!)
                         : x.recollectOf && x.stage === "to_refer"
                           ? `Recollection for ${x.recollectOf}`
                           : x.stage === "back"
@@ -335,9 +335,7 @@ export function SendoutsPage() {
                       <span className="flex flex-wrap gap-1">
                         {x.overdue ? <Tag state="doing">Overdue</Tag> : null}
                         {x.stage === "back" && !x.result ? <Tag state="doing">To enter</Tag> : null}
-                        {openProblem(x) ? (
-                          <Tag state="doing">{PROBLEM_WORD[x.problem!.kind]}</Tag>
-                        ) : null}
+                        {openProblem(x) ? <Tag state="doing">{problemWord(x.problem!)}</Tag> : null}
                         {breached(transitCheck(x)) ? <TransitTag c={transitCheck(x)} /> : null}
                       </span>
                     </span>
@@ -398,7 +396,7 @@ export function SendoutsPage() {
                   {x.problem ? (
                     <Inset>
                       <span className="flex flex-wrap items-center gap-1.5 font-medium">
-                        {PROBLEM_WORD[x.problem.kind]}
+                        {problemWord(x.problem)}
                         {x.problem.outcome ? (
                           <Tag state="done">{OUTCOME_WORD[x.problem.outcome]}</Tag>
                         ) : (

@@ -1,35 +1,45 @@
 /**
- * Send-out acts opened by `{ kind: "so", act, id }`: the signed hand-overs (courier, hub, partner reception with
- * the transit reading), a box missing in transit and its trace, a specimen the partner refused, closing either
+ * Send-out acts opened by `{ kind: "so", act, id }`: the signed hand-overs (courier, hub, partner reception; built
+ * in lab-sendouts-custody.tsx), a box missing in transit and its trace, a specimen the partner refused, closing either
  * (found, recollect, cancel), a partner's EQA status and the monthly invoice reconciliation.
  */
 import type { LabState, Manifest, SendOut } from "./lab-data";
 import type {
+  CustodyStep,
   EqaStatus,
   ProblemOutcome,
   SoInvoice,
-  Transit,
   TransitCheck,
 } from "./lab-sendouts-data";
 import { useState } from "react";
 
-import { Checkbox, Code, cx, Input, NUM, StatusTag, Tag } from "@/components/tether-kit";
+import { Checkbox, Code, cx, NUM, StatusTag, Tag } from "@/components/tether-kit";
 import { ChipPick } from "./desk-fields";
 import { FormDialog, Inset, TextField } from "./desk-frame";
 import { DialogCols, Related, Side } from "./desk-parts";
 import { LEAD_ONLY, log, NOW, PTS, test, useLab } from "./lab-data";
-import { byLine, opts, reasonOf, Recorded } from "./lab-parts";
+import { byLine, ChipsMulti, opts, reasonOf, Recorded } from "./lab-parts";
+import {
+  CustodyChain,
+  CustodyStepDialog,
+  outSince,
+  SoFarTag,
+  stepsFor,
+} from "./lab-sendouts-custody";
 import {
   breached,
   CHECK_WORD,
   checkWord,
+  CUSTODY_WORD,
   EQA_WORD,
-  HUB,
+  lc,
   LOST_STEP_WORD,
   OUTCOME_WORD,
+  problemWord,
   reconcile,
   REJECT_WORD,
-  STABILITY,
+  soFarCheck,
+  soFarWord,
   transitCheck,
   ugx,
 } from "./lab-sendouts-data";
@@ -46,324 +56,51 @@ export function TransitTag({ c }: { c: TransitCheck }) {
   return <Tag>{c.kind === "unset" ? "No transit rule" : "No transit reading"}</Tag>;
 }
 
-/* ─── Hand-overs ──────────────────────────────────────────────────────────────────────────────────── */
+/* ─── One specimen's chain, its time out against its rule, and the rest of its box ────────────────── */
 
-function HandoverDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const { s, mut, say, me } = useLab();
-  const m = s.manifests.find((x) => x.id === id)!;
-  const named = (m.courier ?? "").replace(/, [^,]*$/, "");
-  const [who, setWho] = useState(named);
-  const [signed, setSigned] = useState(false);
-  const [cool, setCool] = useState(false);
-  const items = itemsOf(s, m);
-  const needsCold = items.some((x) => STABILITY[x.test]);
+function ItemCustody({ so }: { so: SendOut }) {
+  const { s } = useLab();
+  const out = outSince(so);
+  const c = out ? soFarCheck(so, out.hours) : null;
+  const mf = so.manifest ? s.manifests.find((m) => m.id === so.manifest) : undefined;
+  const others = mf ? itemsOf(s, mf).filter((x) => x.id !== so.id) : [];
   return (
-    <FormDialog
-      open
-      wide
-      onClose={onClose}
-      title={`Hand to the courier · ${m.id}`}
-      description="The person who takes the box signs the printed manifest."
-      submit="Signed for"
-      missing={
-        who.trim().length < 3
-          ? "Name the person taking the box"
-          : !signed
-            ? "They sign the printed manifest"
-            : needsCold && !cool
-              ? "Check the cool box and its logger"
-              : undefined
-      }
-      onSubmit={() => {
-        mut((d) => {
-          const x = d.manifests.find((y) => y.id === id)!;
-          x.state = "handed_over";
-          for (const so of itemsOf(d, x)) {
-            so.stage = "out";
-            so.sent = NOW.day;
-            (so.custody ??= []).push({
-              step: "courier",
-              at: stamp(),
-              by: me,
-              signed: who.trim(),
-            });
-            so.events.push({
-              at: stamp(),
-              what: `Signed for by ${who.trim()} on ${m.id}`,
-              by: me,
-            });
-          }
-          log(d, me, "Send-outs", "Handed a manifest to the courier", `${m.id} · signed ${who}`);
-        });
-        say(`${m.id} signed for by ${who.trim()}.`);
-        onClose();
-      }}
-    >
-      <DialogCols
-        asideLabel="What will be recorded"
-        aside={
-          <Recorded
-            head={`${m.id} · ${partnerName(s, m.partner)}`}
-            lines={[
-              `${items.length} specimen${items.length === 1 ? "" : "s"}, now Out`,
-              `Signed for by ${who.trim() || "…"}`,
-              m.partner && s.partners.find((p) => p.id === m.partner)?.mon?.route === "hub"
-                ? `Next hand-over: ${HUB}`
-                : "Next hand-over: the partner's reception",
-              byLine(me),
-            ]}
+    <>
+      <CustodyChain items={[so]} steps={stepsFor(so.route)} prints={mf?.prints} />
+      <Side label="Transit so far">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Code>{so.spec}</Code>
+          {c ? <SoFarTag c={c} /> : <Tag>No timed hand-over</Tag>}
+        </span>
+        <span className="text-cap text-tk-ink-3">
+          {c ? soFarWord(c) : "Time in transit cannot be counted"}
+          {so.transit
+            ? ` · last reading ${so.transit.min} to ${so.transit.max} °C (${so.transit.how.toLowerCase()})`
+            : ""}
+        </span>
+      </Side>
+      {mf ? (
+        <Side label={`The rest of ${mf.id} · ${others.length}`}>
+          <Related
+            empty="Nothing else on the manifest."
+            rows={others.map((x) => ({
+              key: x.id,
+              title: (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <Code>{x.spec}</Code> {test(x.test).name}
+                  {x.problem && !x.problem.outcome ? (
+                    <Tag state="doing">{problemWord(x.problem)}</Tag>
+                  ) : null}
+                </span>
+              ),
+              note: x.custody?.length
+                ? `Last: ${CUSTODY_WORD[x.custody.at(-1)!.step].toLowerCase()}, ${x.custody.at(-1)!.at}`
+                : "No hand-over signed",
+            }))}
           />
-        }
-      >
-        <TextField
-          label="Signed for by"
-          value={who}
-          onChange={setWho}
-          hint="As written on the printed manifest"
-        />
-        <Checkbox
-          label="They signed the printed manifest"
-          checked={signed}
-          onChange={(e) => setSigned(e.target.checked)}
-        />
-        {needsCold ? (
-          <Checkbox
-            label="Cool box packed as the transit rule says, logger started"
-            note="Rules are on the Transit view"
-            checked={cool}
-            onChange={(e) => setCool(e.target.checked)}
-          />
-        ) : null}
-      </DialogCols>
-    </FormDialog>
-  );
-}
-
-function HubDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const { s, mut, say, me } = useLab();
-  const m = s.manifests.find((x) => x.id === id)!;
-  const items = itemsOf(s, m);
-  const [who, setWho] = useState("");
-  const [count, setCount] = useState<"all" | "short" | "">("");
-  const [missing, setMissing] = useState<string[]>([]);
-  return (
-    <FormDialog
-      open
-      wide
-      onClose={onClose}
-      title={`Signed in at the hub · ${m.id}`}
-      description={HUB}
-      submit="Record the hub sign-in"
-      missing={
-        who.trim().length < 3
-          ? "Name the hub person who signed"
-          : !count
-            ? "Say whether the box was complete"
-            : count === "short" && !missing.length
-              ? "Tick what was missing"
-              : undefined
-      }
-      onSubmit={() => {
-        mut((d) => {
-          const x = d.manifests.find((y) => y.id === id)!;
-          x.hub = { at: stamp(), signed: who.trim() };
-          for (const so of itemsOf(d, x)) {
-            if (missing.includes(so.id)) {
-              so.problem = {
-                kind: "lost",
-                at: stamp(),
-                by: me,
-                reason: "Not in the box signed in at the hub",
-                steps: [],
-              };
-              so.events.push({ at: stamp(), what: "Reported missing in transit", by: me });
-            } else {
-              (so.custody ??= []).push({ step: "hub", at: stamp(), by: me, signed: who.trim() });
-              so.events.push({
-                at: stamp(),
-                what: `Signed in at the hub by ${who.trim()}`,
-                by: me,
-              });
-            }
-          }
-          log(
-            d,
-            me,
-            "Send-outs",
-            "Recorded a hub sign-in",
-            `${m.id} · ${who.trim()}${missing.length ? ` · missing ${missing.join(", ")}` : ""}`,
-          );
-        });
-        say(missing.length ? `Recorded. ${missing.length} missing: trace it.` : "Recorded.");
-        onClose();
-      }}
-    >
-      <TextField label="Signed in by, at the hub" value={who} onChange={setWho} />
-      <ChipPick<"all" | "short">
-        label="The box"
-        value={count}
-        onChange={setCount}
-        options={[
-          { value: "all", label: `Complete, ${items.length} as listed` },
-          { value: "short", label: "Something missing" },
-        ]}
-      />
-      {count === "short" ? (
-        <div className="flex flex-col gap-1.5">
-          {items.map((so) => (
-            <Checkbox
-              key={so.id}
-              label={`${so.spec} · ${test(so.test).name}`}
-              note="Missing from the box"
-              checked={missing.includes(so.id)}
-              onChange={(e) =>
-                setMissing(
-                  e.target.checked ? [...missing, so.id] : missing.filter((k) => k !== so.id),
-                )
-              }
-            />
-          ))}
-        </div>
+        </Side>
       ) : null}
-    </FormDialog>
-  );
-}
-
-const num = (v: string) => (/^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null);
-
-function ReceiveDialog({ id, onClose }: { id: string; onClose: () => void }) {
-  const { s, mut, say, me } = useLab();
-  const m = s.manifests.find((x) => x.id === id)!;
-  const items = itemsOf(s, m).filter((x) => !x.problem);
-  const [who, setWho] = useState("");
-  const [ref, setRef] = useState("");
-  const [hours, setHours] = useState("");
-  const [lo, setLo] = useState("");
-  const [hi, setHi] = useState("");
-  const [noLogger, setNoLogger] = useState(false);
-  const h = num(hours);
-  const a = num(lo);
-  const b = num(hi);
-  const reading: Transit | null =
-    !noLogger && h !== null && a !== null && b !== null
-      ? { hours: h, min: a, max: b, how: "Box logger, read at the partner" }
-      : null;
-  const checks = items.map((so) => ({
-    so,
-    c: reading ? transitCheck({ ...so, transit: reading }) : transitCheck(so),
-  }));
-  const bad = checks.filter((x) => breached(x.c));
-  return (
-    <FormDialog
-      open
-      wide
-      onClose={onClose}
-      title={`Received by the partner · ${m.id}`}
-      description={partnerName(s, m.partner)}
-      submit="Record the receipt"
-      missing={
-        who.trim().length < 3
-          ? "Name who signed at the partner"
-          : ref.trim().length < 3
-            ? "Write the partner's reference"
-            : !noLogger && !reading
-              ? "Type the transit hours and the logger's lowest and highest"
-              : reading && reading.min > reading.max
-                ? "The lowest is above the highest"
-                : undefined
-      }
-      onSubmit={() => {
-        mut((d) => {
-          const x = d.manifests.find((y) => y.id === id)!;
-          x.state = "received";
-          x.received = { at: stamp(), signed: who.trim(), ref: ref.trim() };
-          for (const so of itemsOf(d, x).filter((y) => !y.problem)) {
-            (so.custody ??= []).push({
-              step: "received",
-              at: stamp(),
-              by: me,
-              signed: who.trim(),
-              note: `Partner reference ${ref.trim()}`,
-            });
-            if (reading) so.transit = reading;
-            const c = transitCheck(so);
-            so.events.push({
-              at: stamp(),
-              what: breached(c)
-                ? `Received by the partner; transit limit passed: ${checkWord(c).toLowerCase()}`
-                : "Received by the partner",
-              by: me,
-            });
-          }
-          log(
-            d,
-            me,
-            "Send-outs",
-            "Recorded receipt by the partner",
-            `${m.id} · ${who.trim()} · ref ${ref.trim()}${bad.length ? ` · ${bad.length} past the transit limit` : ""}`,
-          );
-        });
-        say(
-          bad.length
-            ? `Recorded. ${bad.length} passed the transit limit: ask the partner before they run it.`
-            : "Receipt recorded.",
-        );
-        onClose();
-      }}
-    >
-      <DialogCols
-        asideLabel="Transit check"
-        aside={
-          <Side label="Each specimen against its rule">
-            <Related
-              empty="Nothing on the manifest."
-              rows={checks.map(({ so, c }) => ({
-                key: so.id,
-                title: (
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {so.spec} · {test(so.test).name}
-                    <TransitTag c={c} />
-                  </span>
-                ),
-                note: checkWord(c),
-              }))}
-            />
-          </Side>
-        }
-      >
-        <div className="grid gap-3 @md:grid-cols-2">
-          <TextField label="Signed for at the partner by" value={who} onChange={setWho} />
-          <TextField label="Partner's reference" value={ref} onChange={setRef} />
-        </div>
-        {!noLogger ? (
-          <div className="grid grid-cols-3 items-end gap-3">
-            {(
-              [
-                ["Hours since collection", hours, setHours],
-                ["Lowest °C", lo, setLo],
-                ["Highest °C", hi, setHi],
-              ] as const
-            ).map(([label, v, set]) => (
-              <label key={label} className="flex min-w-0 flex-col gap-1">
-                <span className="text-cap text-tk-ink-2 font-medium">{label}</span>
-                <Input
-                  inputMode="decimal"
-                  value={v}
-                  onChange={(e) => set(e.target.value)}
-                  className={cx("w-full", NUM)}
-                />
-              </label>
-            ))}
-          </div>
-        ) : null}
-        <Checkbox
-          label="No logger reading came back"
-          note="The transit check cannot run; the partner is asked for one"
-          checked={noLogger}
-          onChange={(e) => setNoLogger(e.target.checked)}
-        />
-      </DialogCols>
-    </FormDialog>
+    </>
   );
 }
 
@@ -375,28 +112,44 @@ const LAST_SEEN = {
   hub: "At the hub",
   partner: "At the partner",
 } as const;
+const SEEN_OF: Record<CustodyStep, keyof typeof LAST_SEEN> = {
+  packed: "packed",
+  courier: "courier",
+  hub: "hub",
+  received: "partner",
+};
+type Asked = Exclude<keyof typeof LOST_STEP_WORD, "nc">;
+const ASKED: Asked[] = ["courier", "hub", "partner", "tracking"];
 
 function LostDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const so = s.sendouts.find((x) => x.id === id)!;
-  const [seen, setSeen] = useState<keyof typeof LAST_SEEN | "">("");
-  const [note, setNote] = useState("");
-  const [nc, setNc] = useState(false);
   const last = so.custody?.at(-1);
+  const [seen, setSeen] = useState<keyof typeof LAST_SEEN | "">(last ? SEEN_OF[last.step] : "");
+  const [note, setNote] = useState("");
+  const [who, setWho] = useState("");
+  const [asked, setAsked] = useState<Asked[]>([]);
+  const [nc, setNc] = useState(false);
+  const steps = [
+    ...asked.map((k) => `${LOST_STEP_WORD[k]}, before reporting it missing`),
+    ...(nc ? ["Opened a nonconformity"] : []),
+  ];
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
       title={`Missing in transit · ${so.spec}`}
-      description={`${test(so.test).name} · ${partnerName(s, so.partner)}`}
+      description={`${test(so.test).name} · ${partnerName(s, so.partner)}${so.manifest ? ` · ${so.manifest}` : ""}`}
       submit="Report missing"
       missing={
         !seen
-          ? "Say where it was last signed for"
+          ? "Say where it was last seen"
           : note.trim().length < 4
             ? "Describe what is known"
-            : undefined
+            : who.trim().length < 3
+              ? "Say who noticed it missing"
+              : undefined
       }
       onSubmit={() => {
         mut((d) => {
@@ -405,13 +158,19 @@ function LostDialog({ id, onClose }: { id: string; onClose: () => void }) {
             kind: "lost",
             at: stamp(),
             by: me,
-            reason: `${LAST_SEEN[seen as keyof typeof LAST_SEEN]}: ${note.trim()}`,
-            steps: nc ? [{ at: stamp(), what: "Opened a nonconformity", by: me }] : [],
+            reason: `${LAST_SEEN[seen as keyof typeof LAST_SEEN]}: ${note.trim()} (noticed by ${who.trim()})`,
+            steps: steps.map((what) => ({ at: stamp(), what, by: me })),
           };
           x.events.push({ at: stamp(), what: "Reported missing in transit", by: me });
-          log(d, me, "Send-outs", "Reported a send-out missing", `${id} · ${so.spec}`);
+          log(
+            d,
+            me,
+            "Send-outs",
+            "Reported a send-out missing",
+            `${id} · ${so.spec} · last seen ${LAST_SEEN[seen as keyof typeof LAST_SEEN].toLowerCase()} · noticed by ${who.trim()}${steps.length ? ` · ${steps.length} trace step${steps.length === 1 ? "" : "s"}` : ""}`,
+          );
         });
-        say("Reported missing. Trace it, then close it as found, recollect or cancel.");
+        say(`${so.spec} reported missing. Trace it, then close it as found, recollect or cancel.`);
         onClose();
       }}
     >
@@ -421,23 +180,44 @@ function LostDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <Recorded
             head={`${so.spec} · ${PTS[so.pt]!.name}`}
             lines={[
+              `${so.spec} will be marked missing in transit; trace it`,
               last
                 ? `Last signed for: ${last.signed}, ${last.at}`
                 : "No hand-over signed after packing",
               seen ? `Last seen: ${LAST_SEEN[seen]}` : "Last seen: …",
+              note.trim() ? `Known: ${note.trim()}` : null,
+              who.trim() ? `Noticed by ${who.trim()}` : null,
+              ...steps.map((x) => `Trace step: ${x}`),
               "The clinician sees it as missing, being traced",
+              "Audit: reported a send-out missing",
               byLine(me),
             ]}
           />
         }
       >
+        <ItemCustody so={so} />
         <ChipPick<keyof typeof LAST_SEEN>
           label="Last seen"
           value={seen}
           onChange={setSeen}
           options={opts(LAST_SEEN)}
+          note={
+            last ? `Last signed hand-over: ${CUSTODY_WORD[last.step].toLowerCase()}` : undefined
+          }
         />
         <TextField label="What is known" value={note} onChange={setNote} rows={2} />
+        <TextField
+          label="Noticed by"
+          value={who}
+          onChange={setWho}
+          hint="Name and where they are, as the hub or partner said"
+        />
+        <ChipsMulti<Asked>
+          label="Already asked (optional)"
+          value={asked}
+          onChange={setAsked}
+          options={ASKED.map((k) => ({ value: k, label: LOST_STEP_WORD[k] }))}
+        />
         <Checkbox
           label="Open a nonconformity for it"
           checked={nc}
@@ -448,20 +228,33 @@ function LostDialog({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+const TOLD_HOW = {
+  phone: "By phone",
+  portal: "On their portal",
+  slip: "On a rejection slip",
+} as const;
+
 function RejectDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const so = s.sendouts.find((x) => x.id === id)!;
+  const got = so.custody?.find((c) => c.step === "received");
   const [why, setWhy] = useState<keyof typeof REJECT_WORD | "">("");
   const [note, setNote] = useState("");
   const [who, setWho] = useState("");
+  const [role, setRole] = useState("");
+  const [how, setHow] = useState<keyof typeof TOLD_HOW | "">("");
+  const [ref, setRef] = useState(got?.ref ?? "");
   const reason = reasonOf(REJECT_WORD, why, note);
+  const ours = transitCheck(so);
+  const aboutTransit = why === "time" || why === "temp";
+  const told = `${who.trim()}${role.trim() ? `, ${role.trim()}` : ""}${how ? `, ${TOLD_HOW[how].toLowerCase()}` : ""}`;
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
       title={`Refused by the partner · ${so.spec}`}
-      description={`${test(so.test).name} · ${partnerName(s, so.partner)}`}
+      description={`${test(so.test).name} · ${partnerName(s, so.partner)}${so.manifest ? ` · ${so.manifest}` : ""}`}
       submit="Record the refusal"
       missing={
         !why
@@ -470,16 +263,34 @@ function RejectDialog({ id, onClose }: { id: string; onClose: () => void }) {
             ? "Describe the reason"
             : who.trim().length < 3
               ? "Name who told us at the partner"
-              : undefined
+              : role.trim().length < 2
+                ? "Give their role"
+                : !how
+                  ? "Say how they told us"
+                  : undefined
       }
       onSubmit={() => {
         mut((d) => {
           const x = d.sendouts.find((y) => y.id === id)!;
-          x.problem = { kind: "rejected", at: stamp(), by: me, reason, steps: [] };
+          x.problem = {
+            kind: "rejected",
+            at: stamp(),
+            by: me,
+            reason,
+            steps: [],
+            found: "received",
+            told,
+          };
           x.events.push({ at: stamp(), what: `Refused by the partner: ${reason}`, by: me });
-          log(d, me, "Send-outs", "Recorded a refusal by the partner", `${id} · ${reason}`);
+          log(
+            d,
+            me,
+            "Send-outs",
+            "Recorded a refusal by the partner",
+            `${id} · ${so.spec} · ${reason} · told by ${told}${ref.trim() ? ` · their ref ${ref.trim()}` : ""}${aboutTransit ? ` · our transit record: ${lc(checkWord(ours))}` : ""}`,
+          );
         });
-        say("Refusal recorded. Close it with a recollection or a cancellation.");
+        say(`${so.spec} refused. Close it with a recollection or a cancellation.`);
         onClose();
       }}
     >
@@ -489,20 +300,37 @@ function RejectDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <Recorded
             head={`${so.spec} · ${PTS[so.pt]!.name}`}
             lines={[
+              `${so.spec} will be marked refused by the partner; recollect or cancel`,
               `Refused: ${reason || "…"}`,
-              `Told by ${who.trim() || "…"}`,
+              `Told by ${who.trim() ? told : "…"}`,
+              ref.trim() ? `Their reference ${ref.trim()}` : null,
+              aboutTransit ? `Our transit record: ${checkWord(ours)}` : null,
+              got ? null : "No receipt by the partner is recorded yet",
               "Counts in the partner's rejection rate",
+              "Audit: recorded a refusal by the partner",
               byLine(me),
             ]}
           />
         }
       >
+        <ItemCustody so={so} />
         <ChipPick<keyof typeof REJECT_WORD>
           label="Partner's reason"
           value={why}
           onChange={setWhy}
           options={opts(REJECT_WORD)}
         />
+        {aboutTransit ? (
+          <Inset>
+            <span className="flex flex-wrap items-center gap-1.5">
+              Our transit record <TransitTag c={ours} />
+            </span>
+            <span className="text-cap text-tk-ink-2">
+              {checkWord(ours)}
+              {breached(ours) ? "" : ". Ask the partner for their reading."}
+            </span>
+          </Inset>
+        ) : null}
         <TextField
           label={why === "other" ? "Reason" : "Note"}
           optional={why !== "other"}
@@ -510,7 +338,17 @@ function RejectDialog({ id, onClose }: { id: string; onClose: () => void }) {
           onChange={setNote}
           rows={2}
         />
-        <TextField label="Told by, at the partner" value={who} onChange={setWho} />
+        <div className="grid gap-3 @md:grid-cols-2">
+          <TextField label="Told by, at the partner" value={who} onChange={setWho} />
+          <TextField label="Their role" value={role} onChange={setRole} />
+        </div>
+        <ChipPick<keyof typeof TOLD_HOW>
+          label="How they told us"
+          value={how}
+          onChange={setHow}
+          options={opts(TOLD_HOW)}
+        />
+        <TextField label="Their reference" optional value={ref} onChange={setRef} />
       </DialogCols>
     </FormDialog>
   );
@@ -525,18 +363,23 @@ function CloseDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [step, setStep] = useState<keyof typeof LOST_STEP_WORD | "">("");
   const [stepNote, setStepNote] = useState("");
   const [out, setOut] = useState<ProblemOutcome | "">("");
+  const [where, setWhere] = useState("");
   const [told, setTold] = useState(false);
   const [note, setNote] = useState("");
   const outcomes: ProblemOutcome[] = lost
     ? ["found", "recollect", "cancelled"]
     : ["recollect", "cancelled"];
+  const since = outSince(so);
+  const c = since ? soFarCheck(so, since.hours) : null;
+  const risky = !c || breached(c) || c.kind === "unset" || c.kind === "if_cool";
+  const head = `${so.spec} · ${PTS[so.pt]!.name}`;
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
       title={`${lost ? "Trace" : "Close"} · ${so.spec}`}
-      description={`${lost ? "Missing in transit" : "Refused by the partner"}: ${p.reason}`}
+      description={`${problemWord(p)}: ${p.reason}`}
       submit={mode === "step" ? "Add the step" : "Close it"}
       missing={
         !mode
@@ -549,11 +392,13 @@ function CloseDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 : undefined
             : !out
               ? "Choose how it ends"
-              : out !== "found" && !told
-                ? "Tell the requester first"
-                : note.trim().length < 4
-                  ? "Write a closing note"
-                  : undefined
+              : out === "found" && where.trim().length < 3
+                ? "Say where it was found"
+                : out !== "found" && !told
+                  ? "Tell the requester first"
+                  : note.trim().length < 4
+                    ? "Write a closing note"
+                    : undefined
       }
       onSubmit={() => {
         let newId = "";
@@ -566,14 +411,24 @@ function CloseDialog({ id, onClose }: { id: string; onClose: () => void }) {
               what: `${LOST_STEP_WORD[step as keyof typeof LOST_STEP_WORD]}: ${stepNote.trim()}`,
               by: me,
             });
-            log(d, me, "Send-outs", "Added a trace step", `${id} · ${stepNote.trim()}`);
+            log(
+              d,
+              me,
+              "Send-outs",
+              "Added a trace step",
+              `${id} · ${so.spec} · ${stepNote.trim()}`,
+            );
             return;
           }
           q.outcome = out as ProblemOutcome;
           q.closed = `${stamp()} by ${me}: ${note.trim()}`;
           if (out === "found") {
             x.problem = undefined;
-            x.events.push({ at: stamp(), what: `Found: ${note.trim()}`, by: me });
+            x.events.push({
+              at: stamp(),
+              what: `Found (${where.trim()}): ${note.trim()}${c && risky ? `; ${lc(soFarWord(c))}` : ""}`,
+              by: me,
+            });
           } else {
             x.events.push({
               at: stamp(),
@@ -604,7 +459,7 @@ function CloseDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Send-outs",
             "Closed a send-out problem",
-            `${id} · ${OUTCOME_WORD[out as ProblemOutcome]}${newId ? ` · ${newId}` : ""}`,
+            `${id} · ${so.spec} · ${OUTCOME_WORD[out as ProblemOutcome]}${out === "found" ? ` (${where.trim()})` : ""}${newId ? ` · ${newId}` : ""} · ${note.trim()}`,
           );
         });
         say(
@@ -618,20 +473,53 @@ function CloseDialog({ id, onClose }: { id: string; onClose: () => void }) {
       }}
     >
       <DialogCols
-        asideLabel="Trace so far"
+        asideLabel="What will be recorded"
         aside={
-          <Side label={`Steps · ${p.steps.length}`}>
-            <Related
-              empty="No step recorded yet."
-              rows={p.steps.map((x, i) => ({
-                key: `${i}`,
-                title: x.what,
-                note: `${x.at} · ${x.by}`,
-              }))}
+          <>
+            <Recorded
+              head={head}
+              lines={
+                mode === "step"
+                  ? [
+                      step ? `Trace step: ${LOST_STEP_WORD[step]}` : "Trace step: …",
+                      stepNote.trim() || null,
+                      "Stays missing, being traced",
+                      "Audit: added a trace step",
+                      byLine(me),
+                    ]
+                  : mode === "close"
+                    ? [
+                        out ? `Ends: ${OUTCOME_WORD[out]}` : "Ends: …",
+                        out === "found"
+                          ? `Found (${where.trim() || "…"}); back on the board as Out`
+                          : null,
+                        out === "recollect"
+                          ? `A new referral for ${test(so.test).name} waits for the new sample`
+                          : null,
+                        out === "cancelled"
+                          ? "No result will come; the clinician sees it closed"
+                          : null,
+                        note.trim() || null,
+                        "Audit: closed a send-out problem",
+                        byLine(me),
+                      ]
+                    : ["Choose a trace step or close it"]
+              }
             />
-          </Side>
+            <Side label={`Trace so far · ${p.steps.length}`}>
+              <Related
+                empty="No step recorded yet."
+                rows={p.steps.map((x, i) => ({
+                  key: `${i}`,
+                  title: x.what,
+                  note: `${x.at} · ${x.by}`,
+                }))}
+              />
+            </Side>
+          </>
         }
       >
+        <ItemCustody so={so} />
         {lost ? (
           <ChipPick<"step" | "close">
             label="Now"
@@ -662,6 +550,27 @@ function CloseDialog({ id, onClose }: { id: string; onClose: () => void }) {
               onChange={setOut}
               options={outcomes.map((o) => ({ value: o, label: OUTCOME_WORD[o] }))}
             />
+            {out === "found" ? (
+              <>
+                <TextField
+                  label="Where it was found"
+                  value={where}
+                  onChange={setWhere}
+                  placeholder="In the hub's cool box"
+                />
+                {risky ? (
+                  <Inset>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {c ? <SoFarTag c={c} /> : <Tag>No timed hand-over</Tag>}
+                    </span>
+                    <span className="text-cap text-tk-ink-2">
+                      {c ? soFarWord(c) : "Time in transit cannot be counted"}. The partner may
+                      refuse it; a recollection may be safer.
+                    </span>
+                  </Inset>
+                ) : null}
+              </>
+            ) : null}
             {out && out !== "found" ? (
               <Checkbox
                 label={`The requester for ${PTS[so.pt]!.name} has been told`}
@@ -854,11 +763,11 @@ export function SendoutActDialogs() {
   const k = `${ask.act}-${ask.id}`;
   switch (ask.act) {
     case "handover":
-      return <HandoverDialog key={k} id={ask.id} onClose={close} />;
+      return <CustodyStepDialog key={k} id={ask.id} step="courier" onClose={close} />;
     case "hub":
-      return <HubDialog key={k} id={ask.id} onClose={close} />;
+      return <CustodyStepDialog key={k} id={ask.id} step="hub" onClose={close} />;
     case "receive":
-      return <ReceiveDialog key={k} id={ask.id} onClose={close} />;
+      return <CustodyStepDialog key={k} id={ask.id} step="received" onClose={close} />;
     case "lost":
       return <LostDialog key={k} id={ask.id} onClose={close} />;
     case "reject":

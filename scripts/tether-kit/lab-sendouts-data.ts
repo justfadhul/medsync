@@ -25,7 +25,56 @@ export interface Custody {
   /** Who signed for the box at this hand-over. */
   signed: string;
   note?: string;
+  /** The signer's role and organisation, how they signed, and what was checked at this hand-over. */
+  role?: string;
+  org?: string;
+  how?: SignHow;
+  /** The number read off the box label, and the seal. */
+  box?: string;
+  seal?: SealState;
+  /** This specimen at this hand-over: present, or damaged or leaking. */
+  check?: ItemCheck;
+  /** Cold chain: the cool box, and a logger or thermometer reading (°C) at this hand-over. */
+  cool?: CoolBox;
+  logger?: number;
+  /** The partner's own reference for this specimen. */
+  ref?: string;
+  /** Anything in the box that was not on the manifest. */
+  extra?: string;
 }
+
+/** What was found for one specimen at a hand-over. */
+export type ItemCheck = "present" | "missing" | "damaged";
+export const ITEM_CHECK_WORD: Record<ItemCheck, string> = {
+  present: "Present",
+  missing: "Missing",
+  damaged: "Damaged or leaking",
+};
+export type SealState = "intact" | "broken";
+export const SEAL_WORD: Record<SealState, string> = {
+  intact: "Seal intact",
+  broken: "Seal broken or tampered",
+};
+export type CoolBox = "cold" | "warm" | "none";
+export const COOL_WORD: Record<CoolBox, string> = {
+  cold: "Cool, ice packs firm",
+  warm: "Ice packs soft or box warm",
+  none: "No cool box",
+};
+export type SignHow = "paper" | "screen" | "tracking" | "portal" | "phone";
+export const SIGN_HOW_WORD: Record<SignHow, string> = {
+  paper: "Signed the printed manifest",
+  screen: "Signed on this screen",
+  tracking: "Hub sample tracking",
+  portal: "Partner's portal",
+  phone: "By phone, signature to follow",
+};
+/** How a hand-over can be signed, by step. */
+export const SIGN_HOW_AT: Record<Exclude<CustodyStep, "packed">, SignHow[]> = {
+  courier: ["paper", "screen"],
+  hub: ["paper", "tracking", "phone"],
+  received: ["paper", "portal", "tracking", "phone"],
+};
 
 /** A reading of the box in transit: hours from collection to receipt, and the logger's lowest and highest. */
 export interface Transit {
@@ -54,7 +103,17 @@ export interface SoProblem {
   closed?: string;
   /** The referral raised for the recollected specimen. */
   recollect?: string;
+  /** The hand-over at which it was found missing or damaged, and who at the partner told us (a refusal). */
+  found?: CustodyStep;
+  told?: string;
 }
+/** A problem in words: where it was found as well as what it is. */
+export const problemWord = (p: SoProblem) =>
+  p.kind === "lost"
+    ? "Missing in transit"
+    : p.found === "hub"
+      ? "Damaged, found at the hub"
+      : "Refused by the partner";
 
 export const LOST_STEP_WORD = {
   courier: "Asked the courier",
@@ -284,7 +343,7 @@ export function transitCheck(so: SendOut): TransitCheck {
   const allowed = Math.max(...fits.map((h) => h.hours));
   return t.hours > allowed ? { kind: "long", allowed } : { kind: "ok", allowed };
 }
-export const breached = (c: TransitCheck) =>
+export const breached = (c: { kind: string }) =>
   c.kind === "warm" || c.kind === "cold" || c.kind === "long";
 export const hoursWord = (h: number) => (h >= 48 && h % 24 === 0 ? `${h / 24} days` : `${h} h`);
 export function checkWord(c: TransitCheck): string {
@@ -320,7 +379,7 @@ export const pendingWord = (x: SendOut) =>
   x.problem && !x.problem.outcome
     ? x.problem.kind === "lost"
       ? "Missing in transit, being traced"
-      : "Refused by the partner"
+      : problemWord(x.problem)
     : x.recollectOf && x.stage === "to_refer"
       ? "A new sample is needed"
       : x.stage === "back"
@@ -330,5 +389,65 @@ export const pendingWord = (x: SendOut) =>
             ? `Overdue, expected ${x.due}`
             : `Expected ${x.due}`
           : `Not sent yet, expected ${x.due}`;
+
+/* ─── Time in transit so far ──────────────────────────────────────────────────────────────────────── */
+
+/** Cold chain by the test's rule: yes when a 2–8 °C hold is set, no when the rule has none, unset without a rule. */
+export function coldChain(testId: string): "yes" | "no" | "unset" {
+  const r = STABILITY[testId];
+  if (!r) return "unset";
+  return r.holds.some((h) => h.upTo <= 8) ? "yes" : "no";
+}
+
+/** Within the limit only if kept no warmer than `upTo` °C: no reading says whether it was. */
+export type SoFar =
+  | TransitCheck
+  | { kind: "if_cool"; upTo: number; allowed: number }
+  | { kind: "any_temp"; upTo: number; allowed: number };
+
+/**
+ * A specimen `hours` into transit against its rule. With a reading (this step's, or the trip's so far) the rule
+ * engine decides; without one, it is within at any allowed temperature, within only if kept cool, or past every
+ * hold.
+ */
+export function soFarCheck(so: SendOut, hours: number, reading?: number | null): SoFar {
+  const rule = STABILITY[so.test];
+  if (!rule) return { kind: "unset", why: UNSET_WHY[so.test] ?? "No rule set" };
+  const t = so.transit;
+  if (t || (reading !== undefined && reading !== null)) {
+    const lo = Math.min(...[t?.min, reading].filter((v): v is number => typeof v === "number"));
+    const hi = Math.max(...[t?.max, reading].filter((v): v is number => typeof v === "number"));
+    return transitCheck({
+      ...so,
+      transit: { hours: Math.max(hours, t?.hours ?? 0), min: lo, max: hi, how: "So far" },
+    });
+  }
+  const warmest = rule.holds.reduce((a, h) => (h.upTo > a.upTo ? h : a));
+  if (hours <= warmest.hours)
+    return { kind: "any_temp", upTo: warmest.upTo, allowed: warmest.hours };
+  const cool = rule.holds.filter((h) => hours <= h.hours);
+  if (cool.length) {
+    const best = cool.reduce((a, h) => (h.upTo > a.upTo ? h : a));
+    return { kind: "if_cool", upTo: best.upTo, allowed: best.hours };
+  }
+  return { kind: "long", allowed: Math.max(...rule.holds.map((h) => h.hours)) };
+}
+export const soFarWord = (c: SoFar) =>
+  c.kind === "if_cool"
+    ? `Within ${hoursWord(c.allowed)} only if kept at ${c.upTo} °C or cooler`
+    : c.kind === "any_temp"
+      ? `Within ${hoursWord(c.allowed)} at up to ${c.upTo} °C`
+      : checkWord(c);
+
+/** A sentence lower-cased at its first letter only, so units such as °C keep their capitals. */
+export const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** Hours as words: "51 h", or "3 days 4 h" from two days on. */
+export function spanWord(h: number) {
+  const r = Math.round(h);
+  if (r < 48) return `${r} h`;
+  const d = Math.floor(r / 24);
+  return r % 24 ? `${d} days ${r % 24} h` : `${d} days`;
+}
 
 export const SO_SOURCES = [WHO_VL, COBAS_DBS, XPERT];

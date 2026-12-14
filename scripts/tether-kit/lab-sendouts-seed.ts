@@ -77,7 +77,43 @@ export const soPartners = (): Partner[] => [
 
 const HUB_RIDER = "Hub rider, Ivan Kato";
 
+/** A box that left this morning and waits for its hub sign-in (MF-28): packed and handed over today. */
+const mf28 = (id: string, spec: string, pt: string, t: string, form: string): SendOut => ({
+  id,
+  spec,
+  pt,
+  test: t,
+  partner: "pa",
+  stage: "out",
+  route: "hub",
+  payer: "programme",
+  formNo: form,
+  manifest: "MF-28",
+  sent: "Friday 11 December",
+  due: "Friday 25 December",
+  custody: [
+    { step: "packed", at: "today 07:45", by: "Denis Opio", signed: "Denis Opio" },
+    {
+      step: "courier",
+      at: "today 08:20",
+      by: "Denis Opio",
+      signed: "Ivan Kato",
+      role: "Hub rider",
+      org: "Lubiri hub laboratory (demo)",
+      how: "paper",
+      box: "MF-28",
+      seal: "intact",
+      check: "present",
+      cool: t === "vl" ? "cold" : undefined,
+    },
+  ],
+  events: [{ at: "today 08:20", what: "Signed for by Ivan Kato on MF-28", by: "Denis Opio" }],
+});
+
 export const soSendouts = (): SendOut[] => [
+  mf28("RF-210", "LB-4141", "p15", "vl", "VL-55190"),
+  mf28("RF-211", "LB-4142", "p21", "vl", "VL-55191"),
+  mf28("RF-212", "LB-4143", "p19", "hbv", "CPHL-88260"),
   {
     id: "RF-208",
     spec: "LB-4131",
@@ -406,6 +442,14 @@ export const soSendouts = (): SendOut[] => [
 ];
 
 export const soManifests = (): Manifest[] => [
+  {
+    id: "MF-28",
+    partner: "pa",
+    items: ["RF-210", "RF-211", "RF-212"],
+    state: "handed_over",
+    prints: 1,
+    courier: `${HUB_RIDER}, Friday 11 December`,
+  },
   {
     id: "MF-27",
     partner: "pa",
