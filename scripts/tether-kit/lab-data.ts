@@ -24,6 +24,7 @@ import type {
   Transit,
 } from "./lab-sendouts-data";
 import type { StockX, StockXAsk } from "./lab-stock-x";
+import type { StoreAsk, StoreState } from "./lab-storage-data";
 import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
@@ -56,7 +57,8 @@ export type Page =
   | "transfusion"
   | "micro"
   | "orders"
-  | "schedule";
+  | "schedule"
+  | "storage";
 export type Role = "tech" | "lead";
 export const ROLE_WORD: Record<Role, string> = {
   tech: "Lab technologist",
@@ -1544,6 +1546,8 @@ export interface LabState {
   qm: QmState;
   /** The staff rota: shifts, benches, leave, training, swaps and its change history (lab-schedule-data.ts). */
   sched?: SchedState;
+  /** Sample storage: units, kept samples, retrievals and disposals (lab-storage-data.ts). */
+  store: StoreState;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1798,7 +1802,8 @@ export type Ask =
   | { kind: "micro"; act: string; id: string; iso?: string }
   /** The lab request form (lab-request.tsx). */
   | { kind: "lab_request" }
-  | PreAsk;
+  | PreAsk
+  | StoreAsk;
 
 export interface LabDesk {
   s: LabState;

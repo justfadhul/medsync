@@ -15,6 +15,7 @@ import { qmSeed } from "./lab-quality-qm-seed";
 import { schedSeed } from "./lab-schedule-seed";
 import { PARTNER_MON, soInvoices, soManifests, soPartners, soSendouts } from "./lab-sendouts-seed";
 import { UG_ITEMS, UG_LOTS, withStockX } from "./lab-stock-x";
+import { STORE_EQUIPMENT, storeSeed } from "./lab-storage-seed";
 import { txSeed } from "./lab-transfusion-seed";
 
 const at = (t: string) => {
@@ -2243,6 +2244,7 @@ export function seed(role: Role = "tech"): LabState {
         ],
       },
       ...MORE_EQUIPMENT,
+      ...STORE_EQUIPMENT,
     ],
     items: [
       {
@@ -3052,5 +3054,6 @@ export function seed(role: Role = "tech"): LabState {
     soInvoices: soInvoices(),
     qm: qmSeed(),
     sched: schedSeed(),
+    store: storeSeed(),
   });
 }
