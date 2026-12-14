@@ -6,7 +6,7 @@
  */
 import type { DeskPageDef } from "./desk-frame";
 import type { ShiftMark } from "./desk-parts";
-import type { Ask, LabState, Page, Role, Stage, TestSection } from "./lab-data";
+import type { Ask, Equipment, LabState, Page, Role, Stage, TestSection } from "./lab-data";
 import type { Hue } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
 import {
@@ -46,6 +46,7 @@ import {
   alertResult,
   analyserDown,
   ANALYSERS,
+  HELD_LOT,
   lateBy,
   LEVEL_WORD,
   NOW,
@@ -61,7 +62,7 @@ import {
   TESTS,
   useLab,
 } from "./lab-data";
-import { SPEC_WORD } from "./lab-micro-data";
+import { SPEC_WORD, whenWord } from "./lab-micro-data";
 import { pctOr, QcTag, ServiceTag } from "./lab-parts";
 
 /* ─── Work, for Today and the menu counts ─────────────────────────────────────────────────────────── */
@@ -78,6 +79,19 @@ export interface Work {
 }
 const BOTH: Role[] = ["tech", "lead"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Open criticals to phone: the bench's alerts and microbiology's, as the Criticals page counts them. */
+export const openCriticals = (s: LabState) =>
+  s.alerts.filter((a) => a.state === "open").length +
+  s.micro.cultures.filter((c) => c.crit?.state === "open").length;
+/** Maintenance (not a temperature reading) past its date, as the Equipment page's "overdue" counts it. */
+const pmLate = (e: Equipment) =>
+  e.schedule.find(
+    (x) => !x.what.startsWith("Temperature reading") && (x.overdue || (x.dueIn ?? 99) < 0),
+  );
+/** In use, with maintenance or calibration past its date: the Equipment page's "PM or calibration overdue". */
+export const eqOverdue = (e: Equipment) =>
+  e.state !== "retired" && (!!pmLate(e) || (e.calDueIn ?? 99) < 0);
 
 export function work(s: LabState): Work[] {
   const out: Work[] = [];
@@ -191,8 +205,8 @@ export function work(s: LabState): Work[] {
         ask: { kind: "qcrun", plan: p.id },
       });
   }
-  for (const e of s.equipment) {
-    const over = e.schedule.find((x) => x.overdue);
+  for (const e of s.equipment.filter((x) => x.state !== "retired")) {
+    const over = pmLate(e);
     if (over)
       out.push({
         key: `eq:${e.id}`,
@@ -203,6 +217,16 @@ export function work(s: LabState): Work[] {
         roles: BOTH,
         to: ["equipment", e.id],
         ask: { kind: "eqlog", id: e.id, log: "maintenance" },
+      });
+    if ((e.calDueIn ?? 99) < 0)
+      out.push({
+        key: `cal:${e.id}`,
+        group: "Equipment",
+        title: `Calibration: ${e.name}`,
+        sub: `Was due ${e.calDue ?? "before today"}`,
+        late: true,
+        roles: BOTH,
+        to: ["equipment", e.id],
       });
     if (e.temps && !e.temps.some((t) => t.slot === "pm"))
       out.push({
@@ -215,12 +239,12 @@ export function work(s: LabState): Work[] {
         ask: { kind: "eqlog", id: e.id, log: "temperature" },
       });
   }
-  const accept = s.lots.filter((l) => l.state === "received" || l.state === "in_acceptance");
+  const accept = s.lots.filter((l) => HELD_LOT.includes(l.state));
   if (accept.length)
     out.push({
       key: "lots",
       group: "Stock",
-      title: `${plural(accept.length, "lot")} to accept before use`,
+      title: `${plural(accept.length, "lot")} held, not usable until accepted`,
       sub: accept.map((l) => l.lot).join(" · "),
       roles: BOTH,
       to: ["stock", "accept"],
@@ -235,7 +259,7 @@ export function work(s: LabState): Work[] {
       roles: BOTH,
       to: ["sendouts", "board"],
     });
-  for (const x of s.sendouts.filter((y) => y.stage === "back"))
+  for (const x of s.sendouts.filter((y) => y.stage === "back" && !y.result && !y.filed))
     out.push({
       key: `back:${x.id}`,
       group: "Send-outs",
@@ -274,7 +298,7 @@ export function work(s: LabState): Work[] {
       roles: ["lead"],
       to: ["quality", `nc|${n.id}`],
     });
-  for (const g of s.signs.filter((y) => !y.signed))
+  for (const g of s.signs.filter((y) => !y.signed && !y.done && !y.returned))
     out.push({
       key: `sg:${g.id}`,
       group: "Set-up",
@@ -711,6 +735,8 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
     (x) => lateBy(x) > 0,
   );
   const open = s.alerts.filter((a) => a.state === "open");
+  const microOpen = s.micro.cultures.filter((c) => c.crit?.state === "open");
+  const lateWork = all.filter((w) => w.late);
   const qcAct = s.plans.filter((p) => ["failed", "not_run_in_window"].includes(qcStatus(s, p.id)));
   const released = s.specs.filter((x) => x.stage === "released" && x.received && x.released);
   const tats = released.map((x) => (clockMins(x.released!) ?? 0) - (clockMins(x.received!) ?? 0));
@@ -744,15 +770,18 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
     },
     {
       label: "Criticals to phone",
-      value: open.length,
-      note: open.length ? `${open.filter((a) => a.level > 0).length} escalated` : "None open",
+      value: open.length + microOpen.length,
+      note:
+        open.length + microOpen.length
+          ? `${open.filter((a) => a.level > 0).length} escalated`
+          : "None open",
       icon: BellRingIcon,
       open: () => go("criticals"),
     },
     {
-      label: "Late now",
-      value: lateNow.length,
-      note: "Past the test's stated time",
+      label: "Late work",
+      value: lateWork.length,
+      note: `${plural(lateNow.length, "specimen")} past the stated time`,
       icon: ClockIcon,
       open: () => {
         setWho("all");
@@ -936,26 +965,50 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
           <section aria-labelledby="to-phone" className="flex flex-col gap-2.5">
             <h2 id="to-phone" className="text-title text-tk-ink m-0 font-semibold">
               Criticals to phone{" "}
-              <span className={cx("text-tk-ink-3 font-normal", NUM)}>{open.length}</span>
+              <span className={cx("text-tk-ink-3 font-normal", NUM)}>
+                {open.length + microOpen.length}
+              </span>
             </h2>
-            {open.length ? (
-              open.map((a) => (
-                <CriticalResult
-                  key={a.id}
-                  word="Critical"
-                  result={{ key: a.id, ...alertResult(a) }}
-                  told={`${ptLine(a.pt)} · raised ${a.raised} · ${LEVEL_WORD[a.level].toLowerCase()} told`}
-                  action={
-                    <Button
-                      size="s"
-                      tone="primary"
-                      onClick={() => (go("criticals"), setAsk({ kind: "call", id: a.id }))}
-                    >
-                      Phone
-                    </Button>
-                  }
-                />
-              ))
+            {open.length + microOpen.length ? (
+              [
+                ...open.map((a) => (
+                  <CriticalResult
+                    key={a.id}
+                    word="Critical"
+                    result={{ key: a.id, ...alertResult(a) }}
+                    told={`${ptLine(a.pt)} · raised ${a.raised} · ${LEVEL_WORD[a.level].toLowerCase()} told`}
+                    action={
+                      <Button
+                        size="s"
+                        tone="primary"
+                        onClick={() => (go("criticals"), setAsk({ kind: "call", id: a.id }))}
+                      >
+                        Phone
+                      </Button>
+                    }
+                  />
+                )),
+                ...microOpen.map((c) => (
+                  <CriticalResult
+                    key={c.id}
+                    word="Critical"
+                    result={{ key: c.id, name: SPEC_WORD[c.type], value: c.crit!.what }}
+                    told={`${ptLine(c.pt)} · ${c.id} · raised ${whenWord(c.crit!.raised)}`}
+                    action={
+                      <Button
+                        size="s"
+                        tone="primary"
+                        onClick={() => (
+                          go("micro", c.id),
+                          setAsk({ kind: "micro", act: "call", id: c.id })
+                        )}
+                      >
+                        Phone
+                      </Button>
+                    }
+                  />
+                )),
+              ]
             ) : (
               <p className="text-cap text-tk-ink-3 m-0">
                 No critical result is waiting to be acknowledged.

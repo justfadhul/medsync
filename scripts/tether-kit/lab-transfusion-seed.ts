@@ -100,7 +100,7 @@ export function txSeed(): TxState {
   const [tum1] = add("plt", "B", "pos", [1], {
     state: "quarantined",
     reservedFor: "TR-0406",
-    issue: { at: "17:05", collector: "Nurse Paul Okot", by: "Esther Kyomuhendo" },
+    issue: { at: "Thursday 17:05", collector: "Nurse Paul Okot", by: "Esther Kyomuhendo" },
     transfused: { at: "Thursday 17:20", by: "Ward 3 nurse" },
   });
   const [any1] = add("rcc", "A", "pos", [24], {
@@ -120,7 +120,7 @@ export function txSeed(): TxState {
   const [tumOld] = add("wb", "B", "pos", [12], {
     state: "transfused",
     reservedFor: "TR-0398",
-    issue: { at: "11:15", collector: "Nurse Paul Okot", by: "Denis Opio" },
+    issue: { at: "Monday 11:15", collector: "Nurse Paul Okot", by: "Denis Opio" },
     transfused: { at: "Monday 11:30", by: "Ward 3 nurse" },
   });
   const [gone] = add("wb", "O", "pos", [-2], {

@@ -594,10 +594,15 @@ export function CriticalsPage() {
           },
           {
             label: "Phoned today",
-            value: s.alerts.reduce(
-              (n, a) => n + a.calls.filter((c) => !c.at.includes("day")).length,
-              0,
-            ),
+            value:
+              s.alerts.reduce(
+                (n, a) => n + a.calls.filter((c) => !c.at.includes("day")).length,
+                0,
+              ) +
+              s.micro.cultures.reduce(
+                (n, c) => n + (c.crit?.calls.filter((x) => /^\d\d:\d\d$/.test(x.at)).length ?? 0),
+                0,
+              ),
             note: "Every call is logged",
             icon: PhoneIcon,
             open: () => setView("criticals", "open"),

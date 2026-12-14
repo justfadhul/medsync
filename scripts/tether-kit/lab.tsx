@@ -35,6 +35,7 @@ import { Button, RadioGroup, useToasts } from "@/components/tether-kit";
 import { DeskFrame, FormDialog, Line, Lines } from "./desk-frame";
 import { BenchDialogs, BenchPage, CriticalsPage, ResultsPage } from "./lab-bench";
 import {
+  HELD_LOT,
   HOSPITAL,
   LabContext,
   LEAD_ONLY,
@@ -65,7 +66,7 @@ import { seed } from "./lab-seed";
 import { SendoutDialogs, SendoutsPage } from "./lab-sendouts";
 import { SetupDialogs, SetupPage } from "./lab-setup";
 import { StockDialogs, StockPage } from "./lab-stock";
-import { needs, NeedsPage, TodayPage, work } from "./lab-today";
+import { eqOverdue, needs, NeedsPage, openCriticals, TodayPage, work } from "./lab-today";
 import { TransfusionDialogs, TransfusionPage } from "./lab-transfusion";
 import { stageOf } from "./lab-transfusion-data";
 
@@ -319,22 +320,25 @@ export function LabSite() {
     today: work(s).filter((w) => w.roles.includes(role)).length,
     needs: all.length,
     bench: n("to_receive") + n("verify") + n("release"),
-    criticals: s.alerts.filter((a) => a.state === "open").length,
+    criticals: openCriticals(s),
     micro: s.micro.cultures.filter((c) => c.crit?.state === "open").length,
     sendouts:
-      s.sendouts.filter((x) => x.stage === "to_refer" || x.overdue || x.stage === "back").length +
-      s.unmatched.filter((u) => !u.resolved).length,
+      s.sendouts.filter(
+        (x) =>
+          !x.filed &&
+          x.problem?.outcome !== "cancelled" &&
+          (x.stage === "to_refer" || x.overdue || (x.stage === "back" && !x.result)),
+      ).length + s.unmatched.filter((u) => !u.resolved).length,
     quality: s.ncs.filter((x) => x.status !== "closed").length,
-    equipment: s.equipment.filter((e) => e.state === "down" || e.schedule.some((x) => x.overdue))
-      .length,
-    stock: s.lots.filter((l) => l.state === "received" || l.state === "in_acceptance").length,
-    setup: s.signs.filter((g) => !g.signed).length,
-    orders: s.pre.orders.filter((o) => o.state === "new" || o.state === "to_collect").length,
+    equipment: s.equipment.filter((e) => e.state === "down" || eqOverdue(e)).length,
+    stock: s.lots.filter((l) => HELD_LOT.includes(l.state)).length,
+    setup: s.signs.filter((g) => !g.done && !g.returned).length,
+    orders: s.pre.orders.filter((o) => ["new", "queried", "to_collect"].includes(o.state)).length,
     downtime: dtCount(s),
     transfusion:
       s.tx.requests.filter((r) =>
-        ["received", "grouped", "screened", "crossmatched"].includes(stageOf(s.tx, r)),
-      ).length + s.tx.reactions.filter((r) => r.state === "open").length,
+        ["received", "grouped", "screened", "crossmatched", "ready"].includes(stageOf(s.tx, r)),
+      ).length + s.tx.reactions.filter((r) => r.state !== "closed").length,
   };
   const runJob = (id: string) => {
     const j = JOBS.find((x) => x.id === id);
