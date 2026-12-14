@@ -64,10 +64,11 @@ const LAB_NAME = `Laboratory, ${HOSPITAL}`;
 const LAB_CONTACT = "Lab reception, extension 214 (sample), open 24 hours";
 /**
  * Tests whose values never go to the patient by SMS, WhatsApp, email or the app: the message says a result is
- * ready and the clinician gives it (counselling first, ISO 15189 7.4.1.4 d). HIV is held by the owner's decision;
- * the rest of the list is sample.
+ * ready and the clinician gives it (counselling first, ISO 15189 7.4.1.4 d). By the owner's decision: HIV, hepatitis B
+ * and syphilis (results that need counselling or partner notification). Hepatitis C, pregnancy, TB, histology and
+ * sickle cell join the list when the desk carries them.
  */
-const SMS_HOLD = new Set(["hiv", "hbv"]);
+const SMS_HOLD = new Set(["hiv", "hbsag", "hbv", "syph"]);
 
 /** "Grace Namutebi" as FAMILY, Given: the identity order of every single-patient view. */
 const familyFirst = (name: string) => {
@@ -259,7 +260,8 @@ function demoPoints(sp: Spec, vals: Record<string, string>) {
 export function historyOf(s: LabState, sp: Spec): HistCol[] {
   const vals = reportValues(sp);
   const cols: HistCol[] = [];
-  const demo = demoPoints(sp, valuesOf(sp));
+  // Invented earlier columns fill out a history that exists; a test done only once gets none.
+  const demo = sp.last || sp.delta ? demoPoints(sp, valuesOf(sp)) : DEMO_BACK.map(() => ({}));
   DEMO_BACK.forEach((back, i) => {
     if (Object.keys(demo[i]!).length)
       cols.push({ key: `demo${back}`, label: dayWord(back), demo: true, back, values: demo[i]! });
@@ -695,9 +697,11 @@ export function ReportDoc({ sp }: { sp: Spec }) {
         />
       </section>
 
-      <section aria-label="Cumulative" className="rep-cum border-tk-line border-t pt-3">
-        <Cumulative sp={sp} />
-      </section>
+      {historyOf(s, sp).length > 1 ? (
+        <section aria-label="Cumulative" className="rep-cum border-tk-line border-t pt-3">
+          <Cumulative sp={sp} />
+        </section>
+      ) : null}
 
       <footer className="border-tk-line text-cap text-tk-ink-3 flex flex-col gap-0.5 border-t pt-3">
         <span>
