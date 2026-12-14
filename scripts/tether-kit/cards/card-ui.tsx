@@ -235,8 +235,8 @@ export interface Tile {
 }
 
 /**
- * The person's identity: name, then sex, age and date of birth, the card's numbers and the address, then a strip of
- * tiles with what the reader asks first. Not the kit's PatientBar: these cards keep allergies and weight their own
+ * The person's identity, compact: name with sex, age and date of birth, the card's numbers and the address, the place
+ * below, then a strip of tiles with what the reader asks first (beside the identity on a wide container; owner, 14 Dec). Not the kit's PatientBar: these cards keep allergies and weight their own
  * way, and the bar would mark a missing allergy in amber where it is not a clinical gap.
  */
 export function IdentityHeader({
@@ -251,29 +251,28 @@ export function IdentityHeader({
   tiles: readonly Tile[];
 }) {
   return (
-    <header className="rounded-card border-tk-line bg-tk-surface @container flex flex-col border">
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-3.5">
-        <span className="flex min-w-0 flex-1 basis-80 items-start gap-3">
-          <Avatar name={name} size="l" />
-          <span className="flex min-w-0 flex-col gap-1">
-            <span className="text-head text-tk-ink font-semibold">{name}</span>
+    <header className="rounded-card border-tk-line bg-tk-surface @container flex flex-col border @4xl:flex-row">
+      <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+        <Avatar name={name} size="l" />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <span className="text-title text-tk-ink font-semibold">{name}</span>
             <span className={cx("text-cap text-tk-ink-2 flex flex-wrap gap-x-3 gap-y-0.5", NUM)}>
               {facts.map((f, i) => (
                 <span key={i}>{f}</span>
               ))}
             </span>
           </span>
-        </span>
-        <span className="flex min-w-0 flex-col items-start gap-0.5 @2xl:items-end">
-          <span className="text-ui text-tk-ink font-medium">{place.title}</span>
-          <span className="text-cap text-tk-ink-3">{place.note}</span>
+          <span className="text-cap text-tk-ink-3">
+            <span className="text-tk-ink-2 font-medium">{place.title}</span> · {place.note}
+          </span>
         </span>
       </div>
-      <dl className="border-tk-line divide-tk-line m-0 grid grid-cols-2 border-t @2xl:grid-cols-4 @2xl:divide-x">
+      <dl className="border-tk-line divide-tk-line m-0 grid grid-cols-2 border-t @2xl:grid-cols-4 @2xl:divide-x @4xl:flex-1 @4xl:border-t-0 @4xl:border-l">
         {tiles.map((t) => (
-          <div key={t.label} className="flex min-w-0 flex-col gap-1 px-4 py-3">
+          <div key={t.label} className="flex min-w-0 flex-col justify-center gap-0.5 px-3 py-2">
             <dt className="text-cap text-tk-ink-3">{t.label}</dt>
-            <dd className={cx("text-body text-tk-ink m-0 font-semibold", NUM)}>{t.value}</dd>
+            <dd className={cx("text-ui text-tk-ink m-0 font-semibold", NUM)}>{t.value}</dd>
             {t.note ? <dd className="text-cap text-tk-ink-3 m-0">{t.note}</dd> : null}
           </div>
         ))}
@@ -342,19 +341,19 @@ export function SheetSection({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-[0.55em] pt-[1.1em]">
+    <section className="flex flex-col gap-[0.8em] pt-[1.2em]">
       <h3 className="border-tk-line m-0 flex flex-wrap items-baseline justify-between gap-x-2 border-b pb-[0.3em]">
         <span className="text-tk-ink text-[1em] font-semibold">{title}</span>
         {source ? <span className="text-tk-ink-3 text-[0.75em] font-normal">{source}</span> : null}
       </h3>
-      <dl className="m-0 grid grid-cols-1 gap-x-[1.4em] gap-y-[0.6em] @xs:grid-cols-2">
+      <dl className="m-0 grid grid-cols-1 gap-x-[1.4em] gap-y-[0.9em] @xs:grid-cols-2">
         {children}
       </dl>
     </section>
   );
 }
 
-/** One attribute: a small quiet label over a strong value. `wide` takes both columns. */
+/** One attribute: a small quiet label over a strong value; a show rule ("If …") on its own line under the label. */
 export function Attr({
   label,
   note,
@@ -370,7 +369,7 @@ export function Attr({
     <div className={cx("flex min-w-0 flex-col gap-[0.15em]", wide && "@xs:col-span-2")}>
       <dt className="text-tk-ink-3 text-[0.78em]">
         {label}
-        {note ? <span className="text-tk-ink-3"> · {note}</span> : null}
+        {note ? <span className="text-tk-ink-3 block text-[0.9em]">{note}</span> : null}
       </dt>
       <dd className="text-tk-ink m-0 font-medium">{children}</dd>
     </div>
@@ -435,7 +434,13 @@ export function SheetValue({
   if (blank) {
     if (f.options)
       return (
-        <span className="flex flex-wrap gap-x-[0.9em] gap-y-[0.25em]">
+        <span
+          className={
+            f.options.length > 4
+              ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-x-[0.9em] gap-y-[0.25em]"
+              : "flex flex-wrap gap-x-[1.2em] gap-y-[0.25em]"
+          }
+        >
           {f.options.map((o) => (
             <TickBox key={o.value} label={o.label} />
           ))}
@@ -493,5 +498,88 @@ export function SignOff({
       </div>
       {note ? <div className="text-tk-ink-3 text-[0.72em]">{note}</div> : null}
     </footer>
+  );
+}
+
+/* ─── A patient-held card, landscape (owner, 14 Dec 2026) ───────────────────────────────────────────── */
+
+const COLS: Record<number, string> = {
+  1: "",
+  2: "@md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]",
+  3: "@md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]",
+};
+
+/**
+ * A card the patient holds, wider than tall like a bank card scaled up (1.6 : 1): a slim header row (where and what
+ * on the left, the card's number and date on the right), then up to three columns side by side with hairlines
+ * between them, then a quiet strip with who signed. Below a 28rem container the columns stack, so a phone never
+ * scrolls sideways. Sized in em, so the same card serves the screen and the paper.
+ */
+export function LandscapeCard({
+  kicker,
+  title,
+  corner,
+  columns,
+  foot,
+}: {
+  kicker: string;
+  title: string;
+  /** The top right: the card's number and its date. */
+  corner?: ReactNode;
+  columns: readonly ReactNode[];
+  foot?: readonly { label: string; value?: ReactNode }[];
+}) {
+  return (
+    <div className="text-tk-ink @container">
+      <div className="flex flex-col @md:aspect-[1.6]">
+        <div className="border-tk-line flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-b pb-[0.6em]">
+          <span className="flex min-w-0 flex-col gap-[0.1em]">
+            <span className="text-tk-ink-3 text-[0.78em]">{kicker}</span>
+            <span className="text-[1.15em] leading-tight font-semibold">{title}</span>
+          </span>
+          {corner ? (
+            <span className={cx("flex flex-wrap items-end gap-x-[1.2em] gap-y-1", NUM)}>
+              {corner}
+            </span>
+          ) : null}
+        </div>
+        <div className={cx("grid flex-1 grid-cols-1", COLS[columns.length] ?? "")}>
+          {columns.map((c, i) => (
+            <div
+              key={i}
+              className={cx(
+                "flex min-w-0 flex-col gap-[0.6em] py-[0.8em]",
+                i > 0 && "border-tk-line border-t @md:border-t-0 @md:border-l @md:pl-[1em]",
+                i < columns.length - 1 && "@md:pr-[1em]",
+              )}
+            >
+              {c}
+            </div>
+          ))}
+        </div>
+        {foot ? (
+          <dl className="border-tk-line m-0 grid grid-cols-3 gap-x-[1em] border-t pt-[0.55em]">
+            {foot.map((x) => (
+              <div key={x.label} className="flex min-w-0 flex-col gap-[0.1em]">
+                <dt className="text-tk-ink-3 text-[0.72em]">{x.label}</dt>
+                <dd className={cx("m-0 min-h-[1.2em] text-[0.9em] font-medium", NUM)}>
+                  {x.value ?? <WriteLine />}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** One fact in a card's corner: a small label over the value. */
+export function Corner({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="flex flex-col items-end gap-[0.05em]">
+      <span className="text-tk-ink-3 text-[0.72em]">{label}</span>
+      <span className="text-[0.95em] font-semibold">{children}</span>
+    </span>
   );
 }

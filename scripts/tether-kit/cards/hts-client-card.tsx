@@ -32,9 +32,11 @@ import { clean, fmtDate, str, validate, word } from "./card-model";
 import {
   Attr,
   clock,
+  Corner,
   Hidden,
   HideAgain,
   IdentityHeader,
+  LandscapeCard,
   NotRecorded,
   RevealLog,
   SheetHead,
@@ -98,9 +100,10 @@ const resultWord = (e: Entry) => word(fieldOf("finalResult"), e.values);
 /* ─── The client's slip: what the client holds ───────────────────────────────────────────────────────── */
 
 /**
- * One visit's client's slip, card-sized. It carries the 2010 slip's fields and nothing more: date, name, sex, age,
- * district, health facility, serial no., the test result, comments, the counsellor's name and the date. `result`
- * is the slot for the result: the screen's hidden state and its button, or the word on paper.
+ * One visit's client's slip, landscape and card-shaped (owner, 14 Dec 2026). It carries the 2010 slip's fields and
+ * nothing more: date, name, sex, age, district, health facility, serial no., the test result, comments, the
+ * counsellor's name and the date. Who on the left, where and when in the middle, the result on the right; `result`
+ * is its slot (the screen's hidden state and its button, or the word on paper). With no entry it is the blank slip.
  */
 export function HtsSlipFace({
   client,
@@ -110,53 +113,63 @@ export function HtsSlipFace({
 }: {
   client: HtsClient;
   facility: HtsFacility;
-  entry: Entry;
+  entry: Entry | null;
   result: ReactNode;
 }) {
-  const v = entry.values;
+  const v: Values = entry?.values ?? {};
+  const w = (x: ReactNode) => (entry ? x : <WriteLine />);
   return (
-    <div className="text-tk-ink @container flex flex-col gap-[0.9em]">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <span className="flex min-w-0 flex-col gap-[0.1em]">
-          <span className="text-tk-ink-3 text-[0.78em]">
-            {facility.healthUnit} · HIV testing services
-          </span>
-          <span className="text-[1.2em] leading-tight font-semibold">Client’s slip</span>
-        </span>
-        <span className="flex flex-col items-end gap-[0.1em]">
-          <span className="text-tk-ink-3 text-[0.78em]">Serial no.</span>
-          <span className={cx("font-tk-mono text-[1.05em] font-semibold", NUM)}>
-            {str(v, "serialNo") || "Not recorded"}
-          </span>
-        </span>
-      </div>
-      <dl className="border-tk-line m-0 grid grid-cols-2 gap-x-[1.2em] gap-y-[0.6em] border-y py-[0.75em]">
-        <div className="col-span-2 flex min-w-0 flex-col">
-          <dt className="text-tk-ink-3 text-[0.78em]">Client’s name</dt>
-          <dd className="m-0 text-[1.1em] font-semibold">{client.name}</dd>
-        </div>
-        <Attr label="Sex · age">
-          {client.sex} · {str(v, "age") ? `${str(v, "age")} years` : <NotRecorded />}
-        </Attr>
-        <Attr label="Date">
-          <span className={NUM}>{fmtDate(str(v, "date"))}</span>
-        </Attr>
-        <Attr label="District">{facility.district}</Attr>
-        <Attr label="Health facility">{facility.healthUnit}</Attr>
-      </dl>
-      <div className="bg-tk-sunk rounded-card flex flex-col gap-[0.4em] px-[0.9em] py-[0.75em]">
-        <span className="text-tk-ink-3 text-[0.78em]">Test results</span>
-        {result}
-      </div>
-      <Attr label="Comments">{str(v, "comments") || <NotRecorded words="No comments" />}</Attr>
-      <SignOff
-        items={[
-          { label: "Counsellor’s name", value: str(v, "counsellor") },
-          { label: "Signature" },
-          { label: "Date", value: fmtDate(str(v, "date")) },
-        ]}
-      />
-    </div>
+    <LandscapeCard
+      kicker={`${facility.healthUnit} · HIV testing services`}
+      title="Client’s slip"
+      corner={
+        <>
+          <Corner label="Serial no.">
+            <span className="font-tk-mono">
+              {entry ? str(v, "serialNo") || "Not recorded" : "______"}
+            </span>
+          </Corner>
+          <Corner label="Date">{entry ? fmtDate(str(v, "date")) : "____ / ____ / ______"}</Corner>
+        </>
+      }
+      columns={[
+        <dl key="who" className="m-0 flex flex-col gap-[0.6em]">
+          <div className="flex min-w-0 flex-col">
+            <dt className="text-tk-ink-3 text-[0.78em]">Client’s name</dt>
+            <dd className="m-0 text-[1.15em] leading-snug font-semibold">{w(client.name)}</dd>
+          </div>
+          <Attr label="Sex · age">
+            {w(
+              <>
+                {client.sex} · {str(v, "age") ? `${str(v, "age")} years` : <NotRecorded />}
+              </>,
+            )}
+          </Attr>
+        </dl>,
+        <dl key="where" className="m-0 grid grid-cols-2 gap-x-[1em] gap-y-[0.6em]">
+          <Attr label="District">{w(facility.district)}</Attr>
+          <Attr label="Health facility">{w(facility.healthUnit)}</Attr>
+          <Attr label="Comments" wide>
+            {entry ? str(v, "comments") || <NotRecorded words="No comments" /> : <WriteLine tall />}
+          </Attr>
+        </dl>,
+        <div
+          key="result"
+          className="bg-tk-sunk rounded-card flex flex-1 flex-col gap-[0.4em] px-[0.9em] py-[0.75em]"
+        >
+          <span className="text-tk-ink-3 text-[0.78em]">Test results</span>
+          {result}
+        </div>,
+      ]}
+      foot={[
+        {
+          label: "Counsellor’s name",
+          value: entry ? str(v, "counsellor") || undefined : undefined,
+        },
+        { label: "Signature" },
+        { label: "Date", value: entry ? fmtDate(str(v, "date")) : undefined },
+      ]}
+    />
   );
 }
 
@@ -194,7 +207,7 @@ export function HtsSlip({
   return (
     <article
       aria-label={`Client's slip, ${entryWord(entry)}`}
-      className="bg-tk-surface border-tk-line rounded-card text-ui w-full max-w-md border p-4"
+      className="bg-tk-surface border-tk-line-strong rounded-card text-ui w-full max-w-[40rem] border px-4 py-3"
     >
       <HtsSlipFace
         client={client}
@@ -369,7 +382,7 @@ export function HtsPaper({
   );
 }
 
-/** The client's slip below the cut line, at card size (105 mm wide). */
+/** The client's slip below the cut line, landscape at card size (150 mm wide). */
 export function HtsPaperSlip({
   client,
   facility,
@@ -387,69 +400,33 @@ export function HtsPaperSlip({
       <p className="text-tk-ink-3 border-tk-line-strong m-0 w-full border-t border-dashed pt-[0.3em] text-center text-[0.75em]">
         Cut along this line · the client keeps the slip
       </p>
-      <div className="border-tk-ink-2 rounded-card w-[105mm] max-w-full border p-[1em] text-[0.92em]">
-        {!entry ? (
-          <BlankSlip facility={facility} />
-        ) : (
-          <HtsSlipFace
-            client={client}
-            facility={facility}
-            entry={entry}
-            result={
-              hide && str(v, "finalResult") ? (
-                <span className="text-tk-ink-3">Hidden on screen</span>
-              ) : (
-                <SlipResult entry={entry} />
-              )
-            }
-          />
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** The slip on a blank card: the same fields, to fill by hand. */
-function BlankSlip({ facility }: { facility: HtsFacility }) {
-  return (
-    <div className="text-tk-ink @container flex flex-col gap-[0.8em]">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <span className="flex flex-col">
-          <span className="text-tk-ink-3 text-[0.78em]">
-            {facility.healthUnit} · HIV testing services
-          </span>
-          <span className="text-[1.2em] font-semibold">Client’s slip</span>
-        </span>
-        <span className="text-tk-ink-3 text-[0.78em]">Serial no. ______</span>
-      </div>
-      <dl className="m-0 grid grid-cols-2 gap-x-[1.2em] gap-y-[0.6em]">
-        {["Client’s name", "Sex · age", "Date", "District", "Health facility"].map((l) => (
-          <Attr key={l} label={l} wide={l === "Client’s name"}>
-            <WriteLine />
-          </Attr>
-        ))}
-      </dl>
-      <div className="bg-tk-sunk rounded-card flex flex-wrap gap-x-[1.2em] gap-y-1 px-[0.9em] py-[0.7em]">
-        <span className="text-tk-ink-3 w-full text-[0.78em]">Test results</span>
-        <SheetValue
-          f={{
-            ...fieldOf("finalResult"),
-            options: [
-              { value: "positive", label: "Positive" },
-              { value: "negative", label: "Negative" },
-            ],
-          }}
-          v={{}}
-          blank
+      <div className="border-tk-ink-2 rounded-card w-[150mm] max-w-full border px-[1.1em] py-[0.9em] text-[0.92em]">
+        <HtsSlipFace
+          client={client}
+          facility={facility}
+          entry={entry}
+          result={
+            !entry ? (
+              <SheetValue
+                f={{
+                  ...fieldOf("finalResult"),
+                  options: [
+                    { value: "positive", label: "Positive" },
+                    { value: "negative", label: "Negative" },
+                  ],
+                }}
+                v={{}}
+                blank
+              />
+            ) : hide && str(v, "finalResult") ? (
+              <span className="text-tk-ink-3">Hidden on screen</span>
+            ) : (
+              <SlipResult entry={entry} />
+            )
+          }
         />
       </div>
-      <Attr label="Comments">
-        <WriteLine tall />
-      </Attr>
-      <SignOff
-        items={[{ label: "Counsellor’s name" }, { label: "Signature" }, { label: "Date" }]}
-      />
-    </div>
+    </section>
   );
 }
 
@@ -635,11 +612,6 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
       {view === "fill" ? (
         <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-4">
-            <Notice>
-              Fields from the {srcWord("acp018")} and the {srcWord("moh2010")}. Fields appear as the
-              answers call for them, by the source’s own rules. The final result is what the tester
-              records: nothing here works it out from the kits.
-            </Notice>
             {tried && problems.length ? (
               <Banner
                 title={`${problems.length} ${problems.length === 1 ? "thing" : "things"} to fix before saving`}
@@ -665,6 +637,13 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
               problems={problems}
               showAll={tried}
               srcWord={srcWord}
+              intro={
+                <>
+                  Fields from the {srcWord("acp018")} and the {srcWord("moh2010")}. Fields appear as
+                  the answers call for them, by the source’s own rules. The final result is what the
+                  tester records: nothing here works it out from the kits.
+                </>
+              }
               lead={{
                 client: (
                   <p className="text-ui text-tk-ink m-0">

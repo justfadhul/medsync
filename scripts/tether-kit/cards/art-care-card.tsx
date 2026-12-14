@@ -872,6 +872,7 @@ function FillForm({
         problems={problems}
         showAll={tried}
         srcWord={srcWord}
+        intro="Fields from the 2019 ACP 003 forms as UgandaEMR records them and, where those are silent, the 122a encounter page that follows the paper card’s visit row; the lines below list which source each section is from. Regimen names are the sources’ lists, not a recommendation."
       />
     </>
   );
@@ -946,11 +947,6 @@ export function ArtWorkbench({ say }: { say: (text: string) => void }) {
               />
               <span className="text-cap text-tk-ink-3 min-w-0 flex-1 basis-60">{def.note}</span>
             </div>
-            <Notice>
-              Fields from the 2019 ACP 003 forms as UgandaEMR records them and, where those are
-              silent, the 122a encounter page that follows the paper card’s visit row. Each section
-              says which. Regimen names are the sources’ lists, not a recommendation.
-            </Notice>
             <FillForm
               key={`${form}-${formKey}`}
               form={form}

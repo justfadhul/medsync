@@ -7,6 +7,21 @@ import type { FieldDef, FormDef, SectionDef, Source } from "./card-model";
 import type { ReactNode } from "react";
 
 import {
+  APPT_SRC_WORD,
+  ApptCardDemo,
+  ApptFormDemo,
+  ApptPaperDemo,
+  ApptTimelineDemo,
+  ApptWorkbench,
+} from "./art-appointment-card";
+import {
+  SAMPLE_ENTRIES as APPT_ENTRIES,
+  FIELDS as APPT_FIELDS,
+  FORMS as APPT_FORMS,
+  SECTIONS as APPT_SECTIONS,
+  SOURCES as APPT_SOURCES,
+} from "./art-appointment-data";
+import {
   ART_SRC_WORD,
   ArtFileDemo,
   ArtFormDemo,
@@ -76,7 +91,7 @@ const HTS: BuiltCard = {
   holder:
     "Filled by the HTS counsellor and the tester; the card stays at the health unit and the client keeps the slip.",
   paper:
-    "A4, with the client's slip at card size (105 mm wide) below a cut line. Layout is Tether's own, not the MoH paper layout (the 2010 card runs over two A4 pages with the slip on the second).",
+    "A4, with the client's slip below a cut line, landscape at card size (150 mm wide, 1.6 : 1). Layout is Tether's own, not the MoH paper layout (the 2010 card runs over two A4 pages with the slip on the second).",
   status: "Not yet CSO-signed",
   sources: SOURCES,
   sections: SECTIONS,
@@ -100,7 +115,7 @@ const HTS: BuiltCard = {
       file: "cards/hts-client-card.tsx",
       props:
         "{ client, facility, entry: Entry, reveal: Reveal, where } · face: { …, result: ReactNode }",
-      note: "One visit's slip, card-sized: only the 2010 slip's fields; the result hidden until shown. The face is shared with the printed slip.",
+      note: "One visit's slip, landscape like a card (who, where and when, the result; signatures in a strip): only the 2010 slip's fields; the result hidden until shown. The face is shared with the printed slip.",
     },
     {
       name: "HtsSlips",
@@ -121,7 +136,7 @@ const HTS: BuiltCard = {
       note: "Shared by every card: hidden until shown with a reason; every show and re-hide logged.",
     },
     {
-      name: "IdentityHeader, SheetHead, SheetSection, Attr, SheetValue, SignOff",
+      name: "IdentityHeader, SheetHead, SheetSection, Attr, SheetValue, SignOff, LandscapeCard",
       file: "cards/card-ui.tsx",
       props: "IdentityHeader { name, facts, place, tiles } · SheetValue { f, v, blank, hide? }",
       note: "Shared look: the person at the head with tiles; the sheet parts the Card and Print views are drawn from.",
@@ -343,6 +358,142 @@ const ART: BuiltCard = {
   ],
 };
 
+const APPT: BuiltCard = {
+  what: "The card the patient carries between visits to the ART clinic: the day and date she is next expected and what the visit is for, and each visit's date with the next one given. Behind it, the facility's side: the appointment book's row at each visit (HMIS 053) and, when an appointment is missed, each follow-up with its outcome and any new date (HMIS 053 follow-up, ACP 007).",
+  holder:
+    "Held by the patient. Written at each visit by the health worker or lay provider who gives the appointment, at the same time as the appointment book and the clinic file (DSD guide, 2020). Follow-ups are the clinic's and stay in the book.",
+  paper:
+    "A4, one folded card per sheet: front and back as landscape cards (150 mm wide, 1.6 : 1), cut and fold lines, six rows for visits. Layout is Tether's own; no copy of the Ministry's client hand-held card was found.",
+  status: "Not yet CSO-signed",
+  forms: APPT_FORMS,
+  sources: APPT_SOURCES,
+  sections: APPT_SECTIONS,
+  fields: APPT_FIELDS,
+  srcWord: APPT_SRC_WORD,
+  parts: [
+    {
+      name: "ApptWorkbench",
+      file: "cards/art-appointment-card.tsx",
+      props: "{ say: (text: string) => void }",
+      note: "The workbench page: New entry (appointment, missed appointment), Her card and Print, with the access log.",
+    },
+    {
+      name: "ApptPatientBar",
+      file: "cards/art-appointment-card.tsx",
+      props: "{ patient: ArtPatient, entries: Entry[] }",
+      note: "The patient with the next appointment, last seen, missed appointments and her phone: nothing that shows HIV status.",
+    },
+    {
+      name: "ApptCard, CardFront, CardBack",
+      file: "cards/art-appointment-card.tsx",
+      props: "{ patient, entries: Entry[] } · faces: { …, blank: boolean }",
+      note: "The card she carries, landscape: the front with the next day and date, the back with every visit. Sized in em; the same faces print.",
+    },
+    {
+      name: "ApptTimeline",
+      file: "cards/art-appointment-card.tsx",
+      props: "{ entries: Entry[], reveal: Reveal, where: string }",
+      note: "Every visit and follow-up, newest first. Type and mode of care, service point and medicine due are hidden until shown with a reason.",
+    },
+    {
+      name: "CareCardLink",
+      file: "cards/art-appointment-card.tsx",
+      props: "{ entries: Entry[] }",
+      note: "Each visit's next date beside the clinic file's return date that day: same, differs, or no care visit. Never corrects either card.",
+    },
+    {
+      name: "ApptPaper",
+      file: "cards/art-appointment-card.tsx",
+      props: "{ patient, entries: Entry[], blank: boolean }",
+      note: "The card on A4 with cut and fold lines, blank or filled.",
+    },
+    {
+      name: "currentAppointment, careCardAgreement, weekday, apptChecks",
+      file: "cards/art-appointment-data.ts",
+      props:
+        "(entries: Entry[]) => … · (entries, care: Entry[]) => … · (iso) => string · (values) => Problem[]",
+      note: "Pure: the appointment she holds now (a later reschedule wins), the match with the care card by date, the day of a date, and the dates-in-order checks of the 053 form.",
+    },
+  ],
+  states: [
+    {
+      id: "empty",
+      title: "New card",
+      note: "No visit yet: the front says so in words, the back is lines to write on.",
+      render: () => <ApptCardDemo entries={[]} />,
+    },
+    {
+      id: "card",
+      title: "Her card",
+      note: "Four visits since the card was issued on 2 Mar 2026. Each next date agrees with the clinic file.",
+      render: () => <ApptCardDemo entries={APPT_ENTRIES} />,
+    },
+    {
+      id: "timeline",
+      title: "Every appointment",
+      note: "Visits and the two follow-ups of 31 Aug, newest first. The care details open with a reason, logged below.",
+      render: () => <ApptTimelineDemo entries={APPT_ENTRIES} />,
+    },
+    {
+      id: "fill",
+      title: "Appointment, with problems",
+      note: "A next appointment before the visit, no type of care, no name: the problems under their fields.",
+      render: () => (
+        <ApptFormDemo
+          form="visit"
+          values={{
+            visitDate: "2026-12-14",
+            apptDate: "2026-12-14",
+            days: "90",
+            nextDate: "2026-12-01",
+            nextFor: "Refill visit",
+          }}
+        />
+      ),
+    },
+    {
+      id: "missed",
+      title: "Missed appointment follow-up",
+      note: "Rescheduled chosen with no date, and a home visit with no day: the 053 form requires both.",
+      render: () => (
+        <ApptFormDemo
+          form="missed"
+          values={{
+            missedDate: "2026-12-07",
+            followDate: "2026-12-14",
+            followType: ["Phone call"],
+            outcome: ["Spoke with someone else", "Client visit rescheduled"],
+            nextStep: ["Home visit on"],
+          }}
+        />
+      ),
+    },
+    {
+      id: "print",
+      title: "Print, her card",
+      note: "Front and back at card size with cut and fold lines. Nothing on it says HIV or ART.",
+      render: () => <ApptPaperDemo blank={false} />,
+    },
+    {
+      id: "blank",
+      title: "Print, blank",
+      note: "The blank card, for writing by hand.",
+      render: () => <ApptPaperDemo blank />,
+    },
+  ],
+  workbench: (say) => <ApptWorkbench say={say} />,
+  open: [
+    "The real card: no copy or scan of the Ministry's client hand-held appointment card was found (MoH, UgandaEMR and DSD material searched). A photo of the card Kiruddu or Mulago hands out would settle its fields, its size and what it says on its face.",
+    "Discretion: this card says neither HIV nor ART, and names no clinic, only the hospital. Its number is the hospital number, not the clinic file number (KIR-ART-…), which names ART. Confirm, or say what the real card prints.",
+    "What a visit is for: the card offers the DSD guide's words (comprehensive clinical evaluation, clinical review, refill visit, CCLAD pick-up). The clinic file keeps the 2019 reasons (ART drug refill, lab monitoring…), which name ART. Which belong on her card?",
+    "Kept or missed: the ART register counts a visit within 7 days after the appointment as kept (2010 manual). The card does not judge; should the desk say so, and by which rule?",
+    "Drugs and dates: the DSD guide says to schedule in line with the medicine given. Should the desk show the date the drugs given run to beside the next appointment? That is arithmetic on # days, not advice, but it needs the CSO.",
+    "Mode of care: ACP 007 lists FTDR; the 122a page on the clinic file lists FTR for the same model. One spelling across the cards?",
+    "The reasons offered when showing the care details, and whether the card's own number may carry the clinic's code.",
+    "The CSO's sign-off on the wording, the lists (follow-up outcomes, reasons for missing) and the printed card.",
+  ],
+};
+
 export const CARDS: readonly CardEntry[] = [
   {
     id: "hts",
@@ -358,7 +509,13 @@ export const CARDS: readonly CardEntry[] = [
     wave: 0,
     built: ART,
   },
-  { id: "art-appointment", short: "ART appointment card", title: "ART appointment card", wave: 0 },
+  {
+    id: "art-appointment",
+    short: "ART appointment card",
+    title: "ART appointment card",
+    wave: 0,
+    built: APPT,
+  },
   {
     id: "tb",
     short: "TB treatment card",

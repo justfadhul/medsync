@@ -1,6 +1,6 @@
 /**
  * The fill form every card shares, drawn from its sections and fields (`card-model.ts`): one panel per section,
- * a label over each control, the source's show rules applied as the answers change, and each problem under its
+ * a label over each control (every input as wide as its column), the sources and section notes in one footer, the source's show rules applied as the answers change, and each problem under its
  * field in ink with an icon (rule A2). A handful of answers are chips (one chosen; press it again to clear it);
  * many are a select. Nothing here knows which card it is.
  */
@@ -34,6 +34,7 @@ export function CardForm({
   problems,
   lead,
   srcWord,
+  intro,
   showAll = false,
 }: {
   sections: readonly SectionDef[];
@@ -48,8 +49,13 @@ export function CardForm({
   showAll?: boolean;
   /** Read-only facts drawn at the head of a section, by section id: the client's name and address. */
   lead?: Partial<Record<string, ReactNode>>;
-  /** The short name of a source, for the section's aside: "2010 card". */
+  /** The short name of a source, for the footer: "2010 card". */
   srcWord: (src: string) => string;
+  /**
+   * Where the fields come from, in a sentence or two. With each section's source and note, it goes in one quiet
+   * footer under the form, never above or inside it (owner, 14 Dec 2026).
+   */
+  intro?: ReactNode;
 }) {
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const set = (k: string, x: string | readonly string[]) => {
@@ -63,8 +69,7 @@ export function CardForm({
         const here = fields.filter((f) => f.section === s.id && shown(values, f));
         return (
           <div key={s.id} id={sectionAnchor(s.id)} className="scroll-mt-4">
-            <Panel title={s.title} aside={`From the ${srcWord(s.src)}`} pad>
-              {s.note ? <p className="text-cap text-tk-ink-3 m-0">{s.note}</p> : null}
+            <Panel title={s.title} pad>
               {lead?.[s.id] ?? null}
               <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
                 {here.map((f) => (
@@ -81,6 +86,25 @@ export function CardForm({
           </div>
         );
       })}
+      <footer className="border-tk-line text-cap text-tk-ink-3 flex flex-col gap-1 border-t pt-3">
+        {intro ? <p className="m-0">{intro}</p> : null}
+        {[...new Set(sections.map((s) => s.src))].map((src) => (
+          <p key={src} className="m-0">
+            <span className="text-tk-ink-2 font-medium">{srcWord(src)}</span>:{" "}
+            {sections
+              .filter((s) => s.src === src)
+              .map((s) => s.title)
+              .join(", ")}
+          </p>
+        ))}
+        {sections
+          .filter((s) => s.note)
+          .map((s) => (
+            <p key={s.id} className="m-0">
+              <span className="text-tk-ink-2 font-medium">{s.title}</span>: {s.note}
+            </p>
+          ))}
+      </footer>
     </div>
   );
 }
@@ -153,7 +177,6 @@ function FieldControl({
             unit={f.unit}
             value={str(values, f.key)}
             onChange={(e) => onSet(f.key, e.target.value)}
-            className={f.kind === "date" || f.kind === "number" ? "w-44" : undefined}
           />
         )
       }
