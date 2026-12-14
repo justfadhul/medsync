@@ -358,6 +358,23 @@ export interface ReqPatient {
   no: string | null;
   age: string;
   sex: "Female" | "Male";
+  /** Diagnoses on the patient's record, newest first, with where each came from. */
+  dx?: ReqDx[];
+}
+
+/** A diagnosis the form can take from the record instead of typing it again. */
+export interface ReqDx {
+  text: string;
+  from: string;
+}
+
+/** The working diagnoses on the lab's own records for a patient: earlier requests that carried one. */
+export function ptDx(s: LabState, key: string): ReqDx[] {
+  const out: ReqDx[] = [];
+  for (const x of s.specs)
+    if (x.pt === key && x.diagnosis && !out.some((d) => d.text === x.diagnosis))
+      out.push({ text: x.diagnosis, from: `on request ${x.id}` });
+  return out;
 }
 
 const partnerOf = (s: LabState, t: MenuTest) => {

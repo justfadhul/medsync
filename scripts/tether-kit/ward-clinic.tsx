@@ -1680,7 +1680,17 @@ function ClinicDialogs({ c }: { c: Clinic }) {
   if (a.kind === "labreq")
     return (
       <WardLabRequest
-        patient={wardPatient(p.name, p.who, p.code ?? null)}
+        patient={wardPatient(
+          p.name,
+          p.who,
+          p.code ?? null,
+          p.problems
+            .filter((x) => x.state === "active")
+            .map((x) => ({
+              text: x.name,
+              from: `problem list${x.since ? `, since ${x.since}` : ""}`,
+            })),
+        )}
         defaults={{ ward: "Medical outpatients", by: "", contact: "" }}
         onClose={() => c.ask(null)}
         onSent={(o) => c.say(`Lab request ${o.id} sent · ${o.tests.length} tests`)}

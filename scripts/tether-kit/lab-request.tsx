@@ -16,6 +16,7 @@ import type {
   Draft,
   MenuTest,
   ReqCheck,
+  ReqDx,
   ReqPatient,
   ReqSection,
   ReqUrgency,
@@ -55,6 +56,7 @@ import {
   isTransfusion,
   menuTests,
   missingOf,
+  ptDx,
   ptOf,
   QUICK,
   receptionChecks,
@@ -483,6 +485,7 @@ export function RequestDialog({
   const tests = d.tests.map((id) => all.find((t) => t.id === id)).filter((t): t is MenuTest => !!t);
   const id = sent ?? nextId;
   const missing = missingOf(d, tests);
+  const dx = d.pt?.dx ?? (d.pt?.key ? ptDx(lab, d.pt.key) : []);
   const sex = d.pt?.sex ?? "Female";
   const blankNo = fmtNo(Math.max(0, ...lab.forms.map((f) => formNo(f.no))) + 1);
   const head = blank
@@ -698,9 +701,25 @@ export function RequestDialog({
         />
         <TextField
           label="Working diagnosis"
+          hint={
+            dx.length
+              ? "Take it from the patient's record below, or write it."
+              : d.pt
+                ? "Nothing on the patient's record; write it."
+                : undefined
+          }
           value={d.diagnosis}
           onChange={(v) => set({ diagnosis: v })}
         />
+        {dx.length ? (
+          <ChipPick<string>
+            label="From the patient's record"
+            value={dx.some((x) => x.text === d.diagnosis) ? d.diagnosis : ""}
+            onChange={(v) => set({ diagnosis: v })}
+            options={dx.map((x) => ({ value: x.text, label: x.text }))}
+            note={`Sources: ${dx.map((x) => x.from).join(" · ")}. Check it still fits before sending.`}
+          />
+        ) : null}
         <ChipPick<Collector>
           label="Who collects"
           value={d.collector}
@@ -760,9 +779,15 @@ export function RequestDialogs() {
 /* ─── The ward desk: the same form, over a copy of the lab's sample start ─────────────────────────── */
 
 /** A ward patient as the form names them: "M · 61" becomes 61 y, Male. */
-export function wardPatient(name: string, who: string, code: string | null): ReqPatient {
+export function wardPatient(
+  name: string,
+  who: string,
+  code: string | null,
+  dx: ReqDx[] = [],
+): ReqPatient {
   const age = /\d+/.exec(who)?.[0];
   return {
+    dx,
     name,
     no: code,
     age: age ? `${age} y` : "Age not recorded",
