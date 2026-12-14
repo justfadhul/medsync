@@ -382,6 +382,9 @@ export function ResultsPage() {
                 </div>
               </div>
               <span className="flex flex-wrap gap-1.5">
+                <Button size="s" onClick={() => setAsk({ kind: "report", id: sp.id })}>
+                  Report
+                </Button>
                 <Button size="s" onClick={() => setAsk({ kind: "amend", id: sp.id })}>
                   Amend
                 </Button>

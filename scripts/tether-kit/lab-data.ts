@@ -1222,7 +1222,8 @@ export type Ask =
   | { kind: "menu_start" }
   | { kind: "menu_add"; q?: string }
   | { kind: "menu_profile"; id?: string }
-  | { kind: "menu_range"; test: string; i: number };
+  | { kind: "menu_range"; test: string; i: number }
+  | { kind: "report"; id: string };
 
 export interface LabDesk {
   s: LabState;

@@ -200,9 +200,14 @@ export function Acts({ sp, vals }: { sp: Spec; vals?: Record<string, string> }) 
     );
   if (sp.stage === "released")
     return (
-      <Button size="s" onClick={() => go("results", `open:${sp.id}`)}>
-        Open in Results
-      </Button>
+      <>
+        <Button size="s" onClick={() => go("results", `open:${sp.id}`)}>
+          Open in Results
+        </Button>
+        <Button size="s" onClick={() => setAsk({ kind: "report", id: sp.id })}>
+          Report
+        </Button>
+      </>
     );
   return null;
 }

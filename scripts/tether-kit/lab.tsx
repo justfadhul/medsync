@@ -49,6 +49,7 @@ import { EquipmentDialogs, EquipmentPage } from "./lab-equipment";
 import { MenuDialogs, MenuPage } from "./lab-menu";
 import { QualityDialogs, QualityPage } from "./lab-quality";
 import { AuditPage, HmisPage, RegisterPage, ReportsPage } from "./lab-records";
+import { ReportDialogs } from "./lab-report";
 import { seed } from "./lab-seed";
 import { SendoutDialogs, SendoutsPage } from "./lab-sendouts";
 import { SetupDialogs, SetupPage } from "./lab-setup";
@@ -491,7 +492,7 @@ export function LabSite() {
         }
         action={actions[page]}
         look="attio"
-        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample. Nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, machines, partners, lots and result values are invented. Test names, units and decimals come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <>
@@ -524,6 +525,7 @@ export function LabSite() {
             <StockDialogs />
             <SetupDialogs />
             <MenuDialogs />
+            <ReportDialogs />
           </>
         }
       >
