@@ -58,11 +58,13 @@ export function SirCell({ v }: { v: RowView }) {
       <span className="text-ui text-tk-ink">
         Screen {v.read.screen}
         <span className="text-cap text-tk-ink-3 block">
-          {v.read.screen === "positive" ? "Mechanism detected" : "Not detected"}
+          {v.read.screenWord ??
+            (v.read.screen === "positive" ? "Mechanism detected" : "Not detected")}
         </span>
       </span>
     );
-  if (!v.cat) return <span className="text-cap text-tk-ink-3">No breakpoint set</span>;
+  if (!v.cat)
+    return <span className="text-cap text-tk-ink-3">{v.read.why ?? "No breakpoint set"}</span>;
   return (
     <span className="flex flex-col">
       <span className="text-ui text-tk-ink font-semibold">

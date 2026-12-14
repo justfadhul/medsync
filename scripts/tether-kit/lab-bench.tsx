@@ -75,6 +75,7 @@ import {
   useLab,
 } from "./lab-data";
 import { cannotRun } from "./lab-equipment-data";
+import { MicroCriticals } from "./lab-micro-sens";
 import {
   byLine,
   ChipsMulti,
@@ -578,7 +579,7 @@ export function CriticalsPage() {
         items={[
           {
             label: "Open",
-            value: open.length,
+            value: open.length + s.micro.cultures.filter((c) => c.crit?.state === "open").length,
             note: "Not acknowledged yet",
             icon: BellRingIcon,
             open: () => setView("criticals", "open"),
@@ -703,6 +704,7 @@ export function CriticalsPage() {
           </>
         )}
       />
+      <MicroCriticals state={v} />
     </>
   );
 }

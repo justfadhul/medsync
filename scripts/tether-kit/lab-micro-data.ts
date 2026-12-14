@@ -3,10 +3,11 @@
  * sample rule, what each culture needs next, the WHONET-style export and the cumulative antibiogram. Research and
  * sources: docs/lab/tether-desk/MICRO-RESEARCH.md.
  *
- * Every breakpoint below is copied from ONE table: EUCAST Clinical Breakpoint Tables v16.1, valid from 2026-06-24,
- * with its PDF page. It is a published sample, not CSO-signed. Where the table gives no breakpoint ("-", "IE" or a
- * "Note" for that method) the desk says "No breakpoint set" and the technologist chooses S, I or R by hand with a
- * reason. Patients, values and the past year's isolates are invented.
+ * Every breakpoint below is CLSI M100, 36th edition (2026), read from CLSI's free Breakpoint Implementation Toolkit
+ * (Part B, which lists every M100 Ed36 breakpoint), with the M100 table and disk content from the AMR R package's
+ * CLSI 2026 rows. It is a published sample, not CSO-signed. Where the sources give no breakpoint, or no category
+ * between S and R, the desk says so and the technologist chooses S, I, SDD or R by hand with a reason. Patients,
+ * values and the past year's isolates are invented.
  */
 import type { Call } from "./lab-data";
 
@@ -57,7 +58,7 @@ export const MEDIA: Record<SpecType, string[]> = {
   sputum: ["Chocolate agar", "Blood agar", "MacConkey agar"],
   stool: ["Blood agar", "MacConkey agar", "XLD agar", "Selenite F broth"],
 };
-/** Which EUCAST indication a specimen reads: meningitis for CSF, urinary for urine, otherwise systemic. */
+/** Which breakpoint indication a specimen reads: meningitis for CSF, urinary for urine, otherwise systemic. */
 export type Ctx = "men" | "uti" | "sys";
 export const ctxOf = (t: SpecType): Ctx => (t === "csf" ? "men" : t === "urine" ? "uti" : "sys");
 
@@ -176,209 +177,214 @@ export const PANEL: Record<OrgId, AbId[]> = {
   spn: ["oxa", "pen", "cro", "ctx", "mem", "lvx", "van", "ery", "cli", "tcy", "sxt", "rif", "chl"],
 };
 
-/* ─── EUCAST v16.1 breakpoints (copied, sample, not CSO-signed) ──────────────────────────────────── */
+/* ─── CLSI M100 Ed36 breakpoints (copied, sample, not CSO-signed) ────────────────────────────────── */
 
-export const EUCAST = "EUCAST Clinical Breakpoint Tables v16.1 (valid from 2026-06-24)";
-export const EUCAST_SHORT = "EUCAST v16.1";
+/** The standard the desk interprets with, named on every result, report and export. */
+export const BP_STANDARD = "CLSI M100, 36th edition (2026)";
+export const BP_SHORT = "CLSI M100 Ed36";
+/** Where the values were read: CLSI's own free listing of every M100 Ed36 breakpoint. */
+export const BP_SOURCE =
+  "CLSI Breakpoint Implementation Toolkit, Part B: CLSI vs FDA breakpoints (M100 Ed36, 26 Feb 2026)";
+/** Where the table numbers and disk contents were read (CLSI 2026 rows imported from WHONET). */
+export const BP_TABLES = "AMR R package 3.1.0, clinical_breakpoints, guideline CLSI 2026";
+/**
+ * The disk diffusion method as the source states it for CLSI testing (ICMR Bacteriology SOP, 2015, AST section,
+ * pp. 72–73, "CLSI methodology"): sample, not CSO-signed.
+ */
+export const DISK_METHOD =
+  "Mueller-Hinton agar, 0.5 McFarland inoculum, 35 ± 2 °C in air for 16–18 h, zones to the nearest whole mm (ICMR SOP, CLSI method)";
+/** @deprecated The desk now uses CLSI; these keep old imports working and name CLSI. */
+export const EUCAST = BP_STANDARD;
+/** @deprecated See `EUCAST`. */
+export const EUCAST_SHORT = BP_SHORT;
+
 /** Indication rows: any; meningitis or not; systemic or from the urinary tract; uncomplicated UTI only. */
 type Ind = "any" | "nonmen" | "men" | "sys" | "uti" | "uuti";
+/** The CLSI category between the S and R breakpoints, or none ("-" in the source). */
+export type Mid = "I" | "SDD" | "none";
 export interface Bp {
   g: Group;
   ab: AbId;
   ind: Ind;
-  /** The table's own row name, as printed. */
+  /** The row's name, as the source prints it. */
   row: string;
   /** Only these organisms (the row names a species); `not` leaves organisms out. */
   only?: OrgId[];
   not?: OrgId[];
-  /** MIC breakpoints in mg/L: S ≤ s, R > r. */
-  mic?: [number, number];
-  micAtu?: [number, number];
-  /** Zone breakpoints in mm: S ≥ s, R < r, with the disk content. */
-  disk?: [number, number];
+  /** MIC breakpoints in mg/L: S ≤ s, R ≥ r; r null is a susceptible-only breakpoint. */
+  mic?: [number, number | null];
+  micMid?: Mid;
+  /** Zone breakpoints in mm: S ≥ s, R ≤ r, with the disk content. */
+  disk?: [number, number | null];
   content?: string;
-  diskAtu?: [number, number];
-  /** Why a method has no breakpoint (the table's "Note", "IE" or "-"). */
+  diskMid?: Mid;
+  /** Why a method has no breakpoint. */
   micNo?: string;
   diskNo?: string;
-  /** Breakpoints in brackets (note 12). */
-  bracket?: boolean;
-  /** A screening test (note 10): negative or positive, not a category for the agent. */
+  /** A screening or surrogate test: negative or positive, not a category for the agent. */
   screen?: string;
-  /** Page in the PDF (its own page count, not the printed footer). */
-  page: number;
+  /** The screen's result in words, where "mechanism detected" would say too much. */
+  screenWord?: { negative: string; positive: string };
+  /** A comment the sources give for this row's MIC (shown when the MIC is read). */
+  note?: string;
+  /** The M100 table. */
+  table: string;
 }
-const IE = "IE: insufficient evidence (note 9)";
-const DASH = "-: unsuitable, report R without testing (note 8)";
+const NO_DISK_SPN = "No disk breakpoint: read the oxacillin screen and test an MIC";
+const GAP =
+  "Sources differ on a category between S and R (toolkit: none; CLSI Ed33 update: I at 4 mg/L)";
 
 export const BREAKPOINTS: Bp[] = [
-  /* Enterobacterales, PDF pp. 17–22 */
+  /* Enterobacterales, M100 Table 2A-1 (Salmonella and Shigella share these rows, Table 2A-2) */
   {
     g: "ent",
     ab: "amp",
     ind: "any",
-    row: "Ampicillin iv",
-    mic: [8, 8],
-    disk: [14, 14],
+    row: "Ampicillin",
+    mic: [8, 32],
+    disk: [17, 13],
     content: "10 µg",
-    page: 17,
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "amc",
     ind: "any",
-    row: "Amoxicillin-clavulanic acid iv",
-    mic: [8, 8],
-    disk: [19, 19],
-    content: "20-10 µg",
-    diskAtu: [19, 20],
-    page: 17,
+    row: "Amoxicillin-clavulanate",
+    mic: [8, 32],
+    disk: [18, 13],
+    content: "20/10 µg",
+    note: "MIC as the amoxicillin part (S ≤ 8/4, R ≥ 32/16)",
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "tzp",
     ind: "any",
     row: "Piperacillin-tazobactam",
-    mic: [8, 8],
-    micAtu: [16, 16],
-    disk: [20, 20],
-    content: "30-6 µg",
-    diskAtu: [19, 19],
-    page: 17,
+    mic: [8, 32],
+    micMid: "SDD",
+    disk: [25, 20],
+    diskMid: "SDD",
+    content: "100/10 µg",
+    note: "MIC as the piperacillin part, tazobactam 4",
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "cxm",
     ind: "any",
-    row: "Cefuroxime iv, E. coli, Klebsiella spp. (except K. aerogenes), Raoultella spp. and P. mirabilis",
-    only: ["eco", "kpn"],
-    mic: [0.001, 8],
-    disk: [50, 19],
+    row: "Cefuroxime (parenteral)",
+    mic: [8, 32],
+    disk: [18, 14],
     content: "30 µg",
-    page: 18,
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "cro",
-    ind: "nonmen",
-    row: "Ceftriaxone (indications other than meningitis)",
-    mic: [1, 2],
-    disk: [27, 24],
+    ind: "any",
+    row: "Ceftriaxone",
+    mic: [1, 4],
+    disk: [23, 19],
     content: "30 µg",
-    page: 18,
-  },
-  {
-    g: "ent",
-    ab: "cro",
-    ind: "men",
-    row: "Ceftriaxone (meningitis)",
-    mic: [1, 1],
-    disk: [27, 27],
-    content: "30 µg",
-    page: 18,
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "ctx",
-    ind: "nonmen",
-    row: "Cefotaxime (indications other than meningitis)",
-    mic: [1, 2],
-    disk: [20, 17],
-    content: "5 µg",
-    page: 18,
-  },
-  {
-    g: "ent",
-    ab: "ctx",
-    ind: "men",
-    row: "Cefotaxime (meningitis)",
-    mic: [1, 1],
-    disk: [20, 20],
-    content: "5 µg",
-    page: 18,
+    ind: "any",
+    row: "Cefotaxime",
+    mic: [1, 4],
+    disk: [26, 22],
+    content: "30 µg",
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "caz",
     ind: "any",
     row: "Ceftazidime",
-    mic: [1, 4],
-    disk: [22, 19],
-    content: "10 µg",
-    page: 18,
+    not: ["sty"],
+    mic: [4, 16],
+    disk: [21, 17],
+    content: "30 µg",
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "fep",
     ind: "any",
     row: "Cefepime",
-    mic: [1, 4],
-    disk: [27, 24],
+    mic: [2, 16],
+    micMid: "SDD",
+    disk: [25, 18],
+    diskMid: "SDD",
     content: "30 µg",
-    page: 18,
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "mem",
-    ind: "nonmen",
-    row: "Meropenem (indications other than meningitis)",
-    mic: [2, 8],
-    disk: [22, 16],
+    ind: "any",
+    row: "Meropenem",
+    mic: [1, 4],
+    disk: [23, 19],
     content: "10 µg",
-    page: 19,
-  },
-  {
-    g: "ent",
-    ab: "mem",
-    ind: "men",
-    row: "Meropenem (meningitis)",
-    mic: [2, 2],
-    disk: [22, 22],
-    content: "10 µg",
-    page: 19,
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "ipm",
     ind: "any",
-    row: "Imipenem, Enterobacterales except Morganellaceae",
-    mic: [2, 4],
-    disk: [22, 19],
+    row: "Imipenem",
+    mic: [1, 4],
+    disk: [23, 19],
     content: "10 µg",
-    page: 19,
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "etp",
     ind: "any",
     row: "Ertapenem",
-    mic: [0.5, 0.5],
-    disk: [23, 23],
+    mic: [0.5, 2],
+    disk: [22, 18],
     content: "10 µg",
-    page: 19,
+    table: "2A-1",
+  },
+  {
+    g: "ent",
+    ab: "gen",
+    ind: "any",
+    row: "Gentamicin",
+    mic: [2, 8],
+    micMid: "none",
+    disk: [18, 14],
+    content: "10 µg",
+    note: GAP,
+    table: "2A-1",
+  },
+  {
+    g: "ent",
+    ab: "amk",
+    ind: "any",
+    row: "Amikacin",
+    mic: [4, 16],
+    disk: [20, 16],
+    content: "30 µg",
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "cip",
-    ind: "nonmen",
-    row: "Ciprofloxacin (indications other than meningitis)",
+    ind: "any",
+    row: "Ciprofloxacin, Enterobacterales except Salmonella",
     not: ["sty"],
-    mic: [0.25, 0.5],
-    micAtu: [0.5, 0.5],
-    disk: [25, 22],
+    mic: [0.25, 1],
+    disk: [26, 21],
     content: "5 µg",
-    diskAtu: [22, 24],
-    page: 19,
-  },
-  {
-    g: "ent",
-    ab: "cip",
-    ind: "men",
-    row: "Ciprofloxacin (meningitis)",
-    not: ["sty"],
-    mic: [0.125, 0.125],
-    diskNo: "Note B: no zone breakpoint in meningitis",
-    page: 19,
+    table: "2A-1",
   },
   {
     g: "ent",
@@ -386,487 +392,446 @@ export const BREAKPOINTS: Bp[] = [
     ind: "any",
     row: "Ciprofloxacin, Salmonella spp.",
     only: ["sty"],
-    mic: [0.06, 0.06],
-    diskNo: "Note A: use the pefloxacin screen for Salmonella",
-    page: 19,
+    mic: [0.06, 1],
+    disk: [31, 20],
+    content: "5 µg",
+    table: "2A-2",
   },
   {
     g: "ent",
     ab: "pef",
     ind: "any",
-    row: "Pefloxacin (screen only)",
+    row: "Pefloxacin, Salmonella spp. (surrogate for ciprofloxacin)",
     only: ["sty"],
-    micNo: "NA: screen by disk only",
-    disk: [24, 24],
+    micNo: "No MIC breakpoint: disk only",
+    disk: [24, 23],
+    diskMid: "none",
     content: "5 µg",
     screen: "Fluoroquinolone resistance",
-    page: 19,
-  },
-  {
-    g: "ent",
-    ab: "gen",
-    ind: "sys",
-    row: "Gentamicin (systemic infections)",
-    bracket: true,
-    mic: [2, 2],
-    disk: [17, 17],
-    content: "10 µg",
-    page: 20,
-  },
-  {
-    g: "ent",
-    ab: "gen",
-    ind: "uti",
-    row: "Gentamicin (infections originating from the urinary tract)",
-    mic: [2, 2],
-    disk: [17, 17],
-    content: "10 µg",
-    page: 20,
-  },
-  {
-    g: "ent",
-    ab: "amk",
-    ind: "sys",
-    row: "Amikacin (systemic infections)",
-    bracket: true,
-    mic: [8, 8],
-    disk: [18, 18],
-    content: "30 µg",
-    page: 20,
-  },
-  {
-    g: "ent",
-    ab: "amk",
-    ind: "uti",
-    row: "Amikacin (infections originating from the urinary tract)",
-    mic: [8, 8],
-    disk: [18, 18],
-    content: "30 µg",
-    page: 20,
+    table: "2A-2",
   },
   {
     g: "ent",
     ab: "sxt",
     ind: "any",
-    row: "Trimethoprim-sulfamethoxazole, Enterobacterales except Serratia spp.",
-    mic: [0.5, 0.5],
-    disk: [15, 15],
-    content: "1.25-23.75 µg",
-    page: 22,
+    row: "Trimethoprim-sulfamethoxazole",
+    mic: [2, 4],
+    micMid: "none",
+    disk: [16, 10],
+    content: "1.25/23.75 µg",
+    note: "MIC as the trimethoprim part (S ≤ 2/38, R ≥ 4/76)",
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "nit",
     ind: "uuti",
-    row: "Nitrofurantoin (uncomplicated UTI only), E. coli",
-    only: ["eco"],
-    mic: [64, 64],
-    disk: [11, 11],
-    content: "100 µg",
-    page: 22,
+    row: "Nitrofurantoin (urine only)",
+    mic: [32, 128],
+    disk: [17, 14],
+    content: "300 µg",
+    table: "2A-1",
   },
   {
     g: "ent",
     ab: "chl",
     ind: "any",
     row: "Chloramphenicol",
-    micNo: "Note 1: no breakpoint",
-    diskNo: "Note A: no breakpoint",
-    page: 22,
+    mic: [8, 32],
+    disk: [18, 12],
+    content: "30 µg",
+    table: "2A-1",
   },
-  /* Pseudomonas spp. (P. aeruginosa), PDF pp. 23–25 */
+  /* Pseudomonas aeruginosa, M100 Table 2B-1 */
   {
     g: "pse",
     ab: "tzp",
     ind: "any",
     row: "Piperacillin-tazobactam",
-    mic: [0.001, 16],
-    disk: [50, 18],
-    content: "30-6 µg",
-    diskAtu: [18, 19],
-    page: 23,
+    mic: [16, 64],
+    disk: [22, 17],
+    content: "100/10 µg",
+    note: "MIC as the piperacillin part, tazobactam 4",
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "caz",
     ind: "any",
     row: "Ceftazidime",
-    mic: [0.001, 8],
-    disk: [50, 17],
-    content: "10 µg",
-    page: 24,
+    mic: [8, 32],
+    disk: [18, 14],
+    content: "30 µg",
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "fep",
     ind: "any",
     row: "Cefepime",
-    mic: [0.001, 8],
-    disk: [50, 21],
+    mic: [8, 32],
+    disk: [18, 14],
     content: "30 µg",
-    diskAtu: [19, 23],
-    page: 24,
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "ipm",
     ind: "any",
     row: "Imipenem",
-    mic: [0.001, 4],
-    disk: [50, 20],
-    content: "10 µg",
-    page: 24,
-  },
-  {
-    g: "pse",
-    ab: "mem",
-    ind: "nonmen",
-    row: "Meropenem (indications other than meningitis), P. aeruginosa",
     mic: [2, 8],
-    disk: [20, 14],
+    disk: [19, 15],
     content: "10 µg",
-    page: 24,
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "mem",
-    ind: "men",
-    row: "Meropenem (meningitis), P. aeruginosa",
-    mic: [2, 2],
-    disk: [20, 20],
+    ind: "any",
+    row: "Meropenem",
+    mic: [2, 8],
+    disk: [19, 15],
     content: "10 µg",
-    page: 24,
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "cip",
     ind: "any",
     row: "Ciprofloxacin",
-    mic: [0.001, 0.5],
-    disk: [50, 26],
+    mic: [0.5, 2],
+    disk: [25, 18],
     content: "5 µg",
-    page: 25,
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "lvx",
     ind: "any",
     row: "Levofloxacin",
-    mic: [0.001, 2],
-    disk: [50, 18],
+    mic: [1, 4],
+    disk: [22, 14],
     content: "5 µg",
-    page: 25,
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "amk",
-    ind: "sys",
-    row: "Amikacin (systemic infections)",
-    bracket: true,
-    mic: [16, 16],
-    disk: [15, 15],
+    ind: "uuti",
+    row: "Amikacin (uncomplicated urinary tract infection only)",
+    mic: [16, 64],
+    disk: [17, 14],
     content: "30 µg",
-    page: 25,
-  },
-  {
-    g: "pse",
-    ab: "amk",
-    ind: "uti",
-    row: "Amikacin (infections originating from the urinary tract)",
-    mic: [16, 16],
-    disk: [15, 15],
-    content: "30 µg",
-    page: 25,
+    table: "2B-1",
   },
   {
     g: "pse",
     ab: "tob",
-    ind: "sys",
-    row: "Tobramycin (systemic infections)",
-    bracket: true,
-    mic: [2, 2],
-    disk: [18, 18],
+    ind: "any",
+    row: "Tobramycin",
+    mic: [1, 4],
+    disk: [19, 12],
     content: "10 µg",
-    page: 25,
+    table: "2B-1",
   },
   {
     g: "pse",
-    ab: "tob",
-    ind: "uti",
-    row: "Tobramycin (infections originating from the urinary tract)",
-    mic: [2, 2],
-    disk: [18, 18],
-    content: "10 µg",
-    page: 25,
+    ab: "gen",
+    ind: "any",
+    row: "Gentamicin",
+    micNo: "No CLSI breakpoint (removed; toolkit, Feb 2026)",
+    diskNo: "No CLSI breakpoint (removed; toolkit, Feb 2026)",
+    table: "2B-1",
   },
-  { g: "pse", ab: "gen", ind: "any", row: "Gentamicin", micNo: IE, diskNo: IE, page: 25 },
-  /* Staphylococcus spp. (S. aureus rows), PDF pp. 35–40 */
+  /* Staphylococcus spp., M100 Table 2C (S. aureus rows where the source names it) */
   {
     g: "sta",
     ab: "pen",
     ind: "any",
-    row: "Benzylpenicillin, S. aureus",
-    mic: [0.125, 0.125],
-    disk: [26, 26],
-    content: "1 unit",
-    page: 35,
+    row: "Penicillin",
+    mic: [0.125, 0.25],
+    micMid: "none",
+    disk: [29, 28],
+    diskMid: "none",
+    content: "10 units",
+    table: "2C",
   },
   {
     g: "sta",
     ab: "fox",
     ind: "any",
-    row: "Cefoxitin (screen only), S. aureus",
-    micNo: "Note 4: screen by disk on the desk",
-    disk: [22, 22],
+    row: "Cefoxitin, S. aureus complex (surrogate for oxacillin)",
+    only: ["sau"],
+    mic: [4, 8],
+    micMid: "none",
+    disk: [22, 21],
+    diskMid: "none",
     content: "30 µg",
     screen: "Methicillin resistance (MRSA)",
-    page: 36,
+    table: "2C",
   },
   {
     g: "sta",
-    ab: "lvx",
+    ab: "ery",
     ind: "any",
-    row: "Levofloxacin, S. aureus",
-    mic: [0.001, 1],
-    disk: [50, 22],
-    content: "5 µg",
-    page: 37,
+    row: "Erythromycin",
+    mic: [0.5, 8],
+    disk: [23, 13],
+    content: "15 µg",
+    table: "2C",
+  },
+  {
+    g: "sta",
+    ab: "cli",
+    ind: "any",
+    row: "Clindamycin",
+    mic: [0.5, 4],
+    disk: [21, 14],
+    content: "2 µg",
+    table: "2C",
   },
   {
     g: "sta",
     ab: "gen",
     ind: "any",
-    row: "Gentamicin, S. aureus",
-    bracket: true,
-    mic: [2, 2],
-    disk: [18, 18],
+    row: "Gentamicin",
+    mic: [4, 16],
+    disk: [15, 12],
     content: "10 µg",
-    page: 38,
+    table: "2C",
+  },
+  {
+    g: "sta",
+    ab: "lvx",
+    ind: "any",
+    row: "Levofloxacin",
+    mic: [1, 4],
+    disk: [19, 15],
+    content: "5 µg",
+    table: "2C",
+  },
+  {
+    g: "sta",
+    ab: "sxt",
+    ind: "any",
+    row: "Trimethoprim-sulfamethoxazole",
+    mic: [2, 4],
+    micMid: "none",
+    disk: [16, 10],
+    content: "1.25/23.75 µg",
+    note: "MIC as the trimethoprim part (S ≤ 2/38, R ≥ 4/76)",
+    table: "2C",
+  },
+  {
+    g: "sta",
+    ab: "tcy",
+    ind: "any",
+    row: "Tetracycline",
+    mic: [4, 16],
+    disk: [19, 14],
+    content: "30 µg",
+    table: "2C",
+  },
+  {
+    g: "sta",
+    ab: "rif",
+    ind: "any",
+    row: "Rifampin",
+    mic: [1, 4],
+    disk: [20, 16],
+    content: "5 µg",
+    table: "2C",
   },
   {
     g: "sta",
     ab: "van",
     ind: "any",
     row: "Vancomycin, S. aureus",
-    mic: [2, 2],
-    diskNo: "Note A: disk diffusion is unreliable; use an MIC",
-    page: 38,
+    only: ["sau"],
+    mic: [2, 16],
+    diskNo: "No disk breakpoint: use an MIC",
+    table: "2C",
   },
   {
     g: "sta",
-    ab: "ery",
+    ab: "chl",
     ind: "any",
-    row: "Erythromycin",
-    mic: [1, 1],
-    disk: [21, 21],
-    content: "15 µg",
-    page: 39,
-  },
-  {
-    g: "sta",
-    ab: "cli",
-    ind: "any",
-    row: "Clindamycin",
-    mic: [0.25, 0.25],
-    disk: [22, 22],
-    content: "2 µg",
-    page: 39,
-  },
-  {
-    g: "sta",
-    ab: "tcy",
-    ind: "any",
-    row: "Tetracycline",
-    mic: [1, 1],
-    disk: [22, 22],
+    row: "Chloramphenicol",
+    mic: [8, 32],
+    disk: [18, 12],
     content: "30 µg",
-    page: 39,
+    table: "2C",
   },
-  { g: "sta", ab: "chl", ind: "any", row: "Chloramphenicol", micNo: IE, diskNo: IE, page: 40 },
-  {
-    g: "sta",
-    ab: "rif",
-    ind: "any",
-    row: "Rifampicin, S. aureus",
-    mic: [0.06, 0.06],
-    disk: [26, 26],
-    content: "5 µg",
-    page: 40,
-  },
-  {
-    g: "sta",
-    ab: "sxt",
-    ind: "any",
-    row: "Trimethoprim-sulfamethoxazole",
-    mic: [0.5, 0.5],
-    disk: [24, 24],
-    content: "1.25-23.75 µg",
-    page: 40,
-  },
-  /* Streptococcus pneumoniae, PDF pp. 51–55 */
+  /* Streptococcus pneumoniae, M100 Table 2G */
   {
     g: "spn",
     ab: "oxa",
     ind: "any",
-    row: "Oxacillin (screen only)",
-    micNo: "NA: screen by disk only",
-    disk: [20, 20],
+    row: "Oxacillin (screen for penicillin)",
+    micNo: "No MIC breakpoint: disk screen only",
+    disk: [20, null],
     content: "1 µg",
-    screen: "Beta-lactam resistance",
-    page: 51,
+    screen: "Penicillin screen",
+    screenWord: {
+      negative: "20 mm or more: susceptible by the screen",
+      positive: "Under 20 mm: no category from the screen",
+    },
+    table: "2G",
   },
   {
     g: "spn",
     ab: "pen",
     ind: "nonmen",
-    row: "Benzylpenicillin (indications other than endocarditis and meningitis)",
-    mic: [0.06, 1],
-    diskNo: "Note A, B: read through the oxacillin screen",
-    page: 51,
+    row: "Penicillin (nonmeningitis)",
+    mic: [2, 8],
+    diskNo: NO_DISK_SPN,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "pen",
     ind: "men",
-    row: "Benzylpenicillin (endocarditis and meningitis)",
-    mic: [0.06, 0.06],
-    diskNo: "Note B: read through the oxacillin screen",
-    page: 51,
+    row: "Penicillin (meningitis)",
+    mic: [0.06, 0.12],
+    micMid: "none",
+    diskNo: NO_DISK_SPN,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "cro",
     ind: "nonmen",
-    row: "Ceftriaxone (indications other than endocarditis and meningitis)",
-    mic: [0.5, 2],
-    diskNo: "Note A: read through the oxacillin screen",
-    page: 52,
+    row: "Ceftriaxone (nonmeningitis)",
+    mic: [1, 4],
+    diskNo: NO_DISK_SPN,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "cro",
     ind: "men",
-    row: "Ceftriaxone (endocarditis and meningitis)",
-    mic: [0.5, 0.5],
-    diskNo: "Note A: read through the oxacillin screen",
-    page: 52,
-  },
-  {
-    g: "spn",
-    ab: "ctx",
-    ind: "nonmen",
-    row: "Cefotaxime (indications other than endocarditis and meningitis)",
+    row: "Ceftriaxone (meningitis)",
     mic: [0.5, 2],
-    diskNo: "Note A: read through the oxacillin screen",
-    page: 52,
+    diskNo: NO_DISK_SPN,
+    table: "2G",
+  },
+  {
+    g: "spn",
+    ab: "ctx",
+    ind: "nonmen",
+    row: "Cefotaxime (nonmeningitis)",
+    mic: [1, 4],
+    diskNo: NO_DISK_SPN,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "ctx",
     ind: "men",
-    row: "Cefotaxime (endocarditis and meningitis)",
-    mic: [0.5, 0.5],
-    diskNo: "Note A: read through the oxacillin screen",
-    page: 52,
+    row: "Cefotaxime (meningitis)",
+    mic: [0.5, 2],
+    diskNo: NO_DISK_SPN,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "mem",
-    ind: "nonmen",
-    row: "Meropenem (indications other than meningitis)",
-    mic: [2, 2],
-    diskNo: "Note A: read through the oxacillin screen",
-    page: 52,
-  },
-  {
-    g: "spn",
-    ab: "mem",
-    ind: "men",
-    row: "Meropenem (meningitis)",
-    mic: [0.25, 0.25],
-    diskNo: "Note A: read through the oxacillin screen",
-    page: 52,
+    ind: "any",
+    row: "Meropenem",
+    mic: [0.25, 1],
+    diskNo: NO_DISK_SPN,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "lvx",
     ind: "any",
     row: "Levofloxacin",
-    mic: [0.001, 2],
-    disk: [50, 16],
+    mic: [2, 8],
+    disk: [17, 13],
     content: "5 µg",
-    page: 53,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "van",
     ind: "any",
-    row: "Vancomycin",
-    mic: [2, 2],
-    disk: [16, 16],
-    content: "5 µg",
-    page: 53,
+    row: "Vancomycin (susceptible only)",
+    mic: [1, null],
+    disk: [17, null],
+    content: "30 µg",
+    table: "2G",
   },
   {
     g: "spn",
     ab: "ery",
     ind: "any",
     row: "Erythromycin",
-    mic: [0.25, 0.25],
-    disk: [22, 22],
+    mic: [0.25, 1],
+    disk: [21, 15],
     content: "15 µg",
-    page: 54,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "cli",
     ind: "any",
     row: "Clindamycin",
-    mic: [0.5, 0.5],
-    disk: [19, 19],
+    mic: [0.25, 1],
+    disk: [19, 15],
     content: "2 µg",
-    page: 54,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "tcy",
     ind: "any",
     row: "Tetracycline",
-    mic: [1, 1],
-    disk: [25, 25],
+    mic: [1, 4],
+    disk: [28, 24],
     content: "30 µg",
-    page: 54,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "chl",
     ind: "any",
     row: "Chloramphenicol",
-    micNo: "Note 1: no breakpoint",
-    diskNo: "Note A: no breakpoint",
-    page: 55,
+    mic: [4, 8],
+    micMid: "none",
+    disk: [21, 20],
+    diskMid: "none",
+    content: "30 µg",
+    table: "2G",
   },
   {
     g: "spn",
     ab: "rif",
     ind: "any",
-    row: "Rifampicin",
-    mic: [0.125, 0.125],
-    disk: [22, 22],
+    row: "Rifampin",
+    mic: [1, 4],
+    disk: [19, 16],
     content: "5 µg",
-    page: 55,
+    table: "2G",
   },
   {
     g: "spn",
     ab: "sxt",
     ind: "any",
     row: "Trimethoprim-sulfamethoxazole",
-    mic: [1, 1],
-    disk: [15, 15],
-    content: "1.25-23.75 µg",
-    page: 55,
+    mic: [0.5, 4],
+    disk: [19, 15],
+    content: "1.25/23.75 µg",
+    note: "MIC as the trimethoprim part (S ≤ 0.5/9.5, R ≥ 4/76)",
+    table: "2G",
   },
 ];
+
+/**
+ * Intrinsic resistance (M100 Appendix B) is not loaded: no open source reproducing it could be read, so the desk
+ * flags none. Kept empty on purpose; the lab adds rows only from the signed M100.
+ */
+export const INTRINSIC: { org: OrgId; ab: AbId; source: string }[] = [];
 
 const IND_FOR: Record<Ctx, Ind[]> = {
   men: ["men", "sys", "any"],
@@ -889,12 +854,15 @@ export function bpFor(o: OrgId, ab: AbId, ctx: Ctx): Bp | undefined {
 
 /* ─── Interpretation ──────────────────────────────────────────────────────────────────────────────── */
 
-export type Sir = "S" | "I" | "R";
+/** CLSI's interpretive categories. */
+export type Sir = "S" | "I" | "SDD" | "R";
 export const SIR_WORD: Record<Sir, string> = {
-  S: "Susceptible, standard dosing",
-  I: "Susceptible, increased exposure",
+  S: "Susceptible",
+  I: "Intermediate",
+  SDD: "Susceptible-dose dependent",
   R: "Resistant",
 };
+export const SIRS: Sir[] = ["S", "I", "SDD", "R"];
 export type Method = "disk" | "mic";
 export const UNIT: Record<Method, string> = { disk: "mm", mic: "mg/L" };
 export interface Reading {
@@ -902,13 +870,16 @@ export interface Reading {
   cat?: Sir;
   /** For a screen: whether the mechanism was detected. */
   screen?: "negative" | "positive";
+  /** The screen's result in words. */
+  screenWord?: string;
   /** The breakpoint in words with its source, or why there is none. */
   basis: string;
-  /** "No breakpoint set": the technologist chooses by hand. */
+  /** No category from the table: the technologist chooses by hand. */
   none?: boolean;
-  atu?: boolean;
-  offScale?: boolean;
-  bracket?: boolean;
+  /** Why there is no category, in a few words ("No breakpoint set" when unset). */
+  why?: string;
+  /** A comment the sources give for the row. */
+  note?: string;
 }
 const num = (raw: string) => {
   const n = Number(
@@ -920,40 +891,55 @@ const num = (raw: string) => {
   return raw.trim() && Number.isFinite(n) ? n : null;
 };
 const fmt = (n: number) => `${n}`;
+const midWord = (m: Mid) => (m === "none" ? "no category between" : `${m} between`);
 export function bpWords(b: Bp, m: Method): string | null {
-  if (m === "mic" && b.mic) return `S ≤ ${fmt(b.mic[0])}, R > ${fmt(b.mic[1])} mg/L`;
-  if (m === "disk" && b.disk) return `${b.content} disk, S ≥ ${b.disk[0]}, R < ${b.disk[1]} mm`;
+  if (m === "mic" && b.mic) {
+    const [s, r] = b.mic;
+    return r === null
+      ? `S ≤ ${fmt(s)} mg/L, susceptible only`
+      : `S ≤ ${fmt(s)}, R ≥ ${fmt(r)} mg/L (${midWord(b.micMid ?? "I")})`;
+  }
+  if (m === "disk" && b.disk) {
+    const [s, r] = b.disk;
+    return r === null
+      ? `${b.content} disk, S ≥ ${s} mm, susceptible only`
+      : `${b.content} disk, S ≥ ${s}, R ≤ ${r} mm (${midWord(b.diskMid ?? "I")})`;
+  }
   return null;
 }
-/** The S/I/R from the copied table only; anything else is "No breakpoint set". */
+/** The category from the copied table only; anything else is "No breakpoint set". */
 export function interpret(o: OrgId, ab: AbId, ctx: Ctx, m: Method, raw: string): Reading {
   const b = bpFor(o, ab, ctx);
-  if (!b) return { none: true, basis: `No row in ${EUCAST_SHORT} for ${GROUP_WORD[org(o).group]}` };
-  const src = `${EUCAST_SHORT} · ${b.row} · PDF p. ${b.page}`;
+  if (!b)
+    return {
+      none: true,
+      basis: `No row in ${BP_SHORT} for ${GROUP_WORD[org(o).group]} and this specimen`,
+    };
+  const src = `${BP_SHORT} Table ${b.table} · ${b.row}`;
   const words = bpWords(b, m);
   if (!words) {
-    const why =
-      (m === "mic" ? b.micNo : b.diskNo) ??
-      (b.mic || b.disk ? "No breakpoint for this method" : DASH);
-    return { none: true, basis: `${why} · ${src}` };
+    const why = (m === "mic" ? b.micNo : b.diskNo) ?? "No breakpoint for this method";
+    return { none: true, basis: `${why} · ${src}`, note: b.note };
   }
   const v = num(raw);
   const basis = `${words} · ${src}`;
-  if (v === null) return { basis, bracket: b.bracket };
-  let cat: Sir;
-  let atu = false;
-  if (m === "mic") {
-    const [s, r] = b.mic!;
-    cat = v <= s ? "S" : v > r ? "R" : "I";
-    atu = !!b.micAtu && v >= b.micAtu[0] && v <= b.micAtu[1];
-  } else {
-    const [s, r] = b.disk!;
-    cat = v >= s ? "S" : v < r ? "R" : "I";
-    atu = !!b.diskAtu && v >= b.diskAtu[0] && v <= b.diskAtu[1];
+  if (v === null) return { basis, note: b.note };
+  const [s, r] = m === "mic" ? b.mic! : b.disk!;
+  const mid = (m === "mic" ? b.micMid : b.diskMid) ?? "I";
+  const isS = m === "mic" ? v <= s : v >= s;
+  const isR = r !== null && (m === "mic" ? v >= r : v <= r);
+  if (b.screen) {
+    const screen = isS ? "negative" : isR || r === null ? "positive" : undefined;
+    if (!screen) return { none: true, why: "No category between S and R", basis, note: b.note };
+    return { screen, screenWord: b.screenWord?.[screen], basis, note: b.note };
   }
-  if (b.screen) return { basis, screen: cat === "R" ? "positive" : "negative", atu };
-  const offScale = (m === "mic" ? b.mic![0] === 0.001 : b.disk![0] === 50) || undefined;
-  return { cat, basis, atu: atu || undefined, offScale, bracket: b.bracket };
+  if (isS) return { cat: "S", basis, note: b.note };
+  if (isR) return { cat: "R", basis, note: b.note };
+  if (r === null)
+    return { none: true, why: "Above a susceptible-only breakpoint", basis, note: b.note };
+  if (mid === "none")
+    return { none: true, why: "No category between S and R", basis, note: b.note };
+  return { cat: mid, basis, note: b.note };
 }
 
 /* ─── Cultures ────────────────────────────────────────────────────────────────────────────────────── */
@@ -1038,6 +1024,8 @@ export interface Report {
   at: When;
   by: string;
   text: string;
+  /** The scientist's own comment on the report, apart from what the record builds. */
+  comment?: string;
 }
 export interface Culture {
   id: string;
@@ -1171,10 +1159,12 @@ const ENT_RESERVE: AbId[] = ["tzp", "fep", "mem", "etp", "ipm", "amk", "caz"];
 const PSE_RESERVE: AbId[] = ["mem", "ipm", "fep", "amk", "lvx", "tob"];
 const STA_RESERVE: AbId[] = ["van", "rif", "lvx"];
 const SPN_RESERVE: AbId[] = ["mem", "lvx", "rif", "van"];
+const STY_STOOL: AbId[] = ["amp", "cip", "pef", "sxt"];
 /**
  * The sample selective-reporting rule (not signed; the lab and the medicines committee set the real one): first-line
  * agents are released; broader agents only when the isolate is resistant to the narrower ones; nitrofurantoin only on
- * urine; a bracketed S or I never by default (EUCAST note 12); screens are released as words.
+ * urine; Salmonella from stool shows ampicillin, a fluoroquinolone and trimethoprim-sulfamethoxazole only (CLSI M100
+ * Table 2A-2, as summarised in the Wisconsin State Laboratory of Hygiene's Ed34 update); screens are released as words.
  */
 export function cascade(
   c: Culture,
@@ -1185,8 +1175,8 @@ export function cascade(
 ) {
   const g = org(iso.org).group;
   if (!read.cat && !read.screen) return false;
-  if (read.bracket && read.cat !== "R") return false;
   if (ab === "nit") return c.type === "urine";
+  if (iso.org === "sty" && c.type === "stool") return STY_STOOL.includes(ab);
   if (g === "ent") return ENT_RESERVE.includes(ab) ? cats.cro === "R" || cats.cxm === "R" : true;
   if (g === "pse") return PSE_RESERVE.includes(ab) ? cats.caz === "R" || cats.tzp === "R" : true;
   if (g === "sta") return STA_RESERVE.includes(ab) ? screenOf(iso, "fox", c) === "positive" : true;
@@ -1210,6 +1200,16 @@ export function readPanel(c: Culture, iso: Isolate): RowView[] {
       r.row.release ??
       (r.row.hand?.cat ? r.row.hand.cat === "R" : cascade(c, iso, r.row.ab, cats, r.read)),
   }));
+}
+/** The worklist's one-line AST summary: "AST: 2 R of 9", "AST to read", or nothing before an isolate. */
+export function astSummary(c: Culture): string | null {
+  if (!c.isolates.length) return null;
+  const read = c.isolates.filter((i) => i.astAt);
+  if (!read.length) return "AST to read";
+  const rows = read.flatMap((i) => readPanel(c, i)).filter((v) => v.row.raw);
+  const r = rows.filter((v) => v.cat === "R" || v.read.screen === "positive").length;
+  const left = c.isolates.length - read.length;
+  return `AST: ${r} R of ${rows.length}${left ? ` · ${left} to read` : ""}`;
 }
 /** A released row in words, for the report: "Ceftriaxone R (resistant)". */
 export const rowWord = (v: RowView) =>
@@ -1249,7 +1249,7 @@ export function reportText(c: Culture, final: boolean): string {
   }
   if (!final && !c.isolates.length && positive(c)) lines.push("Identification to follow.");
   if (c.isolates.some((i) => i.astAt))
-    lines.push(`Interpreted with ${EUCAST}; S/I/R as EUCAST defines them.`);
+    lines.push(`Interpreted with ${BP_STANDARD} breakpoints (S, I, SDD, R).`);
   lines.push(final ? "Final report." : "Preliminary report: a final report follows.");
   return lines.join(" ");
 }
@@ -1279,9 +1279,9 @@ const SPEC_CODE: Record<SpecType, string> = {
   sputum: "Sputum",
   stool: "Stool",
 };
-/** Column for an antibiotic and method: `CRO_ED30` (EUCAST, disk, 30 µg) or `CIP_EM` (EUCAST, MIC). */
+/** Column for an antibiotic and method: `CRO_ND30` (CLSI, disk, 30 µg) or `CIP_NM` (CLSI, MIC). */
 export const colOf = (ab: AbId, m: Method, content?: string) =>
-  `${ABS[ab].code}_E${m === "disk" ? "D" : "M"}${m === "disk" && content ? (/^[\d.]+/.exec(content)?.[0] ?? "").replace(".", "_") : ""}`;
+  `${ABS[ab].code}_N${m === "disk" ? "D" : "M"}${m === "disk" && content ? (/^[\d.]+/.exec(content)?.[0] ?? "").replace(".", "_") : ""}`;
 
 export function flatten(
   s: MicroState,
@@ -1338,7 +1338,7 @@ const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` 
 export function whonetCsv(rows: Flat[]): string {
   const cols = new Map<string, { ab: AbId; method: Method }>();
   for (const r of rows)
-    for (const x of r.rows) {
+    for (const x of r.rows.filter((y) => y.raw)) {
       const b = bpFor(r.org, x.ab, ctxOf(r.type));
       cols.set(colOf(x.ab, x.method, b?.content), { ab: x.ab, method: x.method });
     }
@@ -1379,7 +1379,7 @@ export function whonetCsv(rows: Flat[]): string {
         `${r.no}`,
         org(r.org).name,
         fox?.screen ? (fox.screen === "positive" ? "+" : "-") : "",
-        `${r.status}; ${EUCAST_SHORT}; sample data`,
+        `${r.status}; ${BP_SHORT}; sample data`,
         ...abCols.map((k) => byCol.get(k) ?? ""),
       ]
         .map(csvCell)
@@ -1395,6 +1395,8 @@ export interface AbgCell {
   tested: number;
   s: number;
   i: number;
+  /** Susceptible-dose dependent, counted apart from S and I. */
+  sdd: number;
 }
 /** First isolate of a species per patient in the period (CLSI M39, GLASS), then %S per organism and agent. */
 export function antibiogram(rows: Flat[], only?: SpecType) {
@@ -1414,10 +1416,11 @@ export function antibiogram(rows: Flat[], only?: SpecType) {
     o.n += 1;
     for (const x of r.rows) {
       if (x.screen || !x.cat) continue;
-      const c = o.cells.get(x.ab) ?? { tested: 0, s: 0, i: 0 };
+      const c = o.cells.get(x.ab) ?? { tested: 0, s: 0, i: 0, sdd: 0 };
       c.tested += 1;
       if (x.cat === "S") c.s += 1;
       if (x.cat === "I") c.i += 1;
+      if (x.cat === "SDD") c.sdd += 1;
       o.cells.set(x.ab, c);
     }
     out.set(r.org, o);

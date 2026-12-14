@@ -1,7 +1,7 @@
 /**
  * Sample microbiology for the Lab Desk: today's cultures and this year's past isolates. Patients, times, zone
  * diameters, MICs and the past isolates are invented; organisms and antibiotics are real. Every category the desk
- * shows is computed from the EUCAST v16.1 rows in lab-micro-data.ts, never typed here.
+ * shows is computed from the CLSI M100 Ed36 rows in lab-micro-data.ts, never typed here.
  */
 import type { AbId, Culture, MicroState, OrgId, PastIsolate, SpecType } from "./lab-micro-data";
 
@@ -116,9 +116,23 @@ function cultures(): Culture[] {
           how: "TSI acid/acid with gas; indole positive; citrate negative; urease negative",
           by: "Denis Opio",
           at: { d: 1, t: "14:00" },
-          ast: PANEL.eco
-            .filter((ab) => ab !== "nit")
-            .map((ab) => ({ ab, method: "disk" as const, raw: "" })),
+          ast: ast([
+            ["amp", "disk", "6"],
+            ["amc", "disk", "15"],
+            ["tzp", "disk", "23"],
+            ["cxm", "disk", "10"],
+            ["cro", "disk", "12"],
+            ["caz", "disk", "16"],
+            ["fep", "disk", "20"],
+            ["mem", "disk", "27"],
+            ["etp", "disk", "25"],
+            ["gen", "disk", "13"],
+            ["amk", "disk", "22"],
+            ["cip", "disk", "14"],
+            ["sxt", "disk", "6"],
+          ]),
+          astAt: { d: 0, t: "08:30" },
+          astBy: "Denis Opio",
         },
       ],
       prelims: [
@@ -474,7 +488,17 @@ function cultures(): Culture[] {
             ["amk", "disk", "18"],
             ["tob", "disk", "20"],
             ["gen", "disk", ""],
-          ]),
+          ]).map((r) =>
+            r.ab === "amk"
+              ? {
+                  ...r,
+                  hand: {
+                    cat: "S" as const,
+                    why: "demo: no CLSI breakpoint outside urine; lab lead's call, not reported",
+                  },
+                }
+              : r,
+          ),
           astAt: { d: 1, t: "09:00" },
           astBy: "Denis Opio",
         },
@@ -589,22 +613,27 @@ const SHARE_R: Partial<Record<OrgId, Partial<Record<AbId, number>>>> = {
   },
   spn: { oxa: 0.2, ery: 0.2, cli: 0.15, tcy: 0.4, sxt: 0.6, lvx: 0.02, van: 0, rif: 0.02 },
 };
-/** A raw value on the right side of the copied breakpoint, so the category is computed, never typed. */
+/**
+ * A raw value on the right side of the copied breakpoint, so the category is computed, never typed. It draws one
+ * number every time, so the rest of the sample (patients, wards, dates) stays the same whatever the table holds.
+ */
 function rawFor(o: OrgId, ab: AbId, type: SpecType, resistant: boolean, r: () => number) {
+  const x = r();
   const b = bpFor(o, ab, ctxOf(type));
   if (!b) return null;
   if (b.disk) {
     const [s, rr] = b.disk;
     if (resistant)
-      return { method: "disk" as const, raw: `${Math.max(6, rr - 1 - Math.floor(r() * 7))}` };
-    if (s === 50) return { method: "disk" as const, raw: `${rr + Math.floor(r() * 8)}` };
-    return { method: "disk" as const, raw: `${s + Math.floor(r() * 7)}` };
+      return {
+        method: "disk" as const,
+        raw: `${Math.max(6, (rr ?? s - 1) - Math.floor(x * 7))}`,
+      };
+    return { method: "disk" as const, raw: `${s + Math.floor(x * 7)}` };
   }
   if (b.mic) {
     const [s, rr] = b.mic;
-    if (resistant) return { method: "mic" as const, raw: `${rr * (r() < 0.5 ? 2 : 4)}` };
-    if (s === 0.001) return { method: "mic" as const, raw: `${rr}` };
-    return { method: "mic" as const, raw: `${r() < 0.5 ? s : s / 2}` };
+    if (resistant) return { method: "mic" as const, raw: `${(rr ?? s * 2) * (x < 0.5 ? 1 : 2)}` };
+    return { method: "mic" as const, raw: `${x < 0.5 ? s : s / 2}` };
   }
   return null;
 }

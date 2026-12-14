@@ -75,7 +75,8 @@ const SECTION_NOTE: Record<string, string> = {
   "10.3": "HIV tests by kit step and clinic; the purposes the register does not record are typed.",
   "10.4": "Referrals by the day sent; turnaround is the mean of those back.",
   "10.5": "Routine tests sent out, by the reason on the referral.",
-  "10.6": "Isolates and their S/I/R by antibiotic (EUCAST v16.1), from the microbiology register.",
+  "10.6":
+    "Isolates and their S/I/SDD/R by antibiotic (CLSI M100 Ed36), from the microbiology register.",
   "10.7": "Rejected specimens by reason and specimen.",
 };
 

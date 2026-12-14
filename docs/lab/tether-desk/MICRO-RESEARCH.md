@@ -1,8 +1,9 @@
 # Microbiology: how a working lab runs cultures
 
 Research for the Tether Lab Desk's Microbiology page (`scripts/tether-kit/lab-micro*.ts(x)`), December 2026. The
-desk is a demo: patients and values are invented. Every breakpoint the desk computes from is copied from one named
-table, EUCAST v16.1, with its page. Anything a source does not give is the lab's own setting, and the desk says so.
+desk is a demo: patients and values are invented. Every breakpoint the desk computes from is CLSI M100, 36th
+edition (2026), copied from CLSI's own free listing, with its M100 table. (The first version used EUCAST v16.1; the
+owner switched it to CLSI in December 2026, see section 2.) Anything a source does not give is the lab's own setting, and the desk says so.
 Nothing here is CSO-signed or clinical advice.
 
 ## 1. The culture workflow
@@ -70,6 +71,15 @@ Nothing here is CSO-signed or clinical advice.
   preliminary, and any critical results.
 - Irish guideline: preliminary positive reports the same working day; where the preliminary identification may
   change treatment, communicate it promptly.
+- **On the desk** (`lab-micro-report.tsx`): the report reads as the patient report does (lab-report.tsx): the lab,
+  the culture number and status (Preliminary or Final; there is no amendment flow for cultures yet, so no
+  Amended), the patient as FAMILY, Given with the hospital number, age and sex (the demo patients carry no date of
+  birth), the specimen with collected, received and reported times, the Gram stain in words, each organism with
+  the plate's own growth words and count (urine) or the bottle and time to positivity (blood), the susceptibility
+  table of only the antibiotics the cascade reports, a "Selective report" comment with how many were left off,
+  hand-chosen categories with their reason, the critical call record, who authorised it and when, and the
+  breakpoint standard, labelled sample. Print opens an A4 or A5 preview (lab-print.tsx) in the same dialog; the
+  real print is a portalled copy with its own print stylesheet.
 
 ### Phoning criticals
 
@@ -83,46 +93,120 @@ Nothing here is CSO-signed or clinical advice.
   verification of accuracy of communication and any difficulty; have an escalation procedure.
 - **On the desk**: entering organisms seen in a positive blood culture or a CSF raises a critical to phone. The call
   is logged as on the Criticals page (who, role, reached, read back). Only a prescriber (doctor or clinical officer)
-  acknowledges it, as G158 asks; a nurse or ward phone is logged and the critical stays open.
+  acknowledges it, as G158 asks; a nurse or ward phone is logged and the critical stays open. A nurse in charge
+  may take the call with read-back; it is recorded as such and stays not acknowledged until a prescriber
+  confirms. Open micro criticals also list on the Criticals page, with the culture number.
 
 ## 2. Breakpoints
 
-### The table used: EUCAST Clinical Breakpoint Tables v16.1
+### The switch: CLSI M100, 36th edition (2026)
 
-- _"The European Committee on Antimicrobial Susceptibility Testing. Breakpoint tables for interpretation of MICs and
-  zone diameters. Version 16.1, 2026."_ Valid from 2026-06-24 (eucast.org). v16.0 was valid from 1 January 2026;
-  v16.1 is the current version for the rest of 2026. Read in full from the PDF (123 pages) for the organisms the
-  desk uses: Enterobacterales (PDF pp. 16–22), _Pseudomonas_ spp. (PDF pp. 23–27), _Staphylococcus_ spp. (PDF
-  pp. 34–40) and _Streptococcus pneumoniae_ (PDF pp. 51–56). Page numbers here and on the desk are the PDF's own
-  page count, not the printed footer.
-- **Rules from the Notes sheet (PDF pp. 5–6), applied on the desk:**
-  - Categories: **S** susceptible, standard dosing regimen; **I** susceptible, increased exposure; **R** resistant
-    (note 6). I is everything between the S and R breakpoints (note 15). MIC: S if ≤ S, R if > R. Zone: S if ≥ S,
-    R if < R.
-  - **S ≤ 0.001 mg/L / S ≥ 50 mm** is an arbitrary off-scale breakpoint: wild type is I, and S is never reported
-    (note 13).
-  - **Breakpoints in brackets** are ECOFF-based: isolates with resistance can be reported R; "Reporting S or I should
-    be avoided and if considered necessary, there should be a comment" (note 12). The desk never releases a
-    bracketed S or I by default.
-  - **"-"** means unsuitable; report R without testing (note 8). **"IE"** means insufficient evidence; follow "When
-    there are no breakpoints" (note 9). **"Note"** means no breakpoint for that method. The desk shows all three as
-    **No breakpoint set**, and the technologist chooses S, I or R by hand with a reason.
-  - **ATU**, the area of technical uncertainty, is flagged when a result falls in it (note 14).
-  - **Screening tests** (cefoxitin for _S. aureus_, oxacillin for _S. pneumoniae_, pefloxacin for _Salmonella_)
-    give negative or positive, not a category for the screening agent (note 10).
-  - **Indications**: meningitis breakpoints for CSF; "infections originating from the urinary tract" for urine where
-    the table has them; "uncomplicated UTI only" agents (nitrofurantoin, fosfomycin oral) are offered only on urine
-    and labelled.
-- **The values copied** are in `lab-micro-data.ts` (`BREAKPOINTS`), one row per organism group, agent and indication,
-  each with its page. Examples: Enterobacterales ceftriaxone (indications other than meningitis) MIC S ≤ 1, R > 2;
-  30 µg disk S ≥ 27, R < 24 (PDF p. 18). _S. aureus_ cefoxitin screen 30 µg S ≥ 22, R < 22 (PDF p. 36).
-  _P. aeruginosa_ gentamicin IE (PDF p. 25). _Salmonella_ ciprofloxacin MIC S ≤ 0.06, R > 0.06, disk "Note A": use
-  the pefloxacin 5 µg screen, S ≥ 24, R < 24 (PDF p. 19). Enterobacterales chloramphenicol "Note 1": no breakpoint
-  (PDF p. 22).
-- **Uganda uses CLSI.** The national network performs AST "following the CLSI guidelines" (Mugerwa et al., 2021).
-  CLSI M100 is a paid document that could not be opened here, so the desk carries EUCAST v16.1 and names it on every
-  result. **Owner decision:** keep EUCAST, or license CLSI M100 and copy its tables the same way. Do not mix the two
-  on one isolate.
+**Owner decision (December 2026):** the page uses CLSI, not EUCAST, because Ugandan labs mostly do. The national
+network performs AST "following the CLSI guidelines" (Mugerwa et al., 2021). The EUCAST v16.1 rows, their page
+numbers and EUCAST-only ideas (the "I" as "susceptible, increased exposure", the area of technical uncertainty,
+bracketed breakpoints, the 0.001 mg/L / 50 mm off-scale breakpoint, "IE") are gone from the desk. No EUCAST number
+was carried over.
+
+- **Edition.** M100 Ed36 (2026) is current: CLSI's Breakpoint Implementation Toolkit lists "ALL disk diffusion and
+  MIC breakpoints published in CLSI M100 36th edition", and CLSI published an Ed36 correction notice on 9 July 2026.
+- **Where the values were read.**
+  1. **CLSI Breakpoint Implementation Toolkit (BIT), Part B, "CLSI vs FDA breakpoints"**, version of 26 February
+     2026 (clsi.org/bit-toolkit, file `bit-part-b-31626-_clsi_vs_fda_breakpoints.xlsb`), MIC and DD sheets. Free,
+     published by CLSI. Every S, I/SDD and R value on the desk was read here. It gives no table numbers and no disk
+     contents.
+  2. **AMR R package 3.1.0 (CRAN, 16 October 2026), dataset `clinical_breakpoints`, guideline "CLSI 2026"**, imported
+     from WHONET; CLSI's CEO endorsed public use of the package's breakpoints (package documentation). Used for the
+     M100 table (`ref_tbl`), the disk content (`disk_dose`), the indication (`site`, `uti`) and the SDD flag. Its
+     values were checked against the toolkit row by row and agree on S and R (they differ only on the gentamicin MIC
+     I, below).
+  3. Cross-checks: the Wisconsin State Laboratory of Hygiene's CLSI update slides (M100 Ed33 2023, Ed34 2024, Ed35 2025) for the 2023 aminoglycoside changes, the Salmonella table 2A-2 and the M100 table list; the ICMR
+     bacteriology SOP (2015, CLSI 2015 values) for Salmonella disk contents.
+- **CLSI M100 itself** (the paid document and the free read-only edition at em100.edaptivedocs.net) could not be
+  opened: the online edition needs a login. Unofficial uploads of M100 were found and **not** used.
+- **Categories.** S susceptible, I intermediate, SDD susceptible-dose dependent, R resistant (named so in the M100
+  Ed35 sample pages, CLSI). MIC: S ≤ s, R ≥ r; zone: S ≥ s, R ≤ r; the values between are I, or SDD where the toolkit
+  marks "(SDD)". Where the toolkit gives only an S breakpoint (S. pneumoniae vancomycin), a value above it has no
+  category ("nonsusceptible" in the ICMR SOP's CLSI definitions) and the desk asks for a hand choice.
+- **Disk diffusion**, as the ICMR SOP (2015, pp. 72–73, "CLSI methodology") states it: Mueller-Hinton agar, 0.5
+  McFarland inoculum, 35 ± 2 °C in ambient air, read after 16–18 h, zones to the nearest whole mm, no more than 12
+  disks on a 150 mm plate or 5 on a 100 mm plate. Shown in the AST dialog.
+
+### The rows on the desk (`BREAKPOINTS` in `lab-micro-data.ts`, sample, not CSO-signed)
+
+MIC in mg/L as S ≤ / R ≥; zone in mm as S ≥ / R ≤; "I" or "SDD" between unless marked.
+
+| Group (M100 table)      | Agent (disk)                                        | MIC S / R               | Zone S / R   |
+| ----------------------- | --------------------------------------------------- | ----------------------- | ------------ |
+| Enterobacterales (2A-1) | Ampicillin (10 µg)                                  | 8 / 32                  | 17 / 13      |
+|                         | Amoxicillin-clavulanate (20/10 µg)                  | 8/4 / 32/16             | 18 / 13      |
+|                         | Piperacillin-tazobactam (100/10 µg)                 | 8/4 / 32/4, SDD         | 25 / 20, SDD |
+|                         | Cefuroxime, parenteral (30 µg)                      | 8 / 32                  | 18 / 14      |
+|                         | Ceftriaxone (30 µg)                                 | 1 / 4                   | 23 / 19      |
+|                         | Cefotaxime (30 µg)                                  | 1 / 4                   | 26 / 22      |
+|                         | Ceftazidime (30 µg), not Salmonella                 | 4 / 16                  | 21 / 17      |
+|                         | Cefepime (30 µg)                                    | 2 / 16, SDD             | 25 / 18, SDD |
+|                         | Meropenem, imipenem (10 µg)                         | 1 / 4                   | 23 / 19      |
+|                         | Ertapenem (10 µg)                                   | 0.5 / 2                 | 22 / 18      |
+|                         | Gentamicin (10 µg)                                  | 2 / 8, no I (see below) | 18 / 14      |
+|                         | Amikacin (30 µg)                                    | 4 / 16                  | 20 / 16      |
+|                         | Ciprofloxacin (5 µg), except Salmonella             | 0.25 / 1                | 26 / 21      |
+|                         | Trimethoprim-sulfamethoxazole (1.25/23.75 µg)       | 2/38 / 4/76             | 16 / 10      |
+|                         | Nitrofurantoin (300 µg), urine only                 | 32 / 128                | 17 / 14      |
+|                         | Chloramphenicol (30 µg)                             | 8 / 32                  | 18 / 12      |
+| Salmonella (2A-2)       | Ciprofloxacin (5 µg)                                | 0.06 / 1                | 31 / 20      |
+|                         | Pefloxacin (5 µg), surrogate screen                 | none                    | 24 / 23      |
+| P. aeruginosa (2B-1)    | Piperacillin-tazobactam (100/10 µg)                 | 16/4 / 64/4             | 22 / 17      |
+|                         | Ceftazidime, cefepime (30 µg)                       | 8 / 32                  | 18 / 14      |
+|                         | Imipenem, meropenem (10 µg)                         | 2 / 8                   | 19 / 15      |
+|                         | Ciprofloxacin (5 µg)                                | 0.5 / 2                 | 25 / 18      |
+|                         | Levofloxacin (5 µg)                                 | 1 / 4                   | 22 / 14      |
+|                         | Amikacin (30 µg), uncomplicated UTI only            | 16 / 64                 | 17 / 14      |
+|                         | Tobramycin (10 µg)                                  | 1 / 4                   | 19 / 12      |
+| Staphylococcus (2C)     | Penicillin (10 units)                               | 0.125 / 0.25            | 29 / 28      |
+|                         | Cefoxitin (30 µg), S. aureus complex, MRSA screen   | 4 / 8                   | 22 / 21      |
+|                         | Erythromycin (15 µg)                                | 0.5 / 8                 | 23 / 13      |
+|                         | Clindamycin (2 µg)                                  | 0.5 / 4                 | 21 / 14      |
+|                         | Gentamicin (10 µg)                                  | 4 / 16                  | 15 / 12      |
+|                         | Levofloxacin (5 µg)                                 | 1 / 4                   | 19 / 15      |
+|                         | Trimethoprim-sulfamethoxazole                       | 2/38 / 4/76             | 16 / 10      |
+|                         | Tetracycline (30 µg)                                | 4 / 16                  | 19 / 14      |
+|                         | Rifampin (5 µg)                                     | 1 / 4                   | 20 / 16      |
+|                         | Vancomycin, S. aureus                               | 2 / 16                  | none         |
+|                         | Chloramphenicol (30 µg)                             | 8 / 32                  | 18 / 12      |
+| S. pneumoniae (2G)      | Oxacillin (1 µg), penicillin screen                 | none                    | 20 / none    |
+|                         | Penicillin, meningitis / nonmeningitis              | 0.06 / 0.12; 2 / 8      | none         |
+|                         | Ceftriaxone, cefotaxime, meningitis / nonmeningitis | 0.5 / 2; 1 / 4          | none         |
+|                         | Meropenem                                           | 0.25 / 1                | none         |
+|                         | Levofloxacin (5 µg)                                 | 2 / 8                   | 17 / 13      |
+|                         | Vancomycin (30 µg)                                  | 1, S only               | 17, S only   |
+|                         | Erythromycin (15 µg)                                | 0.25 / 1                | 21 / 15      |
+|                         | Clindamycin (2 µg)                                  | 0.25 / 1                | 19 / 15      |
+|                         | Tetracycline (30 µg)                                | 1 / 4                   | 28 / 24      |
+|                         | Chloramphenicol (30 µg)                             | 4 / 8                   | 21 / 20      |
+|                         | Rifampin (5 µg)                                     | 1 / 4                   | 19 / 16      |
+|                         | Trimethoprim-sulfamethoxazole                       | 0.5/9.5 / 4/76          | 19 / 15      |
+
+The desk takes an MIC as one number: for a combination, the first agent's part (stated on the line).
+
+### Not verified, so left unset (the "No breakpoint set" or "choose by hand" path applies)
+
+- **P. aeruginosa gentamicin**: CLSI removed it (toolkit, February 2026). No breakpoint.
+- **P. aeruginosa amikacin outside urine**: the AMR package (WHONET) restricts it to uncomplicated UTI; the toolkit
+  row does not say so. The desk applies it to urine only; on other specimens it is unset. The seeded wound isolate no
+  longer has an amikacin zone.
+- **Enterobacterales gentamicin MIC of 4 mg/L**: the toolkit gives S ≤ 2, I "-", R ≥ 8; the Ed33 update slides give
+  I = 4. The sources disagree, so a value between S and R has no category and is chosen by hand.
+- **No disk breakpoints** for S. pneumoniae beta-lactams (read through the oxacillin screen and an MIC), for
+  S. aureus vancomycin, and no MIC breakpoint for the pefloxacin and oxacillin screens: the toolkit lists none.
+- **S. pneumoniae oxacillin zone under 20 mm**: the toolkit gives S ≥ 20 only. The desk records "no category from the
+  screen"; what the lab does next (a penicillin MIC) is the lab's SOP.
+- **Intrinsic resistance (M100 Appendix B)**: no open source reproducing it could be read; the desk loads none
+  (`INTRINSIC` is empty) and says so in the AST dialog. EUCAST's expected-resistant phenotypes were not substituted.
+- **Other M100 comments** (equivalent agents, "report only" and suppression comments beyond the Salmonella one below,
+  QC ranges): not read, not applied.
+- Salmonella rows other than ciprofloxacin and pefloxacin use the Enterobacterales values (the toolkit lists them
+  under Enterobacterales; the 2024 slides: Table 2A-2 "testable agents same as Enterobacterales"). Ceftazidime,
+  aztreonam and tobramycin "do not apply to Salmonella" (2025 slides): left unset for Salmonella.
 
 ### Selective and cascade reporting
 
@@ -132,7 +216,9 @@ Nothing here is CSO-signed or clinical advice.
   at each institution", Tier 3 "should only be reported following cascade reporting rules").
 - The rules are the institution's. The desk ships a **sample rule, not signed**: first-line agents are reported;
   carbapenems, piperacillin-tazobactam, cefepime and amikacin are reported for an Enterobacterales isolate only when
-  it is resistant to ceftriaxone; nitrofurantoin only on urine; bracketed S or I never by default. The technologist
+  it is resistant to ceftriaxone; nitrofurantoin only on urine; Salmonella from stool reports ampicillin, a
+  fluoroquinolone and trimethoprim-sulfamethoxazole only ("Ampicillin, fluoroquinolone, T/S for fecal; add 3° cephem
+  for extra-intestinal isolates", M100 Ed34 Table 2A-2 as the Wisconsin slides summarise it). The technologist
   can change what is released per antibiotic, and the change is audited.
 
 ## 3. Surveillance
@@ -141,8 +227,10 @@ Nothing here is CSO-signed or clinical advice.
   organism, sex, age, location, specimen date, specimen type, isolate number, ESBL, carbapenemase, MRSA screening
   test, inducible clindamycin resistance, comment, and one column per antibiotic and method (`AMP_ND10`, `CIP_EE`
   in its example data; AMR R package `WHONET` dataset). The desk's CSV uses these headers. The antibiotic column
-  names follow the same pattern with E for EUCAST, D for disk, M for MIC and the disk content (`CRO_ED30`,
-  `CIP_EM`); **this reading of the pattern is ours and unverified: check it in WHONET's BacLink before import.**
+  names follow the same pattern with N for CLSI (E is EUCAST; the example data has both, e.g. `IPM_ND10`,
+  `CRO_ED30`), D for disk, M for MIC and the disk content (`CRO_ND30`, `CIP_NM`); the Comment column names
+  "CLSI M100 Ed36". **This reading of the pattern is ours and unverified: check it in WHONET's BacLink before
+  import.**
   Names are left out of the file; the national level anonymises anyway (Mugerwa et al., 2021).
 - **GLASS** (WHO): priority specimens blood, urine and faeces (plus urethral/cervical swabs for gonorrhoea);
   blood pathogens _E. coli_, _K. pneumoniae_, _A. baumannii_, _S. aureus_, _S. pneumoniae_, _Salmonella_ spp.;
@@ -153,7 +241,7 @@ Nothing here is CSO-signed or clinical advice.
   2022;60(10):e02210-21: "Only species with testing data for ≥30 isolates should be included"; first isolate of a
   species per patient per analysis period, regardless of source or profile; report %S and exclude %I from it. The
   desk shows every organism with a count, writes **Too few isolates (under 30)** in place of percentages below 30,
-  de-duplicates by first isolate per patient per species, and shows %S with I counted separately.
+  de-duplicates by first isolate per patient per species, and shows %S with I and SDD counted separately.
 
 ## 4. Uganda
 
@@ -179,11 +267,10 @@ Nothing here is CSO-signed or clinical advice.
 
 - 7.4.1.3 critical result records and escalation (above); 7.4.1.4 b) and c) preliminary then final, oral results
   followed by a report; 7.4.1.6 k) and l) preliminary and critical marked on the report; 7.4.1.8 amendments.
-- Media, stains and AST are quality controlled with reference strains of stable, documented characteristics. Each
-  EUCAST table names its QC strain (_E. coli_ ATCC 25922 for Enterobacterales, _S. aureus_ ATCC 29213,
-  _S. pneumoniae_ ATCC 49619). Media and AST QC are out of scope for this page; the Quality page holds QC.
+- Media, stains and AST are quality controlled with reference strains of stable, documented characteristics. Media and AST QC are out of scope for this page.
 - Verification of microbiology methods, AST included, before routine use: a 2024 practical guide interprets
   ISO 15189:2022 for this (PubMed 38977077; read as an abstract only).
+- QC strains and ranges for CLSI were not read; the Quality page holds QC.
 
 ## 6. Left unset, and why
 
@@ -193,13 +280,20 @@ Nothing here is CSO-signed or clinical advice.
 - **Cascade rules** are a sample and say so; the lab and the medicines and therapeutics committee set them.
 - **Response times** for micro criticals: none set; the Criticals page's rule (none signed, no automatic escalation)
   stands.
-- **Expert rules and expected phenotypes** (e.g. _Klebsiella_ intrinsically resistant to ampicillin) are not
-  applied; EUCAST publishes them separately.
+- **Intrinsic resistance** (CLSI M100 Appendix B) is not applied: not verified from an open source (section 2).
+- **Breakpoint rows left unset** are listed in section 2.
 
 ## Sources
 
-- EUCAST. Breakpoint tables for interpretation of MICs and zone diameters, version 16.1, valid from 2026-06-24.
-  https://www.eucast.org/clinical_breakpoints/ (PDF `v_16.1_Breakpoint_Tables.pdf`, read in full for the four groups).
+- CLSI. Breakpoint Implementation Toolkit, Part B: CLSI vs FDA breakpoints (all M100 Ed36 and M45 Ed3
+  breakpoints), 26 February 2026. https://clsi.org/bit-toolkit/
+- CLSI. M100 Ed35 sample pages (category names, tiers). https://clsi.org/media/fp0hqmu0/m100ed35e_sample.pdf
+- CLSI. M100 Ed36 correction notice, Table 2H-1, 9 July 2026 (edition check).
+- AMR R package 3.1.0 (CRAN, 2026-10-16), `clinical_breakpoints` (CLSI 2026 from WHONET) and `WHONET` datasets.
+  https://cran.r-project.org/package=AMR
+- Wisconsin State Laboratory of Hygiene. CLSI M100 update slides, 2023, 2024 (240416) and 2025.
+  https://www.slh.wisc.edu/
+- (Superseded on the desk) EUCAST breakpoint tables v16.1, 2026: the first version's source.
 - Royal College of Pathologists. G158 _The communication of critical and unexpected pathology results_, version 2,
   May 2026, Appendix D (medical microbiology and virology). https://www.rcpath.org/asset/BB86B370-1545-4C5A-B5826A2C431934F5/
 - Irish Society of Clinical Microbiologists. _Irish Guideline for the Investigation of Blood Culture Samples_,

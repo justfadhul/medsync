@@ -490,7 +490,9 @@ export function cellsOf(l: RegLine): [string, string][] {
   }
   if (l.kind === "isolate" && l.amr) {
     out.push([AMR_ROW(l.amr.org), "Isolates"]);
-    for (const r of l.amr.rows) if (r.cat) out.push([AMR_AB(l.amr.org, r.ab), r.cat]);
+    // The paper form has only R, I and S; a CLSI SDD counts under I (sample mapping, not signed).
+    for (const r of l.amr.rows)
+      if (r.cat) out.push([AMR_AB(l.amr.org, r.ab), r.cat === "SDD" ? "I" : r.cat]);
   }
   return out;
 }

@@ -1,8 +1,8 @@
 /**
  * The Microbiology page's dialogs, one per act: the Gram stain, a bottle's positive flag, a day's plate reading, an
- * identification, the preliminary and final reports, and phoning a critical (the Criticals page's call pattern:
+ * identification, and phoning a critical (the Criticals page's call pattern:
  * who, role, reached, read back; only a prescriber acknowledges, as RCPath G158 v2 Appendix D asks for a positive
- * blood culture or CSF). The AST dialog is in lab-micro-ast.tsx.
+ * blood culture or CSF). The AST dialog is in lab-micro-ast.tsx; the reports are in lab-micro-report.tsx.
  */
 import type { Culture, Growth, Quant } from "./lab-micro-data";
 import { useState } from "react";
@@ -17,24 +17,21 @@ import {
   ABS,
   dayOf,
   firstFlag,
-  FIVE_DAYS,
   GRAM_FINDINGS,
   GROWTH_WORD,
   hoursWord,
-  incubated,
   MEDIA,
   minsBetween,
   org,
   ORGS,
   PANEL,
   QUANT_WORD,
-  readPanel,
-  reportText,
   SPEC_WORD,
   ttp,
   whenWord,
 } from "./lab-micro-data";
 import { CultureSide } from "./lab-micro-parts";
+import { MicroReportDialog, MicroReportView } from "./lab-micro-report";
 import { byLine, ChipsMulti, opts, Recorded } from "./lab-parts";
 
 export function MicroDialogs() {
@@ -56,9 +53,11 @@ export function MicroDialogs() {
     case "ast":
       return <AstDialog key={`${c.id}-${ask.iso}`} {...props} no={Number(ask.iso ?? 1)} />;
     case "prelim":
-      return <ReportDialog key={`${c.id}p`} {...props} final={false} />;
+      return <MicroReportDialog key={`${c.id}p`} {...props} final={false} />;
     case "final":
-      return <ReportDialog key={`${c.id}f`} {...props} final />;
+      return <MicroReportDialog key={`${c.id}f`} {...props} final />;
+    case "report":
+      return <MicroReportView key={`${c.id}r`} {...props} />;
     case "call":
       return <MicroCallDialog key={c.id} {...props} />;
     default:
@@ -462,102 +461,6 @@ function IdDialog({ c, onClose }: P) {
 
 /* ─── Reports ─────────────────────────────────────────────────────────────────────────────────────── */
 
-function ReportDialog({ c, onClose, final }: P & { final: boolean }) {
-  const { mut, say, me } = useLab();
-  const [text, setText] = useState(() => reportText(c, final));
-  const noFlag = c.type === "blood" && !firstFlag(c);
-  const unread = c.isolates.filter((i) => !i.astAt);
-  const handless = c.isolates.flatMap((i) =>
-    readPanel(c, i)
-      .filter((v) => v.row.raw && !v.cat && !v.read.screen)
-      .map((v) => `${ABS[v.row.ab].name} (isolate ${i.no})`),
-  );
-  const missing = !final
-    ? undefined
-    : c.crit?.state === "open"
-      ? "Phone the critical first: it is not acknowledged"
-      : noFlag && incubated(c) < FIVE_DAYS
-        ? "The bottles have not had 5 days yet"
-        : unread.length
-          ? `Read the AST for isolate ${unread.map((i) => i.no).join(", ")} first`
-          : handless.length
-            ? `No breakpoint set for ${handless.join(", ")}: choose S, I or R by hand in the AST`
-            : !text.trim()
-              ? "The report is empty"
-              : undefined;
-  const ng5 = final && noFlag;
-  return (
-    <FormDialog
-      open
-      wide
-      onClose={onClose}
-      title={ng5 ? "Final: no growth at 5 days" : final ? "Final report" : "Preliminary report"}
-      description={
-        final ? "Goes to the ward and closes the culture." : "A final report always follows."
-      }
-      submit={final ? "Release the final report" : "Send the preliminary report"}
-      missing={missing}
-      onSubmit={() => {
-        mut((d) => {
-          const x = d.micro.cultures.find((y) => y.id === c.id)!;
-          const r = { at: { d: 0, t: NOW.time }, by: me, text: text.trim() };
-          if (final) x.final = r;
-          else x.prelims.push(r);
-          log(
-            d,
-            me,
-            "Bench",
-            final ? "Final culture report released" : "Preliminary culture report sent",
-            `${c.id} · ${ptLine(c.pt)}`,
-          );
-        });
-        say(final ? "Final report released to the ward." : "Preliminary report sent.");
-        onClose();
-      }}
-    >
-      <DialogCols
-        asideLabel="What will be sent"
-        aside={
-          <>
-            <CultureSide c={c} />
-            <Recorded
-              head={final ? "Final report" : "Preliminary report"}
-              lines={[
-                `To ${c.orderedBy}, ${c.from}`,
-                c.isolates.length
-                  ? `${c.isolates
-                      .map((i) => readPanel(c, i).filter((v) => v.release).length)
-                      .reduce((a, b) => a + b, 0)} antibiotics reported; the rest withheld`
-                  : null,
-                !final && "ISO 15189 7.4.1.4 b): the final report always follows",
-                byLine(me),
-              ]}
-            />
-            {c.prelims.length ? (
-              <Side label={`Sent before · ${c.prelims.length}`}>
-                <Related
-                  empty=""
-                  rows={c.prelims.map((r, i) => ({
-                    key: `${i}`,
-                    title: whenWord(r.at),
-                    note: r.text,
-                  }))}
-                />
-              </Side>
-            ) : null}
-          </>
-        }
-      >
-        <TextField label="Report" value={text} onChange={setText} rows={8} />
-        <span className="text-cap text-tk-ink-3">
-          Built from what the culture holds: Gram, growth, identification and the antibiotics
-          released. Change the words if needed; the numbers come from the record.
-        </span>
-      </DialogCols>
-    </FormDialog>
-  );
-}
-
 /* ─── Phoning the critical ────────────────────────────────────────────────────────────────────────── */
 
 const ROLES = [
@@ -565,6 +468,7 @@ const ROLES = [
   "Consultant",
   "Intern doctor",
   "Clinical officer",
+  "Nurse in charge",
   "Nurse",
   "Ward phone",
 ] as const;
@@ -648,7 +552,9 @@ function MicroCallDialog({ c, onClose }: P) {
                   out === "reached" &&
                   role &&
                   !PRESCRIBER.has(role) &&
-                  "A positive blood culture or CSF goes to a prescriber: keep trying a doctor or clinical officer",
+                  (role === "Nurse in charge" && rb
+                    ? "Taken by the nurse in charge with read-back; stays not acknowledged until a prescriber confirms"
+                    : "A positive blood culture or CSF goes to a prescriber: keep trying a doctor or clinical officer"),
                 byLine(me),
               ]}
             />

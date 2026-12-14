@@ -1,7 +1,7 @@
 /**
  * Microbiology (Bench): the culture worklist by day in progress, one culture's card (lab-micro-card.tsx), the
  * cumulative antibiogram and the WHONET-style export. Research: docs/lab/tether-desk/MICRO-RESEARCH.md. Categories
- * come only from the EUCAST v16.1 rows in lab-micro-data.ts; patients, values and past isolates are invented.
+ * come only from the CLSI M100 Ed36 rows in lab-micro-data.ts; patients, values and past isolates are invented.
  */
 import type { Culture, Flat, OrgId, SpecType } from "./lab-micro-data";
 import { useState } from "react";
@@ -32,10 +32,11 @@ import { MicroCard } from "./lab-micro-card";
 import {
   ABS,
   antibiogram,
+  astSummary,
+  BP_STANDARD,
   DAY_BANDS,
   dayBand,
   dayOf,
-  EUCAST,
   firstFlag,
   flatten,
   MIN_ISOLATES,
@@ -48,14 +49,15 @@ import {
   whonetCsv,
 } from "./lab-micro-data";
 import { CultureTags, NextTag } from "./lab-micro-parts";
+import { Sensitivities } from "./lab-micro-sens";
 
-type MicroView = "work" | "abg" | "whonet";
+type MicroView = "work" | "ast" | "abg" | "whonet";
 
 export function MicroPage() {
   const { s, view, setView, ask } = useLab();
   const raw = view("micro", "work");
   const card = s.micro.cultures.find((c) => c.id === raw);
-  const v: MicroView = raw === "abg" || raw === "whonet" ? raw : "work";
+  const v: MicroView = raw === "abg" || raw === "whonet" || raw === "ast" ? raw : "work";
   const live = s.micro.cultures.filter((c) => !c.final);
   return (
     <>
@@ -65,11 +67,27 @@ export function MicroPage() {
         onChange={(x) => setView("micro", x)}
         tabs={[
           { value: "work", label: "Worklist", count: live.length },
+          {
+            value: "ast",
+            label: "Sensitivities",
+            count: s.micro.cultures.reduce(
+              (n, c) => n + c.isolates.filter((i) => i.astAt).length,
+              0,
+            ),
+          },
           { value: "abg", label: "Antibiogram" },
           { value: "whonet", label: "WHONET export" },
         ]}
       />
-      {v === "abg" ? <Antibiogram /> : v === "whonet" ? <Whonet /> : <Worklist />}
+      {v === "abg" ? (
+        <Antibiogram />
+      ) : v === "whonet" ? (
+        <Whonet />
+      ) : v === "ast" ? (
+        <Sensitivities />
+      ) : (
+        <Worklist />
+      )}
       {card && !ask ? <MicroCard c={card} onClose={() => setView("micro", "work")} /> : null}
     </>
   );
@@ -284,7 +302,14 @@ function Worklist() {
               key: "state",
               head: "Specimen",
               width: "26%",
-              cell: (c) => <CultureTags c={c} />,
+              cell: (c) => (
+                <span className="flex min-w-0 flex-col gap-1">
+                  <CultureTags c={c} />
+                  {astSummary(c) ? (
+                    <span className="text-cap text-tk-ink-2">{astSummary(c)}</span>
+                  ) : null}
+                </span>
+              ),
             },
           ]}
         />
@@ -308,6 +333,7 @@ interface AbgRow {
   tested: number;
   s: number;
   i: number;
+  sdd: number;
 }
 
 function Antibiogram() {
@@ -340,8 +366,8 @@ function Antibiogram() {
       )}
       <span className="text-cap text-tk-ink-3">
         CLSI M39: first isolate of a species per patient in the period; percent susceptible counts S
-        only, I is shown apart; under {MIN_ISOLATES} isolates is too few for a percentage.
-        Categories from {EUCAST}. Sample data: the isolates are invented.
+        only, I and SDD are shown apart; under {MIN_ISOLATES} isolates is too few for a percentage.
+        Categories from {BP_STANDARD}. Sample data: the isolates are invented.
       </span>
     </>
   );
@@ -352,7 +378,7 @@ function OrgAbg({
   data,
 }: {
   id: OrgId;
-  data: { n: number; cells: Map<string, { tested: number; s: number; i: number }> };
+  data: { n: number; cells: Map<string, { tested: number; s: number; i: number; sdd: number }> };
 }) {
   const rows: AbgRow[] = [...data.cells.entries()].map(([ab, c]) => ({
     ab,
@@ -406,11 +432,22 @@ function OrgAbg({
           },
           {
             key: "i",
-            head: "I (increased exposure)",
+            head: "% intermediate (I)",
             align: "right",
             cell: (r) =>
               r.tested >= MIN_ISOLATES ? (
                 <span className={NUM}>{Math.round((r.i / r.tested) * 100)} %</span>
+              ) : (
+                <span className="text-tk-ink-3">Too few isolates</span>
+              ),
+          },
+          {
+            key: "sdd",
+            head: "% dose dependent (SDD)",
+            align: "right",
+            cell: (r) =>
+              r.tested >= MIN_ISOLATES ? (
+                <span className={NUM}>{Math.round((r.sdd / r.tested) * 100)} %</span>
               ) : (
                 <span className="text-tk-ink-3">Too few isolates</span>
               ),
@@ -510,8 +547,9 @@ function Whonet() {
         ]}
       />
       <span className="text-cap text-tk-ink-3 border-tk-line border-t px-3 py-2">
-        Antibiotic columns follow WHONET&apos;s pattern (code, guideline, method, disk content),
-        read from its example data: check them in BacLink before importing. Sample data.
+        Antibiotic columns follow WHONET&apos;s pattern (code, guideline N for CLSI, method, disk
+        content), read from its example data: check them in BacLink before importing. Breakpoints:{" "}
+        {BP_STANDARD}. Sample data.
       </span>
     </div>
   );

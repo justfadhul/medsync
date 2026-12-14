@@ -1,7 +1,8 @@
 /**
  * Reading an isolate's susceptibility panel. Each antibiotic takes its method (disk diffusion in mm or an MIC in
- * mg/L) and the raw value; the S/I/R is computed only from the EUCAST v16.1 row copied in lab-micro-data.ts, with
- * the row and page shown. With no breakpoint set, the technologist chooses S, I or R by hand and gives a reason.
+ * mg/L) and the raw value; the category is computed only from the CLSI M100 Ed36 row copied in lab-micro-data.ts,
+ * with the table and row shown. With no category from the table, the technologist chooses S, I, SDD or R by hand
+ * and gives a reason.
  * What is released to the clinician follows the sample cascade rule until it is changed here.
  */
 import type { AstRow, Culture, Method, RowView, Sir } from "./lab-micro-data";
@@ -12,7 +13,19 @@ import { ChipPick } from "./desk-fields";
 import { FormDialog, TextField } from "./desk-frame";
 import { DialogCols, Side } from "./desk-parts";
 import { log, NOW, useLab } from "./lab-data";
-import { ABS, bpFor, ctxOf, EUCAST, org, readPanel, SIR_WORD, UNIT } from "./lab-micro-data";
+import {
+  ABS,
+  BP_STANDARD,
+  bpFor,
+  ctxOf,
+  DISK_METHOD,
+  INTRINSIC,
+  org,
+  readPanel,
+  SIR_WORD,
+  SIRS,
+  UNIT,
+} from "./lab-micro-data";
 import { CultureSide, SirCell } from "./lab-micro-parts";
 import { byLine, Recorded } from "./lab-parts";
 
@@ -37,13 +50,13 @@ export function AstDialog({ c, onClose, no }: { c: Culture; onClose: () => void;
       wide
       onClose={onClose}
       title={`Read AST · isolate ${no}, ${org(iso.org).name}`}
-      description={`Interpreted with ${EUCAST}. Leave a row empty if it was not tested.`}
+      description={`Interpreted with ${BP_STANDARD}. Leave a row empty if it was not tested.`}
       submit="Save the reading"
       missing={
         bad
           ? `${ABS[bad.row.ab].name}: type a number`
           : handless
-            ? `${ABS[handless.row.ab].name}: no breakpoint set, choose S, I or R and give a reason`
+            ? `${ABS[handless.row.ab].name}: no category from the table, choose one and give a reason`
             : !read
               ? "Enter at least one result"
               : undefined
@@ -80,12 +93,19 @@ export function AstDialog({ c, onClose, no }: { c: Culture; onClose: () => void;
                 `Withheld: ${views.filter((v) => !v.release && v.row.raw.trim()).length}`,
                 byLine(me),
               ]}
-              after="Released by the sample cascade rule (not signed): broader agents only when the narrower ones are resistant; a bracketed S or I never by default."
+              after="Released by the sample cascade rule (not signed): broader agents only when the narrower ones are resistant."
             />
+            <Side label="Disk diffusion">
+              <span className="text-cap text-tk-ink-2">{DISK_METHOD}</span>
+            </Side>
             <Side label="Categories">
               <span className="text-cap text-tk-ink-2">
-                S {SIR_WORD.S.toLowerCase()} · I {SIR_WORD.I.toLowerCase()} · R{" "}
-                {SIR_WORD.R.toLowerCase()} (EUCAST note 6).
+                {SIRS.map((k) => `${k} ${SIR_WORD[k].toLowerCase()}`).join(" · ")} (CLSI).
+              </span>
+              <span className="text-cap text-tk-ink-3">
+                {INTRINSIC.length
+                  ? `Intrinsic resistance: ${INTRINSIC.length} rows loaded.`
+                  : "Intrinsic resistance (M100 Appendix B): not loaded, not verified."}
               </span>
             </Side>
           </>
@@ -125,6 +145,7 @@ function AstLine({
     { value: "mic", label: "MIC, mg/L" },
   ];
   const r = v.read;
+  const micNote = v.row.method === "mic" ? r.note : undefined;
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -160,17 +181,10 @@ function AstLine({
           )}
         </div>
       </div>
-      {v.row.raw.trim() && (r.atu || r.offScale || r.bracket) ? (
+      {micNote || (v.row.raw.trim() && r.why) ? (
         <ul className="text-cap text-tk-ink-2 m-0 flex list-none flex-col gap-0.5 p-0">
-          {r.atu ? (
-            <li>In the area of technical uncertainty (EUCAST note 14): confirm before release.</li>
-          ) : null}
-          {r.offScale ? (
-            <li>Off-scale breakpoint: wild type is I, never reported S (EUCAST note 13).</li>
-          ) : null}
-          {r.bracket ? (
-            <li>Breakpoint in brackets: report R; S or I only with a comment (EUCAST note 12).</li>
-          ) : null}
+          {v.row.raw.trim() && r.why ? <li>{r.why}: choose by hand.</li> : null}
+          {micNote ? <li>{micNote}</li> : null}
         </ul>
       ) : null}
       {v.row.raw.trim() && r.none ? (
@@ -179,11 +193,7 @@ function AstLine({
             label="Choose by hand"
             value={v.row.hand?.cat ?? ""}
             onChange={(cat) => onChange({ hand: { cat, why: v.row.hand?.why ?? "" } })}
-            options={[
-              { value: "S", label: "S" },
-              { value: "I", label: "I" },
-              { value: "R", label: "R" },
-            ]}
+            options={SIRS.map((k) => ({ value: k, label: k }))}
           />
           <TextField
             label="Reason"
