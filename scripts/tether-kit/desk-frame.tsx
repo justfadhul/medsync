@@ -54,7 +54,7 @@ type Theme = "auto" | "light" | "dark";
  */
 export type Look = "tile" | "attio";
 
-const LookContext = createContext<Look>("tile");
+export const LookContext = createContext<Look>("tile");
 export const useLook = () => useContext(LookContext);
 
 export interface DeskPageDef {

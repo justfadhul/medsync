@@ -61,6 +61,14 @@ const PAGES = {
     title: "Lab Desk",
     scan: ["desk"],
   },
+  // The lab manual renders the lab desk's own pages and parts as its figures, so it scans the lab files too.
+  manual: {
+    file: "lab-manual",
+    root: "LabManualSite",
+    html: "tether-lab-manual.html",
+    title: "Tether Labs Manual",
+    scan: ["desk", "lab"],
+  },
   library: {
     file: "library",
     root: "LibrarySite",

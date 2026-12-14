@@ -718,3 +718,6 @@ export function LabSite() {
     </LabContext.Provider>
   );
 }
+
+/** For the lab manual (lab-manual*.tsx): the pages, the side menu groups and the Start jobs. */
+export { GROUPS as LAB_GROUPS, JOBS as LAB_JOBS, PAGES as LAB_PAGES };
