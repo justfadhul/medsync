@@ -10,7 +10,17 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { EyeIcon, EyeOffIcon, LockIcon, ScrollTextIcon } from "lucide-react";
 
-import { Avatar, Button, cx, Dialog, ICON, Notice, NUM, RadioGroup } from "@/components/tether-kit";
+import {
+  Avatar,
+  Button,
+  cx,
+  Dialog,
+  ICON,
+  Label,
+  Notice,
+  NUM,
+  RadioGroup,
+} from "@/components/tether-kit";
 import { Line, Lines, Panel } from "../desk-frame";
 import { answered, fmtDate, list, str } from "./card-model";
 
@@ -232,6 +242,52 @@ export interface Tile {
   label: string;
   value: ReactNode;
   note?: ReactNode;
+  /** A lucide icon at `size-3.5`, before the label. */
+  icon?: ReactNode;
+}
+
+/** One point on the header's trail: a visit (filled) or another entry (a ring). Shape, never colour, tells them apart. */
+export interface TrailPoint {
+  date: string;
+  kind: "visit" | "other";
+  label: string;
+}
+
+/** The card's entries over time as dots on a line, oldest on the left: how often she has come, at a glance. */
+export function VisitTrail({ points, label }: { points: readonly TrailPoint[]; label: string }) {
+  if (!points.length) return null;
+  const shown = points.slice(-14);
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <ol aria-label={label} className="m-0 flex list-none items-center p-0">
+        {shown.map((p, i) => (
+          <li
+            key={`${p.date}-${i}`}
+            className="flex items-center"
+            title={`${p.label} · ${fmtDate(p.date)}`}
+          >
+            {i ? <span aria-hidden className="bg-tk-line h-px w-2.5" /> : null}
+            <span
+              className={cx(
+                "block size-2 shrink-0 rounded-full",
+                p.kind === "visit"
+                  ? i === shown.length - 1
+                    ? "bg-tk-accent"
+                    : "bg-tk-ink-3"
+                  : "border-tk-ink-3 border bg-transparent",
+              )}
+            />
+            <span className="sr-only">
+              {p.label} {fmtDate(p.date)}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <span className={cx("text-cap text-tk-ink-3", NUM)}>
+        {fmtDate(shown[0]!.date)} to {fmtDate(shown.at(-1)!.date)}
+      </span>
+    </span>
+  );
 }
 
 /**
@@ -244,35 +300,52 @@ export function IdentityHeader({
   facts,
   place,
   tiles,
+  badge,
+  trail,
 }: {
   name: string;
   facts: readonly ReactNode[];
   place: { title: string; note: string };
   tiles: readonly Tile[];
+  /** The card's kind, as a badge in the Clinical place hue: an icon and two or three words. */
+  badge?: { icon: ReactNode; label: string };
+  /** The entries over time, as a dot trail under the identity. */
+  trail?: { points: readonly TrailPoint[]; label: string };
 }) {
   return (
     <header className="rounded-card border-tk-line bg-tk-surface @container flex flex-col border @4xl:flex-row">
-      <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">
         <Avatar name={name} size="l" />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="text-title text-tk-ink font-semibold">{name}</span>
-            <span className={cx("text-cap text-tk-ink-2 flex flex-wrap gap-x-3 gap-y-0.5", NUM)}>
-              {facts.map((f, i) => (
-                <span key={i}>{f}</span>
-              ))}
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-head text-tk-ink font-display leading-tight font-semibold">
+              {name}
             </span>
+            {badge ? (
+              <Label hue="violet" icon={badge.icon}>
+                {badge.label}
+              </Label>
+            ) : null}
+          </span>
+          <span className={cx("text-cap text-tk-ink-2 flex flex-wrap gap-x-3 gap-y-0.5", NUM)}>
+            {facts.map((f, i) => (
+              <span key={i}>{f}</span>
+            ))}
           </span>
           <span className="text-cap text-tk-ink-3">
             <span className="text-tk-ink-2 font-medium">{place.title}</span> · {place.note}
           </span>
+          {trail ? <VisitTrail points={trail.points} label={trail.label} /> : null}
         </span>
       </div>
-      <dl className="border-tk-line divide-tk-line m-0 grid grid-cols-2 border-t @2xl:grid-cols-4 @2xl:divide-x @4xl:flex-1 @4xl:border-t-0 @4xl:border-l">
+      <dl className="border-tk-line divide-tk-line m-0 grid grid-cols-2 border-t @2xl:grid-cols-4 @2xl:divide-x @4xl:flex-[1.35] @4xl:border-t-0 @4xl:border-l">
         {tiles.map((t) => (
-          <div key={t.label} className="flex min-w-0 flex-col justify-center gap-0.5 px-3 py-2">
-            <dt className="text-cap text-tk-ink-3">{t.label}</dt>
-            <dd className={cx("text-ui text-tk-ink m-0 font-semibold", NUM)}>{t.value}</dd>
+          <div key={t.label} className="flex min-w-0 flex-col justify-center gap-1 px-4 py-3">
+            <dt className="text-cap text-tk-ink-3 flex items-center gap-1.5">
+              {t.icon ? <span className="flex shrink-0">{t.icon}</span> : null}
+              {t.label}
+            </dt>
+            <dd className={cx("text-body text-tk-ink m-0 font-semibold", NUM)}>{t.value}</dd>
             {t.note ? <dd className="text-cap text-tk-ink-3 m-0">{t.note}</dd> : null}
           </div>
         ))}
@@ -518,12 +591,15 @@ const COLS: Record<number, string> = {
 export function LandscapeCard({
   kicker,
   title,
+  emblem,
   corner,
   columns,
   foot,
 }: {
   kicker: string;
   title: string;
+  /** The card's own mark: a lucide icon, drawn in a small tile in the Clinical place hue. */
+  emblem?: ReactNode;
   /** The top right: the card's number and its date. */
   corner?: ReactNode;
   columns: readonly ReactNode[];
@@ -533,9 +609,19 @@ export function LandscapeCard({
     <div className="text-tk-ink @container">
       <div className="flex flex-col @md:aspect-[1.6]">
         <div className="border-tk-line flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-b pb-[0.6em]">
-          <span className="flex min-w-0 flex-col gap-[0.1em]">
-            <span className="text-tk-ink-3 text-[0.78em]">{kicker}</span>
-            <span className="text-[1.15em] leading-tight font-semibold">{title}</span>
+          <span className="flex min-w-0 items-center gap-[0.7em]">
+            {emblem ? (
+              <span
+                aria-hidden
+                className="bg-tk-violet-tint text-tk-violet-text rounded-ctl flex size-[2.3em] shrink-0 items-center justify-center"
+              >
+                {emblem}
+              </span>
+            ) : null}
+            <span className="flex min-w-0 flex-col gap-[0.1em]">
+              <span className="text-tk-ink-3 text-[0.78em]">{kicker}</span>
+              <span className="text-[1.15em] leading-tight font-semibold">{title}</span>
+            </span>
           </span>
           {corner ? (
             <span className={cx("flex flex-wrap items-end gap-x-[1.2em] gap-y-1", NUM)}>
@@ -574,12 +660,36 @@ export function LandscapeCard({
   );
 }
 
-/** One fact in a card's corner: a small label over the value. */
-export function Corner({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * One fact in a card's corner: a small label over the value. `stamp` sets it like a number pressed into the card:
+ * mono, on a sunk tile with a hairline.
+ */
+export function Corner({
+  label,
+  stamp,
+  children,
+}: {
+  label: string;
+  stamp?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <span className="flex flex-col items-end gap-[0.05em]">
+    <span className="flex flex-col items-end gap-[0.15em]">
       <span className="text-tk-ink-3 text-[0.72em]">{label}</span>
-      <span className="text-[0.95em] font-semibold">{children}</span>
+      <span
+        className={cx(
+          "text-[0.95em] font-semibold",
+          stamp &&
+            "bg-tk-sunk border-tk-line rounded-mark font-tk-mono border px-[0.45em] py-[0.05em]",
+        )}
+      >
+        {children}
+      </span>
     </span>
   );
+}
+
+/** What a reveal shows, swapping in (150 ms, ease-tk); still under reduced motion. */
+export function Revealed({ children }: { children: ReactNode }) {
+  return <span className="animate-tk-swap contents motion-reduce:animate-none">{children}</span>;
 }

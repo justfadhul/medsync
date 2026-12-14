@@ -17,6 +17,7 @@ import {
   ICON,
   Input,
   NUM,
+  ProgressRing,
   Select,
   Textarea,
 } from "@/components/tether-kit";
@@ -65,11 +66,17 @@ export function CardForm({
   const seen = (p: Problem) => showAll || touched.has(p.key);
   return (
     <div className="flex flex-col gap-6">
-      {sections.map((s) => {
+      {sections.map((s, i) => {
         const here = fields.filter((f) => f.section === s.id && shown(values, f));
+        const done = here.filter((f) => answered(values, f)).length;
         return (
           <div key={s.id} id={sectionAnchor(s.id)} className="scroll-mt-4">
-            <Panel title={s.title} pad>
+            <Panel
+              title={s.title}
+              icon={<StepNumber n={i + 1} done={!!here.length && done === here.length} />}
+              aside={<span className={NUM}>{`${done} of ${here.length} answered`}</span>}
+              pad
+            >
               {lead?.[s.id] ?? null}
               <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
                 {here.map((f) => (
@@ -233,6 +240,35 @@ function ChoiceField({
 
 export const sectionAnchor = (id: string) => `card-sec-${id}`;
 
+/** A section's step number; a tick once every shown field is answered. Ink and accent only, never a health colour. */
+function StepNumber({ n, done }: { n: number; done: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "text-micro ease-tk inline-flex size-5 items-center justify-center rounded-full font-semibold transition-colors duration-150 motion-reduce:transition-none",
+        NUM,
+        done ? "bg-tk-accent-tint text-tk-accent" : "bg-tk-sunk text-tk-ink-2",
+      )}
+    >
+      {done ? <CheckIcon {...ICON} className="size-3" strokeWidth={2.5} /> : n}
+    </span>
+  );
+}
+
+/**
+ * The fill desk's side column: the saved entries and the access log, then where the entry stands, which stays in
+ * view while the form scrolls on a wide screen.
+ */
+export function FillAside({ progress, children }: { progress: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-5 self-stretch">
+      <div className="bg-tk-bg z-10 @5xl:sticky @5xl:top-0 @5xl:pt-4">{progress}</div>
+      {children}
+    </div>
+  );
+}
+
 /**
  * Where the entry stands, section by section: complete, how many things to fix, or how many answers so far. A
  * press moves to the section. Ink only: a problem to fix is a form error, not the patient's state (rule C1).
@@ -257,7 +293,16 @@ export function SectionProgress({
   });
   const complete = rows.filter((r) => !r.fix && r.done > 0).length;
   return (
-    <Panel title="This entry" count={`${complete}/${rows.length}`}>
+    <Panel
+      title="This entry"
+      actions={
+        <ProgressRing
+          done={complete}
+          total={rows.length}
+          label={`${complete} of ${rows.length} sections complete`}
+        />
+      }
+    >
       <ol aria-label="Sections of this entry" className="m-0 flex list-none flex-col p-1.5">
         {rows.map(({ s, fix, done, of }) => (
           <li key={s.id}>

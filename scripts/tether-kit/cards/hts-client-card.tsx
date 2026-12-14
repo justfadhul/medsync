@@ -11,7 +11,16 @@ import type { Reveal } from "./card-ui";
 import type { HtsClient, HtsFacility } from "./hts-client-data";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { FileTextIcon, PrinterIcon } from "lucide-react";
+import {
+  CalendarCheckIcon,
+  FileTextIcon,
+  HistoryIcon,
+  IdCardIcon,
+  LockIcon,
+  PrinterIcon,
+  ReceiptTextIcon,
+  UserRoundIcon,
+} from "lucide-react";
 
 import {
   Banner,
@@ -27,7 +36,7 @@ import {
 import { Line, Lines, Panel, Views } from "../desk-frame";
 import { PrintPreview } from "../lab-print";
 import { PrintCopy } from "../lab-request-print";
-import { CardForm, SectionProgress } from "./card-form";
+import { CardForm, FillAside, SectionProgress } from "./card-form";
 import { clean, fmtDate, str, validate, word } from "./card-model";
 import {
   Attr,
@@ -38,6 +47,7 @@ import {
   IdentityHeader,
   LandscapeCard,
   NotRecorded,
+  Revealed,
   RevealLog,
   SheetHead,
   SheetSection,
@@ -122,12 +132,11 @@ export function HtsSlipFace({
     <LandscapeCard
       kicker={`${facility.healthUnit} · HIV testing services`}
       title="Client’s slip"
+      emblem={<ReceiptTextIcon {...ICON} className="size-[1.15em]" />}
       corner={
         <>
-          <Corner label="Serial no.">
-            <span className="font-tk-mono">
-              {entry ? str(v, "serialNo") || "Not recorded" : "______"}
-            </span>
+          <Corner label="Serial no." stamp>
+            <span>{entry ? str(v, "serialNo") || "Not recorded" : "______"}</span>
           </Corner>
           <Corner label="Date">{entry ? fmtDate(str(v, "date")) : "____ / ____ / ______"}</Corner>
         </>
@@ -148,7 +157,9 @@ export function HtsSlipFace({
         </dl>,
         <dl key="where" className="m-0 grid grid-cols-2 gap-x-[1em] gap-y-[0.6em]">
           <Attr label="District">{w(facility.district)}</Attr>
-          <Attr label="Health facility">{w(facility.healthUnit)}</Attr>
+          <Attr label="Health facility" wide>
+            {w(facility.healthUnit)}
+          </Attr>
           <Attr label="Comments" wide>
             {entry ? str(v, "comments") || <NotRecorded words="No comments" /> : <WriteLine tall />}
           </Attr>
@@ -216,7 +227,9 @@ export function HtsSlip({
         result={
           shown ? (
             <span className="flex flex-wrap items-end justify-between gap-2">
-              <SlipResult entry={entry} />
+              <Revealed>
+                <SlipResult entry={entry} />
+              </Revealed>
               <HideAgain onHide={() => reveal.hide(entry.id, entryWord(entry), where)} />
             </span>
           ) : (
@@ -524,24 +537,40 @@ export function HtsClientBar({
         title: facility.healthUnit,
         note: `HIV testing services · ${facility.hsd}, ${facility.district}`,
       }}
+      badge={{ icon: <IdCardIcon {...ICON} className="size-3" />, label: "Client card" }}
+      trail={{
+        label: "Visits on this card, oldest first",
+        points: entries.map((e) => ({
+          date: str(e.values, "date"),
+          kind: "visit",
+          label: "Visit",
+        })),
+      }}
       tiles={[
-        { label: "Visits on this card", value: entries.length },
         {
+          label: "Visits on this card",
+          value: entries.length,
+          icon: <HistoryIcon {...ICON} className="size-3.5" />,
+        },
+        {
+          icon: <CalendarCheckIcon {...ICON} className="size-3.5" />,
           label: "Last tested",
           value: last ? fmtDate(str(last.values, "date")) : "Not tested here",
           note: last ? `Serial ${str(last.values, "serialNo") || "not recorded"}` : undefined,
         },
         {
+          icon: <LockIcon {...ICON} className="size-3.5" />,
           label: "Last result",
           value: !last ? (
             "None"
           ) : reveal.isShown(last.id) ? (
-            resultWord(last) || "Not recorded"
+            <Revealed>{resultWord(last) || "Not recorded"}</Revealed>
           ) : (
             <Hidden words="Hidden" onShow={() => reveal.ask(last.id, entryWord(last), "Header")} />
           ),
         },
         {
+          icon: <UserRoundIcon {...ICON} className="size-3.5" />,
           label: "Counsellor",
           value: last ? str(last.values, "counsellor") || "Not recorded" : "None yet",
           note: last ? `Saved ${last.savedAt}` : undefined,
@@ -663,16 +692,19 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
               </Button>
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-5">
-            <SectionProgress
-              sections={SECTIONS}
-              fields={FIELDS}
-              values={tidy}
-              problems={problems}
-            />
+          <FillAside
+            progress={
+              <SectionProgress
+                sections={SECTIONS}
+                fields={FIELDS}
+                values={tidy}
+                problems={problems}
+              />
+            }
+          >
             <History entries={entries} reveal={reveal} />
             <RevealLog items={reveal.log} empty={LOG_EMPTY} />
-          </div>
+          </FillAside>
         </div>
       ) : view === "card" ? (
         <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_20rem]">

@@ -18,7 +18,18 @@ import type { Entry, Problem, Values } from "./card-model";
 import type { Reveal } from "./card-ui";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { FileTextIcon, FolderLockIcon, FolderOpenIcon, PrinterIcon, RouteIcon } from "lucide-react";
+import {
+  CalendarCheckIcon,
+  CalendarClockIcon,
+  FileTextIcon,
+  FolderClosedIcon,
+  FolderLockIcon,
+  FolderOpenIcon,
+  PrinterIcon,
+  RouteIcon,
+  ScaleIcon,
+  ShieldIcon,
+} from "lucide-react";
 
 import {
   Banner,
@@ -57,7 +68,7 @@ import {
   SOURCES,
   vlResults,
 } from "./art-care-data";
-import { CardForm, SectionProgress } from "./card-form";
+import { CardForm, FillAside, SectionProgress } from "./card-form";
 import { clean, fmtDate, str, validate, word } from "./card-model";
 import {
   Attr,
@@ -142,23 +153,38 @@ export function ArtPatientBar({
         `${patient.address.village}, ${patient.address.parish}, ${patient.address.subCounty}, ${patient.address.district}`,
       ]}
       place={{ title: SAMPLE_FACILITY.healthUnit, note: `${SAMPLE_FACILITY.clinic} · clinic file` }}
+      badge={{ icon: <FolderClosedIcon {...ICON} className="size-3" />, label: "Clinic file" }}
+      trail={{
+        label: "Entries on the card, oldest first: visits filled, other forms as rings",
+        points: [...entries]
+          .map((e) => ({
+            date: entryDate(e),
+            kind: e.form === "visit" ? ("visit" as const) : ("other" as const),
+            label: formOf(e.form)?.title ?? "Entry",
+          }))
+          .sort((a, b) => a.date.localeCompare(b.date)),
+      }}
       tiles={[
         {
+          icon: <ShieldIcon {...ICON} className="size-3.5" />,
           label: "Drug allergies",
           value: !s ? "No summary yet" : allergies || "None recorded",
           note: s ? "From the summary page" : undefined,
         },
         {
+          icon: <ScaleIcon {...ICON} className="size-3.5" />,
           label: "Latest weight",
           value: wt ? `${wt.kg} kg` : "Not weighed",
           note: wt ? fmtDate(wt.on) : undefined,
         },
         {
+          icon: <CalendarCheckIcon {...ICON} className="size-3.5" />,
           label: "Last visit",
           value: next ? fmtDate(next.setOn) : "No visit yet",
           note: `${ofForm(entries, "visit").length} visits on the card`,
         },
         {
+          icon: <CalendarClockIcon {...ICON} className="size-3.5" />,
           label: "Next appointment",
           value: next?.date ? fmtDate(next.date) : "Not set",
           note: next?.date ? `Set on ${fmtDate(next.setOn)}` : undefined,
@@ -214,7 +240,10 @@ function SheetTable<T>({
               </tr>
             ))
           : rows.map((r, i) => (
-              <tr key={i} className="border-tk-line break-inside-avoid border-b">
+              <tr
+                key={i}
+                className="border-tk-line hover:bg-tk-hover ease-tk break-inside-avoid border-b transition-colors duration-150 motion-reduce:transition-none"
+              >
                 {cols.map((c) => (
                   <td key={c.head} className={cx("px-[0.3em] py-[0.35em] align-top", NUM)}>
                     {c.cell(r)}
@@ -777,7 +806,9 @@ export function ArtFile({
           Close the file
         </Button>
       </div>
-      <FileOpen entries={entries} />
+      <div className="animate-tk-swap motion-reduce:animate-none">
+        <FileOpen entries={entries} />
+      </div>
     </div>
   );
 }
@@ -964,16 +995,19 @@ export function ArtWorkbench({ say }: { say: (text: string) => void }) {
               </Button>
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-5">
-            <SectionProgress
-              sections={formSections(form)}
-              fields={fields}
-              values={tidy}
-              problems={problems}
-            />
+          <FillAside
+            progress={
+              <SectionProgress
+                sections={formSections(form)}
+                fields={fields}
+                values={tidy}
+                problems={problems}
+              />
+            }
+          >
             <History entries={entries} />
             <RevealLog items={reveal.log} empty={LOG_EMPTY} />
-          </div>
+          </FillAside>
         </div>
       ) : view === "file" ? (
         <div className="@container flex flex-col gap-6">

@@ -17,7 +17,16 @@ import type { Entry, Problem, Values } from "./card-model";
 import type { Reveal } from "./card-ui";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { CalendarClockIcon, FileTextIcon, LinkIcon, PrinterIcon } from "lucide-react";
+import {
+  CalendarCheckIcon,
+  CalendarClockIcon,
+  CalendarDaysIcon,
+  FileTextIcon,
+  LinkIcon,
+  PhoneIcon,
+  PhoneOutgoingIcon,
+  PrinterIcon,
+} from "lucide-react";
 
 import {
   Banner,
@@ -52,7 +61,7 @@ import {
   weekday,
 } from "./art-appointment-data";
 import { ageOn, SAMPLE_FACILITY, SAMPLE_PATIENT } from "./art-care-data";
-import { CardForm, SectionProgress } from "./card-form";
+import { CardForm, FillAside, SectionProgress } from "./card-form";
 import { clean, fmtDate, list, str, validate, word } from "./card-model";
 import {
   Attr,
@@ -133,18 +142,31 @@ export function ApptPatientBar({
         `${patient.address.village}, ${patient.address.parish}, ${patient.address.district}`,
       ]}
       place={{ title: SAMPLE_FACILITY.healthUnit, note: "Appointment card" }}
+      badge={{ icon: <CalendarDaysIcon {...ICON} className="size-3" />, label: "Appointment card" }}
+      trail={{
+        label:
+          "Visits and follow-ups on this card, oldest first: visits filled, follow-ups as rings",
+        points: inOrder(entries).map((e) => ({
+          date: entryDate(e),
+          kind: e.form === "missed" ? ("other" as const) : ("visit" as const),
+          label: e.form === "missed" ? "Follow-up" : "Visit",
+        })),
+      }}
       tiles={[
         {
+          icon: <CalendarClockIcon {...ICON} className="size-3.5" />,
           label: "Next appointment",
           value: now?.date ? fmtDate(now.date) : "Not set",
           note: now?.date ? [weekday(now.date), now.for].filter(Boolean).join(" · ") : undefined,
         },
         {
+          icon: <CalendarCheckIcon {...ICON} className="size-3.5" />,
           label: "Last seen",
           value: last ? fmtDate(str(last.values, "visitDate")) : "No visit yet",
           note: `${visits.length} ${visits.length === 1 ? "visit" : "visits"} on this card`,
         },
         {
+          icon: <PhoneOutgoingIcon {...ICON} className="size-3.5" />,
           label: "Missed, followed up",
           value: missed.size
             ? `${missed.size} ${missed.size === 1 ? "appointment" : "appointments"}`
@@ -152,6 +174,7 @@ export function ApptPatientBar({
           note: missed.size ? `${inOrder(entries, "missed").length} follow-ups` : undefined,
         },
         {
+          icon: <PhoneIcon {...ICON} className="size-3.5" />,
           label: "Phone",
           value: <span className="font-tk-mono">{APPT_PATIENT_EXTRA.phone}</span>,
           note: "In the appointment book",
@@ -182,9 +205,10 @@ export function CardFront({
     <LandscapeCard
       kicker={SAMPLE_FACILITY.healthUnit}
       title="Appointment card"
+      emblem={<CalendarDaysIcon {...ICON} className="size-[1.15em]" />}
       corner={
-        <Corner label="Hospital no.">
-          <span className="font-tk-mono">{blank ? "______________" : patient.id}</span>
+        <Corner label="Hospital no." stamp>
+          <span>{blank ? "______________" : patient.id}</span>
         </Corner>
       }
       columns={[
@@ -273,7 +297,10 @@ export function CardBack({ entries, blank }: { entries: readonly Entry[]; blank:
           </thead>
           <tbody className="text-[0.84em]">
             {rows.map((e) => (
-              <tr key={e.id} className="border-tk-line break-inside-avoid border-b">
+              <tr
+                key={e.id}
+                className="border-tk-line hover:bg-tk-hover ease-tk break-inside-avoid border-b transition-colors duration-150 motion-reduce:transition-none"
+              >
                 <td className={cx("py-[0.3em] pr-[0.5em] align-top", NUM)}>
                   {fmtDate(str(e.values, "visitDate"))}
                 </td>
@@ -386,7 +413,7 @@ function BookDetails({ e, reveal, where }: { e: Entry; reveal: Reveal; where: st
       />
     );
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="animate-tk-swap flex flex-wrap items-center gap-2 motion-reduce:animate-none">
       <Chips items={words} />
       <HideAgain onHide={() => reveal.hide(BOOK, BOOK_WORD, where)} />
     </span>
@@ -784,16 +811,19 @@ export function ApptWorkbench({ say }: { say: (text: string) => void }) {
               </Button>
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-5">
-            <SectionProgress
-              sections={formSections(form)}
-              fields={fields}
-              values={tidy}
-              problems={problems}
-            />
+          <FillAside
+            progress={
+              <SectionProgress
+                sections={formSections(form)}
+                fields={fields}
+                values={tidy}
+                problems={problems}
+              />
+            }
+          >
             <History entries={entries} />
             <RevealLog items={reveal.log} empty={LOG_EMPTY} />
-          </div>
+          </FillAside>
         </div>
       ) : view === "card" ? (
         <div className="@container flex flex-col gap-6">
