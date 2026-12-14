@@ -5,6 +5,7 @@
 import type { Audit, BinRow, LabState, QcPlan, QcRun, Role, Spec } from "./lab-data";
 
 import { evaluate, test } from "./lab-data";
+import { dtSeed } from "./lab-downtime-data";
 import { eqxSeed, MORE_EQUIPMENT } from "./lab-equipment-seed";
 import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
@@ -719,6 +720,21 @@ export function seed(role: Role = "tech"): LabState {
         value: "6.4",
         enteredBy: "Denis Opio",
         entered: "10:22",
+      }),
+      sp({
+        id: "LB-4061",
+        pt: "p7",
+        test: "ck",
+        from: "From a paper form",
+        collected: "09:14",
+        received: "09:22",
+        receivedBy: "Denis Opio",
+        stage: "verify",
+        value: "212",
+        enteredBy: "Denis Opio",
+        entered: "10:31",
+        downtimeForm: "DF-0410",
+        since: "09:22",
       }),
       /* ── To release ── */
       sp({
@@ -2876,6 +2892,26 @@ export function seed(role: Role = "tech"): LabState {
         by: "Sarah Nabirye",
         cause: "network",
       },
+      {
+        id: "DT-07",
+        from: "Tuesday 17 November, 14:05",
+        to: "Tuesday 17 November, 15:20",
+        why: "Mains power cut; generator slow to start",
+        by: "Moses Tumusiime",
+        scenario: "power",
+        told: ["Lab staff on shift", "Ward nurses in charge", "Biomedical engineering"],
+        declaredBy: "Moses Tumusiime",
+        endedBy: "Denis Opio",
+        closing: {
+          by: "Moses Tumusiime",
+          at: "Wednesday 18 November, 09:30",
+          mins: 75,
+          paper: 6,
+          backEntered: 6,
+          missing: [],
+          lessons: "Backup power for the chemistry analyser was not on the plan; added as step 1",
+        },
+      },
     ],
     forms: [
       ...(
@@ -2901,6 +2937,7 @@ export function seed(role: Role = "tech"): LabState {
         no: `DF-${String(418 + i).padStart(4, "0")}`,
         state: "reserved" as const,
       })),
+      { no: "DF-0408", state: "issued" as const, period: "DT-08" },
     ],
     drills: [
       {
@@ -2910,6 +2947,7 @@ export function seed(role: Role = "tech"): LabState {
         note: "Paper forms used for 45 minutes; all entered the same day",
       },
     ],
+    dt: dtSeed(),
     signs: [
       {
         id: "sg1",

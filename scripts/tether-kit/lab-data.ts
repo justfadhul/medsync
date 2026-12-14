@@ -6,6 +6,7 @@
  * signed for the demo; no delta limit or unit conversion appears. QC control targets are invented for the demo and say so.
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
+import type { Closing, DtAct, DtState, PaperCheck, Scenario } from "./lab-downtime-data";
 import type { EqExtra } from "./lab-equipment-data";
 import type { MenuState } from "./lab-menu-data";
 import type { MicroState } from "./lab-micro-data";
@@ -25,6 +26,7 @@ import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
 
+import { paperGate } from "./lab-downtime-data";
 import { equipmentGates } from "./lab-equipment-data";
 import { critHit } from "./lab-ranges";
 import { judge, westgard } from "./lab-westgard";
@@ -1407,17 +1409,25 @@ export interface DowntimePeriod {
   by: string;
   /** Network, power, Tether or another cause. */
   cause?: "network" | "power" | "tether" | "other";
+  /** Declared live from the desk: the continuity scenario, who was told, who ended it, and the closing summary. */
+  scenario?: Scenario;
+  told?: string[];
+  declaredBy?: string;
+  endedBy?: string;
+  closing?: Closing;
 }
 /** A numbered paper form: blank in stock, filled during a downtime and waiting to be typed in, entered, or void. */
 export interface PaperForm {
   no: string;
-  state: "reserved" | "to_enter" | "entered" | "voided";
+  state: "reserved" | "to_enter" | "entered" | "voided" | "issued";
   /** The downtime it was used in. */
   period?: string;
   test?: string;
   /** What is written on the form, kept as written: the hospital number and the form's own times. */
   written?: { no: string; collected: string; received: string; released: string };
   spec?: string;
+  /** The second person's check of what was typed in against this form. */
+  check?: PaperCheck;
 }
 /** A practice downtime: what was practised, how long the paper routine ran, and what went wrong. */
 export interface Drill {
@@ -1494,6 +1504,8 @@ export interface LabState {
   downtime: DowntimePeriod[];
   forms: PaperForm[];
   drills: Drill[];
+  /** Downtime's continuity plans, kit, offline queue and sync (lab-downtime-data.ts). */
+  dt: DtState;
   signs: SignItem[];
   hmis: {
     month: string;
@@ -1618,6 +1630,7 @@ export function gates(s: LabState, sp: Spec) {
           : "Within the signed critical limits",
     },
     ...equipmentGates(s, sp, t, ROLE_NAME[s.role]),
+    ...paperGate(s, sp),
   ];
 }
 
@@ -1711,6 +1724,7 @@ export type Ask =
   | { kind: "period" }
   | { kind: "forms" }
   | { kind: "drill" }
+  | { kind: "dt"; act: DtAct; id?: string }
   | { kind: "send"; id: string }
   | { kind: "seal"; id: string }
   | { kind: "back"; id: string }

@@ -48,6 +48,8 @@ import {
   WARDS,
 } from "./lab-data";
 import { DowntimeDialogs, DowntimePage } from "./lab-downtime";
+import { dtCount, liveDowntime } from "./lab-downtime-data";
+import { DowntimeStrip, goOffline } from "./lab-downtime-views";
 import { EquipmentDialogs, EquipmentPage } from "./lab-equipment";
 import { MenuDialogs, MenuPage } from "./lab-menu";
 import { MicroPage } from "./lab-micro";
@@ -327,6 +329,7 @@ export function LabSite() {
     stock: s.lots.filter((l) => l.state === "received" || l.state === "in_acceptance").length,
     setup: s.signs.filter((g) => !g.signed).length,
     orders: s.pre.orders.filter((o) => o.state === "new" || o.state === "to_collect").length,
+    downtime: dtCount(s),
     transfusion:
       s.tx.requests.filter((r) =>
         ["received", "grouped", "screened", "crossmatched"].includes(stageOf(s.tx, r)),
@@ -438,7 +441,12 @@ export function LabSite() {
     ),
     downtime: (
       <>
-        <Button onClick={() => setAsk({ kind: "period" })}>Record a downtime</Button>
+        <Button
+          disabledReason={desk.lead ? undefined : LEAD_ONLY}
+          onClick={() => setAsk({ kind: "dt", act: "declare" })}
+        >
+          Declare a downtime
+        </Button>
         <Button tone="primary" onClick={() => go("downtime", "enter")}>
           Enter paper forms
         </Button>
@@ -457,7 +465,7 @@ export function LabSite() {
         counts={counts}
         page={page}
         onGo={(p) => go(p)}
-        clock={`${NOW.day} · ${NOW.time} · Live`}
+        clock={`${NOW.day} · ${NOW.time} · ${s.dt.offline ? "Offline" : liveDowntime(s) ? "Downtime" : "Live"}`}
         footer={{ name: me, role: ROLE_WORD[role], status: "On shift" }}
         find={{
           label: "Scan or search",
@@ -563,6 +571,17 @@ export function LabSite() {
             >
               Empty the test menu
             </Button>
+            <Button
+              size="s"
+              disabledReason={s.dt.offline ? "This computer is already offline" : undefined}
+              onClick={() => {
+                mut((d) => goOffline(d, me));
+                go("downtime", "offline");
+                shut();
+              }}
+            >
+              Lose the network
+            </Button>
           </>
         )}
         onReset={() => {
@@ -581,7 +600,7 @@ export function LabSite() {
         }
         action={actions[page]}
         look="attio"
-        notice="Demo desk: the people, patients, wards, machines, the private referral partner, lots and result values are invented. Test names, units, decimals and result word lists come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set, so delta checks are off; HMIS 105 rows for the common tests are a sample mapping, not signed; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Blood transfusion: patients, people, donation numbers and the regional blood bank are invented; compatibility, sample, storage and time-out-of-fridge rules are a published sample, not CSO-signed, from WHO The Clinical Use of Blood (2001), the BSH pre-transfusion guideline (2012) and platelet guideline (2016), SHOT and Victoria's emergency group O guidance; reaction words from ISBT; stock levels are the lab's own. Microbiology: cultures, zone diameters, MICs and the past year's isolates are invented; organisms and antibiotics are real; S/I/R comes only from EUCAST Clinical Breakpoint Tables v16.1 (2026), a published sample, not CSO-signed; the cascade rule is a sample. Ward orders: requests, requesters, rounds, collectors, label prints and the past week's reception counts are invented; tubes and containers come from the catalogue proposal (sample); acceptance criteria are a published sample, not CSO-signed, from the WHO LQMS handbook (2011), the South African NHLS Handbook (2015) and WHO's phlebotomy guidelines (2010), and only the four age limits that NHLS gives are set. Equipment: the register, serials, suppliers, contracts, authorised users, modules, faults, decontamination, spares, LIS links, power events and room readings are invented; GeneXpert module calibration (2,000 tests or 12 months) is from Cepheid's Xpert Calibration Kit insert 301-1520 Rev C; room and fridge bands from the EMHS Manual 2023; incubator and water bath bands are the lab's own sample setting. Send-outs: referrals, couriers, hub and partner staff, logger readings, partner references, 90-day figures, turnaround targets, EQA notes, fees and invoices are invented (fees in UGX are demo, not a price list); the hub and the private partner are invented, the national laboratories are named but nothing is claimed about their accreditation; transit stability is a published sample, not CSO-signed, from WHO HIV viral load testing considerations (2014), the Roche cobas HIV-1 instructions in WHO PQ report PQDx 0710-118-00 and the Cepheid Xpert MTB/RIF Ultra instructions 301-5987 Rev M, and left unset where no source was read. Stock: item names and pack sizes follow the MoH stock status report (2019); unit prices, the NMS credit line, tests run, lots and opening dates are invented; in-use stability is only what a user types from the kit insert; hazards are from the makers' SDSs named on each item; the monthly report follows the HMIS 105 section 6 data elements. Nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, machines, the private referral partner, lots and result values are invented. Test names, units, decimals and result word lists come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set, so delta checks are off; HMIS 105 rows for the common tests are a sample mapping, not signed; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Blood transfusion: patients, people, donation numbers and the regional blood bank are invented; compatibility, sample, storage and time-out-of-fridge rules are a published sample, not CSO-signed, from WHO The Clinical Use of Blood (2001), the BSH pre-transfusion guideline (2012) and platelet guideline (2016), SHOT and Victoria's emergency group O guidance; reaction words from ISBT; stock levels are the lab's own. Microbiology: cultures, zone diameters, MICs and the past year's isolates are invented; organisms and antibiotics are real; S/I/R comes only from EUCAST Clinical Breakpoint Tables v16.1 (2026), a published sample, not CSO-signed; the cascade rule is a sample. Ward orders: requests, requesters, rounds, collectors, label prints and the past week's reception counts are invented; tubes and containers come from the catalogue proposal (sample); acceptance criteria are a published sample, not CSO-signed, from the WHO LQMS handbook (2011), the South African NHLS Handbook (2015) and WHO's phlebotomy guidelines (2010), and only the four age limits that NHLS gives are set. Equipment: the register, serials, suppliers, contracts, authorised users, modules, faults, decontamination, spares, LIS links, power events and room readings are invented; GeneXpert module calibration (2,000 tests or 12 months) is from Cepheid's Xpert Calibration Kit insert 301-1520 Rev C; room and fridge bands from the EMHS Manual 2023; incubator and water bath bands are the lab's own sample setting. Send-outs: referrals, couriers, hub and partner staff, logger readings, partner references, 90-day figures, turnaround targets, EQA notes, fees and invoices are invented (fees in UGX are demo, not a price list); the hub and the private partner are invented, the national laboratories are named but nothing is claimed about their accreditation; transit stability is a published sample, not CSO-signed, from WHO HIV viral load testing considerations (2014), the Roche cobas HIV-1 instructions in WHO PQ report PQDx 0710-118-00 and the Cepheid Xpert MTB/RIF Ultra instructions 301-5987 Rev M, and left unset where no source was read. Stock: item names and pack sizes follow the MoH stock status report (2019); unit prices, the NMS credit line, tests run, lots and opening dates are invented; in-use stability is only what a user types from the kit insert; hazards are from the makers' SDSs named on each item; the monthly report follows the HMIS 105 section 6 data elements. Downtime: continuity plans, owners, contacts, extensions, the kit and the offline sync are invented for the demo; no timing rule is set. Nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <>
@@ -621,6 +640,7 @@ export function LabSite() {
           </>
         }
       >
+        <DowntimeStrip here={page === "downtime"} />
         {body[page]}
       </DeskFrame>
     </LabContext.Provider>

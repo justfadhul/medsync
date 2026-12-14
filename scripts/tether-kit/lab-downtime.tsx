@@ -1,17 +1,19 @@
 /**
  * Downtime (live: /lab/downtime), one task at a time as the lab canvas draws it. Enter paper forms: the forms
- * from the last downtime on the left, the chosen form on the right in three steps (find the patient and order,
- * type the results, check against the paper). The patient is matched from the number written on the form, never
- * created; the form's own times are kept so turnaround and the HMIS counts stay right. Then: record a downtime
- * (quick start times, causes as chips, "Still down"), the numbered blank forms in stock with "Print more", the
- * downtime periods and drills.
+ * from downtimes not yet closed on the left, the chosen form on the right in three steps (find the patient and
+ * order, type the results, check against the paper). The patient is matched from the number written on the form,
+ * never created; the form's own times are kept so turnaround and the HMIS counts stay right. A second person then
+ * checks each typed-in form against the paper before release. Then: the live downtime (declared by the lead, shown
+ * on every page until ended, closed only with a summary), the downtime record, the numbered forms with missing
+ * numbers flagged, the continuity plans, the kit, drills, and the simulated offline mode. The newer views and
+ * dialogs are in lab-downtime-views.tsx and lab-downtime-dialogs.tsx.
  */
-import type { DowntimePeriod, PaperForm } from "./lab-data";
+import type { PaperForm } from "./lab-data";
+import type { Scenario } from "./lab-downtime-data";
 import { useState } from "react";
-import { PrinterIcon, WifiOffIcon } from "lucide-react";
+import { PrinterIcon } from "lucide-react";
 
 import {
-  Banner,
   Button,
   Checkbox,
   Code,
@@ -34,36 +36,49 @@ import {
 } from "./desk-fields";
 import { FormDialog, Inset, PickField, TextField, Views } from "./desk-frame";
 import { CARD, Change, DialogCols, PeekHead, Related, Side } from "./desk-parts";
-import { log, NOW, PTS, test, useLab } from "./lab-data";
+import { LEAD_ONLY, log, NOW, PTS, test, useLab } from "./lab-data";
+import { checksOpen, SCENARIO_DOWN, SCENARIOS } from "./lab-downtime-data";
+import {
+  CheckDialog,
+  CloseDialog,
+  DeclareDialog,
+  EndDialog,
+  KitDialog,
+  PlanDialog,
+  ResolveDialog,
+  ReturnDialog,
+} from "./lab-downtime-dialogs";
+import {
+  ChecksView,
+  clockOf,
+  FORM_STATE_WORD,
+  KitView,
+  LiveCard,
+  OfflineView,
+  PaperFormsView,
+  periodName,
+  PeriodsView,
+  PlansView,
+} from "./lab-downtime-views";
 import { byLine, ChipsMulti, opts, Recorded } from "./lab-parts";
 import { partError, partsOf } from "./lab-workspace";
 
-type DtView = "enter" | "record" | "forms" | "drills";
+type DtView = "enter" | "checks" | "record" | "forms" | "plans" | "kit" | "drills" | "offline";
 const FORM_TAG: Record<PaperForm["state"], "todo" | "done" | undefined> = {
   reserved: undefined,
+  issued: undefined,
   to_enter: "todo",
   entered: "done",
   voided: undefined,
 };
-const FORM_WORD: Record<PaperForm["state"], string> = {
-  reserved: "Blank, in stock",
-  to_enter: "To enter",
-  entered: "Entered",
-  voided: "Void",
-};
-export const CAUSE_WORD: Record<NonNullable<DowntimePeriod["cause"]>, string> = {
-  network: "Network",
-  power: "Power",
-  tether: "Tether",
-  other: "Other",
-};
+const FORM_WORD = FORM_STATE_WORD;
 /** "Thursday 10 December, 09:10" → "Thu 10 Dec". */
 const shortDay = (when: string) => {
   const [day] = when.split(",");
   const [wd, d, m] = (day ?? "").split(" ");
   return `${wd?.slice(0, 3) ?? ""} ${d ?? ""} ${m?.slice(0, 3) ?? ""}`.trim();
 };
-const clock = (when: string) => when.split(", ")[1] ?? when;
+const clock = clockOf;
 
 /* ─── One form, three steps ───────────────────────────────────────────────────────────────────────── */
 
@@ -129,7 +144,7 @@ function FormEntry({ f, onDone }: { f: PaperForm; onDone: () => void }) {
       x.spec = id;
       log(d, me, "Downtime", "Entered a paper form", `${f.no} · ${id} · ${t!.name} · ${pt!.no}`);
     });
-    say(`${f.no} entered. It waits in To verify, marked from paper, with the form's times.`);
+    say(`${f.no} entered. A second person checks it against the paper before release.`);
     onDone();
   };
   return (
@@ -274,6 +289,7 @@ function FormEntry({ f, onDone }: { f: PaperForm; onDone: () => void }) {
                 ...ps.map((p) => `${p.name} ${vals[p.id]} ${p.unit}`),
                 `Collected ${c}, received ${r}, released on paper ${rel} (${day})`,
                 "Goes to To verify, marked “from paper”",
+                "A second person checks it against the paper before release",
                 byLine(me),
               ]}
             />
@@ -327,48 +343,42 @@ function FormEntry({ f, onDone }: { f: PaperForm; onDone: () => void }) {
 /* ─── The page ────────────────────────────────────────────────────────────────────────────────────── */
 
 export function DowntimePage() {
-  const { s, mut, say, me, setAsk, view, setView } = useLab();
+  const { s, setAsk, view, setView, lead } = useLab();
   const [v, openNo] = view("downtime", "enter").split("|") as [DtView, string?];
-  const current = s.downtime.find((p) => p.to === null);
   const last = s.downtime.find((p) => p.to !== null);
-  const used = s.forms.filter((f) => f.period && f.period === last?.id);
+  const closed = new Set(s.downtime.filter((p) => p.closing).map((p) => p.id));
+  const used = s.forms.filter(
+    (f) =>
+      f.period &&
+      !closed.has(f.period) &&
+      (f.state === "to_enter" || f.state === "entered" || f.state === "voided"),
+  );
+  const missingN = s.downtime
+    .filter((p) => p.to !== null && !p.closing)
+    .reduce(
+      (n, p) => n + s.forms.filter((f) => f.period === p.id && f.state === "issued").length,
+      0,
+    );
   const toEnter = s.forms.filter((f) => f.state === "to_enter");
   const blank = s.forms.filter((f) => f.state === "reserved");
   const chosen =
     s.forms.find((f) => f.no === openNo && f.state === "to_enter") ?? toEnter[0] ?? undefined;
   return (
     <>
-      {current ? (
-        <Banner
-          title="Downtime now"
-          icon={<WifiOffIcon aria-hidden className="size-4" />}
-          action={
-            <Button
-              size="s"
-              onClick={() => {
-                mut((d) => {
-                  d.downtime.find((p) => p.id === current.id)!.to = `${NOW.day}, ${NOW.time}`;
-                  log(d, me, "Downtime", "Ended a downtime period", current.id);
-                });
-                say("Back online. Enter every paper form before the shift ends.");
-              }}
-            >
-              Back online
-            </Button>
-          }
-        >
-          Since {clock(current.from)}: {current.why}. Work on the numbered paper forms.
-        </Banner>
-      ) : null}
+      <LiveCard />
       <Views
         label="Downtime views"
         value={v}
         onChange={(x) => setView("downtime", x)}
         tabs={[
           { value: "enter", label: "Enter paper forms", count: toEnter.length },
+          { value: "checks", label: "Second check", count: checksOpen(s).length },
           { value: "record", label: "Downtimes" },
-          { value: "forms", label: "Blank forms", count: blank.length },
+          { value: "forms", label: "Paper forms", count: missingN || undefined },
+          { value: "plans", label: "Plans" },
+          { value: "kit", label: "Kit" },
           { value: "drills", label: "Drills" },
+          { value: "offline", label: "Offline" },
         ]}
       />
       {v === "enter" ? (
@@ -376,7 +386,7 @@ export function DowntimePage() {
           {last ? (
             <span className="text-cap text-tk-ink-3 -mt-2">
               Last downtime: {shortDay(last.from)}, {clock(last.from)}–{clock(last.to!)},{" "}
-              {last.cause ? CAUSE_WORD[last.cause].toLowerCase() : last.why} ·{" "}
+              {periodName(last).toLowerCase()} ·{" "}
               {toEnter.length
                 ? `${toEnter.length} form${toEnter.length === 1 ? "" : "s"} not yet entered`
                 : "every form entered"}
@@ -384,9 +394,9 @@ export function DowntimePage() {
           ) : null}
           <div className="grid items-start gap-3 @4xl:grid-cols-[17rem_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-3">
-              <section aria-label="Forms from that downtime" className={CARD}>
+              <section aria-label="Forms from open downtimes" className={CARD}>
                 <h3 className="text-cap text-tk-ink-3 bg-tk-sunk border-tk-line m-0 border-b px-3 py-1.5 font-medium">
-                  Forms from that downtime{" "}
+                  Forms from open downtimes{" "}
                   <span className={cx("text-tk-ink", NUM)}>
                     {used.filter((f) => f.state === "to_enter").length} of {used.length}
                   </span>{" "}
@@ -455,8 +465,12 @@ export function DowntimePage() {
                   title="Every paper form is entered"
                   why="Forms used during a downtime wait here until someone types them in. The next downtime's forms come from the blank stock."
                   action={
-                    <Button size="s" onClick={() => setAsk({ kind: "period" })}>
-                      Record a downtime
+                    <Button
+                      size="s"
+                      disabledReason={lead ? undefined : LEAD_ONLY}
+                      onClick={() => setAsk({ kind: "dt", act: "declare" })}
+                    >
+                      Declare a downtime
                     </Button>
                   }
                 />
@@ -464,52 +478,18 @@ export function DowntimePage() {
             )}
           </div>
         </>
+      ) : v === "checks" ? (
+        <ChecksView />
       ) : v === "record" ? (
-        <Related
-          rows={s.downtime.map((p) => ({
-            key: p.id,
-            title: (
-              <span className="flex flex-wrap items-center gap-2">
-                <Code>{p.id}</Code> {p.cause ? CAUSE_WORD[p.cause] : null} · {p.why}
-                {p.to === null ? <Tag state="doing">Now</Tag> : null}
-              </span>
-            ),
-            note: `${p.from} to ${p.to ?? "now"} · recorded by ${p.by}`,
-          }))}
-          empty="No downtime recorded."
-        />
+        <PeriodsView />
       ) : v === "forms" ? (
-        <>
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-ui text-tk-ink-2 flex-1">
-              {blank.length} numbered forms printed and unused. Each number is used once.
-            </span>
-            <Button
-              size="s"
-              icon={<PrinterIcon {...ICON} className="size-4" />}
-              onClick={() => setAsk({ kind: "forms" })}
-            >
-              Print more
-            </Button>
-          </span>
-          <Related
-            rows={s.forms.map((f) => ({
-              key: f.no,
-              title: (
-                <span className="flex flex-wrap items-center gap-2">
-                  <Code>{f.no}</Code>
-                  <Tag state={FORM_TAG[f.state]}>{FORM_WORD[f.state]}</Tag>
-                </span>
-              ),
-              note: f.spec
-                ? `Specimen ${f.spec}`
-                : f.test
-                  ? `${test(f.test).name} · used in ${f.period}`
-                  : undefined,
-            }))}
-            empty="No forms printed."
-          />
-        </>
+        <PaperFormsView />
+      ) : v === "plans" ? (
+        <PlansView focus={openNo} />
+      ) : v === "kit" ? (
+        <KitView />
+      ) : v === "offline" ? (
+        <OfflineView />
       ) : (
         <>
           <span>
@@ -522,7 +502,7 @@ export function DowntimePage() {
               key: d.id,
               title: `${d.at} · ${d.by}`,
               note: [
-                d.scenario && (d.scenario === "Other" ? "Something else" : `${d.scenario} down`),
+                d.scenario,
                 d.mins && `${d.mins} min on paper`,
                 d.gaps?.length ? `went wrong: ${d.gaps.join(", ")}` : null,
                 d.note,
@@ -540,43 +520,32 @@ export function DowntimePage() {
 
 /* ─── Dialogs ─────────────────────────────────────────────────────────────────────────────────────── */
 
-type Cause = NonNullable<DowntimePeriod["cause"]>;
+/** A downtime already over, recorded after the event (a live one is declared). */
 function PeriodDialog({ onClose }: { onClose: () => void }) {
-  const { s, mut, say, me } = useLab();
-  const [cause, setCause] = useState<Cause | "">("");
+  const { s, mut, say, me, lead } = useLab();
+  const [sc, setSc] = useState<Scenario | "">("");
   const [why, setWhy] = useState("");
   const [from, setFrom] = useState("");
-  const [still, setStill] = useState<"still" | "ended">("still");
   const [to, setTo] = useState("");
   const f = parseTime(from);
   const t = parseTime(to);
-  const ends =
-    still === "ended" && f && t && minsOf(t)! < minsOf(f)!
-      ? `Ends before it started (${f})`
-      : undefined;
-  const open = s.downtime.find((p) => p.to === null);
-  const blank = s.forms.filter((x) => x.state === "reserved").length;
+  const ends = f && t && minsOf(t)! < minsOf(f)! ? `Ends before it started (${f})` : undefined;
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
-      title="Record a downtime"
-      description="When the system or the network went down, and why. Leave it open while it is down."
-      submit={still === "still" ? "Start the downtime" : "Record the downtime"}
+      title="Record a past downtime"
+      submit="Record the downtime"
       missing={
-        open
-          ? `${open.id} is still open: end it first`
+        !lead
+          ? LEAD_ONLY
           : !f
             ? "Add when it started"
-            : still === "ended" && !t
+            : !t
               ? "Add when it ended"
               : (ends ??
-                (!cause
-                  ? "Choose the cause"
-                  : cause === "other" && why.trim().length < 4
-                    ? "Say what the cause was"
-                    : undefined))
+                (!sc ? "Choose the scenario" : why.trim().length < 4 ? "Say why" : undefined))
       }
       onSubmit={() => {
         mut((d) => {
@@ -584,22 +553,20 @@ function PeriodDialog({ onClose }: { onClose: () => void }) {
           d.downtime.unshift({
             id: `DT-${String(d.seq).padStart(2, "0")}`,
             from: `${NOW.day}, ${f}`,
-            to: still === "still" ? null : `${NOW.day}, ${t}`,
-            why: why.trim() || `${CAUSE_WORD[cause as Cause]} down`,
-            cause: cause as Cause,
+            to: `${NOW.day}, ${t}`,
+            why: why.trim(),
+            scenario: sc as Scenario,
             by: me,
           });
           log(
             d,
             me,
             "Downtime",
-            "Recorded a downtime",
-            `${f}${still === "still" ? " to now" : ` to ${t}`} · ${CAUSE_WORD[cause as Cause]}`,
+            "Recorded a past downtime",
+            `${f} to ${t} · ${SCENARIO_DOWN[sc as Scenario]}`,
           );
         });
-        say(
-          still === "still" ? "Downtime open. Use the numbered paper forms." : "Downtime recorded.",
-        );
+        say("Downtime recorded. Close it with a summary once its paper is cleared.");
         onClose();
       }}
     >
@@ -608,14 +575,8 @@ function PeriodDialog({ onClose }: { onClose: () => void }) {
         aside={
           <>
             <Recorded
-              head="Downtime"
-              lines={[
-                `${NOW.day}, ${f ?? "…"} to ${still === "still" ? "now (still down)" : (t ?? "…")}`,
-                cause ? CAUSE_WORD[cause] : "Cause not chosen",
-                why.trim(),
-                still === "still" && `${blank} blank forms in stock for the bench`,
-                byLine(me),
-              ]}
+              head={sc ? `Downtime · ${SCENARIO_DOWN[sc]}` : "Downtime"}
+              lines={[`${NOW.day}, ${f ?? "…"} to ${t ?? "…"}`, why.trim(), byLine(me)]}
             />
             <Side label="Recent downtimes">
               <Related
@@ -623,60 +584,37 @@ function PeriodDialog({ onClose }: { onClose: () => void }) {
                 rows={s.downtime.slice(0, 3).map((p) => ({
                   key: p.id,
                   title: `${p.from} to ${p.to ?? "now"}`,
-                  note: `${p.cause ? CAUSE_WORD[p.cause] : "Cause not recorded"} · ${p.why} · ${p.by}`,
+                  note: `${periodName(p)} · ${p.by}`,
                 }))}
               />
             </Side>
           </>
         }
       >
-        <TimeTyped
-          label="Started"
-          day="Today"
-          value={from}
-          onChange={setFrom}
-          picks={quickTimes(NOW.time)}
-        />
-        <ChipPick
-          label="Ended"
-          value={still}
-          onChange={setStill}
-          options={[
-            { value: "still", label: "Still down" },
-            { value: "ended", label: "It has ended" },
-          ]}
-          note={
-            still === "still"
-              ? "Leave it open while the system is down; end it when it returns."
-              : undefined
-          }
-        />
-        {still === "ended" ? (
+        <div className="grid gap-3 @2xl:grid-cols-2">
           <TimeTyped
-            label="Ended at"
+            label="Started"
+            day="Today"
+            value={from}
+            onChange={setFrom}
+            picks={quickTimes(NOW.time)}
+          />
+          <TimeTyped
+            label="Ended"
             day="Today"
             value={to}
             onChange={setTo}
             error={ends}
             picks={quickTimes(NOW.time)}
           />
-        ) : null}
-        <ChipPick
-          label="Cause"
-          value={cause}
-          onChange={setCause}
-          options={(Object.keys(CAUSE_WORD) as Cause[]).map((k) => ({
-            value: k,
-            label: CAUSE_WORD[k],
-          }))}
+        </div>
+        <ChipPick<Scenario>
+          label="Scenario"
+          value={sc}
+          onChange={setSc}
+          options={SCENARIOS.map((k) => ({ value: k, label: SCENARIO_DOWN[k] }))}
         />
-        <TextField
-          label={cause === "other" ? "What happened" : "Note"}
-          optional={cause !== "other"}
-          value={why}
-          onChange={setWhy}
-          rows={2}
-        />
+        <TextField label="Why" value={why} onChange={setWhy} rows={2} />
       </DialogCols>
     </FormDialog>
   );
@@ -771,9 +709,9 @@ const GAP_WORD = {
 type Gap = keyof typeof GAP_WORD;
 const DRILL_MINS = ["30", "45", "60", "90"] as const;
 
-function DrillDialog({ onClose }: { onClose: () => void }) {
+function DrillDialog({ onClose, initial }: { onClose: () => void; initial?: Scenario }) {
   const { s, mut, say, me } = useLab();
-  const [scenario, setScenario] = useState<Cause | "">("");
+  const [scenario, setScenario] = useState<Scenario | "">(initial ?? "");
   const [mins, setMins] = useState<(typeof DRILL_MINS)[number] | "">("");
   const [gaps, setGaps] = useState<Gap[]>([]);
   const [note, setNote] = useState("");
@@ -789,8 +727,9 @@ function DrillDialog({ onClose }: { onClose: () => void }) {
       open
       wide
       onClose={onClose}
-      title="Record a drill"
-      description="A practice downtime: what was practised, how long, and what went wrong."
+      title={
+        initial ? `Record a test · ${SCENARIO_DOWN[initial].toLowerCase()} plan` : "Record a drill"
+      }
       submit="Record it"
       missing={
         !scenario
@@ -811,19 +750,21 @@ function DrillDialog({ onClose }: { onClose: () => void }) {
             at: NOW.day,
             by: me,
             note: note.trim() || "Nothing went wrong",
-            scenario: CAUSE_WORD[scenario as Cause],
+            scenario: SCENARIO_DOWN[scenario as Scenario],
             mins: Number(mins),
             gaps: gaps.includes("none") ? [] : gapWords,
           });
+          const pl = d.dt.plans.find((p) => p.scenario === scenario);
+          if (pl) pl.tested = { at: NOW.day, by: me };
           log(
             d,
             me,
             "Downtime",
             "Recorded a drill",
-            `${CAUSE_WORD[scenario as Cause]} · ${mins} min · ${gapWords.join(", ")}`,
+            `${SCENARIO_DOWN[scenario as Scenario]} · ${mins} min · ${gapWords.join(", ")}`,
           );
         });
-        say("Drill recorded.");
+        say("Drill recorded. The plan's last-tested date is today.");
         onClose();
       }}
     >
@@ -832,9 +773,10 @@ function DrillDialog({ onClose }: { onClose: () => void }) {
         aside={
           <>
             <Recorded
-              head={`Drill · ${scenario ? (scenario === "other" ? "something else" : `${CAUSE_WORD[scenario]} down`) : "…"}`}
+              head={`Drill · ${scenario ? SCENARIO_DOWN[scenario].toLowerCase() : "…"}`}
               lines={[
                 `${NOW.day} · ${mins ? `${mins} min on paper` : "…"}`,
+                scenario && `The ${SCENARIO_DOWN[scenario].toLowerCase()} plan: last tested today`,
                 `Went wrong: ${gapWords.join(", ") || "…"}`,
                 note.trim() && `Will change: ${note.trim()}`,
                 byLine(me),
@@ -853,14 +795,11 @@ function DrillDialog({ onClose }: { onClose: () => void }) {
           </>
         }
       >
-        <ChipPick<Cause>
+        <ChipPick<Scenario>
           label="What was practised"
           value={scenario}
           onChange={setScenario}
-          options={(Object.keys(CAUSE_WORD) as Cause[]).map((k) => ({
-            value: k,
-            label: k === "other" ? "Something else" : `${CAUSE_WORD[k]} down`,
-          }))}
+          options={SCENARIOS.map((k) => ({ value: k, label: SCENARIO_DOWN[k] }))}
         />
         <ChipPick
           label="Paper routine ran for"
@@ -892,5 +831,28 @@ export function DowntimeDialogs() {
   if (ask?.kind === "period") return <PeriodDialog onClose={close} />;
   if (ask?.kind === "forms") return <FormsDialog onClose={close} />;
   if (ask?.kind === "drill") return <DrillDialog onClose={close} />;
-  return null;
+  if (ask?.kind !== "dt") return null;
+  const id = ask.id ?? "";
+  switch (ask.act) {
+    case "declare":
+      return <DeclareDialog onClose={close} />;
+    case "end":
+      return <EndDialog id={id} onClose={close} />;
+    case "close":
+      return <CloseDialog id={id} onClose={close} />;
+    case "return":
+      return <ReturnDialog onClose={close} />;
+    case "check":
+      return <CheckDialog no={id} onClose={close} />;
+    case "resolve":
+      return <ResolveDialog no={id} onClose={close} />;
+    case "plan":
+      return <PlanDialog scenario={id as Scenario} onClose={close} />;
+    case "plantest":
+      return <DrillDialog onClose={close} initial={id as Scenario} />;
+    case "kit":
+      return <KitDialog onClose={close} />;
+    default:
+      return null;
+  }
 }
