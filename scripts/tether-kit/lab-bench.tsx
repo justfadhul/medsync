@@ -98,6 +98,7 @@ import {
   ResultList,
   valueWord,
 } from "./lab-readout";
+import { reviewOf, snapLots, traceOf } from "./lab-stock-x";
 import { Gates, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
 
 /* ─── Bench ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -465,9 +466,8 @@ export function ResultsPage() {
         empty="No released result matches."
         peek={(sp) => {
           const t = test(sp.test);
-          const lots = s.lots.filter(
-            (l) => l.state === "in_use" && s.items.find((i) => i.id === l.item)?.for.includes(t.id),
-          );
+          const lots = traceOf(s, sp.id);
+          const review = reviewOf(s, sp.id);
           const trend = earlier(sp);
           const snap = releaseRange(sp, s.menu.ranges);
           const amendedPart = sp.amended?.part
@@ -501,6 +501,12 @@ export function ResultsPage() {
                         sp.qcOverride ? `Overridden: ${sp.qcOverride.why}` : "Passed for this test",
                       ],
                       ["Lots in use", lots.map((l) => l.lot).join(", ") || "Not recorded"],
+                      ...(review?.open
+                        ? ([["Lot review", `Held for review: ${review.recall.why}`]] as [
+                            string,
+                            string,
+                          ][])
+                        : []),
                       ["Entered", `${sp.enteredBy} at ${sp.entered}`],
                       ["Verified", sp.verifiedBy ?? "Not recorded"],
                       ["Released", `${sp.releasedBy} at ${sp.released}`],
@@ -1435,6 +1441,7 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
           x.stage = "released";
           x.released = NOW.time;
           x.releasedBy = me;
+          snapLots(d, x);
           if (x.critical) {
             /* One alert per result past its limit; one for the headline when marked by judgement. */
             const reads = readSpec(x, d.menu.ranges).filter((r) => r.need);

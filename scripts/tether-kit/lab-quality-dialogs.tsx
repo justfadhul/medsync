@@ -1552,7 +1552,11 @@ function LookbackDialog({ id, onClose }: { id: string; onClose: () => void }) {
       wide
       onClose={onClose}
       title="Look-back"
-      description="Each result released since the last good QC: does it stand, need a repeat, or need amending?"
+      description={
+        nc.title.startsWith("Recall:")
+          ? "Each result released with the recalled lot: does it stand, need a repeat, or need amending?"
+          : "Each result released since the last good QC: does it stand, need a repeat, or need amending?"
+      }
       submit="Record the decisions"
       missing={left ? `${left} still to decide` : undefined}
       onSubmit={() => {

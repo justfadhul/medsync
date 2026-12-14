@@ -62,6 +62,18 @@ import {
 } from "./lab-data";
 import { byLine, opts, reasonOf, Recorded } from "./lab-parts";
 import { OrderDialog, ReceiveDialog } from "./lab-stock-deliver";
+import {
+  CostView,
+  itemFacts,
+  OpenLotTag,
+  openNote,
+  OpenWarnTag,
+  ReconView,
+  ReportView,
+  StockXDialogs,
+  TraceView,
+} from "./lab-stock-views";
+import { reconOf, resultsOf } from "./lab-stock-x";
 
 /* ─── Stock ───────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -139,12 +151,16 @@ const matches = (k: Only, it: StockItem, lv: StockLevels) =>
           ? it.store !== "cool"
           : lv.flags.includes(k);
 
-type StockView = "items" | "orders" | "losses";
+type StockView = "items" | "orders" | "losses" | "trace" | "recon" | "cost" | "report";
+const MORE_VIEWS: StockView[] = ["trace", "recon", "cost", "report"];
 
 export function StockPage() {
   const { s, view, setView } = useLab();
   const raw = view("stock", "items");
-  const v: StockView = raw === "orders" || raw === "losses" ? raw : "items";
+  const v: StockView =
+    raw === "orders" || raw === "losses" || MORE_VIEWS.includes(raw as StockView)
+      ? (raw as StockView)
+      : "items";
   const open = s.orders.filter((o) => o.state !== "received");
   const losses = s.items.flatMap((i) => i.bin.filter((b) => b.kind === "loss"));
   return (
@@ -157,9 +173,31 @@ export function StockPage() {
           { value: "items", label: "Items", count: s.items.length },
           { value: "orders", label: "Orders and deliveries", count: open.length },
           { value: "losses", label: "Losses and stock-outs", count: losses.length },
+          {
+            value: "trace",
+            label: "Traceability",
+            count: Object.keys(s.stockx.recalls).length || undefined,
+          },
+          {
+            value: "recon",
+            label: "Tests against kits",
+            count:
+              s.items.filter((i) => reconOf(s, i)?.flagged && !s.stockx.explained[i.id]).length ||
+              undefined,
+          },
+          { value: "cost", label: "Cost" },
+          { value: "report", label: "Monthly report" },
         ]}
       />
-      {v === "orders" ? (
+      {v === "trace" ? (
+        <TraceView />
+      ) : v === "recon" ? (
+        <ReconView />
+      ) : v === "cost" ? (
+        <CostView />
+      ) : v === "report" ? (
+        <ReportView />
+      ) : v === "orders" ? (
         <StockOrders />
       ) : v === "losses" ? (
         <StockLosses />
@@ -401,7 +439,12 @@ function StockItems({ accept }: { accept: boolean }) {
               key: "status",
               head: "Status",
               sort: (a, b) => rank(a.lv) - rank(b.lv),
-              cell: ({ lv }) => <StockFlags flags={lv.flags} />,
+              cell: ({ it, lv }) => (
+                <span className="flex flex-wrap gap-1">
+                  <StockFlags flags={lv.flags} />
+                  <OpenWarnTag it={it} />
+                </span>
+              ),
             },
           ]}
         />
@@ -717,6 +760,13 @@ function StockItemDialog({ item, onClose }: { item: string; onClose: () => void 
           ["Emergency order point", lv.amc ? `${lv.eopQ} ${it.unit}` : "Not set"],
           ["Issue first", lv.next ? `${lv.next.lot}, ${lv.next.expires}` : "Nothing usable"],
           ["Last count", it.lastCount ? `${it.lastCount.at} · ${it.lastCount.by}` : "Not counted"],
+          ...itemFacts(s, it),
+          [
+            "In-use stability",
+            s.stockx.inUse[it.id]
+              ? `${s.stockx.inUse[it.id]!.days} days once opened · insert ${s.stockx.inUse[it.id]!.insert}`
+              : "Not entered",
+          ],
         ]}
       />
       {it.maxMonths ? (
@@ -749,6 +799,7 @@ function StockItemDialog({ item, onClose }: { item: string; onClose: () => void 
                 {USABLE_LOT.includes(l.state) && l.months <= s.stockPolicy.short ? (
                   <StatusTag tone="caution">Short-dated</StatusTag>
                 ) : null}
+                {l.state !== "finished" ? <OpenLotTag l={l} /> : null}
               </span>
             ),
             note:
@@ -760,6 +811,8 @@ function StockItemDialog({ item, onClose }: { item: string; onClose: () => void 
                 l.outAt && `finished ${l.outAt}`,
                 l.from,
                 l.note,
+                l.state !== "finished" && openNote(s, l),
+                resultsOf(s, l).length && `${resultsOf(s, l).length} released results`,
               ]
                 .filter(Boolean)
                 .join(" · ") || undefined,
@@ -779,8 +832,32 @@ function StockItemDialog({ item, onClose }: { item: string; onClose: () => void 
                   Release
                 </Button>
               ) : USABLE_LOT.includes(l.state) ? (
-                <Button size="s" tone="ghost" onClick={() => quarantine(l, true)}>
-                  Quarantine
+                <span className="flex flex-wrap justify-end gap-1">
+                  {!s.stockx.opened[l.id] && it.kind !== "consumable" ? (
+                    <Button size="s" onClick={() => setAsk({ kind: "sx_open", lot: l.id })}>
+                      Opened
+                    </Button>
+                  ) : null}
+                  {it.kind !== "consumable" ? (
+                    <Button
+                      size="s"
+                      tone="ghost"
+                      onClick={() => setAsk({ kind: "sx_trace", lot: l.id })}
+                    >
+                      Trace
+                    </Button>
+                  ) : null}
+                  <Button size="s" tone="ghost" onClick={() => quarantine(l, true)}>
+                    Quarantine
+                  </Button>
+                </span>
+              ) : it.kind !== "consumable" ? (
+                <Button
+                  size="s"
+                  tone="ghost"
+                  onClick={() => setAsk({ kind: "sx_trace", lot: l.id })}
+                >
+                  Trace
                 </Button>
               ) : undefined,
           }))}
@@ -802,6 +879,12 @@ function StockItemDialog({ item, onClose }: { item: string; onClose: () => void 
             AMC = {lv.used2} used in November and December × 30 ÷ (60 − {it.daysOut} days out of
             stock) = {lv.amc ? dec(Math.round(lv.amc * 10) / 10) : 0} {it.unit}
           </span>
+          {lv.amc ? (
+            <span className="text-cap text-tk-ink-2">
+              Reorder level = AMC × min months = {dec(Math.round(lv.amc * 10) / 10)} ×{" "}
+              {dec(lv.minM)} = {lv.minQ} {it.unit} (EMHS Manual 2023, table 9)
+            </span>
+          ) : null}
         </div>
       )}
       <span className="border-tk-line flex flex-wrap gap-1.5 border-t pt-3">
@@ -827,6 +910,11 @@ function StockItemDialog({ item, onClose }: { item: string; onClose: () => void 
         >
           Send to another facility
         </Button>
+        {it.kind !== "consumable" ? (
+          <Button size="s" tone="ghost" onClick={() => setAsk({ kind: "sx_inuse", item: it.id })}>
+            In-use stability
+          </Button>
+        ) : null}
       </span>
     </FormDialog>
   );
@@ -1534,5 +1622,6 @@ export function StockDialogs() {
   if (ask.kind === "accept") return <AcceptDialog lotId={ask.lot} onClose={close} />;
   if (ask.kind === "order") return <OrderDialog items={ask.items} onClose={close} />;
   if (ask.kind === "redistribute") return <RedistributeDialog item={ask.item} onClose={close} />;
+  if (ask.kind.startsWith("sx_")) return <StockXDialogs />;
   return null;
 }

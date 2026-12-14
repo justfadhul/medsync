@@ -10,6 +10,7 @@ import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
 import { preSeed, preSpecs } from "./lab-orders-seed";
 import { PARTNER_MON, soInvoices, soManifests, soPartners, soSendouts } from "./lab-sendouts-seed";
+import { UG_ITEMS, UG_LOTS, withStockX } from "./lab-stock-x";
 import { txSeed } from "./lab-transfusion-seed";
 
 const at = (t: string) => {
@@ -381,7 +382,7 @@ export function seed(role: Role = "tech"): LabState {
       details: "LB-3982 · typing error, corrected with the ward told",
     },
   ];
-  return {
+  return withStockX({
     seq: 500,
     role,
     sim: 0,
@@ -2392,6 +2393,7 @@ export function seed(role: Role = "tech"): LabState {
           ["Monday 16 November", "issued", -10, "GL-1190", "Voucher 017-0338", "Sarah Nabirye"],
         ]),
       },
+      ...UG_ITEMS,
     ],
     lots: [
       {
@@ -2583,6 +2585,7 @@ export function seed(role: Role = "tech"): LabState {
         receivedBy: "Denis Opio",
         firstUse: "Monday 16 November",
       },
+      ...UG_LOTS,
     ],
     orders: [
       {
@@ -2957,5 +2960,5 @@ export function seed(role: Role = "tech"): LabState {
     pre: preSeed(),
     eqx: eqxSeed(),
     soInvoices: soInvoices(),
-  };
+  });
 }

@@ -20,6 +20,7 @@ import type {
   SoProblem,
   Transit,
 } from "./lab-sendouts-data";
+import type { StockX, StockXAsk } from "./lab-stock-x";
 import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
@@ -1514,6 +1515,8 @@ export interface LabState {
   pre: PreState;
   /** Equipment beyond the register: users, modules, decontamination, spares, LIS, power, rooms. */
   eqx?: EqExtra;
+  /** Stock, part two: lot traceability, opened lots, tests against kits, cost (lab-stock-x.ts). */
+  stockx: StockX;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1758,6 +1761,7 @@ export type Ask =
   | { kind: "menu_range"; test: string; i: number }
   | { kind: "report"; id: string }
   | TxAsk
+  | StockXAsk
 
   /** Microbiology acts on a culture (lab-micro-dialogs.tsx): gram, flag, plate, id, ast, prelim, final, call. */
   | { kind: "micro"; act: string; id: string; iso?: string }

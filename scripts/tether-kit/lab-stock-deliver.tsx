@@ -13,6 +13,7 @@ import { FormDialog, PickField, TextField } from "./desk-frame";
 import { Change, DialogCols, Side } from "./desk-parts";
 import { log, NOW, stockOf, SUPPLIER_WORD, USABLE_LOT, useLab } from "./lab-data";
 import { byLine, opts, reasonOf, Recorded } from "./lab-parts";
+import { creditOf, ugx } from "./lab-stock-x";
 
 const dec1 = (n: number) => `${Math.round(n * 10) / 10}`;
 
@@ -52,6 +53,8 @@ export function OrderDialog({ items, onClose }: { items?: string[]; onClose: () 
   const why = reasonOf(EMERGENCY_WORD, kind, note);
   const ids = Object.keys(qty);
   const lines = ids.filter((id) => Number(qty[id]) > 0);
+  const credit = creditOf(s);
+  const worth = credit.value(lines.map((l) => ({ item: l, qty: Number(qty[l]) })));
   const item = (id: string) => s.items.find((i) => i.id === id)!;
   const left = (o: StockOrder) =>
     o.lines.filter((l) => ids.includes(l.item) && l.qty - (o.got[l.item] ?? 0) > 0);
@@ -132,6 +135,8 @@ export function OrderDialog({ items, onClose }: { items?: string[]; onClose: () 
                 urgency === "emergency"
                   ? `Emergency, outside the schedule: ${why || "…"}`
                   : `Routine, on the ${p.cycle} order`,
+                supplier === "nms" &&
+                  `About ${ugx(worth)} · NMS credit left after ${ugx(credit.left - worth)} (invented prices)`,
                 byLine(me),
               ]}
               after={
