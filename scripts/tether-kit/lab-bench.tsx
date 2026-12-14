@@ -400,6 +400,11 @@ export function ResultsPage() {
           <FilterChip
             label="Critical"
             n={all.filter((x) => x.critical).length}
+            critical={{
+              open: s.alerts.filter(
+                (a) => a.state === "open" && all.some((x) => x.id === a.spec && x.critical),
+              ).length,
+            }}
             on={only === "critical"}
             onClick={() => setOnly(only === "critical" ? "" : "critical")}
           />

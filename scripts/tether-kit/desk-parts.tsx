@@ -6,12 +6,15 @@
  */
 import type { Hue } from "@/components/tether-kit";
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Fragment, useState } from "react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, SirenIcon } from "lucide-react";
 
 import {
   Avatar,
+  beatPeriod,
+  CRITICAL_BEAT,
+  CRITICAL_CHIP,
   cx,
   FOCUS,
   HUE_DOT,
@@ -374,29 +377,45 @@ export function FilterChip({
   n,
   on,
   onClick,
+  critical,
 }: {
   label: string;
   n?: number;
   on: boolean;
   onClick: () => void;
+  /**
+   * A chip that leads to critical results: filled red while there are any, beating while `open` of them are
+   * unacknowledged, quicker the more there are. Its word and count carry the meaning; the colour adds to them.
+   */
+  critical?: { open: number };
 }) {
+  const alarm = !!critical && !!n;
+  const beat = alarm && critical.open > 0;
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={onClick}
+      style={
+        beat ? ({ "--tk-beacon-period": beatPeriod(critical.open) } as CSSProperties) : undefined
+      }
       className={cx(
         "text-cap rounded-ctl ease-tk inline-flex h-7 items-center gap-1.5 border px-2.5 transition-colors duration-100 motion-reduce:transition-none",
-        on
-          ? "border-tk-ink bg-tk-ink text-tk-surface"
-          : "border-tk-line text-tk-ink-2 hover:bg-tk-hover",
+        alarm
+          ? cx(CRITICAL_CHIP, "font-medium", on && "ring-tk-ink ring-2 ring-offset-1")
+          : on
+            ? "border-tk-ink bg-tk-ink text-tk-surface"
+            : "border-tk-line text-tk-ink-2 hover:bg-tk-hover",
+        beat && CRITICAL_BEAT,
         FOCUS,
       )}
     >
+      {alarm ? <SirenIcon {...ICON} className="size-3.5" /> : null}
       {label}
       {n !== undefined ? (
-        <span className={cx(NUM, on ? "opacity-80" : "text-tk-ink-4")}>{n}</span>
+        <span className={cx(NUM, on || alarm ? "opacity-90" : "text-tk-ink-4")}>{n}</span>
       ) : null}
+      {beat ? <span className="sr-only">, {critical.open} not acknowledged</span> : null}
     </button>
   );
 }

@@ -329,6 +329,17 @@
       filter: blur(3px);
     }
   }
+  /* An open critical calls for a click: a ring that swells and fades. The page sets the period from how many are
+     open (more criticals, a quicker beat); reduced motion keeps the fill and stops the beat. */
+  --animate-tk-beacon: tk-beacon var(--tk-beacon-period, 2s) cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  @keyframes tk-beacon {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-tk-emergency) 60%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 7px color-mix(in oklab, var(--color-tk-emergency) 0%, transparent);
+    }
+  }
   /* A toast arrives from below in 250 ms. */
   --animate-tk-rise: tk-rise 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   @keyframes tk-rise {

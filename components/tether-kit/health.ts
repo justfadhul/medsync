@@ -19,6 +19,11 @@ export const HEALTH_TEXT: Record<Health, string> = {
 };
 /** The emergency action: a filled red button, for a real emergency only. */
 export const EMERGENCY_FILL = "bg-tk-emergency text-tk-on-emergency";
+/** A control that leads to critical results: filled red; it beats while one is open (unacknowledged). */
+export const CRITICAL_CHIP = "border-tk-emergency bg-tk-emergency text-tk-on-emergency";
+export const CRITICAL_BEAT = "animate-tk-beacon motion-reduce:animate-none";
+/** The beat quickens with the number open: 2 s for one, down to 0.9 s for five or more. */
+export const beatPeriod = (open: number) => `${Math.max(0.9, 2 - (open - 1) * 0.275).toFixed(2)}s`;
 
 export type TriageLevel = 1 | 2 | 3 | 4 | 5;
 /** CSO-owned triage chips: a tint, its text and an edge. */
