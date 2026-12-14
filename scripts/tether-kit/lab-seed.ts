@@ -1756,12 +1756,11 @@ export function seed(role: Role = "tech"): LabState {
           {
             what: "Daily start-up and background check",
             every: "Every day",
-            due: "today 08:00",
-            overdue: true,
+            due: "tomorrow 08:00",
             freq: "daily",
             who: "user",
-            dueIn: -1,
-            last: "Thursday 10 December",
+            dueIn: 1,
+            last: "today 07:40",
           },
           {
             what: "Monthly cleaning",
@@ -1783,6 +1782,12 @@ export function seed(role: Role = "tech"): LabState {
           },
         ],
         logs: [
+          {
+            at: "today 07:40",
+            kind: "maintenance",
+            what: "Daily start-up and background check",
+            by: "Denis Opio",
+          },
           {
             at: "Thursday 10 December",
             kind: "maintenance",
