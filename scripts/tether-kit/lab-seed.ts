@@ -112,10 +112,7 @@ function samplePlans(): QcPlan[] {
       id: "qp-po4",
       test: "po4",
       analyser: "an1",
-      levels: [
-        { ...chem(0.9, 0.04, "CM-0440"), expires: "Thursday 31 December" },
-        { ...chem(2.4, 0.08, "CM-0441"), expires: "Thursday 31 December" },
-      ],
+      levels: [chem(0.9, 0.04, "CM-0440"), chem(2.4, 0.08, "CM-0441")],
       when: day,
       ...basic,
       signed: true,
@@ -174,8 +171,8 @@ function samplePlans(): QcPlan[] {
       test: "retic",
       analyser: "an2",
       levels: [
-        { lot: "HC-2210", mean: 1.2, sd: 0.15, expires: "Sunday 20 December" },
-        { lot: "HC-2211", mean: 5.1, sd: 0.4, expires: "Sunday 20 December" },
+        { lot: "HC-2210", mean: 1.2, sd: 0.15, expires: "Thursday 31 December" },
+        { lot: "HC-2211", mean: 5.1, sd: 0.4, expires: "Thursday 31 December" },
       ],
       when: day,
       ...basic,
@@ -286,6 +283,15 @@ export function seed(role: Role = "tech"): LabState {
       details: "RF-205 · Procalcitonin for Kampala Referral Diagnostics (demo)",
     },
     {
+      id: "a5b",
+      day: 0,
+      at: "08:05",
+      who: "Denis Opio",
+      cat: "Equipment",
+      action: "Fridge reading, am",
+      details: "Reagent fridge 2 · 10.5 °C · outside the band; door found ajar",
+    },
+    {
       id: "a5",
       day: 0,
       at: "08:02",
@@ -301,7 +307,7 @@ export function seed(role: Role = "tech"): LabState {
       who: "Denis Opio",
       cat: "Quality",
       action: "QC run failed: 2-2s",
-      details: "Ionised calcium · Chemistry analyser 1 · results held",
+      details: "Ionised calcium · Blood gas analyser 1 · results held",
     },
     {
       id: "a7",
@@ -322,13 +328,13 @@ export function seed(role: Role = "tech"): LabState {
       details: "Magnesium · Chemistry analyser 1",
     },
     {
-      id: "a9",
+      id: "a13",
       day: 1,
-      at: "16:50",
-      who: "Esther Kyomuhendo",
-      cat: "Stock",
-      action: "Issued a lot",
-      details: "Magnesium reagent · lot MG-2207 · 2 kits to Chemistry",
+      at: "16:30",
+      who: "Moses Tumusiime",
+      cat: "Quality",
+      action: "Closed a nonconformity",
+      details: "NC-0011 · temperature out of range",
     },
     {
       id: "a10",
@@ -358,15 +364,6 @@ export function seed(role: Role = "tech"): LabState {
       details: "Chemistry analyser 1 · weekly maintenance",
     },
     {
-      id: "a13",
-      day: 3,
-      at: "09:15",
-      who: "Moses Tumusiime",
-      cat: "Quality",
-      action: "Closed a nonconformity",
-      details: "NC-0011 · temperature out of range",
-    },
-    {
       id: "a14",
       day: 4,
       at: "12:40",
@@ -374,6 +371,15 @@ export function seed(role: Role = "tech"): LabState {
       cat: "Reports",
       action: "Printed the daily register",
       details: "Clinical chemistry · Monday 7 December",
+    },
+    {
+      id: "a9",
+      day: 6,
+      at: "11:20",
+      who: "Esther Kyomuhendo",
+      cat: "Stock",
+      action: "Issued a lot",
+      details: "Haematology control, two levels · lot HC-2210 · 1 box to Haematology",
     },
     {
       id: "a15",
@@ -1329,7 +1335,7 @@ export function seed(role: Role = "tech"): LabState {
     ncs: [
       {
         id: "NC-0014",
-        title: "Ionised calcium QC failed (2-2s) on Chemistry analyser 1",
+        title: "Ionised calcium QC failed (2-2s) on Blood gas analyser 1",
         source: "qc_reject",
         phase: "analytical",
         risk: "high",
@@ -1540,7 +1546,7 @@ export function seed(role: Role = "tech"): LabState {
       {
         name: "Denis Opio",
         role: "Lab technician",
-        area: "Chemistry",
+        area: "Chemistry and haematology",
         done: ["observe", "records", "qc_eqa"],
         due: "Thursday 31 December",
         last: "Tuesday 2 December 2025",
@@ -1550,9 +1556,8 @@ export function seed(role: Role = "tech"): LabState {
         role: "Lab technologist",
         area: "Haematology",
         done: [],
-        due: "Monday 30 November",
-        overdue: true,
-        last: "Monday 1 December 2025",
+        due: "Friday 29 January",
+        last: "Thursday 29 January 2026",
       },
     ],
     /* Points per section from the SLIPTA checklist v2:2015; dates and findings invented. */
@@ -1835,7 +1840,7 @@ export function seed(role: Role = "tech"): LabState {
         calDueIn: 21,
         cals: [
           {
-            at: "Thursday 2 January",
+            at: "Thursday 1 January",
             kind: "external",
             by: "Regional equipment workshop",
             cert: "RW-C-0142",
@@ -1902,7 +1907,7 @@ export function seed(role: Role = "tech"): LabState {
         calDueIn: 66,
         cals: [
           {
-            at: "Monday 15 February",
+            at: "Monday 16 February",
             kind: "in_house",
             by: "Sarah Nabirye",
             trace: "Certified reference thermometer",
@@ -2517,8 +2522,8 @@ export function seed(role: Role = "tech"): LabState {
         id: "lt8",
         item: "st6",
         lot: "HC-2210",
-        expires: "January 2027",
-        months: 1,
+        expires: "December 2026",
+        months: 0,
         qty: 0,
         state: "finished",
         from: "Partner or donor · Partner DN 4471",
@@ -2888,6 +2893,20 @@ export function seed(role: Role = "tech"): LabState {
         kind: "Analyser results",
         state: "not_paired",
         last: "Waiting for the maker's interface document",
+      },
+      {
+        id: "cx3",
+        name: "Haematology analyser 1",
+        kind: "Analyser results",
+        state: "connected",
+        last: "today 10:31",
+      },
+      {
+        id: "cx4",
+        name: "GeneXpert IV",
+        kind: "Analyser results",
+        state: "connected",
+        last: "today 09:12",
       },
     ],
     downtime: [

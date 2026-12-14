@@ -32,6 +32,7 @@ import {
   SavedViews,
   Tag,
 } from "@/components/tether-kit";
+import { Empty } from "./desk-fields";
 import { Inset, PickField } from "./desk-frame";
 import { CARD, Figures, FilterChip, PeekHead, Related } from "./desk-parts";
 import {
@@ -59,6 +60,7 @@ const median = (xs: number[]) => {
  * syphilis carry the catalogue proposal's restricted classes (hiv, srh).
  */
 const RESTRICTED = new Set(["hbv", "hiv", "syph"]);
+const REG_TH = "text-cap text-tk-ink-3 px-2.5 py-1.5 text-left font-medium";
 
 /* ─── Register ────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -101,55 +103,72 @@ export function RegisterPage() {
             />
           ))}
         </span>
-        <span className="ml-auto">
-          <Button size="s" onClick={print}>
-            <PrinterIcon aria-hidden className="size-4" /> Print
+        <span className="ml-auto shrink-0">
+          <Button size="s" onClick={print} icon={<PrinterIcon aria-hidden className="size-4" />}>
+            Print
           </Button>
         </span>
       </div>
-      <div className={cx(CARD, "overflow-x-auto")}>
-        <table className="text-ui w-full min-w-[560px] border-collapse">
-          <thead>
-            <tr className="text-cap text-tk-ink-3 border-tk-line border-b text-left">
-              <th className="px-3 py-2 font-medium">Specimen</th>
-              <th className="px-3 py-2 font-medium">Patient</th>
-              <th className="px-3 py-2 font-medium">Test</th>
-              <th className="px-3 py-2 font-medium">Outcome</th>
-              <th className="px-3 py-2 font-medium">By</th>
+      <div className="border-tk-line bg-tk-surface rounded-panel @container overflow-hidden border">
+        <table className="w-full border-collapse">
+          <thead className="border-tk-line border-b">
+            <tr>
+              <th scope="col" className={REG_TH}>
+                Specimen
+              </th>
+              <th scope="col" className={cx(REG_TH, "hidden @2xl:table-cell")}>
+                Patient
+              </th>
+              <th scope="col" className={REG_TH}>
+                Test
+              </th>
+              <th scope="col" className={REG_TH}>
+                Outcome
+              </th>
+              <th scope="col" className={cx(REG_TH, "hidden @lg:table-cell")}>
+                By
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-tk-line divide-y">
             {shown.map((x) => (
-              <tr key={x.id} className="border-tk-line border-b last:border-b-0">
-                <td className="px-3 py-2">
-                  <Code>{x.id}</Code>
-                </td>
-                <td className="px-3 py-2">
+              <tr key={x.id} className="align-top">
+                <th scope="row" className="text-ui text-tk-ink px-2.5 py-1.5 text-left font-normal">
+                  <span className="flex flex-col gap-0.5">
+                    <Code>{x.id}</Code>
+                    <span className="text-cap text-tk-ink-2 @2xl:hidden">
+                      {PTS[x.pt]!.name} · {PTS[x.pt]!.no}
+                    </span>
+                  </span>
+                </th>
+                <td className="text-ui text-tk-ink hidden px-2.5 py-1.5 @2xl:table-cell">
                   {PTS[x.pt]!.name}{" "}
                   <span className="text-cap text-tk-ink-3">· {PTS[x.pt]!.no}</span>
                 </td>
-                <td className="px-3 py-2">{test(x.test).name}</td>
-                <td className="px-3 py-2">
+                <td className="text-ui text-tk-ink px-2.5 py-1.5">{test(x.test).name}</td>
+                <td className="text-ui text-tk-ink px-2.5 py-1.5">
                   {x.stage === "rejected" ? (
                     `Rejected: ${REJECT_WORD[x.rejected!.reason]}`
                   ) : (
                     <ResultSummary reads={readSpec(x, s.menu.ranges)} />
                   )}
+                  <span className="text-cap text-tk-ink-3 block @lg:hidden">
+                    {x.releasedBy ?? x.rejected?.by ?? x.enteredBy}
+                  </span>
                 </td>
-                <td className="text-tk-ink-2 px-3 py-2">
+                <td className="text-ui text-tk-ink-2 hidden px-2.5 py-1.5 @lg:table-cell">
                   {x.releasedBy ?? x.rejected?.by ?? x.enteredBy}
                 </td>
               </tr>
             ))}
-            {!shown.length ? (
-              <tr>
-                <td colSpan={5} className="text-tk-ink-3 px-3 py-4">
-                  Nothing released or rejected in this section today.
-                </td>
-              </tr>
-            ) : null}
           </tbody>
         </table>
+        {!shown.length ? (
+          <Empty
+            title="Nothing released or rejected in this section today"
+            why="Choose another section, or All sections."
+          />
+        ) : null}
       </div>
       {hidden ? (
         <Inset>
@@ -448,8 +467,9 @@ export function ReportsPage() {
                 tone="ghost"
                 aria-label={`Download ${r.title}`}
                 onClick={() => download(r.title)}
+                icon={<DownloadIcon aria-hidden className="size-4" />}
               >
-                <DownloadIcon aria-hidden className="size-4" /> CSV
+                CSV
               </Button>
             ),
           }))}

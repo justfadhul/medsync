@@ -120,7 +120,7 @@ const RULES: Rule[] = [
     id: "lots",
     group: "Quality plans",
     title: "Lot acceptance and stock levels",
-    note: "Expiry warning window: not set. Minimum stock per item.",
+    note: "The expiry warning window for controls and kits. Minimum stock per item.",
   },
   {
     id: "eq",
@@ -183,7 +183,10 @@ function ruleStatus(s: LabState, r: Rule): { word: string; draft?: boolean } {
   const onMenu = Object.keys(s.menu.entries).length;
   if (r.id === "menu") return { word: onMenu ? `${onMenu} tests` : "No tests yet" };
   if (r.id === "profiles") return { word: `${s.menu.profiles.length} profiles` };
-  if (r.id === "lots") return { word: "Expiry window not set", draft: true };
+  if (r.id === "lots")
+    return s.qm.expiryDays === null
+      ? { word: "Expiry window not set", draft: true }
+      : { word: `Warns ${s.qm.expiryDays} days before` };
   if (r.id === "partners") return { word: `${s.partners.length} partners` };
   if (r.id === "connections")
     return { word: `${s.connections.filter((c) => c.state === "connected").length} live` };

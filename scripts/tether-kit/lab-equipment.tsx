@@ -350,7 +350,7 @@ function Register() {
           {
             label: "PM or calibration overdue",
             value: n("overdue"),
-            note: `${n("week")} due this week`,
+            note: `${n("week")} instruments due this week`,
             icon: CalendarClockIcon,
             open: () => flip("overdue"),
             on: only === "overdue",

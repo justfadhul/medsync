@@ -247,7 +247,7 @@ export const MORE_EQUIPMENT: Equipment[] = [
     calDueIn: 35,
     cals: [
       {
-        at: "Wednesday 15 January",
+        at: "Thursday 15 January",
         kind: "external",
         by: "Regional equipment workshop",
         cert: "RW-C-0188",
@@ -336,7 +336,7 @@ export const MORE_EQUIPMENT: Equipment[] = [
     calDueIn: 94,
     cals: [
       {
-        at: "Saturday 15 March",
+        at: "Monday 16 March",
         kind: "external",
         by: "National calibration centre",
         cert: "NCC-BSC-26-031",
@@ -447,9 +447,9 @@ export const MORE_EQUIPMENT: Equipment[] = [
         "Defrost and clean",
         "Every 6 months",
         "six_monthly",
-        85,
-        "Saturday 6 March",
-        "Saturday 6 September",
+        87,
+        "Monday 8 March",
+        "Monday 7 September",
       ),
     ],
     logs: [],
@@ -615,15 +615,7 @@ const MORE: Record<string, EqMore> = {
     installed: "Tuesday 23 March 2021",
     users: [
       ...ANALYSER_USERS,
-      user(
-        D,
-        TECHN,
-        "Monday 3 May 2021",
-        "Friday 14 May 2021",
-        "Friday 4 December",
-        "lapsed",
-        "Competency review due 4 December; not done",
-      ),
+      user(D, TECHN, "Monday 3 May 2021", "Friday 14 May 2021", "Thursday 31 December"),
     ],
     decon: [
       {
@@ -647,6 +639,7 @@ const MORE: Record<string, EqMore> = {
       "Not paired yet: waiting for the maker's interface document",
     ),
     past: [
+      { at: "Monday 23 November", what: "Wash pump failed; chemistry referred out", mins: 5760 },
       { at: "Tuesday 18 August", what: "Lamp failure", mins: 960 },
       { at: "Thursday 23 April", what: "Cuvette wash error", mins: 180 },
     ],
@@ -656,7 +649,7 @@ const MORE: Record<string, EqMore> = {
     installed: "Friday 12 April 2019",
     users: [
       ...ANALYSER_USERS,
-      user(D, TECHN, "Monday 2 November", undefined, "Training to 18 December", "training"),
+      user(D, TECHN, "Monday 3 May 2021", "Friday 14 May 2021", "Thursday 31 December"),
     ],
     decon: [
       {
@@ -920,7 +913,7 @@ const MORE: Record<string, EqMore> = {
     ],
     decon: [
       {
-        at: "Saturday 15 March",
+        at: "Monday 16 March",
         why: "Before certification",
         how: "Work surface and walls with hypochlorite, then alcohol, as the SOP sets",
         by: E,
