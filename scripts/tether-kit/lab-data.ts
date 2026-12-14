@@ -8,6 +8,7 @@
  */
 import type { MenuState } from "./lab-menu-data";
 import type { MicroState } from "./lab-micro-data";
+import type { PreAsk, PreState } from "./lab-orders-data";
 import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
@@ -35,7 +36,8 @@ export type Page =
   | "setup"
   | "menu"
   | "transfusion"
-  | "micro";
+  | "micro"
+  | "orders";
 export type Role = "tech" | "lead";
 export const ROLE_WORD: Record<Role, string> = {
   tech: "Lab technologist",
@@ -661,6 +663,9 @@ export const REJECT_WORD = {
   wrong_container: "Wrong container",
   delayed: "Delayed",
   possible_wrong_sample: "Possible wrong sample (delta check)",
+  /* The acceptance check at reception splits the label reason in two (lab-orders-data.ts). */
+  unlabelled: "Unlabelled",
+  mislabelled: "Mislabelled",
 } as const;
 export type RejectReason = keyof typeof REJECT_WORD;
 
@@ -1406,6 +1411,8 @@ export interface LabState {
   tx: TxState;
   /** Microbiology: cultures in progress and this year's past isolates (lab-micro-data.ts). */
   micro: MicroState;
+  /** Ward orders, collection, labels and the acceptance check (lab-orders-data.ts). */
+  pre: PreState;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1643,7 +1650,8 @@ export type Ask =
   | TxAsk
 
   /** Microbiology acts on a culture (lab-micro-dialogs.tsx): gram, flag, plate, id, ast, prelim, final, call. */
-  | { kind: "micro"; act: string; id: string; iso?: string };
+  | { kind: "micro"; act: string; id: string; iso?: string }
+  | PreAsk;
 
 export interface LabDesk {
   s: LabState;

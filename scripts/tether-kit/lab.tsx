@@ -25,6 +25,7 @@ import {
   PackageIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  SyringeIcon,
   TruckIcon,
   WifiOffIcon,
   WrenchIcon,
@@ -52,6 +53,8 @@ import { MenuDialogs, MenuPage } from "./lab-menu";
 import { MicroPage } from "./lab-micro";
 import { SPEC_WORD } from "./lab-micro-data";
 import { MicroDialogs } from "./lab-micro-dialogs";
+import { OrdersPage } from "./lab-orders";
+import { OrdersDialogs } from "./lab-orders-dialogs";
 import { QualityDialogs, QualityPage } from "./lab-quality";
 import { AuditPage, HmisPage, RegisterPage, ReportsPage } from "./lab-records";
 import { ReportDialogs } from "./lab-report";
@@ -150,13 +153,27 @@ const PAGES: Record<Page, DeskPageDef> = {
     hue: "slate",
     icon: ListChecksIcon,
   },
+  orders: {
+    title: "Ward orders",
+    hue: "sky",
+    icon: SyringeIcon,
+  },
 };
 const GROUPS = [
   { hue: "violet", ids: ["today", "needs"] },
   {
     title: "Bench",
     hue: "sky",
-    ids: ["bench", "results", "criticals", "micro", "sendouts", "downtime", "transfusion"],
+    ids: [
+      "orders",
+      "bench",
+      "results",
+      "criticals",
+      "micro",
+      "sendouts",
+      "downtime",
+      "transfusion",
+    ],
   },
   { title: "Quality", hue: "plum", ids: ["quality", "equipment", "stock"] },
   {
@@ -251,6 +268,9 @@ const GOTO: { page: Page; view?: string; label: string }[] = [
   { page: "setup", view: "settings", label: "Critical limits, ranges and delta checks" },
   { page: "transfusion", view: "inventory", label: "Blood units and stock by group" },
   { page: "transfusion", view: "reactions", label: "Haemovigilance" },
+  { page: "orders", view: "collect", label: "Collection list" },
+  { page: "orders", view: "labels", label: "Specimen labels" },
+  { page: "orders", view: "reception", label: "Reception check and rejection rate" },
 ];
 
 const greeting = (time: string) => {
@@ -306,6 +326,7 @@ export function LabSite() {
       .length,
     stock: s.lots.filter((l) => l.state === "received" || l.state === "in_acceptance").length,
     setup: s.signs.filter((g) => !g.signed).length,
+    orders: s.pre.orders.filter((o) => o.state === "new" || o.state === "to_collect").length,
     transfusion:
       s.tx.requests.filter((r) =>
         ["received", "grouped", "screened", "crossmatched"].includes(stageOf(s.tx, r)),
@@ -354,6 +375,7 @@ export function LabSite() {
     menu: <MenuPage />,
     transfusion: <TransfusionPage />,
     micro: <MicroPage />,
+    orders: <OrdersPage />,
   };
   const actions: Partial<Record<Page, ReactNode>> = {
     menu: (
@@ -559,7 +581,7 @@ export function LabSite() {
         }
         action={actions[page]}
         look="attio"
-        notice="Demo desk: the people, patients, wards, machines, the private referral partner, lots and result values are invented. Test names, units, decimals and result word lists come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set, so delta checks are off; HMIS 105 rows for the common tests are a sample mapping, not signed; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Blood transfusion: patients, people, donation numbers and the regional blood bank are invented; compatibility, sample, storage and time-out-of-fridge rules are a published sample, not CSO-signed, from WHO The Clinical Use of Blood (2001), the BSH pre-transfusion guideline (2012) and platelet guideline (2016), SHOT and Victoria's emergency group O guidance; reaction words from ISBT; stock levels are the lab's own. Microbiology: cultures, zone diameters, MICs and the past year's isolates are invented; organisms and antibiotics are real; S/I/R comes only from EUCAST Clinical Breakpoint Tables v16.1 (2026), a published sample, not CSO-signed; the cascade rule is a sample. Nothing here is clinical advice."
+        notice="Demo desk: the people, patients, wards, machines, the private referral partner, lots and result values are invented. Test names, units, decimals and result word lists come from the lab catalogue proposal (sample, not signed). Reference ranges and critical limits are a published sample, not CSO-signed: ranges from the Leeds Blood Sciences reference range database v3.20 (2026; transferrin saturation from Maidstone and Tunbridge Wells, 2025), critical limits from the Royal College of Pathologists G158 v2 (May 2026). No delta limit is set, so delta checks are off; HMIS 105 rows for the common tests are a sample mapping, not signed; haemoglobin, MCHC and haematocrit ranges are converted from the source's units by an exact factor and say so; QC control targets are invented for the demo; stated times are sample; the lab contact line on reports is invented. Blood transfusion: patients, people, donation numbers and the regional blood bank are invented; compatibility, sample, storage and time-out-of-fridge rules are a published sample, not CSO-signed, from WHO The Clinical Use of Blood (2001), the BSH pre-transfusion guideline (2012) and platelet guideline (2016), SHOT and Victoria's emergency group O guidance; reaction words from ISBT; stock levels are the lab's own. Microbiology: cultures, zone diameters, MICs and the past year's isolates are invented; organisms and antibiotics are real; S/I/R comes only from EUCAST Clinical Breakpoint Tables v16.1 (2026), a published sample, not CSO-signed; the cascade rule is a sample. Ward orders: requests, requesters, rounds, collectors, label prints and the past week's reception counts are invented; tubes and containers come from the catalogue proposal (sample); acceptance criteria are a published sample, not CSO-signed, from the WHO LQMS handbook (2011), the South African NHLS Handbook (2015) and WHO's phlebotomy guidelines (2010), and only the four age limits that NHLS gives are set. Nothing here is clinical advice."
         toasts={toasts}
         dialogs={
           <>
@@ -595,6 +617,7 @@ export function LabSite() {
             <ReportDialogs />
             <TransfusionDialogs />
             <MicroDialogs />
+            <OrdersDialogs />
           </>
         }
       >

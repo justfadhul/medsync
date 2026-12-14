@@ -7,6 +7,7 @@ import type { Audit, BinRow, LabState, QcPlan, QcRun, Role, Spec } from "./lab-d
 import { evaluate, test } from "./lab-data";
 import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
+import { preSeed, preSpecs } from "./lab-orders-seed";
 import { txSeed } from "./lab-transfusion-seed";
 
 const at = (t: string) => {
@@ -1134,6 +1135,8 @@ export function seed(role: Role = "tech"): LabState {
           recollect: "routine",
         },
       }),
+      /* ── Collected from ward orders (lab-orders-seed.ts) ── */
+      ...preSpecs(),
     ],
     alerts: [
       {
@@ -2888,5 +2891,6 @@ export function seed(role: Role = "tech"): LabState {
     menu: menuSeed(),
     tx: txSeed(),
     micro: microSeed(),
+    pre: preSeed(),
   };
 }
