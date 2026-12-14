@@ -115,11 +115,23 @@ export const valueWord = (r: Pick<Read, "p" | "v">) =>
 
 /* ─── Cells ───────────────────────────────────────────────────────────────────────────────────────── */
 
-export function RangeCell({ r, coded }: { r?: Range; coded?: boolean }) {
+export function RangeCell({
+  r,
+  coded,
+  inline,
+}: {
+  r?: Range;
+  coded?: boolean;
+  /** Range and its band on one line, for compact tables. */
+  inline?: boolean;
+}) {
   if (coded || !r) return <span className="text-tk-ink-3">Word result</span>;
   const has = r.lo !== undefined || r.hi !== undefined;
   return (
-    <span className="flex flex-col" title={r.source || undefined}>
+    <span
+      className={cx("flex", inline ? "flex-wrap gap-x-1.5" : "flex-col")}
+      title={r.source || undefined}
+    >
       <span className={cx(has ? "text-tk-ink-2" : "text-tk-ink-3", NUM)}>{r.text}</span>
       {r.band ? <span className="text-tk-ink-3">{r.band}</span> : null}
     </span>
@@ -164,32 +176,61 @@ export function FlagCell({
   return <span className="text-tk-ink-3">—</span>;
 }
 
-/** Every result of a specimen as a list that wraps on a phone: name and range, value, flag. */
+/**
+ * Every result of a specimen as a compact table on a white panel: result, value with its unit, reference range,
+ * flag. On a narrow screen the range moves under the name, so nothing scrolls sideways.
+ */
 export function ResultList({ reads }: { reads: Read[] }) {
+  const TH = "text-cap text-tk-ink-3 px-2.5 py-1.5 text-left font-medium";
   return (
-    <ul className="divide-tk-line border-tk-line m-0 flex list-none flex-col divide-y border-y p-0">
-      {reads
-        .filter((r) => r.need)
-        .map((r) => (
-          <li key={r.p.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-1.5">
-            <span className="flex min-w-[9rem] flex-1 flex-col">
-              <span className="text-ui text-tk-ink">{r.p.name}</span>
-              <span className="text-cap">
-                <RangeCell r={r.range} coded={!!r.p.choices} />
-              </span>
-            </span>
-            <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
-              {r.v || <span className="text-cap text-tk-ink-3 font-normal">Not entered</span>}
-              {r.v && r.p.unit && !r.p.choices ? (
-                <span className="text-cap text-tk-ink-3 font-normal"> {r.p.unit}</span>
-              ) : null}
-            </span>
-            <span className="text-cap flex w-28 justify-end">
-              <FlagCell f={r.flag} crit={r.crit} abn={r.abn} />
-            </span>
-          </li>
-        ))}
-    </ul>
+    <div className="border-tk-line bg-tk-surface rounded-panel @container overflow-hidden border">
+      <table className="w-full border-collapse">
+        <thead className="border-tk-line border-b">
+          <tr>
+            <th scope="col" className={TH}>
+              Result
+            </th>
+            <th scope="col" className={cx(TH, "text-right")}>
+              Value
+            </th>
+            <th scope="col" className={cx(TH, "hidden @md:table-cell")}>
+              Reference
+            </th>
+            <th scope="col" className={TH}>
+              Flag
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-tk-line divide-y">
+          {reads
+            .filter((r) => r.need)
+            .map((r) => (
+              <tr key={r.p.id} className="align-top">
+                <th scope="row" className="text-ui text-tk-ink px-2.5 py-1 text-left font-normal">
+                  <span className="flex flex-col">
+                    {r.p.name}
+                    <span className="text-cap @md:hidden">
+                      <RangeCell r={r.range} coded={!!r.p.choices} inline />
+                    </span>
+                  </span>
+                </th>
+                <td className={cx("text-ui text-tk-ink px-2.5 py-1 text-right font-semibold", NUM)}>
+                  {r.v || <span className="text-cap text-tk-ink-3 font-normal">Not entered</span>}
+                  {r.v && r.p.unit && !r.p.choices ? (
+                    <span className="text-cap text-tk-ink-3 font-normal"> {r.p.unit}</span>
+                  ) : null}
+                </td>
+                <td className="text-cap hidden px-2.5 py-1 @md:table-cell">
+                  <RangeCell r={r.range} coded={!!r.p.choices} inline />
+                </td>
+                <td className="text-cap px-2.5 py-1">
+                  <FlagCell f={r.flag} crit={r.crit} abn={r.abn} />
+                </td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -766,6 +766,18 @@ const WARD_STAFF: Record<string, { orderer: string; collector: string; role: str
     role: "Midwife",
   },
 };
+/** The cadre of each demo orderer (invented with the staff), so a call to them carries their role. */
+const ORDERER_ROLE: Record<string, string> = {
+  "Dr Ruth Achieng": "Medical officer",
+  "Dr Paul Kizza": "Medical officer",
+  "Dr Hellen Auma": "Consultant",
+  "Dr Joseph Mukasa": "Consultant",
+  "Dr Simon Ojok": "Medical officer",
+  "Dr Annet Kyobe": "Medical officer",
+};
+/** The orderer's role, when the desk knows it. */
+export const ordererRole = (name: string) => ORDERER_ROLE[name] ?? "";
+
 export function specPeople(sp: Spec): { orderedBy: string; collectedBy: string; role: string } {
   const w = WARD_STAFF[sp.from] ?? { orderer: "Not recorded", collector: "Not recorded", role: "" };
   return {

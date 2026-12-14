@@ -61,6 +61,7 @@ import {
   LEVEL_WORD,
   log,
   NOW,
+  ordererRole,
   ptLine,
   ptMore,
   PTS,
@@ -2096,8 +2097,11 @@ function CallDialog({ id, onClose }: { id: string; onClose: () => void }) {
             label="Quick pick"
             value={quick}
             onChange={(v) => {
-              if (v === "orderer") setTo(orderer);
-              else {
+              if (v === "orderer") {
+                setTo(orderer);
+                const r = ordererRole(orderer);
+                if ((ROLES as readonly string[]).includes(r)) setRole(r as (typeof ROLES)[number]);
+              } else {
                 setTo(desk);
                 setRole("Ward phone");
               }
