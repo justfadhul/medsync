@@ -4,7 +4,15 @@
  * week's rota printed on A4. Every change goes to the rota's history and the audit trail.
  */
 import type { LabState } from "./lab-data";
-import type { AwayKind, DayPlan, Gap, SwapReq, WorkShift } from "./lab-schedule-data";
+import type {
+  AwayKind,
+  BenchId,
+  DayPlan,
+  Gap,
+  ShiftKind,
+  SwapReq,
+  WorkShift,
+} from "./lab-schedule-data";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 
@@ -53,7 +61,14 @@ export function ScheduleDialogs() {
   if (!ask) return null;
   if (ask.kind === "sc_shift")
     return (
-      <ShiftDialog key={`${ask.who}|${ask.day}`} who0={ask.who} day={ask.day} onClose={close} />
+      <ShiftDialog
+        key={`${ask.who}|${ask.day}|${ask.bench ?? ""}|${ask.shift ?? ""}`}
+        who0={ask.who}
+        day={ask.day}
+        bench={ask.bench}
+        shift={ask.shift}
+        onClose={close}
+      />
     );
   if (ask.kind === "sc_away") return <AwayDialog onClose={close} />;
   if (ask.kind === "sc_swap")
@@ -85,7 +100,36 @@ function GapLines({ opens, closes }: { opens: Gap[]; closes: Gap[] }) {
 
 /* ─── A person's day ─────────────────────────────────────────────────────────────────────────────── */
 
-function ShiftDialog({ who0, day, onClose }: { who0: string; day: number; onClose: () => void }) {
+/** A person's plan for the day with them put in the slot the dialog was opened from, where they may work it. */
+function intoSlot(
+  s: LabState,
+  p: DayPlan,
+  who: string,
+  bench?: BenchId,
+  shift?: ShiftKind,
+): DayPlan {
+  if (!shift) return p;
+  if (shift === "oncall") return { ...p, oncall: true };
+  const fits = !bench || canWork(s, who, bench).ok;
+  if (p.kind === "off") return { ...p, kind: shift, benches: bench && fits ? [bench] : [] };
+  if (p.kind === shift && bench && fits && !p.benches.includes(bench))
+    return { ...p, benches: BENCH_IDS.filter((x) => x === bench || p.benches.includes(x)) };
+  return p;
+}
+
+function ShiftDialog({
+  who0,
+  day,
+  bench,
+  shift,
+  onClose,
+}: {
+  who0: string;
+  day: number;
+  bench?: BenchId;
+  shift?: ShiftKind;
+  onClose: () => void;
+}) {
   const { s, mut, say, me, lead, setAsk } = useLab();
   const sc = schedOf(s);
   const [who, setWho] = useState(who0);
@@ -115,16 +159,36 @@ function ShiftDialog({ who0, day, onClose }: { who0: string; day: number; onClos
             : undefined;
   const pickWho = (w: string) => {
     setWho(w);
-    setPlan(dayPlanOf(sc, w, day));
+    setPlan(intoSlot(s, dayPlanOf(sc, w, day), w, bench, shift));
+  };
+  const slot = shift
+    ? `${bench ? `${BENCHES[bench].word}, ` : ""}${SHIFTS[shift].word.toLowerCase()}${shift === "oncall" ? "" : " shift"}`
+    : "";
+  /** What each person already has that day, and whether they may work the slot's bench. */
+  const pickNote = (name: string) => {
+    const p = dayPlanOf(sc, name, day);
+    const a = awayOf(sc, name, day);
+    return [
+      bench && !canWork(s, name, bench).ok ? `not authorised on ${BENCHES[bench].word}` : "",
+      p.kind === "off" ? "off" : `on the ${SHIFTS[p.kind].word.toLowerCase()} shift`,
+      p.oncall ? "on call" : "",
+      a ? `${AWAY_WORD[a.kind].toLowerCase()}${a.from ? ` from ${a.from}` : ", all day"}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
   };
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
-      title={`${who || "A shift"} · ${dayWord(day)}`}
+      title={`${who || (slot ? `${slot[0]!.toUpperCase()}${slot.slice(1)}` : "A shift")} · ${dayWord(day)}`}
       description={
-        who ? `${PEOPLE.find((p) => p.name === who)?.role ?? ""}` : "Choose who to put on this day"
+        who
+          ? `${PEOPLE.find((p) => p.name === who)?.role ?? ""}${slot ? ` · for the ${slot}` : ""}`
+          : slot
+            ? `Choose who takes the ${slot}`
+            : "Choose who to put on this day"
       }
       submit="Save the rota"
       missing={missing}
@@ -170,7 +234,10 @@ function ShiftDialog({ who0, day, onClose }: { who0: string; day: number; onClos
             value={who}
             onChange={pickWho}
             placeholder="Choose a person"
-            options={PEOPLE.map((p) => ({ value: p.name, label: `${p.name} · ${p.role}` }))}
+            options={PEOPLE.map((p) => ({
+              value: p.name,
+              label: `${p.name} · ${p.role} · ${pickNote(p.name)}`,
+            }))}
           />
         ) : null}
         {away ? (

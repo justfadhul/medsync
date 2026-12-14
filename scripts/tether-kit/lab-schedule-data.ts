@@ -149,7 +149,8 @@ export interface SchedState {
 }
 
 export type SchedAsk =
-  | { kind: "sc_shift"; who: string; day: number }
+  /** A person's day; from an empty slot, `bench` and `shift` say which slot the new person goes to. */
+  | { kind: "sc_shift"; who: string; day: number; bench?: BenchId; shift?: ShiftKind }
   | { kind: "sc_away"; who?: string; day?: number }
   | { kind: "sc_swap"; shift?: string }
   | { kind: "sc_decide"; id: string }
@@ -371,6 +372,67 @@ export function onNow(s: LabState): { name: string; role: string; shift: string 
   ];
   const rank = (n: string) => PEOPLE.findIndex((p) => p.name === n);
   return rows.sort((a, b) => rank(a.name) - rank(b.name));
+}
+
+/* ─── The week grid (bench by shift by day, as the pharmacy roster lays out place by shift by day) ─── */
+
+/** The days of a rota week: 0 for this week, 7 for next. */
+export const weekDays = (first: number) => Array.from({ length: 7 }, (_, i) => first + i);
+/** The working shift at minute `m` of a day. */
+export const shiftAt = (m: number): WorkShift =>
+  m >= mins(SHIFTS.day.from) && m < mins(SHIFTS.day.to)
+    ? "day"
+    : m >= mins(SHIFTS.evening.from) && m < mins(SHIFTS.evening.to)
+      ? "evening"
+      : "night";
+/** Who is rostered on a bench for one working shift of one day. */
+export const onSlot = (sc: SchedState, day: number, k: WorkShift, bench: BenchId) =>
+  sc.shifts.filter((x) => x.day === day && x.kind === k && x.benches.includes(bench));
+/** The shift rows a bench shows for a week: the shifts it must cover on some day, and any it is worked on. */
+export const benchRows = (sc: SchedState, bench: BenchId, first: number) =>
+  WORK_SHIFTS.filter((k) =>
+    weekDays(first).some(
+      (d) => mustCover(d, k).includes(bench) || onSlot(sc, d, k, bench).length > 0,
+    ),
+  );
+/** What is wrong with one person's place on a bench, in a word; undefined when nothing is. */
+export function slotFlag(s: LabState, x: RotaShift, bench?: BenchId): string | undefined {
+  const sc = schedOf(s);
+  const a = awayOf(sc, x.who, x.day);
+  if (a && !a.from) return `${AWAY_WORD[a.kind]} all day`;
+  if (bench && !canWork(s, x.who, bench).ok) return "Not authorised here";
+  const cut = cutAt(sc, x);
+  if (cut && a) return `${AWAY_WORD[a.kind]} from ${cut}`;
+  return undefined;
+}
+/** The week's checks from today on: coverage problems, people on benches they may not work, shifts while away. */
+export function weekChecks(s: LabState, first: number) {
+  const sc = schedOf(s);
+  const days = weekDays(first).filter((d) => d >= TODAY_I);
+  const gaps = days.flatMap((d) => gapsOn(s, d)).filter(ahead);
+  const live = sc.shifts.filter((x) => days.includes(x.day) && x.kind !== "oncall");
+  const unauth = live.flatMap((x) =>
+    x.benches.filter((b) => !canWork(s, x.who, b).ok).map((b) => ({ x, b })),
+  );
+  const away = live.filter((x) => awayOf(sc, x.who, x.day));
+  return { gaps, unauth, away };
+}
+/** Shifts per person in a week, by kind, for "Who carries the load". */
+export function loadOf(sc: SchedState, first: number) {
+  const days = weekDays(first);
+  return PEOPLE.map((p) => {
+    const mine = sc.shifts.filter((x) => x.who === p.name && days.includes(x.day));
+    const n = (k: ShiftKind) => mine.filter((x) => x.kind === k).length;
+    return {
+      ...p,
+      day: n("day"),
+      evening: n("evening"),
+      night: n("night"),
+      oncall: n("oncall"),
+      weekend: mine.filter((x) => weekend(x.day)).length,
+      total: mine.length,
+    };
+  });
 }
 
 /** A shift in words: "Day 07:30 – 17:00 · Chemistry, Haematology". */

@@ -6,26 +6,58 @@
  * who does it from the rota, its state from the source data and a way to the page that does it.
  */
 import type { LabState } from "./lab-data";
-import type { BenchId, Gap, Job, JobState, RotaAway, RotaShift } from "./lab-schedule-data";
-import { useState } from "react";
+import type {
+  BenchId,
+  Gap,
+  GapKind,
+  Job,
+  JobState,
+  RotaAway,
+  RotaShift,
+  ShiftKind,
+  WorkShift,
+} from "./lab-schedule-data";
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Fragment, useState } from "react";
 import {
   CalendarClockIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
+  CircleAlertIcon,
   ClockIcon,
+  PhoneOffIcon,
+  PlusIcon,
   RepeatIcon,
+  UserIcon,
   UsersIcon,
+  UserXIcon,
 } from "lucide-react";
 
-import { Button, cx, ICON, NUM, Segments, Tag } from "@/components/tether-kit";
-import { PickField, Views } from "./desk-frame";
-import { CARD, Figures, FilterChip, OnShift } from "./desk-parts";
+import {
+  Avatar,
+  Button,
+  cx,
+  FOCUS,
+  ICON,
+  IconButton,
+  NUM,
+  Segments,
+  Select,
+  Tag,
+} from "@/components/tether-kit";
+import { Panel, PickField, Views } from "./desk-frame";
+import { CARD, Figures, FilterChip } from "./desk-parts";
 import { LEAD_ONLY, NOW, useLab } from "./lab-data";
 import {
+  ahead,
   AWAY_WORD,
   awayOf,
   BENCH_IDS,
   BENCHES,
+  benchRows,
   canWork,
+  covers,
   cutAt,
   dayShort,
   dayWord,
@@ -39,20 +71,30 @@ import {
   jobWho,
   KIND_WORD,
   labJobs,
+  LEAD_NAME,
+  loadOf,
   mins,
+  mustCover,
+  offAllDay,
   onBench,
   onNow,
+  onSlot,
   PEOPLE,
   REST_OF_WEEK,
   roleOf,
   rotaLog,
   schedOf,
   SHIFT_NOTE,
+  shiftAt,
   SHIFTS,
+  shiftTime,
+  slotFlag,
   startOf,
   SWAP_WORD,
   TODAY_I,
   WEEK_WORD,
+  weekChecks,
+  weekDays,
   weekend,
 } from "./lab-schedule-data";
 
@@ -97,7 +139,6 @@ export function SchedulePage() {
 
 function RotaView() {
   const { s, setView } = useLab();
-  const [week, setWeek] = useState<"0" | "1">("0");
   const sc = schedOf(s);
   const now = onNow(s);
   const ahead = gapsAhead(s, REST_OF_WEEK);
@@ -146,50 +187,107 @@ function RotaView() {
           },
         ]}
       />
-      <div className="grid items-start gap-4 @3xl:grid-cols-2">
+      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <NowPanel />
         <GapsPanel gaps={ahead} />
       </div>
-      <section aria-labelledby="sched-week" className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 id="sched-week" className="text-ui text-tk-ink m-0 font-semibold">
-            {WEEK_WORD[Number(week)]}
-          </h2>
-          {week === "1" ? <Tag>Draft</Tag> : null}
-          <span className="ml-auto">
-            <Segments<"0" | "1">
-              label="Week"
-              value={week}
-              onChange={setWeek}
-              options={[
-                { value: "0", label: "This week" },
-                { value: "1", label: "Next week" },
-              ]}
-            />
-          </span>
-        </div>
-        <div className="@container">
-          <div className="hidden @3xl:block">
-            <WeekGrid first={Number(week) * 7} />
-          </div>
-          <div className="@3xl:hidden">
-            <DayList key={week} first={Number(week) * 7} />
-          </div>
-        </div>
-        <span className="text-cap text-tk-ink-3">
-          {SHIFTS.day.word} {SHIFTS.day.from} – {SHIFTS.day.to} · {SHIFTS.evening.word}{" "}
-          {SHIFTS.evening.from} – {SHIFTS.evening.to} · {SHIFTS.night.word} {SHIFTS.night.from} –{" "}
-          {SHIFTS.night.to} · on call 24 h from {SHIFTS.oncall.from}. {SHIFT_NOTE}.
-        </span>
-      </section>
+      <RosterPanel />
     </>
   );
 }
 
+const GAP_ICON: Record<GapKind, LucideIcon> = {
+  bench: UserXIcon,
+  part: ClockIcon,
+  empty: UsersIcon,
+  single: UserIcon,
+  oncall: PhoneOffIcon,
+};
+
+/**
+ * A problem or a state as a square tag with its icon and word: the kit's `Tag` look, but the word wraps, so it
+ * fits a narrow day column without being cut.
+ */
+function Mark({
+  icon: Icon,
+  state = "todo",
+  children,
+}: {
+  icon?: LucideIcon;
+  state?: "todo" | "doing";
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cx(
+        "rounded-mark text-cap inline-flex max-w-full items-start gap-1 px-1.5 py-0.5 font-medium",
+        state === "doing"
+          ? "bg-tk-accent-tint text-tk-accent"
+          : "border-tk-line-strong text-tk-ink-2 border",
+      )}
+    >
+      {Icon ? <Icon {...ICON} className="mt-0.5 size-3 shrink-0" /> : null}
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
+
+const GapMark = ({ g, short }: { g: Gap; short?: boolean }) => (
+  <Mark icon={GAP_ICON[g.kind]} state="doing">
+    {short ? GAP_SHORT[g.kind] : GAP_WORD[g.kind]}
+    {g.from ? ` from ${g.from}` : ""}
+  </Mark>
+);
+
+/** When a problem bites, in words: the shift and its hours, or the uncovered part. */
+const gapHours = (g: Gap) =>
+  g.shift === "oncall"
+    ? `24 h from ${SHIFTS.oncall.from}`
+    : `${g.from ?? SHIFTS[g.shift].from} – ${SHIFTS[g.shift].to}`;
+const gapTime = (g: Gap) => `${SHIFTS[g.shift].word}, ${gapHours(g)}`;
+const gapWhere = (g: Gap) =>
+  g.bench ? BENCHES[g.bench].word : g.kind === "oncall" ? "On-call phone" : "Whole shift";
+
 function NowPanel() {
   const { s, me } = useLab();
+  const sc = schedOf(s);
   const now = onNow(s);
   const t = mins(NOW.time);
+  const k = shiftAt(t);
+  const oncall = sc.shifts.filter(
+    (x) => x.kind === "oncall" && x.day === TODAY_I && !offAllDay(sc, x.who, TODAY_I),
+  );
+  /* What changes later today: people who leave early, and the shifts still to start. */
+  const later = [
+    ...sc.shifts
+      .filter((x) => x.day === TODAY_I && x.kind !== "oncall" && covers(sc, x, TODAY_I, t))
+      .flatMap((x) => {
+        const cut = cutAt(sc, x);
+        const a = awayOf(sc, x.who, x.day);
+        return cut && a ? [{ at: cut, what: `${x.who} leaves, ${a.what.toLowerCase()}` }] : [];
+      }),
+    ...sc.shifts
+      .filter(
+        (x) =>
+          x.day === TODAY_I &&
+          x.kind !== "oncall" &&
+          mins(startOf(x)) > t &&
+          !offAllDay(sc, x.who, x.day),
+      )
+      .map((x) => ({
+        at: startOf(x),
+        what: `${x.who} starts the ${SHIFTS[x.kind].word.toLowerCase()} shift`,
+      })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const name = (who: string) => (
+    <span className="flex min-w-0 items-center gap-2">
+      <Avatar name={who} size="s" />
+      <span className="text-ui text-tk-ink min-w-0">
+        {who}
+        {who === me ? <span className="text-tk-ink-3"> (you)</span> : null}
+      </span>
+    </span>
+  );
   return (
     <section
       id="sched-now"
@@ -198,46 +296,117 @@ function NowPanel() {
     >
       <h2 id="sched-now-h" className="text-ui text-tk-ink m-0 font-semibold">
         Who&apos;s on now <span className={cx("text-tk-ink-3 font-normal", NUM)}>{now.length}</span>
+        <span className="text-cap text-tk-ink-3 font-normal">
+          {" "}
+          · {NOW.time}, {SHIFTS[k].word.toLowerCase()} shift
+        </span>
       </h2>
-      <OnShift people={now} me={me} />
-      <div className={CARD}>
+      <div className={cx(CARD, "@container")}>
         <table className="w-full border-collapse">
-          <caption className="sr-only">Benches now, {NOW.time}</caption>
+          <caption className="sr-only">Who is on each bench at {NOW.time}, and until when</caption>
           <thead className="border-tk-line border-b">
             <tr>
-              <th scope="col" className={TH}>
+              <th scope="col" className={cx(TH, "w-32 @md:w-40")}>
                 Bench
               </th>
               <th scope="col" className={TH}>
-                On it at {NOW.time}
+                On it now
+              </th>
+              <th scope="col" className={cx(TH, "hidden text-right @md:table-cell")}>
+                Until
               </th>
             </tr>
           </thead>
           <tbody className="divide-tk-line divide-y">
             {BENCH_IDS.map((b) => {
               const on = onBench(s, TODAY_I, t, b);
-              return (
-                <tr key={b}>
-                  <th scope="row" className={cx(TD, "text-ui text-tk-ink text-left font-normal")}>
-                    {BENCHES[b].word}
-                  </th>
-                  <td className={cx(TD, "text-cap text-tk-ink-2")}>
-                    {on.length ? (
-                      on
-                        .map((x) => {
-                          const cut = cutAt(schedOf(s), x);
-                          return cut ? `${x.who} (to ${cut})` : x.who;
-                        })
-                        .join(", ")
-                    ) : (
-                      <Tag state="doing">No one</Tag>
-                    )}
-                  </td>
-                </tr>
+              const head = (
+                <th
+                  scope="row"
+                  rowSpan={Math.max(1, on.length)}
+                  className={cx(TD, "text-ui text-tk-ink text-left font-normal")}
+                >
+                  {BENCHES[b].word}
+                </th>
               );
+              if (!on.length)
+                return (
+                  <tr key={b}>
+                    {head}
+                    <td colSpan={2} className={TD}>
+                      {mustCover(TODAY_I, k).includes(b) ? (
+                        <Mark icon={UserXIcon} state="doing">
+                          No one on it
+                        </Mark>
+                      ) : (
+                        <span className="text-cap text-tk-ink-3">
+                          Not staffed on the {SHIFTS[k].word.toLowerCase()} shift
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              return on.map((x, i) => {
+                const cut = cutAt(sc, x);
+                const until = cut ?? endOf(x);
+                return (
+                  <tr key={`${b}${x.id}`} className={cx(i > 0 && "border-tk-line border-t")}>
+                    {i === 0 ? head : null}
+                    <td className={TD}>
+                      {name(x.who)}
+                      <span className={cx("text-cap text-tk-ink-3 block pl-7 @md:hidden", NUM)}>
+                        Until {until}
+                        {cut ? ", then away" : ""}
+                      </span>
+                    </td>
+                    <td className={cx(TD, "hidden text-right @md:table-cell", NUM)}>
+                      <span className="text-ui text-tk-ink">{until}</span>
+                      {cut ? <span className="text-cap text-tk-ink-3 block">then away</span> : null}
+                    </td>
+                  </tr>
+                );
+              });
             })}
+            <tr className="bg-tk-sunk">
+              <th scope="row" className={cx(TD, "text-ui text-tk-ink text-left font-normal")}>
+                On call
+              </th>
+              <td colSpan={oncall.length ? 1 : 2} className={TD}>
+                {oncall.length ? (
+                  <span className="flex flex-col gap-1">
+                    {oncall.map((x) => (
+                      <span key={x.id}>{name(x.who)}</span>
+                    ))}
+                    <span className="text-cap text-tk-ink-3 pl-7 @md:hidden">
+                      By phone, to {SHIFTS.oncall.to} tomorrow
+                    </span>
+                  </span>
+                ) : (
+                  <Mark icon={PhoneOffIcon} state="doing">
+                    No one holds the phone
+                  </Mark>
+                )}
+              </td>
+              {oncall.length ? (
+                <td className={cx(TD, "hidden text-right @md:table-cell", NUM)}>
+                  <span className="text-ui text-tk-ink">{SHIFTS.oncall.to}</span>
+                  <span className="text-cap text-tk-ink-3 block">tomorrow, by phone</span>
+                </td>
+              ) : null}
+            </tr>
           </tbody>
         </table>
+        {later.length ? (
+          <p className="border-tk-line text-cap text-tk-ink-2 m-0 border-t px-2.5 py-2">
+            <span className="text-tk-ink-3">Later today · </span>
+            {later.map((l, i) => (
+              <span key={`${l.at}${l.what}`}>
+                {i ? "; " : ""}
+                <span className={NUM}>{l.at}</span> {l.what}
+              </span>
+            ))}
+          </p>
+        ) : null}
       </div>
     </section>
   );
@@ -245,6 +414,7 @@ function NowPanel() {
 
 function GapsPanel({ gaps }: { gaps: Gap[] }) {
   const { setAsk } = useLab();
+  const days = [...new Set(gaps.map((g) => g.day))];
   return (
     <section
       id="sched-gaps"
@@ -252,28 +422,95 @@ function GapsPanel({ gaps }: { gaps: Gap[] }) {
       className="flex min-w-0 scroll-mt-4 flex-col gap-2"
     >
       <h2 id="sched-gaps-h" className="text-ui text-tk-ink m-0 font-semibold">
-        Coverage problems, today to Sunday{" "}
+        Coverage problems{" "}
         <span className={cx("text-tk-ink-3 font-normal", NUM)}>{gaps.length}</span>
+        <span className="text-cap text-tk-ink-3 font-normal"> · today to Sunday</span>
       </h2>
       {gaps.length ? (
-        <ul className={cx(CARD, "divide-tk-line m-0 list-none divide-y p-0")}>
-          {gaps.map((g) => (
-            <li key={g.key} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2">
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <Tag state="doing">{GAP_WORD[g.kind]}</Tag>
-                  <span className="text-cap text-tk-ink-3">
-                    {dayShort(g.day)} · {SHIFTS[g.shift].word}
-                  </span>
-                </span>
-                <span className="text-ui text-tk-ink">{g.text}</span>
-              </span>
-              <Button size="s" onClick={() => setAsk({ kind: "sc_shift", who: "", day: g.day })}>
-                Fill
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <div className={cx(CARD, "@container")}>
+          <table className="w-full border-collapse">
+            <caption className="sr-only">Coverage problems, today to Sunday, by day</caption>
+            <thead className="border-tk-line border-b">
+              <tr>
+                <th scope="col" className={TH}>
+                  Problem
+                </th>
+                <th scope="col" className={cx(TH, "hidden @lg:table-cell")}>
+                  When
+                </th>
+                <th scope="col" className={cx(TH, "hidden @lg:table-cell")}>
+                  Bench
+                </th>
+                <th scope="col" className={cx(TH, "text-right")}>
+                  <span className="sr-only">Fill</span>
+                </th>
+              </tr>
+            </thead>
+            {days.map((d) => (
+              <tbody
+                key={d}
+                className="divide-tk-line border-tk-line divide-y border-t first-of-type:border-t-0"
+              >
+                <tr className="bg-tk-sunk">
+                  <th
+                    scope="colgroup"
+                    colSpan={4}
+                    className="text-cap text-tk-ink px-2.5 py-1 text-left font-semibold"
+                  >
+                    {d === TODAY_I ? `Today, ${dayShort(d)}` : dayWord(d)}
+                    <span className={cx("text-tk-ink-3 font-normal", NUM)}>
+                      {" "}
+                      · {gaps.filter((g) => g.day === d).length}
+                    </span>
+                  </th>
+                </tr>
+                {gaps
+                  .filter((g) => g.day === d)
+                  .map((g) => (
+                    <tr key={g.key}>
+                      <th scope="row" className={cx(TD, "text-left font-normal")}>
+                        <span className="flex flex-col items-start gap-0.5">
+                          <GapMark g={g} />
+                          <span className={cx("text-cap text-tk-ink-2 @lg:hidden", NUM)}>
+                            {gapTime(g)} · {gapWhere(g)}
+                          </span>
+                          {g.kind === "part" || g.kind === "single" ? (
+                            <span className="text-cap text-tk-ink-3">{g.text}</span>
+                          ) : null}
+                        </span>
+                      </th>
+                      <td className={cx(TD, "hidden @lg:table-cell")}>
+                        <span className="text-ui text-tk-ink block">{SHIFTS[g.shift].word}</span>
+                        <span className={cx("text-cap text-tk-ink-3 block", NUM)}>
+                          {gapHours(g)}
+                        </span>
+                      </td>
+                      <td className={cx(TD, "text-ui text-tk-ink hidden @lg:table-cell")}>
+                        {gapWhere(g)}
+                      </td>
+                      <td className={cx(TD, "text-right")}>
+                        <Button
+                          size="s"
+                          aria-label={`Fill: ${GAP_WORD[g.kind]}, ${gapWhere(g)}, ${dayWord(g.day)}`}
+                          onClick={() =>
+                            setAsk({
+                              kind: "sc_shift",
+                              who: "",
+                              day: g.day,
+                              bench: g.bench,
+                              shift: g.shift,
+                            })
+                          }
+                        >
+                          Fill
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
       ) : (
         <p className={cx(CARD, "text-cap text-tk-ink-3 m-0 px-3 py-2")}>
           Every bench has an authorised person on every shift, today to Sunday.
@@ -283,200 +520,574 @@ function GapsPanel({ gaps }: { gaps: Gap[] }) {
   );
 }
 
-/** One shift as a cell line: kind and time, then its benches. */
-function ShiftBits({ x, cut }: { x: RotaShift; cut?: string }) {
+/* ─── The roster: bench by shift by day, after the pharmacy roster ──────────────────────────────── */
+
+const ROW_TH = "px-3 py-1.5 text-left align-top";
+const DOW3 = (d: number) => dayShort(d).split(" ")[0]!;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** One person on a slot: picture, name and role, or what is wrong with their place there, in a word. */
+function PersonChip({ x, bench }: { x: RotaShift; bench?: BenchId }) {
+  const { s, setAsk } = useLab();
+  const flag = slotFlag(s, x, bench);
+  const fit = bench ? canWork(s, x.who, bench) : undefined;
   return (
-    <span className="flex flex-col">
-      <span className={cx("text-cap text-tk-ink font-medium", NUM)}>
-        {SHIFTS[x.kind].word}
-        <span className="text-tk-ink-3 font-normal">
-          {" "}
-          {x.kind === "oncall" ? "24 h" : `${startOf(x)}–${cut ?? endOf(x)}`}
-        </span>
+    <button
+      type="button"
+      onClick={() => setAsk({ kind: "sc_shift", who: x.who, day: x.day })}
+      aria-label={`${x.who}, ${dayWord(x.day)}, ${SHIFTS[x.kind].word.toLowerCase()}${bench ? `, ${BENCHES[bench].word}` : ""}${flag ? `: ${flag}${fit && !fit.ok ? ` (${fit.why.join("; ")})` : ""}` : ""}. Open the day`}
+      className={cx(
+        "bg-tk-surface rounded-ctl hover:bg-tk-hover ease-tk flex w-full min-w-0 items-start gap-1.5 border px-1.5 py-1 text-left transition-colors duration-100 motion-reduce:transition-none",
+        flag ? "border-tk-ink-2" : "border-tk-line",
+        FOCUS,
+      )}
+    >
+      <Avatar name={x.who} size="s" />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-cap text-tk-ink font-medium break-words">{x.who}</span>
+        {flag ? (
+          <span className="text-micro text-tk-ink flex items-start gap-1 font-medium">
+            <CircleAlertIcon {...ICON} className="mt-px size-3 shrink-0" />
+            {flag}
+          </span>
+        ) : (
+          <span className="text-micro text-tk-ink-3">{roleOf(x.who)}</span>
+        )}
       </span>
-      {x.benches.length ? (
-        <span className="text-cap text-tk-ink-2">
-          {x.benches.map((b) => BENCHES[b].short).join(" · ")}
+    </button>
+  );
+}
+
+/** The lead's way into an empty or uncovered slot. */
+function FillButton({
+  day,
+  bench,
+  shift,
+  what,
+}: {
+  day: number;
+  bench?: BenchId;
+  shift: ShiftKind;
+  what: string;
+}) {
+  const { lead, setAsk } = useLab();
+  if (!lead || day < TODAY_I) return null;
+  return (
+    <button
+      type="button"
+      aria-label={`Fill ${what}, ${dayWord(day)}`}
+      onClick={() => setAsk({ kind: "sc_shift", who: "", day, bench, shift })}
+      className={cx(
+        "text-cap text-tk-ink-2 hover:text-tk-ink hover:bg-tk-hover rounded-ctl border-tk-line ease-tk flex min-h-7 w-full items-center justify-center gap-1 border transition-colors duration-100 motion-reduce:transition-none",
+        FOCUS,
+      )}
+    >
+      <PlusIcon {...ICON} className="size-3.5" />
+      Fill
+    </button>
+  );
+}
+
+/** One bench's shift on one day: who is on it, the problem it has, and the way to fill it. */
+function SlotCell({ day, bench, k }: { day: number; bench: BenchId; k: WorkShift }) {
+  const { s } = useLab();
+  const sc = schedOf(s);
+  const on = onSlot(sc, day, k, bench);
+  const gaps = gapsOn(s, day).filter((g) => g.shift === k && g.bench === bench && ahead(g));
+  const shiftEmpty = gapsOn(s, day).some((g) => g.shift === k && g.kind === "empty");
+  const needed = mustCover(day, k).includes(bench);
+  const what = `${BENCHES[bench].word}, ${SHIFTS[k].word.toLowerCase()} shift`;
+  return (
+    <span className="flex flex-col gap-1">
+      {on.map((x) => (
+        <PersonChip key={x.id} x={x} bench={bench} />
+      ))}
+      {gaps.map((g) => (
+        <GapMark key={g.key} g={g} short />
+      ))}
+      {!on.length && !gaps.length && day >= TODAY_I ? (
+        <span className="text-micro text-tk-ink-3">
+          {!needed ? "Not needed" : shiftEmpty ? "Shift empty" : "Nobody yet"}
         </span>
+      ) : null}
+      {gaps.length ? <FillButton day={day} bench={bench} shift={k} what={what} /> : null}
+    </span>
+  );
+}
+
+/** The day's leave and training, as the pharmacy roster's "Leave and off" row. */
+function AwayCell({ day }: { day: number }) {
+  const { s } = useLab();
+  const list = schedOf(s).away.filter((a) => a.day === day);
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {list.map((a) => (
+        <Mark key={a.id}>
+          {a.who.split(" ")[0]} · {AWAY_WORD[a.kind].toLowerCase()}
+          {a.from ? ` from ${a.from}` : ""}
+        </Mark>
+      ))}
+    </span>
+  );
+}
+
+function OnCallCell({ day }: { day: number }) {
+  const { s } = useLab();
+  const sc = schedOf(s);
+  const on = sc.shifts.filter((x) => x.day === day && x.kind === "oncall");
+  const gap = gapsOn(s, day).find((g) => g.kind === "oncall" && ahead(g));
+  return (
+    <span className="flex flex-col gap-1">
+      {on.map((x) => (
+        <PersonChip key={x.id} x={x} />
+      ))}
+      {gap ? <GapMark g={gap} short /> : null}
+      {gap ? <FillButton day={day} shift="oncall" what="the on-call phone" /> : null}
+    </span>
+  );
+}
+
+/** Problems that belong to a whole shift, not a bench: a shift with nobody, one person alone at night. */
+function ShiftGapsCell({ day }: { day: number }) {
+  const { s } = useLab();
+  const gaps = gapsOn(s, day).filter(
+    (g) => (g.kind === "empty" || g.kind === "single") && ahead(g),
+  );
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {gaps.map((g) => (
+        <span key={g.key} className="flex w-full flex-col items-start gap-1">
+          <GapMark g={g} short />
+          <FillButton
+            day={day}
+            shift={g.shift}
+            what={`the ${SHIFTS[g.shift].word.toLowerCase()} shift`}
+          />
+        </span>
+      ))}
+      {!gaps.length && day >= TODAY_I ? (
+        <span className="text-micro text-tk-ink-3">None</span>
       ) : null}
     </span>
   );
 }
 
-function WeekGrid({ first }: { first: number }) {
-  const { s, setAsk } = useLab();
+function RosterPanel() {
+  const { s, lead, setAsk, setView, go } = useLab();
   const sc = schedOf(s);
-  const days = Array.from({ length: 7 }, (_, i) => first + i);
+  const [wk, setWk] = useState(0);
+  const [day, setDay] = useState(TODAY_I);
+  const [benchF, setBenchF] = useState<BenchId | "all">("all");
+  const first = wk * 7;
+  const days = weekDays(first);
+  const benches = BENCH_IDS.filter((b) => benchF === "all" || b === benchF);
+  const { gaps, unauth, away } = weekChecks(s, first);
+  const shownDay = days.includes(day) ? day : first;
+  const load = loadOf(sc, first).filter((r) => r.total);
+  const today = (d: number) => d === TODAY_I;
+  const status =
+    gaps.length || unauth.length || away.length
+      ? [
+          gaps.length ? `${plural(gaps.length, "coverage problem")}` : "",
+          unauth.length
+            ? `${plural(unauth.length, "bench", "benches")} with someone not authorised on it: ${unauth.map((u) => `${u.x.who} on ${BENCHES[u.b].word}, ${DOW3(u.x.day)}`).join("; ")}`
+            : "",
+          away.length
+            ? `${plural(away.length, "shift")} cut by leave or training: ${away.map((x) => `${x.who.split(" ")[0]} ${DOW3(x.day)}`).join(", ")}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "Every bench has an authorised person on every shift it must cover, and no one is rostered while away.";
   return (
-    <div className={CARD}>
-      <table className="w-full table-fixed border-collapse">
-        <caption className="sr-only">{WEEK_WORD[first / 7]}: shifts and benches by person</caption>
-        <colgroup>
-          <col className="w-36" />
-          {days.map((d) => (
-            <col key={d} />
-          ))}
-        </colgroup>
-        <thead className="border-tk-line border-b">
-          <tr>
-            <th scope="col" className={TH}>
-              Person
-            </th>
-            {days.map((d) => (
-              <th key={d} scope="col" className={cx(TH, d === TODAY_I && "bg-tk-sunk text-tk-ink")}>
-                {dayShort(d)}
-                {d === TODAY_I ? <span className="block font-normal">Today</span> : null}
-              </th>
+    <>
+      <Panel title="Rota" aside="Bench by shift, day by day">
+        <div className="flex flex-col gap-2 py-2">
+          <div className="flex flex-wrap items-center gap-2 px-3">
+            <IconButton
+              label="Previous week"
+              size="s"
+              disabledReason={wk <= 0 ? "No earlier week in the rota" : undefined}
+              onClick={() => setWk(wk - 1)}
+            >
+              <ChevronLeftIcon {...ICON} className="size-4" />
+            </IconButton>
+            <h2 id="sched-week" className="text-ui text-tk-ink m-0 font-medium">
+              {WEEK_WORD[wk]}
+            </h2>
+            <IconButton
+              label="Next week"
+              size="s"
+              disabledReason={wk >= 1 ? "No later week in the rota" : undefined}
+              onClick={() => setWk(wk + 1)}
+            >
+              <ChevronRightIcon {...ICON} className="size-4" />
+            </IconButton>
+            <Button
+              size="s"
+              tone="ghost"
+              onClick={() => {
+                setWk(0);
+                setDay(TODAY_I);
+              }}
+            >
+              Today
+            </Button>
+            <Select
+              aria-label="Show bench"
+              value={benchF}
+              onChange={(e) => setBenchF(e.target.value as BenchId | "all")}
+              className="w-48"
+            >
+              <option value="all">All benches</option>
+              {BENCH_IDS.map((b) => (
+                <option key={b} value={b}>
+                  {BENCHES[b].word}
+                </option>
+              ))}
+            </Select>
+            <span className="ml-auto flex flex-wrap items-center gap-1.5">
+              <Tag state={wk ? "todo" : "done"}>{wk ? "Draft" : "In use"}</Tag>
+              <Button size="s" onClick={() => setAsk({ kind: "sc_print", week: wk as 0 | 1 })}>
+                Print this week
+              </Button>
+              <Button
+                size="s"
+                disabledReason={lead ? undefined : LEAD_ONLY}
+                onClick={() => setAsk({ kind: "sc_shift", who: "", day: shownDay })}
+              >
+                Change a day
+              </Button>
+            </span>
+          </div>
+          <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-3 pt-2">
+            <span className="text-cap text-tk-ink-3">Made by</span>
+            <span className="flex items-center gap-1.5">
+              <Avatar name={LEAD_NAME} size="s" />
+              <span className="text-ui text-tk-ink">{LEAD_NAME}</span>
+              <span className="text-cap text-tk-ink-3">{roleOf(LEAD_NAME)}</span>
+            </span>
+            <span className="text-cap text-tk-ink-3 min-w-0 basis-60">
+              Every change goes to the rota&apos;s history and the audit trail.
+            </span>
+            <span className="ml-auto">
+              <Button size="s" tone="ghost" onClick={() => setView("schedule", "swaps")}>
+                Swaps, leave and changes
+              </Button>
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label="Rules that apply here"
+            className="border-tk-line flex flex-wrap items-center gap-1.5 border-t px-3 pt-2"
+          >
+            <span className="text-cap text-tk-ink-3 pr-1">Rules</span>
+            {[
+              { label: "Who can work where", open: () => setView("schedule", "cover") },
+              { label: "Equipment authorisations", open: () => go("equipment", "register") },
+              { label: "Staff competency", open: () => go("quality", "staff") },
+            ].map((r) => (
+              <button
+                key={r.label}
+                type="button"
+                onClick={r.open}
+                className={cx(
+                  "border-tk-line text-ui text-tk-ink rounded-ctl hover:bg-tk-hover ease-tk inline-flex min-h-7 items-center gap-1.5 border px-2 transition-colors duration-100 motion-reduce:transition-none",
+                  FOCUS,
+                )}
+              >
+                {r.label}
+              </button>
             ))}
-          </tr>
-        </thead>
-        <tbody className="divide-tk-line divide-y">
-          {PEOPLE.map((p) => (
-            <tr key={p.name}>
-              <th scope="row" className={cx(TD, "text-left font-normal")}>
-                <span className="text-ui text-tk-ink block">{p.name}</span>
-                <span className="text-cap text-tk-ink-3 block">{p.role}</span>
-              </th>
+          </div>
+          <p role="status" className="text-cap text-tk-ink-2 m-0 px-3">
+            {wk === 0 ? "Today to Sunday: " : "Next week: "}
+            {status}
+          </p>
+        </div>
+
+        {/* Week grid: wide containers. */}
+        <div className="@container">
+          <div className="hidden overflow-x-auto @3xl:block">
+            <table className="w-full min-w-[56rem] table-fixed border-collapse">
+              <caption className="sr-only">
+                Rota, {WEEK_WORD[wk]}: who is on each bench, shift by shift
+              </caption>
+              <colgroup>
+                <col className="w-36" />
+                {days.map((d) => (
+                  <col key={d} />
+                ))}
+              </colgroup>
+              <thead className="border-tk-line border-y">
+                <tr>
+                  <th scope="col" className={cx(TH, "px-3")}>
+                    <span className="sr-only">Bench and shift</span>
+                  </th>
+                  {days.map((d) => {
+                    const n = d >= TODAY_I ? gapsOn(s, d).filter(ahead).length : 0;
+                    return (
+                      <th
+                        key={d}
+                        scope="col"
+                        className={cx(TH, "px-1.5", today(d) && "bg-tk-sunk")}
+                      >
+                        <span className="flex flex-col">
+                          <span
+                            className={cx(
+                              "text-ui",
+                              today(d) ? "text-tk-ink font-semibold" : "text-tk-ink-2",
+                              NUM,
+                            )}
+                          >
+                            {dayShort(d)}
+                          </span>
+                          <span className="text-micro text-tk-ink-3 font-normal">
+                            {[today(d) ? "Today" : "", n ? plural(n, "problem") : ""]
+                              .filter(Boolean)
+                              .join(" · ") || (d < TODAY_I ? "Past" : "Covered")}
+                          </span>
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-tk-line border-b">
+                  <th scope="row" className={cx(ROW_TH, "text-cap text-tk-ink-3 font-medium")}>
+                    Leave and training
+                  </th>
+                  {days.map((d) => (
+                    <td key={d} className={cx("px-1.5 py-1 align-top", today(d) && "bg-tk-sunk")}>
+                      <AwayCell day={d} />
+                    </td>
+                  ))}
+                </tr>
+                {benches.map((b) => (
+                  <Fragment key={b}>
+                    <tr className="border-tk-line border-b">
+                      <th
+                        scope="colgroup"
+                        colSpan={8}
+                        className="text-ui text-tk-ink bg-tk-sunk px-3 py-1 text-left font-semibold"
+                      >
+                        {BENCHES[b].word}
+                      </th>
+                    </tr>
+                    {benchRows(sc, b, first).map((k) => (
+                      <tr key={k} className="border-tk-line border-b">
+                        <th scope="row" className={ROW_TH}>
+                          <span className="flex flex-col">
+                            <span className="text-ui text-tk-ink font-medium">
+                              {SHIFTS[k].word}
+                            </span>
+                            <span className={cx("text-micro text-tk-ink-3", NUM)}>
+                              {shiftTime(k)}
+                            </span>
+                          </span>
+                        </th>
+                        {days.map((d) => (
+                          <td
+                            key={d}
+                            className={cx("px-1.5 py-1 align-top", today(d) && "bg-tk-sunk")}
+                          >
+                            <SlotCell day={d} bench={b} k={k} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </Fragment>
+                ))}
+                <tr className="border-tk-line border-b">
+                  <th
+                    scope="colgroup"
+                    colSpan={8}
+                    className="text-ui text-tk-ink bg-tk-sunk px-3 py-1 text-left font-semibold"
+                  >
+                    The whole lab
+                  </th>
+                </tr>
+                <tr className="border-tk-line border-b">
+                  <th scope="row" className={ROW_TH}>
+                    <span className="flex flex-col">
+                      <span className="text-ui text-tk-ink font-medium">On call</span>
+                      <span className={cx("text-micro text-tk-ink-3", NUM)}>
+                        {shiftTime("oncall")}
+                      </span>
+                    </span>
+                  </th>
+                  {days.map((d) => (
+                    <td key={d} className={cx("px-1.5 py-1 align-top", today(d) && "bg-tk-sunk")}>
+                      <OnCallCell day={d} />
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row" className={ROW_TH}>
+                    <span className="flex flex-col">
+                      <span className="text-ui text-tk-ink font-medium">Whole shift</span>
+                      <span className="text-micro text-tk-ink-3">Nobody on, or alone at night</span>
+                    </span>
+                  </th>
+                  {days.map((d) => (
+                    <td key={d} className={cx("px-1.5 py-1 align-top", today(d) && "bg-tk-sunk")}>
+                      <ShiftGapsCell day={d} />
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Day list: narrow containers, one day at a time. */}
+          <div className="flex flex-col gap-2 pb-2 @3xl:hidden">
+            <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1 px-3">
               {days.map((d) => {
-                const list = sc.shifts
-                  .filter((x) => x.who === p.name && x.day === d)
-                  .sort((a, b) => (a.kind === "oncall" ? 1 : 0) - (b.kind === "oncall" ? 1 : 0));
-                const a = awayOf(sc, p.name, d);
+                const n = d >= TODAY_I ? gapsOn(s, d).filter(ahead).length : 0;
                 return (
-                  <td key={d} className={cx("p-0 align-top", d === TODAY_I && "bg-tk-sunk")}>
-                    <button
-                      type="button"
-                      aria-label={`${p.name}, ${dayWord(d)}: ${list.length ? list.map((x) => SHIFTS[x.kind].word).join(" and ") : "off"}${a ? `, ${AWAY_WORD[a.kind].toLowerCase()}` : ""}. Open`}
-                      onClick={() => setAsk({ kind: "sc_shift", who: p.name, day: d })}
-                      className="hover:bg-tk-hover ease-tk focus-visible:ring-tk-accent flex min-h-14 w-full flex-col items-start gap-1 px-2 py-1.5 text-left transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none"
-                    >
-                      {list.map((x) => (
-                        <ShiftBits key={x.id} x={x} cut={cutAt(sc, x)} />
-                      ))}
-                      {a ? (
-                        <Tag>
-                          {AWAY_WORD[a.kind]}
-                          {a.from ? ` from ${a.from}` : ""}
-                        </Tag>
-                      ) : null}
-                      {!list.length && !a ? (
-                        <span className="text-cap text-tk-ink-4">Off</span>
-                      ) : null}
-                    </button>
-                  </td>
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={shownDay === d}
+                    aria-label={`${dayWord(d)}${today(d) ? ", today" : ""}${n ? `, ${plural(n, "coverage problem")}` : ""}`}
+                    onClick={() => setDay(d)}
+                    className={cx(
+                      "rounded-ctl ease-tk flex min-h-11 flex-col items-center py-1 transition-colors duration-100 motion-reduce:transition-none",
+                      shownDay === d
+                        ? "bg-tk-sunk text-tk-ink font-medium"
+                        : "text-tk-ink-2 hover:bg-tk-hover",
+                      FOCUS,
+                    )}
+                  >
+                    <span className="text-micro">{DOW3(d)}</span>
+                    <span className={cx("text-ui", NUM)}>{7 + d}</span>
+                    <span aria-hidden className={cx("text-micro text-tk-ink-3", NUM)}>
+                      {n ? `${n}` : today(d) ? "Today" : ""}
+                    </span>
+                  </button>
                 );
               })}
-            </tr>
-          ))}
-          <tr>
-            <th scope="row" className={cx(TD, "text-cap text-tk-ink-2 text-left font-medium")}>
-              Coverage
-            </th>
-            {days.map((d) => {
-              const g = gapsOn(s, d);
-              return (
-                <td key={d} className={cx(TD, d === TODAY_I && "bg-tk-sunk")}>
-                  {g.length ? (
-                    <span className="flex flex-col gap-1">
-                      {g.map((x) => (
-                        <span key={x.key} className="text-cap text-tk-ink-2 flex flex-col gap-0.5">
-                          <Tag state="doing">{GAP_SHORT[x.kind]}</Tag>
-                          {x.kind === "bench" || x.kind === "part"
-                            ? `${SHIFTS[x.shift].word}: ${BENCHES[x.bench!].short}${x.from ? ` from ${x.from}` : ""}`
-                            : x.kind === "single"
-                              ? x.text.split(",")[0]
-                              : x.kind === "empty"
-                                ? SHIFTS[x.shift].word
-                                : null}
-                        </span>
-                      ))}
+            </div>
+            <span className="text-cap text-tk-ink-3 px-3">
+              {dayWord(shownDay)}
+              {today(shownDay) ? ", today" : ""}. A number under a day is its coverage problems.
+            </span>
+            {schedOf(s).away.some((a) => a.day === shownDay) ? (
+              <section aria-label="Leave and training" className="border-tk-line border-t">
+                <h3 className="text-ui text-tk-ink bg-tk-sunk m-0 px-3 py-1 font-semibold">
+                  Leave and training
+                </h3>
+                <div className="px-3 py-1.5">
+                  <AwayCell day={shownDay} />
+                </div>
+              </section>
+            ) : null}
+            {benches.map((b) => (
+              <section key={b} aria-label={BENCHES[b].word} className="border-tk-line border-t">
+                <h3 className="text-ui text-tk-ink bg-tk-sunk m-0 px-3 py-1 font-semibold">
+                  {BENCHES[b].word}
+                </h3>
+                {benchRows(sc, b, first).map((k) => (
+                  <div
+                    key={k}
+                    className="border-tk-line flex flex-col gap-1 border-b px-3 py-1.5 last:border-b-0"
+                  >
+                    <span className="text-cap text-tk-ink-2 font-medium">
+                      {SHIFTS[k].word}{" "}
+                      <span className={cx("text-tk-ink-3 font-normal", NUM)}>{shiftTime(k)}</span>
                     </span>
-                  ) : (
-                    <span className="text-cap text-tk-ink-3">Covered</span>
-                  )}
-                </td>
-              );
-            })}
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** The phone's rota: one day at a time, shifts in order, then that day's coverage problems. */
-function DayList({ first }: { first: number }) {
-  const { s, setAsk } = useLab();
-  const sc = schedOf(s);
-  const [day, setDay] = useState(first === 0 ? TODAY_I : first);
-  const order = ["day", "evening", "night", "oncall"] as const;
-  const list = sc.shifts
-    .filter((x) => x.day === day)
-    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  const away = sc.away.filter((a) => a.day === day);
-  const gaps = gapsOn(s, day);
-  return (
-    <div className="flex flex-col gap-2">
-      <div role="group" aria-label="Day" className="flex flex-wrap gap-1.5">
-        {Array.from({ length: 7 }, (_, i) => first + i).map((d) => (
-          <FilterChip
-            key={d}
-            label={d === TODAY_I ? "Today" : dayShort(d)}
-            on={d === day}
-            n={gapsOn(s, d).length || undefined}
-            onClick={() => setDay(d)}
-          />
-        ))}
-      </div>
-      <span className="text-cap text-tk-ink-3">Numbers on a day are its coverage problems.</span>
-      <ul className={cx(CARD, "divide-tk-line m-0 list-none divide-y p-0")}>
-        {list.map((x) => (
-          <li key={x.id}>
-            <button
-              type="button"
-              onClick={() => setAsk({ kind: "sc_shift", who: x.who, day })}
-              className="hover:bg-tk-hover ease-tk focus-visible:ring-tk-accent flex w-full items-start gap-3 px-3 py-2 text-left transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none"
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-ui text-tk-ink">{x.who}</span>
-                <span className="text-cap text-tk-ink-3">{roleOf(x.who)}</span>
-              </span>
-              <span className="max-w-[55%] shrink-0">
-                <ShiftBits x={x} cut={cutAt(sc, x)} />
-              </span>
-              <ChevronRightIcon {...ICON} className="text-tk-ink-3 mt-0.5 size-4 shrink-0" />
-            </button>
-          </li>
-        ))}
-        {away.map((a) => (
-          <li key={a.id} className="flex items-start gap-3 px-3 py-2">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-ui text-tk-ink">{a.who}</span>
-              <span className="text-cap text-tk-ink-3">{a.what}</span>
-            </span>
-            <Tag>
-              {AWAY_WORD[a.kind]}
-              {a.from ? ` from ${a.from}` : ""}
-            </Tag>
-          </li>
-        ))}
-        {gaps.map((g) => (
-          <li key={g.key} className="flex flex-col gap-1 px-3 py-2">
-            <span className="flex flex-wrap items-center gap-1.5">
-              <Tag state="doing">{GAP_WORD[g.kind]}</Tag>
-              <span className="text-cap text-tk-ink-3">{SHIFTS[g.shift].word}</span>
-            </span>
-            <span className="text-ui text-tk-ink">{g.text}</span>
-          </li>
-        ))}
-        {!list.length && !gaps.length ? (
-          <li className="text-cap text-tk-ink-3 px-3 py-2">No one is on the rota this day.</li>
-        ) : null}
-      </ul>
-      <Button size="s" onClick={() => setAsk({ kind: "sc_shift", who: "", day })}>
-        Change {day === TODAY_I ? "today" : dayWord(day)}
-      </Button>
-    </div>
+                    <SlotCell day={shownDay} bench={b} k={k} />
+                  </div>
+                ))}
+              </section>
+            ))}
+            <section aria-label="The whole lab" className="border-tk-line border-t">
+              <h3 className="text-ui text-tk-ink bg-tk-sunk m-0 px-3 py-1 font-semibold">
+                The whole lab
+              </h3>
+              <div className="border-tk-line flex flex-col gap-1 border-b px-3 py-1.5">
+                <span className="text-cap text-tk-ink-2 font-medium">
+                  On call{" "}
+                  <span className={cx("text-tk-ink-3 font-normal", NUM)}>
+                    {shiftTime("oncall")}
+                  </span>
+                </span>
+                <OnCallCell day={shownDay} />
+              </div>
+              <div className="flex flex-col gap-1 px-3 py-1.5">
+                <span className="text-cap text-tk-ink-2 font-medium">Whole shift</span>
+                <ShiftGapsCell day={shownDay} />
+              </div>
+            </section>
+          </div>
+        </div>
+        <p className="border-tk-line text-cap text-tk-ink-3 m-0 border-t px-3 py-2">
+          {SHIFT_NOTE}.
+        </p>
+      </Panel>
+      <section aria-labelledby="sched-load" className="flex flex-col gap-1.5">
+        <h2 id="sched-load" className="text-ui text-tk-ink m-0 font-semibold">
+          Who carries the load
+          <span className="text-cap text-tk-ink-3 font-normal"> · {WEEK_WORD[wk]}</span>
+        </h2>
+        <div className={cx(CARD, "@container overflow-x-auto")}>
+          <table className="w-full border-collapse">
+            <caption className="sr-only">Shifts per person, {WEEK_WORD[wk]}</caption>
+            <thead className="border-tk-line border-b">
+              <tr>
+                <th scope="col" className={TH}>
+                  Person
+                </th>
+                {["Day", "Evening", "Night", "On call", "Weekend", "Total"].map((h, i) => (
+                  <th
+                    key={h}
+                    scope="col"
+                    className={cx(TH, "text-right", i < 4 && "hidden @lg:table-cell")}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-tk-line divide-y">
+              {load
+                .sort((a, b) => b.total - a.total)
+                .map((r) => (
+                  <tr key={r.name}>
+                    <th scope="row" className={cx(TD, "text-left font-normal")}>
+                      <span className="flex items-center gap-2">
+                        <Avatar name={r.name} size="s" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-ui text-tk-ink">{r.name}</span>
+                          <span className="text-cap text-tk-ink-3">{r.role}</span>
+                        </span>
+                      </span>
+                    </th>
+                    {[r.day, r.evening, r.night, r.oncall, r.weekend, r.total].map((v, i) => (
+                      <td
+                        key={i}
+                        className={cx(
+                          TD,
+                          "text-ui text-right",
+                          NUM,
+                          i === 5 ? "text-tk-ink font-medium" : "text-tk-ink-2",
+                          i < 4 && "hidden @lg:table-cell",
+                        )}
+                      >
+                        {v}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+        <span className="text-cap text-tk-ink-3">
+          On call counts as a shift. Weekend is Saturday and Sunday.
+        </span>
+      </section>
+    </>
   );
 }
 
