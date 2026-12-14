@@ -153,6 +153,18 @@ function KitPeek({ k }: { k: KitLot }) {
   );
 }
 
+const LOT_TH = "text-cap text-tk-ink-3 px-4 py-1.5 text-left font-medium";
+
+function LotStatus({ f, days }: { f: ReturnType<typeof lotFlag>; days: number | null }) {
+  return f === "expired" ? (
+    <StatusTag tone="critical">Expired, do not use</StatusTag>
+  ) : f === "soon" ? (
+    <StatusTag tone="caution">Expires {daysWord(days!)}</StatusTag>
+  ) : days !== null ? (
+    <span className="text-cap text-tk-ink-3">{daysWord(days)}</span>
+  ) : null;
+}
+
 function LotsTable({ rows, onGo }: { rows: LotRow[]; onGo: (r: LotRow) => void }) {
   const { s, setAsk, lead } = useLab();
   const win = s.qm.expiryDays;
@@ -162,12 +174,12 @@ function LotsTable({ rows, onGo }: { rows: LotRow[]; onGo: (r: LotRow) => void }
     .sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
   return (
     <section aria-label="Lots and use-by dates" className={cx(CARD, "flex min-w-0 flex-col")}>
-      <div className="border-tk-line flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+      <div className="border-tk-line flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
         <h3 className="text-ui text-tk-ink m-0 font-semibold">Lots and use-by dates</h3>
         <span className="text-cap text-tk-ink-3">
           {win === null ? "Warning window not set" : `Warns ${win} days before`}
         </span>
-        <span className="ml-auto flex flex-wrap gap-1.5">
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
           <FilterChip
             label="Expired or soon"
             n={rows.filter((r) => lotFlag(r.days, win)).length}
@@ -184,25 +196,70 @@ function LotsTable({ rows, onGo }: { rows: LotRow[]; onGo: (r: LotRow) => void }
         </span>
       </div>
       {shown.length ? (
-        <ul className="divide-tk-line m-0 flex list-none flex-col divide-y p-0">
-          {shown.map((r) => (
-            <li key={r.key}>
-              <button
-                type="button"
-                onClick={() => onGo(r)}
-                className="hover:bg-tk-hover ease-tk grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-4 py-2 text-left transition-colors duration-100 motion-reduce:transition-none @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-ui text-tk-ink font-medium">{r.what}</span>
-                  <span className="text-cap text-tk-ink-3">
-                    {r.kind} · lot <span className={NUM}>{r.lot}</span>
-                  </span>
-                </span>
-                <ExpiryCell expires={r.expires} days={r.days} />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="@container">
+          <table className="w-full border-collapse">
+            <thead className="border-tk-line border-b">
+              <tr>
+                <th scope="col" className={LOT_TH}>
+                  Item
+                </th>
+                <th scope="col" className={cx(LOT_TH, "hidden @lg:table-cell")}>
+                  Type
+                </th>
+                <th scope="col" className={cx(LOT_TH, "hidden @lg:table-cell")}>
+                  Lot
+                </th>
+                <th scope="col" className={LOT_TH}>
+                  Use by
+                </th>
+                <th scope="col" className={cx(LOT_TH, "hidden @md:table-cell")}>
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-tk-line divide-y">
+              {shown.map((r) => {
+                const f = lotFlag(r.days, win);
+                return (
+                  <tr
+                    key={r.key}
+                    className="hover:bg-tk-hover ease-tk align-middle transition-colors duration-100 motion-reduce:transition-none"
+                  >
+                    <th scope="row" className="px-4 py-2 text-left font-normal">
+                      <button
+                        type="button"
+                        onClick={() => onGo(r)}
+                        className="text-ui text-tk-ink focus-visible:ring-tk-act rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-2"
+                      >
+                        {r.what}
+                      </button>
+                      <span className="text-cap text-tk-ink-3 block @lg:hidden">
+                        {r.kind} · lot <span className={NUM}>{r.lot}</span>
+                      </span>
+                    </th>
+                    <td className="text-cap text-tk-ink-2 hidden px-4 py-2 @lg:table-cell">
+                      {r.kind}
+                    </td>
+                    <td
+                      className={cx("text-cap text-tk-ink-2 hidden px-4 py-2 @lg:table-cell", NUM)}
+                    >
+                      {r.lot}
+                    </td>
+                    <td className="text-ui text-tk-ink px-4 py-2">
+                      {r.expires}
+                      <span className="block @md:hidden">
+                        <LotStatus f={f} days={r.days} />
+                      </span>
+                    </td>
+                    <td className="text-cap hidden px-4 py-2 @md:table-cell">
+                      <LotStatus f={f} days={r.days} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <Empty
           title="No lot is expired or inside the window"

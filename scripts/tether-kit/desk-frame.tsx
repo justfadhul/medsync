@@ -9,6 +9,7 @@ import type { Hue, Toast } from "@/components/tether-kit";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useState } from "react";
+import { ChevronRightIcon } from "lucide-react";
 
 import {
   AppShell,
@@ -299,7 +300,7 @@ export function DeskFrame<P extends string>({
                 ) : null}
               </header>
               {children}
-              <Notice>{notice}</Notice>
+              <DemoNotice text={notice} />
             </div>
           ) : (
             <div className={cx("@container flex flex-col gap-3 pb-24 @3xl:pb-0", PLACE[here.hue])}>
@@ -311,7 +312,7 @@ export function DeskFrame<P extends string>({
                 {action}
               </PageHeader>
               {children}
-              <Notice>{notice}</Notice>
+              <DemoNotice text={notice} />
             </div>
           )}
         </LookContext.Provider>
@@ -771,5 +772,23 @@ export function Chip({ children, icon }: { children: ReactNode; icon?: ReactNode
       {icon ? <span className="text-tk-ink-3 flex shrink-0">{icon}</span> : null}
       {children}
     </span>
+  );
+}
+
+/** The demo disclosure, folded by default: one line until someone opens it. */
+function DemoNotice({ text }: { text: string }) {
+  return (
+    <details className="group text-cap text-tk-ink-2">
+      <summary className="text-tk-ink-3 hover:text-tk-ink-2 focus-visible:ring-tk-act ease-tk flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon
+          {...ICON}
+          className="ease-tk size-3 shrink-0 transition-transform duration-150 group-open:rotate-90"
+        />
+        About this demo: invented data and sources
+      </summary>
+      <div className="mt-1.5">
+        <Notice>{text}</Notice>
+      </div>
+    </details>
   );
 }

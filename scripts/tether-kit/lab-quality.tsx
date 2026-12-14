@@ -199,29 +199,79 @@ function PlanPeek({ plan }: { plan: QcPlan }) {
       ) : null}
       <div className="flex flex-col gap-1.5">
         <PeekHead>Latest runs</PeekHead>
-        <Related
-          rows={runs
-            .slice(-5)
-            .reverse()
-            .map((r) => ({
-              key: r.id,
-              title: (
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className={NUM}>{runDay(r)}</span>
-                  {r.status === "passed" ? (
-                    <StatusTag tone="ok">Passed</StatusTag>
-                  ) : (
-                    <StatusTag tone="caution">
-                      {r.status === "failed" ? "Rejected" : "Warning"} · {r.rule}
-                    </StatusTag>
-                  )}
-                  {r.fixed ? <Tag state="done">Fixed</Tag> : null}
-                </span>
-              ),
-              note: `${plan.levels.map((_, i) => `L${i + 1} ${runValue(plan, r, i)} (${z2(r.z[i] ?? 0)})`).join(" · ")} · ${r.by}${r.fixed ? ` · ${r.fixed.cause ? `${r.fixed.cause}: ` : ""}${r.fixed.what}` : ""}`,
-            }))}
-          empty="No run recorded."
-        />
+        {runs.length === 0 ? (
+          <p className="text-cap text-tk-ink-3 m-0">No run recorded.</p>
+        ) : (
+          <div className="border-tk-line bg-tk-surface rounded-panel @container overflow-hidden border">
+            <table className="w-full border-collapse">
+              <thead className="border-tk-line border-b">
+                <tr>
+                  <th scope="col" className={RUN_TH}>
+                    Run
+                  </th>
+                  {plan.levels.map((l, i) => (
+                    <th key={i} scope="col" className={cx(RUN_TH, "text-right")}>
+                      L{i + 1}
+                      <span className="sr-only">, lot {l.lot}</span>
+                    </th>
+                  ))}
+                  <th scope="col" className={RUN_TH}>
+                    Outcome
+                  </th>
+                  <th scope="col" className={cx(RUN_TH, "hidden @md:table-cell")}>
+                    By
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-tk-line divide-y">
+                {runs
+                  .slice(-5)
+                  .reverse()
+                  .map((r) => (
+                    <tr key={r.id} className="align-top">
+                      <th
+                        scope="row"
+                        className={cx("text-ui text-tk-ink px-2.5 py-1 text-left font-normal", NUM)}
+                      >
+                        {runDay(r)}
+                        <span className="text-cap text-tk-ink-3 block @md:hidden">{r.by}</span>
+                      </th>
+                      {plan.levels.map((_, i) => (
+                        <td
+                          key={i}
+                          className={cx("text-ui text-tk-ink px-2.5 py-1 text-right", NUM)}
+                        >
+                          {runValue(plan, r, i)}
+                          <span className="text-cap text-tk-ink-3 block">z {z2(r.z[i] ?? 0)}</span>
+                        </td>
+                      ))}
+                      <td className="text-cap px-2.5 py-1">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {r.status === "passed" ? (
+                            <StatusTag tone="ok">Passed</StatusTag>
+                          ) : (
+                            <StatusTag tone="caution">
+                              {r.status === "failed" ? "Rejected" : "Warning"} · {r.rule}
+                            </StatusTag>
+                          )}
+                          {r.fixed ? <Tag state="done">Fixed</Tag> : null}
+                        </span>
+                        {r.fixed ? (
+                          <span className="text-tk-ink-2 mt-0.5 block">
+                            {r.fixed.cause ? `${r.fixed.cause}: ` : ""}
+                            {r.fixed.what}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="text-cap text-tk-ink-2 hidden px-2.5 py-1 @md:table-cell">
+                        {r.by}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
       <span className="flex flex-wrap gap-1.5">
         {st === "failed" && last ? (
@@ -255,6 +305,8 @@ function PlanPeek({ plan }: { plan: QcPlan }) {
     </>
   );
 }
+
+const RUN_TH = "text-cap text-tk-ink-3 px-2.5 py-1.5 text-left font-medium";
 
 function IqcView({ openId, set }: { openId?: string; set: (v: string) => void }) {
   const { s, setAsk, lead, mut, say, me } = useLab();
