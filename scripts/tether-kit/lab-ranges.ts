@@ -135,3 +135,14 @@ export function critHit(key: string, value: string, edits?: RangeEdits): CritHit
   if (c.hi !== undefined && (c.incl ? v >= Number(c.hi) : v > Number(c.hi))) return "high";
   return null;
 }
+
+/** The set in effect for a bench result by its key (a part id, or the test id), for the printed ranges card. */
+export function benchSet(key: string, edits?: RangeEdits): RangeSet | undefined {
+  const at = BENCH[key];
+  return at ? setInEffect(rkey("", at[1], at[0]), edits) : undefined;
+}
+/** The lead and the CSO signed this bench result's set on the menu (else the published sample is in effect). */
+export function benchSigned(key: string, edits?: RangeEdits): boolean {
+  const at = BENCH[key];
+  return !!(at && edits?.[rkey("", at[1], at[0])]?.signed);
+}

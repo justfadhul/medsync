@@ -723,7 +723,7 @@ function PlanCard({
 /* ─── Kit ─────────────────────────────────────────────────────────────────────────────────────────── */
 
 export function KitView() {
-  const { s, setAsk } = useLab();
+  const { s, setAsk, setView } = useLab();
   const k = s.dt.kit;
   const missing = k.items.filter((i) => !i.ok);
   return (
@@ -748,6 +748,15 @@ export function KitView() {
                   {i.note ? ` · ${i.note}` : ""}
                 </span>
               </span>
+              {i.id === "ranges" || i.id === "forms" ? (
+                <Button
+                  size="s"
+                  tone="ghost"
+                  onClick={() => setView("downtime", i.id === "ranges" ? "print|ranges" : "print")}
+                >
+                  Print
+                </Button>
+              ) : null}
               {i.ok ? (
                 <StatusTag tone="ok">In the kit</StatusTag>
               ) : (

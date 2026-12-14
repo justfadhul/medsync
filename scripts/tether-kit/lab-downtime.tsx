@@ -48,6 +48,7 @@ import {
   ResolveDialog,
   ReturnDialog,
 } from "./lab-downtime-dialogs";
+import { PrintFormsView } from "./lab-downtime-forms";
 import {
   ChecksView,
   clockOf,
@@ -63,7 +64,16 @@ import {
 import { byLine, ChipsMulti, opts, Recorded } from "./lab-parts";
 import { partError, partsOf } from "./lab-workspace";
 
-type DtView = "enter" | "checks" | "record" | "forms" | "plans" | "kit" | "drills" | "offline";
+type DtView =
+  | "enter"
+  | "checks"
+  | "record"
+  | "forms"
+  | "print"
+  | "plans"
+  | "kit"
+  | "drills"
+  | "offline";
 const FORM_TAG: Record<PaperForm["state"], "todo" | "done" | undefined> = {
   reserved: undefined,
   issued: undefined,
@@ -375,6 +385,7 @@ export function DowntimePage() {
           { value: "checks", label: "Second check", count: checksOpen(s).length },
           { value: "record", label: "Downtimes" },
           { value: "forms", label: "Paper forms", count: missingN || undefined },
+          { value: "print", label: "Print forms" },
           { value: "plans", label: "Plans" },
           { value: "kit", label: "Kit" },
           { value: "drills", label: "Drills" },
@@ -484,6 +495,8 @@ export function DowntimePage() {
         <PeriodsView />
       ) : v === "forms" ? (
         <PaperFormsView />
+      ) : v === "print" ? (
+        <PrintFormsView open={openNo} />
       ) : v === "plans" ? (
         <PlansView focus={openNo} />
       ) : v === "kit" ? (
