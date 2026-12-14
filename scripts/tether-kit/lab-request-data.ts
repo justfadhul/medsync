@@ -11,7 +11,7 @@
  */
 import type { LabState, Test, TestSection } from "./lab-data";
 import type { SectionKey } from "./lab-menu-catalogue";
-import type { MenuEntry } from "./lab-menu-data";
+import type { MenuEntry, Profile } from "./lab-menu-data";
 import type { CheckId, RoundId, WardOrder } from "./lab-orders-data";
 
 import { analyserDown, NOW, PTS, qcHeld, stockOf, TESTS } from "./lab-data";
@@ -142,16 +142,40 @@ export function cannotAsk(t: MenuTest): string | null {
   return null;
 }
 
+/** How well a test matches: an exact short name first, then a name or short name that starts so, then the rest. */
+function matchRank(t: MenuTest, n: string): number {
+  const shorts = t.short.map((x) => x.toLowerCase());
+  const name = t.name.toLowerCase();
+  if (shorts.includes(n) || name === n) return 0;
+  if (name.startsWith(n) || shorts.some((x) => x.startsWith(n))) return 1;
+  if (name.includes(n) || shorts.some((x) => x.includes(n))) return 2;
+  return t.specimen.toLowerCase().includes(n) ? 3 : 4;
+}
+
+/** The menu filtered by a search and a section, best match first (the catalogue's order within a rank). */
 export function searchMenu(all: MenuTest[], q: string, section: ReqSection | "") {
   const n = q.trim().toLowerCase();
-  return all.filter(
-    (t) =>
-      (!section || t.section === section) &&
-      (!n ||
-        t.name.toLowerCase().includes(n) ||
-        t.short.some((x) => x.toLowerCase().includes(n)) ||
-        t.specimen.toLowerCase().includes(n)),
-  );
+  const inSection = all.filter((t) => !section || t.section === section);
+  if (!n) return inSection;
+  return inSection
+    .map((t, i) => ({ t, i, r: matchRank(t, n) }))
+    .filter((x) => x.r < 4)
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.t);
+}
+
+/** A profile of the lab's menu as this form can take it: the tests it adds, and those it cannot, with why. */
+export function profileOf(all: MenuTest[], p: Profile) {
+  const add: MenuTest[] = [];
+  const skip: { test: MenuTest; why: string }[] = [];
+  for (const id of p.tests) {
+    const t = all.find((x) => x.id === id);
+    if (!t) continue;
+    const no = cannotAsk(t);
+    if (no) skip.push({ test: t, why: no });
+    else add.push(t);
+  }
+  return { add, skip };
 }
 
 /** The quick picks: common requests, shown only while they are on the menu. */
@@ -377,6 +401,40 @@ export function ptDx(s: LabState, key: string): ReqDx[] {
   return out;
 }
 
+/** One earlier ask for a test today: a specimen at the lab or a request still waiting for collection. */
+export interface Earlier {
+  id: string;
+  word: string;
+}
+
+/** What the lab already holds today for this patient and test (the desk holds one day; a sample window). */
+export function askedToday(s: LabState, key: string, t: MenuTest): Earlier[] {
+  if (!t.desk) return [];
+  return [
+    ...s.specs
+      .filter((x) => x.pt === key && x.test === t.desk && x.stage !== "rejected")
+      .map((x) => ({
+        id: x.id,
+        word: `${x.id}, collected ${x.collected}, ${x.stage.replace("_", " ")}`,
+      })),
+    ...s.pre.orders
+      .filter((o) => o.pt === key && o.tests.includes(t.desk!) && o.state !== "collected")
+      .map((o) => ({ id: o.id, word: `${o.id}, asked ${o.at}, waiting for collection` })),
+  ];
+}
+
+/** The tests asked for this patient today, as the form's menu names them, each with what the lab holds. */
+export function ptToday(s: LabState, key: string, all: MenuTest[]) {
+  const ids = new Set([
+    ...s.specs.filter((x) => x.pt === key && x.stage !== "rejected").map((x) => x.test),
+    ...s.pre.orders.filter((o) => o.pt === key && o.state !== "collected").flatMap((o) => o.tests),
+  ]);
+  return all
+    .filter((t) => t.desk && ids.has(t.desk))
+    .map((t) => ({ test: t, seen: askedToday(s, key, t) }))
+    .filter((x) => x.seen.length);
+}
+
 const partnerOf = (s: LabState, t: MenuTest) => {
   const p =
     (t.desk ? s.partners.find((x) => x.tests.includes(t.desk!)) : undefined) ??
@@ -422,26 +480,15 @@ export function checksFor(
     });
   for (const t of tests) {
     const d = deskTest(t.id);
-    if (pt?.key && t.desk) {
-      const specs = s.specs.filter(
-        (x) => x.pt === pt.key && x.test === t.desk && x.stage !== "rejected",
-      );
-      const orders = s.pre.orders.filter(
-        (o) => o.pt === pt.key && o.tests.includes(t.desk!) && o.state !== "collected",
-      );
-      const seen = [
-        ...specs.map((x) => `${x.id}, collected ${x.collected}, ${x.stage.replace("_", " ")}`),
-        ...orders.map((o) => `${o.id}, asked ${o.at}`),
-      ];
-      if (seen.length)
-        out.push({
-          key: `dup-${t.id}`,
-          kind: "work",
-          tag: "Already asked today",
-          title: t.name,
-          text: `${seen.join("; ")}. Ask again only if a new sample is needed. (Window: today, a sample rule.)`,
-        });
-    }
+    const seen = pt?.key ? askedToday(s, pt.key, t) : [];
+    if (seen.length)
+      out.push({
+        key: `dup-${t.id}`,
+        kind: "work",
+        tag: "Already asked today",
+        title: t.name,
+        text: `${seen.map((x) => x.word).join("; ")}. Ask again only if a new sample is needed. (Window: today, a sample rule.)`,
+      });
     if (isCulture(t) && a[akey(t.id, "abx")] === "Yes")
       out.push({
         key: `abx-${t.id}`,
@@ -574,22 +621,45 @@ export interface Draft {
   answers: Answers;
 }
 
+/** The form's four parts, in the order a clinician fills them. */
+export type ReqStep = "patient" | "tests" | "clinical" | "collection";
+export const REQ_STEPS: ReqStep[] = ["patient", "tests", "clinical", "collection"];
+export const REQ_STEP_WORD: Record<ReqStep, string> = {
+  patient: "Patient",
+  tests: "Tests",
+  clinical: "Clinical details",
+  collection: "Requester and collection",
+};
+
+/** One thing that still stops the request, and the part of the form it belongs to. */
+export interface Need {
+  step: ReqStep;
+  word: string;
+}
+
+/** Everything that still stops the request, in the form's order. */
+export function needsOf(d: Draft, tests: MenuTest[]): Need[] {
+  const m: Need[] = [];
+  const need = (step: ReqStep, word: string) => m.push({ step, word });
+  if (!d.pt) need("patient", "the patient");
+  if (!tests.length) need("tests", "a test");
+  const n = d.pt ? unanswered(tests, d.pt.sex, d.answers).length : 0;
+  if (n) need("tests", `${n} ${n === 1 ? "answer" : "answers"} on the tests`);
+  if (d.urgency !== "routine" && !d.why.trim()) need("clinical", `why it is ${d.urgency}`);
+  if (!d.question.trim()) need("clinical", "the clinical question");
+  if (!d.diagnosis.trim()) need("clinical", "the working diagnosis");
+  if (!d.ward) need("collection", "the ward or clinic");
+  if (!d.by.trim()) need("collection", "the requester");
+  if (!d.contact.trim()) need("collection", "a phone or extension");
+  if (!d.collector) need("collection", "who collects");
+  if (!d.round) need("collection", "when");
+  return m;
+}
+
 /** What still stops the request, in words, or undefined. */
 export function missingOf(d: Draft, tests: MenuTest[]): string | undefined {
-  const m: string[] = [];
-  if (!d.pt) m.push("the patient");
-  if (!tests.length) m.push("a test");
-  if (!d.ward) m.push("the ward or clinic");
-  if (!d.by.trim()) m.push("the requester");
-  if (!d.contact.trim()) m.push("a phone or extension");
-  if (d.urgency !== "routine" && !d.why.trim()) m.push("why it is urgent");
-  if (!d.question.trim()) m.push("the clinical question");
-  if (!d.diagnosis.trim()) m.push("the working diagnosis");
-  if (!d.collector) m.push("who collects");
-  if (!d.round) m.push("when");
-  const n = d.pt ? unanswered(tests, d.pt.sex, d.answers).length : 0;
-  if (n) m.push(`${n} ${n === 1 ? "answer" : "answers"} on the tests`);
-  return m.length ? `Still needed: ${m.join(", ")}.` : undefined;
+  const m = needsOf(d, tests);
+  return m.length ? `Still needed: ${m.map((x) => x.word).join(", ")}.` : undefined;
 }
 
 /**
