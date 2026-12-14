@@ -1,4 +1,5 @@
 import type { Health, TriageLevel } from "./health";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 
@@ -100,8 +101,17 @@ const HEALTH_ICON = {
 };
 
 /** The patient's state. Always an icon and a word; the colour is the third signal, never the only one. */
-export function StatusTag({ tone, children }: { tone: Health; children: ReactNode }) {
-  const I = HEALTH_ICON[tone];
+export function StatusTag({
+  tone,
+  icon,
+  children,
+}: {
+  tone: Health;
+  /** Replaces the tone's icon when the shape itself says more, such as an arrow for high or low. */
+  icon?: LucideIcon;
+  children: ReactNode;
+}) {
+  const I = icon ?? HEALTH_ICON[tone];
   return (
     <span className={cx(BASE, HEALTH_FILL[tone])}>
       <I {...ICON} className="size-3 shrink-0" />

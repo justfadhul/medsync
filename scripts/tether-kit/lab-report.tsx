@@ -14,13 +14,27 @@ import type { LabState, Spec, Test } from "./lab-data";
 import type { CritHit, Flag, Range } from "./lab-ranges";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { CopyIcon, PrinterIcon, SendIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  MailIcon,
+  MessageCircleIcon,
+  PrinterIcon,
+  SendIcon,
+  SmartphoneIcon,
+} from "lucide-react";
 
 import {
   Button,
+  Checkbox,
   Code,
   cx,
+  Field,
+  FOCUS,
   ICON,
+  Input,
+  LineChart,
   NUM,
   Segments,
   Sparkline,
@@ -278,10 +292,30 @@ function FlagWord({
   r: Pick<ReportRow, "value" | "flag" | "crit" | "range">;
   short?: boolean;
 }) {
-  if (r.crit === "high") return <StatusTag tone="critical">Critical high</StatusTag>;
-  if (r.crit === "low") return <StatusTag tone="critical">Critical low</StatusTag>;
-  if (r.flag === "high") return <StatusTag tone="caution">High</StatusTag>;
-  if (r.flag === "low") return <StatusTag tone="caution">Low</StatusTag>;
+  if (r.crit === "high")
+    return (
+      <StatusTag tone="critical" icon={ArrowUpIcon}>
+        Critical high
+      </StatusTag>
+    );
+  if (r.crit === "low")
+    return (
+      <StatusTag tone="critical" icon={ArrowDownIcon}>
+        Critical low
+      </StatusTag>
+    );
+  if (r.flag === "high")
+    return (
+      <StatusTag tone="caution" icon={ArrowUpIcon}>
+        High
+      </StatusTag>
+    );
+  if (r.flag === "low")
+    return (
+      <StatusTag tone="caution" icon={ArrowDownIcon}>
+        Low
+      </StatusTag>
+    );
   if (r.flag === "in") return <span className="text-tk-ink-3">In range</span>;
   if (short) return null;
   if (!r.value) return <span className="text-tk-ink-3">Not done</span>;
@@ -421,6 +455,63 @@ export function Cumulative({ sp }: { sp: Spec }) {
   const cols = historyOf(s, sp);
   const earlier = cols.filter((c) => !c.now);
   const anyDemo = cols.some((c) => c.demo);
+  const numericParts = partsOf(t).filter(
+    (p) => cols.filter((c) => isNumber((c.values[p.id] ?? "").trim())).length >= 2,
+  );
+  const [sel, setSel] = useState(numericParts[0]?.id);
+  const part = numericParts.find((p) => p.id === sel) ?? numericParts[0];
+  const chart = (() => {
+    if (!part || !earlier.length) return null;
+    const r = rangeFor(keyOf(t, part.id), pt, part.dp, s.menu.ranges);
+    const pts = cols.map((c) => {
+      const v = (c.values[part.id] ?? "").trim();
+      return {
+        at: c.now ? "Now" : c.label.replace(/^[A-Za-z]+ /, ""),
+        value: isNumber(v) ? Number(v) : null,
+      };
+    });
+    const nums = pts.flatMap((x) => (x.value == null ? [] : [x.value]));
+    const last = nums.at(-1);
+    const prev = nums.at(-2);
+    const delta = last != null && prev != null ? last - prev : null;
+    const name = t.parts ? part.name : t.name;
+    return (
+      <div className="border-tk-line rounded-panel flex flex-col gap-2 border p-3 print:hidden">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-ui text-tk-ink font-semibold">{name}</span>
+          {last != null ? (
+            <span className={cx("text-ui text-tk-ink", NUM)}>
+              {last.toFixed(part.dp)} {part.unit}
+              {delta != null ? (
+                <span className="text-tk-ink-3">
+                  {" "}
+                  ·{" "}
+                  {delta === 0
+                    ? "no change"
+                    : `${delta > 0 ? "up" : "down"} ${Math.abs(delta).toFixed(part.dp)}`}{" "}
+                  since the last result
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+          <span className="text-cap text-tk-ink-3">
+            Reference {r.text}
+            {r.band ? ` · ${r.band}` : ""}
+          </span>
+        </div>
+        <LineChart
+          label={`${name} over time for ${pt.name}, oldest first: ${nums.join(", ")} ${part.unit}`}
+          unit={part.unit}
+          points={pts}
+          bands={
+            r.lo != null && r.hi != null ? [{ from: r.lo, to: r.hi, label: "Reference range" }] : []
+          }
+          height={160}
+          readout={{ label: `${name} results`, gap: "Not done" }}
+        />
+      </div>
+    );
+  })();
   return (
     <section aria-label="Earlier results" className="flex flex-col gap-2">
       <PeekHead>
@@ -429,6 +520,7 @@ export function Cumulative({ sp }: { sp: Spec }) {
           · {earlier.length} earlier result{earlier.length === 1 ? "" : "s"}
         </span>
       </PeekHead>
+      {chart}
       {!earlier.length ? (
         <span className="text-cap text-tk-ink-3">No earlier result for this patient.</span>
       ) : (
@@ -470,13 +562,27 @@ export function Cumulative({ sp }: { sp: Spec }) {
                   .filter(isNumber)
                   .map(Number);
                 return (
-                  <tr key={p.id} className="align-top">
+                  <tr
+                    key={p.id}
+                    className={cx("align-top", t.parts && part?.id === p.id && "bg-tk-sunk")}
+                  >
                     <th
                       scope="row"
                       className="text-cap text-tk-ink px-3 py-2 text-left font-medium"
                     >
                       <span className="flex flex-col">
-                        <span>{t.parts ? p.name : t.name}</span>
+                        {t.parts && numericParts.some((x) => x.id === p.id) ? (
+                          <button
+                            type="button"
+                            className={cx("text-left underline-offset-2 hover:underline", FOCUS)}
+                            aria-pressed={part?.id === p.id}
+                            onClick={() => setSel(p.id)}
+                          >
+                            {p.name}
+                          </button>
+                        ) : (
+                          <span>{t.parts ? p.name : t.name}</span>
+                        )}
                         <span className="text-tk-ink-3 font-normal">
                           {p.unit || "No unit"} · {r.text}
                         </span>
@@ -716,6 +822,191 @@ function PrintCopy({ sp, paper }: { sp: Spec; paper: Paper }) {
   );
 }
 
+/* ─── Sending the report ──────────────────────────────────────────────────────────────────────────── */
+
+type Channel = "ward" | "app" | "whatsapp" | "email" | "sms";
+type To = "clinician" | "patient";
+const CHANNEL_WORD: Record<Channel, string> = {
+  ward: "the ward inbox",
+  app: "the Tether app",
+  whatsapp: "WhatsApp",
+  email: "email",
+  sms: "SMS",
+};
+/** Demo contacts, invented and disclosed: the desk holds no real numbers or addresses. */
+const demoPhone = (no: string) => `+256 700 000 ${no.slice(-3)}`;
+const demoMail = (name: string) =>
+  `${name
+    .replace(/^Dr\s+/, "")
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ".")}@hospital.example`;
+const SENT_BY = "Sent the report by";
+
+function SendPanel({ sp, sms, onDone }: { sp: Spec; sms: string; onDone: () => void }) {
+  const { mut, say, me } = useLab();
+  const t = test(sp.test);
+  const pt = PTS[sp.pt]!;
+  const requester = specPeople(sp).orderedBy;
+  const [channel, setChannel] = useState<Channel>("ward");
+  const [to, setTo] = useState<To>("clinician");
+  const who = channel === "ward" ? "clinician" : channel === "app" ? "patient" : to;
+  const contactFor = (c: Channel, w: To) =>
+    c === "email"
+      ? demoMail(w === "patient" ? pt.name : requester)
+      : w === "patient"
+        ? demoPhone(pt.no)
+        : demoPhone(sp.id);
+  const [contact, setContact] = useState(contactFor("ward", "clinician"));
+  const [consent, setConsent] = useState(false);
+  const held = !!sp.critical || SMS_HOLD.has(t.id);
+  const pick = (c: Channel, w: To) => {
+    setChannel(c);
+    setTo(w);
+    setContact(contactFor(c, w));
+    setConsent(false);
+  };
+  const what =
+    who === "clinician"
+      ? channel === "ward"
+        ? `The full report, to ${requester} on ${sp.from}`
+        : `The full report as a PDF, to ${requester}`
+      : channel === "app"
+        ? held
+          ? "A notification that the result is ready. The app shows no values until the clinician has spoken to the patient"
+          : "A notification that the result is ready. The app opens the report with its ranges and flags, behind the patient's sign-in"
+        : held
+          ? "A short note that the result is ready, with no values: the clinician speaks to the patient first"
+          : channel === "email"
+            ? "The short text, with the report as a PDF"
+            : "The short text below, with no diagnosis";
+  const needContact = channel !== "ward" && channel !== "app";
+  const okContact =
+    !needContact ||
+    (channel === "email"
+      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)
+      : /\d{9,}/.test(contact.replace(/\D/g, "")));
+  const reason = !okContact
+    ? channel === "email"
+      ? "Type a valid email address"
+      : "Type a phone number with at least 9 digits"
+    : who === "patient" && channel !== "app" && !consent
+      ? "Record the patient's agreement first"
+      : undefined;
+  const send = () => {
+    const target =
+      channel === "ward"
+        ? `${requester} · ${sp.from}`
+        : `${who === "patient" ? pt.name : requester} · ${contact}`;
+    mut((d) =>
+      log(
+        d,
+        me,
+        "Reports",
+        channel === "ward" ? SENT : `${SENT_BY} ${CHANNEL_WORD[channel]}`,
+        `${sp.id} · ${t.name} · to ${target}${who === "patient" ? " · patient agreed" : ""}${held && who === "patient" ? " · values held back" : ""}`,
+      ),
+    );
+    say(
+      `Report ${sp.id} sent by ${CHANNEL_WORD[channel]} (demo: logged in the audit trail, nothing left the desk).`,
+    );
+    onDone();
+  };
+  return (
+    <div className="border-tk-line rounded-panel flex flex-col gap-3 border p-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="How">
+          {() => (
+            <Segments<Channel>
+              label="How"
+              value={channel}
+              onChange={(c) => pick(c, c === "ward" ? "clinician" : c === "app" ? "patient" : to)}
+              options={[
+                { value: "ward", label: "Ward inbox" },
+                { value: "app", label: "Patient app" },
+                { value: "whatsapp", label: "WhatsApp" },
+                { value: "email", label: "Email" },
+                { value: "sms", label: "SMS" },
+              ]}
+            />
+          )}
+        </Field>
+        {channel !== "ward" && channel !== "app" ? (
+          <Field label="To">
+            {() => (
+              <Segments<To>
+                label="To"
+                value={to}
+                onChange={(w) => pick(channel, w)}
+                options={[
+                  { value: "clinician", label: "The requester" },
+                  { value: "patient", label: "The patient" },
+                ]}
+              />
+            )}
+          </Field>
+        ) : null}
+        {needContact ? (
+          <Field
+            label={channel === "email" ? "Email address" : "Phone number"}
+            hint="Demo contact, invented"
+          >
+            {(a) => (
+              <Input
+                {...a}
+                value={contact}
+                onChange={(e) => setContact(e.target.value)}
+                inputMode={channel === "email" ? "email" : "tel"}
+                className="w-64"
+              />
+            )}
+          </Field>
+        ) : null}
+      </div>
+      <Inset>
+        <span className="text-cap text-tk-ink-3">What goes</span>
+        <span className="text-ui">{what}</span>
+        {who === "patient" ? (
+          <span className="text-ui break-words">
+            {channel === "app"
+              ? held
+                ? `${t.name}: your result is ready. Your clinician will talk it through with you.`
+                : `Your ${t.name} result from ${HOSPITAL} lab is ready. Tap to see it.`
+              : sms}
+          </span>
+        ) : null}
+        {channel === "app" ? (
+          <span className="text-cap text-tk-ink-3">
+            Linked to {pt.name}&rsquo;s Tether app (demo). Consent was given when the app was
+            linked; nothing leaves Tether, and the desk sees when the patient opened it.
+          </span>
+        ) : null}
+        {channel === "whatsapp" ? (
+          <span className="text-cap text-tk-ink-3">
+            WhatsApp is not the hospital record: the audit trail keeps what was sent, to whom and
+            when.
+          </span>
+        ) : null}
+      </Inset>
+      {who === "patient" && channel !== "app" ? (
+        <Checkbox
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+          label={`${pt.name} agreed to get results by ${CHANNEL_WORD[channel]} at this ${channel === "email" ? "address" : "number"}`}
+          note="Uganda's Data Protection and Privacy Act 2019 asks for consent before health data is shared"
+        />
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button size="s" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button size="s" tone="primary" disabledReason={reason} onClick={send}>
+          Send by {CHANNEL_WORD[channel]}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /* ─── The dialog ──────────────────────────────────────────────────────────────────────────────────── */
 
 const SENT = "Sent the report to the ward";
@@ -723,11 +1014,14 @@ const SENT = "Sent the report to the ward";
 function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { s, mut, say, me } = useLab();
   const [paper, setPaper] = useState<Paper>("A4");
+  const [sending, setSending] = useState(false);
   const sp = s.specs.find((x) => x.id === id);
   if (!sp) return null;
   const t = test(sp.test);
   const released = sp.stage === "released";
-  const sent = s.audit.find((a) => a.action === SENT && a.details.startsWith(`${sp.id} `));
+  const sends = s.audit.filter(
+    (a) => (a.action === SENT || a.action.startsWith(SENT_BY)) && a.details.startsWith(`${sp.id} `),
+  );
   const sms = smsText(s, sp);
   const print = () => {
     mut((d) => {
@@ -744,10 +1038,6 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
     } catch {
       /* A browser without printing still keeps the record. */
     }
-  };
-  const send = () => {
-    mut((d) => log(d, me, "Reports", SENT, `${sp.id} · ${t.name} · to ${sp.from}`));
-    say(`Report ${sp.id} sent to ${sp.from} (demo: logged in the audit trail).`);
   };
   const copy = () => {
     mut((d) => log(d, me, "Reports", "Copied the SMS text of a report", `${sp.id} · ${t.name}`));
@@ -781,9 +1071,9 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
           size="s"
           icon={<SendIcon {...ICON} className="size-4" />}
           disabledReason={released ? undefined : "Only a released result is sent"}
-          onClick={send}
+          onClick={() => setSending((x) => !x)}
         >
-          {sent ? "Send again" : "Send to the ward"}
+          Send
         </Button>
         <Button
           size="s"
@@ -793,12 +1083,32 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
         >
           Copy for SMS
         </Button>
-        {sent ? (
-          <span className="text-cap text-tk-ink-3">
-            Sent to {sp.from} at {sent.at} by {sent.who}
-          </span>
-        ) : null}
       </div>
+      {sending && released ? (
+        <SendPanel sp={sp} sms={sms} onDone={() => setSending(false)} />
+      ) : null}
+      {sends.length ? (
+        <ul className="text-cap text-tk-ink-3 flex flex-col gap-0.5">
+          {sends.map((a, i) => (
+            <li key={i} className="flex items-center gap-1.5">
+              {a.action.endsWith("Tether app") ? (
+                <SmartphoneIcon {...ICON} className="size-3.5" />
+              ) : a.action.endsWith("email") ? (
+                <MailIcon {...ICON} className="size-3.5" />
+              ) : a.action.endsWith("WhatsApp") || a.action.endsWith("SMS") ? (
+                <MessageCircleIcon {...ICON} className="size-3.5" />
+              ) : (
+                <SendIcon {...ICON} className="size-3.5" />
+              )}
+              {a.action.startsWith(SENT_BY)
+                ? a.action.slice("Sent the report ".length)
+                : "To the ward"}
+              {" · "}
+              {a.details.split(" · to ")[1]} · {a.at} · {a.who}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div className="border-tk-line rounded-panel border p-4">
         <ReportDoc sp={sp} />
       </div>

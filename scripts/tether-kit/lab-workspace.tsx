@@ -11,7 +11,7 @@ import type { LabState, Spec, Stage, Test } from "./lab-data";
 import type { CritHit, Flag, Range } from "./lab-ranges";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { EyeIcon, LockIcon, MessageSquareIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, EyeIcon, LockIcon, MessageSquareIcon } from "lucide-react";
 
 import {
   Button,
@@ -367,10 +367,30 @@ function RangeCell({ r }: { r: Range }) {
 }
 
 function FlagCell({ f, crit }: { f: Flag | null; crit?: CritHit | null }) {
-  if (crit === "high") return <StatusTag tone="critical">Critical high</StatusTag>;
-  if (crit === "low") return <StatusTag tone="critical">Critical low</StatusTag>;
-  if (f === "high") return <StatusTag tone="caution">High</StatusTag>;
-  if (f === "low") return <StatusTag tone="caution">Low</StatusTag>;
+  if (crit === "high")
+    return (
+      <StatusTag tone="critical" icon={ArrowUpIcon}>
+        Critical high
+      </StatusTag>
+    );
+  if (crit === "low")
+    return (
+      <StatusTag tone="critical" icon={ArrowDownIcon}>
+        Critical low
+      </StatusTag>
+    );
+  if (f === "high")
+    return (
+      <StatusTag tone="caution" icon={ArrowUpIcon}>
+        High
+      </StatusTag>
+    );
+  if (f === "low")
+    return (
+      <StatusTag tone="caution" icon={ArrowDownIcon}>
+        Low
+      </StatusTag>
+    );
   if (f === "in") return <span className="text-tk-ink-3">In range</span>;
   return <span className="text-tk-ink-3">—</span>;
 }
