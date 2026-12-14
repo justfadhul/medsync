@@ -56,6 +56,8 @@ import {
   useLab,
 } from "./lab-data";
 import { QcTag } from "./lab-parts";
+import { DocsView } from "./lab-quality-docs";
+import { KitView } from "./lab-quality-kits";
 import {
   BandTag,
   heldSpecs,
@@ -72,12 +74,26 @@ import {
   z2,
   ZStrip,
 } from "./lab-quality-parts";
+import { PerfView } from "./lab-quality-perf";
+import { kitState, sopUnread } from "./lab-quality-qm";
+import { MgmtView } from "./lab-quality-review";
 import { QualityToday } from "./lab-quality-today";
 import { RULE_WORD } from "./lab-westgard";
 
 export { QualityDialogs } from "./lab-quality-dialogs";
 
-type QView = "today" | "iqc" | "eqa" | "nc" | "qi" | "bedside" | "staff";
+type QView =
+  | "today"
+  | "iqc"
+  | "kits"
+  | "perf"
+  | "eqa"
+  | "nc"
+  | "qi"
+  | "docs"
+  | "mgmt"
+  | "bedside"
+  | "staff";
 
 const RANK: Record<string, number> = {
   failed: 0,
@@ -1559,6 +1575,12 @@ export function QualityPage() {
             count: s.plans.filter((p) => ["failed", "not_run_in_window"].includes(st(p))).length,
           },
           {
+            value: "kits",
+            label: "Kits and lots",
+            count: s.qm.kitLots.filter((k) => !k.retired && kitState(s, k.id) !== "passed").length,
+          },
+          { value: "perf", label: "Performance" },
+          {
             value: "eqa",
             label: "External quality",
             count: s.eqa.filter((e) => e.state === "to_run").length,
@@ -1569,6 +1591,12 @@ export function QualityPage() {
             count: s.ncs.filter((n) => n.status !== "closed").length,
           },
           { value: "qi", label: "Indicators" },
+          {
+            value: "docs",
+            label: "Documents",
+            count: s.qm.sops.filter((d) => sopUnread(d).length).length,
+          },
+          { value: "mgmt", label: "Management" },
           { value: "bedside", label: "Bedside", count: s.devices.filter((d) => d.due).length },
           {
             value: "staff",
@@ -1579,9 +1607,13 @@ export function QualityPage() {
       />
       {v === "today" ? <QualityToday onView={set} /> : null}
       {v === "iqc" ? <IqcView openId={openId} set={set} /> : null}
+      {v === "kits" ? <KitView openId={openId} set={set} /> : null}
+      {v === "perf" ? <PerfView openId={openId} set={set} /> : null}
       {v === "eqa" ? <EqaView openId={openId} set={set} /> : null}
       {v === "nc" ? <NcView openId={openId} set={set} /> : null}
       {v === "qi" ? <QiView set={set} /> : null}
+      {v === "docs" ? <DocsView openId={openId} set={set} /> : null}
+      {v === "mgmt" ? <MgmtView /> : null}
       {v === "bedside" ? <BedsideView /> : null}
       {v === "staff" ? <StaffView /> : null}
     </>

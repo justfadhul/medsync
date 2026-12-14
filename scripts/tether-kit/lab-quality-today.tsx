@@ -27,6 +27,7 @@ import {
   useLab,
 } from "./lab-data";
 import { byLine, QcTag, Recorded } from "./lab-parts";
+import { lotFlag, qualityLots } from "./lab-quality-qm";
 
 /** Months of stock against the minimum, from the stock page's own levels (EMHS Manual 2023, table 9). */
 const months = (s: LabState, item: string) => {
@@ -53,6 +54,9 @@ export function QualityToday({ onView }: { onView: (v: string) => void }) {
       .slice(-10)
       .map((r) => r.z[0] ?? 0);
   const failed = s.plans.find((p) => qcStatus(s, p.id) === "failed");
+  const expiring = qualityLots(s, (id) => test(id).name).filter((x) =>
+    lotFlag(x.days, s.qm.expiryDays),
+  );
   return (
     <>
       <Figures
@@ -78,10 +82,17 @@ export function QualityToday({ onView }: { onView: (v: string) => void }) {
           },
           {
             label: "Lots expiring soon",
-            value: "Not set",
-            note: lead ? "Set the warning window in Set-up" : "The lab lead sets the window",
+            value: s.qm.expiryDays === null ? "Not set" : expiring.length,
+            note:
+              s.qm.expiryDays === null
+                ? lead
+                  ? "Set the warning window under Kits and lots"
+                  : "The lab lead sets the window"
+                : expiring.length
+                  ? expiring.map((x) => x.lot).join(", ")
+                  : `None within ${s.qm.expiryDays} days`,
             icon: ShieldAlertIcon,
-            open: () => go("stock"),
+            open: () => onView("kits"),
           },
           {
             label: "Equipment down",

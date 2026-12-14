@@ -36,6 +36,7 @@ import {
 } from "./lab-data";
 import { byLine, ChipsMulti, opts, Recorded } from "./lab-parts";
 import { heldSpecs, LjChart, RuleCheck, sampleBand, sampleZ, z2 } from "./lab-quality-parts";
+import { isQmAsk, QmDialogs } from "./lab-quality-qm-dialogs";
 import { QcPlanDialog } from "./lab-quality-today";
 import { judge, RULE_ERROR, stats, westgard } from "./lab-westgard";
 
@@ -1728,5 +1729,6 @@ export function QualityDialogs() {
   if (ask.kind === "ncverify") return <NcVerifyDialog id={ask.id} onClose={close} />;
   if (ask.kind === "lookback") return <LookbackDialog id={ask.id} onClose={close} />;
   if (ask.kind === "competency") return <CompetencyDialog name={ask.name} onClose={close} />;
+  if (isQmAsk(ask)) return <QmDialogs ask={ask} onClose={close} />;
   return null;
 }

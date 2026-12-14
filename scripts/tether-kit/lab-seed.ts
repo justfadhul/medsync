@@ -11,6 +11,7 @@ import { HMIS_SEED, hmisHand } from "./lab-hmis-seed";
 import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
 import { preSeed, preSpecs } from "./lab-orders-seed";
+import { qmSeed } from "./lab-quality-qm-seed";
 import { PARTNER_MON, soInvoices, soManifests, soPartners, soSendouts } from "./lab-sendouts-seed";
 import { UG_ITEMS, UG_LOTS, withStockX } from "./lab-stock-x";
 import { txSeed } from "./lab-transfusion-seed";
@@ -100,8 +101,8 @@ function samplePlans(): QcPlan[] {
     {
       id: "qp-ca",
       test: "ca",
-      analyser: "an1",
-      levels: [chem(0.95, 0.02, "CM-0440"), chem(1.55, 0.03, "CM-0441")],
+      analyser: "bga",
+      levels: [chem(0.95, 0.02, "BG-0612"), chem(1.55, 0.03, "BG-0613")],
       when: day,
       ...strict,
       signed: true,
@@ -2284,7 +2285,7 @@ export function seed(role: Role = "tech"): LabState {
         unit: "box",
         reorder: 2,
         useWeek: 1,
-        for: ["mg", "ca", "po4"],
+        for: ["mg", "po4"],
         store: "cold",
         issued: [1, 1, 1, 1, 1, 1],
         daysOut: 0,
@@ -2312,7 +2313,7 @@ export function seed(role: Role = "tech"): LabState {
         unit: "box",
         reorder: 1,
         useWeek: 0,
-        for: ["mg", "ca", "po4", "ldh", "ck", "ua"],
+        for: ["mg", "po4", "ldh", "ck", "ua"],
         store: "cold",
         issued: [0, 1, 0, 0, 1, 0],
         daysOut: 0,
@@ -2999,5 +3000,6 @@ export function seed(role: Role = "tech"): LabState {
     pre: preSeed(),
     eqx: eqxSeed(),
     soInvoices: soInvoices(),
+    qm: qmSeed(),
   });
 }

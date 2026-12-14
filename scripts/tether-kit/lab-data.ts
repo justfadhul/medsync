@@ -11,6 +11,7 @@ import type { EqExtra } from "./lab-equipment-data";
 import type { MenuState } from "./lab-menu-data";
 import type { MicroState } from "./lab-micro-data";
 import type { PreAsk, PreState } from "./lab-orders-data";
+import type { QmAsk, QmState } from "./lab-quality-qm";
 import type {
   BackVia,
   Custody,
@@ -28,6 +29,7 @@ import { createContext, useContext } from "react";
 
 import { paperGate } from "./lab-downtime-data";
 import { equipmentGates } from "./lab-equipment-data";
+import { kitHeld, kitWord } from "./lab-quality-qm";
 import { critHit } from "./lab-ranges";
 import { judge, westgard } from "./lab-westgard";
 
@@ -127,6 +129,8 @@ export const ANALYSERS = [
   { id: "an1", name: "Chemistry analyser 1", section: "chem" as SectionId },
   { id: "an2", name: "Haematology analyser 1", section: "haem" as SectionId },
   { id: "man", name: "Manual bench", section: "haem" as SectionId },
+  /** Ionised calcium is measured on whole blood at a blood gas analyser, not on the serum chemistry line. */
+  { id: "bga", name: "Blood gas analyser 1", section: "chem" as SectionId },
 ] as const;
 export type AnalyserId = (typeof ANALYSERS)[number]["id"];
 export const analyser = (id: string) => ANALYSERS.find((a) => a.id === id)!;
@@ -528,7 +532,7 @@ export const TESTS: Test[] = [
     id: "ca",
     name: "Ionised calcium",
     section: "chem",
-    on: "an1",
+    on: "bga",
     unit: "mmol/L",
     dp: 2,
     specimen: "Whole blood",
@@ -1534,6 +1538,8 @@ export interface LabState {
   eqx?: EqExtra;
   /** Stock, part two: lot traceability, opened lots, tests against kits, cost (lab-stock-x.ts). */
   stockx: StockX;
+  /** Kit controls, the SOP register, management review and SLIPTA (lab-quality-qm.ts). */
+  qm: QmState;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1578,7 +1584,7 @@ export function qcStatus(s: LabState, planId: string | undefined): QcStatus {
 export const planFor = (s: LabState, testId: string) => s.plans.find((p) => p.test === testId);
 /** A test is held while its QC failed and the run is not fixed (QH-1). */
 export const qcHeld = (s: LabState, testId: string) =>
-  qcStatus(s, planFor(s, testId)?.id) === "failed";
+  qcStatus(s, planFor(s, testId)?.id) === "failed" || kitHeld(s, testId);
 export const analyserDown = (s: LabState, id: string) =>
   s.equipment.some((e) => e.analyser === id && e.state === "down");
 
@@ -1611,7 +1617,7 @@ export function gates(s: LabState, sp: Spec) {
         : held
           ? "To follow: held for quality control"
           : t.on === "man"
-            ? "Manual bench: QC by kit rule"
+            ? kitWord(s, t.id)
             : QC_WORD[st],
     },
     {
@@ -1781,6 +1787,7 @@ export type Ask =
   | { kind: "report"; id: string }
   | TxAsk
   | StockXAsk
+  | QmAsk
 
   /** Microbiology acts on a culture (lab-micro-dialogs.tsx): gram, flag, plate, id, ast, prelim, final, call. */
   | { kind: "micro"; act: string; id: string; iso?: string }
