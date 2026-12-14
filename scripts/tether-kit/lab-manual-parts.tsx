@@ -31,10 +31,12 @@ import { OrdersDialogs } from "./lab-orders-dialogs";
 import { QualityDialogs } from "./lab-quality";
 import { ReportDialogs } from "./lab-report";
 import { RequestDialogs } from "./lab-request";
+import { ScheduleDialogs } from "./lab-schedule-dialogs";
 import { seed } from "./lab-seed";
 import { SendoutDialogs } from "./lab-sendouts";
 import { SetupDialogs } from "./lab-setup";
 import { StockDialogs } from "./lab-stock";
+import { StorageDialogs } from "./lab-storage-dialogs";
 import { TransfusionDialogs } from "./lab-transfusion";
 
 /* ─── Chapters ────────────────────────────────────────────────────────────────────────────────────── */
@@ -356,6 +358,8 @@ function AllDialogs() {
       <MicroDialogs />
       <OrdersDialogs />
       <RequestDialogs />
+      <ScheduleDialogs />
+      <StorageDialogs />
     </>
   );
 }
@@ -486,6 +490,8 @@ export const PAGE_WORD: Record<Page, string> = {
   audit: "Audit trail",
   setup: "Set-up",
   menu: "Test menu",
+  schedule: "Schedule",
+  storage: "Sample storage",
 };
 
 /* ─── Tables read from the desk ───────────────────────────────────────────────────────────────────── */

@@ -25,6 +25,8 @@ import { CH16 } from "./lab-manual-ch16";
 import { CH17 } from "./lab-manual-ch17";
 import { CH20 } from "./lab-manual-ch20";
 import { CH23 } from "./lab-manual-ch23";
+import { CH27 } from "./lab-manual-ch27";
+import { CH30 } from "./lab-manual-ch30";
 import { Callout, Figure, Inline, parse } from "./lab-manual-parts";
 
 const CHAPTERS: Chapter[] = [
@@ -37,6 +39,8 @@ const CHAPTERS: Chapter[] = [
   ...CH17,
   ...CH20,
   ...CH23,
+  ...CH27,
+  ...CH30,
 ];
 
 const EDITION = "First edition, draft for review";
@@ -88,6 +92,65 @@ function hitsOf(books: Built[]): Hit[] {
 const isAppendix = (ch: Chapter) => /^[A-Z]$/.test(ch.n);
 const chWord = (ch: Chapter) => (isAppendix(ch) ? `Appendix ${ch.n}` : `Chapter ${ch.n}`);
 
+/**
+ * A chapter opener, after the textbook and field-guide pattern: a large chapter number, the part as a kicker, the
+ * title, and an "In this chapter" list of its numbered sections with how many figures it holds.
+ */
+function ChapterOpener({ b }: { b: Built }) {
+  const { ch, blocks, sec } = b;
+  const heads = blocks.filter((x): x is Extract<Block, { id: string }> => x.t === "h2");
+  const figs = blocks.filter((x) => x.t === "fig").length;
+  return (
+    <header className="border-tk-line-strong flex flex-col gap-3 border-t-2 pt-4 pb-2">
+      <div className="flex items-end gap-4">
+        <span
+          aria-hidden
+          className={cx("text-tk-ink-4 text-[3.5rem] leading-none font-semibold", NUM)}
+        >
+          {ch.n}
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-cap text-tk-ink-3">
+            {ch.part} · {chWord(ch)}
+          </span>
+          <h2
+            id={`${ch.id}-t`}
+            className="text-tk-ink m-0 text-[1.75rem] leading-[2.125rem] font-semibold"
+          >
+            {ch.title}
+          </h2>
+        </div>
+      </div>
+      {heads.length > 1 ? (
+        <nav
+          aria-label={`In ${chWord(ch)}`}
+          className="bg-tk-sunk rounded-card flex max-w-[70ch] flex-col gap-1.5 px-4 py-3"
+        >
+          <span className="text-cap text-tk-ink-3">
+            In this chapter · {heads.length} sections · {figs} figure{figs === 1 ? "" : "s"}
+          </span>
+          <ol className="m-0 grid list-none gap-x-6 gap-y-1 p-0 md:grid-cols-2">
+            {heads.map((h) => (
+              <li key={h.id} className="flex min-w-0 gap-2">
+                <span className={cx("text-ui text-tk-ink-3 w-10 shrink-0", NUM)}>{sec[h.id]}</span>
+                <a
+                  href={`#${h.id}`}
+                  className={cx(
+                    "text-ui text-tk-ink-2 hover:text-tk-ink rounded-ctl min-w-0",
+                    FOCUS,
+                  )}
+                >
+                  {h.text}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      ) : null}
+    </header>
+  );
+}
+
 function Blocks({ b }: { b: Built }) {
   const { ch, blocks, sec } = b;
   return (
@@ -99,7 +162,7 @@ function Blocks({ b }: { b: Built }) {
               <h3
                 key={i}
                 id={x.id}
-                className="text-head text-tk-ink m-0 mt-6 max-w-[70ch] scroll-mt-16 font-semibold print:break-after-avoid"
+                className="text-head text-tk-ink border-tk-line m-0 mt-6 max-w-[70ch] scroll-mt-16 border-t pt-4 font-semibold print:break-after-avoid"
               >
                 <span className={cx("text-tk-ink-3 mr-2", NUM)}>{sec[x.id]}</span>
                 {x.text}
@@ -488,17 +551,7 @@ export function LabManualSite() {
                 aria-labelledby={`${b.ch.id}-t`}
                 className="flex scroll-mt-14 flex-col gap-4 print:break-before-page"
               >
-                <header className="border-tk-line flex flex-col gap-1 border-b pb-3">
-                  <span className="text-cap text-tk-ink-3">
-                    {b.ch.part} · {chWord(b.ch)}
-                  </span>
-                  <h2
-                    id={`${b.ch.id}-t`}
-                    className="text-tk-ink m-0 text-[1.75rem] leading-[2.125rem] font-semibold"
-                  >
-                    {b.ch.title}
-                  </h2>
-                </header>
+                <ChapterOpener b={b} />
                 <Blocks b={b} />
                 <nav
                   aria-label={`Around ${chWord(b.ch)}`}

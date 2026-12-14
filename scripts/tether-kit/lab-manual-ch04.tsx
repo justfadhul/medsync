@@ -232,6 +232,124 @@ function LabelFig() {
   );
 }
 
+function FormMap() {
+  const parts = ["Patient", "Tests", "Clinical details", "Requester and collection"];
+  const side = [
+    "Still needed",
+    "What the lab will receive",
+    "Checks",
+    "Tubes",
+    "Where each test goes",
+    "Reception will check",
+  ];
+  return (
+    <Svg
+      w={760}
+      h={360}
+      label="A map of the request form. Across the top, the progress strip with four steps: Patient, Tests, Clinical details, Requester and collection. Below it on the left, the four numbered parts; the second holds the common tests, the profiles, the search and the chosen tests with their questions. On the right, the running account: still needed, what the lab will receive, checks, tubes, where each test goes, reception will check. At the foot, Print the form and Send to the lab."
+    >
+      {(m) => (
+        <>
+          {parts.map((t, i) => (
+            <Node
+              key={t}
+              x={10 + i * 185}
+              y={10}
+              w={170}
+              h={36}
+              title={`${i + 1} · ${t}`}
+              strong={i === 1}
+            />
+          ))}
+          {[0, 1, 2].map((i) => (
+            <Arrow key={i} d={`M${180 + i * 185} 28 L${193 + i * 185} 28`} marker={m} />
+          ))}
+          <Node
+            x={10}
+            y={62}
+            w={460}
+            h={44}
+            title="1 Patient"
+            sub="Card · At the lab today, with Ask again"
+          />
+          <Node
+            x={10}
+            y={114}
+            w={460}
+            h={84}
+            title="2 Tests"
+            sub={[
+              "Common tests · the lab's profiles (toggles)",
+              "Search, ranked: Enter adds the top match",
+              "Chosen tests, each asking its own questions",
+            ]}
+            strong
+          />
+          <Node
+            x={10}
+            y={206}
+            w={460}
+            h={44}
+            title="3 Clinical details"
+            sub="Urgency, why, question, diagnosis from the record"
+          />
+          <Node
+            x={10}
+            y={258}
+            w={460}
+            h={44}
+            title="4 Requester and collection"
+            sub="Ward, bed, requester, phone, who collects, when"
+          />
+          {side.map((t, i) => (
+            <Node key={t} x={490} y={62 + i * 40} w={260} h={32} title={t} strong={i === 0} />
+          ))}
+          <Node x={490} y={310} w={125} h={36} title="Print the form" />
+          <Node x={625} y={310} w={125} h={36} title="Send to the lab" sub="Ctrl Enter" strong />
+        </>
+      )}
+    </Svg>
+  );
+}
+
+function SentFlow() {
+  const steps = [
+    ["Sent", "RQ- number"],
+    ["Requests", "Ward orders, checked"],
+    ["To collect", "Round or now"],
+    ["Labels", "Printed by the lab"],
+    ["Reception", "Checked on arrival"],
+    ["Bench", "Received, tested"],
+  ];
+  return (
+    <Svg
+      w={760}
+      h={110}
+      label="What happens after Send: the request gets an RQ number, appears in Ward orders Requests where the lab checks it, moves to To collect for a round or now, labels are printed, reception checks the specimens on arrival, and the bench receives and tests them."
+    >
+      {(m) => (
+        <>
+          {steps.map(([t, sub], i) => (
+            <Node
+              key={t}
+              x={5 + i * 127}
+              y={30}
+              w={112}
+              h={50}
+              title={t!}
+              sub={sub}
+              strong={i === 0}
+            />
+          ))}
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Arrow key={i} d={`M${117 + i * 127} 55 L${130 + i * 127} 55`} marker={m} />
+          ))}
+        </>
+      )}
+    </Svg>
+  );
+}
+
 function PaperFig() {
   return (
     <LabFigure scroll>
@@ -333,28 +451,78 @@ A laboratory result is only as good as the request behind it. A test asked for o
 
 ## Who uses it {#who}
 
-The form is opened from the patient's record on the ward, by a doctor, clinical officer, nurse or midwife who is allowed to request tests, and from **New request** on the Ward orders page by laboratory staff taking a request by phone. It is the same form either way. On paper, during a downtime, it is a printed form with the same fields (Chapter 30).
+The form is opened from the patient's record on the ward, next to Prescribe, by a doctor, clinical officer, nurse or midwife who is allowed to request tests. Laboratory staff open the same form from **New request** on the Ward orders page for walk-ins, outpatients and phoned or paper requests. On paper, during a downtime, it is a printed form with the same fields (Chapter 30).
 
 ::fig paper
 
-## The fields {#fields}
+## The four parts {#parts}
 
-| Field | What to put | Why the laboratory needs it |
-| --- | --- | --- |
-| Patient | Chosen from the record. Name, hospital number, age and sex come with it. | Two identifiers on every specimen (WHO LQMS 5-3). Age and sex pick the reference range. |
-| Ward or clinic, bed | Where the patient is now. | Where the result, the phone call and the phlebotomist go. |
-| Requester | The person asking. | Who the critical call goes to first, and who answers a query. |
-| Phone or extension | A number that will be answered. | A critical call cannot wait for someone to find a number. |
-| Urgency | Routine, urgent or emergency. | Order of work at reception and on the bench. |
-| Why urgent | Required for urgent and emergency. | So urgency means something. If every request is urgent, none is. |
-| Clinical question | What you want to know. | Lets the laboratory pick the right test, add a comment, or phone when the result does not answer it. |
-| Working diagnosis | The current diagnosis. | Interpretation, and the antibiogram for microbiology. |
-| Who collects | The ward nurse, or laboratory phlebotomy. | Who will be at the bedside with the tubes. |
-| When | Now, or a phlebotomy round. | The collection list for the round. |
-| Tests | From the test menu, by name or section. | What to do. |
-| Answers on the tests | Questions some tests need: see below. | Without them the laboratory cannot accept the request. |
+The form is set out in four numbered parts, top to bottom, with a progress strip across the top:
 
-The form will not send while anything required is missing. It says what is missing in plain words: for example, "Still needed: a phone or extension, the clinical question, 1 answer on the tests."
+1. **Patient**
+2. **Tests**
+3. **Clinical details**
+4. **Requester and collection**
+
+Each step on the strip says how far that part has got: "Complete", the number of tests, or how many things it still needs ("2 needed"). The first part with something missing is marked as the current one. Press a step to jump to its part. Nothing is hidden behind a Next button: you can fill the parts in any order.
+
+| Part | Field | What to put | Why the laboratory needs it |
+| --- | --- | --- | --- |
+| 1 Patient | Patient | Chosen from the record. Name, hospital number, age and sex come with it. | Two identifiers on every specimen (WHO LQMS 5-3). Age and sex pick the reference range. |
+| 2 Tests | Tests | From the common tests, a profile, or the search. | What to do. |
+| 2 Tests | Answers on the tests | Questions some tests need, asked on the test's own row. | Without them the laboratory cannot accept the request. |
+| 3 Clinical details | Urgency | Routine, urgent or emergency. | Order of work at reception and on the bench. |
+| 3 Clinical details | Why it is urgent | Required for urgent and emergency. | So urgency means something. If every request is urgent, none is. |
+| 3 Clinical details | Clinical question | What the result should answer. | Lets the laboratory pick the right test, add a comment, or phone when the result does not answer it. |
+| 3 Clinical details | Working diagnosis | Typed, or picked from the patient's record. | Interpretation, and the antibiogram for microbiology. |
+| 4 Requester and collection | Ward or clinic, bed | Where the patient is now. Choosing the ward fills the ward's doctor and extension, which you can change. | Where the result, the phone call and the phlebotomist go. |
+| 4 Requester and collection | Requester | The person asking. | Who the critical call goes to first, and who answers a query. |
+| 4 Requester and collection | Phone, extension or bleep | A number that will be answered. | A critical call cannot wait for someone to find a number. |
+| 4 Requester and collection | Who collects | Ward nurse, or lab phlebotomy. | Who will be at the bedside with the tubes. |
+| 4 Requester and collection | When | Now, or one of the lab's phlebotomy rounds. | The collection list for the round. |
+
+## Part 1: the patient, and what the lab already holds {#today}
+
+Once the patient is chosen, the form shows a short card of who they are and, under it, **At the lab today for this patient**: every test the laboratory already holds for them today, and where it has got to. Each row has **Ask again**, which adds that test to this request.
+
+> why: The commonest waste in a laboratory is the same test asked twice in a day by two people who did not know about each other. Seeing it before asking costs a glance; a second tube costs the patient blood.
+
+## Part 2: finding tests {#find}
+
+There are three ways in, and they can be mixed:
+
+- **Common tests**: chips for the tests asked for most. Press one to add it; press it again to take it off.
+- **The lab's profiles**: the hospital's sets of tests (Chapter 33). A profile is a toggle: on adds every test in it, off takes them away again.
+- **Search**: by name, short name or specimen, narrowed by section if you like. Results are ranked, best match first, and **Enter** adds the top match, so a fast typist never touches the mouse.
+
+Tests that cannot be asked for here say why in the search list, instead of being hidden: a test not on this laboratory's menu ("Phone the lab before asking"), and blood transfusion, which has its own request (Chapter 16).
+
+The chosen tests sit in a card under the search, one row each. A test that needs answers asks its questions **on its own row**, so the question is beside the test it belongs to. Each row has a remove button; the card has **Clear**.
+
+::fig find
+
+## Part 3: the working diagnosis from the record {#dx}
+
+The working diagnosis can be typed, or picked from **From the patient's record**: the diagnoses already on the record and on earlier requests, each with its source. The form says "Check it still fits before sending": a diagnosis from last week's admission may no longer be the question today.
+
+## The right-hand side: what the lab will receive {#aside}
+
+Beside the four parts, the form keeps a running account of the request as the laboratory will see it:
+
+- **Still needed**: each missing item in plain words, with a link to its part. "Send to the lab" stays unavailable until the list is empty.
+- **What the lab will receive**: the request as a short summary.
+- **Checks**: what will happen to each test, from the laboratory as it is now (below).
+- **Tubes**: the tubes and containers to take, and which tests share each.
+- **Where each test goes**: the bench, the analyser, or the partner laboratory it is referred to.
+- **Reception will check**: the specimen checks reception will make on arrival (Chapter 7).
+
+When the laboratory is in downtime or offline, a banner across the top says **The lab is on paper.** and offers **Print the form**: send the printed form with the specimens.
+
+## Sending, and the sent screen {#sent}
+
+**Send to the lab** (or **Ctrl Enter**, **Cmd Enter** on a Mac) sends the request. The form is replaced by a sent screen: "The lab has RQ-… for (patient)." It lists the tubes and containers, where each test goes, what the laboratory sees, the answers given on the tests, and **What happens next**, step by step, from collection to result. From there you can print the form, open Ward orders, or start **another request** for the same patient with the ward and requester kept.
+
+::fig sentfig
 
 ## Questions some tests need {#questions}
 
@@ -406,9 +574,9 @@ The form works out the tubes for you. Tests whose specimen can go in the same ki
 
 > safety: The form does not add up blood volume when the catalogue gives no volume for a tube, and says so. For a small child or a neonate, check the total yourself. Taking too much blood from a small child is a real harm.
 
-## Sending it {#send}
+## Try it {#try}
 
-When the form is complete, **Send** puts it on the laboratory's Ward orders page as a new request, with a request number (RQ-). From there the laboratory checks it, queries it if needed, and plans collection. Open the live form below to try it: choose a patient, add tests, and watch the questions, checks and tubes appear.
+Open the live form below: choose a patient, add tests, and watch the progress strip, the questions, the checks and the tubes change.
 
 ::fig orders
 `,
@@ -418,6 +586,18 @@ When the form is complete, **Send** puts it on the laboratory's Ward orders page
         caption:
           "The paper version of the request form, blank, as the desk prints it for a downtime. It carries a downtime form number (DF-) so it can be matched when the system returns. Scroll to see the whole sheet.",
         render: () => <PaperFig />,
+      },
+      find: {
+        kind: "diagram",
+        caption:
+          "A map of the request form: the progress strip, the four numbered parts on the left, the running account of what the lab will receive on the right.",
+        render: () => <FormMap />,
+      },
+      sentfig: {
+        kind: "diagram",
+        caption:
+          "After Send: the path a request takes, as the sent screen's What happens next tells it.",
+        render: () => <SentFlow />,
       },
       orders: {
         kind: "page",
@@ -496,7 +676,7 @@ Some specimens change after collection. Cells break down, glucose is used up, an
 
 ### The rejection rate {#rate}
 
-The Reception tab counts the specimens checked today, the number rejected and the rejection rate. A figure with no data says "No data", never 0 %. The rejection rate is one of the laboratory's quality indicators (Chapter 24).
+The Reception tab counts the specimens checked today, the number rejected and the rejection rate. A figure with no data says "No data", never 0 %. The rejection rate is one of the laboratory's quality indicators (Chapter 25).
 
 ::fig reception
 `,

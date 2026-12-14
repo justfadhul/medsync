@@ -22,9 +22,11 @@ import { OrdersPage } from "./lab-orders";
 import { QualityPage } from "./lab-quality";
 import { LjChart, RuleCheck } from "./lab-quality-parts";
 import { AuditPage, RegisterPage, ReportsPage } from "./lab-records";
+import { SchedulePage } from "./lab-schedule";
 import { SendoutsPage } from "./lab-sendouts";
 import { SetupPage } from "./lab-setup";
 import { StockPage } from "./lab-stock";
+import { StoragePage } from "./lab-storage";
 import { NeedsPage, TodayPage } from "./lab-today";
 import { TransfusionPage } from "./lab-transfusion";
 import { westgard } from "./lab-westgard";
@@ -56,6 +58,8 @@ const PAGE_COMP: Record<Page, ComponentType> = {
   audit: AuditPage,
   setup: SetupPage,
   menu: MenuPage,
+  schedule: SchedulePage,
+  storage: StoragePage,
 };
 
 /** The page's title bar as the desk draws it, so a figure reads as that page. */

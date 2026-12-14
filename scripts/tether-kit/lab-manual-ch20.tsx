@@ -28,7 +28,7 @@ function FailLoop() {
           <Arrow d="M130 125 L168 125" marker={m} />
           <Arrow d="M300 125 L338 125" marker={m} />
           <Arrow d="M470 125 L508 125" marker={m} />
-          <Arrow d="M620 112 L660 82" marker={m} label="passed" lx={660} ly={100} />
+          <Arrow d="M620 112 L660 82" marker={m} label="passed" lx={672} ly={118} />
           <Arrow
             d="M565 100 C 565 50 420 50 405 98"
             marker={m}
@@ -97,7 +97,7 @@ A rejected run is not a disaster. It is QC doing its job: the laboratory found o
 
 ::fig loop
 
-## 1. The run is rejected and the results are held {#held}
+## The run is rejected and the results are held {#held}
 
 When a run breaks a rejecting rule, the desk marks it **Failed**, records the rule that fired and what it means, in words, and **holds** every result of that test. On the bench, the QC gate of each held specimen reads "To follow: held for quality control", and Release names it. The run dialog counts how many results are held, and the Quality page's Today view puts the failed plan at the top.
 
@@ -105,11 +105,11 @@ When a run breaks a rejecting rule, the desk marks it **Failed**, records the ru
 
 > why: ISO 15189:2022 7.3.7.2 g: when the QC acceptability criteria are not met, the laboratory prevents the release of patient results, and re-examines them after correction. If the run failed, the laboratory cannot say which patient results are right.
 
-## 2. A nonconformity is raised {#nc}
+## A nonconformity is raised {#nc}
 
 A failed run raises a nonconformity (NC-) with the run, as a **QC run rejected**, in the testing phase. It is where the cause, the actions and the look-back are recorded, and where the lead checks later that the fix worked (Chapter 25). In the demo, NC-0014 is this morning's ionised calcium.
 
-## 3. Find the cause {#cause}
+## Find the cause {#cause}
 
 Do not rerun the same controls and hope. A rerun that passes by chance hides the fault. Think first, using the rule that fired.
 
@@ -120,14 +120,14 @@ Do not rerun the same controls and hope. A rerun that passes by chance hides the
 
 ::fig fix
 
-## 4. Rerun {#rerun}
+## Rerun {#rerun}
 
 Rerun both levels after the fix. The rerun is judged by the same rules as any run, with one difference: the across-run rules start again, because a rejected run is not counted.
 
 - If the rerun **passes**, the hold lifts and the held results can go through the gates again.
 - If it **fails**, the cause was not found. Go back to step 3. Do not keep rerunning.
 
-## 5. Look back {#lookback}
+## Look back {#lookback}
 
 The fault may have started before this morning. **Look-back** asks: which results of this test were released since the last good QC run, and could any of them be wrong? The laboratory lead decides, with the cause in mind, whether to re-examine retained specimens, amend released results, and tell the clinicians. The decision is recorded on the nonconformity.
 
