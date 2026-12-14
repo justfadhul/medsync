@@ -2,28 +2,33 @@
  * The dialogs of kits and lots, documents and management, in the desk's shape: the form on the left, what will be
  * recorded on the right, the primary action saying what is missing.
  */
-import type { CtlRead, KitTest, MrKey, QmAsk } from "./lab-quality-qm";
+import type { CtlRead, KitTest, MrKey, MrOutcome, MrOutput, QmAsk } from "./lab-quality-qm";
 import { useState } from "react";
 
-import { cx, NUM } from "@/components/tether-kit";
+import { Button, Checkbox, cx, NUM } from "@/components/tether-kit";
 import { ChipPick } from "./desk-fields";
 import { FormDialog, Inset, PickField, TextField } from "./desk-frame";
-import { DialogCols, Related, Side } from "./desk-parts";
+import { DialogCols, Group, Related, Side } from "./desk-parts";
 import { LEAD_ONLY, log, NOW, STAFF, useLab } from "./lab-data";
-import { byLine, Recorded } from "./lab-parts";
+import { byLine, opts, Recorded } from "./lab-parts";
 import { heldSpecs } from "./lab-quality-parts";
 import {
+  dateIn,
   daysTo,
   daysWord,
   KIT_TESTS,
   kitOk,
   kitState,
   MR_INPUTS,
+  MR_OUTCOME_WORD,
+  MR_OUTPUT_WORD,
+  mrOverdue,
   QM_ASKS,
   readWord,
   SLIPTA_SECTIONS,
   sliptaStars,
 } from "./lab-quality-qm";
+import { actionsWord, mrEvidence } from "./lab-quality-review";
 
 const KIT_NAME: Record<KitTest, string> = {
   hiv: "HIV",
@@ -439,94 +444,390 @@ function SopReviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
 
 /* ─── Management review ───────────────────────────────────────────────────────────────────────────── */
 
+type DuePick = "30" | "90" | "next" | "typed";
+interface ActDraft {
+  n: number;
+  what: string;
+  output: MrOutput | "";
+  owner: string;
+  pick: DuePick | "";
+  typed: string;
+}
+const blankAct = (n: number): ActDraft => ({
+  n,
+  what: "",
+  output: "",
+  owner: "",
+  pick: "",
+  typed: "",
+});
+const dueOf = (a: ActDraft, next: string | undefined) =>
+  a.pick === "30"
+    ? dateIn(30)
+    : a.pick === "90"
+      ? dateIn(90)
+      : a.pick === "next"
+        ? (next ?? "")
+        : a.typed.trim();
+/** Why a started action cannot be saved yet; undefined when it can, or when it is still blank. */
+function actMissing(a: ActDraft, next: string | undefined) {
+  if (!a.what.trim()) return undefined;
+  const due = dueOf(a, next);
+  const days = daysTo(due);
+  if (a.what.trim().length < 3) return "Type the action";
+  if (!a.output) return "Say what kind of output the action is";
+  if (!a.owner) return "Give the action an owner";
+  if (!a.pick) return "Give the action a due date";
+  if (days === null) return "Type the due date, as 31 March 2027";
+  if (days < 0) return "That due date has passed";
+  return undefined;
+}
+
+function ActRow({
+  a,
+  i,
+  next,
+  onChange,
+  onRemove,
+}: {
+  a: ActDraft;
+  i: number;
+  next?: string;
+  onChange: (a: ActDraft) => void;
+  onRemove?: () => void;
+}) {
+  const set = (p: Partial<ActDraft>) => onChange({ ...a, ...p });
+  const due = dueOf(a, next);
+  const days = daysTo(due);
+  return (
+    <div className="border-tk-line rounded-ctl flex min-w-0 flex-col gap-3 border p-3">
+      <span className="flex items-center gap-2">
+        <span className="text-cap text-tk-ink-2 font-medium">New action {i + 1}</span>
+        {onRemove ? (
+          <span className="ml-auto">
+            <Button size="s" tone="ghost" onClick={onRemove}>
+              Remove
+            </Button>
+          </span>
+        ) : null}
+      </span>
+      <TextField
+        label="What will be done"
+        optional={i === 0}
+        value={a.what}
+        onChange={(v) => set({ what: v })}
+      />
+      {a.what.trim() ? (
+        <>
+          <ChipPick
+            label="Review output"
+            value={a.output}
+            onChange={(v) => set({ output: v })}
+            options={opts(MR_OUTPUT_WORD)}
+          />
+          <ChipPick
+            label="Owner"
+            value={a.owner}
+            onChange={(v) => set({ owner: v })}
+            options={STAFF.map((x) => ({ value: x.name, label: x.name }))}
+          />
+          <ChipPick
+            label="Due by"
+            value={a.pick}
+            onChange={(v) => set({ pick: v })}
+            options={[
+              { value: "30", label: "In 30 days" },
+              { value: "90", label: "In 90 days" },
+              {
+                value: "next",
+                label: "Before the next review",
+                disabledReason: next ? undefined : "The next review is not set",
+              },
+              { value: "typed", label: "Type a date" },
+            ]}
+            note={
+              a.pick && a.pick !== "typed" && due
+                ? `${due}${days !== null ? ` · ${daysWord(days)}` : ""}`
+                : undefined
+            }
+          />
+          {a.pick === "typed" ? (
+            <TextField
+              label="Due date"
+              value={a.typed}
+              onChange={(v) => set({ typed: v })}
+              placeholder="31 March 2027"
+            />
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function MrInputDialog({ k, onClose }: { k: MrKey; onClose: () => void }) {
-  const { s, mut, say, me } = useLab();
-  const ev = s.qm.review.evaluated[k];
-  const [note, setNote] = useState("");
-  const [what, setWhat] = useState("");
-  const [owner, setOwner] = useState("");
-  const [due, setDue] = useState("");
-  const act = what.trim().length > 0;
+  const { s, mut, say, me, go } = useLab();
+  const r = s.qm.review;
+  const ev = r.evaluated[k];
+  const evidence = mrEvidence(s)[k];
+  const acts = r.actions.filter((a) => a.input === k);
+  const [outcome, setOutcome] = useState<MrOutcome | "">(ev?.outcome ?? "");
+  const [note, setNote] = useState(ev?.note ?? "");
+  const [gaps, setGaps] = useState(ev?.gaps ?? "");
+  const [ncs, setNcs] = useState<string[]>(ev?.ncs ?? []);
+  const [drafts, setDrafts] = useState<ActDraft[]>([blankAct(1)]);
+  const ncPool = s.ncs.filter((n) => n.status !== "closed" || ncs.includes(n.id));
+  const started = drafts.filter((a) => a.what.trim());
+  const changed =
+    !ev ||
+    outcome !== (ev.outcome ?? "") ||
+    note.trim() !== ev.note ||
+    gaps.trim() !== (ev.gaps ?? "") ||
+    [...ncs].sort().join() !== [...(ev.ncs ?? [])].sort().join();
+  const actGap = drafts.map((a) => actMissing(a, r.next)).find(Boolean);
+  const needGaps = outcome === "improve" || outcome === "not_adequate";
+  const missing = !outcome
+    ? "Choose the conclusion"
+    : note.trim().length < 3
+      ? "Write what the evidence shows"
+      : needGaps && gaps.trim().length < 3
+        ? "Say what needs to change"
+        : actGap
+          ? actGap
+          : ev && !changed && !started.length
+            ? "Change the evaluation or add an action"
+            : undefined;
+  const submit = !ev
+    ? "Record the evaluation"
+    : changed
+      ? "Save the revision"
+      : started.length === 0
+        ? "Save"
+        : started.length === 1
+          ? "Add the action"
+          : `Add ${started.length} actions`;
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
-      title={ev ? `Input ${k}) · add an action` : `Evaluate input ${k})`}
+      title={ev ? `Input ${k}) · evaluation` : `Evaluate input ${k})`}
       description={MR_INPUTS[k]}
-      submit={ev ? "Add the action" : "Record the evaluation"}
-      missing={
-        !ev && note.trim().length < 3
-          ? "Write the evaluation"
-          : ev && !act
-            ? "Type the action"
-            : act && what.trim().length < 3
-              ? "Type the action"
-              : act && !owner
-                ? "Give the action an owner"
-                : act && due.trim().length < 4
-                  ? "Give the action a due date"
-                  : undefined
-      }
+      submit={submit}
+      missing={missing}
       onSubmit={() => {
         mut((d) => {
-          d.seq += 1;
-          const r = d.qm.review;
-          if (!ev) r.evaluated[k] = { note: note.trim(), by: me, at: `today ${NOW.time}` };
-          if (act)
-            r.actions.push({
+          const rv = d.qm.review;
+          const old = rv.evaluated[k];
+          if (changed) {
+            const past = old
+              ? [
+                  ...(old.past ?? []),
+                  { outcome: old.outcome, note: old.note, gaps: old.gaps, by: old.by, at: old.at },
+                ]
+              : undefined;
+            rv.evaluated[k] = {
+              note: note.trim(),
+              by: me,
+              at: `today ${NOW.time}`,
+              outcome: outcome as MrOutcome,
+              gaps: gaps.trim() || undefined,
+              ncs: ncs.length ? [...ncs] : undefined,
+              past,
+            };
+            const now = `${MR_OUTCOME_WORD[outcome as MrOutcome]}: ${note.trim()}`;
+            log(
+              d,
+              me,
+              "Quality",
+              old
+                ? "Revised a management review evaluation"
+                : "Evaluated a management review input",
+              old
+                ? `Input ${k}) · was ${old.outcome ? MR_OUTCOME_WORD[old.outcome] : "evaluated"}: ${old.note}${old.gaps ? ` To change: ${old.gaps}` : ""} (${old.by}, ${old.at}) · now ${now}`
+                : `Input ${k}) · ${now}${ncs.length ? ` · ${ncs.join(", ")}` : ""}`,
+            );
+          }
+          for (const a of started) {
+            d.seq += 1;
+            const due = dueOf(a, rv.next);
+            rv.actions.push({
               id: `mra${d.seq}`,
               input: k,
-              what: what.trim(),
-              owner,
-              due: due.trim(),
+              what: a.what.trim(),
+              owner: a.owner,
+              due,
               done: false,
+              output: a.output as MrOutput,
             });
-          log(
-            d,
-            me,
-            "Quality",
-            ev ? "Added a management review action" : "Evaluated a management review input",
-            `Input ${k})${act ? ` · ${what.trim()}, ${owner}` : ""}`,
-          );
+            log(
+              d,
+              me,
+              "Quality",
+              "Added a management review action",
+              `Input ${k}) · ${a.what.trim()} · ${a.owner}, by ${due}`,
+            );
+          }
         });
-        say(ev ? "Action added." : `Input ${k}) evaluated.`);
+        const n = started.length;
+        say(
+          [
+            changed ? (ev ? `Input ${k}) revised.` : `Input ${k}) evaluated.`) : "",
+            n ? `${n} action${n === 1 ? "" : "s"} added.` : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
         onClose();
       }}
     >
       <DialogCols
         asideLabel="What will be recorded"
         aside={
-          <Recorded
-            head={`Management review · input ${k})`}
-            lines={[
-              ev ? `Evaluated: ${ev.note}` : note.trim() || null,
-              act ? `Action: ${what.trim()}` : "No action",
-              act && owner ? `Owner ${owner}${due.trim() ? `, by ${due.trim()}` : ""}` : null,
-              byLine(me),
-            ]}
-          />
+          <>
+            <Recorded
+              head={`Management review · input ${k})`}
+              lines={[
+                outcome ? `Conclusion: ${MR_OUTCOME_WORD[outcome]}` : "No conclusion yet",
+                note.trim() || null,
+                gaps.trim() ? `To change: ${gaps.trim()}` : null,
+                ncs.length ? `Leans on ${ncs.join(", ")}` : null,
+                ev && changed ? "The earlier evaluation is kept in the history" : null,
+                ...started.map(
+                  (a) =>
+                    `Action: ${a.what.trim()}${a.owner ? `, ${a.owner}` : ""}${dueOf(a, r.next) ? `, by ${dueOf(a, r.next)}` : ""}`,
+                ),
+                started.length ? null : "No new action",
+                byLine(me),
+              ]}
+            />
+            {ev ? (
+              <Side label="Evaluation history">
+                <Related
+                  rows={[
+                    { ...ev, now: true },
+                    ...[...(ev.past ?? [])].reverse().map((p) => ({ ...p, now: false })),
+                  ].map((p, i) => ({
+                    key: String(i),
+                    title: `${p.outcome ? MR_OUTCOME_WORD[p.outcome] : "Evaluated"}${p.now ? " · current" : ""}`,
+                    note: `${p.note}${p.gaps ? ` To change: ${p.gaps}` : ""} · ${p.by}, ${p.at}`,
+                  }))}
+                  empty="None."
+                />
+              </Side>
+            ) : null}
+          </>
         }
       >
-        {!ev ? <TextField label="Evaluation" value={note} onChange={setNote} rows={3} /> : null}
-        <TextField
-          label="Action"
-          optional={!ev}
-          value={what}
-          onChange={setWhat}
-          placeholder="What will be done"
+        <Side label="From the desk">
+          <Related
+            rows={evidence.map((e) => ({
+              key: e.key,
+              title: (
+                <span>
+                  {e.label}: <span className={cx("font-semibold", NUM)}>{e.figure}</span>
+                </span>
+              ),
+              action: e.go ? (
+                <Button
+                  size="s"
+                  tone="ghost"
+                  aria-label={`Go to ${e.label.toLowerCase()}`}
+                  onClick={() => {
+                    onClose();
+                    go(e.go!.page, e.go!.view);
+                  }}
+                >
+                  Go there
+                </Button>
+              ) : undefined,
+            }))}
+            empty="Nothing on the desk for this input."
+          />
+        </Side>
+        <ChipPick
+          label="Conclusion"
+          value={outcome}
+          onChange={setOutcome}
+          options={opts(MR_OUTCOME_WORD)}
         />
-        {act ? (
-          <>
-            <ChipPick
-              label="Owner"
-              value={owner}
-              onChange={setOwner}
-              options={STAFF.map((x) => ({ value: x.name, label: x.name }))}
-            />
-            <TextField label="Due by" value={due} onChange={setDue} placeholder="31 March 2027" />
-          </>
+        <TextField label="What the evidence shows" value={note} onChange={setNote} rows={3} />
+        <TextField
+          label="What needs to change"
+          optional={!needGaps}
+          value={gaps}
+          onChange={setGaps}
+          rows={2}
+        />
+        {ncPool.length ? (
+          <Group label="Nonconformities it leans on (optional)">
+            <span className="flex flex-col gap-1">
+              {ncPool.map((n) => (
+                <Checkbox
+                  key={n.id}
+                  label={n.title}
+                  note={`${n.id} · ${n.status === "closed" ? "closed" : "open"}`}
+                  checked={ncs.includes(n.id)}
+                  onChange={() =>
+                    setNcs((x) => (x.includes(n.id) ? x.filter((y) => y !== n.id) : [...x, n.id]))
+                  }
+                />
+              ))}
+            </span>
+          </Group>
         ) : null}
+        {acts.length ? (
+          <Side label={`Actions from this input · ${actionsWord(acts)}`}>
+            <span className="flex flex-col gap-1">
+              {acts.map((a) => (
+                <Checkbox
+                  key={a.id}
+                  label={a.what}
+                  note={`${a.output ? `${MR_OUTPUT_WORD[a.output]} · ` : ""}${a.owner} · by ${a.due}${mrOverdue(a) ? " · overdue" : ""}`}
+                  checked={a.done}
+                  onChange={() => {
+                    mut((d) => {
+                      const x = d.qm.review.actions.find((y) => y.id === a.id)!;
+                      x.done = !x.done;
+                      log(
+                        d,
+                        me,
+                        "Quality",
+                        x.done ? "Finished a review action" : "Reopened a review action",
+                        a.what,
+                      );
+                    });
+                  }}
+                />
+              ))}
+            </span>
+          </Side>
+        ) : null}
+        {drafts.map((a, i) => (
+          <ActRow
+            key={a.n}
+            a={a}
+            i={i}
+            next={r.next}
+            onChange={(x) => setDrafts((ds) => ds.map((y) => (y.n === x.n ? x : y)))}
+            onRemove={
+              drafts.length > 1 ? () => setDrafts((ds) => ds.filter((y) => y.n !== a.n)) : undefined
+            }
+          />
+        ))}
+        <span>
+          <Button
+            size="s"
+            disabledReason={
+              drafts.some((a) => !a.what.trim()) ? "Fill in the action above first" : undefined
+            }
+            onClick={() =>
+              setDrafts((ds) => [...ds, blankAct(Math.max(...ds.map((y) => y.n)) + 1)])
+            }
+          >
+            Add another action
+          </Button>
+        </span>
       </DialogCols>
     </FormDialog>
   );

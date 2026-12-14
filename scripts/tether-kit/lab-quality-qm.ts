@@ -261,6 +261,20 @@ export const MR_INPUTS: Record<MrKey, string> = {
   j: "Other relevant factors, such as monitoring activities and training",
 };
 export const MR_KEYS = Object.keys(MR_INPUTS) as MrKey[];
+/** The conclusion on an input. A workflow word, shown as a neutral tag, never in red, amber or green. */
+export type MrOutcome = "adequate" | "improve" | "not_adequate";
+export const MR_OUTCOME_WORD: Record<MrOutcome, string> = {
+  adequate: "Adequate",
+  improve: "Needs improvement",
+  not_adequate: "Not adequate",
+};
+/** What an action is, as a review output (ISO 15189:2022 8.9.3): an improvement, a resource need or a change. */
+export type MrOutput = "improve" | "resource" | "change";
+export const MR_OUTPUT_WORD: Record<MrOutput, string> = {
+  improve: "Improvement",
+  resource: "Resource need",
+  change: "Change",
+};
 export interface MrAction {
   id: string;
   input: MrKey;
@@ -268,17 +282,41 @@ export interface MrAction {
   owner: string;
   due: string;
   done: boolean;
+  /** Which review output it is (8.9.3). */
+  output?: MrOutput;
+}
+/** One input's evaluation. Revising it keeps the earlier one in `past` and in the audit trail. */
+export interface MrEval {
+  note: string;
+  by: string;
+  at: string;
+  outcome?: MrOutcome;
+  /** What needs to change, when the outcome is not adequate. */
+  gaps?: string;
+  /** Nonconformities the evaluation leans on. */
+  ncs?: string[];
+  past?: { outcome?: MrOutcome; note: string; gaps?: string; by: string; at: string }[];
 }
 export interface MgmtReview {
   period: string;
   meets: string;
+  /** The review after this one, the latest "before the next review" date for an action. */
+  next?: string;
   chair: string;
   /** Each input's evaluation, once recorded. */
-  evaluated: Partial<Record<MrKey, { note: string; by: string; at: string }>>;
+  evaluated: Partial<Record<MrKey, MrEval>>;
   actions: MrAction[];
   /** The last review, for its actions' status (input a). */
   previous: { period: string; held: string; open: number; total: number };
 }
+/** A date `n` days from the demo's today, as the desk writes it: "10 January 2027". */
+export function dateIn(n: number) {
+  const d = new Date(TODAY + n * 86_400_000);
+  const m = MONTHS[d.getUTCMonth()]!;
+  return `${d.getUTCDate()} ${m[0]!.toUpperCase()}${m.slice(1)} ${d.getUTCFullYear()}`;
+}
+/** An action not done whose due date has passed. */
+export const mrOverdue = (a: MrAction) => !a.done && (daysTo(a.due) ?? 0) < 0;
 
 /* ─── SLIPTA (WHO AFRO checklist v2:2015) ─────────────────────────────────────────────────────────── */
 

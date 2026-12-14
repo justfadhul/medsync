@@ -211,6 +211,7 @@ export function qmSeed(): QmState {
     review: {
       period: "July to December 2026",
       meets: "Thursday 14 January",
+      next: "15 July 2027",
       chair: "Moses Tumusiime",
       previous: { period: "January to June 2026", held: "Thursday 16 July", open: 1, total: 5 },
       evaluated: {
@@ -218,11 +219,16 @@ export function qmSeed(): QmState {
           note: "4 of 5 actions from July done; the second centrifuge is still not bought. Workload up with the new ward.",
           by: "Moses Tumusiime",
           at: "Wednesday 9 December",
+          outcome: "improve",
+          gaps: "Centrifuge capacity for the new ward's workload.",
         },
         h: {
           note: "Chemistry rounds 2 and 3 scored; one ionised calcium sample unacceptable, NC raised.",
           by: "Esther Kyomuhendo",
           at: "Thursday 10 December",
+          outcome: "improve",
+          gaps: "Ionised calcium has no external scheme.",
+          ncs: ["NC-0010"],
         },
       },
       actions: [
@@ -233,6 +239,7 @@ export function qmSeed(): QmState {
           owner: "Moses Tumusiime",
           due: "31 January 2027",
           done: false,
+          output: "resource",
         },
         {
           id: "mra2",
@@ -241,6 +248,7 @@ export function qmSeed(): QmState {
           owner: "Esther Kyomuhendo",
           due: "28 February 2027",
           done: false,
+          output: "improve",
         },
       ],
     },
