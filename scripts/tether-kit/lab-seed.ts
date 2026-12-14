@@ -9,6 +9,7 @@ import { eqxSeed, MORE_EQUIPMENT } from "./lab-equipment-seed";
 import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
 import { preSeed, preSpecs } from "./lab-orders-seed";
+import { PARTNER_MON, soInvoices, soManifests, soPartners, soSendouts } from "./lab-sendouts-seed";
 import { txSeed } from "./lab-transfusion-seed";
 
 const at = (t: string) => {
@@ -2647,6 +2648,8 @@ export function seed(role: Role = "tech"): LabState {
         test: "b12",
         partner: "pc",
         stage: "to_refer",
+        route: "direct",
+        payer: "patient",
         due: "Friday 18 December",
         events: [{ at: "today 09:48", what: "Moved to To refer", by: "Esther Kyomuhendo" }],
       },
@@ -2657,6 +2660,8 @@ export function seed(role: Role = "tech"): LabState {
         test: "hbv",
         partner: "pa",
         stage: "to_refer",
+        route: "hub",
+        payer: "programme",
         formNo: "CPHL-88231",
         due: "Tuesday 22 December",
         events: [{ at: "today 09:10", what: "Moved to To refer", by: "Denis Opio" }],
@@ -2668,6 +2673,16 @@ export function seed(role: Role = "tech"): LabState {
         test: "pct",
         partner: "pc",
         stage: "on_manifest",
+        route: "direct",
+        payer: "patient",
+        custody: [
+          {
+            step: "packed",
+            at: "today 09:40",
+            by: "Esther Kyomuhendo",
+            signed: "Esther Kyomuhendo",
+          },
+        ],
         formNo: "KRD-20417",
         manifest: "MF-32",
         due: "Tuesday 15 December",
@@ -2681,6 +2696,28 @@ export function seed(role: Role = "tech"): LabState {
         partner: "pc",
         stage: "out",
         formNo: "KRD-20311",
+        route: "direct",
+        payer: "patient",
+        custody: [
+          {
+            step: "packed",
+            at: "Monday 30 November, 08:20",
+            by: "Esther Kyomuhendo",
+            signed: "Esther Kyomuhendo",
+          },
+          {
+            step: "courier",
+            at: "Monday 30 November, 09:10",
+            by: "Esther Kyomuhendo",
+            signed: "Partner's courier, Paul Ssali",
+          },
+          {
+            step: "received",
+            at: "Tuesday 1 December, 09:30",
+            by: "Partner portal",
+            signed: "Client services, A. Kirabo",
+          },
+        ],
         manifest: "MF-30",
         sent: "Monday 30 November",
         due: "Wednesday 9 December",
@@ -2706,6 +2743,22 @@ export function seed(role: Role = "tech"): LabState {
         partner: "pb",
         stage: "out",
         formNo: "UVRI-5512",
+        route: "hub",
+        payer: "programme",
+        custody: [
+          {
+            step: "packed",
+            at: "Wednesday 9 December, 07:55",
+            by: "Esther Kyomuhendo",
+            signed: "Esther Kyomuhendo",
+          },
+          {
+            step: "courier",
+            at: "Wednesday 9 December, 08:30",
+            by: "Esther Kyomuhendo",
+            signed: "Hub rider, Ivan Kato",
+          },
+        ],
         manifest: "MF-31",
         sent: "Wednesday 9 December",
         due: "Wednesday 16 December",
@@ -2725,6 +2778,8 @@ export function seed(role: Role = "tech"): LabState {
         partner: "pc",
         stage: "back",
         formNo: "KRD-20266",
+        route: "direct",
+        payer: "patient",
         manifest: "MF-29",
         sent: "Thursday 3 December",
         due: "Tuesday 8 December",
@@ -2733,6 +2788,7 @@ export function seed(role: Role = "tech"): LabState {
           { at: "today 08:20", what: "Paper result back, waiting for entry", by: "Courier" },
         ],
       },
+      ...soSendouts(),
     ],
     manifests: [
       { id: "MF-32", partner: "pc", items: ["RF-205"], state: "open", prints: 0 },
@@ -2752,6 +2808,7 @@ export function seed(role: Role = "tech"): LabState {
         prints: 2,
         courier: "Hub rider, Monday 30 November",
       },
+      ...soManifests(),
     ],
     unmatched: [
       {
@@ -2767,9 +2824,10 @@ export function seed(role: Role = "tech"): LabState {
       {
         id: "pa",
         name: "Central Public Health Laboratories",
-        tests: ["hbv"],
+        tests: ["hbv", "vl", "eid"],
         contact: "Reception desk, weekdays 08:00 – 17:00",
         signed: true,
+        mon: PARTNER_MON.pa,
       },
       {
         id: "pb",
@@ -2777,6 +2835,7 @@ export function seed(role: Role = "tech"): LabState {
         tests: ["hbv"],
         contact: "Sample reception",
         signed: false,
+        mon: PARTNER_MON.pb,
       },
       /* Invented: a private referral laboratory for tests the public network does not run. */
       {
@@ -2785,7 +2844,9 @@ export function seed(role: Role = "tech"): LabState {
         tests: ["pct", "b12"],
         contact: "Client services desk, Monday to Saturday 07:00 – 19:00",
         signed: true,
+        mon: PARTNER_MON.pc,
       },
+      ...soPartners(),
     ],
     connections: [
       {
@@ -2895,5 +2956,6 @@ export function seed(role: Role = "tech"): LabState {
     micro: microSeed(),
     pre: preSeed(),
     eqx: eqxSeed(),
+    soInvoices: soInvoices(),
   };
 }

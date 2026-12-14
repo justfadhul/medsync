@@ -1,0 +1,462 @@
+/**
+ * Send-out demo data for the Uganda referral mix: hub routes to the national reference laboratories (viral load,
+ * early infant diagnosis, TB culture and GeneXpert, histology), the private partner, signed hand-overs, transit
+ * readings, a lost box, a refused specimen, partner figures and one month's invoice. Patients, people, fees,
+ * targets, figures and references are invented; the public institutions' names are real, the private one is not.
+ */
+import type { Manifest, Partner, SendOut } from "./lab-data";
+import type { PartnerMon, SoInvoice } from "./lab-sendouts-data";
+
+/** Kind, route, agreed targets (demo), the last 90 days (demo) and EQA status, by partner. */
+export const PARTNER_MON: Record<string, PartnerMon> = {
+  pa: {
+    kind: "national",
+    route: "hub",
+    target: { hbv: 14, vl: 14, eid: 14 },
+    last90: { sent: 212, back: 198, inTarget: 171, rejected: 6, median: 11 },
+    eqa: { status: "not_on_file", note: "Ask the partner for its current certificate" },
+  },
+  pb: {
+    kind: "national",
+    route: "hub",
+    target: { hbv: 14 },
+    last90: { sent: 0, back: 0, inTarget: 0, rejected: 0, median: 0 },
+    eqa: { status: "not_on_file", note: "Not used yet" },
+  },
+  pc: {
+    kind: "private",
+    route: "direct",
+    target: { pct: 3, b12: 5 },
+    last90: { sent: 41, back: 39, inTarget: 30, rejected: 1, median: 4 },
+    eqa: {
+      status: "on_file",
+      note: "ISO 15189 certificate and last EQA report on file (demo)",
+      by: "Moses Tumusiime",
+      at: "Monday 2 November",
+    },
+  },
+  pd: {
+    kind: "national",
+    route: "hub",
+    target: { xpert: 3, tbc: 56 },
+    last90: { sent: 64, back: 58, inTarget: 49, rejected: 4, median: 3 },
+    eqa: {
+      status: "asked",
+      note: "Asked by email",
+      by: "Moses Tumusiime",
+      at: "Tuesday 1 December",
+    },
+  },
+  pe: {
+    kind: "national",
+    route: "hub",
+    target: { histo: 14 },
+    last90: { sent: 18, back: 15, inTarget: 9, rejected: 2, median: 16 },
+    eqa: { status: "not_on_file", note: "Ask the partner for its current certificate" },
+  },
+};
+
+export const soPartners = (): Partner[] => [
+  {
+    id: "pd",
+    name: "National TB Reference Laboratory",
+    tests: ["tbc", "xpert"],
+    contact: "Sample reception, weekdays 08:00 – 17:00",
+    signed: true,
+    mon: PARTNER_MON.pd,
+  },
+  {
+    id: "pe",
+    name: "Department of Pathology, Makerere University",
+    tests: ["histo"],
+    contact: "Histology reception, weekdays 08:00 – 16:00",
+    signed: true,
+    mon: PARTNER_MON.pe,
+  },
+];
+
+const HUB_RIDER = "Hub rider, Ivan Kato";
+
+export const soSendouts = (): SendOut[] => [
+  {
+    id: "RF-208",
+    spec: "LB-4131",
+    pt: "p12",
+    test: "vl",
+    partner: "pa",
+    stage: "to_refer",
+    route: "hub",
+    payer: "programme",
+    due: "Friday 25 December",
+    events: [{ at: "today 10:05", what: "Moved to To refer", by: "Denis Opio" }],
+  },
+  {
+    id: "RF-200",
+    spec: "LB-4132",
+    pt: "p14",
+    test: "vl",
+    partner: "pa",
+    stage: "out",
+    route: "hub",
+    payer: "programme",
+    formNo: "VL-55120",
+    manifest: "MF-27",
+    sent: "Monday 7 December",
+    due: "Monday 21 December",
+    transit: { hours: 31, min: 17, max: 27, how: "Box logger, read at the partner" },
+    custody: [
+      {
+        step: "packed",
+        at: "Monday 7 December, 08:10",
+        by: "Denis Opio",
+        signed: "Denis Opio",
+      },
+      {
+        step: "courier",
+        at: "Monday 7 December, 09:00",
+        by: "Denis Opio",
+        signed: HUB_RIDER,
+      },
+      {
+        step: "hub",
+        at: "Monday 7 December, 11:30",
+        by: "Hub",
+        signed: "Hub laboratory, J. Atim",
+      },
+      {
+        step: "received",
+        at: "Tuesday 8 December, 14:20",
+        by: "Hub sample tracking",
+        signed: "Partner reception, R. Mukasa",
+        note: "Partner reference VL-55120",
+      },
+    ],
+    events: [
+      { at: "Monday 7 December", what: "Handed to the courier on MF-27", by: "Denis Opio" },
+      { at: "Tuesday 8 December", what: "Received by the partner (hub tracking)", by: "Hub" },
+    ],
+  },
+  {
+    id: "RF-198",
+    spec: "LB-4133",
+    pt: "p23",
+    test: "eid",
+    partner: "pa",
+    stage: "out",
+    route: "hub",
+    payer: "programme",
+    formNo: "EID-30417",
+    manifest: "MF-27",
+    sent: "Monday 7 December",
+    due: "Monday 21 December",
+    transit: { hours: 52, min: 19, max: 28, how: "Box logger, read at the partner" },
+    custody: [
+      {
+        step: "packed",
+        at: "Monday 7 December, 08:10",
+        by: "Denis Opio",
+        signed: "Denis Opio",
+      },
+      {
+        step: "courier",
+        at: "Monday 7 December, 09:00",
+        by: "Denis Opio",
+        signed: HUB_RIDER,
+      },
+      {
+        step: "hub",
+        at: "Monday 7 December, 11:30",
+        by: "Hub",
+        signed: "Hub laboratory, J. Atim",
+      },
+      {
+        step: "received",
+        at: "Tuesday 8 December, 14:20",
+        by: "Hub sample tracking",
+        signed: "Partner reception, R. Mukasa",
+        note: "Partner reference EID-30417",
+      },
+    ],
+    events: [
+      { at: "Monday 7 December", what: "Handed to the courier on MF-27", by: "Denis Opio" },
+      { at: "Tuesday 8 December", what: "Received by the partner (hub tracking)", by: "Hub" },
+    ],
+  },
+  {
+    id: "RF-193",
+    spec: "LB-4066",
+    pt: "p20",
+    test: "xpert",
+    partner: "pd",
+    stage: "out",
+    route: "hub",
+    payer: "programme",
+    formNo: "NTRL-7781",
+    manifest: "MF-26",
+    sent: "Wednesday 9 December",
+    due: "Saturday 12 December",
+    transit: { hours: 46, min: 4, max: 11, how: "Thermometer at the hub" },
+    custody: [
+      {
+        step: "packed",
+        at: "Wednesday 9 December, 07:50",
+        by: "Esther Kyomuhendo",
+        signed: "Esther Kyomuhendo",
+      },
+      {
+        step: "courier",
+        at: "Wednesday 9 December, 08:30",
+        by: "Esther Kyomuhendo",
+        signed: HUB_RIDER,
+      },
+      {
+        step: "hub",
+        at: "Wednesday 9 December, 10:45",
+        by: "Hub",
+        signed: "Hub laboratory, J. Atim",
+      },
+    ],
+    events: [
+      {
+        at: "Wednesday 9 December",
+        what: "Handed to the courier on MF-26",
+        by: "Esther Kyomuhendo",
+      },
+    ],
+  },
+  {
+    id: "RF-192",
+    spec: "LB-4064",
+    pt: "p18",
+    test: "tbc",
+    partner: "pd",
+    stage: "out",
+    route: "hub",
+    payer: "programme",
+    formNo: "NTRL-7780",
+    manifest: "MF-26",
+    sent: "Wednesday 9 December",
+    due: "Wednesday 3 February",
+    custody: [
+      {
+        step: "packed",
+        at: "Wednesday 9 December, 07:50",
+        by: "Esther Kyomuhendo",
+        signed: "Esther Kyomuhendo",
+      },
+      {
+        step: "courier",
+        at: "Wednesday 9 December, 08:30",
+        by: "Esther Kyomuhendo",
+        signed: HUB_RIDER,
+      },
+    ],
+    problem: {
+      kind: "lost",
+      at: "Thursday 10 December, 16:10",
+      by: "Esther Kyomuhendo",
+      reason: "Not in the box signed in at the hub",
+      steps: [
+        {
+          at: "Thursday 10 December, 16:20",
+          what: "Asked the hub: one falcon tube short against the manifest",
+          by: "Esther Kyomuhendo",
+        },
+        {
+          at: "today 08:15",
+          what: "Asked the courier: not found in the cool box",
+          by: "Esther Kyomuhendo",
+        },
+      ],
+    },
+    events: [
+      {
+        at: "Wednesday 9 December",
+        what: "Handed to the courier on MF-26",
+        by: "Esther Kyomuhendo",
+      },
+      { at: "Thursday 10 December", what: "Reported missing in transit", by: "Esther Kyomuhendo" },
+    ],
+  },
+  {
+    id: "RF-191",
+    spec: "LB-4052",
+    pt: "p17",
+    test: "histo",
+    partner: "pe",
+    stage: "out",
+    route: "hub",
+    payer: "patient",
+    formNo: "PATH-1290",
+    manifest: "MF-25",
+    sent: "Friday 4 December",
+    due: "Friday 18 December",
+    custody: [
+      {
+        step: "packed",
+        at: "Friday 4 December, 08:00",
+        by: "Denis Opio",
+        signed: "Denis Opio",
+      },
+      { step: "courier", at: "Friday 4 December, 08:40", by: "Denis Opio", signed: HUB_RIDER },
+      {
+        step: "received",
+        at: "Monday 7 December, 10:05",
+        by: "Denis Opio",
+        signed: "Histology reception, P. Nakato",
+        note: "Partner reference PATH-1290",
+      },
+    ],
+    problem: {
+      kind: "rejected",
+      at: "Wednesday 9 December, 11:30",
+      by: "Denis Opio",
+      reason: "Request form missing or does not match: site of biopsy not written",
+      steps: [],
+    },
+    events: [
+      { at: "Friday 4 December", what: "Handed to the courier on MF-25", by: "Denis Opio" },
+      { at: "Wednesday 9 December", what: "Refused by the partner", by: "Denis Opio" },
+    ],
+  },
+  /* Filed November referrals to the private partner, for the invoice. */
+  {
+    id: "RF-195",
+    spec: "LB-3921",
+    pt: "p5",
+    test: "pct",
+    partner: "pc",
+    stage: "back",
+    route: "direct",
+    payer: "patient",
+    formNo: "KRD-19880",
+    sent: "Thursday 12 November",
+    due: "Monday 16 November",
+    filed: true,
+    backVia: "paper",
+    result: {
+      value: "0.31",
+      unit: "µg/L",
+      range: "not printed",
+      by: "Denis Opio",
+      checkedBy: "Esther Kyomuhendo",
+    },
+    events: [
+      { at: "Monday 16 November", what: "Paper result entered and filed", by: "Denis Opio" },
+    ],
+  },
+  {
+    id: "RF-196",
+    spec: "LB-3954",
+    pt: "p6",
+    test: "b12",
+    partner: "pc",
+    stage: "back",
+    route: "direct",
+    payer: "patient",
+    formNo: "KRD-19977",
+    sent: "Tuesday 17 November",
+    due: "Monday 23 November",
+    filed: true,
+    backVia: "sms_printer",
+    result: {
+      value: "412",
+      unit: "ng/L",
+      range: "not printed",
+      by: "Sarah Nabirye",
+      checkedBy: "Denis Opio",
+    },
+    events: [
+      {
+        at: "Monday 23 November",
+        what: "SMS printer result entered and filed",
+        by: "Sarah Nabirye",
+      },
+    ],
+  },
+  {
+    id: "RF-197",
+    spec: "LB-3970",
+    pt: "p9",
+    test: "b12",
+    partner: "pc",
+    stage: "back",
+    route: "direct",
+    payer: "patient",
+    formNo: "KRD-20012",
+    sent: "Friday 20 November",
+    due: "Wednesday 25 November",
+    filed: true,
+    backVia: "paper",
+    result: {
+      value: "268",
+      unit: "ng/L",
+      range: "not printed",
+      by: "Esther Kyomuhendo",
+      checkedBy: "Sarah Nabirye",
+    },
+    events: [
+      {
+        at: "Wednesday 25 November",
+        what: "Paper result entered and filed",
+        by: "Esther Kyomuhendo",
+      },
+    ],
+  },
+];
+
+export const soManifests = (): Manifest[] => [
+  {
+    id: "MF-27",
+    partner: "pa",
+    items: ["RF-200", "RF-198"],
+    state: "received",
+    prints: 1,
+    courier: `${HUB_RIDER}, Monday 7 December`,
+    hub: { at: "Monday 7 December, 11:30", signed: "Hub laboratory, J. Atim" },
+    received: {
+      at: "Tuesday 8 December, 14:20",
+      signed: "Partner reception, R. Mukasa",
+      ref: "Batch 8812",
+    },
+  },
+  {
+    id: "MF-26",
+    partner: "pd",
+    items: ["RF-193", "RF-192"],
+    state: "handed_over",
+    prints: 1,
+    courier: `${HUB_RIDER}, Wednesday 9 December`,
+    hub: { at: "Wednesday 9 December, 10:45", signed: "Hub laboratory, J. Atim" },
+  },
+  {
+    id: "MF-25",
+    partner: "pe",
+    items: ["RF-191"],
+    state: "received",
+    prints: 1,
+    courier: `${HUB_RIDER}, Friday 4 December`,
+    received: {
+      at: "Monday 7 December, 10:05",
+      signed: "Histology reception, P. Nakato",
+      ref: "PATH-1290",
+    },
+  },
+];
+
+/** The private partner's November invoice (demo): one line not ours, one fee that differs, one missing. */
+export const soInvoices = (): SoInvoice[] => [
+  {
+    id: "INV-11",
+    partner: "pc",
+    month: "November 2026",
+    ref: "KRD/INV/2611-044",
+    state: "open",
+    lines: [
+      { ref: "KRD-19880", spec: "LB-3921", test: "pct", fee: 85000 },
+      { ref: "KRD-19977", spec: "LB-3954", test: "b12", fee: 65000 },
+      { ref: "KRD-20311", spec: "LB-4071", test: "b12", fee: 60000 },
+      { ref: "KRD-19902", spec: "LB-3990", test: "pct", fee: 85000 },
+    ],
+  },
+];

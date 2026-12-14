@@ -10,6 +10,16 @@ import type { EqExtra } from "./lab-equipment-data";
 import type { MenuState } from "./lab-menu-data";
 import type { MicroState } from "./lab-micro-data";
 import type { PreAsk, PreState } from "./lab-orders-data";
+import type {
+  BackVia,
+  Custody,
+  PartnerMon,
+  Payer,
+  Route,
+  SoInvoice,
+  SoProblem,
+  Transit,
+} from "./lab-sendouts-data";
 import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
@@ -87,6 +97,7 @@ export const PTS: Record<string, Pt> = {
   p20: { name: "Emmanuel Okot", no: "SH-0120", age: "16 y", sex: "Male" },
   p21: { name: "Winnie Babirye", no: "SH-0121", age: "44 y", sex: "Female" },
   p22: { name: "Godfrey Ouma", no: "SH-0122", age: "69 y", sex: "Male" },
+  p23: { name: "Baby of Sylvia Nalwoga", no: "SH-0123", age: "6 wk", sex: "Female" },
 };
 /** Name, then the second identifier: every row and every confirmation carries both. */
 export const ptLine = (id: string) => `${PTS[id]!.name} · ${PTS[id]!.no}`;
@@ -618,6 +629,62 @@ export const TESTS: Test[] = [
     specimen: "EDTA plasma",
     stated: 10080,
     partner: "pa",
+  },
+  /* Referral tests for the Uganda send-out mix (names from the catalogue proposal; stated times sample). */
+  {
+    id: "vl",
+    name: "HIV-1 viral load",
+    section: "ref",
+    on: "man",
+    unit: "per mL",
+    dp: 0,
+    specimen: "EDTA plasma",
+    stated: 20160,
+    partner: "pa",
+  },
+  {
+    id: "eid",
+    name: "HIV early infant diagnosis (DNA PCR)",
+    section: "ref",
+    on: "man",
+    unit: "",
+    dp: 0,
+    specimen: "Dried blood spot",
+    stated: 20160,
+    partner: "pa",
+  },
+  {
+    id: "tbc",
+    name: "TB culture (MGIT / LJ)",
+    section: "ref",
+    on: "man",
+    unit: "",
+    dp: 0,
+    specimen: "Sputum",
+    stated: 60480,
+    partner: "pd",
+  },
+  {
+    id: "xpert",
+    name: "GeneXpert MTB/RIF Ultra",
+    section: "ref",
+    on: "man",
+    unit: "",
+    dp: 0,
+    specimen: "Sputum",
+    stated: 4320,
+    partner: "pd",
+  },
+  {
+    id: "histo",
+    name: "Histology (tissue biopsy)",
+    section: "ref",
+    on: "man",
+    unit: "",
+    dp: 0,
+    specimen: "Tissue in formalin",
+    stated: 20160,
+    partner: "pe",
   },
   ...COMMON_TESTS(),
 ];
@@ -1285,6 +1352,15 @@ export interface SendOut {
   overdue?: boolean;
   events: { at: string; what: string; by: string }[];
   result?: { value: string; unit: string; range: string; checkedBy: string; by: string };
+  /** Send-outs (lab-sendouts-data.ts): route, signed hand-overs, transit reading, problems, who pays. */
+  route?: Route;
+  custody?: Custody[];
+  transit?: Transit;
+  problem?: SoProblem;
+  payer?: Payer;
+  backVia?: BackVia;
+  recollectOf?: string;
+  filed?: boolean;
 }
 export interface Manifest {
   id: string;
@@ -1293,6 +1369,9 @@ export interface Manifest {
   state: "open" | "sealed" | "handed_over" | "received";
   prints: number;
   courier?: string;
+  /** Signed in at the hub, and received at the partner (who signed, their reference). */
+  hub?: { at: string; signed: string };
+  received?: { at: string; signed: string; ref: string };
 }
 export interface Unmatched {
   id: string;
@@ -1309,6 +1388,8 @@ export interface Partner {
   tests: string[];
   contact: string;
   signed: boolean;
+  /** Kind, route, agreed targets, the last 90 days and EQA status (lab-sendouts-data.ts; demo figures). */
+  mon?: PartnerMon;
 }
 export interface Connection {
   id: string;
@@ -1407,6 +1488,8 @@ export interface LabState {
   unmatched: Unmatched[];
   partners: Partner[];
   connections: Connection[];
+  /** Partner invoices for the monthly fee reconciliation (lab-sendouts-data.ts; demo). */
+  soInvoices?: SoInvoice[];
   downtime: DowntimePeriod[];
   forms: PaperForm[];
   drills: Drill[];
@@ -1629,6 +1712,8 @@ export type Ask =
   | { kind: "seal"; id: string }
   | { kind: "back"; id: string }
   | { kind: "match"; id: string }
+  /** Send-out acts (lab-sendouts-dialogs.tsx): handover, hub, receive, lost, reject, close, eqa, invoice. */
+  | { kind: "so"; act: string; id: string }
   | { kind: "qcrun"; plan?: string }
   | { kind: "qcplan" }
   | { kind: "qcfix"; id: string }

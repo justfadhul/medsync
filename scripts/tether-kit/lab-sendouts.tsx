@@ -2,11 +2,21 @@
  * Send-outs (live: /lab/send-outs). Send-outs keeps the live tabs: the board
  * (To refer, On a manifest, Out, Back), manifests (sealed and printed without names; a reprint says "Copy"),
  * results waiting for a match (reconciled by a person against a referral; never created, never picked), partners
- * and connections.
+ * and connections. Each hand-over is signed (packed, courier, hub, partner); a box can be reported missing and
+ * traced, or refused by the partner, and either is closed as found, recollected or cancelled. Transit readings are
+ * checked against published stability rules (lab-sendouts-data.ts); partners, fees and invoices have their views
+ * (lab-sendouts-views.tsx) and the acts their dialogs (lab-sendouts-dialogs.tsx).
  */
 import type { Manifest, Partner, SendOut, SoStage, Unmatched } from "./lab-data";
 import { useState } from "react";
-import { PackageIcon, SendIcon, TimerIcon, UndoIcon } from "lucide-react";
+import {
+  PackageIcon,
+  SearchXIcon,
+  SendIcon,
+  ThermometerIcon,
+  TimerIcon,
+  UndoIcon,
+} from "lucide-react";
 
 import {
   Board,
@@ -38,8 +48,23 @@ import {
 } from "./desk-parts";
 import { log, NOW, PTS, SO_WORD, STAFF, test, useLab } from "./lab-data";
 import { byLine, opts, reasonOf, Recorded } from "./lab-parts";
+import {
+  BACK_VIA_WORD,
+  breached,
+  checkWord,
+  CUSTODY_WORD,
+  feeOf,
+  OUTCOME_WORD,
+  PAYER_WORD,
+  ROUTE_WORD,
+  STABILITY,
+  transitCheck,
+  ugx,
+} from "./lab-sendouts-data";
+import { SendoutActDialogs, TransitTag } from "./lab-sendouts-dialogs";
+import { FeesView, PartnersView, TransitView } from "./lab-sendouts-views";
 
-type SoView = "board" | "manifests" | "match" | "partners" | "connections";
+type SoView = "board" | "manifests" | "match" | "partners" | "transit" | "fees" | "connections";
 const STAGES: SoStage[] = ["to_refer", "on_manifest", "out", "back"];
 const MF_WORD: Record<Manifest["state"], string> = {
   open: "Open",
@@ -54,6 +79,9 @@ const MF_TAG: Record<Manifest["state"], "todo" | "doing" | "live" | "done"> = {
   received: "done",
 };
 const partnerName = (ps: Partner[], id: string) => ps.find((p) => p.id === id)?.name ?? id;
+/** An open problem: missing in transit or refused, not closed yet. */
+const openProblem = (x: SendOut) => !!x.problem && !x.problem.outcome;
+const PROBLEM_WORD = { lost: "Missing in transit", rejected: "Refused by the partner" } as const;
 
 /* ─── Send-outs ───────────────────────────────────────────────────────────────────────────────────── */
 
@@ -61,22 +89,41 @@ export function SendoutsPage() {
   const { s, mut, say, me, setAsk, view, setView } = useLab();
   const [v, open] = view("sendouts", "board").split("|") as [SoView, string?];
   const set = (x: SoView, id?: string) => setView("sendouts", id ? `${x}|${id}` : x);
-  const [stage, setStage] = useState<SoStage | "overdue" | "">("");
+  const [stage, setStage] = useState<SoStage | "overdue" | "problem" | "breach" | "">("");
   const [layout, setLayout] = useState<"board" | "list">("board");
   const [partner, setPartner] = useState("");
-  const rows = s.sendouts.filter(
+  const live = s.sendouts.filter((x) => !x.filed && x.problem?.outcome !== "cancelled");
+  const rows = live.filter(
     (x) =>
       (!partner || x.partner === partner) &&
-      (!stage || (stage === "overdue" ? x.overdue : x.stage === stage)),
+      (!stage ||
+        (stage === "overdue"
+          ? x.overdue
+          : stage === "problem"
+            ? openProblem(x)
+            : stage === "breach"
+              ? breached(transitCheck(x))
+              : x.stage === stage)),
   );
-  const byPartner = s.sendouts.filter((x) => !partner || x.partner === partner);
+  const byPartner = live.filter((x) => !partner || x.partner === partner);
   const cols = [
     ...STAGES.filter((g) => g !== "back").map((g) => ({
       key: g,
       title: SO_WORD[g],
-      cards: byPartner.filter((x) => x.stage === g && !(g === "out" && x.overdue)),
+      cards: byPartner.filter(
+        (x) => x.stage === g && !(g === "out" && (x.overdue || openProblem(x))),
+      ),
     })),
-    { key: "overdue", title: "Overdue", cards: byPartner.filter((x) => x.overdue) },
+    {
+      key: "overdue",
+      title: "Overdue",
+      cards: byPartner.filter((x) => x.overdue && !openProblem(x)),
+    },
+    {
+      key: "problem",
+      title: "Missing or refused",
+      cards: byPartner.filter(openProblem),
+    },
     {
       key: "back",
       title: "Back, to enter or file",
@@ -94,36 +141,24 @@ export function SendoutsPage() {
     });
     say(`${m.id} printed. It says "Copy".`);
   };
-  const advance = (m: Manifest) => {
-    mut((d) => {
-      const x = d.manifests.find((y) => y.id === m.id)!;
-      if (x.state === "sealed") {
-        x.state = "handed_over";
-        for (const id of x.items) {
-          const so = d.sendouts.find((y) => y.id === id);
-          if (so) {
-            so.stage = "out";
-            so.sent = NOW.day;
-            so.events.push({
-              at: `today ${NOW.time}`,
-              what: `Handed to the courier on ${m.id}`,
-              by: me,
-            });
-          }
-        }
-      } else x.state = "received";
-      log(
-        d,
-        me,
-        "Send-outs",
-        x.state === "handed_over"
-          ? "Handed a manifest to the courier"
-          : "Marked a manifest received",
-        m.id,
-      );
+  const viaHub = (m: Manifest) =>
+    s.partners.find((p) => p.id === m.partner)?.mon?.route === "hub" && !m.hub;
+  const advance = (m: Manifest) =>
+    setAsk({
+      kind: "so",
+      act: m.state === "sealed" ? "handover" : viaHub(m) ? "hub" : "receive",
+      id: m.id,
     });
-    say(m.state === "sealed" ? `${m.id} is with the courier.` : `${m.id} received by the partner.`);
+  const file = (x: SendOut) => {
+    mut((d) => {
+      const y = d.sendouts.find((z) => z.id === x.id)!;
+      y.filed = true;
+      y.events.push({ at: `today ${NOW.time}`, what: "Filed", by: me });
+      log(d, me, "Send-outs", "Filed a send-out", `${x.id} · ${test(x.test).name}`);
+    });
+    say("Filed. It stays under Fees.");
   };
+  const nBreach = live.filter((x) => breached(transitCheck(x))).length;
   return (
     <>
       <Views
@@ -134,7 +169,7 @@ export function SendoutsPage() {
           {
             value: "board",
             label: "Board",
-            count: s.sendouts.filter((x) => x.stage !== "back" || !x.result).length,
+            count: live.filter((x) => x.stage !== "back" || !x.result).length,
           },
           {
             value: "manifests",
@@ -143,6 +178,12 @@ export function SendoutsPage() {
           },
           { value: "match", label: "Waiting for a match", count: waiting.length },
           { value: "partners", label: "Partners" },
+          { value: "transit", label: "Transit", count: nBreach },
+          {
+            value: "fees",
+            label: "Fees",
+            count: (s.soInvoices ?? []).filter((i) => i.state !== "reconciled").length,
+          },
           { value: "connections", label: "Connections" },
         ]}
       />
@@ -177,11 +218,33 @@ export function SendoutsPage() {
               },
               {
                 label: "Back to enter",
-                value: s.sendouts.filter((x) => x.stage === "back" && !x.result).length,
+                value: live.filter((x) => x.stage === "back" && !x.result).length,
                 note: "Paper results in",
                 icon: UndoIcon,
                 open: () => flip("back"),
                 on: stage === "back",
+              },
+              {
+                label: "Missing or refused",
+                value: live.filter(openProblem).length,
+                note: "Trace, recollect or cancel",
+                icon: SearchXIcon,
+                open: () => {
+                  setLayout("list");
+                  flip("problem");
+                },
+                on: stage === "problem",
+              },
+              {
+                label: "Transit limit passed",
+                value: nBreach,
+                note: "Time or temperature",
+                icon: ThermometerIcon,
+                open: () => {
+                  setLayout("list");
+                  flip("breach");
+                },
+                on: stage === "breach",
               },
             ]}
           />
@@ -231,16 +294,25 @@ export function SendoutsPage() {
                     <span className="text-cap text-tk-ink-2">
                       {partnerName(s.partners, x.partner)}
                     </span>
+                    {breached(transitCheck(x)) ? (
+                      <span className="flex">
+                        <TransitTag c={transitCheck(x)} />
+                      </span>
+                    ) : null}
                     <span className="text-cap text-tk-ink-3">
-                      {x.stage === "back"
-                        ? x.result
-                          ? "Entered · file it"
-                          : "Paper · enter the result"
-                        : x.overdue
-                          ? `Over its due date (${x.due})`
-                          : x.stage === "to_refer"
-                            ? "Pack onto a manifest"
-                            : `Due ${x.due}`}
+                      {openProblem(x)
+                        ? PROBLEM_WORD[x.problem!.kind]
+                        : x.recollectOf && x.stage === "to_refer"
+                          ? `Recollection for ${x.recollectOf}`
+                          : x.stage === "back"
+                            ? x.result
+                              ? "Entered · file it"
+                              : "Paper · enter the result"
+                            : x.overdue
+                              ? `Over its due date (${x.due})`
+                              : x.stage === "to_refer"
+                                ? "Pack onto a manifest"
+                                : `Due ${x.due}`}
                     </span>
                   </button>
                 )}
@@ -263,6 +335,10 @@ export function SendoutsPage() {
                       <span className="flex flex-wrap gap-1">
                         {x.overdue ? <Tag state="doing">Overdue</Tag> : null}
                         {x.stage === "back" && !x.result ? <Tag state="doing">To enter</Tag> : null}
+                        {openProblem(x) ? (
+                          <Tag state="doing">{PROBLEM_WORD[x.problem!.kind]}</Tag>
+                        ) : null}
+                        {breached(transitCheck(x)) ? <TransitTag c={transitCheck(x)} /> : null}
                       </span>
                     </span>
                   ),
@@ -275,10 +351,13 @@ export function SendoutsPage() {
                 },
                 { key: "due", head: "Due back", cell: (x) => x.due },
               ]}
-              groups={STAGES.map((g) => ({
-                title: SO_WORD[g],
-                rows: rows.filter((x) => x.stage === g),
-              }))}
+              groups={[
+                { title: "Missing or refused", rows: rows.filter(openProblem) },
+                ...STAGES.map((g) => ({
+                  title: SO_WORD[g],
+                  rows: rows.filter((x) => x.stage === g && !openProblem(x)),
+                })),
+              ]}
               rowKey={(x) => x.id}
               open={v === "board" ? (open ?? null) : null}
               onOpen={(k) => set("board", k ?? undefined)}
@@ -293,8 +372,74 @@ export function SendoutsPage() {
                       ["Manifest", x.manifest ?? "None yet"],
                       ["Sent", x.sent ?? "Not yet"],
                       ["Due back", `${x.due} (the partner's stated time, sample)`],
+                      ["Route", x.route ? ROUTE_WORD[x.route] : "Not recorded"],
+                      [
+                        "Who pays",
+                        `${x.payer ? PAYER_WORD[x.payer] : "Not recorded"}${
+                          feeOf(x.partner, x.test)
+                            ? ` · ${ugx(feeOf(x.partner, x.test)!.fee)} (demo)`
+                            : ""
+                        }`,
+                      ],
+                      [
+                        "Transit",
+                        <span key="t" className="flex flex-col items-start gap-0.5">
+                          <TransitTag c={transitCheck(x)} />
+                          <span className="text-cap text-tk-ink-3">
+                            {x.transit
+                              ? `${x.transit.hours} h, ${x.transit.min} to ${x.transit.max} °C · `
+                              : ""}
+                            {checkWord(transitCheck(x))}
+                          </span>
+                        </span>,
+                      ],
                     ]}
                   />
+                  {x.problem ? (
+                    <Inset>
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                        {PROBLEM_WORD[x.problem.kind]}
+                        {x.problem.outcome ? (
+                          <Tag state="done">{OUTCOME_WORD[x.problem.outcome]}</Tag>
+                        ) : (
+                          <Tag state="doing">Open</Tag>
+                        )}
+                      </span>
+                      <span className="text-cap text-tk-ink-2">
+                        {x.problem.reason} · {x.problem.at}, {x.problem.by}
+                      </span>
+                      {x.problem.steps.map((st, i) => (
+                        <span key={i} className="text-cap text-tk-ink-2">
+                          {st.what} · {st.at}, {st.by}
+                        </span>
+                      ))}
+                      {x.problem.closed ? (
+                        <span className="text-cap text-tk-ink-2">
+                          Closed {x.problem.closed}
+                          {x.problem.recollect ? ` · new referral ${x.problem.recollect}` : ""}
+                        </span>
+                      ) : null}
+                    </Inset>
+                  ) : null}
+                  {x.custody?.length ? (
+                    <div className="flex flex-col gap-1.5">
+                      <PeekHead>Chain of custody</PeekHead>
+                      <Timeline
+                        label={`${x.id} hand-overs`}
+                        events={x.custody.map((c, i) => {
+                          const [day, time] = c.at.includes(", ")
+                            ? c.at.split(", ")
+                            : ["today", c.at.replace("today ", "")];
+                          return {
+                            key: `${i}`,
+                            at: time!,
+                            title: `${CUSTODY_WORD[c.step]}: ${c.signed}`,
+                            by: `${day === "today" ? "Today" : day} · recorded by ${c.by}${c.note ? ` · ${c.note}` : ""}`,
+                          };
+                        })}
+                      />
+                    </div>
+                  ) : null}
                   {x.result ? (
                     <Inset>
                       <span className="font-medium">
@@ -303,7 +448,8 @@ export function SendoutsPage() {
                       </span>
                       <span className="text-cap text-tk-ink-2">
                         As printed by the partner: range {x.result.range}. Entered by {x.result.by},
-                        checked by {x.result.checkedBy}.
+                        checked by {x.result.checkedBy}
+                        {x.backVia ? `, from the ${BACK_VIA_WORD[x.backVia].toLowerCase()}` : ""}.
                       </span>
                     </Inset>
                   ) : null}
@@ -334,7 +480,37 @@ export function SendoutsPage() {
                         Open manifest {x.manifest}
                       </Button>
                     ) : null}
-                    {(x.stage === "out" || x.stage === "back") && !x.result ? (
+                    {openProblem(x) ? (
+                      <Button
+                        size="s"
+                        tone="primary"
+                        onClick={() => setAsk({ kind: "so", act: "close", id: x.id })}
+                      >
+                        {x.problem!.kind === "lost" ? "Trace or close" : "Recollect or cancel"}
+                      </Button>
+                    ) : null}
+                    {x.stage === "out" && !x.problem && !x.result ? (
+                      <>
+                        <Button
+                          size="s"
+                          onClick={() => setAsk({ kind: "so", act: "lost", id: x.id })}
+                        >
+                          Report missing
+                        </Button>
+                        <Button
+                          size="s"
+                          onClick={() => setAsk({ kind: "so", act: "reject", id: x.id })}
+                        >
+                          Partner refused it
+                        </Button>
+                      </>
+                    ) : null}
+                    {x.stage === "back" && x.result && !x.filed ? (
+                      <Button size="s" onClick={() => file(x)}>
+                        File
+                      </Button>
+                    ) : null}
+                    {(x.stage === "out" || x.stage === "back") && !x.result && !openProblem(x) ? (
                       <Button
                         size="s"
                         tone="primary"
@@ -343,7 +519,7 @@ export function SendoutsPage() {
                         Enter the paper result
                       </Button>
                     ) : null}
-                    {x.overdue ? (
+                    {x.overdue && !openProblem(x) ? (
                       <Button
                         size="s"
                         onClick={() => {
@@ -387,7 +563,9 @@ export function SendoutsPage() {
                     <Code>{m.id}</Code> · {partnerName(s.partners, m.partner)}
                   </span>
                   <span className="flex flex-wrap gap-1">
-                    <Tag state={MF_TAG[m.state]}>{MF_WORD[m.state]}</Tag>
+                    <Tag state={MF_TAG[m.state]}>
+                      {m.state === "handed_over" && m.hub ? "At the hub" : MF_WORD[m.state]}
+                    </Tag>
                   </span>
                 </span>
               ),
@@ -435,6 +613,16 @@ export function SendoutsPage() {
               {m.courier ? (
                 <span className="text-cap text-tk-ink-2">Courier: {m.courier}</span>
               ) : null}
+              {m.hub ? (
+                <span className="text-cap text-tk-ink-2">
+                  Hub: signed in by {m.hub.signed}, {m.hub.at}
+                </span>
+              ) : null}
+              {m.received ? (
+                <span className="text-cap text-tk-ink-2">
+                  Partner: signed for by {m.received.signed}, {m.received.at}, ref {m.received.ref}
+                </span>
+              ) : null}
               <span className="flex flex-wrap gap-1.5">
                 {m.state === "open" ? (
                   <Button
@@ -448,7 +636,11 @@ export function SendoutsPage() {
                 ) : null}
                 {m.state === "sealed" || m.state === "handed_over" ? (
                   <Button size="s" tone="primary" onClick={() => advance(m)}>
-                    {m.state === "sealed" ? "Handed to the courier" : "Received by the partner"}
+                    {m.state === "sealed"
+                      ? "Hand to the courier"
+                      : viaHub(m)
+                        ? "Signed in at the hub"
+                        : "Received by the partner"}
                   </Button>
                 ) : null}
                 {m.prints ? (
@@ -512,51 +704,11 @@ export function SendoutsPage() {
           )}
         />
       ) : v === "partners" ? (
-        <PeekTable<Partner>
-          label="Partners"
-          cols={[
-            {
-              key: "n",
-              head: "Partner",
-              cell: (p) => (
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-ui text-tk-ink font-semibold">{p.name}</span>
-                  <span className="flex flex-wrap gap-1">
-                    {p.signed ? (
-                      <Tag state="done">Signed</Tag>
-                    ) : (
-                      <Tag>Waiting for a second signature</Tag>
-                    )}
-                  </span>
-                </span>
-              ),
-            },
-            {
-              key: "t",
-              head: "Tests",
-              wide: true,
-              cell: (p) => p.tests.map((t) => test(t).name).join(", "),
-            },
-          ]}
-          groups={[{ title: "", rows: s.partners }]}
-          rowKey={(p) => p.id}
-          open={open ?? null}
-          onOpen={(k) => set("partners", k ?? undefined)}
-          empty="No partner yet."
-          peek={(p) => (
-            <PeekFacts
-              items={[
-                ["Contact", p.contact],
-                ["Tests", p.tests.map((t) => test(t).name).join(", ")],
-                [
-                  "Send-outs now",
-                  `${s.sendouts.filter((x) => x.partner === p.id && x.stage !== "back").length}`,
-                ],
-                ["Can be used", p.signed ? "Yes" : "Not until signed in Set-up"],
-              ]}
-            />
-          )}
-        />
+        <PartnersView open={open} onOpen={(id) => set("partners", id)} />
+      ) : v === "transit" ? (
+        <TransitView />
+      ) : v === "fees" ? (
+        <FeesView />
       ) : (
         <div className="flex flex-col gap-3">
           <span className="text-cap text-tk-ink-3">
@@ -600,7 +752,12 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [triple, setTriple] = useState(false);
   const [attached, setAttached] = useState(false);
   const [cold, setCold] = useState(false);
+  const [payer, setPayer] = useState<keyof typeof PAYER_WORD | "">(
+    so.payer ?? feeOf(so.partner, so.test)?.payer ?? "",
+  );
   const p = s.partners.find((x) => x.id === partner)!;
+  const rule = STABILITY[so.test];
+  const fee = feeOf(partner, so.test);
   const openMf = s.manifests.find((m) => m.partner === partner && m.state === "open");
   const onMf = openMf
     ? openMf.items.map((i) => s.sendouts.find((y) => y.id === i)).filter((y) => !!y)
@@ -623,7 +780,9 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
             ? "Write the partner's form number"
             : !triple || !attached || !cold
               ? "Tick every packing check"
-              : undefined
+              : !payer
+                ? "Choose who pays"
+                : undefined
       }
       onSubmit={() => {
         let mf = openMf?.id;
@@ -640,6 +799,14 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
             formNo: form.trim(),
             manifest: mf,
             stage: "on_manifest" as const,
+            payer: payer || undefined,
+            route: p.mon?.route ?? x.route,
+          });
+          (x.custody ??= []).push({
+            step: "packed",
+            at: `today ${NOW.time}`,
+            by: me,
+            signed: me,
           });
           x.events.push({
             at: `today ${NOW.time}`,
@@ -663,6 +830,10 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 `Form ${form.trim() || "…"}`,
                 openMf ? `On manifest ${openMf.id}` : "On a new manifest",
                 `Back by ${so.due}, the partner's stated time`,
+                p.mon ? ROUTE_WORD[p.mon.route] : null,
+                payer
+                  ? `Paid by: ${PAYER_WORD[payer]}${fee ? `, ${ugx(fee.fee)} (demo fee)` : ""}`
+                  : "Paid by: …",
                 "The manifest shows the specimen number, never the name",
                 byLine(me),
               ]}
@@ -725,12 +896,27 @@ function SendDialog({ id, onClose }: { id: string; onClose: () => void }) {
             onChange={(e) => setAttached(e.target.checked)}
           />
           <Checkbox
-            label="Kept as the partner's sheet says for this test"
-            note="Temperature and time are on their sheet, not here"
+            label={
+              rule
+                ? `Kept as the transit rule says: ${rule.holds.map((h) => h.words).join("; ")}`
+                : "Kept as the partner's sheet says for this test"
+            }
+            note={
+              rule
+                ? `${rule.sample} · ${rule.source}. Sample, not CSO-signed`
+                : "No transit rule is set here: follow the partner's sheet"
+            }
             checked={cold}
             onChange={(e) => setCold(e.target.checked)}
           />
         </Group>
+        <ChipPick<keyof typeof PAYER_WORD>
+          label="Who pays"
+          value={payer}
+          onChange={setPayer}
+          options={opts(PAYER_WORD)}
+          note={fee ? `Fee ${ugx(fee.fee)} (demo)` : "No fee agreed for this partner and test"}
+        />
       </DialogCols>
     </FormDialog>
   );
@@ -861,32 +1047,42 @@ function BackDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [range, setRange] = useState("");
   const [scan, setScan] = useState(false);
   const [second, setSecond] = useState("");
+  const [via, setVia] = useState<"paper" | "sms_printer" | "">("");
+  const [again, setAgain] = useState("");
+  const same = again.trim() !== "" && again.trim() === value.trim();
   return (
     <FormDialog
       open
       wide
       onClose={onClose}
       title={`Paper result back · ${test(so.test).name}`}
-      description="Typed from the partner's printed report and checked by a second person."
+      description="Typed from the partner's report and typed again by a second person."
       submit="Enter the result"
       missing={
-        !ident
-          ? "Check the name and number on the report"
-          : !value.trim()
-            ? "Type the value"
-            : !unit.trim()
-              ? "Type the unit as printed"
-              : !scan
-                ? "Attach the scan of the report"
-                : !second
-                  ? "Choose the second checker"
-                  : undefined
+        !via
+          ? "Say how it came back"
+          : !ident
+            ? "Check the name and number on the report"
+            : !value.trim()
+              ? "Type the value"
+              : !unit.trim()
+                ? "Type the unit as printed"
+                : !scan
+                  ? "Attach the scan of the report"
+                  : !second
+                    ? "Choose the second checker"
+                    : !again.trim()
+                      ? "The second checker types the value from the report"
+                      : !same
+                        ? "The two entries differ: read the report together"
+                        : undefined
       }
       onSubmit={() => {
         mut((d) => {
           const x = d.sendouts.find((y) => y.id === id)!;
           x.stage = "back";
           x.overdue = false;
+          x.backVia = via || undefined;
           x.result = {
             value: value.trim(),
             unit: unit.trim(),
@@ -896,7 +1092,7 @@ function BackDialog({ id, onClose }: { id: string; onClose: () => void }) {
           };
           x.events.push({
             at: `today ${NOW.time}`,
-            what: `Paper result entered, checked by ${second}`,
+            what: `${via ? BACK_VIA_WORD[via] : "Paper"} result entered, typed again by ${second}`,
             by: me,
           });
           log(
@@ -920,12 +1116,22 @@ function BackDialog({ id, onClose }: { id: string; onClose: () => void }) {
               `${pt.name} · ${pt.no}`,
               `As printed by ${partnerName(s.partners, so.partner)}${range.trim() ? `, range ${range.trim()}` : ""}`,
               "The partner's unit and range are kept as printed; nothing is converted",
-              `Checked by ${second || "…"}`,
+              via ? `From the ${BACK_VIA_WORD[via].toLowerCase()}` : "From: …",
+              `Typed again by ${second || "…"}${again.trim() ? (same ? ", the same" : ", different") : ""}`,
               byLine(me),
             ]}
           />
         }
       >
+        <ChipPick<"paper" | "sms_printer">
+          label="Came back as"
+          value={via}
+          onChange={setVia}
+          options={[
+            { value: "paper", label: BACK_VIA_WORD.paper },
+            { value: "sms_printer", label: BACK_VIA_WORD.sms_printer },
+          ]}
+        />
         <Checkbox
           label={`The report names ${pt.name}, ${pt.no}`}
           note="Different name or number: set it aside for a match instead"
@@ -952,7 +1158,9 @@ function BackDialog({ id, onClose }: { id: string; onClose: () => void }) {
           hint="Typed from the report; the desk does not check it"
         />
         <Checkbox
-          label="Scan of the report attached"
+          label={
+            via === "sms_printer" ? "Photo of the slip attached" : "Scan of the report attached"
+          }
           checked={scan}
           onChange={(e) => setScan(e.target.checked)}
         />
@@ -966,6 +1174,26 @@ function BackDialog({ id, onClose }: { id: string; onClose: () => void }) {
             label: p.name,
           }))}
         />
+        {second ? (
+          <div className="flex flex-col gap-1">
+            <span className="text-cap text-tk-ink-2 font-medium">
+              {second} types the value from the report
+            </span>
+            <Input
+              aria-label={`Value typed again by ${second}`}
+              value={again}
+              onChange={(e) => setAgain(e.target.value)}
+              className={cx("w-40", NUM)}
+            />
+            <span className="text-cap text-tk-ink-3">
+              {again.trim()
+                ? same
+                  ? "Both entries are the same"
+                  : "Different from the first entry"
+                : "Read from the report, not copied from the first entry"}
+            </span>
+          </div>
+        ) : null}
       </DialogCols>
     </FormDialog>
   );
@@ -1114,6 +1342,8 @@ export function SendoutDialogs() {
       return <BackDialog id={ask.id} onClose={close} />;
     case "match":
       return <MatchDialog id={ask.id} onClose={close} />;
+    case "so":
+      return <SendoutActDialogs />;
     default:
       return null;
   }

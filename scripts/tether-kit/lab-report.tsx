@@ -55,6 +55,7 @@ import {
 } from "./lab-data";
 import { PrintPreview } from "./lab-print";
 import { critHit, flagOf, rangeFor } from "./lab-ranges";
+import { PendingOut } from "./lab-sendouts-views";
 import { partsOf, valuesOf } from "./lab-workspace";
 
 /* ─── What the report says, worked out from the specimen ──────────────────────────────────────────── */
@@ -680,6 +681,8 @@ export function ReportDoc({ sp }: { sp: Spec }) {
           </ul>
         </section>
       ) : null}
+
+      <PendingOut pt={sp.pt} />
 
       <section aria-label="Signed off" className="border-tk-line border-t pt-3">
         <Facts
