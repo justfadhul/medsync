@@ -66,6 +66,18 @@ import {
   TESTS,
   useLab,
 } from "./lab-data";
+import { LIS_WORD, moreOf } from "./lab-equipment-data";
+import {
+  HeldPanel,
+  holding,
+  LisTag,
+  ModulesPanel,
+  MoreDialogs,
+  PowerView,
+  ReliabilityView,
+  ServicePanel,
+  UsersPanel,
+} from "./lab-equipment-more";
 import { byLine, opts, QcTag, reasonOf, Recorded } from "./lab-parts";
 import { StockFlags } from "./lab-stock";
 
@@ -146,6 +158,8 @@ export const uptimeOf = (e: Equipment) =>
   e.state === "retired" || e.state === "pending"
     ? null
     : Math.max(0, Math.floor((1 - downMins(e) / MONTH_MINS) * 1000) / 10);
+const modsOut = (s: LabState, e: Equipment) =>
+  (moreOf(s, e.id).modules ?? []).filter((m) => m.state !== "in_use").length;
 const openFault = (e: Equipment) => e.faults?.find((f) => f.open);
 const testsOn = (e: Equipment) => (e.analyser ? TESTS.filter((t) => t.on === e.analyser) : []);
 const OPEN_WORK: Stage[] = ["received", "analyser"];
@@ -168,6 +182,7 @@ const SEC_SHORT: Record<SectionId, string> = {
 
 /** The instrument's state: in service and down with an icon and a word; the rest are workflow. */
 export function EqStatus({ e, more }: { e: Equipment; more?: boolean }) {
+  const { s } = useLab();
   return (
     <span className="flex flex-wrap gap-1">
       {e.state === "down" ? (
@@ -180,21 +195,30 @@ export function EqStatus({ e, more }: { e: Equipment; more?: boolean }) {
         <Tag state="done">Retired</Tag>
       )}
       {tempOut(e) ? <StatusTag tone="caution">Outside its band</StatusTag> : null}
+      {modsOut(s, e) ? (
+        <StatusTag tone="caution">
+          {modsOut(s, e)} module{modsOut(s, e) === 1 ? "" : "s"} out
+        </StatusTag>
+      ) : null}
       {more && pmOverdue(e) ? <Tag state="doing">PM overdue</Tag> : null}
       {more && calOverdue(e) ? <Tag state="doing">Calibration overdue</Tag> : null}
+      {more && holding(s, e) ? <Tag state="doing">Holding results</Tag> : null}
     </span>
   );
 }
 
 /* ─── The page ───────────────────────────────────────────────────────────────────────────────────── */
 
-type EqView = "register" | "due" | "uptime";
+type EqView = "register" | "due" | "uptime" | "reliability" | "power";
 
 export function EquipmentPage() {
   const { s, view, setView, ask } = useLab();
   const raw = view("equipment", "register");
   const card = s.equipment.find((e) => e.id === raw);
-  const v: EqView = raw === "due" || raw === "uptime" ? raw : "register";
+  const v: EqView =
+    raw === "due" || raw === "uptime" || raw === "reliability" || raw === "power"
+      ? raw
+      : "register";
   const due = dueRows(s);
   return (
     <>
@@ -206,9 +230,21 @@ export function EquipmentPage() {
           { value: "register", label: "Register", count: s.equipment.filter(live).length },
           { value: "due", label: "Due this week", count: due.length },
           { value: "uptime", label: "Uptime" },
+          { value: "reliability", label: "MTBF and MTTR" },
+          { value: "power", label: "Power and rooms" },
         ]}
       />
-      {v === "due" ? <DueView /> : v === "uptime" ? <UptimeView /> : <Register />}
+      {v === "due" ? (
+        <DueView />
+      ) : v === "uptime" ? (
+        <UptimeView />
+      ) : v === "reliability" ? (
+        <ReliabilityView />
+      ) : v === "power" ? (
+        <PowerView />
+      ) : (
+        <Register />
+      )}
       {card && !ask ? (
         <EquipmentCard e={card} onClose={() => setView("equipment", "register")} />
       ) : null}
@@ -225,7 +261,9 @@ type Only =
   | "warranty"
   | "contract"
   | "pending"
-  | "retired";
+  | "retired"
+  | "holding"
+  | "manual";
 const ONLY_WORD: Record<Exclude<Only, "">, string> = {
   down: "Down",
   overdue: "PM or calibration overdue",
@@ -235,27 +273,33 @@ const ONLY_WORD: Record<Exclude<Only, "">, string> = {
   contract: "Under a service contract",
   pending: "Awaiting verification",
   retired: "Retired",
+  holding: "Holding results",
+  manual: "LIS manual entry",
 };
-const matches = (k: Only, e: Equipment) =>
-  k === "retired"
-    ? e.state === "retired"
-    : !live(e)
-      ? false
-      : k === ""
-        ? true
-        : k === "down"
-          ? e.state === "down"
-          : k === "overdue"
-            ? pmOverdue(e) || calOverdue(e)
-            : k === "week"
-              ? dueWeek(e)
-              : k === "temps"
-                ? tempsDue(e) || tempOut(e)
-                : k === "warranty"
-                  ? e.warrantyOk === false
-                  : k === "contract"
-                    ? !!e.contract
-                    : e.state === "pending";
+const matches = (k: Only, e: Equipment, s: LabState) =>
+  k === "holding"
+    ? holding(s, e)
+    : k === "manual"
+      ? e.state !== "retired" && moreOf(s, e.id).lis.state === "manual"
+      : k === "retired"
+        ? e.state === "retired"
+        : !live(e)
+          ? false
+          : k === ""
+            ? true
+            : k === "down"
+              ? e.state === "down"
+              : k === "overdue"
+                ? pmOverdue(e) || calOverdue(e)
+                : k === "week"
+                  ? dueWeek(e)
+                  : k === "temps"
+                    ? tempsDue(e) || tempOut(e)
+                    : k === "warranty"
+                      ? e.warrantyOk === false
+                      : k === "contract"
+                        ? !!e.contract
+                        : e.state === "pending";
 const STATE_RANK: Record<EqState, number> = { down: 0, pending: 1, in_service: 2, retired: 3 };
 
 function Register() {
@@ -268,15 +312,15 @@ function Register() {
   const needle = q.trim().toLowerCase();
   const rows = s.equipment.filter(
     (e) =>
-      matches(only, e) &&
+      matches(only, e, s) &&
       (!sec || e.section === sec) &&
       (!type || e.type === type) &&
       (!needle ||
-        [e.name, e.make, e.serial, e.asset, e.location, e.kind].some((x) =>
-          x?.toLowerCase().includes(needle),
+        [e.name, e.make, e.serial, e.asset, e.location, e.kind, moreOf(s, e.id).supplier].some(
+          (x) => x?.toLowerCase().includes(needle),
         )),
   );
-  const n = (k: Only) => s.equipment.filter((e) => matches(k, e)).length;
+  const n = (k: Only) => s.equipment.filter((e) => matches(k, e, s)).length;
   const flip = (k: Only) => setOnly(only === k ? "" : k);
   const types = (Object.keys(TYPE_WORD) as EqType[]).filter((t) =>
     s.equipment.some((e) => e.type === t && live(e)),
@@ -527,6 +571,12 @@ function Register() {
               ),
             },
             {
+              key: "lis",
+              head: "LIS",
+              sort: (a, b) => moreOf(s, a.id).lis.state.localeCompare(moreOf(s, b.id).lis.state),
+              cell: (e) => <LisTag s={s} e={e} short />,
+            },
+            {
               key: "fault",
               head: "Last fault",
               sort: (a, b) => Number(!!openFault(b)) - Number(!!openFault(a)),
@@ -547,7 +597,8 @@ function Register() {
           ]}
         />
         <p className="text-cap text-tk-ink-3 border-tk-line m-0 border-t px-3 py-2">
-          Sample register: makes, serials and contracts are invented. Uptime counts from 1 December.
+          Sample register: makes, serials, suppliers and contracts are invented. Uptime counts from
+          1 December.
         </p>
       </div>
     </>
@@ -784,7 +835,7 @@ function UptimeView() {
 
 /* ─── One instrument ─────────────────────────────────────────────────────────────────────────────── */
 
-type CardTab = "about" | "pm" | "cal" | "faults" | "temps";
+type CardTab = "about" | "pm" | "cal" | "faults" | "temps" | "users" | "modules" | "service";
 
 function EquipmentCard({ e, onClose }: { e: Equipment; onClose: () => void }) {
   const { s, setAsk, lead } = useLab();
@@ -796,12 +847,18 @@ function EquipmentCard({ e, onClose }: { e: Equipment; onClose: () => void }) {
     ? s.items.filter((it) => it.for.some((t) => tests.some((x) => x.id === t)))
     : [];
   const cold = !!e.band;
+  const more = moreOf(s, e.id);
   const tabs: { value: CardTab; label: string }[] = [
     { value: "about", label: "Overview" },
     { value: "pm", label: `Maintenance · ${tasks(e).length}` },
     { value: "cal", label: `Calibration · ${e.cals?.length ?? 0}` },
     { value: "faults", label: `Faults · ${e.faults?.length ?? 0}` },
     ...(cold ? [{ value: "temps" as const, label: "Temperatures" }] : []),
+    { value: "users", label: `Users · ${more.users.length}` },
+    ...(more.modules
+      ? [{ value: "modules" as const, label: `Modules · ${more.modules.length}` }]
+      : []),
+    { value: "service", label: "Service, spares, LIS" },
   ];
   return (
     <FormDialog
@@ -847,14 +904,20 @@ function EquipmentCard({ e, onClose }: { e: Equipment; onClose: () => void }) {
             "Service contract",
             e.contract ? `${e.contract.who}, ${e.contract.ref}, to ${e.contract.until}` : "None",
           ],
+          ["Supplier", more.supplier ?? "Not recorded"],
+          ["Installed", more.installed ?? "Not recorded"],
+          ["LIS", LIS_WORD[more.lis.state]],
           ["Software", e.firmware ?? "Not recorded"],
           ["Uptime this month", u === null ? "Not counted" : `${u} %`],
         ]}
       />
-      <Segments label="Equipment views" value={tab} onChange={setTab} options={tabs} />
+      <div className="-mx-1 min-w-0 overflow-x-auto px-1 pb-1">
+        <Segments label="Equipment views" value={tab} onChange={setTab} options={tabs} />
+      </div>
       {tab === "about" ? (
         <div className="grid gap-4 @3xl:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">
+            <HeldPanel e={e} />
             <PeekHead>Verification before use</PeekHead>
             <Related
               empty="Not verified yet: keep it out of service."
@@ -894,6 +957,12 @@ function EquipmentCard({ e, onClose }: { e: Equipment; onClose: () => void }) {
         <CalTable e={e} />
       ) : tab === "faults" ? (
         <FaultTable e={e} />
+      ) : tab === "users" ? (
+        <UsersPanel e={e} />
+      ) : tab === "modules" ? (
+        <ModulesPanel e={e} />
+      ) : tab === "service" ? (
+        <ServicePanel e={e} />
       ) : (
         <TempTable e={e} />
       )}
@@ -1695,6 +1764,23 @@ function BackIn({ e, onClose }: { e: Equipment; onClose: () => void }) {
           }
           if (pending)
             x.verified = { at: `today ${NOW.time}`, how: VERIFY_WORD[verify as Verify], by: me };
+          if (decon && d.eqx) {
+            d.eqx.more[x.id] ??= {
+              users: [],
+              decon: [],
+              spares: [],
+              lis: { state: "not_needed" },
+              past: [],
+            };
+            d.eqx.more[x.id]!.decon.unshift({
+              at: `today ${NOW.time}`,
+              why: "Before repair",
+              how: "Recorded with the repair",
+              by: me,
+              handedTo: of?.engineer,
+              form: card.trim() || undefined,
+            });
+          }
           x.logs.unshift({
             at: `today ${NOW.time}`,
             kind: "repair",
@@ -2190,6 +2276,9 @@ function AddDialog({ onClose }: { onClose: () => void }) {
   const [cond, setCond] = useState<keyof typeof COND_WORD | "">("");
   const [warranty, setWarranty] = useState("");
   const [contract, setContract] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [installed, setInstalled] = useState("");
+  const [lis, setLis] = useState<keyof typeof LIS_WORD | "">("");
   const [verify, setVerify] = useState<AddVerify | "">("");
   const dupes = s.equipment.filter(
     (e) =>
@@ -2221,11 +2310,13 @@ function AddDialog({ onClose }: { onClose: () => void }) {
                     ? "Say how the lab holds it"
                     : !cond
                       ? "Choose its condition when received"
-                      : !verify
-                        ? "Say how it was verified"
-                        : goLive && !lead
-                          ? "Verification is approved by the lead; choose Not yet"
-                          : undefined
+                      : !lis
+                        ? "Say how its results reach the LIS"
+                        : !verify
+                          ? "Say how it was verified"
+                          : goLive && !lead
+                            ? "Verification is approved by the lead; choose Not yet"
+                            : undefined
       }
       onSubmit={() => {
         mut((d) => {
@@ -2277,6 +2368,17 @@ function AddDialog({ onClose }: { onClose: () => void }) {
               },
             ],
           });
+          d.eqx ??= { more: {}, power: [], rooms: [] };
+          d.eqx.more[`eq${d.seq}`] = {
+            supplier: supplier.trim() || undefined,
+            installed: installed.trim() || undefined,
+            users: [],
+            decon: [],
+            spares: [],
+            lis: { state: lis as keyof typeof LIS_WORD },
+            past: [],
+            months: 1,
+          };
           log(d, me, "Equipment", "Added equipment", `${name.trim()} · ${serial.trim()}`);
         });
         say(
@@ -2299,6 +2401,9 @@ function AddDialog({ onClose }: { onClose: () => void }) {
                 `Serial ${serial.trim() || "…"}${asset.trim() ? ` · asset ${asset.trim()}` : ""}`,
                 held &&
                   `${HELD_WORD[held]}${cond ? `, ${COND_WORD[cond].toLowerCase()}` : ""}, received ${NOW.day}`,
+                supplier.trim() && `Supplier: ${supplier.trim()}`,
+                installed.trim() && `Installed ${installed.trim()}`,
+                lis && `LIS: ${LIS_WORD[lis].toLowerCase()}`,
                 warranty.trim() && `Warranty until ${warranty.trim()}`,
                 contract.trim() && `Service contract: ${contract.trim()}`,
                 verify
@@ -2380,7 +2485,21 @@ function AddDialog({ onClose }: { onClose: () => void }) {
             value={contract}
             onChange={setContract}
           />
+          <TextField label="Supplier" optional value={supplier} onChange={setSupplier} />
+          <TextField
+            label="Installed on"
+            optional
+            value={installed}
+            onChange={setInstalled}
+            placeholder={NOW.day}
+          />
         </div>
+        <ChipPick<keyof typeof LIS_WORD>
+          label="Results to the LIS"
+          value={lis}
+          onChange={setLis}
+          options={opts(LIS_WORD)}
+        />
         <ChipPick<AddVerify>
           label="Verification before use"
           value={verify}
@@ -2537,5 +2656,5 @@ export function EquipmentDialogs() {
   if (ask.kind === "eqtemp") return <TempDialog key={ask.id} id={ask.id} onClose={close} />;
   if (ask.kind === "eqadd") return <AddDialog onClose={close} />;
   if (ask.kind === "eqretire") return <RetireDialog id={ask.id} onClose={close} />;
-  return null;
+  return <MoreDialogs ask={ask} onClose={close} />;
 }

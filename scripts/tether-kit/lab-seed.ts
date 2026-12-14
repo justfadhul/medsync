@@ -5,6 +5,7 @@
 import type { Audit, BinRow, LabState, QcPlan, QcRun, Role, Spec } from "./lab-data";
 
 import { evaluate, test } from "./lab-data";
+import { eqxSeed, MORE_EQUIPMENT } from "./lab-equipment-seed";
 import { menuSeed } from "./lab-menu-data";
 import { microSeed } from "./lab-micro-seed";
 import { preSeed, preSpecs } from "./lab-orders-seed";
@@ -2185,6 +2186,7 @@ export function seed(role: Role = "tech"): LabState {
           },
         ],
       },
+      ...MORE_EQUIPMENT,
     ],
     items: [
       {
@@ -2892,5 +2894,6 @@ export function seed(role: Role = "tech"): LabState {
     tx: txSeed(),
     micro: microSeed(),
     pre: preSeed(),
+    eqx: eqxSeed(),
   };
 }

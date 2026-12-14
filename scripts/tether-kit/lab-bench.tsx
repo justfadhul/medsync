@@ -74,6 +74,7 @@ import {
   TEST_SECTIONS,
   useLab,
 } from "./lab-data";
+import { cannotRun } from "./lab-equipment-data";
 import {
   byLine,
   ChipsMulti,
@@ -1017,6 +1018,7 @@ function LoadDialog({ ids, onClose }: { ids: string[]; onClose: () => void }) {
   const specs = s.specs.filter((x) => ids.includes(x.id));
   const chosen = specs.filter((x) => on.has(x.id));
   const down = chosen.find((x) => analyserDown(s, test(x.test).on));
+  const notAuth = chosen.map((x) => cannotRun(s, test(x.test), me)).find(Boolean);
   return (
     <FormDialog
       open
@@ -1030,7 +1032,9 @@ function LoadDialog({ ids, onClose }: { ids: string[]; onClose: () => void }) {
           ? "Choose at least one"
           : down
             ? `${analyser(test(down.test).on).name} is down`
-            : undefined
+            : notAuth
+              ? `${notAuth}: an authorised user loads it`
+              : undefined
       }
       onSubmit={() => {
         mut((d) => {

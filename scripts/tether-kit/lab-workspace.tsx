@@ -184,6 +184,15 @@ export function Acts({ sp, vals }: { sp: Spec; vals?: Record<string, string> }) 
             Override the QC hold
           </Button>
         ) : null}
+        {g.some((x) => x.id === "equipment" && !x.ok) ? (
+          <Button
+            size="s"
+            disabledReason={lead ? undefined : LEAD_ONLY}
+            onClick={() => setAsk({ kind: "eqoverride", id: sp.id })}
+          >
+            Override the equipment hold
+          </Button>
+        ) : null}
         <Button
           size="s"
           tone="primary"

@@ -6,6 +6,7 @@
  * signed for the demo; no delta limit or unit conversion appears. QC control targets are invented for the demo and say so.
  * The shape follows the live lab (`lib/lab/**`, `docs/lab/LAB-DOCUMENTATION.md`).
  */
+import type { EqExtra } from "./lab-equipment-data";
 import type { MenuState } from "./lab-menu-data";
 import type { MicroState } from "./lab-micro-data";
 import type { PreAsk, PreState } from "./lab-orders-data";
@@ -13,6 +14,7 @@ import type { TxAsk, TxState } from "./lab-transfusion-data";
 import type { RuleId, ZBand } from "./lab-westgard";
 import { createContext, useContext } from "react";
 
+import { equipmentGates } from "./lab-equipment-data";
 import { critHit } from "./lab-ranges";
 import { judge, westgard } from "./lab-westgard";
 
@@ -730,6 +732,8 @@ export interface Spec {
   critical?: { check: CheckKind; why?: string; by: string };
   /** QC held this result; the lead's override, with the reason. */
   qcOverride?: { why: string; by: string };
+  /** An instrument held this result (overdue PM or calibration, a failed reading); the lead's override. */
+  eqOverride?: { why: string; by: string };
   released?: string;
   releasedBy?: string;
   rejected?: {
@@ -1425,6 +1429,8 @@ export interface LabState {
   micro: MicroState;
   /** Ward orders, collection, labels and the acceptance check (lab-orders-data.ts). */
   pre: PreState;
+  /** Equipment beyond the register: users, modules, decontamination, spares, LIS, power, rooms. */
+  eqx?: EqExtra;
 }
 
 /* ─── Rules the desk computes from the sample (no number from a signed set) ──────────────────────── */
@@ -1525,6 +1531,7 @@ export function gates(s: LabState, sp: Spec) {
           ? `Beyond the critical limit: ${hits.join(", ")}. Mark it critical to phone it`
           : "Within the signed critical limits",
     },
+    ...equipmentGates(s, sp, t, ROLE_NAME[s.role]),
   ];
 }
 
@@ -1642,6 +1649,12 @@ export type Ask =
   | { kind: "eqtemp"; id: string }
   | { kind: "eqadd" }
   | { kind: "eqretire"; id: string }
+  | { kind: "eqoverride"; id: string }
+  | { kind: "equser"; id: string; name?: string }
+  | { kind: "eqdecon"; id: string }
+  | { kind: "eqmodule"; id: string; module: string }
+  | { kind: "eqpower" }
+  | { kind: "eqroom"; room?: string }
   | { kind: "stockin"; order?: string }
   | { kind: "issue"; item: string }
   | { kind: "count"; items: string[] }
