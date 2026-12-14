@@ -248,7 +248,10 @@ export function ResultSummary({
   const shown = reads.filter((r) => r.need);
   const one = shown.length === 1 ? shown[0]! : null;
   const flags = shown.filter(flagged);
-  const box = cx("flex min-w-0 flex-col gap-1", align === "end" && "items-end text-right");
+  const box = cx(
+    "flex min-w-0 flex-col gap-1",
+    align === "end" ? "items-end text-right" : "items-start",
+  );
   if (one)
     return (
       <span className={box}>
