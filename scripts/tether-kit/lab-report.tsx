@@ -31,10 +31,8 @@ import {
   Code,
   cx,
   Field,
-  FOCUS,
   ICON,
   Input,
-  LineChart,
   NUM,
   Segments,
   Sparkline,
@@ -64,8 +62,12 @@ const TODAY = `${NOW.day} ${YEAR}`;
 /** The laboratory's line on every report (the extension is invented for the demo and disclosed). */
 const LAB_NAME = `Laboratory, ${HOSPITAL}`;
 const LAB_CONTACT = "Lab reception, extension 214 (sample), open 24 hours";
-/** Tests whose result never goes out by SMS (counselling first, ISO 15189 7.4.1.4 d); the class list is sample. */
-const SMS_HOLD = new Set(["hbv"]);
+/**
+ * Tests whose values never go to the patient by SMS, WhatsApp, email or the app: the message says a result is
+ * ready and the clinician gives it (counselling first, ISO 15189 7.4.1.4 d). HIV is held by the owner's decision;
+ * the rest of the list is sample.
+ */
+const SMS_HOLD = new Set(["hiv", "hbv"]);
 
 /** "Grace Namutebi" as FAMILY, Given: the identity order of every single-patient view. */
 const familyFirst = (name: string) => {
@@ -175,14 +177,16 @@ const sourcesOf = (rows: ReportRow[]) => [
 
 /**
  * A short SMS: identifiers, the sample, the values with their units and High or Low in words. No diagnosis, no
- * clinical question, no advice. A critical result, or a test on the hold list, goes without its values: the
- * clinician speaks to the patient first.
+ * clinical question, no advice. A critical result goes without its values, and a test on the hold list without
+ * its values or its name: the clinician speaks to the patient first.
  */
 export function smsText(s: LabState, sp: Spec): string {
   const t = test(sp.test);
   const pt = PTS[sp.pt]!;
   const head = `${HOSPITAL} lab. ${sp.amended ? "Corrected result" : "Result"} for ${initialled(pt.name)} (${pt.no}), sample ${sp.id} of ${NOW.day.split(" ").slice(1).join(" ")} ${YEAR}.`;
-  if (sp.critical || SMS_HOLD.has(t.id))
+  if (SMS_HOLD.has(t.id))
+    return `${head} Your result is ready. Your clinician will talk it through with you.`;
+  if (sp.critical)
     return `${head} ${t.name}: your result is ready. Your clinician will talk it through with you.`;
   const rows = reportRows(s, sp);
   const line = (r: ReportRow) => {
@@ -455,63 +459,6 @@ export function Cumulative({ sp }: { sp: Spec }) {
   const cols = historyOf(s, sp);
   const earlier = cols.filter((c) => !c.now);
   const anyDemo = cols.some((c) => c.demo);
-  const numericParts = partsOf(t).filter(
-    (p) => cols.filter((c) => isNumber((c.values[p.id] ?? "").trim())).length >= 2,
-  );
-  const [sel, setSel] = useState(numericParts[0]?.id);
-  const part = numericParts.find((p) => p.id === sel) ?? numericParts[0];
-  const chart = (() => {
-    if (!part || !earlier.length) return null;
-    const r = rangeFor(keyOf(t, part.id), pt, part.dp, s.menu.ranges);
-    const pts = cols.map((c) => {
-      const v = (c.values[part.id] ?? "").trim();
-      return {
-        at: c.now ? "Now" : c.label.replace(/^[A-Za-z]+ /, ""),
-        value: isNumber(v) ? Number(v) : null,
-      };
-    });
-    const nums = pts.flatMap((x) => (x.value == null ? [] : [x.value]));
-    const last = nums.at(-1);
-    const prev = nums.at(-2);
-    const delta = last != null && prev != null ? last - prev : null;
-    const name = t.parts ? part.name : t.name;
-    return (
-      <div className="border-tk-line rounded-panel flex flex-col gap-2 border p-3 print:hidden">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-ui text-tk-ink font-semibold">{name}</span>
-          {last != null ? (
-            <span className={cx("text-ui text-tk-ink", NUM)}>
-              {last.toFixed(part.dp)} {part.unit}
-              {delta != null ? (
-                <span className="text-tk-ink-3">
-                  {" "}
-                  ·{" "}
-                  {delta === 0
-                    ? "no change"
-                    : `${delta > 0 ? "up" : "down"} ${Math.abs(delta).toFixed(part.dp)}`}{" "}
-                  since the last result
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-          <span className="text-cap text-tk-ink-3">
-            Reference {r.text}
-            {r.band ? ` · ${r.band}` : ""}
-          </span>
-        </div>
-        <LineChart
-          label={`${name} over time for ${pt.name}, oldest first: ${nums.join(", ")} ${part.unit}`}
-          unit={part.unit}
-          points={pts}
-          bands={
-            r.lo != null && r.hi != null ? [{ from: r.lo, to: r.hi, label: "Reference range" }] : []
-          }
-          height={160}
-          readout={{ label: `${name} results`, gap: "Not done" }}
-        />
-      </div>
-    );
-  })();
   return (
     <section aria-label="Earlier results" className="flex flex-col gap-2">
       <PeekHead>
@@ -520,7 +467,6 @@ export function Cumulative({ sp }: { sp: Spec }) {
           · {earlier.length} earlier result{earlier.length === 1 ? "" : "s"}
         </span>
       </PeekHead>
-      {chart}
       {!earlier.length ? (
         <span className="text-cap text-tk-ink-3">No earlier result for this patient.</span>
       ) : (
@@ -562,27 +508,13 @@ export function Cumulative({ sp }: { sp: Spec }) {
                   .filter(isNumber)
                   .map(Number);
                 return (
-                  <tr
-                    key={p.id}
-                    className={cx("align-top", t.parts && part?.id === p.id && "bg-tk-sunk")}
-                  >
+                  <tr key={p.id} className="align-top">
                     <th
                       scope="row"
                       className="text-cap text-tk-ink px-3 py-2 text-left font-medium"
                     >
                       <span className="flex flex-col">
-                        {t.parts && numericParts.some((x) => x.id === p.id) ? (
-                          <button
-                            type="button"
-                            className={cx("text-left underline-offset-2 hover:underline", FOCUS)}
-                            aria-pressed={part?.id === p.id}
-                            onClick={() => setSel(p.id)}
-                          >
-                            {p.name}
-                          </button>
-                        ) : (
-                          <span>{t.parts ? p.name : t.name}</span>
-                        )}
+                        <span>{t.parts ? p.name : t.name}</span>
                         <span className="text-tk-ink-3 font-normal">
                           {p.unit || "No unit"} · {r.text}
                         </span>
@@ -875,7 +807,9 @@ function SendPanel({ sp, sms, onDone }: { sp: Spec; sms: string; onDone: () => v
           ? "A notification that the result is ready. The app shows no values until the clinician has spoken to the patient"
           : "A notification that the result is ready. The app opens the report with its ranges and flags, behind the patient's sign-in"
         : held
-          ? "A short note that the result is ready, with no values: the clinician speaks to the patient first"
+          ? SMS_HOLD.has(t.id)
+            ? "A short note that a result is ready, with no values and no test name: the clinician gives it"
+            : "A short note that the result is ready, with no values: the clinician speaks to the patient first"
           : channel === "email"
             ? "The short text, with the report as a PDF"
             : "The short text below, with no diagnosis";
@@ -1116,9 +1050,11 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <span className="text-cap text-tk-ink-3">SMS for the patient</span>
         <span className="text-ui break-words select-all">{sms}</span>
         <span className="text-cap text-tk-ink-3">
-          {sp.critical || SMS_HOLD.has(t.id)
-            ? "Values held back: the clinician speaks to the patient first."
-            : "No diagnosis, no advice."}
+          {SMS_HOLD.has(t.id)
+            ? "On the hold list: no values and no test name. The clinician gives the result."
+            : sp.critical
+              ? "Values held back: the clinician speaks to the patient first."
+              : "No diagnosis, no advice."}
         </span>
       </Inset>
       {released ? <PrintCopy sp={sp} paper={paper} /> : null}
