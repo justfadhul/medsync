@@ -67,6 +67,20 @@ export const PTS: Record<string, Pt> = {
   p6: { name: "Brian Mugisha", no: "SH-0106", age: "12 y", sex: "Male" },
   p7: { name: "Juliet Atuhaire", no: "SH-0107", age: "29 y", sex: "Female" },
   p8: { name: "Samuel Wasswa", no: "SH-0108", age: "73 y", sex: "Male" },
+  p9: { name: "Shamim Nakawooya", no: "SH-0109", age: "26 y", sex: "Female" },
+  p10: { name: "Daniel Ochieng", no: "SH-0110", age: "9 y", sex: "Male" },
+  p11: { name: "Joan Nalubega", no: "SH-0111", age: "4 y", sex: "Female" },
+  p12: { name: "Henry Byaruhanga", no: "SH-0112", age: "47 y", sex: "Male" },
+  p13: { name: "Rebecca Akullo", no: "SH-0113", age: "19 y", sex: "Female" },
+  p14: { name: "Patrick Ssempala", no: "SH-0114", age: "62 y", sex: "Male" },
+  p15: { name: "Christine Nankya", no: "SH-0115", age: "31 y", sex: "Female" },
+  p16: { name: "Isaac Tumwine", no: "SH-0116", age: "2 y", sex: "Male" },
+  p17: { name: "Margaret Anyango", no: "SH-0117", age: "55 y", sex: "Female" },
+  p18: { name: "Ronald Kiggundu", no: "SH-0118", age: "38 y", sex: "Male" },
+  p19: { name: "Lydia Namirembe", no: "SH-0119", age: "23 y", sex: "Female" },
+  p20: { name: "Emmanuel Okot", no: "SH-0120", age: "16 y", sex: "Male" },
+  p21: { name: "Winnie Babirye", no: "SH-0121", age: "44 y", sex: "Female" },
+  p22: { name: "Godfrey Ouma", no: "SH-0122", age: "69 y", sex: "Male" },
 };
 /** Name, then the second identifier: every row and every confirmation carries both. */
 export const ptLine = (id: string) => `${PTS[id]!.name} · ${PTS[id]!.no}`;
@@ -78,6 +92,17 @@ export const SECTION_WORD: Record<SectionId, string> = {
   haem: "Haematology",
   ref: "Referred",
 };
+/**
+ * The bench sections a test can sit in: the three above, plus parasitology and serology, which run on the manual
+ * bench (the catalogue proposal's sections; equipment keeps the three above).
+ */
+export type TestSection = SectionId | "para" | "sero";
+export const TEST_SECTION_WORD: Record<TestSection, string> = {
+  ...SECTION_WORD,
+  para: "Parasitology",
+  sero: "Serology",
+};
+export const TEST_SECTIONS: TestSection[] = ["haem", "chem", "para", "sero", "ref"];
 export const ANALYSERS = [
   { id: "an1", name: "Chemistry analyser 1", section: "chem" as SectionId },
   { id: "an2", name: "Haematology analyser 1", section: "haem" as SectionId },
@@ -86,11 +111,26 @@ export const ANALYSERS = [
 export type AnalyserId = (typeof ANALYSERS)[number]["id"];
 export const analyser = (id: string) => ANALYSERS.find((a) => a.id === id)!;
 
+/**
+ * One result of a test. A numeric result is typed in its locked unit with its decimals; a coded result is picked
+ * from `choices`, the catalogue proposal's answer list (sample, not signed), and `abnormal` lists the answers the
+ * proposal marks abnormal. `when` makes a result needed only after other results took one of the given answers
+ * (species only once parasites are seen; the HIV tie-breaker only after test 1 reactive and test 2 non-reactive).
+ */
+export interface Part {
+  id: string;
+  name: string;
+  unit: string;
+  dp: number;
+  choices?: readonly string[];
+  abnormal?: readonly string[];
+  when?: readonly (readonly [string, readonly string[]])[];
+}
 /** Name, unit and decimals as the catalogue proposal gives them (sample, not signed). */
 export interface Test {
   id: string;
   name: string;
-  section: SectionId;
+  section: TestSection;
   on: AnalyserId;
   unit: string;
   dp: number;
@@ -99,7 +139,349 @@ export interface Test {
   stated: number;
   partner?: string;
   /** A whole test with several results: each with its own unit and decimals (catalogue proposal, sample). */
-  parts?: { id: string; name: string; unit: string; dp: number }[];
+  parts?: Part[];
+  /** A single coded result: its answer list and the answers marked abnormal (catalogue proposal, sample). */
+  choices?: readonly string[];
+  abnormal?: readonly string[];
+}
+/* ─── The high-volume tests of a regional referral hospital laboratory ──────────────────────────────── */
+
+/*
+ * Names, units, decimals, LOINC-matched results and the coded answer lists come from the catalogue proposal
+ * (docs/lab/test-menu-v2/lab-catalogue-v2.json and its v1 concepts; sample, not signed). The HIV parts follow the
+ * serial algorithm the proposal records from the Uganda 2022 consolidated guidelines: test 2 after a reactive
+ * test 1, the tie-breaker after reactive then non-reactive; kits are never named. Stated times are sample.
+ */
+const RDT = ["Non-reactive", "Reactive", "Invalid (no control line), repeat"] as const;
+const SEEN = ["Malaria parasites seen"] as const;
+const DIP = (name: string, id: string, choices: readonly string[], normal: number): Part => ({
+  id,
+  name,
+  unit: "",
+  dp: 0,
+  choices,
+  abnormal: choices.slice(normal),
+});
+const FEW = ["Not seen", "+ (few)", "++ (moderate)", "+++ (many)"] as const;
+const HPF = ["0–2", "3–5", "6–10", "11–20", "21–50", "> 50 (numerous, packed)"] as const;
+const num = (id: string, name: string, unit: string, dp: number): Part => ({ id, name, unit, dp });
+function COMMON_TESTS(): Test[] {
+  const X9 = "×10⁹/L";
+  return [
+    {
+      id: "cbc",
+      name: "Full blood count",
+      section: "haem",
+      on: "an2",
+      unit: X9,
+      dp: 2,
+      specimen: "EDTA whole blood",
+      stated: 120,
+      parts: [
+        num("wbc", "White cell count", X9, 2),
+        num("neut", "Neutrophils, absolute", X9, 2),
+        num("lymph", "Lymphocytes, absolute", X9, 2),
+        num("mono", "Monocytes, absolute", X9, 2),
+        num("eos", "Eosinophils, absolute", X9, 2),
+        num("baso", "Basophils, absolute", X9, 2),
+        num("rbc", "Red blood cell count", "×10¹²/L", 2),
+        num("hb", "Haemoglobin", "g/dL", 1),
+        num("hct", "Haematocrit", "%", 1),
+        num("mcv", "Mean cell volume", "fL", 1),
+        num("mch", "Mean cell haemoglobin", "pg", 1),
+        num("mchc", "Mean cell haemoglobin concentration", "g/dL", 1),
+        num("rdw", "Red cell distribution width (CV)", "%", 1),
+        num("plt", "Platelet count", X9, 0),
+      ],
+    },
+    {
+      id: "rft",
+      name: "Urea, electrolytes and creatinine (RFTs)",
+      section: "chem",
+      on: "an1",
+      unit: "mmol/L",
+      dp: 0,
+      specimen: "Serum",
+      stated: 180,
+      parts: [
+        num("na", "Sodium", "mmol/L", 0),
+        num("k", "Potassium", "mmol/L", 1),
+        num("cl", "Chloride", "mmol/L", 0),
+        num("urea", "Urea", "mmol/L", 1),
+        num("crea", "Creatinine", "µmol/L", 0),
+      ],
+    },
+    {
+      id: "lft",
+      name: "Liver function tests (LFTs)",
+      section: "chem",
+      on: "an1",
+      unit: "U/L",
+      dp: 0,
+      specimen: "Serum",
+      stated: 240,
+      parts: [
+        num("alt", "ALT", "U/L", 0),
+        num("ast", "AST", "U/L", 0),
+        num("alp", "Alkaline phosphatase", "U/L", 0),
+        num("tbil", "Bilirubin, total", "µmol/L", 0),
+        num("dbil", "Bilirubin, direct", "µmol/L", 1),
+        num("alb", "Albumin", "g/L", 0),
+      ],
+    },
+    {
+      id: "rbg",
+      name: "Random blood glucose (laboratory)",
+      section: "chem",
+      on: "an1",
+      unit: "mmol/L",
+      dp: 1,
+      specimen: "Fluoride plasma",
+      stated: 60,
+    },
+    {
+      id: "fbg",
+      name: "Fasting blood glucose",
+      section: "chem",
+      on: "an1",
+      unit: "mmol/L",
+      dp: 1,
+      specimen: "Fluoride plasma",
+      stated: 60,
+    },
+    {
+      id: "bs",
+      name: "Malaria blood smear (B/S for MPs)",
+      section: "para",
+      on: "man",
+      unit: "",
+      dp: 0,
+      specimen: "Capillary or EDTA blood, thick and thin films",
+      stated: 60,
+      parts: [
+        {
+          id: "mp",
+          name: "Malaria parasites",
+          unit: "",
+          dp: 0,
+          choices: ["No malaria parasites seen", ...SEEN],
+          abnormal: SEEN,
+        },
+        {
+          id: "mpsp",
+          name: "Plasmodium species seen",
+          unit: "",
+          dp: 0,
+          choices: [
+            "P. falciparum",
+            "P. malariae",
+            "P. ovale",
+            "P. vivax",
+            "P. knowlesi",
+            "Species not determined",
+          ],
+          abnormal: [
+            "P. falciparum",
+            "P. malariae",
+            "P. ovale",
+            "P. vivax",
+            "P. knowlesi",
+            "Species not determined",
+          ],
+          when: [["mp", SEEN]],
+        },
+        { ...num("mpd", "Parasite density (asexual)", "per µL", 0), when: [["mp", SEEN]] },
+      ],
+    },
+    {
+      id: "mrdt",
+      name: "Malaria rapid diagnostic test (mRDT)",
+      section: "para",
+      on: "man",
+      unit: "",
+      dp: 0,
+      specimen: "Capillary blood",
+      stated: 30,
+      choices: [
+        "Negative",
+        "P. falciparum positive (Pf line only)",
+        "Non-falciparum positive (Pan line only)",
+        "Pf and Pan positive",
+        "Invalid (no control line), repeat with a new RDT",
+      ],
+      abnormal: [
+        "P. falciparum positive (Pf line only)",
+        "Non-falciparum positive (Pan line only)",
+        "Pf and Pan positive",
+      ],
+    },
+    {
+      id: "ure",
+      name: "Urinalysis (urine R/E)",
+      section: "para",
+      on: "man",
+      unit: "",
+      dp: 0,
+      specimen: "Fresh midstream urine",
+      stated: 60,
+      parts: [
+        DIP(
+          "Colour",
+          "u_col",
+          [
+            "Pale yellow",
+            "Yellow",
+            "Amber, dark yellow",
+            "Other",
+            "Red, blood-stained",
+            "Brown, cola",
+          ],
+          4,
+        ),
+        DIP("Appearance", "u_app", ["Clear", "Slightly turbid", "Turbid, cloudy"], 2),
+        DIP("Leucocytes (dipstick)", "u_leu", ["Negative", "Trace", "1+", "2+", "3+"], 2),
+        DIP("Nitrite (dipstick)", "u_nit", ["Negative", "Positive"], 1),
+        DIP("Protein (dipstick)", "u_pro", ["Negative", "Trace", "1+", "2+", "3+", "4+"], 2),
+        DIP(
+          "Blood (dipstick)",
+          "u_bld",
+          ["Negative", "Trace, non-haemolysed", "Trace, haemolysed", "1+", "2+", "3+"],
+          1,
+        ),
+        DIP("Glucose (dipstick)", "u_glu", ["Negative", "Trace", "1+", "2+", "3+", "4+"], 1),
+        DIP("Ketones (dipstick)", "u_ket", ["Negative", "Trace", "1+", "2+", "3+"], 1),
+        DIP("Bilirubin (dipstick)", "u_bil", ["Negative", "1+", "2+", "3+"], 1),
+        DIP(
+          "Urobilinogen (dipstick)",
+          "u_ubg",
+          ["0.2 mg/dL (normal)", "1 mg/dL (normal)", "2 mg/dL", "4 mg/dL", "8 mg/dL"],
+          2,
+        ),
+        num("u_ph", "pH", "pH", 1),
+        num("u_sg", "Specific gravity", "", 3),
+        { ...DIP("Pus cells (microscopy)", "u_wbc", HPF, 2), unit: "per HPF" },
+        { ...DIP("Red cells (microscopy)", "u_rbc", HPF, 2), unit: "per HPF" },
+        DIP("Epithelial cells", "u_epi", FEW, 1),
+        DIP(
+          "Casts",
+          "u_cast",
+          [
+            "None seen",
+            "Hyaline casts",
+            "Granular casts",
+            "Red cell casts",
+            "White cell casts",
+            "Epithelial cell casts",
+            "Waxy casts",
+            "Fatty casts",
+          ],
+          2,
+        ),
+        DIP(
+          "Crystals",
+          "u_cry",
+          [
+            "None seen",
+            "Calcium oxalate",
+            "Uric acid",
+            "Amorphous urates",
+            "Amorphous phosphates",
+            "Triple phosphate",
+            "Other",
+            "Cystine",
+          ],
+          7,
+        ),
+        DIP("Yeast cells", "u_yst", FEW, 1),
+        DIP("Bacteria", "u_bac", FEW, 1),
+        DIP("Trichomonas vaginalis", "u_tv", ["Not seen", "Seen"], 1),
+      ],
+    },
+    {
+      id: "hiv",
+      name: "HIV rapid test (national algorithm)",
+      section: "sero",
+      on: "man",
+      unit: "",
+      dp: 0,
+      specimen: "Capillary or EDTA blood",
+      stated: 60,
+      parts: [
+        {
+          id: "hiv1",
+          name: "Test 1 (screening)",
+          unit: "",
+          dp: 0,
+          choices: RDT,
+          abnormal: ["Reactive"],
+        },
+        {
+          id: "hiv2",
+          name: "Test 2 (confirmatory)",
+          unit: "",
+          dp: 0,
+          choices: RDT,
+          abnormal: ["Reactive"],
+          when: [["hiv1", ["Reactive"]]],
+        },
+        {
+          id: "hiv3",
+          name: "Test 3 (tie-breaker)",
+          unit: "",
+          dp: 0,
+          choices: RDT,
+          abnormal: ["Reactive"],
+          when: [
+            ["hiv1", ["Reactive"]],
+            ["hiv2", ["Non-reactive"]],
+          ],
+        },
+        {
+          id: "hivr",
+          name: "HIV test outcome",
+          unit: "",
+          dp: 0,
+          choices: [
+            "HIV negative",
+            "HIV positive",
+            "HIV inconclusive, retest after 14 days",
+            "Second inconclusive, sample to UVRI",
+            "Discrepant on verification retest, sample to UVRI",
+          ],
+          abnormal: [
+            "HIV positive",
+            "HIV inconclusive, retest after 14 days",
+            "Second inconclusive, sample to UVRI",
+            "Discrepant on verification retest, sample to UVRI",
+          ],
+        },
+      ],
+    },
+    {
+      id: "hbsag",
+      name: "Hepatitis B surface antigen (HBsAg)",
+      section: "sero",
+      on: "man",
+      unit: "",
+      dp: 0,
+      specimen: "Capillary blood or serum",
+      stated: 60,
+      choices: RDT,
+      abnormal: ["Reactive"],
+    },
+    {
+      id: "syph",
+      name: "Syphilis rapid test (treponemal)",
+      section: "sero",
+      on: "man",
+      unit: "",
+      dp: 0,
+      specimen: "Capillary blood or serum",
+      stated: 60,
+      choices: RDT,
+      abnormal: ["Reactive"],
+    },
+  ];
 }
 export const TESTS: Test[] = [
   {
@@ -207,7 +589,7 @@ export const TESTS: Test[] = [
     dp: 2,
     specimen: "Serum",
     stated: 4320,
-    partner: "pa",
+    partner: "pc",
   },
   {
     id: "b12",
@@ -218,7 +600,7 @@ export const TESTS: Test[] = [
     dp: 0,
     specimen: "Serum",
     stated: 7200,
-    partner: "pa",
+    partner: "pc",
   },
   {
     id: "hbv",
@@ -229,8 +611,9 @@ export const TESTS: Test[] = [
     dp: 0,
     specimen: "EDTA plasma",
     stated: 10080,
-    partner: "pb",
+    partner: "pa",
   },
+  ...COMMON_TESTS(),
 ];
 export const test = (id: string) => TESTS.find((t) => t.id === id)!;
 export const WARDS = [
@@ -239,6 +622,7 @@ export const WARDS = [
   "Children's ward",
   "Medical outpatients",
   "Emergency unit",
+  "Antenatal clinic",
 ];
 
 /* ─── Specimens on the bench ─────────────────────────────────────────────────────────────────────── */
@@ -350,7 +734,7 @@ export interface Spec {
     recollect?: "urgent" | "routine";
   };
   downtimeForm?: string;
-  amended?: { from: string; why: string; by: string; at: string; told?: string };
+  amended?: { from: string; why: string; by: string; at: string; told?: string; part?: string };
   /** Minutes the specimen has waited since receipt (or collection, before receipt), at the desk's clock. */
   waited: number;
 }
@@ -369,6 +753,11 @@ const WARD_STAFF: Record<string, { orderer: string; collector: string; role: str
   },
   "Medical ward 3": { orderer: "Dr Joseph Mukasa", collector: "Nurse Mary Akot", role: "Nurse" },
   "Surgical ward 1": { orderer: "Dr Simon Ojok", collector: "Nurse Betty Apio", role: "Nurse" },
+  "Antenatal clinic": {
+    orderer: "Dr Annet Kyobe",
+    collector: "Midwife Prossy Nalwoga",
+    role: "Midwife",
+  },
 };
 export function specPeople(sp: Spec): { orderedBy: string; collectedBy: string; role: string } {
   const w = WARD_STAFF[sp.from] ?? { orderer: "Not recorded", collector: "Not recorded", role: "" };
@@ -402,7 +791,16 @@ export interface Alert {
   events: { at: string; what: string; by: string }[];
   calls: Call[];
   ack?: { by: string; at: string; how: "app" | "phone" };
+  /** For a test with several results: which result is beyond the limit, and its unit. */
+  part?: string;
+  unit?: string;
 }
+/** What an alert says: the result's name, value and unit. */
+export const alertResult = (a: Alert) => ({
+  name: a.part ?? test(a.test).name,
+  value: a.value,
+  unit: a.unit ?? test(a.test).unit,
+});
 export const LEVEL_WORD = ["The orderer", "Department contacts", "Hospital contacts"] as const;
 
 /* ─── Quality ────────────────────────────────────────────────────────────────────────────────────── */
@@ -1062,7 +1460,16 @@ export function gates(s: LabState, sp: Spec) {
     .filter((p) => critHit(t.parts ? p.id : t.id, vals[p.id] ?? "", s.menu.ranges))
     .map((p) => p.name);
   return [
-    { id: "units", label: "Units", ok: true, word: `Fixed by the test: ${t.unit}` },
+    {
+      id: "units",
+      label: "Units",
+      ok: true,
+      word: t.parts
+        ? "Fixed by the test for each result"
+        : t.choices
+          ? "A word from the test's own list"
+          : `Fixed by the test: ${t.unit}`,
+    },
     {
       id: "qc",
       label: "QC",

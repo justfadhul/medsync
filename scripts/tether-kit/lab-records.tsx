@@ -4,7 +4,7 @@
  * nothing under it says "No data", never 0 %); the HMIS 105 laboratory section from the research transcription in
  * data/lab (unverified, OA-1) taken through count, check, sign and export; and the audit trail.
  */
-import type { Audit, SectionId, Spec } from "./lab-data";
+import type { Audit, Spec, TestSection } from "./lab-data";
 import type { DateRange } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
 import {
@@ -44,11 +44,13 @@ import {
   NOW,
   PTS,
   REJECT_WORD,
-  SECTION_WORD,
+  TEST_SECTION_WORD as SECTION_WORD,
   test,
+  TEST_SECTIONS,
   useLab,
 } from "./lab-data";
 import { pctOr } from "./lab-parts";
+import { readSpec, ResultSummary } from "./lab-readout";
 
 const median = (xs: number[]) => {
   if (!xs.length) return null;
@@ -56,14 +58,17 @@ const median = (xs: number[]) => {
   const m = Math.floor(a.length / 2);
   return a.length % 2 ? a[m]! : Math.round((a[m - 1]! + a[m]!) / 2);
 };
-/** Tests whose register line is counted and never named (sample: the class list is the lead's, signed). */
-const RESTRICTED = new Set(["hbv"]);
+/**
+ * Tests whose register line is counted and never named (sample: the class list is the lead's, signed). HIV and
+ * syphilis carry the catalogue proposal's restricted classes (hiv, srh).
+ */
+const RESTRICTED = new Set(["hbv", "hiv", "syph"]);
 
 /* ─── Register ────────────────────────────────────────────────────────────────────────────────────── */
 
 export function RegisterPage() {
   const { s, mut, say, me } = useLab();
-  const [sec, setSec] = useState<SectionId | "all">("all");
+  const [sec, setSec] = useState<TestSection | "all">("all");
   const done = s.specs.filter((x) => x.stage === "released" || x.stage === "rejected");
   const rows = done.filter((x) => sec === "all" || test(x.test).section === sec);
   const shown = rows.filter((x) => !RESTRICTED.has(x.test));
@@ -90,7 +95,7 @@ export function RegisterPage() {
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-cap text-tk-ink-2 font-medium">{NOW.day}</span>
         <span className="flex flex-wrap gap-1.5">
-          {(["all", "chem", "haem", "ref"] as const).map((k) => (
+          {(["all", ...TEST_SECTIONS] as const).map((k) => (
             <FilterChip
               key={k}
               label={k === "all" ? "All sections" : SECTION_WORD[k]}
@@ -132,7 +137,7 @@ export function RegisterPage() {
                   {x.stage === "rejected" ? (
                     `Rejected: ${REJECT_WORD[x.rejected!.reason]}`
                   ) : (
-                    <span className={NUM}>{`${x.value} ${test(x.test).unit}`}</span>
+                    <ResultSummary reads={readSpec(x, s.menu.ranges)} />
                   )}
                 </td>
                 <td className="text-tk-ink-2 px-3 py-2">
@@ -203,7 +208,7 @@ export function ReportsPage() {
   const [period, setPeriod] = useState<Period>("today");
   const [range, setRange] = useState<DateRange>({ from: "", to: "" });
   const [ward, setWard] = useState("");
-  const [section, setSection] = useState<SectionId | "">("");
+  const [section, setSection] = useState<TestSection | "">("");
   const [priority, setPriority] = useState<"" | "urgent" | "routine">("");
   const [focus, setFocus] = useState<"tat" | "rej" | "crit">("tat");
   const today =
@@ -236,7 +241,7 @@ export function ReportsPage() {
     say(`${what} downloaded (demo: no file is made).`);
   };
   const bySection = (list: Spec[]) =>
-    (["chem", "haem", "ref"] as const).map((k) => ({
+    TEST_SECTIONS.map((k) => ({
       key: k,
       label: SECTION_WORD[k],
       value: list.filter((x) => test(x.test).section === k).length,
@@ -291,7 +296,7 @@ export function ReportsPage() {
             value={section}
             onChange={setSection}
             placeholder="All sections"
-            options={(["chem", "haem", "ref"] as const).map((k) => ({
+            options={TEST_SECTIONS.map((k) => ({
               value: k,
               label: SECTION_WORD[k],
             }))}
@@ -478,6 +483,26 @@ const REJECT_ROW: Record<string, string> = {
   delayed: "Too old specimen",
   wrong_container: "Specimen type unacceptable for required test",
 };
+/**
+ * A proposed mapping from the desk's tests to the 10.2 rows, counted from released specimens: a whole test counts
+ * once per row it maps to (renal profile rows per result); positive only for a malaria or HBsAg test with an
+ * abnormal word. Not signed (sample).
+ */
+const TEST_ROWS: Record<string, string[]> = {
+  cbc: ["HE02"],
+  bs: ["PS01"],
+  mrdt: ["PS02"],
+  hbsag: ["SR04"],
+  rft: ["RP01", "RP03", "RP04", "RP05"],
+  lft: ["LP01", "LP02", "LP03", "CX01", "CX04"],
+  rbg: ["CX03"],
+  fbg: ["CX03"],
+  ure: ["MB06"],
+};
+const POSITIVE = new Set(["bs", "mrdt", "hbsag"]);
+/** The 10.7 column a rejected specimen counts in, from its specimen type. */
+const rejectColumn = (specimen: string) =>
+  /urine/i.test(specimen) ? "Urine" : /stool/i.test(specimen) ? "Stool/Rectal Swab" : "Blood";
 const STATE_STEP = ["draft", "checked", "signed", "exported"] as const;
 
 export function HmisPage() {
@@ -492,13 +517,27 @@ export function HmisPage() {
     const out: Record<string, number> = {};
     for (const x of s.specs.filter((y) => y.stage === "rejected")) {
       const row = REJECT_ROW[x.rejected!.reason] ?? "Other reasons";
-      out[`${row}|Blood`] = (out[`${row}|Blood`] ?? 0) + 1;
+      const col = rejectColumn(test(x.test).specimen);
+      out[`${row}|${col}`] = (out[`${row}|${col}`] ?? 0) + 1;
+    }
+    for (const x of s.specs.filter((y) => y.stage === "released")) {
+      const pos = POSITIVE.has(x.test) && readSpec(x).some((r) => r.need && r.abn);
+      for (const code of TEST_ROWS[x.test] ?? []) {
+        out[`${code}|Number Done`] = (out[`${code}|Number Done`] ?? 0) + 1;
+        if (POSITIVE.has(x.test))
+          out[`${code}|Number Positive`] = (out[`${code}|Number Positive`] ?? 0) + (pos ? 1 : 0);
+      }
     }
     return out;
   }, [s.specs]);
+  const auto = (r: HmisRow, c: string) =>
+    sec === "10.7"
+      ? counted[`${r.label}|${c}`]
+      : sec === "10.2" && r.code
+        ? counted[`${r.code}|${c}`]
+        : undefined;
   const key = (r: HmisRow, c: string) => `${r.code ?? r.label}|${c}`;
-  const cell = (r: HmisRow, c: string) =>
-    (sec === "10.7" ? counted[`${r.label}|${c}`] : undefined) ?? h.hand[key(r, c)];
+  const cell = (r: HmisRow, c: string) => auto(r, c) ?? h.hand[key(r, c)];
   const locked = h.state !== "draft";
   const move = (to: (typeof STATE_STEP)[number], what: string) => {
     mut((d) => {
@@ -520,8 +559,8 @@ export function HmisPage() {
         <span className="font-medium">From the research transcription, unverified (OA-1)</span>
         <span className="text-cap text-tk-ink-2">
           Rows and columns come from data/lab/hmis105-2019-09.json, read from the 2019 print by text
-          extraction and not checked against the printed form or eHMIS. The rejection mapping is
-          proposed and unsigned. Counts are from the demo.
+          extraction and not checked against the printed form or eHMIS. The rejection and test
+          mappings are proposed and unsigned. Counts are from the demo.
         </span>
       </Inset>
       <div className={cx(CARD, "flex flex-col gap-3 p-4")}>
@@ -609,8 +648,10 @@ export function HmisPage() {
         </div>
         <span className="text-cap text-tk-ink-3 pb-2">
           {sec === "10.7"
-            ? "Blood column counted by the desk; the rest typed by hand."
-            : "Typed by hand: no signed mapping for this section yet."}
+            ? "Counted by the desk from today's rejections, by specimen; the rest typed by hand."
+            : sec === "10.2"
+              ? "Counted by the desk from today's released tests (proposed mapping); the rest typed by hand."
+              : "Typed by hand: no signed mapping for this section yet."}
         </span>
       </div>
       <div className={cx(CARD, "overflow-x-auto")}>
@@ -636,10 +677,10 @@ export function HmisPage() {
                   {r.group ? <span className="text-cap text-tk-ink-3"> · {r.group}</span> : null}
                 </td>
                 {section.columns.map((c) => {
-                  const auto = sec === "10.7" ? counted[`${r.label}|${c}`] : undefined;
+                  const counts = auto(r, c);
                   return (
                     <td key={c} className="px-2 py-1 text-right">
-                      {auto !== undefined || locked ? (
+                      {counts !== undefined || locked ? (
                         <span className={NUM}>{cell(r, c) ?? ""}</span>
                       ) : (
                         <Input

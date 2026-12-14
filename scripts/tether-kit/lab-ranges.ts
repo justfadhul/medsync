@@ -4,6 +4,9 @@
  * else the published sample (Leeds Blood Sciences v3.20; transferrin saturation from Maidstone and Tunbridge
  * Wells). A draft waiting for a signature is never used. Packed cell volume reads the source's L/L × 100.
  * Ionised calcium is in neither source. The flag is High or Low against the band for the patient's age and sex.
+ * The full blood count, renal and liver results and glucose read the same rows by their LOINC code and unit
+ * (lab-menu-catalogue.ts); random glucose has a critical limit and no range there, urine pH and specific gravity
+ * have neither, and coded results (malaria, dipstick, RDT words) are never looked up here.
  */
 import type { Pt } from "./lab-data";
 import type { RangeEdits } from "./lab-menu-data";
@@ -27,9 +30,41 @@ const BENCH: Record<string, [string, string]> = {
   ferr: ["2276-4", "ng/mL"],
   pct: ["33959-8", "µg/L"],
   b12: ["2132-9", "ng/L"],
+  /* Full blood count (Hb and MCHC in g/dL, haematocrit in %: exact factors, said in the source line). */
+  wbc: ["6690-2", "×10⁹/L"],
+  neut: ["751-8", "×10⁹/L"],
+  lymph: ["731-0", "×10⁹/L"],
+  mono: ["742-7", "×10⁹/L"],
+  eos: ["711-2", "×10⁹/L"],
+  baso: ["704-7", "×10⁹/L"],
+  rbc: ["789-8", "×10¹²/L"],
+  hb: ["718-7", "g/dL"],
+  hct: ["4544-3", "%"],
+  mcv: ["787-2", "fL"],
+  mch: ["785-6", "pg"],
+  mchc: ["786-4", "g/dL"],
+  rdw: ["788-0", "%"],
+  plt: ["777-3", "×10⁹/L"],
+  /* Renal and liver function, glucose. */
+  na: ["2951-2", "mmol/L"],
+  k: ["2823-3", "mmol/L"],
+  cl: ["2075-0", "mmol/L"],
+  urea: ["3094-0", "mmol/L"],
+  crea: ["14682-9", "µmol/L"],
+  alt: ["1742-6", "U/L"],
+  ast: ["1920-8", "U/L"],
+  alp: ["6768-6", "U/L"],
+  tbil: ["14631-6", "µmol/L"],
+  dbil: ["14629-0", "µmol/L"],
+  alb: ["1751-7", "g/L"],
+  rbg: ["14749-6", "mmol/L"],
+  fbg: ["14771-0", "mmol/L"],
 };
 /** Said in place of a range for a test that has none by its nature. */
-const NONE: Record<string, string> = { hbv: "Target not detected is expected" };
+const NONE: Record<string, string> = {
+  hbv: "Target not detected is expected",
+  mpd: "A count; no reference range",
+};
 
 /** The set in effect for a result: signed on the menu, else the published sample. */
 export function setInEffect(key: string, edits?: RangeEdits): RangeSet | undefined {

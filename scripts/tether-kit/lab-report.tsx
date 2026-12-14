@@ -49,9 +49,9 @@ import {
   log,
   NOW,
   PTS,
-  SECTION_WORD,
   specPeople,
   test,
+  TEST_SECTION_WORD,
   useLab,
 } from "./lab-data";
 import { critHit, flagOf, rangeFor } from "./lab-ranges";
@@ -660,7 +660,7 @@ export function ReportDoc({ sp }: { sp: Spec }) {
         <span className="flex min-w-0 flex-col">
           <span className="text-head text-tk-ink font-semibold">{LAB_NAME}</span>
           <span className="text-cap text-tk-ink-3">
-            {SECTION_WORD[t.section]} · Laboratory report
+            {TEST_SECTION_WORD[t.section]} · Laboratory report
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-1.5">

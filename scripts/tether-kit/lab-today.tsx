@@ -6,7 +6,7 @@
  */
 import type { DeskPageDef } from "./desk-frame";
 import type { ShiftMark } from "./desk-parts";
-import type { Ask, LabState, Page, Role, SectionId, Stage } from "./lab-data";
+import type { Ask, LabState, Page, Role, Stage, TestSection } from "./lab-data";
 import type { Hue } from "@/components/tether-kit";
 import { useMemo, useState } from "react";
 import {
@@ -43,6 +43,7 @@ import {
   StageFlow,
 } from "./desk-parts";
 import {
+  alertResult,
   analyserDown,
   ANALYSERS,
   lateBy,
@@ -52,10 +53,11 @@ import {
   ptLine,
   qcStatus,
   ROLE_WORD,
-  SECTION_WORD,
+  TEST_SECTION_WORD as SECTION_WORD,
   STAFF,
   STAGE_WORD,
   test,
+  TEST_SECTIONS,
   TESTS,
   useLab,
 } from "./lab-data";
@@ -83,7 +85,7 @@ export function work(s: LabState): Work[] {
     out.push({
       key: `ca:${a.id}`,
       group: "Criticals",
-      title: `Phone a critical: ${test(a.test).name}`,
+      title: `Phone a critical: ${alertResult(a).name}`,
       sub: `${ptLine(a.pt)} · ${a.spec} · ${LEVEL_WORD[a.level].toLowerCase()} told, not acknowledged`,
       late: a.level > 0,
       roles: BOTH,
@@ -164,7 +166,6 @@ export function work(s: LabState): Work[] {
         group: "Quality",
         title: `QC failed: ${test(p.test).name}`,
         sub: `Results held on ${ANALYSERS.find((a) => a.id === p.analyser)!.name} until the run is fixed`,
-        late: true,
         roles: BOTH,
         to: ["quality", `iqc|${p.id}`],
       });
@@ -174,7 +175,6 @@ export function work(s: LabState): Work[] {
         group: "Quality",
         title: `Run QC: ${test(p.test).name}`,
         sub: `${p.when} · not run today`,
-        late: true,
         roles: BOTH,
         to: ["quality", `iqc|${p.id}`],
         ask: { kind: "qcrun", plan: p.id },
@@ -461,8 +461,8 @@ export function NeedsPage({ places }: { places: Record<Page, DeskPageDef> }) {
 const HOURS = ["07", "08", "09", "10"];
 function Glance() {
   const { s, go } = useLab();
-  const [section, setSection] = useState<"" | SectionId>("");
-  const secs = (["haem", "chem", "ref"] as const).filter((k) => !section || k === section);
+  const [section, setSection] = useState<"" | TestSection>("");
+  const secs = TEST_SECTIONS.filter((k) => !section || k === section);
   const rows = secs.map((k) => {
     const sp = s.specs.filter((x) => test(x.test).section === k);
     const rel = sp.filter((x) => x.stage === "released" && x.received && x.released);
@@ -498,7 +498,7 @@ function Glance() {
       </div>
       <div role="group" aria-label="Section" className="flex flex-wrap gap-1.5">
         <FilterChip label="All sections" on={!section} onClick={() => setSection("")} />
-        {(["haem", "chem", "ref"] as const).map((k) => (
+        {TEST_SECTIONS.map((k) => (
           <FilterChip
             key={k}
             label={SECTION_WORD[k]}
@@ -558,6 +558,8 @@ function Glance() {
                   <td className="px-3 py-2">
                     {r.k === "ref" ? (
                       <span className="text-cap text-tk-ink-3">At the partner</span>
+                    ) : r.k === "para" || r.k === "sero" ? (
+                      <span className="text-cap text-tk-ink-3">Kit controls</span>
                     ) : r.worst ? (
                       <QcTag st={r.worst} />
                     ) : (
@@ -930,12 +932,7 @@ export function TodayPage({ places }: { places: Record<Page, DeskPageDef> }) {
                 <CriticalResult
                   key={a.id}
                   word="Critical"
-                  result={{
-                    key: a.id,
-                    name: test(a.test).name,
-                    value: a.value,
-                    unit: test(a.test).unit,
-                  }}
+                  result={{ key: a.id, ...alertResult(a) }}
                   told={`${ptLine(a.pt)} · raised ${a.raised} · ${LEVEL_WORD[a.level].toLowerCase()} told`}
                   action={
                     <Button

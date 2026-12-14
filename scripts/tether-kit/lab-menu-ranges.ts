@@ -617,7 +617,11 @@ const ROWS: Row[] = [
     loinc: "14771-0",
     name: "Glucose, fasting",
     unit: "mmol/L",
-    set: { source: L("WHO 2006"), bands: [b("3.5", "6.0")] },
+    set: {
+      source: L("WHO 2006"),
+      bands: [b("3.5", "6.0")],
+      ...bio("2.5", "25", "glucose; under 16 y high 15 not entered"),
+    },
   },
   {
     loinc: "14749-6",

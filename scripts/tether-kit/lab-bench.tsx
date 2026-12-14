@@ -6,7 +6,16 @@
  * a signed critical limit must be marked critical before it is saved or released;
  * the release raises an alert that is phoned with read-back until someone acknowledges it.
  */
-import type { Alert, CheckKind, DeltaOutcome, RejectReason, Spec, Stage } from "./lab-data";
+import type {
+  Alert,
+  CheckKind,
+  DeltaOutcome,
+  Part,
+  RejectReason,
+  Spec,
+  Stage,
+  TestSection,
+} from "./lab-data";
 import type { RangeEdits } from "./lab-menu-data";
 import { useState } from "react";
 import { BellRingIcon, CheckCheckIcon, ClockIcon, PhoneIcon, ScanLineIcon } from "lucide-react";
@@ -40,6 +49,7 @@ import {
   Side,
 } from "./desk-parts";
 import {
+  alertResult,
   analyser,
   analyserDown,
   CANNOT_WORD,
@@ -56,10 +66,11 @@ import {
   PTS,
   qcHeld,
   REJECT_WORD,
-  SECTION_WORD,
   specPeople,
   STAGE_WORD,
   test,
+  TEST_SECTION_WORD,
+  TEST_SECTIONS,
   useLab,
 } from "./lab-data";
 import {
@@ -72,8 +83,20 @@ import {
   SpecTags,
   Value,
 } from "./lab-parts";
-import { critHit, flagOf, rangeFor } from "./lab-ranges";
-import { Gates, partError, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
+import { critHit } from "./lab-ranges";
+import {
+  cellError,
+  firstGap,
+  flagged,
+  flagWord,
+  keyOf,
+  neededParts,
+  readSpec,
+  ResultList,
+  ResultSummary,
+  valueWord,
+} from "./lab-readout";
+import { Gates, partsOf, valuesOf, Workspace, writeResult } from "./lab-workspace";
 
 /* ─── Bench ───────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -86,23 +109,35 @@ const TABS: Stage[] = [
   "released",
   "rejected",
 ];
-type Section = "" | "chem" | "haem" | "ref";
+type Section = "" | TestSection;
 
-/** The range and flag a release snapshots, for the headline result (the first part of a whole test). */
+/** What a release snapshots: one result's range and flag, or for several, how many are flagged (each listed). */
 function releaseRange(sp: Spec, edits: RangeEdits): { text: string; flag: string } {
-  const t = test(sp.test);
-  const key = t.parts ? t.parts[0]!.id : t.id;
-  const value = t.parts ? (sp.parts?.[key] ?? "") : (sp.value ?? "");
-  const r = rangeFor(key, PTS[sp.pt]!, t.parts ? t.parts[0]!.dp : t.dp, edits);
-  const f = flagOf(value, r);
-  const has = r.lo !== undefined || r.hi !== undefined;
+  const reads = readSpec(sp, edits).filter((r) => r.need);
+  if (reads.length > 1) {
+    const n = reads.filter(flagged).length;
+    return {
+      text: "Each result's own, listed with it",
+      flag: n ? `${n} of ${reads.length} flagged` : "None flagged",
+    };
+  }
+  const r = reads[0]!;
+  const g = r.range;
+  const has = !!g && (g.lo !== undefined || g.hi !== undefined);
   return {
-    text: has
-      ? `${r.text} ${t.parts ? t.parts[0]!.unit : t.unit}${r.band ? ` (${r.band})` : ""}`
-      : r.text,
-    flag: f === "high" ? "High" : f === "low" ? "Low" : f === "in" ? "In range" : "None",
+    text: r.p.choices
+      ? "None: a word result"
+      : has
+        ? `${g.text} ${r.p.unit}${g.band ? ` (${g.band})` : ""}`
+        : (g?.text ?? "Not set"),
+    flag: flagWord(r),
   };
 }
+/** A specimen's results as one line, for the audit trail and the record asides. */
+const resultLine = (sp: Spec) => {
+  const reads = readSpec(sp).filter((r) => r.need);
+  return reads.length === 1 ? valueWord(reads[0]!) : `${reads.length} results`;
+};
 
 export function BenchPage() {
   const { s, mut, say, me, setAsk, view, setView } = useLab();
@@ -148,10 +183,10 @@ export function BenchPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Section" className="flex flex-wrap gap-1.5">
           <FilterChip label="All sections" on={!section} onClick={() => setSection("")} />
-          {(["chem", "haem", "ref"] as const).map((k) => (
+          {TEST_SECTIONS.map((k) => (
             <FilterChip
               key={k}
-              label={SECTION_WORD[k]}
+              label={TEST_SECTION_WORD[k]}
               n={s.specs.filter((x) => x.stage === stage && test(x.test).section === k).length}
               on={section === k}
               onClick={() => setSection(section === k ? "" : k)}
@@ -226,19 +261,26 @@ export function BenchPage() {
 
 /* ─── Results ─────────────────────────────────────────────────────────────────────────────────────── */
 
-/** Earlier results for the trend, invented around the released value so the chart has a shape. */
+/**
+ * Earlier results for the trend, invented around the released value so the chart has a shape: the first flagged
+ * numeric result of the specimen, else its first numeric one. A word result has no chart.
+ */
 const earlier = (sp: Spec) => {
-  const v = Number(sp.amended ? sp.value : sp.value);
+  const nums = readSpec(sp).filter((r) => r.need && !r.p.choices && r.v);
+  const r = nums.find(flagged) ?? nums[0];
+  if (!r) return null;
+  const v = Number(r.v);
   const days = ["Mon 30 Nov", "Thu 3 Dec", "Mon 7 Dec", "Wed 9 Dec"];
-  return [
-    ...days.map((at, i) => ({
-      at,
-      value: Number.isFinite(v)
-        ? Number((v * (0.88 + ((i * 37 + sp.id.length) % 9) / 40)).toFixed(test(sp.test).dp))
-        : null,
-    })),
-    { at: "Today", value: Number.isFinite(v) ? v : null },
-  ];
+  return {
+    p: r.p,
+    points: [
+      ...days.map((at, i) => ({
+        at,
+        value: Number((v * (0.88 + ((i * 37 + sp.id.length) % 9) / 40)).toFixed(r.p.dp)),
+      })),
+      { at: "Today", value: v },
+    ],
+  };
 };
 
 export function ResultsPage() {
@@ -310,7 +352,12 @@ export function ResultsPage() {
               </span>
             ),
           },
-          { key: "value", head: "Result", right: true, cell: (sp) => <Value sp={sp} /> },
+          {
+            key: "value",
+            head: "Result",
+            right: true,
+            cell: (sp) => <ResultSummary reads={readSpec(sp, s.menu.ranges)} align="end" />,
+          },
           {
             key: "rel",
             head: "Released",
@@ -334,16 +381,34 @@ export function ResultsPage() {
           const lots = s.lots.filter(
             (l) => l.state === "in_use" && s.items.find((i) => i.id === l.item)?.for.includes(t.id),
           );
+          const trend = earlier(sp);
+          const snap = releaseRange(sp, s.menu.ranges);
+          const amendedPart = sp.amended?.part
+            ? partsOf(t).find((p) => p.id === sp.amended!.part)
+            : undefined;
           return (
             <>
+              <div className="flex min-w-0 flex-col gap-2">
+                <PeekHead>
+                  {t.name} · <Code>{sp.id}</Code>
+                </PeekHead>
+                <ResultList reads={readSpec(sp, s.menu.ranges)} />
+              </div>
               <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-2">
                   <PeekHead>Snapshot at release</PeekHead>
                   <PeekFacts
                     items={[
-                      ["Unit", `${t.unit} (fixed by the test)`],
-                      ["Reference range", releaseRange(sp, s.menu.ranges).text],
-                      ["Flag", releaseRange(sp, s.menu.ranges).flag],
+                      [
+                        "Unit",
+                        t.parts
+                          ? "Fixed by the test for each result"
+                          : t.choices
+                            ? "None: a word from the test's list"
+                            : `${t.unit} (fixed by the test)`,
+                      ],
+                      ["Reference range", snap.text],
+                      ["Flag", snap.flag],
                       [
                         "QC at release",
                         sp.qcOverride ? `Overridden: ${sp.qcOverride.why}` : "Passed for this test",
@@ -357,8 +422,10 @@ export function ResultsPage() {
                   {sp.amended ? (
                     <Inset>
                       <span className="font-medium">
-                        Amended: <s className="text-tk-ink-3">{sp.amended.from}</s> → {sp.value}{" "}
-                        {t.unit}
+                        Amended{amendedPart ? ` ${amendedPart.name}` : ""}:{" "}
+                        <s className="text-tk-ink-3">{sp.amended.from}</s> →{" "}
+                        {amendedPart ? (sp.parts?.[amendedPart.id] ?? "") : sp.value}{" "}
+                        {amendedPart ? (amendedPart.choices ? "" : amendedPart.unit) : t.unit}
                       </span>
                       <span className="text-cap text-tk-ink-2">
                         {sp.amended.why} · {sp.amended.by} at {sp.amended.at}
@@ -372,13 +439,19 @@ export function ResultsPage() {
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-col gap-2">
-                  <PeekHead>Earlier results (sample)</PeekHead>
-                  <LineChart
-                    label={`${t.name} for ${PTS[sp.pt]!.name}, earlier results`}
-                    unit={t.unit}
-                    points={earlier(sp)}
-                    height={120}
-                  />
+                  <PeekHead>
+                    {trend ? `${trend.p.name}, earlier results (sample)` : "Earlier results"}
+                  </PeekHead>
+                  {trend ? (
+                    <LineChart
+                      label={`${trend.p.name} for ${PTS[sp.pt]!.name}, earlier results`}
+                      unit={trend.p.unit}
+                      points={trend.points}
+                      height={120}
+                    />
+                  ) : (
+                    <span className="text-cap text-tk-ink-3">A word result: no chart.</span>
+                  )}
                 </div>
               </div>
               <span className="flex flex-wrap gap-1.5">
@@ -464,8 +537,9 @@ export function CriticalsPage() {
                 <span className="flex flex-wrap items-center gap-1.5">
                   <StatusTag tone="critical">Critical</StatusTag>
                   <span className="text-ui text-tk-ink">
-                    {test(a.test).name} <span className={cx("font-semibold", NUM)}>{a.value}</span>{" "}
-                    <span className="text-cap text-tk-ink-3">{test(a.test).unit}</span>
+                    {alertResult(a).name}{" "}
+                    <span className={cx("font-semibold", NUM)}>{a.value}</span>{" "}
+                    <span className="text-cap text-tk-ink-3">{alertResult(a).unit}</span>
                   </span>
                 </span>
               </span>
@@ -641,7 +715,7 @@ function ReceiveDialog({ id, onClose }: { id?: string; onClose: () => void }) {
                 head={`Received · ${sp.id}`}
                 lines={[
                   `Turnaround clock starts at ${NOW.time} (server time)`,
-                  `Goes to Received in ${SECTION_WORD[test(sp.test).section]}`,
+                  `Goes to Received in ${TEST_SECTION_WORD[test(sp.test).section]}`,
                   sp.highRisk && "High-risk procedure followed",
                   old && `Late: collected ${sp.waited} min ago · ${lateWord || "reason to come"}`,
                   byLine(me),
@@ -944,16 +1018,17 @@ function ResultDialog({
   const { s, mut, say, me } = useLab();
   const sp = s.specs.find((x) => x.id === id)!;
   const t = test(sp.test);
-  const ps = partsOf(t);
   const [vals, setVals] = useState<Record<string, string>>(() => given ?? valuesOf(sp));
   const [comment, setComment] = useState("");
   const [crit, setCrit] = useState(!!critFirst);
   const [check, setCheck] = useState<CheckKind | null>(null);
   const [cannot, setCannot] = useState<keyof typeof CANNOT_WORD | "">("");
-  const gap = ps.find((p) => !(vals[p.id] ?? "").trim());
-  const bad = ps.find((p) => partError(p.dp, vals[p.id] ?? ""));
-  const head = ps[0]!;
-  const hits = ps.filter((p) => critHit(t.parts ? p.id : t.id, vals[p.id] ?? "", s.menu.ranges));
+  const ps = neededParts(t, vals);
+  const miss = firstGap(t, vals);
+  const gap = miss && !(vals[miss.id] ?? "").trim() ? miss : undefined;
+  const bad = miss && !gap ? miss : undefined;
+  const hits = ps.filter((p) => critHit(keyOf(t, p), vals[p.id] ?? "", s.menu.ranges));
+  const unitOf = (p: Part) => (p.choices ? "" : ` ${p.unit}`);
   return (
     <FormDialog
       open
@@ -964,9 +1039,9 @@ function ResultDialog({
       submit="Save preliminary"
       missing={
         gap
-          ? `Type ${gap.name}`
+          ? `${gap.choices ? "Choose" : "Type"} ${gap.name}`
           : bad
-            ? `${bad.name}: ${partError(bad.dp, vals[bad.id]!)}`
+            ? `${bad.name}: ${cellError(bad, vals[bad.id]!)}`
             : hits.length && !crit
               ? `${hits.map((p) => p.name).join(", ")} is beyond the critical limit: mark it critical`
               : crit && !check
@@ -988,7 +1063,7 @@ function ResultDialog({
             me,
             "Bench",
             "Entered a result",
-            `${x.id} · ${t.name} ${x.value} ${head.unit}${crit ? " · marked critical" : ""}`,
+            `${x.id} · ${t.name} ${resultLine(x)}${crit ? " · marked critical" : ""}`,
           );
         });
         say(`${t.name} saved as preliminary. It waits in To verify for a second look.`);
@@ -1003,7 +1078,7 @@ function ResultDialog({
             <Recorded
               head={`Preliminary · ${t.name}`}
               lines={[
-                ...ps.map((p) => `${p.name} ${vals[p.id]?.trim() || "…"} ${p.unit}`),
+                ...ps.map((p) => `${p.name} ${vals[p.id]?.trim() || "…"}${unitOf(p)}`),
                 "Flag: High or Low against the signed range, at release",
                 sp.delta && `Last result ${sp.delta.prev} ${t.unit}, ${sp.delta.prevAt}`,
                 crit &&
@@ -1017,7 +1092,29 @@ function ResultDialog({
         }
       >
         {ps.map((p) => {
-          const err = partError(p.dp, vals[p.id] ?? "");
+          if (p.choices) {
+            const options = p.choices.map((c) => ({ value: c, label: c }));
+            const set = (v: string) => setVals({ ...vals, [p.id]: v });
+            return p.choices.length <= 6 ? (
+              <ChipPick
+                key={p.id}
+                label={p.name}
+                value={vals[p.id] ?? ""}
+                onChange={set}
+                options={options}
+              />
+            ) : (
+              <PickField
+                key={p.id}
+                label={p.name}
+                value={vals[p.id] ?? ""}
+                onChange={set}
+                placeholder="Choose"
+                options={options}
+              />
+            );
+          }
+          const err = cellError(p, vals[p.id] ?? "");
           return (
             <div key={p.id} className="flex flex-col gap-1">
               <span className="text-cap text-tk-ink-2 font-medium">{p.name}</span>
@@ -1156,9 +1253,7 @@ function VerifyDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <>
             <Who sp={sp} />
             <Recorded
-              head={
-                how === "ok" ? `Verified · ${sp.value} ${t.unit}` : "Sent back to On the analyser"
-              }
+              head={how === "ok" ? `Verified · ${resultLine(sp)}` : "Sent back to On the analyser"}
               lines={[
                 `Entered by ${sp.enteredBy} at ${sp.entered}`,
                 how === "back" && `Why: ${backWord || "…"}`,
@@ -1183,9 +1278,13 @@ function VerifyDialog({ id, onClose }: { id: string; onClose: () => void }) {
       >
         <Inset>
           <span className="text-cap text-tk-ink-3">Typed</span>
-          <span className="text-head">
-            <Value sp={sp} />
-          </span>
+          {t.parts ? (
+            <ResultList reads={readSpec(sp, s.menu.ranges)} />
+          ) : (
+            <span className="text-head">
+              <Value sp={sp} />
+            </span>
+          )}
           {sp.critical ? (
             <StatusTag tone="critical">
               Marked critical · {CHECK_WORD[sp.critical.check].toLowerCase()}
@@ -1247,28 +1346,34 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
           x.released = NOW.time;
           x.releasedBy = me;
           if (x.critical) {
-            d.seq += 1;
-            d.alerts.unshift({
-              id: `CA-${d.seq}`,
-              spec: x.id,
-              pt: x.pt,
-              test: x.test,
-              value: x.value!,
-              level: 0,
-              state: "open",
-              raised: NOW.time,
-              events: [
-                { at: NOW.time, what: "Raised on release; sent to the orderer", by: "Tether" },
-              ],
-              calls: [],
-            });
+            /* One alert per result past its limit; one for the headline when marked by judgement. */
+            const reads = readSpec(x, d.menu.ranges).filter((r) => r.need);
+            const past = reads.filter((r) => r.crit);
+            for (const r of past.length ? past : reads.slice(0, 1)) {
+              d.seq += 1;
+              d.alerts.unshift({
+                id: `CA-${d.seq}`,
+                spec: x.id,
+                pt: x.pt,
+                test: x.test,
+                value: r.v,
+                ...(t.parts ? { part: r.p.name, unit: r.p.choices ? "" : r.p.unit } : {}),
+                level: 0,
+                state: "open",
+                raised: NOW.time,
+                events: [
+                  { at: NOW.time, what: "Raised on release; sent to the orderer", by: "Tether" },
+                ],
+                calls: [],
+              });
+            }
           }
           log(
             d,
             me,
             "Bench",
             sp.critical ? "Released with a critical alert" : "Released a result",
-            `${x.id} · ${t.name} ${x.value} ${t.unit}`,
+            `${x.id} · ${t.name} ${resultLine(x)}`,
           );
         });
         say(
@@ -1285,9 +1390,11 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <>
             <Who sp={sp} />
             <Recorded
-              head={`Released · ${t.name} ${sp.value} ${t.unit}`}
+              head={`Released · ${t.name} ${resultLine(sp)}`}
               lines={[
-                `Snapshot: unit ${t.unit}, range ${releaseRange(sp, s.menu.ranges).text}, flag ${releaseRange(sp, s.menu.ranges).flag.toLowerCase()}`,
+                t.parts
+                  ? `Snapshot: each result's unit, range and flag · ${releaseRange(sp, s.menu.ranges).flag.toLowerCase()}`
+                  : `Snapshot: ${t.choices ? "the word" : `unit ${t.unit}`}, range ${releaseRange(sp, s.menu.ranges).text}, flag ${releaseRange(sp, s.menu.ranges).flag.toLowerCase()}`,
                 sp.qcOverride && `QC hold overridden by ${sp.qcOverride.by}`,
                 sp.critical &&
                   "Critical alert to the orderer; escalates on the signed response time",
@@ -1299,9 +1406,13 @@ function ReleaseDialog({ id, onClose }: { id: string; onClose: () => void }) {
         }
       >
         <Inset>
-          <span className="text-head">
-            <Value sp={sp} />
-          </span>
+          {t.parts ? (
+            <ResultList reads={readSpec(sp, s.menu.ranges)} />
+          ) : (
+            <span className="text-head">
+              <Value sp={sp} />
+            </span>
+          )}
           <span className="text-cap text-tk-ink-2">
             Entered by {sp.enteredBy} · verified by {sp.verifiedBy}
           </span>
@@ -1603,6 +1714,8 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const sp = s.specs.find((x) => x.id === id)!;
   const t = test(sp.test);
   const orderer = specPeople(sp).orderedBy;
+  const reads = readSpec(sp, s.menu.ranges).filter((r) => r.need);
+  const [partId, setPartId] = useState(t.parts ? "" : "main");
   const [value, setValue] = useState("");
   const [kind, setKind] = useState<AmendWhy | "">("");
   const [note, setNote] = useState("");
@@ -1616,7 +1729,10 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
         : told === "app"
           ? "Through Tether only"
           : "";
-  const pattern = t.dp ? new RegExp(`^\\d+\\.\\d{${t.dp}}$`) : /^\d+$/;
+  const cur = reads.find((r) => r.p.id === partId);
+  const p = cur?.p;
+  const unit = p && !p.choices ? ` ${p.unit}` : "";
+  const valueOk = !!p && (p.choices ? !!value : !!value.trim() && !cellError(p, value));
   return (
     <FormDialog
       open
@@ -1626,23 +1742,36 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
       description="The old value stays on the record, struck through. The ward is told."
       submit="Amend the result"
       missing={
-        !pattern.test(value.trim())
-          ? `Type the new value with ${t.dp} decimals`
-          : value.trim() === sp.value
-            ? "The value is the same"
-            : !kind
-              ? "Choose why"
-              : kind === "other" && note.trim().length < 6
-                ? "Describe why"
-                : !told
-                  ? "Say who is told"
-                  : undefined
+        !p
+          ? "Choose the result to amend"
+          : !valueOk
+            ? p.choices
+              ? "Choose the new word"
+              : `Type the new value with ${p.dp} decimal${p.dp === 1 ? "" : "s"}`
+            : value.trim() === cur!.v
+              ? "The value is the same"
+              : !kind
+                ? "Choose why"
+                : kind === "other" && note.trim().length < 6
+                  ? "Describe why"
+                  : !told
+                    ? "Say who is told"
+                    : undefined
       }
       onSubmit={() => {
         mut((d) => {
           const x = d.specs.find((y) => y.id === id)!;
-          x.amended = { from: x.value!, why, by: me, at: NOW.time, told: toldWord };
-          x.value = value.trim();
+          const head = neededParts(t, valuesOf(x))[0]!.id;
+          x.amended = {
+            from: cur!.v,
+            why,
+            by: me,
+            at: NOW.time,
+            told: toldWord,
+            ...(t.parts ? { part: p!.id } : {}),
+          };
+          if (t.parts) x.parts = { ...x.parts, [p!.id]: value.trim() };
+          if (!t.parts || p!.id === head) x.value = value.trim();
           const a = d.alerts.find((y) => y.spec === id);
           if (a) {
             a.state = "open";
@@ -1654,7 +1783,7 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
             me,
             "Bench",
             "Amended a result",
-            `${x.id} · ${x.amended.from} → ${x.value} ${t.unit} · ${why} · told ${toldWord}`,
+            `${x.id} · ${t.parts ? `${p!.name} ` : ""}${cur!.v} → ${value.trim()}${unit} · ${why} · told ${toldWord}`,
           );
         });
         say(`${t.name} amended. ${sp.from} is told.`);
@@ -1667,7 +1796,7 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
           <>
             <Who sp={sp} />
             <Recorded
-              head={`Amended · ${sp.value} → ${value.trim() || "…"} ${t.unit}`}
+              head={`Amended${p && t.parts ? ` ${p.name}` : ""} · ${cur?.v ?? "…"} → ${value.trim() || "…"}${unit}`}
               lines={[
                 "The first value stays, struck through",
                 `Why: ${why || "…"}`,
@@ -1683,7 +1812,7 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
                   rows={[
                     {
                       key: "a",
-                      title: `${sp.amended.from} → ${sp.value} ${t.unit}`,
+                      title: `${sp.amended.part ? `${partsOf(t).find((x) => x.id === sp.amended!.part)?.name ?? ""} ` : ""}${sp.amended.from} → ${sp.amended.part ? (sp.parts?.[sp.amended.part] ?? "") : sp.value}`,
                       note: `${sp.amended.by} · ${sp.amended.at} · ${sp.amended.why}`,
                     },
                   ]}
@@ -1693,21 +1822,53 @@ function AmendDialog({ id, onClose }: { id: string; onClose: () => void }) {
           </>
         }
       >
-        <Inset>
-          <span className="text-cap text-tk-ink-3">Released</span>
-          <Value sp={sp} />
-        </Inset>
-        <div className="flex flex-col gap-1">
-          <span className="text-cap text-tk-ink-2 font-medium">New value</span>
-          <Input
-            aria-label={`New value, in ${t.unit}`}
-            inputMode="decimal"
-            unit={t.unit}
-            value={value}
-            onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
-            className={cx("w-48", NUM)}
+        {t.parts ? (
+          <PickField
+            label="Result to amend"
+            value={partId}
+            onChange={(v) => {
+              setPartId(v);
+              setValue("");
+            }}
+            placeholder="Choose the result"
+            options={reads.map((r) => ({ value: r.p.id, label: `${r.p.name} · ${valueWord(r)}` }))}
           />
-        </div>
+        ) : (
+          <Inset>
+            <span className="text-cap text-tk-ink-3">Released</span>
+            <Value sp={sp} />
+          </Inset>
+        )}
+        {p?.choices ? (
+          p.choices.length <= 6 ? (
+            <ChipPick
+              label="New word"
+              value={value}
+              onChange={setValue}
+              options={p.choices.map((c) => ({ value: c, label: c }))}
+            />
+          ) : (
+            <PickField
+              label="New word"
+              value={value}
+              onChange={setValue}
+              placeholder="Choose"
+              options={p.choices.map((c) => ({ value: c, label: c }))}
+            />
+          )
+        ) : p ? (
+          <div className="flex flex-col gap-1">
+            <span className="text-cap text-tk-ink-2 font-medium">New value</span>
+            <Input
+              aria-label={`New value, in ${p.unit || "no unit"}`}
+              inputMode="decimal"
+              unit={p.unit || "no unit"}
+              value={value}
+              onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
+              className={cx("w-48", NUM)}
+            />
+          </div>
+        ) : null}
         <ChipPick<AmendWhy>
           label="Why"
           value={kind}
@@ -1815,8 +1976,9 @@ function CallDialog({ id, onClose }: { id: string; onClose: () => void }) {
               <Inset>
                 <StatusTag tone="critical">Critical</StatusTag>
                 <span className="font-medium">
-                  {t.name} {a.value} {t.unit}
+                  {alertResult(a).name} {a.value} {alertResult(a).unit}
                 </span>
+                {a.part ? <span className="text-cap text-tk-ink-2">{t.name}</span> : null}
                 <span className="text-cap text-tk-ink-2">
                   {ptLine(a.pt)} · specimen {a.spec}
                 </span>

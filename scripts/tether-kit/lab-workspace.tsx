@@ -4,14 +4,13 @@
  * question with the working diagnosis behind a logged reveal, and the result grid: each result in its locked unit,
  * the range for the patient's age and sex, the flag, and the last value); and on the right what must be clear
  * before release, the delta decision with "Ask the ward", and each result's last 30 days. Under 1,024 px the
- * columns stack. Ranges and the High or Low flag come from lab-ranges.ts (the test menu's values in effect);
- * critical limits are not computed here.
+ * columns stack. Ranges, the High or Low flag and the critical limits are read in lab-readout.tsx; a coded result
+ * (a malaria smear, a dipstick, an RDT) is picked from the test's own list instead of typed.
  */
-import type { LabState, Spec, Stage, Test } from "./lab-data";
-import type { CritHit, Flag, Range } from "./lab-ranges";
+import type { LabState, Spec, Stage } from "./lab-data";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, EyeIcon, LockIcon, MessageSquareIcon } from "lucide-react";
+import { EyeIcon, LockIcon, MessageSquareIcon } from "lucide-react";
 
 import {
   Button,
@@ -21,7 +20,7 @@ import {
   ICON,
   LineChart,
   NUM,
-  StatusTag,
+  Select,
   Tag,
 } from "@/components/tether-kit";
 import { Empty, LockedUnit } from "./desk-fields";
@@ -38,44 +37,43 @@ import {
   PTS,
   qcHeld,
   REJECT_WORD,
-  SECTION_WORD,
   specPeople,
   STAGE_WORD,
   test,
+  TEST_SECTION_WORD,
   useLab,
 } from "./lab-data";
 import { SpecTags } from "./lab-parts";
-import { critHit, flagOf, rangeFor } from "./lab-ranges";
+import { critHit } from "./lab-ranges";
+import {
+  allClean,
+  cellError,
+  FlagCell,
+  firstGap as gapOf,
+  keepNeeded,
+  keyOf,
+  neededParts,
+  numError,
+  partsOf,
+  RangeCell,
+  readOf,
+  valuesOf,
+} from "./lab-readout";
 
 /* ─── A test's results, their values and their checks ─────────────────────────────────────────────── */
 
-/** The results a test gives: its parts, or the test itself as one result. */
-export const partsOf = (t: Test) =>
-  t.parts ?? [{ id: "main", name: t.name, unit: t.unit, dp: t.dp }];
-/** The values entered so far, by part. */
-export const valuesOf = (sp: Spec): Record<string, string> =>
-  sp.parts ?? (sp.value ? { main: sp.value } : {});
-/** Strict reading against the catalogue's decimals: typed exactly as the analyser prints it. */
-export const partError = (dp: number, v: string) => {
-  const t = v.trim();
-  if (!t) return undefined;
-  const ok = (dp ? new RegExp(`^\\d+\\.\\d{${dp}}$`) : /^\d+$/).test(t);
-  return ok
-    ? undefined
-    : `Type it with ${dp ? `${dp} decimal${dp > 1 ? "s" : ""}` : "no decimals"}`;
-};
-/** Every result typed and read cleanly. */
-export const allClean = (t: Test, vals: Record<string, string>) =>
-  partsOf(t).every((p) => (vals[p.id] ?? "").trim() && !partError(p.dp, vals[p.id]!));
+export { allClean, partsOf, valuesOf };
+/** The number check, kept under its first name for the paper forms. */
+export const partError = numError;
 
 /** Write the entered results: the specimen goes to To verify as a preliminary result. */
 export function writeResult(d: LabState, id: string, vals: Record<string, string>, me: string) {
   const x = d.specs.find((y) => y.id === id)!;
   const t = test(x.test);
-  const ps = partsOf(t);
+  const kept = keepNeeded(t, vals);
   x.stage = "verify";
-  x.value = vals[ps[0]!.id]!.trim();
-  x.parts = t.parts ? Object.fromEntries(ps.map((p) => [p.id, vals[p.id]!.trim()])) : undefined;
+  x.value = kept[neededParts(t, vals)[0]!.id];
+  x.parts = t.parts ? kept : undefined;
   x.enteredBy = me;
   x.entered = NOW.time;
   return x;
@@ -111,11 +109,9 @@ export function Acts({ sp, vals }: { sp: Spec; vals?: Record<string, string> }) 
   );
   const entry = vals !== undefined;
   const clean = entry && allClean(t, vals);
-  const firstGap = entry
-    ? partsOf(t).find((p) => !(vals[p.id] ?? "").trim() || partError(p.dp, vals[p.id]!))
-    : undefined;
+  const firstGap = entry ? gapOf(t, vals) : undefined;
   const critPart = entry
-    ? partsOf(t).find((p) => critHit(t.parts ? p.id : t.id, vals[p.id] ?? "", s.menu.ranges))
+    ? neededParts(t, vals).find((p) => critHit(keyOf(t, p), vals[p.id] ?? "", s.menu.ranges))
     : undefined;
   if (sp.stage === "to_receive")
     return (
@@ -155,7 +151,7 @@ export function Acts({ sp, vals }: { sp: Spec; vals?: Record<string, string> }) 
                 ? `${critPart.name} is beyond the critical limit: mark it critical`
                 : undefined
               : firstGap && (vals[firstGap.id] ?? "").trim()
-                ? `${firstGap.name}: ${partError(firstGap.dp, vals[firstGap.id]!)}`
+                ? `${firstGap.name}: ${cellError(firstGap, vals[firstGap.id]!)}`
                 : `Type ${firstGap?.name ?? "every result"} first`
           }
           onClick={() => {
@@ -356,45 +352,6 @@ function Question({ sp }: { sp: Spec }) {
   );
 }
 
-function RangeCell({ r }: { r: Range }) {
-  const has = r.lo !== undefined || r.hi !== undefined;
-  return (
-    <span className="flex flex-col" title={r.source || undefined}>
-      <span className={cx(has ? "text-tk-ink-2" : "text-tk-ink-3", NUM)}>{r.text}</span>
-      {r.band ? <span className="text-tk-ink-3">{r.band}</span> : null}
-    </span>
-  );
-}
-
-function FlagCell({ f, crit }: { f: Flag | null; crit?: CritHit | null }) {
-  if (crit === "high")
-    return (
-      <StatusTag tone="critical" icon={ArrowUpIcon}>
-        Critical high
-      </StatusTag>
-    );
-  if (crit === "low")
-    return (
-      <StatusTag tone="critical" icon={ArrowDownIcon}>
-        Critical low
-      </StatusTag>
-    );
-  if (f === "high")
-    return (
-      <StatusTag tone="caution" icon={ArrowUpIcon}>
-        High
-      </StatusTag>
-    );
-  if (f === "low")
-    return (
-      <StatusTag tone="caution" icon={ArrowDownIcon}>
-        Low
-      </StatusTag>
-    );
-  if (f === "in") return <span className="text-tk-ink-3">In range</span>;
-  return <span className="text-tk-ink-3">—</span>;
-}
-
 function Grid({
   sp,
   vals,
@@ -421,7 +378,7 @@ function Grid({
               <th
                 key={h}
                 scope="col"
-                className={cx("px-3 py-1.5 font-medium", i === 5 && "text-right")}
+                className={cx("px-2 py-1.5 font-medium", i === 5 && "text-right")}
               >
                 {h}
               </th>
@@ -429,29 +386,45 @@ function Grid({
           </tr>
         </thead>
         <tbody className="divide-tk-line divide-y">
-          {partsOf(t).map((p) => {
-            const v = vals[p.id] ?? "";
-            const err = partError(p.dp, v);
+          {readOf(t, pt, vals, s.menu.ranges).map(({ p, v, need, range, flag, crit, abn }) => {
+            const err = need ? cellError(p, v) : undefined;
             const last = sp.last?.values[p.id];
+            const coded = !!p.choices;
             return (
               <tr
                 key={p.id}
                 onClick={() => setPick(p.id)}
                 className={cx("align-top", pick === p.id && "bg-tk-sunk")}
               >
-                <th scope="row" className="text-ui text-tk-ink px-3 py-2 text-left font-medium">
+                <th scope="row" className="text-ui text-tk-ink px-2 py-2 text-left font-medium">
                   <button
                     type="button"
                     onClick={() => setPick(p.id)}
                     aria-pressed={pick === p.id}
                     aria-label={`${p.name}: show the last 30 days`}
-                    className={cx("rounded-ctl text-left", FOCUS)}
+                    className={cx("rounded-ctl text-left", FOCUS, !need && "text-tk-ink-3")}
                   >
                     {p.name}
                   </button>
                 </th>
-                <td className="px-3 py-1.5">
-                  {setVals ? (
+                <td className="px-2 py-1.5">
+                  {!need ? (
+                    <span className="text-cap text-tk-ink-3">Not needed</span>
+                  ) : setVals && coded ? (
+                    <Select
+                      aria-label={p.name}
+                      value={v}
+                      onChange={(e) => setVals({ ...vals, [p.id]: e.target.value })}
+                      className="w-40"
+                    >
+                      <option value="">Choose</option>
+                      {p.choices!.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : setVals ? (
                     <span className="flex flex-col gap-0.5">
                       <LockedUnit
                         label={p.name}
@@ -469,22 +442,23 @@ function Grid({
                     </span>
                   )}
                 </td>
-                <td className="text-cap text-tk-ink-2 px-3 py-2 whitespace-nowrap">
-                  <span className="inline-flex items-center gap-1">
-                    {p.unit || "No unit"}
-                    <LockIcon {...ICON} aria-label="fixed by the test" className="size-3" />
-                  </span>
+                <td className="text-cap text-tk-ink-2 px-2 py-2 whitespace-nowrap">
+                  {coded ? (
+                    <span className="text-tk-ink-3">Word</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">
+                      {p.unit || "No unit"}
+                      <LockIcon {...ICON} aria-label="fixed by the test" className="size-3" />
+                    </span>
+                  )}
                 </td>
-                <td className="text-cap px-3 py-2">
-                  <RangeCell r={rangeFor(t.parts ? p.id : t.id, pt, p.dp, s.menu.ranges)} />
+                <td className="text-cap px-2 py-2">
+                  <RangeCell r={range} coded={coded} />
                 </td>
-                <td className="text-cap px-3 py-2">
-                  <FlagCell
-                    f={flagOf(v, rangeFor(t.parts ? p.id : t.id, pt, p.dp, s.menu.ranges))}
-                    crit={critHit(t.parts ? p.id : t.id, v, s.menu.ranges)}
-                  />
+                <td className="text-cap px-2 py-2">
+                  {need ? <FlagCell f={flag} crit={crit} abn={abn} /> : null}
                 </td>
-                <td className={cx("text-ui text-tk-ink-2 px-3 py-2 text-right", NUM)}>
+                <td className={cx("text-ui text-tk-ink-2 px-2 py-2 text-right", NUM)}>
                   {last ?? (sp.delta && p.id === "main" ? sp.delta.prev : null) ?? (
                     <span className="text-cap text-tk-ink-3">No earlier result</span>
                   )}
@@ -589,6 +563,18 @@ const DAYS = ["30 days ago", "3 weeks ago", "2 weeks ago", "Last week"];
 function Trend({ sp, partId, vals }: { sp: Spec; partId: string; vals: Record<string, string> }) {
   const t = test(sp.test);
   const p = partsOf(t).find((x) => x.id === partId) ?? partsOf(t)[0]!;
+  if (p.choices)
+    return (
+      <section
+        aria-label="Last 30 days"
+        className="border-tk-line flex flex-col gap-2 border-t px-4 py-3"
+      >
+        <PeekHead>{p.name}</PeekHead>
+        <span className="text-cap text-tk-ink-3">
+          A word result: no chart. Pick a numeric result in the grid to see its own.
+        </span>
+      </section>
+    );
   const now = Number(vals[p.id]);
   const last = Number(sp.last?.values[p.id] ?? (p.id === "main" ? sp.delta?.prev : undefined));
   const base = Number.isFinite(last) ? last : Number.isFinite(now) ? now : null;
@@ -642,11 +628,11 @@ function Middle({ sp }: { sp: Spec }) {
           <span className="flex flex-wrap items-baseline gap-x-2">
             <h3 className="text-ui text-tk-ink m-0 font-semibold">{t.name}</h3>
             <span className="text-cap text-tk-ink-3">
-              {t.specimen} · {SECTION_WORD[t.section]} · {analyser(t.on).name}
+              {t.specimen} · {TEST_SECTION_WORD[t.section]} · {analyser(t.on).name}
             </span>
           </span>
           <span className="text-cap text-tk-ink-3">
-            Units and decimals from the catalogue proposal (sample). Never converted.
+            Units, decimals and result words from the catalogue proposal (sample). Never converted.
           </span>
         </div>
         {sp.stage === "to_receive" ? (
