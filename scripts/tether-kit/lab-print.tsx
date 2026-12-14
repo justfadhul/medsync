@@ -34,6 +34,14 @@ const LIGHT = {
   "--tk-act": "#1b2540",
   "--tk-on-act": "#ffffff",
   "--tk-shadow": "none",
+  "--tk-ok-tint": "#dcfce7",
+  "--tk-ok-text": "#15803d",
+  "--tk-caution-tint": "#fef3c7",
+  "--tk-caution-text": "#92400e",
+  "--tk-critical-tint": "#fee2e2",
+  "--tk-critical-text": "#b91c1c",
+  "--tk-emergency": "#dc2626",
+  "--tk-on-emergency": "#ffffff",
   colorScheme: "light",
 } as CSSProperties;
 
