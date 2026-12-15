@@ -73,6 +73,24 @@ import {
   entryDate as htnEntryDate,
 } from "./hypertension-cvd-data";
 import {
+  OPD_SRC_WORD,
+  OpdBookDemo,
+  OpdFormDemo,
+  OpdPageDemo,
+  OpdPaperDemo,
+  OpdPatientPageDemo,
+  OpdTimelineDemo,
+  OpdWorkbench,
+} from "./opd-book-card";
+import {
+  SAMPLE_ENTRIES as OPD_ENTRIES,
+  FIELDS as OPD_FIELDS,
+  FORMS as OPD_FORMS,
+  SECTIONS as OPD_SECTIONS,
+  SOURCES as OPD_SOURCES,
+  entryDate as opdEntryDate,
+} from "./opd-book-data";
+import {
   TB_SRC_WORD,
   TbCalendarDemo,
   TbCardDemo,
@@ -1034,6 +1052,157 @@ const DM: BuiltCard = {
   ],
 };
 
+const OPD: BuiltCard = {
+  what: "The general book a Ugandan outpatient carries to every visit, in which any clinician writes a dated note. The cover once (OPD number, phone and village, next of kin, allergies and chronic conditions as recorded, private conditions hidden), then a visit entry each time in a SOAP-light shape: the date with new attendance or re-attendance and any referral in; the complaint; vital signs as taken; findings; tests ordered and results back; the diagnosis as written; a private entry (HIV, mental health) hidden until opened with a reason; the treatment as written, names only; the plan, referral out and review date; the clinician, cadre and facility. The book on screen is a visit timeline beside the page it opens; the entry being written is drawn as the next page.",
+  holder:
+    "The patient holds the book and brings it to any clinic. Any clinician who sees her writes the next page. One record fills the screen, the printed pages and her front page, so they never disagree.",
+  paper:
+    "Book pages: A4, the cover's facts at the head and every visit as a ruled page; private entries left out unless opened with a reason. Blank: a cover to fill by hand and a continuation page of two entries. Front page: the cover and the latest visit at card size (90 mm), to cut and paste inside the book. Layout is Tether's own; the real book is a plain exercise book.",
+  status: "Not yet CSO-signed",
+  forms: OPD_FORMS,
+  sources: OPD_SOURCES,
+  sections: OPD_SECTIONS,
+  fields: OPD_FIELDS,
+  srcWord: OPD_SRC_WORD,
+  parts: [
+    {
+      name: "OpdWorkbench",
+      file: "cards/opd-book-card.tsx",
+      props: "{ say: (text: string) => void }",
+      note: "The workbench page: New entry (cover, visit entry) with the next page drawn as it is written, Book, Patient's page and Print.",
+    },
+    {
+      name: "OpdPatientBar",
+      file: "cards/opd-book-card.tsx",
+      props: "{ patient: OpdPatient, entries: Entry[] }",
+      note: "The patient with the OPD number, allergies and chronic conditions as recorded (private conditions only as hidden), last seen and by whom, and the review date.",
+    },
+    {
+      name: "BookPage",
+      file: "cards/opd-book-card.tsx",
+      props:
+        "{ entries: Entry[], e: Entry, reveal?: Reveal, paper?: boolean, showPrivate?: boolean, draft?: boolean }",
+      note: "A visit entry as the next page of the book: the date and page number, vital signs on one line in ink, ruled rows with the book's shorthand (C/O, O/E, Inv, Dx, Rx, TCA), the private entry hidden until opened, who wrote it. The same page prints.",
+    },
+    {
+      name: "VisitTimeline",
+      file: "cards/opd-book-card.tsx",
+      props: "{ entries: Entry[], selected: string | null, onSelect: (id: string) => void }",
+      note: "Every visit, newest first: date, page, the diagnosis as written and who wrote it; the open one marked in ocean blue.",
+    },
+    {
+      name: "CoverPage, OpdBook",
+      file: "cards/opd-book-card.tsx",
+      props: "{ entries: Entry[], reveal?: Reveal } · { entries, reveal, selected, onSelect }",
+      note: "The cover (the latest saved; earlier covers stay) and the book: cover, timeline beside the open page, the access log.",
+    },
+    {
+      name: "PatientPage, PatientFront, PatientBack",
+      file: "cards/opd-book-card.tsx",
+      props: "{ patient, entries: Entry[] } · faces: { …, blank: boolean, paper?: boolean }",
+      note: "Her own page, landscape: who, next of kin, allergies and chronic conditions as recorded; the latest visit's diagnosis and treatment as written and the review date. Nothing private.",
+    },
+    {
+      name: "OpdPaper, PatientPaper",
+      file: "cards/opd-book-card.tsx",
+      props: "{ patient, entries: Entry[], blank: boolean, showPrivate?: boolean }",
+      note: "The book's pages on A4, filled or a blank continuation page, and her front page to cut and paste.",
+    },
+    {
+      name: "cover, visits, pageOf, nextReview, signedBy, opdChecks",
+      file: "cards/opd-book-data.ts",
+      props: "(entries: Entry[]) => … · (values: Values) => Problem[]",
+      note: "Pure: the latest cover, the visits in date order, a visit's page, the latest review date, who signed; the record's checks (blood pressure whole and the right way round, the review after the visit). No range, threshold, diagnosis, medicine or dose.",
+    },
+  ],
+  states: [
+    {
+      id: "empty",
+      title: "New book",
+      note: "Nothing written yet: the book says so in words.",
+      render: () => <OpdBookDemo entries={[]} />,
+    },
+    {
+      id: "first",
+      title: "After the first visit",
+      note: "The cover and one page: malaria in March, seen by a clinical officer.",
+      render: () => (
+        <OpdBookDemo entries={OPD_ENTRIES.filter((e) => opdEntryDate(e) <= "2026-03-09")} />
+      ),
+    },
+    {
+      id: "book",
+      title: "The book",
+      note: "Five visits by four clinicians since March; the cover written again in October. Open a private entry with a reason and see it logged.",
+      render: () => <OpdBookDemo entries={OPD_ENTRIES} />,
+    },
+    {
+      id: "page-private",
+      title: "A page with a private entry",
+      note: "29 June: the HIV result and referral are hidden on screen until opened with a reason.",
+      render: () => <OpdPageDemo id="v3" />,
+    },
+    {
+      id: "timeline",
+      title: "Visit timeline",
+      note: "Newest first, the open page marked in ocean blue.",
+      render: () => <OpdTimelineDemo />,
+    },
+    {
+      id: "patient",
+      title: "Patient's page",
+      note: "Her front page and the latest visit, landscape. Nothing private.",
+      render: () => <OpdPatientPageDemo />,
+    },
+    {
+      id: "fill-visit",
+      title: "Visit entry, with problems",
+      note: "No complaint or diagnosis, half a blood pressure, a review date before the visit; the next page drawn beside.",
+      render: () => (
+        <OpdFormDemo
+          form="visit"
+          values={{ visitDate: "2026-12-14", sys: "138", reviewDate: "2026-12-01" }}
+        />
+      ),
+    },
+    {
+      id: "fill-cover",
+      title: "Cover",
+      note: "A new cover: allergies must be written, even as “None known”.",
+      render: () => <OpdFormDemo form="cover" values={{ coverDate: "2026-12-14" }} />,
+    },
+    {
+      id: "print",
+      title: "Print, book pages",
+      note: "A4 in black and white: the cover's facts and every visit page, private entries left out.",
+      render: () => <OpdPaperDemo which="book" blank={false} />,
+    },
+    {
+      id: "print-blank",
+      title: "Print, blank continuation page",
+      note: "A cover to fill by hand and two ruled entries, for downtime or a new book.",
+      render: () => <OpdPaperDemo which="book" blank />,
+    },
+    {
+      id: "print-patient",
+      title: "Print, front page",
+      note: "Her front page and the latest visit at card size, to cut and paste inside the book.",
+      render: () => <OpdPaperDemo which="patient" blank={false} />,
+    },
+  ],
+  workbench: (say) => <OpdWorkbench say={say} />,
+  open: [
+    "The real form: the HMIS 031 outpatient register and HMIS 105 report could not be opened column by column here, and no Ministry of Health guidance on the patient-held book was found. Fields follow the register's purpose and the order of a note; a photo of the current register and of books seen at Mulago's OPD would settle them.",
+    "Private entries: HIV and mental health go in a private entry hidden on screen until opened with a reason, and every opening is logged. Who may open it, the reasons (awaiting the CSO), and whether the patient's own paper book should carry it at all, are owner decisions. Printing leaves private entries out unless opened with a reason.",
+    "Patient's page: built as a front page and latest-visit face at card size, to paste inside the book's cover. Confirm the format, and that private conditions never go on it.",
+    "Shorthand: pages show the book's usual C/O, O/E, Inv, Dx, Rx and TCA beside plain words. Keep, or plain words only?",
+    "Vital signs: written as taken, with no colour, range or flag. Whether any reading should be marked needs the CSO.",
+    "Treatment: free text as written, names only in the sample; nothing is suggested, coded or dose-checked. Linking to the formulary waits for the CSO.",
+    "Cadre and attendance lists: confirm the cadre answers and that new attendance and re-attendance are the register's current words.",
+    "Not built: the HMIS diagnosis coding, referral notes (HMIS 032), the OPD number format, and the CSO's sign-off on every list, the wording and the printed pages.",
+  ],
+};
+
 export const CARDS: readonly CardEntry[] = [
   {
     id: "hts",
@@ -1077,7 +1246,13 @@ export const CARDS: readonly CardEntry[] = [
     wave: 0,
     built: DM,
   },
-  { id: "opd-book", short: "OPD book", title: "Patient exercise book / OPD book", wave: 0 },
+  {
+    id: "opd-book",
+    short: "OPD book",
+    title: "Patient exercise book / OPD book",
+    wave: 0,
+    built: OPD,
+  },
   { id: "epilepsy", short: "Epilepsy clinic card", title: "Epilepsy clinic card", wave: 0 },
   { id: "warfarin", short: "Warfarin card", title: "Anticoagulation (warfarin) card", wave: 0 },
 ];
