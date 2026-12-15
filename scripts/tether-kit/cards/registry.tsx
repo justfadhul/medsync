@@ -35,6 +35,24 @@ import {
   SECTIONS as ART_SECTIONS,
   SOURCES as ART_SOURCES,
 } from "./art-care-data";
+import {
+  DM_SRC_WORD,
+  DmCardDemo,
+  DmChecksDemo,
+  DmFormDemo,
+  DmGraphDemo,
+  DmPaperDemo,
+  DmPatientCardDemo,
+  DmWorkbench,
+} from "./diabetes-card";
+import {
+  SAMPLE_ENTRIES as DM_ENTRIES,
+  FIELDS as DM_FIELDS,
+  FORMS as DM_FORMS,
+  SECTIONS as DM_SECTIONS,
+  SOURCES as DM_SOURCES,
+  entryDate as dmEntryDate,
+} from "./diabetes-data";
 import { HtsFormDemo, HtsPaperDemo, HtsSlipsDemo, HtsWorkbench, SRC_WORD } from "./hts-client-card";
 import { FIELDS, SAMPLE_ENTRIES, SECTIONS, SOURCES } from "./hts-client-data";
 import {
@@ -843,6 +861,179 @@ const HTN: BuiltCard = {
   ],
 };
 
+const DM: BuiltCard = {
+  what: "The record of a patient's diabetes over many visits at an NCD clinic, and the card the patient keeps. The clinic card: registration (unique patient treatment number; the type and year diagnosed, as written; hypertension, chronic kidney disease and smoking as on the WHO HEARTS card; the Uganda Clinical Guidelines' risk factors and chronic complications so far; any admission for an acute complication; the treatment and insulin he came with, as written), then each visit (blood glucose with whether it was fasting, random or after a meal, HbA1c when done with its sample date, blood pressure, weight with BMI, feet looked at for ulcers and the yearly amputation-risk check, the retinal exam, investigations, the medicines as written with N new and D discontinued, insulin as written, low sugar episodes and adherence in his words, referral, new complications, the next visit). Blood glucose by visit is drawn as an ink graph; a periodic-checks panel shows when each check was last recorded. The patient's card carries who, the medicines and insulin written last, the next date, and each visit's sugar with F or R.",
+  holder:
+    "The clinic card is the NCD clinic's, filled by the nurse or clinician at every visit. The patient keeps his own card (or a page of his book). One record fills both, so they never disagree.",
+  paper:
+    "Clinic card: A4, the graph without the reference line, the periodic checks, the visits as ruled rows; blank, twelve visit rows and the checks to fill by hand. Patient's card: A4, one folded card per sheet, front and back landscape at bank-card size (90 mm, 1.6 : 1). Layout is Tether's own; no current Ugandan diabetes card or book was found.",
+  status: "Not yet CSO-signed",
+  forms: DM_FORMS,
+  sources: DM_SOURCES,
+  sections: DM_SECTIONS,
+  fields: DM_FIELDS,
+  srcWord: DM_SRC_WORD,
+  parts: [
+    {
+      name: "DmWorkbench",
+      file: "cards/diabetes-card.tsx",
+      props: "{ say: (text: string) => void }",
+      note: "The workbench page: New entry (registration, visit), Card, Patient's card and Print.",
+    },
+    {
+      name: "DmPatientBar",
+      file: "cards/diabetes-card.tsx",
+      props: "{ patient: DmPatient, entries: Entry[] }",
+      note: "The patient with the type and year diagnosed, the latest glucose with its kind, the latest HbA1c with its sample date, blood pressure and the next appointment. No reading is judged.",
+    },
+    {
+      name: "GlucoseGraph, GlucoseKey",
+      file: "cards/diabetes-card.tsx",
+      props: "{ points: GlucosePoint[], reference?: boolean, height?: number }",
+      note: "Blood glucose by visit, placed by date: fasting a filled dot (only these joined), random an open circle, after a meal an open diamond, figures and codes above, the latest ringed. Drawn at its container's width. Ink only; the UCG 2023 fasting target as one hairline only when asked for, cited and marked not CSO-signed. Its aria-label reads every reading with its kind.",
+    },
+    {
+      name: "PeriodicChecks",
+      file: "cards/diabetes-card.tsx",
+      props: "{ entries: Entry[] }",
+      note: "HbA1c, retinal exam, amputation-risk foot check, urine protein, creatinine, lipids: the latest recorded with its result as written and how often in the source's words. Nothing is called due or overdue.",
+    },
+    {
+      name: "VisitTable",
+      file: "cards/diabetes-card.tsx",
+      props: "{ entries: Entry[], blank?: boolean, rows?: number }",
+      note: "Every visit as a row: date, glucose with its kind and HbA1c, BP and weight with BMI, feet and eyes, medicines with N and D chips and insulin as written, adherence and low sugar, next visit. A list of lines on a narrow screen. Ruled blank rows on paper.",
+    },
+    {
+      name: "DmCard",
+      file: "cards/diabetes-card.tsx",
+      props: "{ entries: Entry[], reference: boolean, onReference: (on: boolean) => void }",
+      note: "The card on screen: the graph with its reference toggle, the periodic checks, the registration and new complications, the visits.",
+    },
+    {
+      name: "PatientCard, PatientFront, PatientBack",
+      file: "cards/diabetes-card.tsx",
+      props: "{ patient, entries: Entry[] } · faces: { …, blank: boolean, paper?: boolean }",
+      note: "The patient's card, landscape: who, the medicines and insulin written last, the next appointment; each visit's date, sugar with F or R, BP, weight and next date. The same faces print.",
+    },
+    {
+      name: "DmPaper, PatientPaper",
+      file: "cards/diabetes-card.tsx",
+      props: "{ patient, entries: Entry[], blank: boolean }",
+      note: "The clinic card on A4 and the patient's card to cut and fold, filled or blank.",
+    },
+    {
+      name: "glucoseSeries, hba1cSeries, checksDone, bmi, medLines, latestMeds, nextAppointment, dmChecks",
+      file: "cards/diabetes-data.ts",
+      props:
+        "(entries: Entry[]) => … · (written: string) => MedLine[] · (values: Values, today: string) => Problem[]",
+      note: "Pure: each reading with its kind (a reading without one is left out), HbA1c by sample date, each check's latest record, BMI (arithmetic, no category), the written medicine lines and codes, the next date; the record's checks (a reading says fasting or random, BP whole and the right way round, the HbA1c sample not after the visit, the year diagnosed not in the future, next visit after this one). No range, threshold, due date or dose.",
+    },
+  ],
+  states: [
+    {
+      id: "empty",
+      title: "New patient",
+      note: "No entries yet: the card says so in words.",
+      render: () => <DmCardDemo entries={[]} />,
+    },
+    {
+      id: "graph",
+      title: "Blood glucose by visit",
+      note: "Eight visits since May, placed by date: the July reading was random (he had eaten) and stands apart from the fasting line.",
+      render: () => <DmGraphDemo entries={DM_ENTRIES} />,
+    },
+    {
+      id: "first",
+      title: "After the first visit",
+      note: "Registration and one visit: one point, no line yet; most checks recorded at baseline.",
+      render: () => (
+        <DmCardDemo entries={DM_ENTRIES.filter((e) => dmEntryDate(e) <= "2026-05-11")} />
+      ),
+    },
+    {
+      id: "checks",
+      title: "Periodic checks",
+      note: "Each check's latest record and the source's interval in words; nothing called due.",
+      render: () => <DmChecksDemo entries={DM_ENTRIES} />,
+    },
+    {
+      id: "card",
+      title: "The card",
+      note: "The whole card on screen, with the reference line off.",
+      render: () => <DmCardDemo entries={DM_ENTRIES} />,
+    },
+    {
+      id: "reference",
+      title: "With the reference line",
+      note: "The UCG 2023 fasting target drawn as one hairline, cited and marked not CSO-signed. No reading is marked against it.",
+      render: () => <DmCardDemo entries={DM_ENTRIES} reference />,
+    },
+    {
+      id: "patient",
+      title: "Patient's card",
+      note: "His own card, front and back.",
+      render: () => <DmPatientCardDemo entries={DM_ENTRIES} />,
+    },
+    {
+      id: "fill-visit",
+      title: "Visit, with problems",
+      note: "A reading without fasting or random, half a blood pressure, an HbA1c date with no result, no treatment written, a next visit before today's.",
+      render: () => (
+        <DmFormDemo
+          form="visit"
+          values={{
+            visitDate: "2026-12-14",
+            glucose: "9.2",
+            sys: "130",
+            hba1cDate: "2026-12-10",
+            nextDate: "2026-12-01",
+          }}
+        />
+      ),
+    },
+    {
+      id: "fill-reg",
+      title: "Registration",
+      note: "A new registration: an earlier admission opens its follow-up question; a year diagnosed in the future.",
+      render: () => (
+        <DmFormDemo form="reg" values={{ regDate: "2026-12-14", acuteHx: "Yes", yearDx: "2031" }} />
+      ),
+    },
+    {
+      id: "print",
+      title: "Print, clinic card",
+      note: "A4 in black and white: registration, the graph, the periodic checks, every visit.",
+      render: () => <DmPaperDemo which="card" blank={false} />,
+    },
+    {
+      id: "print-blank",
+      title: "Print, blank clinic card",
+      note: "Tick boxes, write lines, the checks and twelve ruled visit rows, for downtime.",
+      render: () => <DmPaperDemo which="card" blank />,
+    },
+    {
+      id: "print-patient",
+      title: "Print, patient's card",
+      note: "Front and back at card size with cut and fold lines.",
+      render: () => <DmPaperDemo which="patient" blank={false} />,
+    },
+  ],
+  workbench: (say) => <DmWorkbench say={say} />,
+  open: [
+    "The real card or book: no current Ministry of Health Uganda diabetes or NCD patient card or book, HMIS NCD clinic register, or UgandaEMR diabetes form was found. The card follows the WHO HEARTS CVD patient treatment card (2018) with its diabetes block, UCG 2023 and HEARTS-D. A photo of what Mulago's NCD clinic uses (card or exercise book) would settle the fields and the layout.",
+    "Card or book: the patient's copy here is a folded bank-card-size card. Many diabetes clinics use a patient-held book; should the back's rows continue on book pages, and should it name the condition on its face?",
+    "Targets: the graph can draw the UCG 2023 fasting target (below 7 mmol/L, p. 473) as a reference line, off by default, for fasting readings only, marked not CSO-signed. The postprandial (below 10 mmol/L) and HbA1c targets (below 7%, 7.5% for the elderly) and HEARTS-D's 7.0% are not drawn. Should any be shown, and who decides which applies to a patient?",
+    "Control and flags: no reading is coloured, banded or flagged, and nothing says controlled or not; a very high or very low reading is not marked either. Whether the card should mark one (with what icon and word) needs the CSO.",
+    "Periodic checks: the panel shows when each was last recorded and how often in the sources' words (retinal exam at diagnosis and every two years; foot risk, proteinuria and kidney function yearly). It never says due or overdue. Should it, and on whose intervals?",
+    "Insulin: free text as written, with no unit read, added or checked; the sample carries names and words only. Should insulin pick from the formulary, carry a structured dose, or link to a glucose self-monitoring diary? None until the CSO signs it.",
+    "Units: glucose in mmol/L, HbA1c in %. Confirm, and whether HbA1c should also show mmol/mol.",
+    "Medicines: written as free lines with N new and D discontinued; nothing is pre-filled and no dose is shown. The UCG 2023 treatment lines and insulin regimens are not used until the CSO signs them.",
+    "Low sugar episodes and adherence are free text in the patient's words. Choose answer lists, if any.",
+    "Not built: the diagnostic criteria (they carry thresholds), a CVD risk score, gestational-diabetes antenatal fields, a glucose self-monitoring diary, the unique number's format, and the CSO's sign-off on every list, the wording and the printed cards.",
+  ],
+};
+
 export const CARDS: readonly CardEntry[] = [
   {
     id: "hts",
@@ -884,6 +1075,7 @@ export const CARDS: readonly CardEntry[] = [
     short: "Diabetes card or book",
     title: "Diabetes patient card or book",
     wave: 0,
+    built: DM,
   },
   { id: "opd-book", short: "OPD book", title: "Patient exercise book / OPD book", wave: 0 },
   { id: "epilepsy", short: "Epilepsy clinic card", title: "Epilepsy clinic card", wave: 0 },
