@@ -11,7 +11,7 @@
  */
 import type { FieldDef, Problem, SectionDef, Values } from "./card-model";
 import type { ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   CalendarIcon,
   CheckIcon,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { cx, FOCUS, ICON, NUM } from "@/components/tether-kit";
+import { Calendar } from "@/components/tether-kit/library";
 import { answered, fmtDate, list, shown, str, word } from "./card-model";
 import { BTN_GHOST, BTN_PRI, HATCH, LIFT, LINK, MOTION, SURFACE, TAG } from "./card-ui";
 
@@ -567,7 +568,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * A date: typed as year-month-day, read back in words, with quick picks: Today, or the calendar. No native date
- * field on the page; the calendar is the browser's, opened from the pick.
+ * field on the page; Pick a date opens the kit's own calendar inline (a browser picker is blocked in the viewer).
  */
 function DateBox({
   id,
@@ -582,7 +583,7 @@ function DateBox({
   today?: string;
   onSet: (x: string) => void;
 }) {
-  const picker = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const q = cx(
     "text-cap rounded-ctl inline-flex min-h-6 items-center gap-1 px-2 font-medium",
     MOTION,
@@ -627,18 +628,13 @@ function DateBox({
         ) : null}
         <button
           type="button"
-          onClick={() => {
-            const p = picker.current;
-            if (!p) return;
-            try {
-              p.showPicker();
-            } catch {
-              p.focus();
-            }
-          }}
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
           className={cx(
             q,
-            "bg-tk-sunk text-tk-ink-2 hover:text-tk-ink shadow-[inset_0_0_0_1px_var(--tk-line)]",
+            open
+              ? "bg-tk-accent-tint text-tk-accent shadow-[inset_0_0_0_1px_var(--tk-brand)]"
+              : "bg-tk-sunk text-tk-ink-2 hover:text-tk-ink shadow-[inset_0_0_0_1px_var(--tk-line)]",
           )}
         >
           Pick a date
@@ -648,16 +644,20 @@ function DateBox({
             Clear
           </button>
         ) : null}
-        <input
-          ref={picker}
-          type="date"
-          tabIndex={-1}
-          aria-hidden
-          value={ISO.test(value) ? value : ""}
-          onChange={(e) => onSet(e.target.value)}
-          className="pointer-events-none absolute size-px opacity-0"
-        />
       </span>
+      {open ? (
+        <span className="bg-tk-surface rounded-ctl block w-fit p-2 shadow-[inset_0_0_0_1px_var(--tk-line)]">
+          <Calendar
+            label="Pick a date"
+            value={ISO.test(value) ? value : ""}
+            today={today}
+            onChange={(iso) => {
+              onSet(iso);
+              setOpen(false);
+            }}
+          />
+        </span>
+      ) : null}
     </span>
   );
 }
