@@ -3,8 +3,8 @@
  * or named and not read), its status, its data model and parts, and live renders of its states. A new card shows
  * here by its one registry entry. Samples only; nothing is CSO-signed.
  */
+import type { RailItem } from "./cards/card-ui";
 import type { BuiltCard, CardEntry } from "./cards/registry";
-import type { DeskPageDef } from "./desk-frame";
 import { useState } from "react";
 import {
   BlocksIcon,
@@ -18,35 +18,28 @@ import {
 } from "lucide-react";
 
 import { Button, Code, DataTable, ICON, Props, Tag, useToasts } from "@/components/tether-kit";
+import {
+  CardFrame,
+  CardLine as Line,
+  CardLines as Lines,
+  CardPanel as Panel,
+  TAG,
+} from "./cards/card-ui";
 import { CARDS } from "./cards/registry";
-import { DeskFrame, Line, Lines, Panel } from "./desk-frame";
 
 type Page = "all" | string;
 
-const PAGES: Record<string, DeskPageDef> = {
-  all: {
-    title: "All cards",
-    context: "Wave 0, internal medicine: what is built and what is not started.",
-    hue: "violet",
-    icon: LibraryIcon,
+const GROUPS: { title?: string; items: RailItem[] }[] = [
+  { items: [{ id: "all", label: "All cards", icon: LibraryIcon }] },
+  {
+    title: "Built cards",
+    items: CARDS.filter((c) => c.built).map((c) => ({
+      id: c.id,
+      label: c.short,
+      icon: BookOpenIcon,
+    })),
   },
-  ...Object.fromEntries(
-    CARDS.filter((c) => c.built).map((c) => [
-      c.id,
-      {
-        title: c.short,
-        context: `${c.title} · ${c.built!.status}`,
-        hue: "sky",
-        icon: BookOpenIcon,
-      } satisfies DeskPageDef,
-    ]),
-  ),
-};
-
-const GROUPS = [
-  { hue: "violet", ids: ["all"] },
-  { title: "Built cards", hue: "sky", ids: CARDS.filter((c) => c.built).map((c) => c.id) },
-] as const;
+];
 
 function AllCards({ onOpen }: { onOpen: (id: string) => void }) {
   return (
@@ -254,7 +247,7 @@ function CardPage({ card, built }: { card: CardEntry; built: BuiltCard }) {
         <h2 className="text-title text-tk-ink m-0 font-semibold">Live states</h2>
         {built.states.map((s) => (
           <Panel key={s.id} title={s.title} aside={s.note} pad>
-            {s.render()}
+            <div className="@container flex min-w-0 flex-col gap-3">{s.render()}</div>
           </Panel>
         ))}
       </section>
@@ -283,31 +276,34 @@ export function CardLibrarySite() {
   };
   const card = CARDS.find((c) => c.id === page);
   return (
-    <DeskFrame<string>
-      label="Medical card components"
+    <CardFrame
+      label="Card library"
       mark="C"
       title="Card library"
       sub="Medical card components"
-      pages={PAGES}
       groups={GROUPS}
-      counts={{ all: CARDS.length }}
-      page={page}
+      page={card?.built ? card.id : "all"}
       onGo={go}
-      clock="Wave 0 · medical cards"
-      footer={{ name: "Library viewer", role: "Demo", status: "Demo" }}
-      find={{ label: "Find a card", placeholder: "Find a card", empty: "No card matches." }}
-      commands={Object.keys(PAGES).map((id) => ({ id, label: PAGES[id]!.title, group: "Go to" }))}
-      onRun={go}
-      demoLabel="Demo"
-      demo={() => (
-        <p className="text-cap text-tk-ink-3 m-0">
-          Each card’s live states keep their own access log. The people are fictional; nothing is
-          CSO-signed yet.
-        </p>
-      )}
-      onReset={() => go("all")}
-      look="attio"
-      notice="The people in these cards are fictional, the places real. Each card's fields are copied from the sources on its page; nothing is CSO-signed yet, and nothing is clinical advice."
+      crumb={card?.built ? card.short : "All cards"}
+      date="Wave 0 · medical cards"
+      foot={{ initials: "LV", name: "Library viewer", role: "Demo" }}
+      heading={{
+        icon: card?.built ? (
+          <BookOpenIcon {...ICON} className="size-[18px]" />
+        ) : (
+          <LibraryIcon {...ICON} className="size-[18px]" />
+        ),
+        title: card?.built ? card.short : "All cards",
+        sub: card?.built ? (
+          <>
+            <span>{card.title}</span>
+            <span className={TAG}>{card.built.status}</span>
+          </>
+        ) : (
+          "Wave 0, internal medicine: what is built and what is not started."
+        ),
+      }}
+      notice="The people in these cards are fictional, the places real. Each card's fields are copied from the sources on its page; nothing is CSO-signed yet, and nothing is clinical advice. Each card's live states keep their own access log."
       toasts={toasts}
     >
       {card?.built ? (
@@ -315,6 +311,6 @@ export function CardLibrarySite() {
       ) : (
         <AllCards onOpen={go} />
       )}
-    </DeskFrame>
+    </CardFrame>
   );
 }

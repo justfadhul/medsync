@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import {
   CalendarCheckIcon,
+  EyeIcon,
   FileTextIcon,
   HistoryIcon,
   IdCardIcon,
@@ -22,38 +23,34 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 
-import {
-  Banner,
-  Button,
-  cx,
-  EmptyState,
-  ICON,
-  Notice,
-  NUM,
-  Segments,
-  Select,
-} from "@/components/tether-kit";
-import { Line, Lines, Panel, Views } from "../desk-frame";
+import { Banner, Button, cx, EmptyState, ICON, Notice, NUM, Select } from "@/components/tether-kit";
 import { PrintPreview } from "../lab-print";
 import { PrintCopy } from "../lab-request-print";
 import { CardForm, FillAside, SectionProgress } from "./card-form";
 import { clean, fmtDate, str, validate, word } from "./card-model";
 import {
   Attr,
+  BTN_SEC_S,
   clock,
   Corner,
+  CutSlip,
+  EntryDialog,
   Hidden,
   HideAgain,
   IdentityHeader,
   LandscapeCard,
   NotRecorded,
+  PAPER_STYLE,
   Revealed,
   RevealLog,
+  SavedTimeline,
+  SegControl as Segments,
   SheetHead,
   SheetSection,
   SheetValue,
   SignOff,
   useReveal,
+  CardTabs as Views,
   WriteLine,
 } from "./card-ui";
 import {
@@ -120,65 +117,76 @@ export function HtsSlipFace({
   facility,
   entry,
   result,
+  hatched,
+  paper,
 }: {
   client: HtsClient;
   facility: HtsFacility;
   entry: Entry | null;
   result: ReactNode;
+  /** The result is hidden: its bar is hatched. */
+  hatched?: boolean;
+  paper?: boolean;
 }) {
   const v: Values = entry?.values ?? {};
   const w = (x: ReactNode) => (entry ? x : <WriteLine />);
   return (
     <LandscapeCard
+      paper={paper}
+      label={entry ? `Client’s slip, ${entryWord(entry)}` : "Client’s slip, blank"}
       kicker={`${facility.healthUnit} · HIV testing services`}
       title="Client’s slip"
-      emblem={<ReceiptTextIcon {...ICON} className="size-[1.15em]" />}
+      emblem={<ReceiptTextIcon {...ICON} className="size-[1.1em]" />}
       corner={
         <>
+          <Corner label="Date">{entry ? fmtDate(str(v, "date")) : "__ / __ / __"}</Corner>
           <Corner label="Serial no." stamp>
-            <span>{entry ? str(v, "serialNo") || "Not recorded" : "______"}</span>
+            {entry ? str(v, "serialNo") || "Not recorded" : "_____"}
           </Corner>
-          <Corner label="Date">{entry ? fmtDate(str(v, "date")) : "____ / ____ / ______"}</Corner>
         </>
       }
-      columns={[
-        <dl key="who" className="m-0 flex flex-col gap-[0.6em]">
-          <div className="flex min-w-0 flex-col">
-            <dt className="text-tk-ink-3 text-[0.78em]">Client’s name</dt>
-            <dd className="m-0 text-[1.15em] leading-snug font-semibold">{w(client.name)}</dd>
-          </div>
-          <Attr label="Sex · age">
-            {w(
-              <>
-                {client.sex} · {str(v, "age") ? `${str(v, "age")} years` : <NotRecorded />}
-              </>,
-            )}
-          </Attr>
-        </dl>,
-        <dl key="where" className="m-0 grid grid-cols-2 gap-x-[1em] gap-y-[0.6em]">
-          <Attr label="District">{w(facility.district)}</Attr>
-          <Attr label="Health facility" wide>
-            {w(facility.healthUnit)}
-          </Attr>
-          <Attr label="Comments" wide>
-            {entry ? str(v, "comments") || <NotRecorded words="No comments" /> : <WriteLine tall />}
-          </Attr>
-        </dl>,
-        <div
-          key="result"
-          className="bg-tk-sunk rounded-card flex flex-1 flex-col gap-[0.4em] px-[0.9em] py-[0.75em]"
-        >
-          <span className="text-tk-ink-3 text-[0.78em]">Test results</span>
-          {result}
-        </div>,
+      cells={[
+        { label: "Client’s name", value: w(client.name), span: 2, strong: true },
+        {
+          label: "Sex · age",
+          value: w(
+            <>
+              {client.sex === "Female" ? "F" : client.sex === "Male" ? "M" : client.sex} ·{" "}
+              {str(v, "age") ? `${str(v, "age")} yrs` : <NotRecorded words="age not recorded" />}
+            </>,
+          ),
+        },
+        {
+          label: "Client no./year",
+          value: w(str(v, "clientNoYear") || <NotRecorded words="None" />),
+          mono: true,
+        },
+        { label: "District", value: w(facility.district) },
+        { label: "Health facility", value: w(facility.healthUnit), span: 3 },
+        {
+          label: "Comments",
+          value: !entry ? (
+            <WriteLine />
+          ) : !str(v, "comments") ? (
+            <NotRecorded words="No comments" />
+          ) : hatched ? (
+            <span className="text-tk-ink-2 inline-flex items-center gap-[0.35em]">
+              <LockIcon {...ICON} className="text-tk-ink-3 size-[0.95em] shrink-0" />
+              Hidden with the result
+            </span>
+          ) : (
+            str(v, "comments")
+          ),
+          span: 4,
+        },
       ]}
+      band={{ label: "Test results", children: result, hatched }}
       foot={[
         {
-          label: "Counsellor’s name",
-          value: entry ? str(v, "counsellor") || undefined : undefined,
+          label: "Counsellor",
+          value: entry ? str(v, "counsellor") || <NotRecorded /> : undefined,
         },
         { label: "Signature" },
-        { label: "Date", value: entry ? fmtDate(str(v, "date")) : undefined },
       ]}
     />
   );
@@ -189,8 +197,8 @@ function SlipResult({ entry }: { entry: Entry }) {
   const r = str(entry.values, "finalResult");
   if (!r) return <span className="text-tk-ink-2">No result recorded on this visit.</span>;
   return (
-    <span className="flex flex-col gap-[0.2em]">
-      <span className="text-[1.35em] leading-tight font-semibold">{resultWord(entry)}</span>
+    <span className="flex flex-wrap items-baseline gap-x-[0.5em]">
+      <span className="font-semibold">{resultWord(entry)}</span>
       {r !== "positive" && r !== "negative" ? (
         <span className="text-tk-ink-2 text-[0.85em]">
           The 2010 slip has boxes for Positive and Negative only.
@@ -216,32 +224,42 @@ export function HtsSlip({
 }) {
   const shown = reveal.isShown(entry.id);
   return (
-    <article
-      aria-label={`Client's slip, ${entryWord(entry)}`}
-      className="bg-tk-surface border-tk-line-strong rounded-card text-ui w-full max-w-[40rem] border px-4 py-3"
-    >
-      <HtsSlipFace
-        client={client}
-        facility={facility}
-        entry={entry}
-        result={
-          shown ? (
-            <span className="flex flex-wrap items-end justify-between gap-2">
-              <Revealed>
-                <SlipResult entry={entry} />
-              </Revealed>
-              <HideAgain onHide={() => reveal.hide(entry.id, entryWord(entry), where)} />
+    <HtsSlipFace
+      client={client}
+      facility={facility}
+      entry={entry}
+      hatched={!shown}
+      result={
+        shown ? (
+          <>
+            <Revealed>
+              <SlipResult entry={entry} />
+            </Revealed>
+            <span className="ml-auto">
+              <HideAgain
+                words="Hide"
+                onHide={() => reveal.hide(entry.id, entryWord(entry), where)}
+              />
             </span>
-          ) : (
-            <Hidden
-              words="Result hidden"
-              show="Show result"
-              onShow={() => reveal.ask(entry.id, entryWord(entry), where)}
-            />
-          )
-        }
-      />
-    </article>
+          </>
+        ) : (
+          <>
+            <span className="text-tk-ink-2 inline-flex items-center gap-[0.3em] font-semibold">
+              <LockIcon {...ICON} className="size-[1em] shrink-0" />
+              Hidden
+            </span>
+            <button
+              type="button"
+              className={cx(BTN_SEC_S, "ml-auto")}
+              onClick={() => reveal.ask(entry.id, entryWord(entry), where)}
+            >
+              <EyeIcon {...ICON} className="size-3.5 shrink-0" />
+              Show
+            </button>
+          </>
+        )
+      }
+    />
   );
 }
 
@@ -269,36 +287,35 @@ export function HtsSlips({
     );
   const list = [...entries].reverse();
   return (
-    <ol aria-label="Client's slips, newest first" className="m-0 flex list-none flex-col p-0">
+    <ol aria-label="Client's slips, newest first" className="m-0 flex list-none flex-col gap-3 p-0">
       {list.map((e, i) => (
         <li
           key={e.id}
-          className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[7rem_0.75rem_minmax(0,1fr)]"
+          className={cx(
+            "relative grid grid-cols-1 gap-1.5 @2xl:grid-cols-[8.25rem_minmax(0,440px)] @2xl:gap-4",
+            i < list.length - 1 &&
+              "@2xl:before:bg-tk-line-strong @2xl:before:absolute @2xl:before:top-[26px] @2xl:before:-bottom-3.5 @2xl:before:left-[7px] @2xl:before:w-[1.5px] @2xl:before:content-['']",
+          )}
         >
-          <span className="hidden flex-col items-end gap-0.5 pt-1 text-right @2xl:flex">
-            <span className={cx("text-ui text-tk-ink font-medium", NUM)}>
-              {fmtDate(str(e.values, "date"))}
-            </span>
-            <span className="text-cap text-tk-ink-3">
-              {i === 0 ? "Latest visit" : `Visit ${list.length - i}`}
-            </span>
-          </span>
-          <span aria-hidden className="flex flex-col items-center">
+          <span className="text-cap text-tk-ink-3 relative flex flex-wrap items-center gap-x-2 font-medium @2xl:flex-col @2xl:items-start @2xl:gap-0.5 @2xl:pt-2 @2xl:pl-5">
             <span
+              aria-hidden
               className={cx(
-                "mt-2 size-2.5 shrink-0 rounded-full border-2",
-                i === 0 ? "border-tk-accent bg-tk-surface" : "border-tk-line-strong bg-tk-surface",
+                "absolute top-[13px] left-[3px] hidden size-[9px] rounded-full @2xl:block",
+                i === 0
+                  ? "bg-tk-ink shadow-[0_0_0_1.5px_var(--tk-ink),0_0_0_4px_var(--tk-line)]"
+                  : "bg-tk-hover shadow-[0_0_0_1.5px_var(--tk-ink-4)]",
               )}
             />
-            {i < list.length - 1 ? <span className="bg-tk-line w-px flex-1" /> : null}
-          </span>
-          <div className="flex min-w-0 flex-col gap-1.5 pb-5">
-            <span className={cx("text-cap text-tk-ink-3 @2xl:hidden", NUM)}>
-              {fmtDate(str(e.values, "date"))} ·{" "}
-              {i === 0 ? "latest visit" : `visit ${list.length - i}`}
+            <span className={cx("text-ui text-tk-ink font-semibold", NUM)}>
+              {fmtDate(str(e.values, "date"))}
             </span>
-            <HtsSlip client={client} facility={facility} entry={e} reveal={reveal} where={where} />
-          </div>
+            <span>
+              Serial {str(e.values, "serialNo") || "not recorded"}
+              {str(e.values, "approach") ? ` · ${word(fieldOf("approach"), e.values)}` : ""}
+            </span>
+          </span>
+          <HtsSlip client={client} facility={facility} entry={e} reveal={reveal} where={where} />
         </li>
       ))}
     </ol>
@@ -330,7 +347,7 @@ export function HtsPaper({
   const v: Values = entry?.values ?? {};
   const b = (x: ReactNode) => (blank ? <WriteLine /> : x);
   return (
-    <article className="text-tk-ink @container flex flex-col">
+    <article style={PAPER_STYLE} className="text-tk-ink @container flex flex-col">
       <SheetHead
         kicker="Ministry of Health Uganda · HMIS ACP 018 · HIV testing services"
         title="HTS client card"
@@ -409,93 +426,94 @@ export function HtsPaperSlip({
 }) {
   const v: Values = entry?.values ?? {};
   return (
-    <section className="flex break-inside-avoid flex-col items-center gap-[0.6em] pt-[1.6em]">
-      <p className="text-tk-ink-3 border-tk-line-strong m-0 w-full border-t border-dashed pt-[0.3em] text-center text-[0.75em]">
-        Cut along this line · the client keeps the slip
-      </p>
-      <div className="border-tk-ink-2 rounded-card w-[150mm] max-w-full border px-[1.1em] py-[0.9em] text-[0.92em]">
-        <HtsSlipFace
-          client={client}
-          facility={facility}
-          entry={entry}
-          result={
-            !entry ? (
-              <SheetValue
-                f={{
-                  ...fieldOf("finalResult"),
-                  options: [
-                    { value: "positive", label: "Positive" },
-                    { value: "negative", label: "Negative" },
-                  ],
-                }}
-                v={{}}
-                blank
-              />
-            ) : hide && str(v, "finalResult") ? (
-              <span className="text-tk-ink-3">Hidden on screen</span>
-            ) : (
-              <SlipResult entry={entry} />
-            )
-          }
-        />
-      </div>
-    </section>
+    <div style={PAPER_STYLE} className="text-tk-ink">
+      <CutSlip
+        title="Client’s slip"
+        note="Cut along the dashed line. 90 × 56 mm, the size of a bank card, so it fits a wallet. Give it to the client after the result."
+        faces={[
+          <HtsSlipFace
+            key="slip"
+            paper
+            hatched={hide && !!entry}
+            client={client}
+            facility={facility}
+            entry={entry}
+            result={
+              !entry ? (
+                <SheetValue
+                  f={{
+                    ...fieldOf("finalResult"),
+                    options: [
+                      { value: "positive", label: "Positive" },
+                      { value: "negative", label: "Negative" },
+                    ],
+                  }}
+                  v={{}}
+                  blank
+                />
+              ) : hide && str(v, "finalResult") ? (
+                <span className="text-tk-ink-3">Hidden on screen</span>
+              ) : (
+                <SlipResult entry={entry} />
+              )
+            }
+          />,
+        ]}
+      />
+    </div>
   );
 }
 
 /* ─── Saved entries ──────────────────────────────────────────────────────────────────────────────────── */
 
 function History({ entries, reveal }: { entries: readonly Entry[]; reveal: Reveal }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const e = entries.find((x) => x.id === openId) ?? null;
   return (
-    <Panel
-      title="Saved visits"
-      count={entries.length}
-      icon={<FileTextIcon {...ICON} className="size-4" />}
-    >
-      {entries.length ? (
-        <Lines label="Saved visits">
-          {[...entries].reverse().map((e) => {
-            const shown = reveal.isShown(e.id);
-            const v = e.values;
-            return (
-              <Line
-                key={e.id}
-                title={entryWord(e)}
-                note={`${word(fieldOf("approach"), v) || "Approach not recorded"} · saved ${e.savedAt} by ${e.savedBy}`}
-                tags={
-                  shown ? (
-                    <span className="text-ui text-tk-ink">
-                      Final result{" "}
-                      <span className="font-semibold">{resultWord(e) || "not recorded"}</span>
-                    </span>
-                  ) : (
-                    <Hidden words="Result hidden" />
-                  )
-                }
-                action={
-                  shown ? (
-                    <HideAgain
-                      words="Hide"
-                      onHide={() => reveal.hide(e.id, entryWord(e), "Fill")}
-                    />
-                  ) : (
-                    <Button size="s" onClick={() => reveal.ask(e.id, entryWord(e), "Fill")}>
-                      Show
-                    </Button>
-                  )
-                }
+    <>
+      <SavedTimeline
+        items={[...entries].reverse().map((x) => {
+          const shown = reveal.isShown(x.id);
+          return {
+            id: x.id,
+            title: fmtDate(str(x.values, "date")),
+            tag: `serial ${str(x.values, "serialNo") || "–"}`,
+            meta: `${word(fieldOf("approach"), x.values) || "Approach not recorded"} · ${x.savedBy}, ${x.savedAt}`,
+            extra: shown ? (
+              <span className="text-cap text-tk-ink flex flex-wrap items-center gap-2">
+                <span>
+                  Final result{" "}
+                  <span className="font-semibold">{resultWord(x) || "not recorded"}</span>
+                </span>
+                <HideAgain words="Hide" onHide={() => reveal.hide(x.id, entryWord(x), "Fill")} />
+              </span>
+            ) : (
+              <Hidden
+                small
+                words="Result hidden"
+                onShow={() => reveal.ask(x.id, entryWord(x), "Saved visits")}
               />
-            );
-          })}
-        </Lines>
-      ) : (
-        <p className="text-cap text-tk-ink-3 m-0 px-3 py-3">No visits saved on this card yet.</p>
-      )}
-      <p className="text-cap text-tk-ink-3 m-0 px-3 py-2">
-        A saved visit is never changed: a correction is a new visit. {SENSITIVE_KEYS.length} fields
-        that show or imply the result stay hidden.
-      </p>
-    </Panel>
+            ),
+            onOpen: () => setOpenId(x.id),
+          };
+        })}
+        empty="No visits saved on this card yet."
+        foot={`A saved visit is never changed: a correction is a new visit. ${SENSITIVE_KEYS.length} fields that show or imply the result stay hidden.`}
+      />
+      <EntryDialog
+        open={!!e}
+        title={e ? `Visit of ${fmtDate(str(e.values, "date"))}` : "Visit"}
+        description={
+          e ? `${SAMPLE_CLIENT.name} · ${entryWord(e)} · saved ${e.savedAt} by ${e.savedBy}` : ""
+        }
+        sections={SECTIONS}
+        fields={FIELDS}
+        values={e?.values ?? {}}
+        hide={!!e && !reveal.isShown(e.id)}
+        onShow={e ? () => reveal.ask(e.id, entryWord(e), "Saved visit") : undefined}
+        onClose={() => setOpenId(null)}
+      />
+    </>
   );
 }
 
@@ -600,7 +618,6 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
   const save = () => {
     if (problems.length) {
       setTried(true);
-      window.scrollTo(0, 0);
       return;
     }
     const n = entries.length + 1;
@@ -636,6 +653,14 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
           { value: "card", label: "Client’s slips", count: entries.length },
           { value: "print", label: "Print" },
         ]}
+        end={
+          view === "fill" ? (
+            <>
+              <CalendarCheckIcon {...ICON} className="size-3.5" />
+              Visit of {fmtDate(DEMO_TODAY)} · not saved yet
+            </>
+          ) : null
+        }
       />
 
       {view === "fill" ? (
@@ -659,6 +684,7 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
             ) : null}
             <CardForm
               key={formKey}
+              today={DEMO_TODAY}
               sections={SECTIONS}
               fields={FIELDS}
               values={draft}
@@ -683,12 +709,9 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
                 ),
               }}
             />
-            <div className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Button tone="ghost" onClick={fresh}>
                 Clear the form
-              </Button>
-              <Button tone="primary" onClick={save}>
-                Save visit
               </Button>
             </div>
           </div>
@@ -699,6 +722,7 @@ export function HtsWorkbench({ say }: { say: (text: string) => void }) {
                 fields={FIELDS}
                 values={tidy}
                 problems={problems}
+                save={{ label: "Save visit", onSave: save }}
               />
             }
           >

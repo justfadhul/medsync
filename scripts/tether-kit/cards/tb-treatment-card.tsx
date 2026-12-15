@@ -27,6 +27,7 @@ import {
   FileTextIcon,
   HourglassIcon,
   IdCardIcon,
+  MapPinIcon,
   MicroscopeIcon,
   PrinterIcon,
   ShieldIcon,
@@ -34,18 +35,7 @@ import {
   XIcon,
 } from "lucide-react";
 
-import {
-  Banner,
-  Button,
-  cx,
-  EmptyState,
-  ICON,
-  Notice,
-  NUM,
-  Segments,
-  Tag,
-} from "@/components/tether-kit";
-import { Line, Lines, Panel, Views } from "../desk-frame";
+import { Banner, Button, cx, EmptyState, ICON, Notice, NUM, Tag } from "@/components/tether-kit";
 import { PrintPreview } from "../lab-print";
 import { PrintCopy } from "../lab-request-print";
 import { ageOn } from "./art-care-data";
@@ -53,21 +43,31 @@ import { CardForm, FillAside, SectionProgress } from "./card-form";
 import { clean, fmtDate, str, validate, word } from "./card-model";
 import {
   Attr,
+  CardFaceFrame,
   clock,
   CodeChip,
   Corner,
+  CutSlip,
+  EntryDialog,
   Hidden,
   HideAgain,
   IdentityHeader,
   LandscapeCard,
+  CardLine as Line,
+  CardLines as Lines,
   NotRecorded,
+  CardPanel as Panel,
+  PAPER_STYLE,
   Revealed,
   RevealLog,
+  SavedTimeline,
+  SegControl as Segments,
   SheetHead,
   SheetSection,
   SheetValue,
   SignOff,
   useReveal,
+  CardTabs as Views,
   WriteLine,
 } from "./card-ui";
 import {
@@ -189,14 +189,18 @@ export function TbPatientBar({
         <span key="id" className="font-tk-mono">
           {patient.id}
         </span>,
-        r && str(r.values, "tbNo") ? (
-          <span key="tb">
-            Unit TB No. <span className="font-tk-mono">{str(r.values, "tbNo")}</span>
-          </span>
-        ) : (
-          "No unit TB number yet"
-        ),
-        address(patient),
+        {
+          icon: <IdCardIcon {...ICON} className="size-3.5" />,
+          text:
+            r && str(r.values, "tbNo") ? (
+              <span>
+                Unit TB No. <span className="font-tk-mono">{str(r.values, "tbNo")}</span>
+              </span>
+            ) : (
+              "No unit TB number yet"
+            ),
+        },
+        { icon: <MapPinIcon {...ICON} className="size-3.5" />, text: address(patient) },
       ]}
       place={{ title: SAMPLE_FACILITY.healthUnit, note: `${SAMPLE_FACILITY.clinic} · TB card` }}
       badge={{ icon: <IdCardIcon {...ICON} className="size-3" />, label: "TB treatment card" }}
@@ -355,8 +359,8 @@ export function PhaseTimeline({ plan, entries }: { plan: PhasePlan; entries: rea
           className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
           style={{ left: at(today) }}
         >
-          <span className="text-tk-accent text-[0.75em] font-semibold">Today</span>
-          <span className="border-tk-accent h-[1.9em] w-0 border-l-[0.15em]" />
+          <span className="text-tk-ink text-[0.75em] font-semibold">Today</span>
+          <span className="border-tk-ink h-[1.9em] w-0 border-l-[0.15em]" />
         </span>
         {sputum.map((s) => (
           <span
@@ -606,7 +610,7 @@ function DayCell({
         className={cx(
           "flex h-[2.75em] flex-col items-stretch",
           phase === "intensive" && "bg-tk-sunk",
-          isToday && "outline-tk-accent relative z-10 outline-2 -outline-offset-2",
+          isToday && "outline-tk-ink relative z-10 outline-2 -outline-offset-2",
           focus && !isToday && "outline-tk-accent-line relative z-10 outline-2 -outline-offset-2",
         )}
       >
@@ -615,7 +619,7 @@ function DayCell({
           className={cx(
             "pt-[0.25em] text-center text-[0.6em] leading-none",
             NUM,
-            isToday ? "text-tk-accent font-semibold" : "text-tk-ink-3",
+            isToday ? "text-tk-ink font-semibold" : "text-tk-ink-3",
             !phase && "opacity-60",
           )}
         >
@@ -1071,10 +1075,12 @@ export function IdentityFront({
   patient,
   entries,
   blank,
+  paper,
 }: {
   patient: TbPatient;
   entries: readonly Entry[];
   blank: boolean;
+  paper?: boolean;
 }) {
   const r = blank ? undefined : registration(entries);
   const v: Values = r?.values ?? {};
@@ -1085,6 +1091,7 @@ export function IdentityFront({
     str(v, k) ? <CodeChip>{V(r!, k).split(" · ")[0]}</CodeChip> : <NotRecorded />;
   return (
     <LandscapeCard
+      paper={paper}
       kicker={`${SAMPLE_FACILITY.healthUnit} · ${SAMPLE_FACILITY.clinic}`}
       title="TB identity card"
       emblem={<IdCardIcon {...ICON} className="size-[1.15em]" />}
@@ -1201,13 +1208,22 @@ export function IdentityFront({
 const BLANK_APPTS = 8;
 
 /** The back: the sputum and weight table, and every appointment date given. */
-export function IdentityBack({ entries, blank }: { entries: readonly Entry[]; blank: boolean }) {
+export function IdentityBack({
+  entries,
+  blank,
+  paper,
+}: {
+  entries: readonly Entry[];
+  blank: boolean;
+  paper?: boolean;
+}) {
   const appts = blank ? [] : appointments(entries);
   const spare = Math.max(blank ? BLANK_APPTS : 2, BLANK_APPTS - appts.length);
   /* An even count keeps the two columns of dates level. */
   const lines = spare + ((appts.length + spare) % 2);
   return (
     <LandscapeCard
+      paper={paper}
       kicker="Bring this card to every visit"
       title="Sputum, weight and appointments"
       columns={[
@@ -1244,18 +1260,6 @@ export function IdentityBack({ entries, blank }: { entries: readonly Entry[]; bl
   );
 }
 
-/** One face as a card-sized object on screen. */
-function CardFace({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <figure className="m-0 flex min-w-0 flex-col gap-1.5">
-      <figcaption className="text-cap text-tk-ink-3">{label}</figcaption>
-      <div className="bg-tk-surface border-tk-line-strong rounded-card text-ui w-full max-w-[44rem] border px-4 py-3">
-        {children}
-      </div>
-    </figure>
-  );
-}
-
 /** The identity card as the patient carries it: front and back. It holds no HIV field. */
 export function IdentityCard({
   patient,
@@ -1267,12 +1271,12 @@ export function IdentityCard({
   return (
     <div className="@container">
       <div className="grid grid-cols-1 items-start gap-4 @6xl:grid-cols-2">
-        <CardFace label="Front">
+        <CardFaceFrame label="Front">
           <IdentityFront patient={patient} entries={entries} blank={false} />
-        </CardFace>
-        <CardFace label="Back">
+        </CardFaceFrame>
+        <CardFaceFrame label="Back">
           <IdentityBack entries={entries} blank={false} />
-        </CardFace>
+        </CardFaceFrame>
       </div>
     </div>
   );
@@ -1376,7 +1380,7 @@ export function TbPaper({
   const regSections = formSections("start").filter((s) => !["client", "baseline"].includes(s.id));
   const follow = blank ? [] : inOrder(entries, "followup");
   return (
-    <article className="text-tk-ink @container flex flex-col">
+    <article style={PAPER_STYLE} className="text-tk-ink @container flex flex-col">
       <SheetHead
         kicker="Ministry of Health Uganda · National TB and Leprosy Programme · facility recording tool"
         title="TB treatment card"
@@ -1549,22 +1553,15 @@ export function IdPaper({
   blank: boolean;
 }) {
   return (
-    <article className="text-tk-ink flex flex-col items-center gap-[0.8em]">
-      <p className="text-tk-ink-3 m-0 w-full text-center text-[0.78em]">
-        Cut along the outer line, fold on the dashed line: the front outside, sputum and
-        appointments inside.
-      </p>
-      <div className="border-tk-ink-2 rounded-card flex w-[150mm] max-w-full flex-col border">
-        <section className="px-[1.1em] py-[0.9em]">
-          <IdentityFront patient={patient} entries={entries} blank={blank} />
-        </section>
-        <p className="border-tk-ink-2 text-tk-ink-3 m-0 border-t border-dashed py-[0.2em] text-center text-[0.72em]">
-          Fold here
-        </p>
-        <section className="px-[1.1em] py-[0.9em]">
-          <IdentityBack entries={entries} blank={blank} />
-        </section>
-      </div>
+    <article style={PAPER_STYLE} className="text-tk-ink flex flex-col gap-[0.8em]">
+      <CutSlip
+        title="TB identity card"
+        note="Cut along the dashed line and fold on the middle line: the front outside. Each face is 90 × 56 mm, the size of a bank card."
+        faces={[
+          <IdentityFront key="front" paper patient={patient} entries={entries} blank={blank} />,
+          <IdentityBack key="back" paper entries={entries} blank={blank} />,
+        ]}
+      />
       <footer className="text-tk-ink-3 mt-[0.6em] w-full text-[0.7em]">
         Layout is Tether’s own: no copy of a Ugandan TB identity card was found; its fields follow
         the WHO identity card (2006, Formulaire 4).
@@ -1575,28 +1572,37 @@ export function IdPaper({
 
 /* ─── Saved entries on the fill desk ────────────────────────────────────────────────────────────────── */
 
-function History({ entries }: { entries: readonly Entry[] }) {
-  const rows = inOrder(entries).reverse();
+function History({ entries, reveal }: { entries: readonly Entry[]; reveal: Reveal }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const e = entries.find((x) => x.id === openId) ?? null;
+  const form = e?.form as TbForm | undefined;
   return (
-    <Panel
-      title="Saved entries"
-      count={entries.length}
-      icon={<FileTextIcon {...ICON} className="size-4" />}
-    >
-      {rows.length ? (
-        <Lines label="Saved entries">
-          {rows.slice(0, 8).map((e) => (
-            <Line key={e.id} title={entryWord(e)} note={`Saved ${e.savedAt} by ${e.savedBy}`} />
-          ))}
-        </Lines>
-      ) : (
-        <p className="text-cap text-tk-ink-3 m-0 px-3 py-3">No entries saved on this card yet.</p>
-      )}
-      <p className="text-cap text-tk-ink-3 m-0 px-3 py-2">
-        {rows.length > 8 ? `The newest 8 of ${rows.length}. ` : ""}A saved entry is never changed: a
-        correction is a new entry.
-      </p>
-    </Panel>
+    <>
+      <SavedTimeline
+        title="Saved entries"
+        items={inOrder(entries)
+          .reverse()
+          .map((x) => ({
+            id: x.id,
+            title: entryWord(x),
+            meta: `Saved ${x.savedAt} by ${x.savedBy}`,
+            onOpen: () => setOpenId(x.id),
+          }))}
+        empty="No entries saved on this card yet."
+        foot="A saved entry is never changed: a correction is a new entry. The TB/HIV answers stay hidden until shown with a reason."
+      />
+      <EntryDialog
+        open={!!e}
+        title={e ? entryWord(e) : "Entry"}
+        description={e ? `${SAMPLE_PATIENT.name} · saved ${e.savedAt} by ${e.savedBy}` : ""}
+        sections={form ? formSections(form) : []}
+        fields={form ? formFields(form) : []}
+        values={e?.values ?? {}}
+        hide={!reveal.isShown(TBHIV)}
+        onShow={() => reveal.ask(TBHIV, TBHIV_WORD, "Saved entry")}
+        onClose={() => setOpenId(null)}
+      />
+    </>
   );
 }
 
@@ -1701,6 +1707,7 @@ function FillForm({
         </Banner>
       ) : null}
       <CardForm
+        today={DEMO_TODAY}
         sections={formSections(form)}
         fields={formFields(form)}
         values={values}
@@ -1744,7 +1751,6 @@ export function TbWorkbench({ say }: { say: (text: string) => void }) {
   const save = () => {
     if (problems.length) {
       setTried(true);
-      window.scrollTo(0, 0);
       return;
     }
     setEntries((x) => [
@@ -1806,12 +1812,9 @@ export function TbWorkbench({ say }: { say: (text: string) => void }) {
               tried={tried}
               problems={problems}
             />
-            <div className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Button tone="ghost" onClick={fresh}>
                 Clear the form
-              </Button>
-              <Button tone="primary" onClick={save}>
-                {form === "doses" ? "Save the marks" : `Save ${def.title.toLowerCase()}`}
               </Button>
             </div>
           </div>
@@ -1822,11 +1825,15 @@ export function TbWorkbench({ say }: { say: (text: string) => void }) {
                 fields={fields}
                 values={tidy}
                 problems={problems}
+                save={{
+                  label: form === "doses" ? "Save the marks" : `Save ${def.title.toLowerCase()}`,
+                  onSave: save,
+                }}
               />
             }
           >
             {form === "doses" ? <DosePreview entries={entries} draft={tidy} /> : null}
-            <History entries={entries} />
+            <History entries={entries} reveal={reveal} />
             <RevealLog items={reveal.log} empty={LOG_EMPTY} />
           </FillAside>
         </div>

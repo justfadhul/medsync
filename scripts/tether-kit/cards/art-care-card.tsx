@@ -40,10 +40,8 @@ import {
   ICON,
   Notice,
   NUM,
-  Segments,
   Tag,
 } from "@/components/tether-kit";
-import { Line, Lines, Panel, Views } from "../desk-frame";
 import { PrintPreview } from "../lab-print";
 import { PrintCopy } from "../lab-request-print";
 import {
@@ -73,14 +71,22 @@ import { clean, fmtDate, str, validate, word } from "./card-model";
 import {
   Attr,
   clock,
+  EntryDialog,
   IdentityHeader,
+  CardLine as Line,
+  CardLines as Lines,
   NotRecorded,
+  CardPanel as Panel,
+  PAPER_STYLE,
   RevealLog,
+  SavedTimeline,
+  SegControl as Segments,
   SheetHead,
   SheetSection,
   SheetValue,
   SignOff,
   useReveal,
+  CardTabs as Views,
   WriteLine,
 } from "./card-ui";
 
@@ -400,7 +406,7 @@ export function ArtPaper({
   const masked = (x: ReactNode) =>
     hide ? <span className="text-tk-ink-3 font-normal">Hidden on screen</span> : x;
   return (
-    <article className="text-tk-ink @container flex flex-col">
+    <article style={PAPER_STYLE} className="text-tk-ink @container flex flex-col">
       <SheetHead
         kicker="Ministry of Health Uganda · HMIS ACP 003 · HIV care and treatment"
         title="HIV care/ART card"
@@ -528,7 +534,7 @@ function RegimenTimeline({ entries }: { entries: readonly Entry[] }) {
               <span
                 className={cx(
                   "bg-tk-surface mt-1.5 size-2.5 shrink-0 rounded-full border-2",
-                  now ? "border-tk-accent" : "border-tk-line-strong",
+                  now ? "border-tk-ink" : "border-tk-line-strong",
                 )}
               />
               {!now ? <span className="bg-tk-line w-px flex-1" /> : null}
@@ -815,28 +821,35 @@ export function ArtFile({
 
 /* ─── Saved entries on the fill desk ────────────────────────────────────────────────────────────────── */
 
-function History({ entries }: { entries: readonly Entry[] }) {
+function History({ entries, reveal }: { entries: readonly Entry[]; reveal: Reveal }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const e = entries.find((x) => x.id === openId) ?? null;
+  const form = e?.form as ArtForm | undefined;
   return (
-    <Panel
-      title="Saved entries"
-      count={entries.length}
-      icon={<FileTextIcon {...ICON} className="size-4" />}
-    >
-      {entries.length ? (
-        <Lines label="Saved entries">
-          {[...entries].reverse().map((e) => (
-            <Line key={e.id} title={entryWord(e)} note={`Saved ${e.savedAt} by ${e.savedBy}`} />
-          ))}
-        </Lines>
-      ) : (
-        <p className="text-cap text-tk-ink-3 m-0 px-3 py-3">No entries saved on this card yet.</p>
-      )}
-      <p className="text-cap text-tk-ink-3 m-0 px-3 py-2">
-        Listed by form and date only; the values are in the clinic file. A saved entry is never
-        changed: a correction is a new entry. {SENSITIVE_KEYS.length} fields name HIV care or
-        treatment outright.
-      </p>
-    </Panel>
+    <>
+      <SavedTimeline
+        title="Saved entries"
+        items={[...entries].reverse().map((x) => ({
+          id: x.id,
+          title: entryWord(x),
+          meta: `Saved ${x.savedAt} by ${x.savedBy}`,
+          onOpen: () => setOpenId(x.id),
+        }))}
+        empty="No entries saved on this card yet."
+        foot={`A saved entry is never changed: a correction is a new entry. ${SENSITIVE_KEYS.length} fields name HIV care or treatment outright and stay hidden until the file is opened.`}
+      />
+      <EntryDialog
+        open={!!e}
+        title={e ? entryWord(e) : "Entry"}
+        description={e ? `${SAMPLE_PATIENT.name} · saved ${e.savedAt} by ${e.savedBy}` : ""}
+        sections={form ? formSections(form) : []}
+        fields={form ? formFields(form) : []}
+        values={e?.values ?? {}}
+        hide={!reveal.isShown(FILE)}
+        onShow={() => reveal.ask(FILE, FILE_WORD, "Saved entry")}
+        onClose={() => setOpenId(null)}
+      />
+    </>
   );
 }
 
@@ -896,6 +909,7 @@ function FillForm({
         </Banner>
       ) : null}
       <CardForm
+        today={DEMO_TODAY}
         sections={formSections(form)}
         fields={formFields(form)}
         values={values}
@@ -931,7 +945,6 @@ export function ArtWorkbench({ say }: { say: (text: string) => void }) {
   const save = () => {
     if (problems.length) {
       setTried(true);
-      window.scrollTo(0, 0);
       return;
     }
     setEntries((x) => [
@@ -986,12 +999,9 @@ export function ArtWorkbench({ say }: { say: (text: string) => void }) {
               tried={tried}
               problems={problems}
             />
-            <div className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Button tone="ghost" onClick={fresh}>
                 Clear the form
-              </Button>
-              <Button tone="primary" onClick={save}>
-                Save {def.title.toLowerCase()}
               </Button>
             </div>
           </div>
@@ -1002,10 +1012,11 @@ export function ArtWorkbench({ say }: { say: (text: string) => void }) {
                 fields={fields}
                 values={tidy}
                 problems={problems}
+                save={{ label: `Save ${def.title.toLowerCase()}`, onSave: save }}
               />
             }
           >
-            <History entries={entries} />
+            <History entries={entries} reveal={reveal} />
             <RevealLog items={reveal.log} empty={LOG_EMPTY} />
           </FillAside>
         </div>

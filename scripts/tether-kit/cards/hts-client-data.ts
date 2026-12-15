@@ -690,7 +690,15 @@ export const FIELDS: readonly FieldDef[] = [
   { key: "testDoneBy", label: "Test done by", section: "recency", src: "acp018", kind: "text" },
 
   /* Client's slip (2010). */
-  { key: "comments", label: "Comments", section: "slip", src: "moh2010", kind: "long" },
+  /* Free text that can name where the client was linked, so it is hidden with the result. */
+  {
+    key: "comments",
+    label: "Comments",
+    section: "slip",
+    src: "moh2010",
+    kind: "long",
+    sensitive: true,
+  },
   { key: "counsellor", label: "Counsellor's name", section: "slip", src: "moh2010", kind: "text" },
 ];
 

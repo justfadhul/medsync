@@ -21,25 +21,13 @@ import {
   CalendarCheckIcon,
   CalendarClockIcon,
   CalendarDaysIcon,
-  FileTextIcon,
   LinkIcon,
   PhoneIcon,
   PhoneOutgoingIcon,
   PrinterIcon,
 } from "lucide-react";
 
-import {
-  Banner,
-  Button,
-  cx,
-  EmptyState,
-  ICON,
-  Notice,
-  NUM,
-  Segments,
-  Tag,
-} from "@/components/tether-kit";
-import { Line, Lines, Panel, Views } from "../desk-frame";
+import { Banner, Button, cx, EmptyState, ICON, Notice, NUM, Tag } from "@/components/tether-kit";
 import { PrintPreview } from "../lab-print";
 import { PrintCopy } from "../lab-request-print";
 import {
@@ -65,16 +53,26 @@ import { CardForm, FillAside, SectionProgress } from "./card-form";
 import { clean, fmtDate, list, str, validate, word } from "./card-model";
 import {
   Attr,
+  CardFaceFrame,
   clock,
   CodeChip,
   Corner,
+  CutSlip,
+  EntryDialog,
   Hidden,
   HideAgain,
   IdentityHeader,
   LandscapeCard,
+  CardLine as Line,
+  CardLines as Lines,
   NotRecorded,
+  CardPanel as Panel,
+  PAPER_STYLE,
   RevealLog,
+  SavedTimeline,
+  SegControl as Segments,
   useReveal,
+  CardTabs as Views,
   WriteLine,
 } from "./card-ui";
 
@@ -193,16 +191,19 @@ export function CardFront({
   patient,
   entries,
   blank,
+  paper,
 }: {
   patient: ArtPatient;
   entries: readonly Entry[];
   blank: boolean;
+  paper?: boolean;
 }) {
   const now = blank ? null : currentAppointment(entries);
   const last = blank ? undefined : inOrder(entries, "visit").at(-1);
   const w = (x: ReactNode) => (blank ? <WriteLine /> : x);
   return (
     <LandscapeCard
+      paper={paper}
       kicker={SAMPLE_FACILITY.healthUnit}
       title="Appointment card"
       emblem={<CalendarDaysIcon {...ICON} className="size-[1.15em]" />}
@@ -263,12 +264,21 @@ export function CardFront({
 }
 
 /** The back, landscape: every visit on this card, oldest first as written by hand, then lines for the next. */
-export function CardBack({ entries, blank }: { entries: readonly Entry[]; blank: boolean }) {
+export function CardBack({
+  entries,
+  blank,
+  paper,
+}: {
+  entries: readonly Entry[];
+  blank: boolean;
+  paper?: boolean;
+}) {
   const rows = blank ? [] : inOrder(entries, "visit");
   const spare = Math.max(blank ? BLANK_ROWS : 1, BLANK_ROWS - rows.length);
   const th = "text-tk-ink-3 py-[0.25em] pr-[0.5em] text-left font-normal";
   return (
     <LandscapeCard
+      paper={paper}
       kicker={
         blank ? "Write the day and the date" : `Card issued ${fmtDate(APPT_PATIENT_EXTRA.issued)}`
       }
@@ -341,29 +351,17 @@ const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("");
 
-/** One face as a card-sized object on screen: white, a hairline, the card's corners. */
-function CardFace({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <figure className="m-0 flex min-w-0 flex-col gap-1.5">
-      <figcaption className="text-cap text-tk-ink-3">{label}</figcaption>
-      <div className="bg-tk-surface border-tk-line-strong rounded-card text-ui w-full max-w-[40rem] border px-4 py-3">
-        {children}
-      </div>
-    </figure>
-  );
-}
-
 /** Her card as she carries it: the front, and the back with each visit. */
 export function ApptCard({ patient, entries }: { patient: ArtPatient; entries: readonly Entry[] }) {
   return (
     <div className="@container">
       <div className="grid grid-cols-1 items-start gap-4 @6xl:grid-cols-2">
-        <CardFace label="Front">
+        <CardFaceFrame label="Front">
           <CardFront patient={patient} entries={entries} blank={false} />
-        </CardFace>
-        <CardFace label="Back">
+        </CardFaceFrame>
+        <CardFaceFrame label="Back">
           <CardBack entries={entries} blank={false} />
-        </CardFace>
+        </CardFaceFrame>
       </div>
     </div>
   );
@@ -517,7 +515,7 @@ export function ApptTimeline({
               <span
                 className={cx(
                   "bg-tk-surface mt-1.5 size-2.5 shrink-0 rounded-full border-2",
-                  first ? "border-tk-accent" : "border-tk-line-strong",
+                  first ? "border-tk-ink" : "border-tk-line-strong",
                 )}
               />
               {i < rows.length - 1 ? <span className="bg-tk-line w-px flex-1" /> : null}
@@ -595,22 +593,15 @@ export function ApptPaper({
   blank: boolean;
 }) {
   return (
-    <article className="text-tk-ink flex flex-col items-center gap-[0.8em]">
-      <p className="text-tk-ink-3 m-0 w-full text-center text-[0.78em]">
-        Cut along the outer line, fold on the dashed line: the front outside, the appointments
-        inside.
-      </p>
-      <div className="border-tk-ink-2 rounded-card flex w-[150mm] max-w-full flex-col border">
-        <section className="px-[1.1em] py-[0.9em]">
-          <CardFront patient={patient} entries={entries} blank={blank} />
-        </section>
-        <p className="border-tk-ink-2 text-tk-ink-3 m-0 border-t border-dashed py-[0.2em] text-center text-[0.72em]">
-          Fold here
-        </p>
-        <section className="px-[1.1em] py-[0.9em]">
-          <CardBack entries={entries} blank={blank} />
-        </section>
-      </div>
+    <article style={PAPER_STYLE} className="text-tk-ink flex flex-col gap-[0.8em]">
+      <CutSlip
+        title="Appointment card"
+        note="Cut along the dashed line and fold on the middle line: the front outside. Each face is 90 × 56 mm, the size of a bank card."
+        faces={[
+          <CardFront key="front" paper patient={patient} entries={entries} blank={blank} />,
+          <CardBack key="back" paper entries={entries} blank={blank} />,
+        ]}
+      />
       <footer className="text-tk-ink-3 mt-[0.6em] flex w-full flex-col gap-[0.2em] text-[0.7em]">
         <span>
           Layout is Tether’s own: no copy of the Ministry’s client hand-held card was found. Fields
@@ -629,28 +620,37 @@ export function ApptPaper({
 
 /* ─── Saved entries on the fill desk ────────────────────────────────────────────────────────────────── */
 
-function History({ entries }: { entries: readonly Entry[] }) {
+function History({ entries, reveal }: { entries: readonly Entry[]; reveal: Reveal }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const e = entries.find((x) => x.id === openId) ?? null;
+  const form = e?.form as ApptForm | undefined;
   return (
-    <Panel
-      title="Saved entries"
-      count={entries.length}
-      icon={<FileTextIcon {...ICON} className="size-4" />}
-    >
-      {entries.length ? (
-        <Lines label="Saved entries">
-          {inOrder(entries)
-            .reverse()
-            .map((e) => (
-              <Line key={e.id} title={entryWord(e)} note={`Saved ${e.savedAt} by ${e.savedBy}`} />
-            ))}
-        </Lines>
-      ) : (
-        <p className="text-cap text-tk-ink-3 m-0 px-3 py-3">No entries saved on this card yet.</p>
-      )}
-      <p className="text-cap text-tk-ink-3 m-0 px-3 py-2">
-        A saved entry is never changed: a correction is a new entry.
-      </p>
-    </Panel>
+    <>
+      <SavedTimeline
+        title="Saved entries"
+        items={inOrder(entries)
+          .reverse()
+          .map((x) => ({
+            id: x.id,
+            title: entryWord(x),
+            meta: `Saved ${x.savedAt} by ${x.savedBy}`,
+            onOpen: () => setOpenId(x.id),
+          }))}
+        empty="No entries saved on this card yet."
+        foot="A saved entry is never changed: a correction is a new entry."
+      />
+      <EntryDialog
+        open={!!e}
+        title={e ? entryWord(e) : "Entry"}
+        description={e ? `${SAMPLE_PATIENT.name} · saved ${e.savedAt} by ${e.savedBy}` : ""}
+        sections={form ? formSections(form) : []}
+        fields={form ? formFields(form) : []}
+        values={e?.values ?? {}}
+        hide={!reveal.isShown(BOOK)}
+        onShow={() => reveal.ask(BOOK, BOOK_WORD, "Saved entry")}
+        onClose={() => setOpenId(null)}
+      />
+    </>
   );
 }
 
@@ -707,6 +707,7 @@ function FillForm({
         </Banner>
       ) : null}
       <CardForm
+        today={DEMO_TODAY}
         sections={formSections(form)}
         fields={formFields(form)}
         values={values}
@@ -745,7 +746,6 @@ export function ApptWorkbench({ say }: { say: (text: string) => void }) {
   const save = () => {
     if (problems.length) {
       setTried(true);
-      window.scrollTo(0, 0);
       return;
     }
     const next = [
@@ -802,12 +802,9 @@ export function ApptWorkbench({ say }: { say: (text: string) => void }) {
               tried={tried}
               problems={problems}
             />
-            <div className="border-tk-line flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Button tone="ghost" onClick={() => fresh()}>
                 Clear the form
-              </Button>
-              <Button tone="primary" onClick={save}>
-                {form === "visit" ? "Save appointment" : "Save follow-up"}
               </Button>
             </div>
           </div>
@@ -818,10 +815,14 @@ export function ApptWorkbench({ say }: { say: (text: string) => void }) {
                 fields={fields}
                 values={tidy}
                 problems={problems}
+                save={{
+                  label: form === "visit" ? "Save appointment" : "Save follow-up",
+                  onSave: save,
+                }}
               />
             }
           >
-            <History entries={entries} />
+            <History entries={entries} reveal={reveal} />
             <RevealLog items={reveal.log} empty={LOG_EMPTY} />
           </FillAside>
         </div>
