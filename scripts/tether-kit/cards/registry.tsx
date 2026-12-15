@@ -124,6 +124,24 @@ import {
   SOURCES as TB_SOURCES,
   entryDate as tbEntryDate,
 } from "./tb-treatment-data";
+import {
+  WF_SRC_WORD,
+  WfCardDemo,
+  WfDiaryDemo,
+  WfFormDemo,
+  WfGraphDemo,
+  WfPaperDemo,
+  WfSafetyDemo,
+  WfWorkbench,
+} from "./warfarin-card";
+import {
+  SAMPLE_ENTRIES as WF_ENTRIES,
+  FIELDS as WF_FIELDS,
+  FORMS as WF_FORMS,
+  SECTIONS as WF_SECTIONS,
+  SOURCES as WF_SOURCES,
+  entryDate as wfEntryDate,
+} from "./warfarin-data";
 
 export interface CardState {
   id: string;
@@ -1378,6 +1396,186 @@ const EPI: BuiltCard = {
   ],
 };
 
+const WF: BuiltCard = {
+  what: "The record of a patient's warfarin over many INR visits at Mulago's cardiac clinic, and the dose diary the patient keeps. The clinic card: registration (clinic number, phone and next of kin; the indication as recorded; the target INR range exactly as the prescriber wrote it, with who wrote it; the start date, the planned duration as written, the tablet strengths dispensed; interacting medicines from the Uganda Clinical Guidelines' list and conditions as recorded), then each INR visit (the result and where it was done; the dose taken since the last visit, missed doses, bleeding or bruising and new medicines, in her words; the dose until the next INR exactly as the clinician wrote it; a changed tablet strength; the next INR date and the clinician). The INR by visit is an ink graph; the prescriber's written target can be drawn as a plain grey band, never coloured, and no result is marked in or out of range. The diary carries the dose as written, the tablets, the next INR and a box to tick for each day until then. Tether never computes, suggests, checks or adjusts a dose.",
+  holder:
+    "The clinic card is the cardiac clinic's, filled by the nurse or clinician at every INR check. The patient keeps a new dose diary from each visit. One record fills both, so they never disagree.",
+  paper:
+    "Clinic card: A4, a high-alert line at the head, the graph with the written target as a labelled grey band, the visits as ruled rows; blank, fourteen visit rows to fill by hand. Dose diary: A4, one folded card per sheet, 90 mm wide, landscape, the back growing to five weeks of boxes. Layout is Tether's own, after the NHS record book's structure; no Ugandan anticoagulation card was found.",
+  status: "Not yet CSO-signed",
+  forms: WF_FORMS,
+  sources: WF_SOURCES,
+  sections: WF_SECTIONS,
+  fields: WF_FIELDS,
+  srcWord: WF_SRC_WORD,
+  parts: [
+    {
+      name: "WfWorkbench",
+      file: "cards/warfarin-card.tsx",
+      props: "{ say: (text: string) => void }",
+      note: "The workbench page: the not-CSO-signed banner, then New entry (registration, INR visit), Card, Dose diary and Print.",
+    },
+    {
+      name: "WfSafetyBanner",
+      file: "cards/warfarin-card.tsx",
+      props: "none",
+      note: "The high-alert label on every view: not CSO-signed; no dose computed, suggested, checked or adjusted; no INR marked in or out of range. Never dismissed.",
+    },
+    {
+      name: "WfPatientBar",
+      file: "cards/warfarin-card.tsx",
+      props: "{ patient: WfPatient, entries: Entry[] }",
+      note: "The patient with the clinic number, the latest INR, the target as written with who wrote it, when the dose was last written and by whom (the words stay on the card), and the next INR. Nothing is judged.",
+    },
+    {
+      name: "InrGraph",
+      file: "cards/warfarin-card.tsx",
+      props: "{ points: InrPoint[], band?: { lo, hi, words, by } | null, height?: number }",
+      note: "The INR by visit, placed by date, filled dots joined, figures above, the latest ringed. Ink only. With band, the prescriber's written target as a plain grey band labelled with whose it is; no result is marked against it. Its aria-label reads every result and the target.",
+    },
+    {
+      name: "VisitTable",
+      file: "cards/warfarin-card.tsx",
+      props: "{ entries: Entry[], blank?: boolean, rows?: number }",
+      note: "Every INR visit as a row: date, INR and where, what she told since the last visit, the dose as written with a changed strength, next INR, clinician. A list of lines on a narrow screen. Ruled blank rows on paper.",
+    },
+    {
+      name: "WfCard",
+      file: "cards/warfarin-card.tsx",
+      props: "{ entries: Entry[], band: boolean, onBand: (on: boolean) => void }",
+      note: "The card on screen: the graph with its band toggle (only when a target was written), the dose written last with who and until when, the registration, the visits.",
+    },
+    {
+      name: "DoseDiary, DiaryFront, DiaryBack",
+      file: "cards/warfarin-card.tsx",
+      props: "{ patient, entries: Entry[] } · faces: { …, blank: boolean, paper?: boolean }",
+      note: "The patient's dose diary, landscape: who, the tablets, the dose as written, the next INR, the target as written; on the back a tick box for each calendar day until the next INR, Monday first, up to five weeks. No dose is attached to a day.",
+    },
+    {
+      name: "WfPaper, DiaryPaper",
+      file: "cards/warfarin-card.tsx",
+      props: "{ patient, entries: Entry[], blank: boolean }",
+      note: "The clinic card on A4 and the diary to cut and fold, filled or blank.",
+    },
+    {
+      name: "inrSeries, writtenTarget, latestDose, nextInr, strengthsNow, diaryDays, wfChecks",
+      file: "cards/warfarin-data.ts",
+      props:
+        "(entries: Entry[]) => … · (from: string, until: string) => { days, more } · (values: Values) => Problem[]",
+      note: "Pure: each INR result, the target as written (both figures or nothing), the latest dose as a string with who and until when, the next INR, the tablets in hand, the diary's calendar days; the record's checks (both target figures, the lower first, who wrote it; a result where a place is given; what a reported bleed was; the next INR after the visit; the start not after the card). No range judgement, threshold or dose arithmetic.",
+    },
+  ],
+  states: [
+    {
+      id: "safety",
+      title: "Not CSO-signed",
+      note: "The high-alert banner shown on every view.",
+      render: () => <WfSafetyDemo />,
+    },
+    {
+      id: "empty",
+      title: "New patient",
+      note: "No entries yet: the card says so in words.",
+      render: () => <WfCardDemo entries={[]} />,
+    },
+    {
+      id: "graph",
+      title: "INR by visit",
+      note: "Eight results since June, placed by date, in ink: weekly at first, then further apart.",
+      render: () => <WfGraphDemo entries={WF_ENTRIES} />,
+    },
+    {
+      id: "band",
+      title: "With the written target",
+      note: "The prescriber's target 2.0–3.0 as a plain grey band, labelled with his name. No result is marked against it.",
+      render: () => <WfGraphDemo entries={WF_ENTRIES} band />,
+    },
+    {
+      id: "first",
+      title: "After the first visit",
+      note: "Registration and one INR: one point, no line yet.",
+      render: () => (
+        <WfCardDemo entries={WF_ENTRIES.filter((e) => wfEntryDate(e) <= "2026-06-09")} />
+      ),
+    },
+    {
+      id: "card",
+      title: "The card",
+      note: "The whole card on screen, band off.",
+      render: () => <WfCardDemo entries={WF_ENTRIES} />,
+    },
+    {
+      id: "diary",
+      title: "Dose diary",
+      note: "Her diary from today's visit: the dose as written, and a box for each day to 10 Jan.",
+      render: () => <WfDiaryDemo entries={WF_ENTRIES} />,
+    },
+    {
+      id: "fill-visit",
+      title: "INR visit, with problems",
+      note: "A place with no result, bleeding reported without words, no dose written, no clinician, a next INR before today.",
+      render: () => (
+        <WfFormDemo
+          form="visit"
+          values={{
+            visitDate: "2026-12-14",
+            inrWhere: "Point-of-care device",
+            bleeding: "Bleeding reported",
+            nextInr: "2026-12-01",
+          }}
+        />
+      ),
+    },
+    {
+      id: "fill-reg",
+      title: "Registration",
+      note: "A target with its figures swapped and no prescriber named; an interacting medicine marked other.",
+      render: () => (
+        <WfFormDemo
+          form="reg"
+          values={{
+            regDate: "2026-12-14",
+            targetLo: "3.0",
+            targetHi: "2.0",
+            interacting: ["Others"],
+          }}
+        />
+      ),
+    },
+    {
+      id: "print",
+      title: "Print, clinic card",
+      note: "A4 in black and white: the high-alert line, registration, the graph with the labelled band, every visit.",
+      render: () => <WfPaperDemo which="card" blank={false} />,
+    },
+    {
+      id: "print-blank",
+      title: "Print, blank clinic card",
+      note: "Tick boxes, write lines and fourteen ruled visit rows, for downtime.",
+      render: () => <WfPaperDemo which="card" blank />,
+    },
+    {
+      id: "print-diary",
+      title: "Print, dose diary",
+      note: "Front and back with cut and fold lines.",
+      render: () => <WfPaperDemo which="diary" blank={false} />,
+    },
+  ],
+  workbench: (say) => <WfWorkbench say={say} />,
+  open: [
+    "Dosing (CSO): Tether computes, suggests, checks and adjusts no warfarin dose, and the sample shows none. Should a dose ever be structured (milligrams per day of the week) rather than the clinician's words, and if so who signs the format? Until then it stays free text.",
+    "Dosing algorithm (CSO): no initiation, maintenance or adjustment rule is used. UCG 2023's starting dose, maintenance range and INR figures (pp. 299–300) are not shown. Should any guideline dosing appear, even as a quoted reference? Recommended: never as a calculator.",
+    "Target range (CSO): the band is only the prescriber's written figures, off by default on screen and drawn on the printed card. Should the band be shown at all, by default, and on paper? Should the card offer standard targets by indication? Recommended: no; the prescriber writes it.",
+    "In or out of range (CSO): no INR is coloured, flagged or called high or low, and no time in therapeutic range is worked out. Whether the card should mark any result (with which icon and word, at whose threshold) needs the CSO.",
+    "Missed doses and bleeding (CSO): recorded in her words with a plain choice for bleeding; nothing advises what to do. Should the diary carry the clinic's written advice on a missed dose or a bleed, and in whose words? A Luganda version needs a certified translation.",
+    "Interactions (CSO): the list is UCG 2023's medicines that interfere with coagulation (p. 575), recorded only; no interaction is checked. Should there be a fuller list (antibiotics, antiretrovirals, TB medicines, herbs), and should a new medicine at a visit prompt anything?",
+    "Tablet strengths: free text as dispensed, with a change at a visit (stock-outs). Should strengths pick from the formulary, and should the diary show a tablet picture? No arithmetic is done on them.",
+    "The real card: no Ugandan anticoagulation clinic card, Ministry of Health warfarin record or UgandaEMR form was found, and the NHS record book was used for structure only, not opened. A photo of what Mulago's cardiac clinic or the Uganda Heart Institute uses would settle the fields and layout.",
+    "Diary: a new folded card at each visit, a box per calendar day up to five weeks, no dose per day. Confirm the format, or a book with continuing pages like the yellow book.",
+    "Not built: heparin bridging, direct oral anticoagulants (UCG 2023 names rivaroxaban and apixaban), procedures and dental work, pregnancy fields, the clinic number's format, and the CSO's sign-off on every list, the wording and the printed cards.",
+  ],
+};
+
 export const CARDS: readonly CardEntry[] = [
   {
     id: "hts",
@@ -1435,7 +1633,13 @@ export const CARDS: readonly CardEntry[] = [
     wave: 0,
     built: EPI,
   },
-  { id: "warfarin", short: "Warfarin card", title: "Anticoagulation (warfarin) card", wave: 0 },
+  {
+    id: "warfarin",
+    short: "Warfarin card",
+    title: "Anticoagulation (warfarin) card",
+    wave: 0,
+    built: WF,
+  },
 ];
 
 export type CardId = (typeof CARDS)[number]["id"];
