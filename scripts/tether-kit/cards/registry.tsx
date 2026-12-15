@@ -53,6 +53,23 @@ import {
   SOURCES as DM_SOURCES,
   entryDate as dmEntryDate,
 } from "./diabetes-data";
+import {
+  EPI_SRC_WORD,
+  EpiCardDemo,
+  EpiFormDemo,
+  EpiGraphDemo,
+  EpiPaperDemo,
+  EpiPatientCardDemo,
+  EpiWorkbench,
+} from "./epilepsy-card";
+import {
+  SAMPLE_ENTRIES as EPI_ENTRIES,
+  FIELDS as EPI_FIELDS,
+  FORMS as EPI_FORMS,
+  SECTIONS as EPI_SECTIONS,
+  SOURCES as EPI_SOURCES,
+  entryDate as epiEntryDate,
+} from "./epilepsy-data";
 import { HtsFormDemo, HtsPaperDemo, HtsSlipsDemo, HtsWorkbench, SRC_WORD } from "./hts-client-card";
 import { FIELDS, SAMPLE_ENTRIES, SECTIONS, SOURCES } from "./hts-client-data";
 import {
@@ -1203,6 +1220,164 @@ const OPD: BuiltCard = {
   ],
 };
 
+const EPI: BuiltCard = {
+  what: "The record of a patient's epilepsy over many visits at a neurology or MNS clinic, and the card the patient keeps. The clinic card: registration (clinic number, phone and the carer who helps during seizures; the type of epilepsy as recorded from the Uganda Clinical Guidelines' table, convulsive or not, age at the first seizure, seizures in the past year as told, the warning before a seizure in her words, the EEG; causes as recorded, family history, triggers; other conditions mhGAP asks about, hidden until opened with a reason; childbearing age, pregnancy and breastfeeding as recorded; the medicines she came with, and any traditional or faith healer or herbs), then each visit (seizures since the last visit with where the number came from, the date of the last seizure, the seizure diary as written, injuries; side effects in mhGAP's and UCG's words; new symptoms of depression or anxiety, hidden; pregnancy and whether she is considering one; the medicines as written and adherence in her words; other new medicines or herbs; psychoeducation topics; referral and the next visit). Seizures by visit are drawn as ink bars. The patient's card carries who, the carer, the medicines written last and the next date on the front, and the seizure first aid quoted word for word from UCG 2023 and mhGAP 2.0 on the back.",
+  holder:
+    "The clinic card is the neurology (MNS) clinic's, filled by the nurse or clinician at every visit. The patient keeps her own card; her carer keeps the seizure diary. One record fills both cards, so they never disagree.",
+  paper:
+    "Clinic card: A4, the graph, the registration and the visits as ruled rows; other conditions and mood print as hidden unless opened first. Blank: twelve visit rows to fill by hand. Patient's card: A4, one folded card per sheet, 90 mm wide, landscape; the back grows to fit the quoted first aid. Layout is Tether's own; no Ugandan epilepsy or MNS clinic card was found.",
+  status: "Not yet CSO-signed",
+  forms: EPI_FORMS,
+  sources: EPI_SOURCES,
+  sections: EPI_SECTIONS,
+  fields: EPI_FIELDS,
+  srcWord: EPI_SRC_WORD,
+  parts: [
+    {
+      name: "EpiWorkbench",
+      file: "cards/epilepsy-card.tsx",
+      props: "{ say: (text: string) => void }",
+      note: "The workbench page: New entry (registration, visit), Card, Patient's card and Print, with the reveal dialog and access log.",
+    },
+    {
+      name: "EpiPatientBar",
+      file: "cards/epilepsy-card.tsx",
+      props: "{ patient: EpiPatient, entries: Entry[] }",
+      note: "The patient with the type of epilepsy and age at onset as recorded, seizures since the last visit with where the number came from, the last seizure recorded, the medicines written and the next appointment. Nothing is judged.",
+    },
+    {
+      name: "SeizureGraph, SeizureKey",
+      file: "cards/epilepsy-card.tsx",
+      props: "{ points: SeizurePoint[], height?: number }",
+      note: "Seizures since the visit before, one ink bar per visit placed by date, the count above, the latest outlined; a count not known is a dashed stub marked n/k, never zero. No colour, target or rate. Its aria-label reads every count with the days between visits.",
+    },
+    {
+      name: "VisitTable",
+      file: "cards/epilepsy-card.tsx",
+      props: "{ entries: Entry[], blank?: boolean, rows?: number, hide?: boolean }",
+      note: "Every visit as a row: date, seizures with days since the visit before, source and last seizure, the diary as written, side effects and mood (hidden unless opened), medicines, adherence, next visit. A list of lines on a narrow screen. Ruled blank rows on paper.",
+    },
+    {
+      name: "EpiCard",
+      file: "cards/epilepsy-card.tsx",
+      props: "{ entries: Entry[], reveal: Reveal }",
+      note: "The card on screen: the graph, the registration with other conditions hidden until shown with a reason, the access log, the visits.",
+    },
+    {
+      name: "PatientCard, PatientFront, PatientBack",
+      file: "cards/epilepsy-card.tsx",
+      props:
+        "{ patient, entries: Entry[] } · front: { …, blank: boolean, paper?: boolean } · back: { paper?: boolean }",
+      note: "The patient's card, landscape: who, the carer, the medicines written last and the next appointment, without naming the condition; the back quotes the seizure first aid (UCG 2023, pp. 489–490) and when to get help (mhGAP 2.0, p. 64), each line cited.",
+    },
+    {
+      name: "EpiPaper, PatientPaper",
+      file: "cards/epilepsy-card.tsx",
+      props:
+        "{ patient, entries: Entry[], blank: boolean, hide: boolean } · { patient, entries, blank }",
+      note: "The clinic card on A4 and the patient's card to cut and fold, filled or blank.",
+    },
+    {
+      name: "seizureSeries, lastSeizure, latestMeds, nextAppointment, epiChecks, FIRST_AID, GET_HELP",
+      file: "cards/epilepsy-data.ts",
+      props: "(entries: Entry[]) => … · (values: Values) => Problem[] · Quote[]",
+      note: "Pure: each visit's count (null when not known) with the days since the visit before, the last seizure as written, the medicines and the next date; the record's checks (the last seizure not after the visit, where a count came from, none reported alone, next visit after this one); the quoted first aid with its citations. No range, threshold, rate, dose or stopping rule.",
+    },
+  ],
+  states: [
+    {
+      id: "empty",
+      title: "New patient",
+      note: "No entries yet: the card says so in words.",
+      render: () => <EpiCardDemo entries={[]} />,
+    },
+    {
+      id: "graph",
+      title: "Seizures by visit",
+      note: "Seven visits since June, placed by date: monthly, then six weeks. The September rise followed four days without tablets.",
+      render: () => <EpiGraphDemo entries={EPI_ENTRIES} />,
+    },
+    {
+      id: "first",
+      title: "After the first visit",
+      note: "Registration and one visit: one bar.",
+      render: () => (
+        <EpiCardDemo entries={EPI_ENTRIES.filter((e) => epiEntryDate(e) <= "2026-06-08")} />
+      ),
+    },
+    {
+      id: "card",
+      title: "The card",
+      note: "The whole card on screen; other conditions and mood hidden until shown with a reason, and the access log.",
+      render: () => <EpiCardDemo entries={EPI_ENTRIES} />,
+    },
+    {
+      id: "patient",
+      title: "Patient's card",
+      note: "Her own card: the front names no condition; the back quotes the first aid, cited line by line.",
+      render: () => <EpiPatientCardDemo entries={EPI_ENTRIES} />,
+    },
+    {
+      id: "fill-visit",
+      title: "Visit, with problems",
+      note: "A count with no source, a last seizure after the visit, none reported with a side effect, no medicines written, a next visit before today's.",
+      render: () => (
+        <EpiFormDemo
+          form="visit"
+          values={{
+            visitDate: "2026-12-14",
+            seizureCount: "2",
+            lastSeizure: "2026-12-20",
+            sideEffects: ["None reported", "Dizziness"],
+            nextDate: "2026-12-01",
+          }}
+        />
+      ),
+    },
+    {
+      id: "fill-reg",
+      title: "Registration",
+      note: "A woman of childbearing age opens pregnancy and breastfeeding; other cause opens its specify line.",
+      render: () => (
+        <EpiFormDemo
+          form="reg"
+          values={{ regDate: "2026-12-14", childbearing: "Yes", causes: ["Others"] }}
+        />
+      ),
+    },
+    {
+      id: "print",
+      title: "Print, clinic card",
+      note: "A4 in black and white: registration, the graph, every visit; hidden fields print as hidden.",
+      render: () => <EpiPaperDemo which="card" blank={false} />,
+    },
+    {
+      id: "print-blank",
+      title: "Print, blank clinic card",
+      note: "Tick boxes, write lines and twelve ruled visit rows, for downtime.",
+      render: () => <EpiPaperDemo which="card" blank />,
+    },
+    {
+      id: "print-patient",
+      title: "Print, patient's card",
+      note: "Front and back with cut and fold lines.",
+      render: () => <EpiPaperDemo which="patient" blank={false} />,
+    },
+  ],
+  workbench: (say) => <EpiWorkbench say={say} />,
+  open: [
+    "The real card: no Ministry of Health Uganda epilepsy or MNS clinic card, HMIS mental health register fields or UgandaEMR epilepsy form was found. The card follows WHO mhGAP 2.0's epilepsy module (2016) and UCG 2023, 9.1.1. A photo of what Mulago's neurology clinic uses would settle the fields and the layout.",
+    "Sensitivity: other conditions (depression, anxiety, substance use, developmental disorders, HIV) and mood are hidden on screen until opened with a reason, and logged. Should more be hidden (the whole card outside the clinic, the seizure type, the diary), and who signs the list of reasons?",
+    "Naming on the patient's card: its front says “Clinic card” and names no condition (the NCD module already bans epilepsy, seizure and fits from SMS), but the back's first aid says seizure and convulsion. Keep the back, make it a separate card, or leave the condition off entirely?",
+    "First aid wording: quoted word for word from UCG 2023 (pp. 489–490) and mhGAP 2.0 (p. 64), including mhGAP's five-minute line; only the capitals are changed. The CSO signs the selection before any card is printed for a patient. A Luganda version needs a certified translation.",
+    "Control: no count is coloured or flagged, nothing says controlled, and no rate is worked out (visits are unevenly spaced). UCG's “less than 50% reduction” and “seizure free for 2 years” rules are not used. Whether the card should show any of these needs the CSO.",
+    "Seizure types: the UCG 2023 table's names, as recorded. Should the card use the ILAE 2017 classification instead, or as well?",
+    "Medicines: free lines, names only; nothing is pre-filled, no dose is shown and no interaction is checked. UCG's and mhGAP's antiepileptic doses, the folate dose and the special-population cautions are not used until the CSO signs them.",
+    "Adherence, the seizure diary and mood are free text in her words; side effects pick from mhGAP's and UCG's words. Choose answer lists, if any, and whether the diary should be its own day-by-day page.",
+    "Not built: status epilepticus (a separate protocol chart), children's fields (development, school), the HIV drug-interaction prompt, the clinic number's format, and the CSO's sign-off on every list, the wording and the printed cards.",
+  ],
+};
+
 export const CARDS: readonly CardEntry[] = [
   {
     id: "hts",
@@ -1253,7 +1428,13 @@ export const CARDS: readonly CardEntry[] = [
     wave: 0,
     built: OPD,
   },
-  { id: "epilepsy", short: "Epilepsy clinic card", title: "Epilepsy clinic card", wave: 0 },
+  {
+    id: "epilepsy",
+    short: "Epilepsy clinic card",
+    title: "Epilepsy clinic card",
+    wave: 0,
+    built: EPI,
+  },
   { id: "warfarin", short: "Warfarin card", title: "Anticoagulation (warfarin) card", wave: 0 },
 ];
 
