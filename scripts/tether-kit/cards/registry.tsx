@@ -38,6 +38,23 @@ import {
 import { HtsFormDemo, HtsPaperDemo, HtsSlipsDemo, HtsWorkbench, SRC_WORD } from "./hts-client-card";
 import { FIELDS, SAMPLE_ENTRIES, SECTIONS, SOURCES } from "./hts-client-data";
 import {
+  HTN_SRC_WORD,
+  HtnCardDemo,
+  HtnFormDemo,
+  HtnGraphDemo,
+  HtnPaperDemo,
+  HtnPatientCardDemo,
+  HtnWorkbench,
+} from "./hypertension-cvd-card";
+import {
+  SAMPLE_ENTRIES as HTN_ENTRIES,
+  FIELDS as HTN_FIELDS,
+  FORMS as HTN_FORMS,
+  SECTIONS as HTN_SECTIONS,
+  SOURCES as HTN_SOURCES,
+  entryDate as htnEntryDate,
+} from "./hypertension-cvd-data";
+import {
   TB_SRC_WORD,
   TbCalendarDemo,
   TbCardDemo,
@@ -668,6 +685,164 @@ const TB: BuiltCard = {
   ],
 };
 
+const HTN: BuiltCard = {
+  what: "The record of a patient's hypertension and cardiovascular risk over many visits at an NCD clinic, and the card the patient keeps. The clinic card: registration (unique patient treatment number, the diagnosis as on the WHO HEARTS card: hypertension newly treated or already on treatment, prior heart attack and whether in the past 3 years, prior stroke, chronic kidney disease, diabetes, smoking; the Uganda Clinical Guidelines' risk factors; the treatment she came with, as written), then each visit (blood pressure with a second reading, weight with BMI, fasting sugar, the medicines given as written with N new and D discontinued, adherence in her words, referral, investigations, new complications, the next visit). Blood pressure by visit is drawn as an ink graph. The patient's card carries who, the medicines written last, the next date, and each visit's reading.",
+  holder:
+    "The clinic card is the NCD clinic's, filled by the nurse or clinician at every visit; at Mulago's ISS clinic the HEARTS card and register were filled at each visit (Resolve to Save Lives, 2023). The patient keeps her own card. One record fills both, so they never disagree.",
+  paper:
+    "Clinic card: A4, the graph without the reference line, the visits as ruled rows; blank, twelve visit rows to fill by hand. Patient's card: A4, one folded card per sheet, front and back landscape at bank-card size (90 mm, 1.6 : 1). Layout is Tether's own; no current Ugandan hypertension card was found.",
+  status: "Not yet CSO-signed",
+  forms: HTN_FORMS,
+  sources: HTN_SOURCES,
+  sections: HTN_SECTIONS,
+  fields: HTN_FIELDS,
+  srcWord: HTN_SRC_WORD,
+  parts: [
+    {
+      name: "HtnWorkbench",
+      file: "cards/hypertension-cvd-card.tsx",
+      props: "{ say: (text: string) => void }",
+      note: "The workbench page: New entry (registration, visit), Card, Patient's card and Print.",
+    },
+    {
+      name: "HtnPatientBar",
+      file: "cards/hypertension-cvd-card.tsx",
+      props: "{ patient: HtnPatient, entries: Entry[] }",
+      note: "The patient with the latest reading (both when two were taken), visits so far, weight with BMI and the next appointment. No reading is judged.",
+    },
+    {
+      name: "BpGraph, BpKey",
+      file: "cards/hypertension-cvd-card.tsx",
+      props: "{ points: BpPoint[], reference?: boolean, height?: number }",
+      note: "Blood pressure by visit, placed by date: systolic a filled dot, diastolic an open square, a stem between, figures beside, the latest ringed. Drawn at its container's width so text keeps one size. Ink only; the UCG 2023 target as two hairlines only when asked for, cited and marked not CSO-signed. Its aria-label reads every reading.",
+    },
+    {
+      name: "VisitTable",
+      file: "cards/hypertension-cvd-card.tsx",
+      props: "{ entries: Entry[], blank?: boolean, rows?: number }",
+      note: "Every visit as a row: date, both readings, weight and BMI, the medicines as written with N and D chips, adherence, next visit. A list of lines on a narrow screen. Ruled blank rows on paper.",
+    },
+    {
+      name: "HtnCard",
+      file: "cards/hypertension-cvd-card.tsx",
+      props: "{ entries: Entry[], reference: boolean, onReference: (on: boolean) => void }",
+      note: "The card on screen: the graph with its reference toggle, the visits, the registration, investigations and complications.",
+    },
+    {
+      name: "PatientCard, PatientFront, PatientBack",
+      file: "cards/hypertension-cvd-card.tsx",
+      props: "{ patient, entries: Entry[] } · faces: { …, blank: boolean, paper?: boolean }",
+      note: "The patient's card, landscape: who, the medicines written last, the next appointment; each visit's date, reading, weight and next date. The same faces print.",
+    },
+    {
+      name: "HtnPaper, PatientPaper",
+      file: "cards/hypertension-cvd-card.tsx",
+      props: "{ patient, entries: Entry[], blank: boolean }",
+      note: "The clinic card on A4 and the patient's card to cut and fold, filled or blank.",
+    },
+    {
+      name: "bpSeries, weights, bmi, medLines, latestMeds, nextAppointment, htnChecks",
+      file: "cards/hypertension-cvd-data.ts",
+      props:
+        "(entries: Entry[]) => … · (written: string) => MedLine[] · (values: Values) => Problem[]",
+      note: "Pure: each visit's first and second reading (never averaged or picked), weights with BMI (arithmetic, no category), the written medicine lines and their codes, the next date; the record's checks (both halves of a second reading, diastolic below systolic, next visit after this one). No range, threshold or dose.",
+    },
+  ],
+  states: [
+    {
+      id: "empty",
+      title: "New patient",
+      note: "No entries yet: the card says so in words.",
+      render: () => <HtnCardDemo entries={[]} />,
+    },
+    {
+      id: "graph",
+      title: "Blood pressure by visit",
+      note: "Seven visits since June, placed by date: the August visit came a week late.",
+      render: () => <HtnGraphDemo entries={HTN_ENTRIES} />,
+    },
+    {
+      id: "first",
+      title: "After the first visit",
+      note: "Registration and one visit: one point, no line yet.",
+      render: () => (
+        <HtnCardDemo entries={HTN_ENTRIES.filter((e) => htnEntryDate(e) <= "2026-06-08")} />
+      ),
+    },
+    {
+      id: "card",
+      title: "The card",
+      note: "The whole card on screen, with the reference line off.",
+      render: () => <HtnCardDemo entries={HTN_ENTRIES} />,
+    },
+    {
+      id: "reference",
+      title: "With the reference line",
+      note: "The UCG 2023 target drawn as two hairlines, cited and marked not CSO-signed. No reading is marked against it.",
+      render: () => <HtnCardDemo entries={HTN_ENTRIES} reference />,
+    },
+    {
+      id: "patient",
+      title: "Patient's card",
+      note: "Her own card, front and back.",
+      render: () => <HtnPatientCardDemo entries={HTN_ENTRIES} />,
+    },
+    {
+      id: "fill-visit",
+      title: "Visit, with problems",
+      note: "The two numbers swapped, half a second reading, no treatment written, a next visit before today's.",
+      render: () => (
+        <HtnFormDemo
+          form="visit"
+          values={{
+            visitDate: "2026-12-14",
+            sys1: "88",
+            dia1: "142",
+            sys2: "140",
+            nextDate: "2026-12-01",
+          }}
+        />
+      ),
+    },
+    {
+      id: "fill-reg",
+      title: "Registration",
+      note: "A new registration: prior heart attack opens its follow-up question.",
+      render: () => <HtnFormDemo form="reg" values={{ regDate: "2026-12-14", priorMi: "Yes" }} />,
+    },
+    {
+      id: "print",
+      title: "Print, clinic card",
+      note: "A4 in black and white: registration, the graph, every visit, investigations.",
+      render: () => <HtnPaperDemo which="card" blank={false} />,
+    },
+    {
+      id: "print-blank",
+      title: "Print, blank clinic card",
+      note: "Tick boxes, write lines and twelve ruled visit rows, for downtime.",
+      render: () => <HtnPaperDemo which="card" blank />,
+    },
+    {
+      id: "print-patient",
+      title: "Print, patient's card",
+      note: "Front and back at card size with cut and fold lines.",
+      render: () => <HtnPaperDemo which="patient" blank={false} />,
+    },
+  ],
+  workbench: (say) => <HtnWorkbench say={say} />,
+  open: [
+    "The real card: no current Ministry of Health Uganda hypertension or NCD patient card, HMIS NCD clinic register, or UgandaEMR NCD clinic form was found, nor Mulago ISS's adapted CVD card. The card follows the WHO HEARTS CVD patient treatment card (2018). A photo of the card Mulago's medical outpatients NCD clinic uses would settle the fields and the layout.",
+    "The patient's own card is Tether's: no WHO HEARTS or Ugandan patient-held card was found. Confirm what it should carry (here: the medicines written last, the next date, each visit's reading and weight), and whether it should name the condition on its face.",
+    "Targets: the graph can draw the UCG 2023 general target (below 140/90 mmHg, p. 312) as a reference line, off by default and marked not CSO-signed. The lower target with high CVD risk (below 130/80, p. 314) is not drawn. Should either be shown at all, and who decides which applies to a patient?",
+    "Control and flags: no reading is coloured, banded or flagged, and nothing says controlled or not. Whether the card should mark a reading (and which, with what icon and word) needs the CSO; so does the HEARTS register's control definition and the UgandaEMR HTN status answers, which carry thresholds in their wording and are not built.",
+    "Which reading counts when two are taken: the graph and the patient's card use the first; neither is averaged or picked. The CSO should decide.",
+    "Medicines: written as free lines with N new and D discontinued, as the HEARTS card codes them; no medicine is pre-filled and no dose is shown or checked. The sample lists names only. Should the visit pick from the formulary, and should the UCG 2023 steps or the MJAP protocol ever be shown? Neither is used until the CSO signs it.",
+    "Adherence is free text in the patient's words (the MJAP protocol says to assess it at each visit, without an answer list). Choose the answers, if any.",
+    "Height and BMI: height is asked once so each visit shows BMI; it is not on the HEARTS card. No BMI category is shown. Confirm, and whether waist circumference belongs here.",
+    "Not built: the HEARTS card's diabetes treatment block (left to the diabetes card), the CVD risk score (UCG 2023 says to assess it; the chart is not CSO-signed), the unique number's format, and the CSO's sign-off on every list, the wording and the printed cards.",
+  ],
+};
+
 export const CARDS: readonly CardEntry[] = [
   {
     id: "hts",
@@ -702,6 +877,7 @@ export const CARDS: readonly CardEntry[] = [
     short: "Hypertension / CVD card",
     title: "Hypertension / CVD patient card",
     wave: 0,
+    built: HTN,
   },
   {
     id: "diabetes",
