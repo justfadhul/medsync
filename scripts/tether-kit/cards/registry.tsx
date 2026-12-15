@@ -37,6 +37,23 @@ import {
 } from "./art-care-data";
 import { HtsFormDemo, HtsPaperDemo, HtsSlipsDemo, HtsWorkbench, SRC_WORD } from "./hts-client-card";
 import { FIELDS, SAMPLE_ENTRIES, SECTIONS, SOURCES } from "./hts-client-data";
+import {
+  TB_SRC_WORD,
+  TbCalendarDemo,
+  TbCardDemo,
+  TbFormDemo,
+  TbIdentityDemo,
+  TbPaperDemo,
+  TbWorkbench,
+} from "./tb-treatment-card";
+import {
+  SAMPLE_ENTRIES as TB_ENTRIES,
+  FIELDS as TB_FIELDS,
+  FORMS as TB_FORMS,
+  SECTIONS as TB_SECTIONS,
+  SOURCES as TB_SOURCES,
+  entryDate as tbEntryDate,
+} from "./tb-treatment-data";
 
 export interface CardState {
   id: string;
@@ -494,6 +511,163 @@ const APPT: BuiltCard = {
   ],
 };
 
+const TB: BuiltCard = {
+  what: "The record of one course of TB treatment, and the patient's own card. The treatment card: registration (unit TB number, disease classification and patient type, regimen, DOT model and supporter, TB/HIV, risk group, sputum and weight before treatment), every dose by day with the WHO card's marks (√ observed, X collected for several days with a line to the last day supplied, Ø did not come), follow-ups with sputum and weight, and the outcome. The identity card repeats who, the treatment, sputum, weight and the appointment dates, and nothing about HIV.",
+  holder:
+    "The treatment card is the facility's, filled by the TB clinic nurse or clinician; under community DOT the treatment supporter records each dose on it and the SCHW brings the tallies in (NTLP manual, 2017). The patient keeps the identity card. One record fills both, so they never disagree.",
+  paper:
+    "Treatment card: A4, the day rows drawn as one calendar per month with the phases as a timeline; blank, a month per row with days 1 to 31, as on paper. Identity card: A4, one folded card per sheet, front and back landscape at card size (150 mm wide, 1.6 : 1). Layout is Tether's own; the current Ugandan paper card was not found.",
+  status: "Not yet CSO-signed",
+  forms: TB_FORMS,
+  sources: TB_SOURCES,
+  sections: TB_SECTIONS,
+  fields: TB_FIELDS,
+  srcWord: TB_SRC_WORD,
+  parts: [
+    {
+      name: "TbWorkbench",
+      file: "cards/tb-treatment-card.tsx",
+      props: "{ say: (text: string) => void }",
+      note: "The workbench page: New entry (four forms), Treatment card, Identity card and Print, with the access log.",
+    },
+    {
+      name: "TbPatientBar",
+      file: "cards/tb-treatment-card.tsx",
+      props: "{ patient: TbPatient, entries: Entry[] }",
+      note: "The patient with the phase and month, days observed, latest sputum and next appointment. Nothing about HIV.",
+    },
+    {
+      name: "PhaseTimeline",
+      file: "cards/tb-treatment-card.tsx",
+      props: "{ plan: PhasePlan, entries: Entry[] }",
+      note: "Intensive then continuation phase as one bar: passed solid, planned as an outline (from the regimen's name only), today, sputum ticks. Sized in em; prints.",
+    },
+    {
+      name: "DoseCalendar, DoseKey",
+      file: "cards/tb-treatment-card.tsx",
+      props:
+        "{ entries: Entry[], months?: string[], focus?: Set<string>, cols?: 'screen' | 'print' }",
+      note: "One calendar per month, Monday first: √, X and Ø as ink glyphs over the supply's line, intensive days on a sunk tint, today ringed. Shape alone tells marks apart; black and white in print.",
+    },
+    {
+      name: "PhaseCounts",
+      file: "cards/tb-treatment-card.tsx",
+      props: "{ entries: Entry[] }",
+      note: "Days so far in each phase: observed, at home, did not come, no mark. A count, not an adherence judgement.",
+    },
+    {
+      name: "TreatmentCard",
+      file: "cards/tb-treatment-card.tsx",
+      props: "{ entries: Entry[], reveal: Reveal, where: string }",
+      note: "The card on screen: course, doses by day, days by phase, sputum and weight, follow-ups, registration with TB/HIV hidden until shown, outcome.",
+    },
+    {
+      name: "IdentityCard, IdentityFront, IdentityBack",
+      file: "cards/tb-treatment-card.tsx",
+      props: "{ patient, entries: Entry[] } · faces: { …, blank: boolean }",
+      note: "The patient's card, landscape: who, the treatment and the next appointment; sputum, weight and every appointment date. No HIV field. The same faces print.",
+    },
+    {
+      name: "TbPaper, IdPaper",
+      file: "cards/tb-treatment-card.tsx",
+      props: "{ patient, entries: Entry[], blank: boolean, hide?: boolean }",
+      note: "The treatment card on A4 (TB/HIV masked with `hide`) and the identity card to cut and fold, filled or blank.",
+    },
+    {
+      name: "phasePlan, doseDays, doseCounts, sputumRows, regimenPhases, tbChecks",
+      file: "cards/tb-treatment-data.ts",
+      props: "(entries: Entry[]) => … · (name: string) => … · (values: Values) => Problem[]",
+      note: "Pure: the phases from the start date, the recorded switch and the regimen's name; each day's marks; counts by phase; the sputum rows; the record's date and count checks.",
+    },
+  ],
+  states: [
+    {
+      id: "empty",
+      title: "New patient",
+      note: "No entries yet: the card says so in words.",
+      render: () => <TbCardDemo entries={[]} />,
+    },
+    {
+      id: "calendar",
+      title: "Doses by day",
+      note: "Fourteen weeks in: √ observed by his sister, X at each collection, the line through days at home, one Ø on 12 Oct.",
+      render: () => <TbCalendarDemo entries={TB_ENTRIES} />,
+    },
+    {
+      id: "intensive",
+      title: "Still in the intensive phase",
+      note: "The card as it stood on 8 Nov: the switch is planned from the regimen's name, not yet recorded.",
+      render: () => (
+        <TbCalendarDemo entries={TB_ENTRIES.filter((e) => tbEntryDate(e) < "2026-11-09")} />
+      ),
+    },
+    {
+      id: "card",
+      title: "Treatment card",
+      note: "The whole card on screen. The TB/HIV fields open with a reason, logged.",
+      render: () => <TbCardDemo entries={TB_ENTRIES} />,
+    },
+    {
+      id: "identity",
+      title: "Identity card",
+      note: "His own card, front and back. No HIV field, no dose marks.",
+      render: () => <TbIdentityDemo entries={TB_ENTRIES} />,
+    },
+    {
+      id: "fill-doses",
+      title: "Dose marks, with problems",
+      note: "X with no number of days, and a range that ends before it starts: the problems under their fields.",
+      render: () => <TbFormDemo form="doses" values={{ doseDate: "2026-12-14", mark: "supply" }} />,
+    },
+    {
+      id: "fill-start",
+      title: "Registration, with problems",
+      note: "EPTB with no site, no unit TB number, no DOT model, a start before registration.",
+      render: () => (
+        <TbFormDemo
+          form="start"
+          values={{
+            regDate: "2026-12-14",
+            diseaseClass: "EPTB",
+            startDate: "2026-12-10",
+            regimen: "2RHZE/10RH",
+          }}
+        />
+      ),
+    },
+    {
+      id: "print",
+      title: "Print, treatment card",
+      note: "A4, TB/HIV masked: the day rows as calendars in black and white.",
+      render: () => <TbPaperDemo which="treatment" blank={false} />,
+    },
+    {
+      id: "print-blank",
+      title: "Print, blank treatment card",
+      note: "A month per row, days 1 to 31, for marking by hand in downtime.",
+      render: () => <TbPaperDemo which="treatment" blank />,
+    },
+    {
+      id: "print-id",
+      title: "Print, identity card",
+      note: "Front and back at card size with cut and fold lines.",
+      render: () => <TbPaperDemo which="identity" blank={false} />,
+    },
+  ],
+  workbench: (say) => <TbWorkbench say={say} />,
+  open: [
+    "Sensitivity of TB status: the treatment card and the identity card both say TB. For now only the TB/HIV fields are hidden until shown with a reason; should the TB card itself open with a reason outside the TB clinic, and should the identity card's face say TB at all?",
+    "The real card: no copy of the current Ugandan TB patient treatment card or of a Ugandan TB identity card was found (the NTLP manual lists the card in Annex 8.2 without printing it). A photo of the cards Mulago's chest and TB clinic uses would settle the fields and the layout. The identity card follows the WHO one (2006).",
+    "One card or two: built as one card entry with two faces, because every identity card field is a treatment card field filled at the same visit. Confirm, or split them in the inventory.",
+    "The marks: √, X with a line, Ø are the WHO 2006 card's. Under community DOT the supporter's tally is a √ per dose; days in a supply with no tally show the line only, read as 'at home, not observed'. Is that how Ugandan supporters mark the card, and is there a mark for a dose refused or vomited?",
+    "Regimens: the list is UgandaEMR's (2RHZE/6EH, 2RHZE/10RH, 2RHZ/4RH) plus the NTLP manual's 2RHZE/4RH. Which are current? Tablets per dose stay a free field, never suggested; the dosing table in the NTLP manual is not used until the CSO signs it.",
+    "Planned dates: the timeline's planned switch and end are arithmetic on the regimen's name (2RHZE/4RH: two months, then four). The CSO should confirm this is acceptable, and whether month means calendar month or a count of doses.",
+    "Sputum: the rows are the WHO register's (before treatment, 2 or 3 months, 5 months, end of treatment); the NTLP manual says 2 (3), 5 and 6 months in one place and 2 (3), 5 and 8 in another. Which rows, and should Xpert results have their own field? Smear results stay in ink with no colour until the CSO says otherwise.",
+    "Not built from UgandaEMR yet: referral and transfer in, DM and BP monitoring (its answers carry blood sugar thresholds), mental health, CD4 and viral load, contact screening, the second-line form (HMIS TB 001).",
+    "The reasons offered when showing the TB/HIV fields, and the CSO's sign-off on every list, the wording and the printed cards.",
+  ],
+};
+
 export const CARDS: readonly CardEntry[] = [
   {
     id: "hts",
@@ -521,6 +695,7 @@ export const CARDS: readonly CardEntry[] = [
     short: "TB treatment card",
     title: "TB treatment card and patient identity card",
     wave: 0,
+    built: TB,
   },
   {
     id: "hypertension",

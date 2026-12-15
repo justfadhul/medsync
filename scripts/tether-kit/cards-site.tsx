@@ -84,7 +84,7 @@ export function CardsSite() {
         window.scrollTo(0, 0);
       }}
       clock="Mon 14 Dec 2026"
-      footer={{ name: "Clinic staff", role: "HTS and ART clinics", status: "On duty" }}
+      footer={{ name: "Clinic staff", role: "HTS, ART and TB clinics", status: "On duty" }}
       find={{ label: "Find a card", placeholder: "Find a card", empty: "No card matches." }}
       commands={CARDS.map((c) => ({
         id: c.id,
