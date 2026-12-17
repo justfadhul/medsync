@@ -70,3 +70,4 @@
 - [Admin harmonize build](admin-harmonize-build.md) — 16 Nov: one admin workspace phase 1 (ADR 0520) on claude/funny-shannon-i7xgwp; Requests page; phase 2 open
 - [Tether main chat handout](tether-main-chat-handout.md) — 15 Nov: the Mac main chat + 15 nested sessions; state per branch, open owner items, relaunch briefs for cloud sessions; cloud main chat session_01AyHv1BQVYvi9chtZG8652e relaunched 3 threads 15 Nov
 - [Patient app v2 handoff](patient-app-v2-handoff.md) — 17 Nov: feat/patient-app-v2 Steps 0–10+12 done (widgets deferred); PR #318 open (merged with main, ADR 0520→0523); owner list (0299–0304 applied 17 Nov; secrets, provider, parity, Gate CG); booking pilot branches
+- [Radiology imaging desk](radiology-imaging-desk.md) — 17 Dec: radiology research, CSO decisions R-01–R-24, v1 spec, HTML prototype in the doctor desk design; docs/radiology on claude/radiology-imaging-desk; critical list pending CSO + head of radiology
