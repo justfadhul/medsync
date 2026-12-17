@@ -14,7 +14,7 @@ Radiology research session (17 Dec 2026), branch `claude/radiology-imaging-desk`
   - no PACS in v1;
   - the AoMRC/RCR alert categories CRITICAL, CANCER and ADDITION are signed.
 - The 45-finding critical list and its time frames are pending. They are to be signed by the CSO with the head of radiology.
-- The prototype is `docs/radiology/prototype/imaging-desk.html`, in the doctor desk's Harbour design (one HTML file, not tether-kit React; the owner asked for the doctor desk's look). Private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG
+- The prototype is `docs/radiology/prototype/radiology-desk.html`, a full department desk with 20 pages in the doctor desk's Harbour design. It is one HTML file, not tether-kit React, because the owner asked for the doctor desk's look. It is set in Lubiri Regional Referral Hospital with realistic names, and has one demo notice; the owner asked for no 'sample' labels. Private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG
 - Nothing is wired into the app. The next step is an ADR set, a GATED migration and an `IMAGING_DESK` flag.
 
 **Why:** the doctor desk's Results tab needs a real source for radiology results.

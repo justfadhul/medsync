@@ -7,7 +7,7 @@ Written 2026-12-17 in the radiology research session. Nothing here is built into
 | `signoffs.md`                 | The owner/CSO's design decisions R-01 to R-24                                                                                                                                                     |
 | `v1-spec.md`                  | The first-version specification: surfaces, data, statuses, safety rules, settings, build plan                                                                                                     |
 | `critical-findings-draft.md`  | AoMRC/RCR 2022 critical findings list for signature: categories signed (R-13 to R-15); the 45 findings and the time frames are pending, to be signed by the CSO with the head of radiology (R-16) |
-| `prototype/imaging-desk.html` | A clickable prototype in the doctor desk's design (one HTML file, sample data, opens in a browser). Published as a private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG            |
+| `prototype/radiology-desk.html` | The full department desk prototype in the doctor desk's design. It is one HTML file that opens in a browser. It is set in Lubiri Regional Referral Hospital (the made-up hospital the lab desk uses) and holds a busy day of invented patients and staff. It has 20 pages plus a single-exam view. Private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG |
 
 ## Recommendation in one paragraph
 
