@@ -2,12 +2,12 @@
 
 Written 2026-12-17 in the radiology research session. Nothing here is built into the app: no route, migration, ADR or schema change. Clinical content is **not CSO-signed** unless `signoffs.md` gives it a decision number.
 
-| File | What it is |
-|---|---|
-| `signoffs.md` | The owner/CSO's design decisions R-01 to R-24 |
-| `v1-spec.md` | The first-version specification: surfaces, data, statuses, safety rules, settings, build plan |
-| `critical-findings-draft.md` | AoMRC/RCR 2022 critical findings list for signature: categories signed (R-13 to R-15); the 45 findings and the time frames are pending, to be signed by the CSO with the head of radiology (R-16) |
-| `prototype/imaging-desk.html` | A clickable prototype in the doctor desk's design (one HTML file, sample data, opens in a browser). Published as a private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG |
+| File                          | What it is                                                                                                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signoffs.md`                 | The owner/CSO's design decisions R-01 to R-24                                                                                                                                                     |
+| `v1-spec.md`                  | The first-version specification: surfaces, data, statuses, safety rules, settings, build plan                                                                                                     |
+| `critical-findings-draft.md`  | AoMRC/RCR 2022 critical findings list for signature: categories signed (R-13 to R-15); the 45 findings and the time frames are pending, to be signed by the CSO with the head of radiology (R-16) |
+| `prototype/imaging-desk.html` | A clickable prototype in the doctor desk's design (one HTML file, sample data, opens in a browser). Published as a private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG            |
 
 ## Recommendation in one paragraph
 
@@ -16,11 +16,13 @@ An **Imaging desk** that mirrors the lab desk, **report first, images optional**
 ## Research summary (sources checked December 2026)
 
 **Workflow and standards.**
+
 - IHE Scheduled Workflow uses the DICOM modality worklist and MPPS.
 - Status vocabularies: HL7 v2 ORC-5 / OBR-25, FHIR ServiceRequest, ImagingStudy and DiagnosticReport. DiagnosticReport distinguishes amended, corrected and appended.
 - Justification by a referrer plus a radiological practitioner is set out in IAEA GSR Part 3 §3.151–3.158, IR(ME)R 2017 regs 10–11, and Uganda's Atomic Energy Regulations 2012, regs 46–54 and Schedule 4.
 
 **Safety.**
+
 - Pregnancy enquiry: GSR3 §3.175–3.176 and the SoR inclusive pregnancy guidance.
 - Contrast: ACR Manual on Contrast Media; RCR guidance (a 2026 draft is in consultation).
 - MRI safety: ACR, MHRA.
@@ -28,6 +30,7 @@ An **Imaging desk** that mirrors the lab desk, **report first, images optional**
 - Critical results: AoMRC/RCR 2022 (CRITICAL, CANCER, ADDITION; a fail-safe owned by the organisation); the ACR communication practice parameter; Joint Commission NPSG.02.03.01.
 
 **Uganda and other low- and middle-income settings.**
+
 - Mulago and Kiruddu publish imaging volumes in their Ministerial Policy Statements.
 - Mulago's baseline for radiology equipment downtime is 60 days, against a target of 15. No PACS or RIS is mentioned.
 - Uganda has fewer than about 60 to 75 radiologists; sources disagree.
@@ -41,13 +44,14 @@ An **Imaging desk** that mirrors the lab desk, **report first, images optional**
   - India: AERB licensing, and the PC-PNDT restrictions on ultrasound.
 
 **Key links:**
+
 - [IAEA GSR Part 3](https://www-pub.iaea.org/MTCD/Publications/PDF/Pub1578_web-57265295.pdf)
 - [Uganda AER 2012](https://www.atomiccouncil.go.ug/wp-content/uploads/2023/04/AER-2012-Regulations.pdf)
 - [AoMRC/RCR alerts 2022](https://www.rcr.ac.uk/media/44sfqlbi/rcr-publications_alerts-and-notification-of-imaging-reports-recommendations_october-2022.pdf)
 - [ACR communication parameter](https://gravitas.acr.org/PPTS/GetDocumentView?docId=74)
 - [ACR contrast manual](https://acr.org/-/media/ACR/Files/Clinical-Resources/Contrast_Media.pdf)
 - [IR(ME)R reg 11](https://www.legislation.gov.uk/uksi/2017/1322/regulation/11)
-- [SoR pause and check](https://www.sor.org/learning-advice/professional-body-guidance-and-publications/documents-and-publications/posters/have-you-paused-and-checked-ir(me)r-posters)
+- [SoR pause and check](<https://www.sor.org/learning-advice/professional-body-guidance-and-publications/documents-and-publications/posters/have-you-paused-and-checked-ir(me)r-posters>)
 - [SoR inclusive pregnancy guidance](https://sor.org/Learning-advice/Professional-body-guidance-and-publications/Documents-and-publications/Policy-Guidance-Document-Library/Inclusive-pregnancy-status-guidelines-for-ionising)
 - [FHIR DiagnosticReport status](https://hl7.org/fhir/R4/valueset-diagnostic-report-status.html)
 - [DICOM modality worklist](https://dicom.nema.org/medical/Dicom/current/output/chtml/part04/sect_K.6.html)

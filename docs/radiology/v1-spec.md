@@ -12,14 +12,14 @@ Country-neutral: everything site-specific is a hospital setting (§8). Mulago is
 
 ## 2. Roles
 
-| Role | Cadre (existing) | Does in v1 |
-|---|---|---|
-| Requesting clinician | doctor cadres; intern and clinical officer need the existing high-cost-imaging co-sign for CT, MRI and fluoroscopy only (R-20) | Requests, answers returned requests, reads and acknowledges reports |
-| Radiographer | RADIOGRAPHER | Arrival, pause and check, performs, records the exam, raises an urgent-finding call |
-| Registrar | doctor cadre with a radiology posting (hospital setting) | Vets (R-02 default), writes preliminary reports |
-| Radiologist | doctor cadre, radiology | Vets, reports, verifies, addenda, alerts |
-| Booking / reception | reception | Books, arrival, payment state, did not attend |
-| Radiology lead | radiologist with lead role | Everything above plus the lead view, downtime, reassignment |
+| Role                 | Cadre (existing)                                                                                                               | Does in v1                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Requesting clinician | doctor cadres; intern and clinical officer need the existing high-cost-imaging co-sign for CT, MRI and fluoroscopy only (R-20) | Requests, answers returned requests, reads and acknowledges reports                 |
+| Radiographer         | RADIOGRAPHER                                                                                                                   | Arrival, pause and check, performs, records the exam, raises an urgent-finding call |
+| Registrar            | doctor cadre with a radiology posting (hospital setting)                                                                       | Vets (R-02 default), writes preliminary reports                                     |
+| Radiologist          | doctor cadre, radiology                                                                                                        | Vets, reports, verifies, addenda, alerts                                            |
+| Booking / reception  | reception                                                                                                                      | Books, arrival, payment state, did not attend                                       |
+| Radiology lead       | radiologist with lead role                                                                                                     | Everything above plus the lead view, downtime, reassignment                         |
 
 Who may vet and who may report or verify each modality are hospital settings (R-02); defaults: radiologist and registrar vet; any radiologist on the hospital's list verifies (R-17).
 
@@ -46,6 +46,7 @@ As `lab-today.tsx`: shift line, the one next thing, figures that open their list
 ### 3.3 Vetting queue (radiologist, registrar)
 
 Left: queue, emergency and immediate first, then by age. Middle: the request in full, earlier imaging and reports for the patient, the pregnancy, contrast and screening answers. Actions:
+
 - **Accept**: sets protocol (free text plus contrast yes/no), may change the exam (shows what was asked and what was accepted), may change priority. Records **the justifying practitioner** and time (GSR Part 3 §3.151; Uganda AER 2012 reg 46–47).
 - **Return to requester**: a required question; the order shows "Returned: more information needed" in the doctor desk and Needs you; the answer brings it back to the queue.
 - **Decline**: required reason; the requester sees it and must acknowledge.
@@ -59,6 +60,7 @@ Day list by room. Book a slot (or "walk-in today"), prep instructions as hospita
 ### 3.5 Acquisition (radiographer)
 
 Today's list by room, urgent first. Opening a patient shows the identity band and the accepted exam and protocol.
+
 - **Pause and check** (all required before Start): right patient (two identifiers, said back), right exam and **side**, previous imaging looked at, **pregnancy recorded at the machine** (R-03; for ionising exams within the age range; "not known" needs the radiographer's action recorded, which is a hospital procedure, not a Tether rule), contrast questions reviewed (if contrast), MRI screening confirmed (if MRI).
 - **Start → Performed** or **Incomplete** (required reason) or **Abandoned**.
 - **Exam record**: room and machine; start and end; exposures count; fluoroscopy time; dose figure and its unit as the machine shows it (optional, typed, never converted); contrast given (agent, amount as typed with unit, route, batch, who gave it; never defaulted); reaction during the exam (free text); **repeats with reason**; where the images are: film / CD / machine console / external study ID.
@@ -67,6 +69,7 @@ Today's list by room, urgent first. Opening a patient shows the identity band an
 ### 3.6 Reporting (registrar, radiologist)
 
 List: performed, not reported, by priority then age; and preliminary, not verified. Left: request, clinical question, earlier reports. Middle, the report in fixed sections:
+
 1. Clinical information (prefilled from the request, editable)
 2. Technique (prefilled from the exam record: contrast and protocol)
 3. Comparison
@@ -74,6 +77,7 @@ List: performed, not reported, by priority then age; and preliminary, not verifi
 5. Impression / conclusion (required)
 
 Right: alerts and release checks.
+
 - Save draft (not visible outside radiology).
 - **Issue preliminary** (registrar or radiologist): reaches the doctor desk labelled Preliminary (R-04).
 - **Verify (final)** (radiologist): the verifier's name and role on the report. If the final changes the preliminary's meaning, the reporter ticks ADDITION.
@@ -100,43 +104,49 @@ List of rooms and machines from setup; declare down / limited / up with reason; 
 ## 4. Data
 
 ### Request (extends `encounter_orders`, kind `imaging`)
+
 patient, encounter, requester (user, cadre), co-signer, modality, exam code (hospital imaging menu), body part, side, contrast asked, clinical question, history, earlier imaging (links / text), pregnancy answer (value, how established, who, when), contrast answers (kidney result reference, reaction, metformin), MRI screening answers, mobility, isolation, urgency, urgent contact (in hours / out of hours), payment state.
 
 ### Vetting (new event on the order)
+
 decision (accepted / returned / declined), justifying practitioner, time, protocol text, contrast decision, exam changed from → to, priority changed, reason / question, after-exam flag.
 
 ### Booking and arrival (events)
+
 slot, room, booked by; arrived at, identifiers checked by; did not attend; rebooked.
 
 ### Exam performed (new: one per performed procedure step)
+
 order, room, machine, radiographer(s), check answers (each with who and when), started, ended, outcome (performed / incomplete / abandoned + reason), exposures, fluoroscopy time, dose value + unit as shown, contrast (agent, amount + unit, route, batch, given by), reaction text, repeats (count, reasons), images location (kind + text or study ID), accession number (hospital's own, may be handwritten).
 
 ### Report version (existing `diagnostic_reports`)
+
 order, exam performed, version, status, sections (5 text fields, encrypted as notes are), author (role), verifier (role), alerts (CRITICAL / CANCER / ADDITION), critical finding (signed list entry or free text), outside report source, typed by and checked by.
 
 **Addendum (R-21):** `ReportStatus` has no `appended`; an addendum is a new version with status `amended` and a change kind `addendum`, which keeps ADR 0136's re-acknowledgement rule and maps to FHIR `appended`.
 
 ### Communication (existing `critical_result_communications`)
+
 reused for CRITICAL calls and the radiographer's pre-report call.
 
 ## 5. Statuses (what each person sees)
 
-| Order state | Doctor desk word | Radiology word |
-|---|---|---|
-| active, not vetted | Requested | To vet |
-| returned | Returned: more information needed | Returned |
-| declined | Declined: see reason | Declined |
-| vetted | Accepted | To book |
-| booked | Booked for 18 Dec, 09:30 | Booked |
-| arrived | Arrived in radiology | Waiting |
-| in progress | Being scanned | In the room |
-| performed, no report | **Scanned — report pending** | To report |
-| incomplete / abandoned / did not attend | as words, with reason | as words |
-| preliminary | Preliminary report | To verify |
-| final | Report available — awaiting acknowledgement | Reported |
-| amended / addendum | Amended — acknowledge again | Reported (amended) |
-| acknowledged | Acknowledged (seen / acted / forwarded) | Acknowledged |
-| cancelled | Cancelled | Cancelled |
+| Order state                             | Doctor desk word                            | Radiology word     |
+| --------------------------------------- | ------------------------------------------- | ------------------ |
+| active, not vetted                      | Requested                                   | To vet             |
+| returned                                | Returned: more information needed           | Returned           |
+| declined                                | Declined: see reason                        | Declined           |
+| vetted                                  | Accepted                                    | To book            |
+| booked                                  | Booked for 18 Dec, 09:30                    | Booked             |
+| arrived                                 | Arrived in radiology                        | Waiting            |
+| in progress                             | Being scanned                               | In the room        |
+| performed, no report                    | **Scanned — report pending**                | To report          |
+| incomplete / abandoned / did not attend | as words, with reason                       | as words           |
+| preliminary                             | Preliminary report                          | To verify          |
+| final                                   | Report available — awaiting acknowledgement | Reported           |
+| amended / addendum                      | Amended — acknowledge again                 | Reported (amended) |
+| acknowledged                            | Acknowledged (seen / acted / forwarded)     | Acknowledged       |
+| cancelled                               | Cancelled                                   | Cancelled          |
 
 `OrderStatus` gains `vetted`, `returned`, `declined`, `booked`, `arrived` (or these live as events under `active`, decided in the build ADR); `orderStatusText` becomes kind-aware (today `in_progress` reads "Received by the laboratory").
 
@@ -169,15 +179,15 @@ PACS, viewer, modality worklist, DICOM; report templates per exam; teleradiology
 
 ## 10. Prototype build plan (phase 1, `scripts/tether-kit/`)
 
-| Step | Files (proposed) | Done when |
-|---|---|---|
-| 1 | `rad-data.ts`, `rad-seed.ts` (state, statuses, sample day: about 30 sample requests across modalities) | Types compile; every status in §5 has a sample |
-| 2 | `rad-request.tsx` (+ doctor-desk entry) | All four parts, checks, availability, print |
-| 3 | `rad-vet.tsx` | Accept / return / decline round-trip to the doctor desk |
-| 4 | `rad-room.tsx` (booking, arrival, acquisition) | Pause and check gates Start; exam record complete |
-| 5 | `rad-report.tsx` | Draft → preliminary → final → addendum; alerts; call record gate; outside report typed with second check |
-| 6 | Results card in the doctor desk | Every §5 word renders; acknowledge per version |
-| 7 | `rad-today.tsx`, `rad-lead.tsx`, `rad-machines.tsx` | Figures open their lists; fail-safe list; downtime shows on the request form |
+| Step | Files (proposed)                                                                                       | Done when                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| 1    | `rad-data.ts`, `rad-seed.ts` (state, statuses, sample day: about 30 sample requests across modalities) | Types compile; every status in §5 has a sample                                                           |
+| 2    | `rad-request.tsx` (+ doctor-desk entry)                                                                | All four parts, checks, availability, print                                                              |
+| 3    | `rad-vet.tsx`                                                                                          | Accept / return / decline round-trip to the doctor desk                                                  |
+| 4    | `rad-room.tsx` (booking, arrival, acquisition)                                                         | Pause and check gates Start; exam record complete                                                        |
+| 5    | `rad-report.tsx`                                                                                       | Draft → preliminary → final → addendum; alerts; call record gate; outside report typed with second check |
+| 6    | Results card in the doctor desk                                                                        | Every §5 word renders; acknowledge per version                                                           |
+| 7    | `rad-today.tsx`, `rad-lead.tsx`, `rad-machines.tsx`                                                    | Figures open their lists; fail-safe list; downtime shows on the request form                             |
 
 Each step: screenshot at 1,280 and 390 px, light and dark; the `tether-clinical-ui` clinical check; typecheck, lint, test.
 
@@ -186,6 +196,7 @@ Phase 2 (EMR wiring) needs: an ADR set (radiology orders and vetting, exam perfo
 ## 11. Open before or during the build
 
 Answered 2026-12-17 as R-17 to R-24 (see `signoffs.md`). Still open:
+
 1. Critical findings list, verbal-call rule and time frames: CSO with the head of radiology (R-16).
 2. Turnaround targets per modality and priority (no overdue Tag until signed).
 3. The Endoscopy desk on the same engine (R-24): its own spec later.
