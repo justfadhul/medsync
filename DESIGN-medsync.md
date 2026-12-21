@@ -58,6 +58,7 @@ Figtree for all text; Geist Mono for identifiers and codes only. Sentence case e
 8. Every state is honest: loading, nothing yet, couldn't load, offline, waiting to send, done. Offline and loading are grey.
 9. Paper is print CSS only, black on white, Figtree.
 10. In a side menu or any grouped list, a group title starts at the same left edge as the icons of the items under it, not at the edge of the item's hover or selected box: title to icon is 0 px. The hover box may stick out past both.
+11. Nested corners: when a rounded box sits inside another, the inner radius is the outer radius minus the space between them, border included (outer 14, space 4, inner 10). Keep that space small, so the bend stays as thick as the sides.
 
 ## Forced light (Law 8)
 
