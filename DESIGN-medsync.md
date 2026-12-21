@@ -57,6 +57,7 @@ Figtree for all text; Geist Mono for identifiers and codes only. Sentence case e
 7. Desks are fluid from 1280 to 1920; below 1024 the rail becomes a top row of icon-and-word tabs; wide tables scroll inside their card.
 8. Every state is honest: loading, nothing yet, couldn't load, offline, waiting to send, done. Offline and loading are grey.
 9. Paper is print CSS only, black on white, Figtree.
+10. In a side menu or any grouped list, a group title starts at the same left edge as the icons of the items under it, not at the edge of the item's hover or selected box: title to icon is 0 px. The hover box may stick out past both.
 
 ## Forced light (Law 8)
 
