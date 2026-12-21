@@ -68,6 +68,14 @@ The symptom catalogue and its emergency interrupt, the patient danger interrupt,
 
 Every surface that supported dark ships Tide Navy (`tokens.json` dark column). Light-only surfaces stay light-only.
 
+Dark is designed, never an inversion of light. Any dark palette, Tide Navy included, must pass these checks; change values in `tokens.json`, not here:
+
+1. No pure black ground; the darkest surface is a dark grey.
+2. Elevation is shown by lighter surfaces, one step per raised layer, not by shadows.
+3. Text is softened: off-white for titles and values, a mid grey for secondary text; never pure white.
+4. The action colour and every hue are desaturated for dark so they do not vibrate; red, amber and green keep their meaning and their icon and word.
+5. Body text reaches at least 4.5:1 contrast (WCAG AA); large text and controls at least 3:1.
+
 ## Motion
 
 150ms ease-out for presses and segment changes; cards rise at 250ms; reduced motion fades only. No decorative animation.
