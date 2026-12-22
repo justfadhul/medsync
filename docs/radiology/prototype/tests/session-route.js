@@ -15,7 +15,7 @@ const all=()=>p.evaluate(()=>localStorage.setItem('rr-scan',localStorage.getItem
 const as=r=>p.evaluate(r=>localStorage.setItem('rad-role',r),r),G=async u=>{await p.goto('about:blank');await p.goto(R+u);await w(u.startsWith('read')?900:150)},pg=()=>tx('#page');
 
 const C=(q,o)=>p.click(q,o),row=n=>p.locator(`#page tbody tr:has-text("${n}")`);
-const sg=async()=>{await p.keyboard.press('Control+Enter');await w(80);if(await p.locator('#uy').isVisible()){await C('#uy');await w(80)}};
+const sg=async()=>{await p.keyboard.press('Control+Enter');await w(80);if(await p.locator('#uy').isVisible()){await F('uw','Not needed for this question');await C('#uy');await w(80)}if(await p.locator('#stk').isVisible()){await p.click('#stk');await w(80)}};
 
 const step=async i=>{if(await p.locator('.dk-dm').count())await C('.dk-dm');else await C('.top [data-act=demo]');await w(150);await C('[data-act=tour]');await C(`[data-tour="${i}"]`);await w(i===2||i>=4&&i<7?1000:250)};
 try{await G('index.html');await step(0);ok('0 head: Today shows who owns it',/Good morning, Paul/.test(await pg())&&/Radiologist/.test(await pg()));await s('s0');

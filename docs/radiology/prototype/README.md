@@ -35,6 +35,8 @@ These files are the source. Edit them directly; there is no build step. They are
 - Everything is saved in the browser only. Changing who is signed in is a demo switch, not security.
 - The patients, staff, histories and hospital are invented. The images are openly licensed, and are credited in the reading room.
 - The images are compressed. Do not use them for diagnosis. New scans arrive without pictures.
-- An AI reviewer tested the desk. No practising radiologist has checked it.
-- Clinical wording, critical findings and time frames, patient advice on fasting and medicines, the policy for internal scans and the contrast limits are **not CSO-signed**.
+- AI reviewers tested the desk as a radiologist and as a designer (22 Dec 2026), and their findings were worked through. No practising radiologist has checked it.
+- The demo clock starts at 10:40 and pauses when the desk is left for more than half an hour.
+- "Open elsewhere" on the worklist is a notice, not a lock.
+- Clinical wording, critical findings and time frames, patient advice on fasting and medicines, the policy for internal scans, the contrast limits, the MRI questions and what each priority means are **not CSO-signed**.
 - Not built: editing the rota and set-up, contrast stock by batch, private preliminary-against-final learning, fluoroscopy, mammography.
