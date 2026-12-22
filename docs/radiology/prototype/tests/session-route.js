@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),fs=require('fs');const D=require('path').resolve(__dirname,'..');
 const S=require('http').createServer((q,r)=>{const f=D+q.url.split('?')[0];fs.existsSync(f)?(r.setHeader('content-type',/html$/.test(f)?'text/html':'text/javascript'),r.end(fs.readFileSync(f))):(r.statusCode=404,r.end())}).listen(8232);
-(async()=>{const b=await chromium.launch(),er=[],x=await b.newContext({viewport:{width:1280,height:860}}),p=await x.newPage();p.setDefaultTimeout(3000);p.on('pageerror',e=>er.push(e.message));
+(async()=>{const b=await chromium.launch(),er=[],x=await b.newContext({viewport:{width:1280,height:860}}),p=await x.newPage();await p.addInitScript(()=>{try{localStorage.setItem('rr-list','1')}catch{}});p.setDefaultTimeout(3000);p.on('pageerror',e=>er.push(e.message));
 const ok=(n,v)=>console.log(v?'ok  ':'FAIL',n),tx=q=>p.textContent(q),w=t=>p.waitForTimeout(t),a=n=>p.click(`[data-a=${n}]`),id=n=>p.click(`[data-id=${n}]`),s=n=>p.screenshot({path:__dirname+'/q-'+n+'.png'}),F=(k,v)=>p.fill('#'+k,v);
 const who=async(n,d,m,y)=>{await F('nm',n);await F('dd',d);await F('mm',m);await F('yy',y);await a('chk')};
 const fin=async()=>{for(;await p.locator('[data-io]').count();)await p.locator('[data-io]').first().click();await a('imok');await p.click('[data-o=Done]')};

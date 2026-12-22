@@ -1435,7 +1435,8 @@ document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});addEventListener("storage",()=>!dlg.open&&route());addEventListener("pageshow",e=>e.persisted&&route());setInterval(()=>!dlg.open&&route(),6e4);
 let TH="auto";try{TH=localStorage.getItem("rad-theme")||"auto"}catch{}
 function theme(){if(TH==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",TH);document.querySelectorAll("[data-theme-slot]").forEach(el=>el.innerHTML=`<div class="seg" role="group" aria-label="Theme">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button type="button" data-theme-set="${k}" aria-pressed="${TH===k}">${l}</button>`).join("")}</div>`)}
-theme();route();
+const FIND=location.hash==="#find";if(FIND)history.replaceState(null,"","#today");
+theme();route();if(FIND)act("find");
 
 })()
 </script>

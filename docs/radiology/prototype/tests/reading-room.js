@@ -1,12 +1,12 @@
-const DK=require('path').resolve(__dirname,'..');const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch(),er=[];const D=__dirname;
+const DK=require('path').resolve(__dirname,'..');const WEB=require('http').createServer((q,r)=>{const f=DK+q.url.split('?')[0].split('#')[0],F=require('fs');F.existsSync(f)&&F.statSync(f).isFile()?(r.setHeader('content-type',/html$/.test(f)?'text/html':'text/javascript'),r.end(F.readFileSync(f))):(r.statusCode=404,r.end())}).listen(8240);const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch(),er=[];const D=__dirname;
 const h=fs.readFileSync(DK+'/read.html','utf8');fs.writeFileSync(D+'/_s.js',h.slice(h.lastIndexOf('<script>')+8,h.lastIndexOf('</script>')));
 fs.writeFileSync(DK+'/_t_t.html','<!doctype html><meta name=viewport content="width=device-width"><style>[hidden]{display:none!important}</style>'+h);
-const x=await b.newContext({viewport:{width:1440,height:860}}),p=await x.newPage();p.setDefaultTimeout(4000);p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+const x=await b.newContext({viewport:{width:1440,height:860}}),p=await x.newPage();await p.addInitScript(()=>{try{localStorage.setItem('rr-list','1')}catch{}});p.setDefaultTimeout(4000);p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
 const s=n=>p.screenshot({path:D+'/s-'+n+'.png'}),ok=(n,v)=>console.log(v?'ok  ':'FAIL',n),tx=q=>p.textContent(q),w=t=>p.waitForTimeout(t);
 const see=async()=>{const n=await p.locator('.pane').count();for(let i=0;i<n;i++){const o=await p.locator('.pane').nth(i).boundingBox();await p.mouse.move(o.x+o.width*.45,o.y+o.height*.6);await p.mouse.click(o.x+o.width*.45,o.y+o.height*.6);for(let k=0;k<96;k++){await p.keyboard.press('ArrowDown')}for(let k=0;k<96;k++)await p.keyboard.press('ArrowUp')}};
 const cs=async()=>{await p.keyboard.press('Control+Enter');await w(80);if(await p.locator('#agy').isVisible())await p.click('#agy')};const id=c=>p.click(`#list [data-id=${c}]`);
 try{
-await p.goto('file://'+DK+'/_t_t.html');await w(1800);await s('mr0');
+await p.goto('http://localhost:8240'+'/_t_t.html');await w(1800);await s('mr0');
 ok('opens at top',/Image 1 /.test(await tx('.pane .bl')));ok('emergency pinned',await p.locator('[data-ve]').isVisible());
 await p.keyboard.press('n');ok('standard wording locked',/to go/.test(await tx('#msg'))&&!(await p.inputValue('#l0')));
 await p.fill('#l0','x');for(let i=1;i<5;i++)await p.fill('#l'+i,'x');await p.fill('#imp','Normal');await p.keyboard.press('Control+Enter');ok('question required',/Answer the question/.test(await tx('#msg')));await p.click('[data-an=Yes]');await p.keyboard.press('Control+Enter');ok('unseen images stop',/not opened/.test(await tx('#dlg')));await p.click('#ub');
@@ -33,4 +33,4 @@ await id('c2');await w(200);ok('worse than Saturday',await p.locator('[data-a2]'
 await p.click('[data-tab=read]');await p.setViewportSize({width:1024,height:768});await w(400);await s('tab');
 await p.setViewportSize({width:390,height:800});await id('c4');await w(400);await s('ph');await p.click('#sw [data-v=rep]');await w(200);await s('ph2');ok('no side scroll',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }catch(e){console.log('STOP',e.message.split('\n').slice(0,4).join(' '));await s('stop')}
-console.log(er.join('\n')||'no errors');await b.close()})()
+console.log(er.join('\n')||'no errors');await b.close();WEB.close()})()
