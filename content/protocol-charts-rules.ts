@@ -1007,7 +1007,10 @@ export const HYPERK_COPY = {
   // Step 2
   a2: "Protect the heart: calcium gluconate",
   a2Sub:
-    "Only if the ECG has changed. {ml} ml of 10% calcium gluconate ({g} g) IV over {a} to {b} minutes. Repeat every {every} minutes while the changes last, up to {max} g. It does not lower the potassium.",
+    "Only if the ECG has changed. {ml} ml of 10% calcium gluconate ({g} g) IV over {over} minutes. Repeat every {every} minutes while the changes last, up to {max} g. It does not lower the potassium.",
+  /** One dose, no repeat (0321, ADR 0552). */
+  a2SubOnce:
+    "Only if the ECG has changed. {ml} ml of 10% calcium gluconate ({g} g) IV over {over} minutes, one dose. It does not lower the potassium.",
   rEcg: "ECG",
   ecgChanges: "Changes present",
   ecgBack: "Back to normal at {t}",
@@ -1017,8 +1020,9 @@ export const HYPERK_COPY = {
   caGiven: "{n} × {g} g · {times}",
   none: "None",
   caBtn: "Calcium dose {n} given",
+  caBtnOnce: "Calcium given",
   ecgOkBtn: "ECG back to normal",
-  caMax: "{max} g given and the ECG is still abnormal: senior and renal team now.",
+  caMax: "{max} g given. Repeat the ECG: if it is still abnormal, senior and renal team now.",
   caNext: "Next dose at {t} if the changes are still there. Repeat the ECG after each dose.",
   caNotNeeded: "Not needed: no ECG changes.",
   caNow: "Give now, through a large vein; it stings.",
@@ -1144,6 +1148,7 @@ export const HYPERK_COPY = {
   fCause: "Treat the cause",
   fEcg: "ECG changes?",
   fCa: "Calcium {g} g, repeat to {max} g",
+  fCaOnce: "Calcium {g} g, one dose",
   fNoCa: "No calcium",
   fLowG: "Glucose under {n}?",
   fLowGYes: "Insulin-glucose + 10% glucose {r} ml/h",
@@ -1162,8 +1167,11 @@ export const HYPERK_COPY = {
   // Tasks
   tMon: "Put on a cardiac monitor",
   tMonSub: "Continuous",
-  tCa: "Give calcium gluconate 10%, {ml} ml IV over {a} to {b} minutes",
+  tCa: "Give calcium gluconate 10%, {ml} ml IV over {over} minutes",
   tCaSub: "Dose {n} · ECG changes",
+  tCaSubOnce: "One dose · ECG changes",
+  tEcg: "Repeat the ECG after the calcium",
+  tEcgSub: "Still abnormal: senior and renal team now",
   tIg: "Give soluble insulin {u} units in {ml} ml of 50% glucose IV over {min} minutes",
   tIgSub: "Then glucose checks to {t}",
   tD10: "Start 10% glucose at {r} ml/hour for {h} hours",

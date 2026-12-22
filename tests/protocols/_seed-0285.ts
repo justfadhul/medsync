@@ -1,6 +1,6 @@
 /**
  * Shared by the P5 hyperkalaemia, labetalol and magnesium tests: each version as the database holds
- * it after 0282 (rules) and 0285 (the seed's numbers), plus event and fact builders. Pure: no DB.
+ * it after 0282 (rules), 0285 (the seed's numbers) and 0321 (the signed calcium dose), plus event and fact builders. Pure: no DB.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -8,7 +8,22 @@ import type { ChartEvent, ChartFacts, ChartVersion, Role } from "@/lib/protocols
 
 const mig = (f: string) => readFileSync(resolve(__dirname, "../../supabase/migrations", f), "utf8");
 
-export function versionOf(id: "hyperk" | "htn" | "mgso4"): ChartVersion {
+/** What 0321 writes: the calcium numbers and the "ca" step. */
+export function calcium0321() {
+  const m = mig("0321_hyperk_calcium_signed_dose.sql");
+  const seed = m.match(/jsonb_set\(seed, '\{calcium\}',\s*'(\{.+?\})'::jsonb\)/)!;
+  const step = m.match(/jsonb_set\(rules, '\{steps,0\}',\s*'(\{.+\})'::jsonb\)/)!;
+  return {
+    calcium: JSON.parse(seed[1]!) as Record<string, number>,
+    step: JSON.parse(step[1]!) as Record<string, unknown>,
+  };
+}
+
+/** `before0321`: the version as it stood with the old calcium dose (a hospital's older copy). */
+export function versionOf(
+  id: "hyperk" | "htn" | "mgso4",
+  opts: { before0321?: boolean } = {},
+): ChartVersion {
   const m82 = mig("0282_prescribe_protocols.sql");
   const m85 = mig("0285_protocol_seeds_hyperk_htn_mgso4.sql");
   const r = m82.match(
@@ -19,6 +34,13 @@ export function versionOf(id: "hyperk" | "htn" | "mgso4"): ChartVersion {
   const s = m85.match(
     new RegExp(`SET seed = \\$json\\$([^$]+)\\$json\\$::jsonb\\nWHERE protocol_id = '${id}'`),
   )!;
+  const rules = JSON.parse(r[1]!) as { steps: Record<string, unknown>[] };
+  const seed = JSON.parse(s[1]!) as Record<string, unknown>;
+  if (id === "hyperk" && !opts.before0321) {
+    const fix = calcium0321();
+    seed.calcium = fix.calcium;
+    rules.steps[0] = fix.step;
+  }
   return {
     protocolId: id,
     name: id,
@@ -26,8 +48,8 @@ export function versionOf(id: "hyperk" | "htn" | "mgso4"): ChartVersion {
     source: r[4]!,
     slotMinutes: Number(r[2]),
     slotCount: Number(r[3]),
-    rules: JSON.parse(r[1]!),
-    seed: JSON.parse(s[1]!) as Record<string, unknown>,
+    rules,
+    seed,
   };
 }
 

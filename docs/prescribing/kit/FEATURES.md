@@ -372,7 +372,7 @@ Time slot = one column of the monitoring chart. "Doctor", "Nurse" and "Pharmacy"
   | 6.5 or more | Severe |
 
   Record the ECG findings (chips). Emergency = 6.5 or more, or ECG changes. Cardiac monitor (Nurse). A haemolysed sample → repeat, but do not wait if the ECG has changed.
-- **Calcium gluconate 10%:** only with ECG changes. 10 ml (1 g) IV over 5 to 10 minutes; repeat every 10 minutes while the changes last, up to 3 g. The Doctor marks "ECG back to normal". With digoxin, give it over 30 minutes.
+- **Calcium gluconate 10%:** only with ECG changes. 30 ml (3 g) IV over 10 minutes, one dose (CSO-signed 21 Dec 2026, ADR 0552; it was 10 ml, repeated up to 3 g). The Doctor marks "ECG back to normal". With digoxin, give it over 30 minutes.
 - **Insulin with glucose:** if 6.0 or more, or ECG changes. 10 units soluble insulin in 50 ml of 50% glucose over 15 minutes. If the glucose before was under 7, add 10% glucose at 50 ml/h for 5 h.
 - **Salbutamol:** 10 or 20 mg nebulised, or "Not suitable" (Doctor picks). A fast pulse → warning.
 - **Watch:**

@@ -9,7 +9,7 @@ import { QuickRules, supplyOf } from "@/lib/protocols/quick";
 
 /**
  * Adult hyperkalaemia (UKKA), FEATURES.md §2.3: the prototype's `PC.hyperk` on the generic kit.
- * Every number is the version's `seed` (0285); the words are HYPERK_COPY (draft). Blocking rules
+ * Every number is the version's `seed` (0285, calcium 0321); the words are HYPERK_COPY (draft). Blocking rules
  * held here and so in the server action (P6): calcium only while the ECG has changed and never past
  * its dose count; insulin with glucose only at the grade that needs it.
  */
@@ -166,16 +166,26 @@ export function buildHyperk(K: Kit): Built {
   const ca = gv("ca");
   const caDue = ca.length ? ca[ca.length - 1]! + CA.everyMinutes * 60000 : c.start;
   const caMaxG = CA.g * CA.maxDoses;
-  const caBtn = btn(fill(W.caBtn, { n: ca.length + 1 }), give("ca"), "rn", "main");
+  /** One dose only (0321): the words never offer a repeat. */
+  const caOnce = CA.maxDoses === 1;
+  const caOver =
+    CA.overMinutesFrom === CA.overMinutesTo
+      ? String(CA.overMinutesTo)
+      : fill(W.range, { a: CA.overMinutesFrom, b: CA.overMinutesTo });
+  const caBtn = btn(
+    caOnce ? W.caBtnOnce : fill(W.caBtn, { n: ca.length + 1 }),
+    give("ca"),
+    "rn",
+    "main",
+  );
   const a2 = A(
     {
       n: 2,
       title: W.a2,
-      sub: fill(W.a2Sub, {
+      sub: fill(caOnce ? W.a2SubOnce : W.a2Sub, {
         ml: CA.ml,
         g: CA.g,
-        a: CA.overMinutesFrom,
-        b: CA.overMinutesTo,
+        over: caOver,
         every: CA.everyMinutes,
         max: caMaxG,
       }),
@@ -198,11 +208,14 @@ export function buildHyperk(K: Kit): Built {
             : W.none,
         ),
       ],
-      // P6: calcium only while the ECG has changed, never past the dose count.
-      btns:
-        ecgCh && ca.length < CA.maxDoses
-          ? [caBtn, ...(ca.length ? [btn(W.ecgOkBtn, mark("ecgOk"), "dr")] : [])]
-          : [],
+      // P6: calcium only while the ECG has changed, never past the dose count. The doctor can mark the
+      // ECG normal after any dose, the last one included.
+      btns: ecgCh
+        ? [
+            ...(ca.length < CA.maxDoses ? [caBtn] : []),
+            ...(ca.length ? [btn(W.ecgOkBtn, mark("ecgOk"), "dr")] : []),
+          ]
+        : [],
       lines: [
         ecgCh && ca.length >= CA.maxDoses
           ? L(fill(W.caMax, { max: caMaxG }), "alert")
@@ -481,11 +494,14 @@ export function buildHyperk(K: Kit): Built {
   if (ecgCh && ca.length < CA.maxDoses)
     tasks.push([
       `ca${ca.length}`,
-      fill(W.tCa, { ml: CA.ml, a: CA.overMinutesFrom, b: CA.overMinutesTo }),
-      fill(W.tCaSub, { n: ca.length + 1 }),
+      fill(W.tCa, { ml: CA.ml, over: caOver }),
+      caOnce ? W.tCaSubOnce : fill(W.tCaSub, { n: ca.length + 1 }),
       caDue,
       [caBtn],
     ]);
+  // After the last dose no calcium task is left to bring the nurse back, so the ECG itself is the task.
+  if (ecgCh && ca.length >= CA.maxDoses && (T.ecg2 ?? 0) <= ca[ca.length - 1]!)
+    tasks.push(["ecg2", W.tEcg, W.tEcgSub, caDue, [btn(W.ecg2Btn, mark("ecg2"), "rn", "main")]]);
   if (needIg && !T.ig)
     tasks.push([
       "ig",
@@ -581,7 +597,7 @@ export function buildHyperk(K: Kit): Built {
       F.D("heart2", W.fEcg, [
         F.Br(
           W.yes,
-          fill(W.fCa, { g: CA.g, max: caMaxG }),
+          fill(caOnce ? W.fCaOnce : W.fCa, { g: CA.g, max: caMaxG }),
           ecgKnown ? ecgCh || ca.length > 0 : null,
         ),
         F.Br(W.no, W.fNoCa, ecgKnown ? !ecgCh && !ca.length : null),
