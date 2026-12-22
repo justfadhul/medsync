@@ -1,6 +1,6 @@
 ---
 name: Radiology imaging desk
-description: 17 Dec 2026 radiology research, CSO decisions R-01–R-24, v1 spec and HTML prototype on claude/radiology-imaging-desk
+description: 17 Dec 2026 radiology research, CSO decisions R-01–R-27, v1 spec and working prototype on claude/radiology-imaging-desk
 type: project
 ---
 
@@ -14,9 +14,12 @@ Radiology research session (17 Dec 2026), branch `claude/radiology-imaging-desk`
   - images are read inside Tether (R-25, 2026-12-22; replaces "no PACS in v1");
   - the AoMRC/RCR alert categories CRITICAL, CANCER and ADDITION are signed.
 - The 45-finding critical list and its time frames are pending. They are to be signed by the CSO with the head of radiology.
-- The prototype is `docs/radiology/prototype/radiology-desk.html`, a full department desk with 20 pages in the doctor desk's Harbour design. It is one HTML file, not tether-kit React, because the owner asked for the doctor desk's look. It is set in Lubiri Regional Referral Hospital with realistic names, and has one demo notice; the owner asked for no 'sample' labels. Private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG
+- The prototype is `docs/radiology/prototype/` (start at `index.html`; read its README). Since 22 Dec 2026 it works end to end: 20 desk pages plus the reading room, scan rooms, reception and request form, all on one patient record, saved in the browser. It is plain HTML and JavaScript in the doctor desk's Harbour design, not tether-kit React. The files there are the source; there is no build step. Private artifact: https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG
+- The owner wants new work built inside this desk, not as separate pages, with realistic names and no 'sample' labels.
+- An AI reviewer judged it ready for a guided session with radiologists. No practising radiologist has checked it.
+- Open question for the owner: may an intern's emergency CT go ahead without a co-sign? The prototype lets it go, marked "Co-sign owed".
 - Nothing is wired into the app. The next step is an ADR set, a GATED migration and an `IMAGING_DESK` flag.
 
 **Why:** the doctor desk's Results tab needs a real source for radiology results.
 
-**How to apply:** read `docs/radiology/README.md` first. Do not re-ask decisions R-01 to R-24.
+**How to apply:** read `docs/radiology/README.md` first. Do not re-ask decisions R-01 to R-27.

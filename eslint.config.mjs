@@ -50,6 +50,8 @@ const eslintConfig = defineConfig([
     "mobile/**",
     // The rework kit's clickable prototype: reference only, never shipped (MEDICINES-TAB.md §20).
     "docs/pharmacy/rework/prototype/**",
+    // The radiology desk prototype: plain browser files, never shipped.
+    "docs/radiology/prototype/**",
     // Self-contained Vite subproject with its own toolchain.
     "bionic-islet-bench/**",
     // Static assets served verbatim, including the sensor bench's built

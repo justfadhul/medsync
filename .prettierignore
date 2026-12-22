@@ -104,3 +104,7 @@ docs/pharmacy/rework/TECH-SPEC.md
 docs/pharmacy/rework/RECEIVE.md
 docs/pharmacy/rework/SUPPLIES.md
 docs/prescribing/kit/
+# The radiology desk prototype: kept the same as the published copy; its README is ours and formatted
+docs/radiology/prototype/*.html
+docs/radiology/prototype/*.js
+docs/radiology/prototype/tests/*.js

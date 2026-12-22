@@ -1,0 +1,40 @@
+# Imaging desk: working prototype
+
+A clickable radiology department desk. Every page is driven by one patient record, so work done on one screen shows on the others.
+
+It is a prototype. It is not part of the app, and it is not for patient care.
+
+## Open it
+
+```bash
+cd docs/radiology/prototype && python3 -m http.server 8000
+```
+
+Then open http://localhost:8000/index.html. The same desk is published privately at https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG.
+
+**Demo → Session for radiologists** is a guided route: eight steps, 20 minutes, five questions. Press **Start the day again** first.
+
+## Files
+
+| File             | What it holds                                                        |
+| ---------------- | -------------------------------------------------------------------- |
+| `index.html`     | The desk: 20 pages, the single-exam view and the Demo page           |
+| `read.html`      | Reading room: viewer, reports, vetting, critical calls               |
+| `scan.html`      | Rooms: checks before the scan, contrast, ultrasound worksheets       |
+| `reception.html` | Check-in, walk-ins and downtime                                      |
+| `request.html`   | The requesting doctor's form                                         |
+| `dept.js`        | The shared patient record, who may open what, and the audit trail    |
+| `shell.js`       | The menu and top bar around every working screen                     |
+| `series.js`      | The compressed images (about 5 MB)                                   |
+| `tests/`         | Browser checks. Run `node tests/<name>.js` with Playwright installed |
+
+These files are the source. Edit them directly; there is no build step. They are left out of Prettier and ESLint, so they stay the same as the published copy.
+
+## Limits
+
+- Everything is saved in the browser only. Changing who is signed in is a demo switch, not security.
+- The patients, staff, histories and hospital are invented. The images are openly licensed, and are credited in the reading room.
+- The images are compressed. Do not use them for diagnosis. New scans arrive without pictures.
+- An AI reviewer tested the desk. No practising radiologist has checked it.
+- Clinical wording, critical findings and time frames, patient advice on fasting and medicines, the policy for internal scans and the contrast limits are **not CSO-signed**.
+- Not built: editing the rota and set-up, contrast stock by batch, private preliminary-against-final learning, fluoroscopy, mammography.

@@ -1,0 +1,30 @@
+const {chromium}=require('playwright'),fs=require('fs');const D=require('path').resolve(__dirname,'..');
+const S=require('http').createServer((q,r)=>{const f=D+q.url.split('?')[0];fs.existsSync(f)?(r.setHeader('content-type',/html$/.test(f)?'text/html':'text/javascript'),r.end(fs.readFileSync(f))):(r.statusCode=404,r.end())}).listen(8232);
+(async()=>{const b=await chromium.launch(),er=[],x=await b.newContext({viewport:{width:1280,height:860}}),p=await x.newPage();p.setDefaultTimeout(3000);p.on('pageerror',e=>er.push(e.message));
+const ok=(n,v)=>console.log(v?'ok  ':'FAIL',n),tx=q=>p.textContent(q),w=t=>p.waitForTimeout(t),a=n=>p.click(`[data-a=${n}]`),id=n=>p.click(`[data-id=${n}]`),s=n=>p.screenshot({path:__dirname+'/q-'+n+'.png'}),F=(k,v)=>p.fill('#'+k,v);
+const who=async(n,d,m,y)=>{await F('nm',n);await F('dd',d);await F('mm',m);await F('yy',y);await a('chk')};
+const fin=async()=>{for(;await p.locator('[data-io]').count();)await p.locator('[data-io]').first().click();await a('imok');await p.click('[data-o=Done]')};
+
+const see=async()=>{for(let i=await p.locator('.ln').count();i--;)await p.click(`[data-ul="${i}|Not seen"]`)};
+
+const R='http://localhost:8232/',K=(k,v)=>p.click(`[data-k="${k}|${v}"]`),nav=async n=>{await p.goto(R+{'Reading room':'read','Requests':'request','Reception':'reception','Scan rooms':'scan'}[n]+'.html');await w(n==='Reading room'?1100:300)};
+
+const send=async(pt,q,ex,o={})=>{await p.click(`.it:has-text("${pt}") >> nth=0`);await F('q',q);await p.selectOption('#ex',ex);await F('find',o.find||'Something found on examination');if(o.side)await K('side',o.side);await K('pri',o.pri||'Urgent');if(o.pri!=='Routine')await F('pw','Getting worse quickly');if(o.more)await o.more();await F('who','Ward phone 2101');await a('send')};
+const all=()=>p.evaluate(()=>localStorage.setItem('rr-scan',localStorage.getItem('rr-scan')));
+
+const as=r=>p.evaluate(r=>localStorage.setItem('rad-role',r),r),G=async u=>{await p.goto('about:blank');await p.goto(R+u);await w(u.startsWith('read')?900:150)},pg=()=>tx('#page');
+
+const C=(q,o)=>p.click(q,o),row=n=>p.locator(`#page tbody tr:has-text("${n}")`);
+const sg=async()=>{await p.keyboard.press('Control+Enter');await w(80);if(await p.locator('#uy').isVisible()){await C('#uy');await w(80)}};
+
+const step=async i=>{if(await p.locator('.dk-dm').count())await C('.dk-dm');else await C('.top [data-act=demo]');await w(150);await C('[data-act=tour]');await C(`[data-tour="${i}"]`);await w(i===2||i>=4&&i<7?1000:250)};
+try{await G('index.html');await step(0);ok('0 head: Today shows who owns it',/Good morning, Paul/.test(await pg())&&/Radiologist/.test(await pg()));await s('s0');
+await step(1);await C('.it:has-text("OPIO")');await F('q','Is there a bleed in the brain?');await p.selectOption('#ex','CT chest');await w(300);ok('2 right exam?',/Is this the right exam/.test(await tx('#main')));await C('[data-sx="CT head"]');await F('find','Vomited twice, drowsy');await K('pri','Emergency');await F('pw','Getting drowsier');await F('gcs','Drowsy, 10:35');await F('who','Dr Lule 0700 000 101');await a('send');ok('2 sent',/Go now/.test(await tx('#main')));
+await step(2);ok('5 radiologist on Nakimuli',/NAKIMULI/.test(await tx('.pt h2')));await C('[data-o="0"]');await C('#vok');ok('5 stops: pregnancy not known',/Pregnancy is not known/.test(await tx('#dlg')));await C('#pt');
+await step(3);ok('7 on Ssebunya',/SSEBUNYA/.test(await tx('#main')));await a('start');await a('cant');await p.selectOption('#iw','Named by someone who knows them');await F('ip','Sister Joyce Atim, Emergency');await F('ib','431002');await a('cant2');await a('exok');await a('sfok');await a('scd');await fin();await a('send');ok('7 sent, no picture',/Sent to the reading room/.test(await tx('#main')));
+await step(4);await p.keyboard.press('n');for(let i=0;i<4;i++)await p.keyboard.press('Enter');await F('l0','Dense shadowing, right lower zone.');await F('imp','Severe right pneumonia.');await C('[data-an=Yes]');await C('[data-al=CRITICAL]');await F('cf','Severe pneumonia, low oxygen');await C('#cna');await sg();await p.keyboard.press('y');await w(200);ok('10 registrar: preliminary, call owed',/call is still owed/.test(await tx('#toast')));
+await step(5);ok('12 radiologist can verify',/Verify and next/.test(await tx('#sign')));await sg();if(await p.locator('#cn').isVisible()){await C('#cn');await w(80)}await p.keyboard.press('y');await w(300);await C('#list [data-id=c3]');await w(600);await p.keyboard.press('t');await w(800);ok('12 Nalwoga in three planes',await p.locator('.pane').count()===3);const o=await p.locator('.pane').nth(0).boundingBox();await p.mouse.click(o.x+o.width*.68,o.y+o.height*.52);await w(300);await p.keyboard.press('k');await w(200);ok('12 key image in the report',await p.locator('#kis img').count()===1);await s('s5');
+await step(6);ok('17 ward sees the critical',/Critical: Severe pneumonia/.test(await tx('.ph')));await G('index.html#alerts');ok('17 call owed',/Severe pneumonia[^]*No answer/.test(await pg()));await C('#page tbody tr:has-text("NAMUTEBI") a.btn.pri');await w(900);await C('[data-told]');await F('tn','Dr Sarah Kizza');await p.check('#tb');await C('[data-tok]');
+await step(7);await row('Christine Akello').locator('button').click();await C('[data-act=outCmp]');await F('oa','Brenda Namutebi');await F('o2b','Grace Atim');await C('[data-act=outYes]');await w(100);await C('[data-act=outK][data-v=compare]');await p.selectOption('#okp','Returned to the patient');await C('[data-act=outDo]');await G('index.html#audit');const t=await pg();ok('18 audit tells the whole morning',[/Asked for: OPIO/,/Sent back with a question: NAKIMULI/,/Done: SSEBUNYA/,/Preliminary report: NAMUTEBI/,/Final report: NAMUTEBI/,/Told Dr Sarah Kizza/,/Matched to AKELLO/].every(x=>x.test(t)));
+await C('.top [data-act=demo]');await C('[data-act=tour]');await w(350);await s('tour');
+}catch(e){console.log('STOP',e.message.split('\n').slice(0,6).join(' '));await s('stoph')}console.log([...new Set(er)].join('\n')||'no errors');await b.close();S.close()})()
