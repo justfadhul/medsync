@@ -32,7 +32,7 @@ Four numbered parts, as `lab-request.tsx`, with "what radiology will receive" on
 1. **Patient**: identity band (FAMILY, Given · DOB (age) · sex · identifier), location, mobility (walks / wheelchair / trolley / bed / portable needed), isolation.
 2. **Exam**: modality → exam from the hospital's imaging menu → body part → **side** (left / right / both / not applicable; required where the exam has a side). Contrast asked for (yes / no / radiologist to decide). Availability shown, not hidden: machine down, hours, fee, "not offered here: refer out".
 3. **Clinical details**: clinical question (required, free text); relevant history; earlier imaging (Tether's own list plus "outside imaging, describe"). Then the checks:
-   - **Pregnancy** (ionising exams, within the signed REF-PREG-AGE range, 12 to 50, R-23): pregnant / not pregnant / not known, with how it was established. Prompts, never blocks (D-EMR-12, R-03).
+   - **Pregnancy** (ionising exams, within the signed REF-PREG-AGE range, 12 to 50, R-23): pregnant / not pregnant / not known, with how it was established. Prompts at request, never blocks (D-EMR-12, R-03). At vetting, "not known" stops until someone asks for a test or writes a reason (R-27).
    - **Contrast questions** (only when contrast is yes or radiologist to decide; R-06): latest kidney function result, shown with its value, unit and date from the chart or "Not recorded"; earlier contrast reaction (yes / no / not known, with what happened); taking metformin (from the medicines list, confirmed). **No thresholds; nothing is judged.**
    - **MRI screening** (MRI only): implanted devices, metal, earlier surgery, claustrophobia, as questions; the radiographer confirms at arrival.
 4. **Requester and urgency**: urgency (routine / urgent / immediate / emergency, existing `ORDER_PRIORITIES`, definitions shown as proposed); **contact for urgent findings, including out of hours (required)**; co-sign where the cadre rule needs it.
@@ -160,7 +160,7 @@ Desk frame, Today, Needs you, role switch, lead-only actions with the stated rea
 
 1. Identity band on every single-patient view; two identifiers on every row and confirmation.
 2. Side is never defaulted and is shown wherever the exam is shown.
-3. Pregnancy: prompted at request, recorded at the machine before Start (R-03); "not known" is a stated state.
+3. Pregnancy: prompted at request, recorded at the machine before Start (R-03); "not known" is a stated state, and it stops vetting until someone asks for a test or writes a reason (R-27).
 4. Contrast and MRI: questions shown to the radiologist and radiographer, with dates and units; no thresholds, no judgement (R-06).
 5. No dose, contrast amount or count defaulted, rounded or converted.
 6. Nothing flagged critical except by the reporter's tick; findings list and time frames pending (R-16).
@@ -175,7 +175,7 @@ Regulator name; imaging menu (modalities, exams, side rule, ionising, contrast p
 
 ## 9. Not in v1
 
-PACS, viewer, modality worklist, DICOM; report templates per exam; teleradiology hub; dose reference levels; point-of-care ultrasound by ward clinicians (R-11); discrepancy / learning meetings; HMIS form mapping beyond counts; patient-facing report.
+PACS, viewer, modality worklist, DICOM (R-25 now brings image reading into Tether; scope and design still to be written); report templates per exam; teleradiology hub; dose reference levels; point-of-care ultrasound by ward clinicians (R-11); discrepancy / learning meetings; HMIS form mapping beyond counts; patient-facing report.
 
 ## 10. Prototype build plan (phase 1, `scripts/tether-kit/`)
 
