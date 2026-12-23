@@ -161,7 +161,7 @@ Desk frame, Today, Needs you, role switch, lead-only actions with the stated rea
 1. Identity band on every single-patient view; two identifiers on every row and confirmation.
 2. Side is never defaulted and is shown wherever the exam is shown.
 3. Pregnancy: prompted at request, recorded at the machine before Start (R-03); "not known" is a stated state, and it stops vetting until someone asks for a test or writes a reason (R-27).
-4. Contrast and MRI: questions shown to the radiologist and radiographer, with dates and units; no thresholds, no judgement (R-06).
+4. Contrast and MRI: questions shown to the radiologist and radiographer, with dates and units; no thresholds, no judgement (R-06). An implant found in the MRI room stops the scan until a named radiologist decides, by phone if needed; who, the device and why are recorded (R-28).
 5. No dose, contrast amount or count defaulted, rounded or converted.
 6. Nothing flagged critical except by the reporter's tick; findings list and time frames pending (R-16).
 7. Red only for CRITICAL, with icon and word; workflow states are square Tags; overdue is a Tag with words (R-12).
