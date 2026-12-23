@@ -41,3 +41,16 @@ These files are the source. Edit them directly; there is no build step. They are
 - "Open elsewhere" on the worklist is a notice, not a lock.
 - Clinical wording, critical findings and time frames, patient advice on fasting and medicines, the policy for internal scans, the contrast limits, the MRI questions, what each priority means, the new report headings and reporting without digital pictures are **not CSO-signed**.
 - Not built: mammography, typing in final reports or papers from earlier days, a second room of the same kind, calculated pregnancy dates or weights.
+
+## Before this is used for real patients
+
+Written by the AI radiologist who reviewed the desk (23 Dec 2026).
+
+1. The CSO signs the critical list, time frames, contrast and kidney rules, pregnancy rules, and who must be told and how soon.
+2. The CSO decides who may authorise a scan over a positive or unclear pregnancy answer.
+3. Real sign-in, so names and roles are proven, not typed or switched.
+4. Records kept on a server with an audit nobody can edit, tested across different computers, power cuts and lost network.
+5. Full-quality images on suitable screens, linked to the hospital's image store and patient register.
+6. Practising radiologists and radiographers test it and approve the wording, reports and normal phrases.
+7. A trial beside the paper system, with a safety log, a way to stop, and working paper forms for downtime.
+8. Data protection, medical device and radiation rules checked in each country of use.
