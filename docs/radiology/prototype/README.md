@@ -21,7 +21,7 @@ Then open http://localhost:8000/index.html. The same desk is published privately
 | `index.html`     | The desk: 20 pages, the single-exam view and the Demo page           |
 | `read.html`      | Reading room: viewer, reports, vetting, critical calls               |
 | `scan.html`      | Rooms: checks before the scan, contrast, ultrasound worksheets       |
-| `reception.html` | Check-in, walk-ins and downtime                                      |
+| `reception.html` | Check-in, payment, booking times and unknown patients                |
 | `request.html`   | The requesting doctor's form                                         |
 | `dept.js`        | The shared patient record, who may open what, and the audit trail    |
 | `shell.js`       | The menu and top bar around every working screen                     |
@@ -39,4 +39,4 @@ These files are the source. Edit them directly; there is no build step. They are
 - The demo clock starts at 10:40 and pauses when the desk is left for more than half an hour.
 - "Open elsewhere" on the worklist is a notice, not a lock.
 - Clinical wording, critical findings and time frames, patient advice on fasting and medicines, the policy for internal scans, the contrast limits, the MRI questions and what each priority means are **not CSO-signed**.
-- Not built: editing the rota and set-up, contrast stock by batch, private preliminary-against-final learning, fluoroscopy, mammography.
+- Not built: paper forms for when power or the network is down, editing the rota and set-up, contrast stock by batch, private preliminary-against-final learning, fluoroscopy, mammography.
