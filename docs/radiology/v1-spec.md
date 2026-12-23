@@ -12,14 +12,14 @@ Country-neutral: everything site-specific is a hospital setting (§8). Mulago is
 
 ## 2. Roles
 
-| Role                 | Cadre (existing)                                                                                                               | Does in v1                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Requesting clinician | doctor cadres; intern and clinical officer need the existing high-cost-imaging co-sign for CT, MRI and fluoroscopy only (R-20) | Requests, answers returned requests, reads and acknowledges reports                 |
-| Radiographer         | RADIOGRAPHER                                                                                                                   | Arrival, pause and check, performs, records the exam, raises an urgent-finding call |
-| Registrar            | doctor cadre with a radiology posting (hospital setting)                                                                       | Vets (R-02 default), writes preliminary reports                                     |
-| Radiologist          | doctor cadre, radiology                                                                                                        | Vets, reports, verifies, addenda, alerts                                            |
-| Booking / reception  | reception                                                                                                                      | Books, arrival, payment state, did not attend                                       |
-| Radiology lead       | radiologist with lead role                                                                                                     | Everything above plus the lead view, downtime, reassignment                         |
+| Role                 | Cadre (existing)                                                                                                                                                                     | Does in v1                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Requesting clinician | doctor cadres; intern and clinical officer need the existing high-cost-imaging co-sign for CT, MRI and fluoroscopy only (R-20); an emergency goes ahead with the co-sign owed (R-29) | Requests, answers returned requests, reads and acknowledges reports                 |
+| Radiographer         | RADIOGRAPHER                                                                                                                                                                         | Arrival, pause and check, performs, records the exam, raises an urgent-finding call |
+| Registrar            | doctor cadre with a radiology posting (hospital setting)                                                                                                                             | Vets (R-02 default), writes preliminary reports                                     |
+| Radiologist          | doctor cadre, radiology                                                                                                                                                              | Vets, reports, verifies, addenda, alerts                                            |
+| Booking / reception  | reception                                                                                                                                                                            | Books, arrival, payment state, did not attend                                       |
+| Radiology lead       | radiologist with lead role                                                                                                                                                           | Everything above plus the lead view, downtime, reassignment                         |
 
 Who may vet and who may report or verify each modality are hospital settings (R-02); defaults: radiologist and registrar vet; any radiologist on the hospital's list verifies (R-17).
 
