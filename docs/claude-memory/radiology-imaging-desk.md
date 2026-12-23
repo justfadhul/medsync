@@ -18,6 +18,8 @@ Radiology research session (17 Dec 2026), branch `claude/radiology-imaging-desk`
 - The owner wants new work built inside this desk, not as separate pages, with realistic names and no 'sample' labels.
 - A second AI review (radiologist and designer, 22 Dec 2026) found 62 problems, 8 of them safety. They were worked through the same day. No practising radiologist has checked the desk.
 - Open for the CSO: what each priority means, contrast amount range, how long before a critical call goes to the next person. Open for the owner: moving the desk to the Tide look in `DESIGN-medsync.md`.
+- Ten rounds of AI radiologist review by 23 Dec 2026. The verdict is ready for a guided session with practising radiologists, on invented patients, with the owner driving. It is not ready for real patients. The owner still has to find a radiologist.
+- Known gaps after round 10: an MRI protocol typed onto a CT request skips the implant check (R-28), and kidney or metformin answers edited onto a request during a wrong join stay after the separation. Pregnancy and implants each have one list per patient and one check in `dept.js`; new screens must use them.
 - An intern's emergency CT goes ahead before the co-sign, which stays owed (R-29).
 - Nothing is wired into the app. The next step is an ADR set, a GATED migration and an `IMAGING_DESK` flag.
 
