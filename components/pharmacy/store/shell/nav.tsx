@@ -119,7 +119,7 @@ export function SectionBar({ groups, section }: { groups: NavGroup[]; section: S
         <select
           value={section}
           onChange={(e) => router.push(hrefOf(e.target.value as NavItem["key"]), { scroll: false })}
-          className="bg-card border-ink-300 text-foreground h-10 w-full rounded-full border px-3 text-[14px]"
+          className="bg-card border-ink-300 text-foreground text-body-l h-10 w-full rounded-full border px-3"
         >
           <option value="home">{SECTION_LABEL.home}</option>
           {groups.map((g) => (

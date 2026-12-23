@@ -173,7 +173,7 @@ export function KindBar({
           placeholder={PL.search}
           value={q}
           onChange={(e) => onQ(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+          className="text-body-l min-w-0 flex-1 bg-transparent outline-none"
         />
       </label>
     </div>

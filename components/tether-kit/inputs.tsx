@@ -1,6 +1,6 @@
 "use client";
 
-import type { Option } from "./form";
+import type { FieldWidth, Option } from "./form";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -17,13 +17,16 @@ import {
 import { Button, FieldTrail, IconButton } from "./button";
 import { cx, EASE, FOCUS, ICON, NUM, roveKeys, TOUCH } from "./core";
 import { Popover } from "./feedback";
-import { Input } from "./form";
+import { FIELD_HEIGHT, FIELD_TEXT, FIELD_WIDTH, Input } from "./form";
 
 type Ids = { id?: string; "aria-describedby"?: string; "aria-invalid"?: true };
-const FRAME =
-  "flex h-7 items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-ui text-tk-ink focus-within:border-tk-accent focus-within:outline-2 focus-within:outline-tk-accent-line";
+const FRAME = cx(
+  "flex items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-tk-ink focus-within:border-tk-accent focus-within:outline-2 focus-within:outline-tk-accent-line",
+  FIELD_HEIGHT,
+  FIELD_TEXT,
+);
 const STEP_BTN = cx(
-  "inline-flex h-full w-7 shrink-0 items-center justify-center text-tk-ink-2 hover:bg-tk-hover",
+  "inline-flex h-full w-10 shrink-0 items-center justify-center text-tk-ink-2 hover:bg-tk-hover",
   "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent",
   TOUCH,
   FOCUS,
@@ -44,6 +47,8 @@ export interface NumberInputProps extends Ids {
   label: string;
   /** Why the number cannot be changed. The field stays focusable and readable (rule S4). */
   disabledReason?: string;
+  /** A number with its unit and step buttons is short: `m` by default, `full` to fill the column. */
+  width?: FieldWidth;
   /** The names of the step buttons and the unit list, for a screen in another language. */
   words?: {
     less: (label: string) => string;
@@ -68,6 +73,7 @@ export function NumberInput({
   label,
   disabledReason,
   words = STEP_WORDS,
+  width = "m",
   ...ids
 }: NumberInputProps) {
   const off = !!disabledReason;
@@ -80,7 +86,12 @@ export function NumberInput({
   return (
     <span
       title={disabledReason}
-      className={cx(FRAME, "w-full overflow-hidden", off && "bg-tk-sunk text-tk-ink-3")}
+      className={cx(
+        FRAME,
+        FIELD_WIDTH[width],
+        "overflow-hidden",
+        off && "bg-tk-sunk text-tk-ink-3",
+      )}
     >
       {off ? <span className="sr-only">{disabledReason}</span> : null}
       <button
@@ -700,6 +711,7 @@ export function DateOfBirthField({
       <span className="text-cap text-tk-ink-3">{words[key]}</span>
       <Input
         inputMode="numeric"
+        autoComplete={`bday-${key}`}
         maxLength={max}
         value={value[key]}
         onChange={(e) => onChange({ ...value, [key]: e.target.value.replace(/\D/g, "") })}
@@ -750,6 +762,7 @@ export function PhoneField({
       type="tel"
       inputMode="numeric"
       autoComplete="tel-national"
+      width="m"
       prefix={code}
       value={groupPhone(value)}
       onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 9))}
@@ -769,11 +782,12 @@ export function CodeField({
       {...ids}
       autoCapitalize="characters"
       autoComplete="one-time-code"
+      width="s"
       spellCheck={false}
       maxLength={length}
       value={value}
       onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-      className="font-tk-mono w-32 tracking-widest"
+      className="font-tk-mono tracking-widest"
     />
   );
 }
@@ -827,7 +841,7 @@ export function RichText({
         suppressContentEditableWarning
         onInput={() => onChange?.(ref.current?.innerHTML ?? "")}
         dangerouslySetInnerHTML={{ __html: defaultHtml }}
-        className="text-ui text-tk-ink [&_h4]:text-ui min-h-20 px-2 py-1.5 outline-none [&_h4]:m-0 [&_h4]:font-semibold [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-5"
+        className="text-title text-tk-ink [&_h4]:text-title min-h-20 px-2 py-2 outline-none [&_h4]:m-0 [&_h4]:font-semibold [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-5"
       />
     </div>
   );
@@ -868,14 +882,16 @@ export function PinConfirm({
           inputMode="numeric"
           autoComplete="off"
           maxLength={length}
+          width="xs"
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-          className="font-tk-mono w-24 tracking-widest"
+          className="font-tk-mono tracking-widest"
         />
       </label>
       <Button
         type="submit"
         tone="primary"
+        size="field"
         disabledReason={pin.length === length ? undefined : `${pinLabel}: ${length} digits`}
       >
         {action}

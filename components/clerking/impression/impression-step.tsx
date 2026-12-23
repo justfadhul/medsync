@@ -241,7 +241,7 @@ function AddAs({
         <select
           value={value}
           onChange={(e) => onPick(e.target.value as AddAsSlot)}
-          className="border-input bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-11 rounded-sm border px-2 outline-none"
+          className="border-input bg-card text-body-l text-foreground focus-visible:shadow-focus min-h-11 rounded-sm border px-2 outline-none"
         >
           {ADD_AS(hasLeading).map((o) => (
             <option key={o.id} value={o.id} disabled={o.disabled}>
@@ -316,7 +316,7 @@ function RemoveForm({
             value={text}
             maxLength={500}
             onChange={(e) => setText(e.target.value)}
-            className="border-input bg-card text-body-s focus-visible:shadow-focus min-h-9 rounded-sm border px-2.5 outline-none"
+            className="border-input bg-card text-body-l focus-visible:shadow-focus min-h-9 rounded-sm border px-2.5 outline-none"
           />
         </>
       ) : null}
@@ -1393,7 +1393,7 @@ export function ImpressionStep(props: ImpressionStepProps) {
                     maxLength={500}
                     onChange={(e) => setDeferText(e.target.value)}
                     placeholder="e.g. awaiting the blood film"
-                    className="border-input bg-card text-body-s focus-visible:shadow-focus min-h-9 rounded-sm border px-2.5 outline-none pointer-coarse:min-h-11"
+                    className="border-input bg-card text-body-l focus-visible:shadow-focus min-h-9 rounded-sm border px-2.5 outline-none pointer-coarse:min-h-11"
                   />
                 </div>
                 <Button

@@ -392,7 +392,7 @@ export function MyCareWeb(p: {
             maxLength={1000}
             rows={2}
             placeholder={G.placeholder}
-            className="bg-pw-surface ring-pw-line focus-visible:ring-pw-focus min-h-11 flex-1 rounded-2xl p-3 text-[15px] ring-1 outline-none ring-inset"
+            className="bg-pw-surface ring-pw-line focus-visible:ring-pw-focus text-body-l min-h-11 flex-1 rounded-2xl p-3 ring-1 outline-none ring-inset"
           />
           <button
             type="submit"

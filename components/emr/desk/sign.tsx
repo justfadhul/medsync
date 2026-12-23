@@ -302,7 +302,7 @@ export function NoteRowsView({
                   value={text}
                   rows={3}
                   onChange={(e) => setText(e.target.value)}
-                  className="border-input bg-card text-body-m focus-visible:shadow-focus rounded-sm border px-3 py-2 leading-relaxed outline-none"
+                  className="border-input bg-card text-body-l focus-visible:shadow-focus rounded-sm border px-3 py-2 leading-relaxed outline-none"
                 />
                 <label
                   htmlFor={`addendum-reason-${n.id}`}

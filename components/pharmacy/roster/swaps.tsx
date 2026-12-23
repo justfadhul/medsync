@@ -407,7 +407,7 @@ export function SwapRequests({ view, toast }: SectionProps) {
                         if (e.key === "Escape") setAsking(null);
                         if (e.key === "Enter") act(rq, mine.kind, mine.text.trim() || null);
                       }}
-                      className={cn(inputCls, "h-8 w-48")}
+                      className={cn(inputCls, "h-12 w-48 sm:h-10")}
                     />
                     <LabButton
                       size="sm"

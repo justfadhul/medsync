@@ -337,7 +337,7 @@ export function SummaryStep({
           disabled={!editable}
           placeholder="In your words, e.g. hypothermia with bradycardia"
           onChange={(e) => onSummary((cur) => ({ ...cur, syndrome: e.target.value || undefined }))}
-          className="bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-9 w-full rounded-sm border border-teal-600/50 px-2.5 outline-none pointer-coarse:min-h-11"
+          className="bg-card text-body-l text-foreground focus-visible:shadow-focus min-h-9 w-full rounded-sm border border-teal-600/50 px-2.5 outline-none pointer-coarse:min-h-11"
         />
         <p className="text-caption text-muted-foreground">
           The syndrome is always your words. Tether never names a syndrome or a diagnosis for you.
@@ -435,7 +435,7 @@ export function SummaryStep({
               maxLength={20_000}
               rows={Math.min(14, Math.max(4, Math.ceil((d.words ?? "").length / 90)))}
               onChange={(e) => onSummary((cur) => ({ ...cur, words: e.target.value }))}
-              className="border-input bg-card text-body-s text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none"
+              className="border-input bg-card text-body-l text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none"
             />
           </div>
         ) : (

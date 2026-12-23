@@ -1849,3 +1849,24 @@ select:not([multiple]):not([size]):not(.appearance-none) {
     rotate: 6deg;
   }
 }
+
+/*
+ * Input fields (owner decision, Dec 2026; DESIGN-medsync.md "Input fields"): on a touch screen the text typed into
+ * any field is at least 16px, so iPhone Safari never zooms. Unlayered on purpose, so it outranks a screen's own
+ * smaller utility; the shared field parts already ship 16px on every screen.
+ */
+@media (pointer: coarse) {
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="file"],
+    [type="color"],
+    [type="hidden"]
+  ),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(1rem, 1em);
+  }
+}

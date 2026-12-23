@@ -126,6 +126,6 @@ export function FormField({
 
 export const formText = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 export const SELECT_CLASS =
-  "border-input bg-card text-body-s focus-visible:shadow-focus min-h-11 w-full rounded-md border px-2.5 outline-none";
+  "border-input bg-card text-body-l focus-visible:shadow-focus min-h-12 sm:min-h-10 w-full rounded-md border px-2.5 outline-none";
 export const TEXTAREA_CLASS =
-  "border-input bg-card text-body-s focus-visible:shadow-focus min-h-24 w-full rounded-md border px-2.5 py-2 outline-none";
+  "border-input bg-card text-body-l focus-visible:shadow-focus min-h-24 w-full rounded-md border px-2.5 py-2 outline-none";

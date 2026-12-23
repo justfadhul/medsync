@@ -1114,7 +1114,7 @@ export function TokenInput({
   };
   return (
     <div className="flex flex-col gap-1">
-      <div className="rounded-ctl border-tk-line-strong bg-tk-surface focus-within:border-tk-accent focus-within:outline-tk-accent-line flex min-h-8 flex-wrap items-center gap-1 border py-0.5 pr-0.5 pl-2 focus-within:outline-2">
+      <div className="rounded-ctl border-tk-line-strong bg-tk-surface focus-within:border-tk-accent focus-within:outline-tk-accent-line flex min-h-12 flex-wrap items-center gap-1 border py-0.5 pr-0.5 pl-2 focus-within:outline-2 sm:min-h-10">
         <UserPlusIcon {...ICON} className="text-tk-ink-3 size-3.5 shrink-0" />
         {tokens.map((t) => (
           <span
@@ -1165,7 +1165,7 @@ export function TokenInput({
               onRemove(tokens[tokens.length - 1]!.id);
           }}
           onBlur={() => text && find(text) && settle(text)}
-          className="text-ui text-tk-ink placeholder:text-tk-ink-4 h-6 min-w-24 flex-1 bg-transparent outline-none"
+          className="text-title text-tk-ink placeholder:text-tk-ink-4 h-8 min-w-24 flex-1 bg-transparent outline-none"
         />
         {action}
       </div>

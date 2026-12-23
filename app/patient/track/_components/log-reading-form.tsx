@@ -166,7 +166,7 @@ export function LogReadingForm({
             name="recorded_at"
             type="datetime-local"
             defaultValue={localNowDatetimeLocal()}
-            className="text-body-s font-mono tabular-nums"
+            className="font-mono tabular-nums"
           />
         </div>
 
@@ -309,7 +309,7 @@ function BpFields() {
           aria-label="Systolic"
           inputMode="decimal"
           placeholder="Systolic"
-          className="text-body-m font-mono tabular-nums"
+          className="font-mono tabular-nums"
           required
         />
         <span aria-hidden className="text-muted-foreground text-body-m font-mono">
@@ -320,7 +320,7 @@ function BpFields() {
           aria-label="Diastolic"
           inputMode="decimal"
           placeholder="Diastolic"
-          className="text-body-m font-mono tabular-nums"
+          className="font-mono tabular-nums"
           required
         />
         <span className="text-muted-foreground text-body-s shrink-0 font-mono">mmHg</span>
@@ -341,7 +341,7 @@ function SingleNumericFields({ kind }: { kind: NumericReadingKind }) {
           aria-label={`${READING_KIND_LABEL[kind] ?? kind} value`}
           inputMode="decimal"
           placeholder="Value"
-          className="text-body-m font-mono tabular-nums"
+          className="font-mono tabular-nums"
           required
         />
         {units.length === 1 ? (
@@ -455,7 +455,7 @@ function OtherFields() {
           name="numeric_value_1"
           inputMode="decimal"
           placeholder="A number, if relevant"
-          className="text-body-m font-mono tabular-nums"
+          className="font-mono tabular-nums"
         />
       </div>
       <div className="flex flex-col gap-1.5">

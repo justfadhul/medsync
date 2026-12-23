@@ -321,7 +321,7 @@ export function MedicinesGrid({
             placeholder={M.find}
             value={q}
             onChange={(e) => (setQ(e.target.value), setPage(0))}
-            className="text-foreground min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+            className="text-foreground text-body-l min-w-0 flex-1 bg-transparent outline-none"
           />
         </label>
         <button

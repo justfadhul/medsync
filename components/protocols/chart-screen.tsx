@@ -698,7 +698,7 @@ function FieldRow({
           value={v}
           disabled={!mine}
           onChange={(e) => setV(e.target.value)}
-          className="border-border bg-background text-body-s h-8 w-28 rounded-md border px-2 font-mono"
+          className="border-border bg-background text-body-l h-12 w-28 rounded-md border px-2 font-mono sm:h-10"
         />
         {mine && v !== f.value ? (
           <Button size="sm" disabled={busy} onClick={() => onValue(f, v)}>
@@ -948,7 +948,7 @@ function Notes({
             value={text}
             placeholder={C.notePlaceholder}
             onChange={(e) => setText(e.target.value)}
-            className="border-border bg-background text-body-s rounded-md border px-2 py-1.5"
+            className="border-border bg-background text-body-l rounded-md border px-2 py-1.5"
           />
           <Button
             size="sm"
@@ -1032,7 +1032,7 @@ function ReasonDialog({
           id="pc-reason"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="border-border bg-background text-body-s h-9 rounded-md border px-2"
+          className="border-border bg-background text-body-l h-12 rounded-md border px-2 sm:h-10"
         />
       </div>
       <div className="border-border flex justify-end gap-2 border-t px-6 py-3">
@@ -1210,7 +1210,7 @@ function RecordForm({
               inputMode={f.key === "uket" ? "text" : "decimal"}
               value={vals[f.key] ?? ""}
               onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })}
-              className="border-border bg-background text-body-s h-8 w-full min-w-0 rounded-md border px-2 font-mono"
+              className="border-border bg-background text-body-l h-12 w-full min-w-0 rounded-md border px-2 font-mono sm:h-10"
             />
           </label>
         ))}
@@ -1318,7 +1318,7 @@ function VitalsCard({
                   inputMode={i.key.startsWith("cx_") ? "text" : "numeric"}
                   value={vals[i.key] ?? ""}
                   onChange={(e) => setVals({ ...vals, [i.key]: e.target.value })}
-                  className="border-border bg-background text-body-s h-8 w-full min-w-0 rounded-md border px-2 font-mono"
+                  className="border-border bg-background text-body-l h-12 w-full min-w-0 rounded-md border px-2 font-mono sm:h-10"
                 />
               </label>
             ))}
@@ -1352,7 +1352,7 @@ function VitalsCard({
                   const s = V.suggest.find((x) => x.name === e.target.value);
                   if (s) setUnit(s.unit);
                 }}
-                className="border-border bg-background text-body-s h-8 w-40 rounded-md border px-2"
+                className="border-border bg-background text-body-l h-12 w-40 rounded-md border px-2 sm:h-10"
               />
               <datalist id="pc-params">
                 {V.suggest.map((s) => (
@@ -1365,7 +1365,7 @@ function VitalsCard({
               <input
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                className="border-border bg-background text-body-s h-8 w-20 rounded-md border px-2"
+                className="border-border bg-background text-body-l h-12 w-20 rounded-md border px-2 sm:h-10"
               />
             </label>
             <Button

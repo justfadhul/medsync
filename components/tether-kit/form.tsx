@@ -8,21 +8,40 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 import { useId } from "react";
-import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon } from "lucide-react";
+import { CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, LockIcon } from "lucide-react";
 
 import { cx, EASE, FOCUS, ICON, NUM, OFF, roveKeys, TOUCH } from "./core";
 
-/** The frame every text control shares: hairline edge, accent edge and ring on focus, a heavy ink edge when invalid. */
+/**
+ * The frame every text control shares: hairline edge, accent edge and ring on focus, a heavy ink edge when invalid.
+ * Input fields (owner, Dec 2026): 40px tall on desktop, 48px below `sm`; typed text 16px (`text-title`) so iPhone
+ * Safari never zooms.
+ */
+export const FIELD_HEIGHT = "h-12 sm:h-10";
+export const FIELD_TEXT = "text-title";
 const FRAME = cx(
-  "flex h-7 items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-ui text-tk-ink",
+  "flex items-center rounded-ctl border border-tk-line-strong bg-tk-surface text-tk-ink",
+  FIELD_TEXT,
   "focus-within:border-tk-accent focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-tk-accent-line",
   "has-[:disabled]:bg-tk-sunk has-[:disabled]:text-tk-ink-3 has-[[aria-invalid=true]]:border-2 has-[[aria-invalid=true]]:border-tk-ink",
   "has-[[aria-disabled=true]]:bg-tk-sunk has-[[aria-disabled=true]]:text-tk-ink-3",
   TOUCH,
   EASE,
 );
+/**
+ * The width hints at the answer: `xs` a PIN or an age, `s` a short code or a number with its unit, `m` a name or a
+ * phone number, `full` an address or free text.
+ */
+export type FieldWidth = "xs" | "s" | "m" | "full";
+export const FIELD_WIDTH: Record<FieldWidth, string> = {
+  xs: "w-24 max-w-full",
+  s: "w-36 max-w-full",
+  m: "w-64 max-w-full",
+  full: "w-full",
+};
 /** A control fills its column unless the caller gives it a width. */
-const wide = (className?: string) => !/(^|\s)w-/.test(className ?? "") && "w-full";
+const wide = (className?: string, width?: FieldWidth) =>
+  width ? FIELD_WIDTH[width] : !/(^|\s)w-/.test(className ?? "") && "w-full";
 const BARE =
   "min-w-0 flex-1 self-stretch bg-transparent px-2 outline-none placeholder:text-tk-ink-4";
 
@@ -32,15 +51,29 @@ export interface FieldProps {
   hint?: string;
   /** What to fix, as a sentence. Shown with an icon in ink, not red: red is the patient's state (rule C1). */
   error?: string;
+  /** The value checks out, in words ("Looks good"). A neutral check in ink, never green (rule C1). */
+  success?: string;
+  /** Why the control is off, shown under it in grey. Give the control the same `disabledReason`. */
+  disabledReason?: string;
   optional?: boolean;
   /** Receives the ids to wire onto the control. */
   children: (ids: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
   className?: string;
 }
 
-export function Field({ label, hint, error, optional, children, className }: FieldProps) {
+export function Field({
+  label,
+  hint,
+  error,
+  success,
+  disabledReason,
+  optional,
+  children,
+  className,
+}: FieldProps) {
   const id = useId();
-  const described = [hint && `${id}-h`, error && `${id}-e`].filter(Boolean).join(" ") || undefined;
+  const note = error ? "e" : disabledReason ? "d" : success ? "s" : hint ? "h" : null;
+  const described = note ? `${id}-${note}` : undefined;
   return (
     <div className={cx("flex min-w-0 flex-col gap-1", className)}>
       <label htmlFor={id} className="text-cap text-tk-ink-2 font-medium">
@@ -57,6 +90,16 @@ export function Field({ label, hint, error, optional, children, className }: Fie
           <CircleAlertIcon {...ICON} className="mt-0.5 size-3 shrink-0" />
           {error}
         </p>
+      ) : disabledReason ? (
+        <p id={`${id}-d`} className="text-cap text-tk-ink-3 m-0 flex items-start gap-1">
+          <LockIcon {...ICON} className="mt-0.5 size-3 shrink-0" />
+          {disabledReason}
+        </p>
+      ) : success ? (
+        <p id={`${id}-s`} className="text-cap text-tk-ink-2 m-0 flex items-start gap-1">
+          <CheckIcon {...ICON} className="mt-0.5 size-3 shrink-0" />
+          {success}
+        </p>
       ) : hint ? (
         <p id={`${id}-h`} className="text-cap text-tk-ink-3 m-0">
           {hint}
@@ -66,7 +109,9 @@ export function Field({ label, hint, error, optional, children, className }: Fie
   );
 }
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "width"> {
+  /** How wide the answer is (see `FieldWidth`). Without it the field fills its column. */
+  width?: FieldWidth;
   /** Sits inside the edge, before the value: an icon or a code such as +256. */
   prefix?: string;
   lead?: ReactNode;
@@ -91,6 +136,7 @@ export function Input({
   trail,
   inputRef,
   disabledReason,
+  width,
   className,
   ...rest
 }: InputProps) {
@@ -98,7 +144,7 @@ export function Input({
   if (disabledReason)
     rest = { ...rest, readOnly: true, "aria-disabled": true, title: disabledReason };
   return (
-    <span className={cx(FRAME, wide(className), className)}>
+    <span className={cx(FRAME, FIELD_HEIGHT, wide(className, width), className)}>
       <Why>{disabledReason}</Why>
       {lead ? <span className="text-tk-ink-3 pl-2">{lead}</span> : null}
       {prefix ? (
@@ -115,14 +161,16 @@ export function Select({
   className,
   children,
   disabledReason,
+  width,
   ...rest
 }: SelectHTMLAttributes<HTMLSelectElement> & {
+  width?: FieldWidth;
   /** Why the choice cannot be changed. It stays focusable and shows its value; the list does not open (rule S4). */
   disabledReason?: string;
 }) {
   const off = !!disabledReason;
   return (
-    <span className={cx(FRAME, "relative", wide(className), className)}>
+    <span className={cx(FRAME, FIELD_HEIGHT, "relative", wide(className, width), className)}>
       <Why>{disabledReason}</Why>
       <select
         {...rest}
@@ -146,17 +194,19 @@ export function Select({
 export function Textarea({
   className,
   disabledReason,
+  width,
   ...rest
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  width?: FieldWidth;
   /** Why the text cannot be changed. It stays focusable and readable (rule S4). */
   disabledReason?: string;
 }) {
   if (disabledReason)
     rest = { ...rest, readOnly: true, "aria-disabled": true, title: disabledReason };
   return (
-    <span className={cx(FRAME, "h-auto", wide(className), className)}>
+    <span className={cx(FRAME, "min-h-12 sm:min-h-10", wide(className, width), className)}>
       <Why>{disabledReason}</Why>
-      <textarea rows={3} {...rest} className={cx(BARE, "resize-y py-1.5")} />
+      <textarea rows={3} {...rest} className={cx(BARE, "resize-y py-2")} />
     </span>
   );
 }

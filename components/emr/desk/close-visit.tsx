@@ -301,7 +301,7 @@ function CloseStep({
                 maxLength={500}
                 rows={3}
                 onChange={(e) => set({ comeBackIf: e.target.value })}
-                className="border-input bg-background text-body-s rounded-md border px-3 py-2"
+                className="border-input bg-background text-body-l rounded-md border px-3 py-2"
               />
             </Field>
           ) : null}

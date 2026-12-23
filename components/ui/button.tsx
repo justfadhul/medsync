@@ -51,6 +51,8 @@ const buttonVariants = cva(
         sm: "h-[26px] rounded-sm px-2 text-caption gap-1 [&_svg:not([class*='size-'])]:size-[13px]",
         md: "h-8 rounded-md px-3 text-label",
         lg: "h-10 rounded-md px-4 text-body-m font-medium",
+        /** Shares a row with a field, so matches its height: 48px below `sm`, 40px above. */
+        field: "h-12 sm:h-10 rounded-md px-4 text-label",
         iconSm: "size-[26px] rounded-sm [&_svg:not([class*='size-'])]:size-[13px]",
         icon: "size-8 rounded-md",
         iconLg: "size-11 rounded-md [&_svg:not([class*='size-'])]:size-5",

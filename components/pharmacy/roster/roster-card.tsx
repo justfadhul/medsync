@@ -996,7 +996,7 @@ export function RosterCard({ view, toast, badges }: SectionProps & { badges: Rea
             }}
             placeholder={RG.unlockDlg.placeholder}
             rows={3}
-            className="bg-card border-ink-300 focus-visible:ring-primary rounded-[12px] border px-3 py-2 text-[14px] outline-none focus-visible:ring-2"
+            className="bg-card border-ink-300 focus-visible:ring-primary text-body-l rounded-[12px] border px-3 py-2 outline-none focus-visible:ring-2"
           />
           {unlockErr ? (
             <span role="alert" className="text-status-critical-fg-aa text-[13px] font-semibold">

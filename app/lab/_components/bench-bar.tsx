@@ -221,7 +221,6 @@ export function ScanReceive({ initial }: { initial?: string } = {}) {
             required
             minLength={3}
             maxLength={200}
-            className="h-11 sm:h-[34px]"
           />
           <span className="flex flex-wrap gap-2">
             <LabButton
@@ -286,7 +285,7 @@ export function FindSpecimen() {
           onChange={(e) => setQ(e.target.value)}
           placeholder={F.label}
           autoComplete="off"
-          className="h-11 w-60 sm:h-[34px]"
+          className="w-60"
         />
         <LabButton type="submit" variant="secondary" className={TAP} busy={busy}>
           {F.submit}

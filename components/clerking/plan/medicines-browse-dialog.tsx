@@ -85,7 +85,7 @@ export function MedicinesBrowseDialog({
             autoComplete="off"
             placeholder="Name, class or body system"
             onChange={(e) => setFilter(e.target.value)}
-            className="text-body-s text-foreground min-w-0 flex-1 bg-transparent outline-none"
+            className="text-body-l text-foreground min-w-0 flex-1 bg-transparent outline-none"
           />
         </label>
         <p aria-live="polite" className="sr-only">

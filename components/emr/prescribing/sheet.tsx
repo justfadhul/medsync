@@ -112,7 +112,7 @@ export function PrescribeSheet({
 type Field = Exclude<keyof PrescribeDraft, "clientKey" | "drugId">;
 
 const FIELD =
-  "border-input bg-card text-body-s focus-visible:shadow-focus min-h-11 w-full rounded-sm border px-3 outline-none sm:min-h-9";
+  "border-input bg-card text-body-l focus-visible:shadow-focus min-h-12 w-full rounded-sm border px-3 outline-none sm:min-h-10";
 
 const SEVERITY_WORD: Record<SafetyFlag["severity"], string> = {
   block: "Stop and check",
@@ -235,7 +235,7 @@ export function PrescribeSheetView({
               rows={2}
               value={draft.instructions}
               onChange={(e) => onField?.("instructions", e.target.value)}
-              className="border-input bg-card text-body-m focus-visible:shadow-focus rounded-sm border px-3 py-2 leading-relaxed outline-none"
+              className="border-input bg-card text-body-l focus-visible:shadow-focus rounded-sm border px-3 py-2 leading-relaxed outline-none"
             />
           </div>
         </section>
@@ -272,7 +272,7 @@ export function PrescribeSheetView({
             rows={2}
             value={draft.confirmReason}
             onChange={(e) => onField?.("confirmReason", e.target.value)}
-            className="border-input bg-card text-body-m focus-visible:shadow-focus rounded-sm border px-3 py-2 leading-relaxed outline-none"
+            className="border-input bg-card text-body-l focus-visible:shadow-focus rounded-sm border px-3 py-2 leading-relaxed outline-none"
           />
         </div>
       ) : null}

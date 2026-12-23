@@ -167,7 +167,7 @@ function Narrative({ s, ctx }: { s: DeskSectionDef; ctx: SectionCtx }) {
         value={value}
         rows={Math.min(12, Math.max(3, value.split("\n").length + 1))}
         onChange={(e) => ctx.on.onContent?.(setNarrative(ctx.content, s.id, e.target.value))}
-        className="border-input bg-card text-body-m text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none placeholder:text-gray-400"
+        className="border-input bg-card text-body-l text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none placeholder:text-gray-400"
         placeholder="Type, or press / at the start of a line to insert"
       />
     </div>
@@ -727,7 +727,7 @@ export function VitalsEntryForm({
                     aria-label={`${c.label} unit`}
                     value={e.unit ?? ""}
                     onChange={(ev) => put(c, { unit: ev.target.value, unitConfirmed: false })}
-                    className="border-input bg-card text-body-s focus-visible:shadow-focus min-h-11 rounded-sm border px-2 outline-none sm:min-h-9"
+                    className="border-input bg-card text-body-l focus-visible:shadow-focus min-h-11 rounded-sm border px-2 outline-none sm:min-h-9"
                   >
                     {[c.unit, ...c.units].flatMap((u) =>
                       u

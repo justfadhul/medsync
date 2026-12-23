@@ -57,7 +57,7 @@ const POPUP = cn(
 const ROW =
   "text-body-s flex min-h-11 cursor-default flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-3 py-1.5 outline-none data-[highlighted]:bg-muted sm:min-h-9";
 const INPUT =
-  "border-input bg-card text-foreground text-body-s focus-visible:shadow-focus w-full min-w-0 rounded-sm border px-2.5 py-2 outline-none placeholder:text-gray-400";
+  "border-input bg-card text-foreground text-body-l focus-visible:shadow-focus min-h-12 sm:min-h-10 w-full min-w-0 rounded-sm border px-2.5 py-2 outline-none placeholder:text-gray-400";
 
 /* ─── Diagnosis terms ─────────────────────────────────────────────── */
 

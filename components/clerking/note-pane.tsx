@@ -88,7 +88,7 @@ export function NotePane({
                         disabled={!editable}
                         rows={Math.min(14, Math.max(3, Math.ceil(b.text.length / 48)))}
                         onChange={(e) => onEdited?.(b.key, e.target.value)}
-                        className="border-input bg-card text-body-s text-foreground focus-visible:shadow-focus w-full rounded-sm border px-2 py-1.5 leading-relaxed outline-none"
+                        className="border-input bg-card text-body-l text-foreground focus-visible:shadow-focus w-full rounded-sm border px-2 py-1.5 leading-relaxed outline-none"
                       />
                       <span className="text-caption text-muted-foreground inline-flex flex-wrap items-center gap-x-2">
                         Edited, will not update

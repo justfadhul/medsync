@@ -291,7 +291,7 @@ function RecordWalkinForm({ onSuccess }: { onSuccess: () => void }) {
           name="patient_user_id"
           placeholder="A patient picker lands in a polish pass."
           required
-          className="text-body-s font-mono"
+          className="font-mono"
         />
         <p className="text-muted-foreground text-caption leading-relaxed">
           Paste the patient&rsquo;s UUID for now — the picker ships with the patient-directory

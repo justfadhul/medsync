@@ -178,7 +178,7 @@ export function SearchBox({
   return (
     <label
       className={cx(
-        "border-tk-line-strong bg-tk-surface rounded-ctl relative flex h-8 min-w-0 items-center gap-1.5 border px-2",
+        "border-tk-line-strong bg-tk-surface rounded-ctl relative flex h-12 min-w-0 items-center gap-1.5 border px-2 sm:h-10",
         "focus-within:outline-tk-accent focus-within:outline-2 focus-within:outline-offset-1",
         className,
       )}
@@ -191,7 +191,7 @@ export function SearchBox({
           aria-label={label}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="text-ui text-tk-ink placeholder:text-tk-ink-3 min-w-0 flex-1 bg-transparent outline-none"
+          className="text-title text-tk-ink placeholder:text-tk-ink-3 min-w-0 flex-1 bg-transparent outline-none"
         />
         {gone ? (
           <span

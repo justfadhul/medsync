@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed — Input fields: 40px desktop / 48px phone, 16px typed text, label above, six states without red or green — 23 Dec 2026
+
+Owner decision (no ADR yet; see `DESIGN-medsync.md` "Input fields"): shared fields in `components/ui` and `components/tether-kit` resize, gain `width` and `size="field"` options, `Field success`/`disabledReason`, and a 16px touch floor in `app/globals.css`.
+
 ### Changed — The product is called Tether: visible text only — 12 Dec 2026
 
 The owner's rename, "visible text only". Every place a person reads the brand now says Tether: page titles and

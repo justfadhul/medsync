@@ -252,7 +252,7 @@ export function CatalogueDialog({
                 placeholder={C.findPh}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+                className="text-body-l min-w-0 flex-1 bg-transparent outline-none"
               />
             </label>
             <div role="group" aria-label={C.sourcesAria} className="flex flex-wrap gap-1.5">

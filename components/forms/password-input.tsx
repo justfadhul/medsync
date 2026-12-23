@@ -1,5 +1,6 @@
 "use client";
 
+import type { InputWidth } from "@/components/ui/input";
 import type { ComponentProps } from "react";
 import { useState } from "react";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
@@ -8,7 +9,10 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /** A password Input with the eye that reveals it — the sign-in form's toggle, for every onboarding form. */
-export function PasswordInput({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
+export function PasswordInput({
+  className,
+  ...props
+}: Omit<ComponentProps<"input">, "type" | "width"> & { width?: InputWidth }) {
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">

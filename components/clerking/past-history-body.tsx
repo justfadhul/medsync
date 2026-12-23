@@ -121,7 +121,7 @@ function Heading({ children, aside }: { children: ReactNode; aside?: ReactNode }
 }
 
 const INPUT =
-  "border-input bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-8 min-w-0 rounded-sm border px-2.5 outline-none pointer-coarse:min-h-11 disabled:opacity-60";
+  "border-input bg-card text-body-l text-foreground focus-visible:shadow-focus min-h-12 sm:min-h-10 min-w-0 rounded-sm border px-2.5 outline-none disabled:opacity-60";
 
 /* ─── Shown at once ─────────────────────────────────────────────── */
 

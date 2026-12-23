@@ -94,7 +94,7 @@ export function ReviewView({
               aria-label="Forward to"
               value={draft.forwardedToUserId}
               onChange={(e) => on.onForwardTo?.(e.target.value)}
-              className="border-input bg-card text-body-s focus-visible:shadow-focus min-h-11 rounded-sm border px-2 outline-none sm:min-h-9"
+              className="border-input bg-card text-body-l focus-visible:shadow-focus min-h-11 rounded-sm border px-2 outline-none sm:min-h-9"
             >
               <option value="">Forward to…</option>
               {staff.map((s) => (

@@ -264,7 +264,7 @@ export function TestMenu({ data }: { data: TestMenuData }) {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={C.search}
-                  className="border-ink-300 bg-card focus-visible:shadow-focus h-10 w-full rounded-full border pr-3 pl-9 text-[14px] outline-none"
+                  className="border-ink-300 bg-card focus-visible:shadow-focus text-body-l h-10 w-full rounded-full border pr-3 pl-9 outline-none"
                 />
               </label>
               <div role="group" aria-label={C.filters.all} className="flex flex-wrap gap-1.5">

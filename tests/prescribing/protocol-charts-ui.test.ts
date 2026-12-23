@@ -185,6 +185,8 @@ describe("protocol chart screens", () => {
     }
     // The record form and the vitals card: two and three columns at 390 px, so each input shrinks.
     const chart = readFileSync(resolve(root, "components/protocols/chart-screen.tsx"), "utf8");
-    expect(chart.match(/h-8 w-full min-w-0 rounded-md border px-2 font-mono/g)).toHaveLength(2);
+    expect(
+      chart.match(/h-12 w-full min-w-0 rounded-md border px-2 font-mono sm:h-10/g),
+    ).toHaveLength(2);
   });
 });

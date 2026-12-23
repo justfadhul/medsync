@@ -171,7 +171,7 @@ export function DateRangePicker({
           disabled={disabled}
           onChange={(e) => setFrom(e.target.value)}
           aria-label="From date"
-          className="text-body-s min-w-0 flex-1 bg-transparent px-2.5 py-2 tabular-nums outline-none"
+          className="text-body-l min-w-0 flex-1 bg-transparent px-2.5 py-2 tabular-nums outline-none"
         />
         <span aria-hidden="true" className="text-muted-foreground flex shrink-0 items-center">
           —
@@ -185,7 +185,7 @@ export function DateRangePicker({
           disabled={disabled}
           onChange={(e) => setTo(e.target.value)}
           aria-label="To date"
-          className="text-body-s min-w-0 flex-1 bg-transparent px-2.5 py-2 tabular-nums outline-none"
+          className="text-body-l min-w-0 flex-1 bg-transparent px-2.5 py-2 tabular-nums outline-none"
         />
       </div>
 

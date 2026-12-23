@@ -79,7 +79,7 @@ export function PickAllDialog({
             autoComplete="off"
             placeholder="Filter by name or synonym"
             onChange={(e) => setFilter(e.target.value)}
-            className="text-body-s text-foreground min-w-0 flex-1 bg-transparent outline-none"
+            className="text-body-l text-foreground min-w-0 flex-1 bg-transparent outline-none"
           />
         </label>
         {shown.length === 0 ? (

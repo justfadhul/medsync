@@ -79,7 +79,7 @@ export default async function ReceptionBookingsPage({ searchParams }: PageProps)
           name="q"
           defaultValue={query}
           placeholder="Booking code, or patient code"
-          className="text-body-s min-h-11 w-full pr-3 pl-9 font-mono"
+          className="w-full pr-3 pl-9 font-mono"
           minLength={3}
           // The page IS this search, and the caller is on the line.
           // eslint-disable-next-line jsx-a11y/no-autofocus

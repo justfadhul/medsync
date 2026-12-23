@@ -122,7 +122,7 @@ export function DiagnosisBrowseDialog({
               autoComplete="off"
               placeholder="Filter by name, synonym or code"
               onChange={(e) => setFilter(e.target.value)}
-              className="text-body-s text-foreground min-w-0 flex-1 bg-transparent outline-none"
+              className="text-body-l text-foreground min-w-0 flex-1 bg-transparent outline-none"
             />
           </label>
           {addAs}

@@ -258,7 +258,7 @@ const OccupationField = memo(function OccupationField({
 });
 
 const NUM =
-  "border-input bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-8 w-16 rounded-sm border px-2 text-center font-mono tabular-nums outline-none pointer-coarse:min-h-11 disabled:opacity-60";
+  "border-input bg-card text-body-l text-foreground focus-visible:shadow-focus min-h-12 sm:min-h-10 w-16 rounded-sm border px-2 text-center font-mono tabular-nums outline-none disabled:opacity-60";
 
 const INPUT =
   "border-input bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-8 w-full max-w-sm rounded-sm border px-2.5 outline-none pointer-coarse:min-h-11 disabled:opacity-60";

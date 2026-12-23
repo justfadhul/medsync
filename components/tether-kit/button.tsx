@@ -11,7 +11,7 @@ import { EMERGENCY_FILL } from "./health";
  * navigation inside text. `emergency` is the only red button and is for a real emergency, never for delete.
  */
 export type ButtonTone = "primary" | "secondary" | "ghost" | "link" | "emergency";
-export type ButtonSize = "s" | "m" | "l";
+export type ButtonSize = "s" | "m" | "l" | "field";
 
 const TONE: Record<ButtonTone, string> = {
   primary: "bg-tk-brand text-tk-on-brand border border-tk-brand hover:opacity-90",
@@ -24,6 +24,8 @@ const SIZE: Record<ButtonSize, string> = {
   s: "h-6 gap-1 px-2 text-cap",
   m: "h-7 gap-1.5 px-2.5 text-ui",
   l: "h-8 gap-1.5 px-3 text-ui",
+  /** Shares a row with a field, so matches its height: 48px below `sm`, 40px above. */
+  field: "h-12 sm:h-10 gap-1.5 px-3 text-ui",
 };
 
 export function buttonClass(tone: ButtonTone = "secondary", size: ButtonSize = "m", off = false) {
@@ -129,7 +131,13 @@ export function IconButton({
       onClick={off ? (e) => e.preventDefault() : onClick}
       className={cx(
         "rounded-ctl inline-flex shrink-0 items-center justify-center",
-        size === "s" ? "size-6" : size === "m" ? "size-7" : "size-8",
+        size === "s"
+          ? "size-6"
+          : size === "m"
+            ? "size-7"
+            : size === "field"
+              ? "size-12 sm:size-10"
+              : "size-8",
         "pointer-coarse:min-h-10 pointer-coarse:min-w-10",
         TONE[tone],
         FOCUS,

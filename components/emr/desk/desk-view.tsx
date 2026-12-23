@@ -281,7 +281,7 @@ export function DeskView(props: DeskViewProps) {
                   onChange={(e) =>
                     on.onContent?.({ ...content, header: { ...header, language: e.target.value } })
                   }
-                  className="border-input bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-11 w-36 rounded-sm border px-2 outline-none sm:min-h-8"
+                  className="border-input bg-card text-body-l text-foreground focus-visible:shadow-focus min-h-11 w-36 rounded-sm border px-2 outline-none sm:min-h-8"
                 />
               </label>
             </div>

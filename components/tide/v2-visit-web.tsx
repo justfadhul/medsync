@@ -194,7 +194,7 @@ export function VisitDayWeb({
               maxLength={280}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={Q.add}
-              className="rounded-pw-field bg-pw-surface-2 focus-visible:outline-pw-focus min-h-12 flex-1 px-4 text-[15px] focus-visible:outline-2"
+              className="rounded-pw-field bg-pw-surface-2 focus-visible:outline-pw-focus text-body-l min-h-12 flex-1 px-4 focus-visible:outline-2"
             />
             <button type="submit" className={buttonClass("primary", "m")} disabled={!draft.trim()}>
               Add

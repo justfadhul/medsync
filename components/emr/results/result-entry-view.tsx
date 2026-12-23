@@ -227,7 +227,7 @@ export function ResultEntryView({
               disabled={locked}
               rows={5}
               maxLength={4000}
-              className="border-input bg-card text-body-s focus-visible:shadow-focus rounded-sm border px-2.5 py-2 outline-none"
+              className="border-input bg-card text-body-l focus-visible:shadow-focus rounded-sm border px-2.5 py-2 outline-none"
             />
           </label>
         </div>

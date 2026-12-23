@@ -84,7 +84,7 @@ export function Header({
             placeholder={R.searchPlaceholder}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="text-body-s text-foreground h-9 min-w-0 flex-1 bg-transparent outline-none sm:w-56"
+            className="text-body-l text-foreground h-9 min-w-0 flex-1 bg-transparent outline-none sm:w-56"
           />
         </label>
       </div>

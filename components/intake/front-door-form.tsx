@@ -120,9 +120,9 @@ const GROUPS: ReadonlyArray<{ label: string; test: (t: EntryTypeOption) => boole
 const MAX_COMPLAINT = 2000;
 
 const SELECT_CLASS =
-  "border-input bg-background text-foreground focus-visible:ring-ring/50 text-body-s rounded-md border px-3 py-2 outline-none focus-visible:ring-[3px]";
+  "border-input bg-background text-foreground focus-visible:ring-ring/50 text-body-l min-h-12 sm:min-h-10 rounded-md border px-3 py-2 outline-none focus-visible:ring-[3px]";
 const TEXTAREA_CLASS =
-  "border-input bg-background text-foreground placeholder:text-muted-foreground/70 focus-visible:ring-ring/50 focus-visible:border-ring text-body-s resize-none rounded-md border px-3 py-2 leading-relaxed outline-none focus-visible:ring-[3px]";
+  "border-input bg-background text-foreground placeholder:text-muted-foreground/70 focus-visible:ring-ring/50 focus-visible:border-ring text-body-l resize-none rounded-md border px-3 py-2 leading-relaxed outline-none focus-visible:ring-[3px]";
 const OVERLINE_CLASS = "text-muted-foreground text-overline font-mono uppercase";
 
 /** The hospital's clock, 24-hour — not the host's. */

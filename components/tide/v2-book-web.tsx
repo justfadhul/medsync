@@ -183,7 +183,7 @@ export function BookOnePage({
               id="book-why"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="rounded-pw-field bg-pw-surface-2 min-h-12 px-3 text-[15px]"
+              className="rounded-pw-field bg-pw-surface-2 text-body-l min-h-12 px-3"
             >
               {reasons.map((r) => (
                 <option key={r.code} value={r.code}>

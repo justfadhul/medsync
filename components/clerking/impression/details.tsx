@@ -343,7 +343,7 @@ export function DetailsBody(props: DetailsProps) {
           rows={3}
           maxLength={10_000}
           onChange={(e) => setMeta({ reasoning: e.target.value || undefined })}
-          className="border-input bg-card text-body-s text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none"
+          className="border-input bg-card text-body-l text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none"
         />
       </Group>
 
@@ -463,7 +463,7 @@ export function ReasonField({
           }))
         }
         className={cn(
-          "bg-card text-body-s text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none",
+          "bg-card text-body-l text-foreground focus-visible:shadow-focus w-full rounded-sm border px-3 py-2 leading-relaxed outline-none",
           short ? "bg-status-caution-bg/40 border-amber-600" : "border-input",
         )}
       />

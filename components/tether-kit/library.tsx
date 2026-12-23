@@ -127,7 +127,7 @@ export function SearchField({
             placeholder={placeholder}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={keys}
-            className="text-body text-tk-ink placeholder:text-tk-ink-4 min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="text-title text-tk-ink placeholder:text-tk-ink-4 min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {trail}
         </label>
@@ -160,7 +160,7 @@ export function PasswordField({
   words = { show: "Show password", hide: "Hide password" },
   className,
   ...rest
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "width"> & {
   words?: { show: string; hide: string };
 }) {
   const [shown, setShown] = useState(false);
@@ -899,7 +899,7 @@ export function Composer({
             send();
           }
         }}
-        className="text-ui text-tk-ink placeholder:text-tk-ink-4 min-h-12 resize-y bg-transparent px-3 py-2 outline-none"
+        className="text-title text-tk-ink placeholder:text-tk-ink-4 min-h-12 resize-y bg-transparent px-3 py-2 outline-none"
       />
       <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2">
         {onAttach ? (

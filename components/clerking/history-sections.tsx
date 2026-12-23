@@ -63,7 +63,7 @@ export interface HistoryBodyProps {
 }
 
 const INPUT =
-  "border-input bg-card text-body-s text-foreground focus-visible:shadow-focus min-h-8 rounded-sm border px-2.5 outline-none pointer-coarse:min-h-11 disabled:opacity-60";
+  "border-input bg-card text-body-l text-foreground focus-visible:shadow-focus min-h-12 sm:min-h-10 rounded-sm border px-2.5 outline-none disabled:opacity-60";
 
 /* ─── [01] Complaint ────────────────────────────────────────────── */
 
@@ -298,7 +298,7 @@ export function ComplaintBody(props: HistoryBodyProps) {
                     e.preventDefault();
                     add(hits[0]?.symptom.id ?? null, hits[0] ? undefined : q);
                   }}
-                  className="text-body-s text-foreground min-w-0 flex-1 bg-transparent outline-none"
+                  className="text-body-l text-foreground min-w-0 flex-1 bg-transparent outline-none"
                 />
               </span>
               <Button
@@ -516,7 +516,7 @@ export function HistoryBody({ cat, history, onHistory, editable }: HistoryBodyPr
             const story = e.target.value;
             onHistory((h) => ({ ...h, story }));
           }}
-          className="border-input bg-card text-body-m text-foreground focus-visible:shadow-focus w-full rounded-md border px-3 py-2 leading-relaxed outline-none"
+          className="border-input bg-card text-body-l text-foreground focus-visible:shadow-focus w-full rounded-md border px-3 py-2 leading-relaxed outline-none"
         />
         <p id="clerking-story-help" className="text-caption text-muted-foreground">
           The facts from Complaint are already in the note. Write what the chips cannot say.

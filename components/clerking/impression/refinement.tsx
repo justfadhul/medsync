@@ -189,7 +189,7 @@ export function RefineDialog({
                 value={reason}
                 maxLength={500}
                 onChange={(e) => setReason(e.target.value)}
-                className="border-input bg-card text-body-s focus-visible:shadow-focus min-h-9 rounded-sm border px-2.5 outline-none"
+                className="border-input bg-card text-body-l focus-visible:shadow-focus min-h-9 rounded-sm border px-2.5 outline-none"
               />
               <Button
                 size="sm"

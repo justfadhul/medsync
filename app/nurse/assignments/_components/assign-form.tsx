@@ -85,7 +85,7 @@ export function AssignForm({
             name="patient_user_id"
             placeholder="Paste patient UUID"
             required
-            className="font-mono text-[12px]"
+            className="font-mono"
           />
           <p className="text-muted-foreground text-[10.5px]">
             The picker lands with the patient-directory polish pass.

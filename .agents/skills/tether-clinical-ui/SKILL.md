@@ -95,6 +95,24 @@ A source that disagrees with a house rule loses; `references/craft.md` §0 lists
   targets ≥ 44 px on desks, ≥ 48 px on phones; no hover-only actions.
 - **Dates**: one clinical format across the kit (owner to choose, see below); 24-hour time; months in letters.
 
+### Input fields (owner decision, Dec 2026)
+
+Supersedes the earlier 28–34px fields with 13–14px text. Full rule: `DESIGN-medsync.md` "Input fields".
+
+- **Label always visible above the box.** A placeholder only hints at the format; an icon never replaces the label.
+  Helper text says the format or why we ask, and becomes the error.
+- **40px tall on desktop, 48px below `sm`.** A button sharing the row matches it with `size="field"`; leave other
+  buttons alone.
+- **Typed text at least 16px** (`text-title` in the kit, `text-body-l` in Chroma) so iPhone Safari never zooms.
+- **Width hints at the answer**: `width="xs" | "s" | "m" | "full"` on the shared fields (PIN/age, code or number with
+  unit, name or phone, free text).
+- **Right keyboard**: `type`, `inputMode` (`numeric`/`decimal`/`tel`/`email`) and `autoComplete` where the kind is known.
+- **Errors say how to fix it**, under the field, with an icon, keeping the typed value.
+- **Six states**: default, focus (accent ring), filled, error (heavy ink edge + warning icon + words, never red),
+  success (neutral check + "Looks good", never green; `Field success`), disabled (grey, reason shown; `Field
+  disabledReason`).
+- Inline cells in dense grids keep their compact desktop size.
+
 ### Clinical check before showing a screen
 
 1. Could this screen be read as belonging to the wrong patient? Is identity on the action itself?

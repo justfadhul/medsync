@@ -411,7 +411,7 @@ function OrderLine({
               id={`purpose-${line.testId}`}
               value={line.purpose}
               onChange={(e) => onPurpose?.(line.testId, e.target.value)}
-              className="border-input bg-card text-body-s focus-visible:shadow-focus min-h-11 w-full rounded-sm border px-2 outline-none sm:min-h-9"
+              className="border-input bg-card text-body-l focus-visible:shadow-focus min-h-11 w-full rounded-sm border px-2 outline-none sm:min-h-9"
             >
               <option value="">{LAB3_HIV_PURPOSE.label}</option>
               {Object.entries(LAB3_HIV_PURPOSE.words).map(([v, w]) => (

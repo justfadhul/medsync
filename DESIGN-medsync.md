@@ -58,6 +58,19 @@ Figtree for all text; Geist Mono for identifiers and codes only. Sentence case e
 8. Every state is honest: loading, nothing yet, couldn't load, offline, waiting to send, done. Offline and loading are grey.
 9. Paper is print CSS only, black on white, Figtree.
 
+## Input fields (owner decision, Dec 2026)
+
+This changes the earlier field sizes (28–34px fields with 13–14px text, and the lab's "fields 10" row below keeps only its radius). It applies to every text field, select and text area, on every surface.
+
+1. **Anatomy.** Label, box, typed text, an optional icon, helper text. The label is always visible **above** the box. A placeholder is never the label; it only hints at the format ("10-digit number"). An icon hints at the format and never replaces the label. Helper text says the format or why we ask, and turns into the error.
+2. **Size.** Fields are 40px tall on desktop and 48px below `sm` (640px). A button on the same row as a field matches its height: `size="field"` on the kit `Button`/`IconButton` and on `components/ui/button`. Other buttons keep their sizes.
+3. **Text.** Typed text is at least 16px everywhere (`text-title` in the kit, `text-body-l` in Chroma), so iPhone Safari never zooms; `app/globals.css` also holds an unlayered 16px floor for touch screens. Labels and helpers keep the system sizes.
+4. **Width hints at the answer.** `width="xs" | "s" | "m" | "full"` on the kit `Input`, `Select`, `Textarea`, `NumberInput` and on `components/ui/input`: `xs` a PIN or an age, `s` a short code or a number with its unit, `m` a name or a phone number, `full` an address or free text (the default).
+5. **Right keyboard.** `type` and `inputMode` (`numeric`, `decimal`, `tel`, `email`) and `autoComplete` wherever the kind is known: `NumberInput`, `PhoneField`, `CodeField`, PINs, dates of birth, email.
+6. **Errors say how to fix it**, right under the field, in plain words, with an icon. The typed value is kept.
+7. **Six states.** Default; focus (the accent edge and ring); filled; error (the heavy dark ink edge, a warning icon and the fix in words, **never red**); success (a neutral check and words such as "Looks good", **never green**); disabled (grey, with its reason shown under it, as for disabled buttons). Red and green stay the patient's clinical state only.
+8. **Compact exceptions.** A cell that edits inline inside a dense grid (a chart or plan grid, a ward-editor list) keeps its compact size on desktop; the touch floor still gives it 16px text.
+
 ## Forced light (Law 8)
 
 The symptom catalogue and its emergency interrupt, the patient danger interrupt, Help and SOS, and the resus desk (D-TW-07) stay light in every theme (`TideScope light`).

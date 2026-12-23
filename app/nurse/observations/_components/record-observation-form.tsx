@@ -100,7 +100,7 @@ export function RecordObservationForm({ patientUserId }: { patientUserId: string
             name="numeric_value_1"
             inputMode="decimal"
             placeholder={kind === "bp" ? "Systolic" : "Value"}
-            className="text-body-m font-mono tabular-nums"
+            className="font-mono tabular-nums"
             required
           />
           {meta.inputs === 2 ? (
@@ -110,7 +110,7 @@ export function RecordObservationForm({ patientUserId }: { patientUserId: string
                 name="numeric_value_2"
                 inputMode="decimal"
                 placeholder="Diastolic"
-                className="text-body-m font-mono tabular-nums"
+                className="font-mono tabular-nums"
                 required
               />
             </>
