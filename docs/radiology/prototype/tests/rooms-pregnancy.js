@@ -32,7 +32,7 @@ const S = require('http').createServer((q, r) => { const f = D + q.url.split('?'
     }
     /* the safety net: words only ever add a stop. Radiology asked about something else */
     for (const [t, stop] of [['INR 4.2', 0], ['INR 4.2, urine test positive', 1], ['UPT neg', 1], ['Pain for 3 weeks', 0], ['She is about 8 weeks', 1]]) for (const route of ['doctor', 'phone']) {
-      await fresh(); await go('read.html#vet/v2'); if (route === 'doctor') { await F('#ask', 'What is the INR?'); await C('#vret'); await w(500); await rec(t => { replysave('s2', t, '', 'Dr Robert Tumwine') }, t); await go('read.html#vet/v2') } else { await C('[data-hd=call]'); await F('#hto', 'Sister Rose Akol'); await F('#hot', t); await C('#dlg [data-hd=save]'); await w(100) }
+      await fresh(); await go('read.html#vet/v2'); if (route === 'doctor') { await F('#ask', 'What is the INR?'); await C('#vret'); await w(500); await rec(([t, g]) => { replysave('s2', t, g, 'Dr Robert Tumwine') }, [t, stop ? '' : 'na']); await go('read.html#vet/v2') } else { await C('[data-hd=call]'); await F('#hto', 'Sister Rose Akol'); await F('#hot', t); await C('#dlg [data-hd=save]'); await w(100) }
       await accept(); await F('#ovr', 'Septic and the scan cannot wait'); await C('#pov'); await w(400); await room(); await ready(); ok(`${route}: “${t}” ${stop ? 'stops' : 'does not stop'}`, stop ? !await has('[data-a=scd]') && /not clear/.test(await tx('#main')) : await has('[data-a=scd]')); ok('and is shown to the radiographer', (await tx('#main')).includes(t));
       if (stop) { await decide(); await a('sfok'); ok('until a doctor decides', await has('[data-a=scd]')) }
     }
