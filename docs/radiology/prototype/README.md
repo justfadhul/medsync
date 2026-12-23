@@ -12,7 +12,7 @@ cd docs/radiology/prototype && python3 -m http.server 8000
 
 Then open http://localhost:8000/index.html. The same desk is published privately at https://claude.ai/artifact/MDgctWY5iv5Z9ib31wAfgG.
 
-**Demo → Session for radiologists** is a guided route: eight steps, 20 minutes, five questions. Press **Start the day again** first.
+**Demo → Session for radiologists** is a guided route: eight steps, 20 minutes, then eight questions to ask. Press **Start the day again** first.
 
 ## Files
 
