@@ -23,6 +23,7 @@ Then open http://localhost:8000/index.html. The same desk is published privately
 | `scan.html`      | Rooms: checks before the scan, contrast, ultrasound worksheets       |
 | `reception.html` | Check-in, payment, booking times and unknown patients                |
 | `request.html`   | The requesting doctor's form                                         |
+| `forms.html`     | Paper forms to print for power or network cuts                       |
 | `dept.js`        | The shared patient record, who may open what, and the audit trail    |
 | `shell.js`       | The menu and top bar around every working screen                     |
 | `series.js`      | The compressed images (about 5 MB)                                   |
@@ -34,9 +35,9 @@ These files are the source. Edit them directly; there is no build step. They are
 
 - Everything is saved in the browser only. Changing who is signed in is a demo switch, not security.
 - The patients, staff, histories and hospital are invented. The images are openly licensed, and are credited in the reading room.
-- The images are compressed. Do not use them for diagnosis. New scans arrive without pictures.
+- The images are compressed. Do not use them for diagnosis. New scans arrive without pictures; they can be reported from film, the scanner's screen, a CD or a phone photo.
 - AI reviewers tested the desk as a radiologist and as a designer (22 Dec 2026), and their findings were worked through. No practising radiologist has checked it.
 - The demo clock starts at 10:40 and pauses when the desk is left for more than half an hour.
 - "Open elsewhere" on the worklist is a notice, not a lock.
-- Clinical wording, critical findings and time frames, patient advice on fasting and medicines, the policy for internal scans, the contrast limits, the MRI questions and what each priority means are **not CSO-signed**.
-- Not built: paper forms for when power or the network is down, editing the rota and set-up, contrast stock by batch, private preliminary-against-final learning, fluoroscopy, mammography.
+- Clinical wording, critical findings and time frames, patient advice on fasting and medicines, the policy for internal scans, the contrast limits, the MRI questions, what each priority means, the new report headings and reporting without digital pictures are **not CSO-signed**.
+- Not built: mammography, typing in final reports or papers from earlier days, a second room of the same kind, calculated pregnancy dates or weights.
