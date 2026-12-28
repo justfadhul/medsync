@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Emergency · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Emergency session replaces it. */
+const { esc, table, card, act, btns, name, tag } = Kit;
+const PLACES = ["Resus 1", "Resus 2", "Resus 3", "Bay 1", "Bay 2", "Bay 3", "Bay 4", "Bay 5", "Bay 6", "Chairs"], q = () => TH.queue("emergency"), inUnit = pid => (TH.visit(pid) || {}).queue === "emergency";
+const samples = () => TH.requests(r => ["lab", "blood"].includes(r.dept) && ["sent", "accepted", "new sample needed"].includes(r.state) && inUnit(r.patientId));
+const meds = () => q().flatMap(v => TH.due({ patientId: v.patientId }).filter(d => ["due", "no time set", "on hold"].includes(d.state)));
+Kit.desk({ id: "emergency", pages: [
+  { id: "board", group: "The unit", label: "Board", icon: "list", sub: "Most urgent first. Not triaged comes on top", count: () => q().length, render: () => Kit.stats([["In the unit", q().length], ["Not triaged", TH.queue("triage").length], ["Red", q().filter(v => v.level === 1).length], ["Waiting for a bed", q().filter(v => v.state === "waiting for a bed").length]]) + card({ body: table({ id: "board", limit: 50, rows: q(), pid: v => v.patientId, none: "The unit is empty", cols: [{ h: "Patient", v: v => name(v.patientId) }, { h: "Level", v: v => Kit.level(v.level) }, { h: "Came for", v: v => esc(v.complaint || v.reason) }, { h: "Place", v: v => esc(v.place || "Waiting area") }, { h: "Came", v: v => esc(TH.ago(v.at)) }, { h: "State", v: v => tag(v.state) }, { h: "", r: true, v: v => btns(["waiting", "called", "at tests"].includes(v.state) ? Do.see(v.id) : "", Do.place(v.id, PLACES), Kit.openBtn(v.patientId)) }] }) }) },
+  { id: "new", group: "The unit", label: "New arrival", icon: "plus", sub: "Register at the door when there is no time for reception", render: () => card({ title: "Who has come?", pad: true, body: btns(Do.unknown(), Do.register({ pri: false })) }) },
+  { id: "triage", group: "The unit", label: "Triage", icon: "users", count: () => TH.queue("triage").length, sub: "Waiting for a level", render: () => card({ body: table({ rows: TH.queue("triage"), pid: v => v.patientId, none: "Nobody is waiting for triage", cols: [{ h: "Patient", v: v => name(v.patientId) }, { h: "Came for", v: v => esc(v.reason) }, { h: "Waiting", v: v => esc(TH.ago(v.at)) }, { h: "Observations", v: v => { const o = TH.latestObs(v.patientId); return o && o.at >= v.at ? Kit.news(o) : ""; } }, { h: "", r: true, v: v => btns(Do.obs(v.patientId), Do.triage(v.id)) }] }) }) },
+  { id: "nurse", group: "Nursing", label: "To do now", icon: "clip", sub: "Samples and medicines for patients in the unit", count: () => samples().length + meds().length, render: () => card({ title: "Samples to take", body: table({ rows: samples(), pid: r => r.patientId, none: "No samples to take", cols: [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Tests", v: r => esc(r.items.map(i => i.name).join(", ")) }, { h: "Priority", v: r => tag(r.priority) }, { h: "", r: true, v: r => btns(Do.sample(r)) }] }) }) + card({ title: "Medicines to give", body: table({ id: "meds", rows: meds(), pid: d => d.patientId, none: "No medicines to give", cols: [{ h: "Patient", v: d => name(d.patientId, TH.where(d.patientId)) }, { h: "Medicine", v: d => `<b>${esc(d.medicine)}</b><small>${esc(d.dose)} ${esc(d.route)}</small>` }, { h: "Time", v: d => d.due ? `${esc(TH.time(d.due))}<small>${esc(TH.ago(d.due))}</small>` : "No time set" }, { h: "", r: true, v: d => d.blocked ? `<small>${esc(d.blocked)}</small>` : Do.dose(d) }] }) }) },
+  { id: "patient", hidden: true, under: "board", icon: "alert", label: "Patient", title: () => (TH.patient(Kit.arg()) || {}).name || "Patient", render: () => { const pid = Kit.arg(), v = TH.visit(pid), s = TH.stay(pid); if (!v) return Do.workspace(pid, []); return Do.workspace(pid, [["waiting", "called", "at tests"].includes(v.state) ? Do.see(v.id) : "", Do.place(v.id, PLACES), Do.obs(pid), Do.request(pid, "lab"), Do.request(pid, "imaging"), Do.request(pid, "tests"), Do.request(pid, "blood"), Do.prescribe(pid), Do.consult(pid), Do.note(pid, "plan"), Do.surgery(pid, { urgency: "emergency" }), s ? act({ type: "stay.cancelled", pid, label: "Take back bed request", p: { stayId: s.id }, fields: [{ name: "reason", label: "Why", type: "textarea", need: true }] }) : Do.admit(pid), s ? "" : Do.discharge(pid), s ? "" : Do.close(v.id), act({ type: "patient.died", pid, label: "Record death", p: { patientId: pid }, fields: [{ name: "cause", label: "Cause of death", type: "textarea", need: true }], submit: "Record the death" })]); } }
+] });
+</script>
+</body>
+</html>

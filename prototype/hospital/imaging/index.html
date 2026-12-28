@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Imaging · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Imaging session replaces it. */
+const { esc, table, card, act, btns, name, tag } = Kit, open = () => TH.requests(r => r.dept === "imaging" && !["resulted", "cancelled"].includes(r.state)), rank = { emergency: 0, urgent: 1, routine: 2 }, ROOMS = ["X-ray room", "Ultrasound room", "CT room", "MRI room", "Fluoroscopy room"];
+const crit = () => TH.calls(c => c.kind === "critical result" && c.state !== "closed" && (TH.one("results", c.resultId) || {}).dept === "imaging");
+Kit.desk({ id: "imaging", pages: [
+  { id: "work", group: "Work", label: "Worklist", icon: "scan", sub: "Most urgent first", count: () => open().length, render: () => card({ body: table({ limit: 60, rows: open().sort((a, b) => rank[a.priority] - rank[b.priority] || (a.at < b.at ? -1 : 1)), pid: r => r.patientId, none: "Nothing waiting", cols: [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Exam", v: r => `<b>${esc(r.items.map(i => i.name).join(", "))}</b><small>${esc(r.question)}</small>` }, { h: "Asked", v: r => `${esc(TH.when(r.at))}<small>${esc(TH.name(r.by))}</small>` }, { h: "State", v: r => tag(r.state) + " " + (r.priority === "routine" ? "" : tag(r.priority)) + (r.scheduledFor ? `<small>${esc(TH.when(r.scheduledFor))} ${esc(r.room)}</small>` : "") }, { h: "", r: true, v: work }] }) }) },
+  { id: "calls", group: "Work", label: "Critical calls", icon: "phone", sub: "Findings that can't wait", count: () => crit().length, render: () => card({ body: table({ rows: crit(), pid: c => c.patientId, none: "No critical findings waiting", cols: [{ h: "Patient", v: c => name(c.patientId, TH.where(c.patientId)) }, { h: "Finding", v: c => `${Kit.band("crit", "Critical")} ${esc(c.text)}` }, { h: "Call", v: c => esc(TH.name(c.toStaffId)) }, { h: "Doctor", v: c => tag(c.ackAt ? "Answered" : "Not answered yet") }, { h: "", r: true, v: c => btns(act({ type: "call.phoned", pid: c.patientId, key: c.id, label: "Phoned", title: "Record the phone call", p: { callId: c.id }, fields: [{ name: "spokeTo", label: "Who you spoke to", need: true, wide: true }, { name: "readBack", label: "They read it back", type: "check", wide: true }] }), c.ackAt ? Do.endCall(c) : "") }] }) }) },
+  { id: "done", group: "Done", label: "Sent reports", icon: "check", sub: "Newest first", render: () => card({ body: table({ rows: TH.results({ dept: "imaging" }).reverse(), pid: r => r.patientId, none: "Nothing sent yet", cols: [{ h: "Patient", v: r => name(r.patientId, "") }, { h: "Report", v: r => `<b>${esc(r.title)}</b><small>${esc(r.report)}</small>` }, { h: "Sent", v: r => `${esc(TH.when(r.at))}<small>${esc(TH.name(r.by))}</small>` }, { h: "", r: true, v: r => tag(r.state) }] }) }) }
+] });
+function work(r) {
+  const p = { requestId: r.id }, pid = r.patientId, key = r.id;
+  return btns(r.state === "sent" ? act({ type: "request.accepted", pid, key, label: "Accept", p, said: "Accepted" }) : "",
+    ["sent", "accepted", "scheduled"].includes(r.state) ? act({ type: "request.scheduled", pid, key, label: "Give a time", p, fields: [{ name: "time", label: "Time today", type: "time", need: true }, { name: "room", label: "Room", type: "select", options: ROOMS, need: true }], map: v => ({ for: `${TH.today()}T${v.time}:00`, room: v.room }) }) : "",
+    ["sent", "accepted", "scheduled"].includes(r.state) ? act({ type: "request.started", pid, key, label: "Start", p, said: "Started" }) : "",
+    ["in progress", "part resulted"].includes(r.state) ? act({ type: "result.released", pid, key, label: "Report", title: "Write the report", pri: true, p, submit: "Send the report", said: "Report sent", fields: [{ label: "Question", locked: true, value: r.question || "None given", source: TH.name(r.by), wide: true }, { name: "report", label: "What it shows", type: "textarea", need: true }, { name: "critical", label: "This can't wait. Call the doctor", type: "check", wide: true }, { name: "criticalWhy", label: "What is critical", wide: true, show: v => v.critical }] }) : "");
+}
+</script>
+</body>
+</html>

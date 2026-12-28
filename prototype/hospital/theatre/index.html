@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Theatre · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Theatre session replaces it. */
+const { esc, table, card, act, btns, name, tag } = Kit, open = () => TH.cases(c => ["booked", "listed", "in theatre", "recovery", "postponed"].includes(c.state)), ROOMS = ["Theatre 1", "Theatre 2", "Obstetric theatre"];
+Kit.desk({ id: "theatre", pages: [
+  { id: "list", group: "Today", label: "The list", icon: "scissors", sub: "Every open operation and its next step", count: () => open().length, render: () => open().length ? open().map(one).join("") : card({ body: Kit.empty("No operations open") }) },
+  { id: "done", group: "Today", label: "Finished", icon: "check", sub: "Back on the ward or gone home", render: () => card({ body: table({ rows: TH.cases(c => ["back on the ward", "finished", "cancelled"].includes(c.state)).reverse(), pid: c => c.patientId, none: "Nothing finished yet", cols: [{ h: "Patient", v: c => name(c.patientId) }, { h: "Operation", v: c => esc(c.procedure) }, { h: "Done", v: c => esc(c.note ? c.note.done : c.why || "") }, { h: "Finished", v: c => esc(TH.when(c.stateAt)) }, { h: "", r: true, v: c => tag(c.state) }] }) }) }
+] });
+function one(c) {
+  const p = { caseId: c.id }, pid = c.patientId, P = TH.patient(pid), L = [], did = k => c.checks[k];
+  if (["booked", "listed", "postponed"].includes(c.state)) L.push(act({ type: "surgery.listed", pid, label: c.state === "listed" ? "Change the list" : "Put on the list", p, submit: "Put on the list", fields: [{ name: "date", label: "Day", type: "date", min: TH.today(), need: true, value: c.date || "" }, { name: "time", label: "Time", type: "time" }, { name: "room", label: "Room", type: "select", options: ROOMS, need: true, value: c.room || "" }] }));
+  if (["booked", "listed"].includes(c.state)) L.push(did("consent") ? "" : Do.check(c, "consent", "Consent"), did("sign in") ? "" : Do.check(c, "sign in", "Sign in"), act({ type: "surgery.started", pid, label: "Start", pri: true, p, said: "Operation started" }), act({ type: "surgery.postponed", pid, label: "Postpone", p, fields: [{ name: "reason", label: "Why", type: "textarea", need: true }] }));
+  if (c.state === "in theatre") L.push(did("time out") ? "" : Do.check(c, "time out", "Time out"), P.pregnant ? birth(c) : "", did("sign out") ? "" : Do.check(c, "sign out", "Sign out"));
+  if (["in theatre", "recovery"].includes(c.state)) L.push(act({ type: "surgery.noted", pid, label: c.note ? "Add to the note" : "Operation note", title: "Operation note", p, submit: "Save the note", size: "wide", fields: [{ name: "done", label: "What was done", type: "textarea", need: true }, { name: "findings", label: "What was found", type: "textarea" }, { name: "bloodLoss", label: "Blood loss", unit: "mL", type: "number", min: 0 }, { name: "specimens", label: "Specimens" }, { name: "plan", label: "Plan after surgery", type: "textarea", need: true }] }));
+  if (c.state === "in theatre") L.push(act({ type: "surgery.ended", pid, label: "Finish", pri: true, p, said: "In recovery" }), act({ type: "surgery.abandoned", pid, label: "Stop early", p, fields: [{ name: "reason", label: "Why", type: "textarea", need: true }] }));
+  if (c.state === "recovery") L.push(Do.obs(pid), act({ type: "surgery.returned", pid, label: "Send back", title: "Leave recovery", pri: true, p, fields: [{ name: "to", label: "Where to", type: "select", options: [["ward", "Back to the ward"], ["home", "Home today"]], need: true }, { name: "handoverTo", label: "Handed over to" }], said: "Handed back" }));
+  const checks = Object.keys(Do.CHECK).filter(did);
+  return card({ title: c.procedure, sub: [c.side && c.side !== "no side" ? c.side : "", c.room, c.date ? TH.day(c.date) : "No day yet", c.time, c.surgeonId ? TH.name(c.surgeonId) : "No surgeon yet"].filter(Boolean).join(" · "), right: tag(c.urgency) + tag(c.state), pad: true, body: `<div style="display:flex;flex-direction:column;gap:12px">${Kit.patientBand(pid, Do.open(pid))}<p class="help">${checks.length ? "Done: " + esc(checks.join(", ")) : "No checks done yet"}${c.note ? " · Note written" : ""}</p>${btns(L)}</div>` });
+}
+function birth(c) { return Do.birth(c.patientId, { caseId: c.id, mode: "caesarean" }); }
+</script>
+</body>
+</html>

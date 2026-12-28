@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laboratory · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Laboratory session replaces it. */
+const { esc, table, card, act, btns, name, tag } = Kit, OPEN = ["sent", "accepted", "sample collected", "sample received", "in progress", "part resulted", "new sample needed"], rank = { emergency: 0, urgent: 1, routine: 2 };
+const L = dept => TH.requests({ dept, state: OPEN }).sort((a, b) => rank[a.priority] - rank[b.priority] || (a.at < b.at ? -1 : 1)), crit = () => TH.calls(c => c.kind === "critical result" && c.state !== "closed" && (TH.one("results", c.resultId) || {}).dept === "lab");
+const pri = r => r.priority === "routine" ? "" : tag(r.priority);
+Kit.desk({ id: "lab", pages: [
+  { id: "work", group: "Work", label: "Worklist", icon: "flask", sub: "Most urgent first", count: () => L("lab").length, render: () => { const f = Kit.picked("f", "all"), G = { all: OPEN, coming: ["sent", "accepted", "new sample needed", "sample collected"], bench: ["sample received", "in progress", "part resulted"] }; return Kit.seg("f", [["all", "Everything"], ["coming", "Not here yet"], ["bench", "On the bench"]]) + card({ body: table({ id: "work", limit: 60, rows: L("lab").filter(r => G[f].includes(r.state)), pid: r => r.patientId, none: "The bench is clear", cols: [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Tests", v: r => `<b>${esc(r.items.map(i => i.name).join(", "))}</b><small>${esc(r.question)}</small>` }, { h: "Asked", v: r => `${esc(TH.when(r.at))}<small>${esc(TH.name(r.by))}</small>` }, { h: "State", v: r => tag(r.state) + " " + pri(r) + (r.sampleId ? `<small>Sample ${esc(r.sampleId.toUpperCase())}</small>` : "") }, { h: "", r: true, v: work }] }) }); } },
+  { id: "calls", group: "Work", label: "Critical calls", icon: "phone", sub: "Phone them, and record who read the result back", count: () => crit().length, render: () => card({ body: table({ rows: crit(), pid: c => c.patientId, none: "No critical results waiting", cols: [{ h: "Patient", v: c => name(c.patientId, TH.where(c.patientId)) }, { h: "Result", v: c => `${Kit.band("crit", "Critical")} ${esc(c.text)}` }, { h: "Call", v: c => `${esc(TH.name(c.toStaffId))}<small>${esc([(TH.one("wards", c.wardId) || {}).name, (TH.one("units", c.toUnitId) || {}).name].filter(Boolean).join(" · "))}</small>` }, { h: "Phoned", v: c => esc((c.phoned || []).map(x => `${x.spokeTo}, ${TH.time(x.at)}`).join("; ")) }, { h: "Doctor", v: c => tag(c.ackAt ? "Answered" : "Not answered yet") }, { h: "", r: true, v: c => btns(act({ type: "call.phoned", pid: c.patientId, key: c.id, label: "Phoned", title: "Record the phone call", p: { callId: c.id }, fields: [{ name: "spokeTo", label: "Who you spoke to", need: true, wide: true }, { name: "readBack", label: "They read the result back", type: "check", wide: true }] }), c.ackAt ? Do.endCall(c) : "") }] }) }) },
+  { id: "blood", group: "Work", label: "Blood bank", icon: "drop", sub: "Requests for blood", count: () => L("blood").length, render: () => card({ body: table({ rows: L("blood"), pid: r => r.patientId, none: "No blood asked for", cols: [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Asked for", v: r => `${esc(r.items.map(i => i.name).join(", "))}<small>${esc(r.question)}</small>` }, { h: "State", v: r => tag(r.state) + " " + pri(r) }, { h: "", r: true, v: r => btns(["sent", "accepted", "new sample needed"].includes(r.state) ? Do.sample(r) : "", ["sent", "accepted", "sample collected"].includes(r.state) ? act({ type: "sample.received", pid: r.patientId, key: r.id, label: "Received", p: { requestId: r.id } }) : "", act({ type: "blood.issued", pid: r.patientId, key: r.id, label: "Issue a unit", p: { requestId: r.id }, fields: [{ name: "unitNo", label: "Unit number", need: true }, { name: "product", label: "Product", type: "select", options: ["Red cells", "Whole blood", "Platelets", "Plasma"], need: true }, { name: "group", label: "Group", type: "select", options: ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map(x => [x, x]), need: true }] })) }] }) }) },
+  { id: "done", group: "Done", label: "Sent results", icon: "check", sub: "Newest first", render: () => card({ body: table({ id: "done", rows: TH.results({ dept: "lab" }).reverse(), pid: r => r.patientId, none: "Nothing sent yet", cols: [{ h: "Patient", v: r => name(r.patientId, "") }, { h: "Result", v: r => `<b>${esc(r.title)}</b><small>${esc(r.items.map(i => `${i.name} ${i.value} ${i.unit || ""}`).join(", ") || r.report)}</small>` }, { h: "Sent", v: r => esc(TH.when(r.at)) }, { h: "State", v: r => tag(r.state) }, { h: "", r: true, v: r => btns(act({ type: "result.amended", pid: r.patientId, key: r.id, label: "Correct", title: "Correct a sent result", p: { resultId: r.id }, fields: [{ label: "Sent as", locked: true, value: r.items.map(i => `${i.name} ${i.value} ${i.unit || ""}`).join(", ") || r.report, wide: true }, { name: "report", label: "Correct result", type: "textarea", need: true }, { name: "reason", label: "What was wrong", type: "textarea", need: true }] })) }] }) }) }
+] });
+function work(r) {
+  const p = { requestId: r.id }, pid = r.patientId, key = r.id;
+  return btns(["sent", "accepted", "new sample needed"].includes(r.state) ? Do.sample(r) : "",
+    ["sent", "accepted", "sample collected"].includes(r.state) ? act({ type: "sample.received", pid, key, label: "Received", p, said: "Sample received" }) : "",
+    ["sample collected", "sample received", "in progress"].includes(r.state) ? act({ type: "sample.rejected", pid, key, label: "Reject", title: "Ask for a new sample", p, fields: [{ name: "reason", label: "Why", type: "select", options: ["Haemolysed", "Clotted", "Not enough", "Wrong tube", "Label doesn't match"], need: true }] }) : "",
+    ["sample received", "in progress", "part resulted"].includes(r.state) ? act({ type: "result.released", pid, key, label: "Send result", title: "Send the result", pri: true, p, submit: "Send", said: "Result sent", size: "wide",
+      fields: r.items.flatMap((i, n) => [{ name: "v" + n, label: i.name, need: true }, { name: "u" + n, label: "Unit" }, { name: "g" + n, label: "Usual range for this lab" }, { name: "f" + n, label: "Flag", type: "select", options: ["normal", "low", "high", "positive", "critical"], need: true, help: "The lab decides the flag" }]).concat({ name: "why", label: "What is critical", wide: true, show: v => r.items.some((i, n) => v["f" + n] === "critical") }, { name: "note", label: "Comment", type: "textarea" }),
+      map: v => ({ items: r.items.map((i, n) => ({ itemId: i.itemId, name: i.name, value: v["v" + n], unit: v["u" + n] || "", range: v["g" + n] || "", flag: v["f" + n] === "normal" ? "" : v["f" + n] })), criticalWhy: v.why, note: v.note }) }) : "");
+}
+</script>
+</body>
+</html>

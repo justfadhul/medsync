@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Doctor · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Doctor session replaces it. */
+const { esc, table, card, act, btns, name, tag } = Kit, one = (c, i) => TH.one(c, i) || {}, me = () => TH.me() || {};
+const mine = x => Kit.picked("scope", "team") === "all" || x.toStaffId === me().id || x.toUnitId === me().unitId || x.respondTo === me().id || (x.patientId && TH.team(x.patientId) === me().unitId && me().unitId);
+const calls = () => TH.calls(c => c.state === "raised" && mine(c)), results = () => TH.results(r => r.state === "to review" && mine(r));
+const consults = () => TH.consults(c => ["asked", "accepted"].includes(c.state) && (Kit.picked("scope", "team") === "all" || c.toUnitId === me().unitId));
+const sign = () => TH.rx(r => r.state === "waiting for countersign" && r.status === "active"), asked = () => TH.rx(r => r.state === "query" && r.status === "active");
+const scope = () => Kit.seg("scope", [["team", "My team"], ["all", "Everyone"]], "team");
+Kit.desk({ id: "doctor", pages: [
+  { id: "inbox", group: "Today", label: "Inbox", icon: "alert", sub: () => one("units", me().unitId).name || "", count: () => calls().length + results().length + consults().length, acts: scope, render: () =>
+    card({ title: "Calls", body: table({ rows: calls(), pid: c => c.patientId, none: "No calls waiting", cols: [{ h: "Patient", v: c => name(c.patientId, TH.where(c.patientId)) }, { h: "Call", v: c => `${c.kind === "critical result" ? Kit.band("crit", "Critical") : tag(c.urgency)} ${esc(c.text)}` }, { h: "From", v: c => `${esc(TH.name(c.by))}<small>${esc(TH.ago(c.at))}</small>` }, { h: "", r: true, v: c => btns(Do.answer(c), Kit.openBtn(c.patientId)) }] }) })
+    + card({ title: "Results to review", body: table({ id: "res", limit: 12, rows: results().sort((a, b) => (b.critical - a.critical) || (a.at < b.at ? 1 : -1)), pid: r => r.patientId, none: "Every result is reviewed", cols: [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Result", v: r => `<b>${esc(r.title)}</b><small>${esc(r.items.map(i => `${i.name} ${i.value} ${i.unit || ""}`).join(", ") || r.report)}</small>` }, { h: "Flag", v: r => r.critical ? Kit.band("crit", "Critical") : Kit.flag((r.items.find(i => i.flag) || {}).flag) }, { h: "When", v: r => esc(TH.when(r.at)) }, { h: "", r: true, v: r => btns(Do.seen(r), Kit.openBtn(r.patientId)) }] }) })
+    + card({ title: "Questions from other teams", body: table({ rows: consults(), pid: c => c.patientId, none: "No questions waiting", cols: [{ h: "Patient", v: c => name(c.patientId, TH.where(c.patientId)) }, { h: "Question", v: c => `${esc(c.question)}<small>${esc(TH.name(c.by))}, ${esc(one("units", c.fromUnitId).name || "")}</small>` }, { h: "Priority", v: c => tag(c.urgency) }, { h: "State", v: c => tag(c.state) }, { h: "", r: true, v: c => btns(consult(c)) }] }) })
+    + card({ title: "Prescriptions", body: table({ id: "sign", rows: asked().concat(sign()), pid: r => r.patientId, none: "Nothing to countersign or answer", cols: [{ h: "Patient", v: r => name(r.patientId, "") }, { h: "Prescription", v: r => `${esc(TH.rxLine(r))}<small>${esc(r.state === "query" ? "Pharmacy asks: " + r.question : TH.name(r.by))}</small>` }, { h: "State", v: r => tag(r.state) }, { h: "", r: true, v: r => btns(r.state === "query" ? act({ type: "rx.answered", pid: r.patientId, key: r.id, label: "Answer", p: { rxId: r.id }, fields: [{ name: "answer", label: "Your answer", type: "textarea", need: true }] }) : act({ type: "rx.countersigned", pid: r.patientId, key: r.id, label: "Countersign", p: { rxId: r.id }, said: "Countersigned" })) }] }) }) },
+  { id: "ward", group: "Today", label: "Ward patients", icon: "bed", sub: "Everyone on a ward under this team", acts: scope, count: () => list().length, render: () => card({ body: table({ id: "ward", limit: 40, rows: list(), pid: s => s.patientId, none: "No ward patients", cols: [{ h: "Patient", v: s => name(s.patientId) }, { h: "Where", v: s => esc(TH.where(s.patientId)) }, { h: "Reason", v: s => esc(s.reason) }, { h: "Observations", v: s => Kit.news(TH.latestObs(s.patientId)) }, { h: "State", v: s => tag(s.state) }, { h: "", r: true, v: s => btns(Kit.openBtn(s.patientId)) }] }) }) },
+  { id: "tests", group: "Today", label: "Tests I do", icon: "pulse", sub: "ECG, echo and endoscopy asked for on the wards", count: () => own().length, render: () => card({ body: table({ rows: own(), pid: r => r.patientId, none: "No tests waiting", cols: [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Test", v: r => `${esc(r.items.map(i => i.name).join(", "))}<small>${esc(r.question)}</small>` }, { h: "State", v: r => tag(r.state) }, { h: "", r: true, v: r => btns(act({ type: "result.released", pid: r.patientId, key: r.id, label: "Report", title: "Report the test", p: { requestId: r.id }, fields: [{ name: "report", label: "Report", type: "textarea", need: true }] })) }] }) }) },
+  { id: "patient", hidden: true, under: "ward", icon: "steth", label: "Patient", title: () => (TH.patient(Kit.arg()) || {}).name || "Patient", render: () => { const pid = Kit.arg(), s = TH.stay(pid); return Do.workspace(pid, [Do.prescribe(pid, { pri: true }), Do.request(pid, "lab"), Do.request(pid, "imaging"), Do.request(pid, "tests"), Do.request(pid, "blood"), Do.consult(pid), Do.note(pid, "ward round"), Do.surgery(pid), s ? Do.move(s) : TH.visit(pid) ? Do.admit(pid) : "", s && s.state === "discharge signed" ? act({ type: "discharge.undone", pid, label: "Take back discharge", p: { stayId: s.id }, fields: [{ name: "reason", label: "Why", type: "textarea", need: true }] }) : Do.discharge(pid), act({ type: "patient.died", pid, label: "Record death", p: { patientId: pid }, fields: [{ name: "cause", label: "Cause of death", type: "textarea", need: true }], submit: "Record the death" })]); } }
+] });
+function own() { return TH.requests(r => r.dept === "tests" && !["resulted", "cancelled"].includes(r.state)); }
+function list() { const all = Kit.picked("scope", "team") === "all"; return TH.stays(s => s.bedId && !s.leftAt && (all || s.unitId === me().unitId)); }
+function consult(c) { return [c.state === "asked" ? act({ type: "consult.accepted", pid: c.patientId, key: c.id, label: "Will see", p: { consultId: c.id }, fields: [{ name: "when", label: "When", type: "select", options: ["within the hour", "today", "tomorrow"], need: true }] }) : "", act({ type: "consult.answered", pid: c.patientId, key: c.id, label: "Answer", p: { consultId: c.id }, fields: [{ label: "Question", locked: true, value: c.question, wide: true }, { name: "answer", label: "Your opinion", type: "textarea", need: true }, { name: "plan", label: "What you advise", type: "textarea" }] }), act({ type: "care.takenOver", pid: c.patientId, key: c.id, label: "Take over", p: { patientId: c.patientId, unitId: c.toUnitId, consultantId: ["cons", "hod"].includes(me().grade) ? me().id : undefined, consultId: c.id }, said: "Your team now looks after them" })]; }
+</script>
+</body>
+</html>

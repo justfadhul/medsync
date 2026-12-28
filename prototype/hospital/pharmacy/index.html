@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pharmacy · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Pharmacy session replaces it. */
+const { esc, table, card, act, btns, name, tag } = Kit, live = r => r.status === "active", check = () => TH.rx(r => live(r) && r.state === "sent to pharmacy"), give = () => TH.rx(r => live(r) && r.state === "checked"), out = () => TH.rx(r => live(r) && r.state === "dispensed" && ["take home", "outpatient"].includes(r.kind));
+const cols = act_ => [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Prescription", v: r => `<b>${esc(r.medicine)}</b><small>${esc(TH.rxLine(r).slice(r.medicine.length).trim())}</small>${r.answer ? `<small>Prescriber: ${esc(r.answer)}</small>` : ""}` }, { h: "Kind", v: r => tag(r.kind) }, { h: "Allergies", v: r => Kit.allergy(r.patientId) }, { h: "Paid", v: r => Kit.paid(r.id) }, { h: "", r: true, v: r => btns(act_(r)) }];
+Kit.desk({ id: "pharmacy", pages: [
+  { id: "work", group: "Work", label: "Prescriptions", icon: "pill", sub: "Check, dispense, hand over", count: () => check().length + give().length, render: () =>
+    card({ title: "To check", sub: "By a pharmacist", body: table({ id: "check", rows: check().reverse(), pid: r => r.patientId, none: "Nothing to check", cols: cols(r => [act({ type: "rx.checked", pid: r.patientId, key: r.id, label: "Checked", pri: true, p: { rxId: r.id }, said: "Checked" }), act({ type: "rx.queried", pid: r.patientId, key: r.id, label: "Ask", title: "Ask the prescriber", p: { rxId: r.id }, submit: "Ask", fields: [{ label: "Prescription", locked: true, value: TH.rxLine(r), source: TH.name(r.by), wide: true }, { name: "question", label: "Your question", type: "textarea", need: true }] }), stockOut(r)]) }) })
+    + card({ title: "To dispense", body: table({ id: "give", rows: give().reverse(), pid: r => r.patientId, none: "Nothing to dispense", cols: cols(r => [act({ type: "rx.dispensed", pid: r.patientId, key: r.id, label: "Dispense", pri: true, p: { rxId: r.id }, said: "Dispensed", fields: [{ label: "Prescription", locked: true, value: TH.rxLine(r), source: TH.name(r.by), wide: true }, { name: "qty", label: "How many", type: "number", min: 1, need: true }, { name: "unit", label: "Tablets, bottles", need: true }, { name: "batch", label: "Batch" }] }), stockOut(r)]) }) })
+    + card({ title: "To hand over", sub: "Medicines that go home", body: table({ id: "out", rows: out().reverse(), pid: r => r.patientId, none: "Nothing to hand over", cols: cols(r => [act({ type: "rx.collected", pid: r.patientId, key: r.id, label: "Handed over", p: { rxId: r.id }, fields: [{ name: "collectedBy", label: "Who took them", need: true }, { name: "told", label: "Explained how to take them", type: "check", need: true, wide: true }], map: v => ({ collectedBy: v.collectedBy }) })]) }) }) },
+  { id: "asked", group: "Work", label: "Questions sent", icon: "info", sub: "Waiting for the prescriber", count: () => TH.rx(r => live(r) && r.state === "query").length, render: () => card({ body: table({ rows: TH.rx(r => live(r) && r.state === "query"), pid: r => r.patientId, none: "No questions waiting", cols: [{ h: "Patient", v: r => name(r.patientId, TH.where(r.patientId)) }, { h: "Prescription", v: r => esc(TH.rxLine(r)) }, { h: "Question", v: r => esc(r.question) }, { h: "Asked of", v: r => esc(TH.name(r.by)) }] }) }) },
+  { id: "stock", group: "Wards", label: "Ward stock", icon: "clip", sub: "What wards have asked for", count: () => TH.stock({ state: "asked" }).length, render: () => card({ body: table({ rows: TH.stock().reverse(), none: "No ward has asked for stock", cols: [{ h: "What", v: s => `<b>${esc(s.what)}</b><small>${esc(s.qty)}</small>` }, { h: "For", v: s => esc(s.place) }, { h: "Asked", v: s => `${esc(TH.when(s.at))}<small>${esc(TH.name(s.by))}</small>` }, { h: "State", v: s => tag(s.state) }, { h: "", r: true, v: s => btns(s.state === "asked" ? act({ type: "stock.supplied", label: "Send", title: "Send stock", key: s.id, p: { stockId: s.id }, said: "Sent to the ward", fields: [{ label: "Asked for", locked: true, value: `${s.qty} ${s.what}`, source: s.place, wide: true }, { name: "qty", label: "How many you send", type: "number", min: 1, need: true }, { name: "batch", label: "Batch" }] }) : "") }] }) }) }
+] });
+function stockOut(r) { return r.outOfStock ? tag("Out of stock") : act({ type: "rx.outOfStock", pid: r.patientId, key: r.id, label: "Not in stock", title: "Out of stock", p: { rxId: r.id }, fields: [{ name: "instead", label: "What you have instead, for the prescriber to consider", wide: true }] }); }
+</script>
+</body>
+</html>

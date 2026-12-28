@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cashier · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Cashier session replaces it. */
+const { esc, table, card, act, btns, name, tag, money } = Kit;
+function owing() { const G = {}; for (const c of TH.charges({ state: "owing" })) (G[c.patientId] = G[c.patientId] || []).push(c); return Object.entries(G).map(([pid, L]) => ({ pid, L, sum: L.reduce((a, c) => a + c.amount, 0), last: L[L.length - 1].at })).sort((a, b) => a.last < b.last ? 1 : -1); }
+Kit.desk({ id: "cashier", pages: [
+  { id: "owing", group: "Money", label: "To pay", icon: "cash", sub: "Newest first. Care never waits for payment", count: () => owing().length, render: () => { const q = Kit.picked("find", "").trim().toLowerCase(), L = owing().filter(x => { const P = TH.patient(x.pid); return !q || (P.name + " " + P.hno).toLowerCase().includes(q); }); return Kit.filter("find", "Name or hospital number") + card({ body: table({ id: "owing", rows: L, pid: x => x.pid, none: "Nobody owes anything", cols: [{ h: "Patient", v: x => name(x.pid) }, { h: "For", v: x => esc(x.L.slice(-3).map(c => c.name).join(", ") + (x.L.length > 3 ? ` and ${x.L.length - 3} more` : "")) }, { h: "Owing", v: x => `<b>${esc(money(x.sum))}</b>` }, { h: "", r: true, v: x => btns(pay(x), waive(x)) }] }) }); } },
+  { id: "payments", group: "Money", label: "Receipts", icon: "file", sub: "Payments taken, newest first", render: () => card({ body: table({ rows: TH.payments().reverse(), pid: p => p.patientId, none: "No payments yet", cols: [{ h: "Receipt", v: p => `<b>${esc(p.receiptNo)}</b><small>${esc(TH.when(p.at))} · ${esc(TH.name(p.by))}</small>` }, { h: "Patient", v: p => name(p.patientId, "") }, { h: "For", v: p => esc(p.chargeIds.map(i => (TH.one("charges", i) || {}).name).join(", ")) }, { h: "Paid", v: p => `${esc(money(p.amount))}<small>${esc(p.method)}</small>` }, { h: "", r: true, v: p => { const C = p.chargeIds.map(i => TH.one("charges", i)).filter(c => ["paid", "refund due"].includes(c.state)); return btns(Kit.btn("Receipt", () => receipt(p)), C.length ? act({ type: "charge.refunded", pid: p.patientId, key: p.id, label: "Give back", title: "Give money back", p: {}, fields: [{ name: "chargeIds", label: "What for", type: "picks", options: C.map(c => [c.id, `${c.name}, ${money(c.amount)}`]), need: true }, { name: "reason", label: "Why", type: "textarea", need: true }] }) : tag("Given back")); } }] }) }) },
+  { id: "till", group: "Money", label: "Close the till", icon: "check", sub: "Count the cash at the end of a shift", acts: () => act({ type: "till.closed", label: "Close the till", pri: true, fields: [{ name: "counted", label: "Cash counted", unit: "UGX", type: "number", min: 0, need: true }, { name: "note", label: "Note" }] }), render: () => Kit.stats([["Taken today", money(TH.payments(p => p.at.slice(0, 10) === TH.today()).reduce((a, p) => a + p.amount, 0))], ["In cash", money(TH.payments(p => p.at.slice(0, 10) === TH.today() && p.method === "cash").reduce((a, p) => a + p.amount, 0))], ["Receipts", TH.payments(p => p.at.slice(0, 10) === TH.today()).length]]) + card({ title: "Till counts", body: table({ rows: TH.tills().reverse(), none: "Not counted yet", cols: [{ h: "When", v: t => `${esc(TH.when(t.at))}<small>${esc(TH.name(t.by))}</small>` }, { h: "Counted", v: t => esc(money(t.counted)) }, { h: "Expected", v: t => esc(money(t.expected)) }, { h: "Difference", v: t => esc(money(t.counted - t.expected)) }] }) }) }
+] });
+const pick = x => ({ name: "chargeIds", label: "What for", type: "picks", options: x.L.map(c => [c.id, `${c.name}, ${money(c.amount)}`]), value: x.L.map(c => c.id), need: true });
+function pay(x) { return act({ type: "payment.taken", pid: x.pid, label: "Take payment", pri: true, p: { patientId: x.pid }, submit: "Paid", said: "Payment taken", fields: [pick(x), { name: "method", label: "How", type: "select", options: ["cash", "mobile money", "card", "scheme"], need: true }, { name: "payer", label: "Paid by" }] }); }
+function waive(x) { return act({ type: "charge.waived", pid: x.pid, label: "Waive", title: "Waive charges", p: {}, fields: [Object.assign(pick(x), { value: [] }), { name: "reason", label: "Why", type: "textarea", need: true }] }); }
+function receipt(p) { Kit.open({ title: "Receipt " + p.receiptNo, sub: TH.hospital().name, size: "sm", body: Kit.patientBand(p.patientId) + card({ body: Kit.lines(p.chargeIds.map(i => TH.one("charges", i)).map(c => ({ t: c.name, r: esc(money(c.amount)) }))) }) + Kit.facts([["Total", money(p.amount)], ["Method", Kit.cap(p.method)], ["When", TH.when(p.at)], ["Taken by", TH.name(p.by)]]), foot: () => Kit.btn("Print", () => window.print(), { pri: true }) }); }
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clinics · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Clinics session replaces it. */
+const { esc, table, card, act, btns, name, tag } = Kit, clinic = id => (TH.one("clinics", id) || {}).name || "";
+const all = () => TH.visits(v => !v.closedAt && (v.queue || "").startsWith("clinic:")), pick = () => Kit.picked("clinic", "all"), line = () => all().filter(v => pick() === "all" || v.queue === "clinic:" + pick());
+const choose = () => Kit.select("clinic", [["all", "All clinics"], ...Do.lists.clinics()], "all", "Clinic"), ahead = () => TH.bookings(b => ["booked", "confirmed"].includes(b.state) && (pick() === "all" || b.clinicId === pick())).sort((a, b) => (a.date + a.time) < (b.date + b.time) ? -1 : 1);
+Kit.desk({ id: "clinics", pages: [
+  { id: "line", group: "Today", label: "The line", icon: "users", sub: "Checked in and waiting", count: () => all().length, acts: choose, render: () => card({ body: table({ rows: line(), pid: v => v.patientId, none: "Nobody is in the line", cols: [{ h: "Patient", v: v => name(v.patientId) }, { h: "Clinic", v: v => esc(clinic(v.queue.slice(7))) }, { h: "Came for", v: v => esc(v.reason) }, { h: "Came", v: v => esc(TH.time(v.at)) }, { h: "Observations", v: v => { const o = TH.latestObs(v.patientId); return o && o.at >= v.at ? "Taken " + esc(TH.time(o.at)) : ""; } }, { h: "State", v: v => tag(v.state) }, { h: "", r: true, v: v => btns(Do.obs(v.patientId), ["waiting", "at tests"].includes(v.state) ? Do.callIn(v.id) : "", ["waiting", "called", "at tests"].includes(v.state) ? Do.see(v.id) : "", Kit.openBtn(v.patientId)) }] }) }) },
+  { id: "bookings", group: "Ahead", label: "Bookings", icon: "cal", sub: "Who is coming, and when", count: () => ahead().length, acts: choose, render: () => card({ body: table({ rows: ahead(), pid: b => b.patientId, none: "Nothing booked", cols: [{ h: "Patient", v: b => name(b.patientId) }, { h: "Day", v: b => esc(`${TH.day(b.date)} ${b.time || ""}`) }, { h: "Clinic", v: b => esc(clinic(b.clinicId)) }, { h: "Reason", v: b => esc(b.reason) }, { h: "State", v: b => tag(b.state) }, { h: "", r: true, v: b => btns(act({ type: "booking.changed", pid: b.patientId, key: b.id, label: "Change", title: "Change the booking", p: { bookingId: b.id }, fields: () => [{ name: "date", label: "Day", type: "select", options: Do.lists.clinicDays(b.clinicId), need: true }, { name: "time", label: "Time", type: "time" }] }), b.date <= TH.today() ? act({ type: "booking.missed", pid: b.patientId, key: b.id, label: "Did not come", p: { bookingId: b.id } }) : "") }] }) }) },
+  { id: "refills", group: "Ahead", label: "Refills asked for", icon: "pill", sub: "From patients' phones", count: () => TH.refills({ state: "asked" }).length, render: () => card({ body: table({ rows: TH.refills({ state: "asked" }), pid: r => r.patientId, none: "No refills waiting", cols: [{ h: "Patient", v: r => name(r.patientId) }, { h: "Medicine", v: r => esc(TH.rxLine(TH.one("rx", r.rxId))) }, { h: "Asked", v: r => esc(TH.when(r.at)) }, { h: "", r: true, v: r => btns(act({ type: "refill.answered", pid: r.patientId, key: r.id, label: "Answer", title: "Answer the refill", p: { refillId: r.id }, fields: [{ name: "agreed", label: "Answer", type: "select", options: [["yes", "Agree"], ["no", "Come in first"]], need: true }, { name: "note", label: "Note for the patient" }], map: v => ({ agreed: v.agreed === "yes", note: v.note }) })) }] }) }) },
+  { id: "patient", hidden: true, under: "line", icon: "clinic", label: "Patient", title: () => (TH.patient(Kit.arg()) || {}).name || "Patient", render: () => { const pid = Kit.arg(), v = TH.visit(pid), s = TH.stay(pid); if (!v) return Do.workspace(pid, [Do.book(pid)]); return Do.workspace(pid, [["waiting", "called", "at tests"].includes(v.state) ? Do.see(v.id) : act({ type: "visit.paused", pid, label: "Send for tests", p: { visitId: v.id }, said: "Sent for tests" }), Do.obs(pid), Do.request(pid, "lab"), Do.request(pid, "imaging"), Do.request(pid, "tests"), Do.prescribe(pid, { home: true }), Do.book(pid, { label: "Book next visit" }), Do.surgery(pid, { urgency: "planned" }), Do.consult(pid), Do.note(pid, "plan"), s ? "" : Do.admit(pid), act({ type: "visit.queued", pid, label: "Send to emergency", p: { visitId: v.id, queue: "emergency" }, said: "Sent to emergency" }), s ? "" : Do.discharge(pid), s ? "" : Do.close(v.id)]); } }
+] });
+</script>
+</body>
+</html>

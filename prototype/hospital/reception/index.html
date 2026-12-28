@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reception · Tether Hospital</title>
+<link rel="stylesheet" href="../core/kit.css">
+</head>
+<body>
+<script src="../core/record.js"></script>
+<script src="../core/cast.js"></script>
+<script src="../core/desks.js"></script>
+<script src="../core/kit.js"></script>
+<script src="../core/forms.js"></script>
+<script>
+/* The starter desk: small, and everything on it works. The Reception session replaces it. */
+const { esc, table, card, act, btns, name, tag, when } = Object.assign({ when: TH.when }, Kit);
+const clinic = id => (TH.one("clinics", id) || {}).name || "";
+const booked = f => TH.bookings(b => f(b) && ["booked", "confirmed"].includes(b.state)).sort((a, b) => (a.date + a.time) < (b.date + b.time) ? -1 : 1);
+const here = v => !v.closedAt && v.state !== "admitted";
+Kit.desk({ id: "reception", pages: [
+  { id: "today", group: "Today", label: "Expected today", icon: "cal", sub: "Booked for today and not here yet", count: () => booked(b => b.date === TH.today()).length, acts: () => Do.register({ label: "New patient" }), render: () => card({ body: table({ pid: b => b.patientId, rows: booked(b => b.date === TH.today()), none: "Everyone booked for today is here", cols: [
+    { h: "Patient", v: b => name(b.patientId) }, { h: "Time", v: b => esc(b.time || "Any time") }, { h: "Clinic", v: b => esc(clinic(b.clinicId)) }, { h: "State", v: b => tag(b.state) },
+    { h: "", r: true, v: b => btns(Do.checkIn(b.patientId, { booking: b, pri: true }), act({ type: "booking.missed", pid: b.patientId, label: "Did not come", p: { bookingId: b.id } })) }] }) }) },
+  { id: "new", group: "Today", label: "New patient", icon: "plus", sub: "Register someone who has never been here", render: () => card({ title: "Who has come?", pad: true, body: btns(Do.register({ label: "Register a new patient" }), Do.unknown()) }) + card({ title: "Checked in today", body: waiting() }) },
+  { id: "find", group: "Today", label: "Find and check in", icon: "search", sub: "Someone who has been here before", render: () => { const q = Kit.picked("find", ""), L = q.trim() ? TH.find(q) : ["wk2", "wk3", "wk4"].map(TH.patient).filter(Boolean); return Kit.filter("find", "Name, hospital number or phone") + card({ title: q.trim() ? "Found" : "Seen here lately", body: table({ rows: L, pid: p => p.id, none: "Nobody found", cols: [{ h: "Patient", v: p => name(p.id) }, { h: "Where", v: p => esc(TH.where(p.id)) }, { h: "Allergies", v: p => Kit.allergy(p.id) }, { h: "", r: true, v: p => p.died ? "" : btns(TH.visit(p.id) || TH.stay(p.id) ? "" : Do.checkIn(p.id, { pri: true }), Do.book(p.id), Do.allergy(p.id)) }] }) }); } },
+  { id: "here", group: "In the building", label: "Checked in", icon: "users", count: () => TH.visits(here).length, sub: "Everyone with an open visit", render: () => card({ body: waiting() }) },
+  { id: "unknown", group: "In the building", label: "Unknown patients", icon: "user", count: () => TH.patients(p => p.unknown).length, sub: "People we don't have a name for yet", render: () => card({ body: table({ rows: TH.patients(p => p.unknown), pid: p => p.id, none: "No unknown patients", cols: [{ h: "Patient", v: p => name(p.id) }, { h: "Marks", v: p => esc(p.marks || "") }, { h: "Where", v: p => esc(TH.where(p.id)) }, { h: "", r: true, v: p => btns(Do.identify(p.id), Do.join(p.id)) }] }) }) },
+  { id: "bookings", group: "Later", label: "Bookings", icon: "cal", sub: "The days ahead", render: () => card({ body: table({ rows: booked(b => b.date > TH.today()), pid: b => b.patientId, none: "Nothing booked ahead", cols: [{ h: "Patient", v: b => name(b.patientId) }, { h: "Day", v: b => esc(`${TH.day(b.date)} ${b.time || ""}`) }, { h: "Clinic", v: b => esc(clinic(b.clinicId)) }, { h: "State", v: b => tag(b.state) }, { h: "", r: true, v: b => btns(move(b), act({ type: "booking.cancelled", pid: b.patientId, label: "Cancel", title: "Cancel the booking", p: { bookingId: b.id }, fields: [{ name: "reason", label: "Why", need: true, wide: true }] })) }] }) }) }
+] });
+function move(b) { return act({ type: "booking.changed", pid: b.patientId, label: "Change", title: "Change the booking", p: { bookingId: b.id }, fields: () => [{ name: "date", label: "Day", type: "select", options: Do.lists.clinicDays(b.clinicId), need: true }, { name: "time", label: "Time", type: "time" }] }); }
+function waiting() { return table({ id: "here", rows: TH.visits(here).reverse(), pid: v => v.patientId, none: "Nobody is checked in", cols: [{ h: "Patient", v: v => name(v.patientId) }, { h: "Came for", v: v => esc(v.reason) }, { h: "Came", v: v => esc(when(v.at)) }, { h: "Where now", v: v => esc(TH.where(v.patientId)) }, { h: "State", v: v => tag(v.state) }, { h: "Visit fee", v: v => Kit.paid(v.id) }] }); }
+</script>
+</body>
+</html>
