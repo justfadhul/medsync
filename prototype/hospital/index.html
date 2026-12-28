@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tether Hospital</title>
+<link rel="stylesheet" href="core/kit.css">
+</head>
+<body>
+<script src="core/record.js"></script>
+<script src="core/cast.js"></script>
+<script src="core/desks.js"></script>
+<script src="core/kit.js"></script>
+<script src="core/forms.js"></script>
+<script>
+/* The front door: every desk, sign in as anyone, the six patient walks, and a fresh start. */
+const { esc, btn, btns, card, stats, tag, ic } = Kit;
+const again = () => Kit.ask({ title: "Start the day again", text: "Everything recorded since the morning goes, on every open desk. The hospital returns to 10:30 on Tuesday 15 December.", yes: "Start again", then: () => { TH.reset(); Kit.walk.stop(); Kit.toast("The day has started again"); } });
+const walkCard = id => {
+  const w = Walk.get(id), P = w.pid && TH.patient(w.pid), done = w.steps.filter(s => s.done).length, next = w.next === null ? null : w.steps[w.next];
+  return `<section class="card walk"><div class="card-b"><h3>${esc(w.name)}</h3><p class="help">${esc(w.about)}</p>
+    <p class="path">${[...new Set(w.steps.map(s => s.desk))].map(d => esc(Kit.deskName(d))).join(" · ")}</p>
+    <p class="help">${esc(w.finished ? `All ${w.steps.length} steps done` : done ? `${done} of ${w.steps.length} steps done. Next: ${next.text}` : `${w.steps.length} steps${P ? ", with " + P.name : ", with someone new"}`)}</p>
+    ${btns(w.finished ? "" : btn(done ? "Carry on" : "Start this walk", () => Kit.walk.start(id), { attrs: `data-walk-start="${id}"` }), P && done ? btn("Trail", () => Kit.record(P.id, "trail"), { ghost: true }) : "")}</div></section>`;
+};
+Kit.desk({ id: "front", render: () => {
+  const me = TH.me(), beds = TH.beds();
+  return `<div class="ph"><span class="glyph">${ic("home")}</span><div class="t"><h1>Tether Hospital</h1><p>${esc(TH.hospital().name)}. Thirteen desks, one shared record. What you do at one desk shows at the others.</p></div>
+    <div class="acts">${btn("Sign in as someone", Kit.people, { pri: true, attrs: 'data-signin="1"' })}${btn("Find a patient", () => Kit.find())}${btn("Start the day again", again)}</div></div>`
+    + stats([["In beds", beds.filter(b => b.state === "occupied").length, `${beds.filter(b => b.state === "free").length} beds free`], ["In emergency", TH.queue("emergency").length], ["Waiting for a bed", TH.stays({ state: "bed requested" }).length], ["Staff on today", TH.onDuty().length]])
+    + `<h2 class="h2">Desks</h2>${Kit.deskTiles()}<h2 class="h2">Follow one patient</h2><div class="walks">${WALKS.map(w => walkCard(w.id)).join("")}</div>`;
+} });
+</script>
+</body>
+</html>

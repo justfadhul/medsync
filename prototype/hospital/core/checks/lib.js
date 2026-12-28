@@ -1,0 +1,10 @@
+/* Shared by the checks: a small server for the hospital folder, and a browser. Needs Node and Playwright, nothing else. */
+const http = require("http"), fs = require("fs"), path = require("path"), ROOT = path.resolve(__dirname, "../..");
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const serve = () => new Promise(done => { const s = http.createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); } if (f.endsWith("/")) f += "index.html"; fs.readFile(f, (e, b) => { if (e) { r.writeHead(e.code === "ENOENT" ? 404 : 500); return r.end(); } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "no-store" }); r.end(b); }); }).listen(0, "127.0.0.1", () => done({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() })); });
+const browser = () => require("playwright").chromium.launch();
+const DESKS = ["reception", "nursing", "doctor", "emergency", "clinics", "theatre", "maternity", "lab", "imaging", "pharmacy", "cashier", "phone", "admin"];
+/* collects what goes wrong on a page. The web font is allowed to fail: a check may run offline. */
+const listen = (page, at, out) => { page.on("console", m => { if (["error", "warning"].includes(m.type()) && !/fonts\.g/.test(m.text() + (m.location().url || ""))) out.push(`${at()}: ${m.type()} ${m.text().slice(0, 300)}`); }); page.on("pageerror", e => out.push(`${at()}: page error ${String(e.stack).slice(0, 400)}`)); page.on("response", r => { if (r.status() >= 400 && !/fonts\.g|favicon/.test(r.url())) out.push(`${at()}: ${r.status()} ${r.url()}`); }); };
+const args = name => { const i = process.argv.indexOf("--" + name); return i < 0 ? null : process.argv[i + 1] || true; };
+module.exports = { serve, browser, DESKS, listen, args, ROOT };
