@@ -1,0 +1,19 @@
+const {chromium}=require('playwright'),S=''+__dirname+'/';(async()=>{const b=await chromium.launch();await Promise.all([[0,1440,'light'],[1,1440,'dark'],[2,390,'light']].map(async([i,w,c])=>{const o=[],E=[];const g=await b.newPage({viewport:{width:w,height:1000},colorScheme:c});g.on('pageerror',e=>E.push(e.message));g.on('console',m=>m.type()=='error'&&!/ERR_|Failed to load/.test(m.text())&&E.push(m.text()));g.setDefaultTimeout(6000);
+const ev=f=>g.evaluate(f),n=()=>ev(()=>euDosN()),sx=async t=>{const s=await ev(()=>document.documentElement.scrollWidth-innerWidth);if(s>0)o.push('SCROLL '+t+s)};
+try{await g.goto('file://'+S+'../pub/doctor-desk-emergency-preview.html');await g.waitForTimeout(400);if(i<2)await (await g.$('#side')).screenshot({path:S+`k${i}s.png`});
+await ev(()=>{EUX.kv='list';location.hash='#jobs'});await g.waitForTimeout(300);await g.screenshot({path:S+`k${i}p.png`,fullPage:true});await sx('page');o.push('n '+await n());
+o.push(await ev(()=>['test','treat','check','talk','debrief'].map(k=>k+': '+euDos(true).filter(x=>x.g==k).map(x=>(x.wait?'~':'')+x.t+'/'+x.p.name.split(' ')[0]).join(', ')).join('\n   ')));
+for(const k of ['test','treat','check','talk','debrief','all']){await g.click(`.eu-dof [data-eudk="${k}"]`);await g.waitForTimeout(80);await sx(k)}
+await g.waitForTimeout(150);await g.screenshot({path:S+`k${i}u.png`,fullPage:true});await sx('unit');
+// every button on the unit page works
+const A=await ev(()=>[...document.querySelectorAll('.eu-dol .list .btn')].map(x=>x.outerHTML.match(/data-eu\w+|data-result|href/)[0]));o.push([...new Set(A)].join(' '));
+for(const a of new Set(A)){const q=await g.$(`.eu-dol .list .btn[${a}]`);if(!q)continue;const h0=await ev(()=>JSON.stringify([location.hash,dlg.open,document.querySelector('.page').innerText]));await q.click();await g.waitForTimeout(350);const h1=await ev(()=>JSON.stringify([location.hash,dlg.open,document.querySelector('.page').innerText]));if(h0===h1)o.push('FAIL no effect '+a);await ev(()=>{if(dlg.open)dlg.close();EUX.kv='list';location.hash='#jobs'});await g.waitForTimeout(250)}
+
+await ev(()=>euWcDlg(pt('e5')));await g.waitForTimeout(350);await g.screenshot({path:S+`k${i}w.png`});await sx('wc');for(let t=0;t<30;t++){const q=await ev(()=>{const p=pt('e5'),a=EUX.wc.e5||{},k=euWcQ(p).find(k=>!euWcA(a[k]));if(k){EUX.wt=EU_W1.includes(k)?1:2;euWcDraw(p)}return k});if(!q)break;await g.click(`dialog [data-euwq="${q}"]`)}o.push('wc '+await ev(()=>document.querySelector('[data-euwcf]').textContent));await g.click('[data-euyx="fin"]').catch(()=>{});await ev(()=>dlg.close());await g.waitForTimeout(200);
+o.push('after wc '+await ev(()=>euDos().filter(x=>x.p.id=='e5').map(x=>x.t).join('; ')));
+await ev(()=>euDebDlg('e2'));await g.waitForTimeout(350);await g.click('[data-eudq="ok"]');await g.fill('[data-eudi="s"]','Arrest on arrival, pulse back at 09:06');await g.click('[data-eudq="top"][data-t="Roles"]');await g.click('[data-eudq="top"][data-t="Equipment"][data-v="i"]');await g.fill('[data-eudat]','Check the suction every morning');await g.click('[data-eudq="add"]');await g.screenshot({path:S+`k${i}d.png`});await sx('deb');o.push('sum kept '+await ev(()=>document.querySelector('[data-eudi="s"]').value.length>5));
+await g.click('[data-eudq="save"]');await g.waitForTimeout(400);o.push('dlg open '+await ev(()=>dlg.open)+' actions '+await ev(()=>EU_DOS.map(x=>x.t+'>'+x.by+'/'+x.src).join(';')));
+// every role
+o.push(await ev(()=>EU_STAFF.filter(s=>slotNow(s.id)).map(s=>{WD.me=s.id;route();return s.id+' '+euDosN()}).join(', ')));
+const small=await ev(()=>innerWidth>720?0:[...document.querySelectorAll('.page button,.page select')].filter(x=>{const r=x.getBoundingClientRect();return r.height&&r.height<39.5}).length);if(small)o.push('SMALL '+small);
+}catch(e){o.push('FAIL '+e.message.slice(0,300))}console.log('==',w,c,E,'\n '+(i?o.filter(x=>/FAIL|SCROLL|SMALL/.test(x)):o).join('\n '))}));await b.close()})()
