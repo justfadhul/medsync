@@ -66,6 +66,8 @@ function open(o) {
   let downOn = null; el.addEventListener("pointerdown", e => { downOn = e.target; }); el.addEventListener("click", e => { if (e.target === el && downOn === el && !o.still) d.close(); });
   el.showModal(); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in"))); return d;
 }
+/* a published page sits in a frame that may not print, so no dead button there */
+const printBtn = o => g.top === g.self ? btn("Print", () => g.print(), o) : "";
 const ask = o => open({ title: o.title, size: "sm", body: `<p>${esc(o.text)}</p>`, foot: d => btn("Cancel", () => d.close(), { ghost: true }) + btn(o.yes || "Yes", () => { d.close(); o.then(); }, { pri: true }) });
 
 /* ── forms ──
@@ -129,7 +131,7 @@ function trail(f, o) {
 function record(pid, tab) {
   const key = "rec|" + pid; if (tab) ui[key] = tab; else if (!ui[key]) ui[key] = "now";
   const T = [["now", "Now"], ["tests", "Tests"], ["medicines", "Medicines"], ["notes", "Notes"], ["visits", "Visits"], ["trail", "Trail"]];
-  return open({ title: "Patient record", size: "wide", foot: d => btn("Print", () => g.print(), { ghost: true, icon: "print" }) + btn("Close", () => d.close()), body: d => {
+  return open({ title: "Patient record", size: "wide", foot: d => printBtn() + btn("Close", () => d.close()), body: d => {
     const P = TH.patient(pid); if (!P) return empty("No such patient"); const t = ui[key], o = TH.latestObs(pid), s = TH.stay(pid), v = TH.visit(pid);
     const tabs = `<div class="seg noprint" role="group" aria-label="Parts of the record">${T.map(([k, l]) => `<button type="button" aria-pressed="${k === t}" ${on(() => { ui[key] = k; d.draw(); })}>${l}</button>`).join("")}</div>`;
     const more = (o2, L) => L.length ? card({ title: o2, body: lines(L) }) : "";
@@ -157,7 +159,7 @@ function find(then) {
 /* ── the frame ── */
 let D = null, lastHtml = "";
 const url = (desk, page) => `${ROOT}${desk === "front" ? "" : desk + "/"}index.html${page ? "#" + page : ""}`;
-function go(desk, page, as) { if (as) { try { TH.signIn(as, desk); } catch (x) { } } if (D && D.id === desk) { if (page && location.hash.slice(1) !== page) location.hash = page; else draw(); } else location.href = url(desk, page); }
+function go(desk, page, as) { if (as) { try { TH.signIn(as, desk); } catch (x) { } } if (D && D.id === desk) { if (page && location.hash.slice(1) !== page) location.hash = page; else draw(); } else { mem("sessionStorage", "th.goto", page ? `${desk}#${page}` : null); location.href = url(desk, page); } }
 const page = () => { const id = decodeURIComponent(location.hash.slice(1)).split("/")[0], L = D.pages.filter(p => p.render); return L.find(p => p.id === id) || L[0]; };
 const arg = () => decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/");
 /* opens one patient on this desk: its page with id "patient", if it has one, else the shared record */
@@ -219,8 +221,9 @@ function desk(o) {
   doc.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.ui; if (k) { ui[k] = e.target.value; draw(true); } });
   doc.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && D.id !== "phone") { e.preventDefault(); if (!open_.length) find(); } });
   setInterval(() => { const c = $("[data-clock]"), t = `${TH.day(TH.now())} ${TH.time(TH.now())}`; if (c && c.textContent !== t) { c.textContent = t; if (!open_.length && !(doc.activeElement && doc.activeElement.closest("#page"))) draw(); } }, 5000);
+  const to = String(mem("sessionStorage", "th.goto") || "").split("#"); mem("sessionStorage", "th.goto", null); if (to[0] === o.id && to[1] && !location.hash) location.hash = to[1];   // some viewers drop the page from a link
   queueMicrotask(paint);                                 // after the page's own script has finished, so its helpers exist
   if (TH.startedAgain) toast("The hospital was updated, so the day has started again", "info");
 }
-g.Kit = { root: ROOT, desk, draw, go, url, page, ui, icons: Object.keys(ICONS), esc, ic, cap, plural, money, initials, tag, band, from, draft, news, level, flag, paid, allergy, who, name, patientBand, obsFacts, btn, btns, on, act, emit, card, stats, facts, lines, table, seg, picked, select, filter, empty, trail, deskName, deskTiles, open, ask, form, record, find, people, desks, arg, openBtn, pages: () => (D.pages || []).filter(p => !p.hidden).map(p => p.id), toast, theme, foot, walk: { start: startWalk, stop: stopWalk, id: walkId, go: goStep } };
+g.Kit = { root: ROOT, desk, draw, go, url, page, ui, icons: Object.keys(ICONS), esc, ic, cap, plural, money, initials, tag, band, from, draft, news, level, flag, paid, allergy, who, name, patientBand, obsFacts, btn, btns, on, act, emit, card, stats, facts, lines, table, seg, picked, select, filter, empty, trail, deskName, deskTiles, open, ask, form, record, find, people, desks, arg, openBtn, printBtn, pages: () => (D.pages || []).filter(p => !p.hidden).map(p => p.id), toast, theme, foot, walk: { start: startWalk, stop: stopWalk, id: walkId, go: goStep } };
 })(window);

@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cashier · Tether Hospital</title>
+<meta name="claude:search" content="The Cashier desk of the Tether Hospital prototype. Staff work through their lists here and the other desks see it. All patients and staff are invented.">
 <link rel="stylesheet" href="../core/kit.css">
 </head>
 <body>
@@ -24,7 +25,7 @@ Kit.desk({ id: "cashier", pages: [
 const pick = x => ({ name: "chargeIds", label: "What for", type: "picks", options: x.L.map(c => [c.id, `${c.name}, ${money(c.amount)}`]), value: x.L.map(c => c.id), need: true });
 function pay(x) { return act({ type: "payment.taken", pid: x.pid, label: "Take payment", pri: true, p: { patientId: x.pid }, submit: "Paid", said: "Payment taken", fields: [pick(x), { name: "method", label: "How", type: "select", options: ["cash", "mobile money", "card", "scheme"], need: true }, { name: "payer", label: "Paid by" }] }); }
 function waive(x) { return act({ type: "charge.waived", pid: x.pid, label: "Waive", title: "Waive charges", p: {}, fields: [Object.assign(pick(x), { value: [] }), { name: "reason", label: "Why", type: "textarea", need: true }] }); }
-function receipt(p) { Kit.open({ title: "Receipt " + p.receiptNo, sub: TH.hospital().name, size: "sm", body: Kit.patientBand(p.patientId) + card({ body: Kit.lines(p.chargeIds.map(i => TH.one("charges", i)).map(c => ({ t: c.name, r: esc(money(c.amount)) }))) }) + Kit.facts([["Total", money(p.amount)], ["Method", Kit.cap(p.method)], ["When", TH.when(p.at)], ["Taken by", TH.name(p.by)]]), foot: () => Kit.btn("Print", () => window.print(), { pri: true }) }); }
+function receipt(p) { Kit.open({ title: "Receipt " + p.receiptNo, sub: TH.hospital().name, size: "sm", body: Kit.patientBand(p.patientId) + card({ body: Kit.lines(p.chargeIds.map(i => TH.one("charges", i)).map(c => ({ t: c.name, r: esc(money(c.amount)) }))) }) + Kit.facts([["Total", money(p.amount)], ["Method", Kit.cap(p.method)], ["When", TH.when(p.at)], ["Taken by", TH.name(p.by)]]), foot: d => Kit.printBtn({ pri: true }) || Kit.btn("Close", () => d.close()) }); }
 </script>
 </body>
 </html>

@@ -44,16 +44,16 @@ async function run() {
       const st = await g.evaluate(([id, i]) => { const w = Walk.get(id), s = w.steps[i]; return { desk: s.desk, at: s.at, as: s.as === "patient" ? "pt:" + w.pid : s.as, text: s.text, baby: !!s.baby, ward: !!s.ward, need: s.need || [] }; }, [id, i]); at = `walk ${id} step ${i + 1} (${st.desk})`;
       /* sign in the way a person does: the desk's own list of people */
       await g.goto(`${srv.url}${st.desk}/index.html#${st.at}`); await g.waitForFunction(() => window.TH && document.querySelector("#app main"));
-      stuck = await signIn(g, st); const tries = {}, used = {};
+      stuck = await signIn(g, st); const tries = {}, used = {}; let first = "";
       for (let turn = 0; turn < 24 && !stuck; turn++) {
         const s = await g.evaluate(([id, i]) => { const w = Walk.get(id), s = w.steps[i]; return { done: s.done, left: s.left, pid: w.pid, baby: w.pid && (TH.patients({ motherId: w.pid })[0] || {}).id }; }, [id, i]);
         if (s.done) break; if (!s.left.length) { stuck = "The record doesn't show it"; break; }
         let ok = false, why = "";
         for (const type of [...new Set(s.left)]) {
-          const o = [].concat((STEP[`${id}.${i}`] || {})[type] || {}), n = used[type] || 0, say = Object.assign({}, SAY[type], o[Math.min(n, o.length - 1)]), r = await press(g, { type, pid: st.ward ? null : st.baby ? s.baby : s.pid, say, st }).catch(e => String(e.message).split("\n")[0]);
+          const o = [].concat((STEP[`${id}.${i}`] || {})[type] || {}), n = used[type] || 0, say = Object.assign({}, SAY[type], o[Math.min(n, o.length - 1)]), r = await press(g, { type, pid: st.ward ? null : st.baby ? s.baby : s.pid, say, st }).catch(e => String(e.message).replace(/\s+/g, " ").slice(0, 700));
           if (r === true) { used[type] = n + 1; ok = true; break; } why = `${type}: ${r}`;
         }
-        if (!ok) { tries.n = (tries.n || 0) + 1; if (tries.n > 1) stuck = why; await g.goto(`${srv.url}${st.desk}/index.html#${st.at}`); await wait(120); }
+        if (!ok) { tries.n = (tries.n || 0) + 1; if (tries.n === 1) first = why; else why += " | first: " + first; if (tries.n > 1) stuck = why; await g.goto(`${srv.url}${st.desk}/index.html#${st.at}`); await wait(120); }
       }
       if (!stuck && !(await g.evaluate(([id, i]) => Walk.get(id).steps[i].done, [id, i]))) stuck = "Pressed everything, but the step isn't done";
       log.push(`  ${stuck ? "STUCK" : "ok   "} ${String(i + 1).padStart(2)}  ${st.desk.padEnd(10)} ${st.text}${stuck ? "\n         " + stuck : ""}`);
@@ -74,7 +74,8 @@ async function signIn(g, st) {
   const f = g.locator("dialog[open] [data-find]"); await f.fill(who); const h = g.locator(`dialog[open] [data-staff="${st.as}"]`); if (!(await h.count())) return `${who} is not on the sign-in list`; await h.first().click(); await g.waitForFunction(as => (TH.me() || {}).id === as, st.as); await wait(200); return null;
 }
 async function press(g, { type, pid, say, st }) {
-  await g.waitForFunction(() => !document.querySelector("dialog[open]")).catch(() => { });
+  for (let i = 0; i < 4 && await g.locator("dialog[open]").count(); i++) { await g.keyboard.press("Escape"); await wait(180); }   // a form left open by the step before would swallow the click
+  if (await g.locator("dialog[open]").count()) { await g.reload(); await wait(250); }
   const key = say.key, sel = `[data-do="${type}"]${pid ? `[data-patient="${pid}"]` : ""}${key ? `[data-key="${key}"]` : ""}:visible`, find = async () => { const L = g.locator(sel); for (let i = 0, n = await L.count(); i < n; i++) if ((await L.nth(i).getAttribute("aria-disabled")) !== "true" && !(await L.nth(i).isDisabled())) return L.nth(i); return null; };
   let b = await find(), more = g.locator(".more button:visible"); if (!b && await more.count()) { await more.first().click(); await wait(80); b = await find(); }
   if (!b && pid) { const o = g.locator(`[data-open="${pid}"]:visible`).first(); if (await o.count()) { await o.click(); await wait(200); b = await find(); } }
@@ -83,13 +84,14 @@ async function press(g, { type, pid, say, st }) {
   const n0 = await g.evaluate(() => TH.audit({ fromStart: false }).length); await b.click(); await wait(120);
   for (let k = 0; k < 3; k++) {                                             // some forms come in two parts
     const send = g.locator("[data-submit]:visible").last(); if (!(await send.count())) break;
-    const miss = await fill(g, send, say, type); if (miss) return miss; await send.click(); await wait(330);
-    const err = g.locator("[role=alert]:visible"); if (await err.count()) { const t = await err.last().innerText(); const x = g.locator("dialog[open] button", { hasText: "Cancel" }); if (await x.count()) await x.first().click(); await wait(200); return `refused: ${t}`; }
+    const miss = await fill(g, send, say, type); if (miss) { await close(g); return miss; } await send.click(); await wait(330);
+    const err = g.locator("[role=alert]:visible"); if (await err.count()) { const t = await err.last().innerText(); await close(g); return `refused: ${t}`; }
   }
-  const x = g.locator("dialog[open] button[aria-label=Close]"); if (await x.count()) { await x.last().click(); await wait(200); }
+  await close(g);
   return (await g.evaluate(() => TH.audit({ fromStart: false }).length)) > n0 ? true : "pressed it, nothing was recorded";
 }
 /* fills what was asked for by name, then anything still needed */
+const close = async g => { for (let i = 0; i < 4 && await g.locator("dialog[open]").count(); i++) { await g.keyboard.press("Escape"); await wait(170); } };
 async function fill(g, send, say, type) {
   const box = send.locator("xpath=ancestor::*[self::dialog or self::form or @data-form][1]");
   for (let pass = 0; pass < 2; pass++) for (const f of await box.locator("input,select,textarea").elementHandles()) {
