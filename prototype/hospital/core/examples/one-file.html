@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joining a one-file desk</title>
+<link rel="stylesheet" href="../kit.css">
+</head>
+<body>
+<main class="page" style="margin:0 auto">
+<div class="ph"><div class="t"><h1>One-file desk, joined</h1><p>An old desk with its own list, D.pts, and its own draw(). Only the middle block is new.</p></div></div>
+<div id="old"></div>
+<p class="foot"><span>Every patient, name and number here is invented. Not for patient care.</span></p>
+</main>
+<script src="../record.js"></script><script src="../cast.js"></script><script src="../desks.js"></script><script src="../kit.js"></script>
+<script>
+/* ───── the old desk, untouched: its own shape, its own drawing ───── */
+const D = { pts: [{ id: "p1", name: "Old copy", hno: "", bed: "", allergy: "", rx: [], res: [] }] };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function draw() {
+  document.getElementById("old").innerHTML = '<section class="card"><ul class="lines">' + D.pts.slice(0, 8).map(p => '<li><div class="t"><b>' + esc(p.name) + "</b><span>" + esc([p.hno, p.bed, p.allergy, p.res.length + " results"].join(" · ")) + '</span></div><div class="r"><button class="btn sm" data-stop="' + p.id + '">Write a note</button></div></li>').join("") + "</ul></section>";
+}
+function saveNote(p, text) { (p.notes = p.notes || []).push([D.now, text]); draw(); }        // the old save
+
+/* ───── the adapter: about 25 lines ───── */
+TH.open("doctor");
+/* 1. record → the old shape. Only the fields the shared record owns; the desk keeps the rest. */
+function pull() {
+  const mine = Object.fromEntries(D.pts.map(p => [p.id, p]));
+  D.pts = TH.stays(s => s.bedId && !s.leftAt).map(s => {
+    const P = TH.patient(s.patientId), old = mine[P.id] || { id: P.id };
+    return Object.assign(old, { name: P.name, hno: P.hno, sex: P.sex, age: P.age, bed: TH.one("beds", s.bedId).name, ward: TH.one("wards", s.wardId).name, allergy: TH.allergyText(P.id),
+      rx: TH.rx({ patientId: P.id, status: "active" }).map(r => [r.medicine, r.route, r.dose]), res: TH.results({ patientId: P.id }).map(r => [r.title, r.report || r.items.map(i => i.value + " " + (i.unit || "")).join(", ")]) });
+  });
+  D.now = TH.time(TH.now());
+}
+pull(); draw();
+/* 2. anything anyone records, on any desk or tab, comes back through the old shape */
+TH.on("change", () => { pull(); draw(); });
+/* 3. the old save, wrapped: tell the record first. If it refuses, the old desk doesn't change either. */
+const oldSave = saveNote;
+saveNote = (p, text) => { try { TH.emit("note.written", { patientId: p.id, kind: "ward round", text }); } catch (e) { return Kit.toast(e.message, "info"); } oldSave(p, text); Kit.toast("Saved"); };
+
+/* the old desk's own click handler */
+document.addEventListener("click", e => { const b = e.target.closest("[data-stop]"); if (b) saveNote(D.pts.find(p => p.id === b.dataset.stop), "Seen on the round (example)"); });
+</script>
+</body>
+</html>

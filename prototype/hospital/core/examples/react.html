@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joining a React desk</title>
+<link rel="stylesheet" href="../kit.css">
+</head>
+<body>
+<main class="page" style="margin:0 auto"><div id="root"></div>
+<p class="foot"><span>Every patient, name and number here is invented. Not for patient care.</span></p></main>
+<script src="../record.js"></script><script src="../cast.js"></script><script src="../desks.js"></script><script src="../kit.js"></script>
+<script src="../react.js"></script>
+<script>
+/* What the desk's own bundle would contain, written without JSX so it runs here with no build. */
+const h = React.createElement;
+/* ───── the adapter ───── */
+let v = 0; TH.on("change", () => v++);                  // first, so the number has moved before React asks
+/* read the record from any component: const specs = useTH(() => TH.requests({ dept: "lab" })) */
+function useTH(read) { const n = React.useSyncExternalStore(f => TH.on("change", f), () => v); return React.useMemo(read, [n]); }
+/* record → the lab desk's own shape, so its screens stay as they are */
+const STAGE = { "sent": "to_collect", "accepted": "to_collect", "new sample needed": "to_collect", "sample collected": "to_receive", "sample received": "on_bench", "in progress": "on_bench" };
+const toSpec = r => ({ id: r.id, pt: r.patientId, name: TH.patient(r.patientId).name, test: r.items.map(i => i.name).join(", "), from: TH.where(r.patientId), urgent: r.priority !== "routine", stage: STAGE[r.state], orderedBy: TH.name(r.by), question: r.question || "" });
+/* the desk's actions emit instead of setState. A refusal is a sentence to show. */
+const send = (type, p) => { try { TH.emit(type, p); Kit.toast("Saved"); } catch (e) { Kit.toast(e.message, "info"); } };
+
+/* ───── the desk ───── */
+TH.open("lab");
+function Desk() {
+  const specs = useTH(() => TH.requests(r => r.dept === "lab" && STAGE[r.state]).map(toSpec)), [all, setAll] = React.useState(false);
+  return h(React.Fragment, null, h("div", { className: "ph" }, h("div", { className: "t" }, h("h1", null, "React desk, joined"), h("p", null, specs.length + " samples open. Receive one here and it moves on every desk."))),
+    h("section", { className: "card", style: { marginTop: 16 } }, h("ul", { className: "lines" }, specs.slice(0, all ? 200 : 8).map(s => h("li", { key: s.id }, h("div", { className: "t" }, h("b", null, s.name), h("span", null, s.test + " · " + s.from)), h("div", { className: "r" }, h("span", { className: "tag" }, s.stage.replace("_", " ")), s.stage !== "on_bench" && h("button", { className: "btn sm", "data-do": "sample.received", "data-patient": s.pt, onClick: () => send("sample.received", { requestId: s.id }) }, "Receive")))))),
+    h("button", { className: "btn", onClick: () => setAll(!all) }, all ? "Show fewer" : "Show all"));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(Desk));
+</script>
+</body>
+</html>

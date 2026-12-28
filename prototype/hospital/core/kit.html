@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The kit · Tether Hospital</title>
+<link rel="stylesheet" href="kit.css">
+<style>.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.sw div{border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);padding:10px;font-size:12px}.sw i{display:block;height:36px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:6px}.demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.demo+.demo,.demo+pre,.card-b>*+pre{margin-top:10px}pre{margin:0;padding:10px 12px;border-radius:8px;background:var(--sunk);font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg-2)}</style>
+</head>
+<body>
+<script src="record.js"></script>
+<script src="cast.js"></script>
+<script src="desks.js"></script>
+<script src="kit.js"></script>
+<script src="forms.js"></script>
+<script>
+/* Every part of the kit on one page, drawn by the kit itself. Copy the grey text under each part. */
+const { esc, card, btn, btns, tag, band, act } = Kit, code = t => `<pre>${esc(t)}</pre>`, part = (title, sub, body, src) => card({ title, sub, pad: true, body: body + (src ? code(src) : "") });
+const demo = (...x) => `<div class="demo">${x.join("")}</div>`, G = "Reference";
+/* the kit page sits beside the other core files, so it borrows the admin desk's place */
+Kit.desk({ id: "admin", name: "The kit", icon: "book", pages: [
+  { id: "basics", group: G, label: "Colour and type", icon: "file", title: "The kit", sub: "Every part the desks share. Change light and dark at the top right", render: () =>
+    part("Colour", "Use the names, never the numbers", `<div class="sw">${[["page", "Behind everything"], ["surface", "Cards"], ["raised", "Dialogs"], ["sunk", "Wells, table heads"], ["teal-solid", "The one action colour"], ["teal-tint", "Chosen"], ["iris-tint", "Place"], ["line", "Lines"], ["fg", "Text"], ["fg-2", "Second text"], ["fg-3", "Quiet text"]].map(([n, w]) => `<div><i style="background:var(--${n})"></i><b>--${n}</b><br><span class="muted">${w}</span></div>`).join("")}</div>`)
+    + part("Red, amber and green", "Only for a patient's clinical state, always with an icon and a word", demo(band("crit", "Critical"), band("warn", "Watch closely"), band("ok", "Low"), band("", "Not scored")), 'Kit.band("crit", "Critical")   // crit, warn, ok or ""')
+    + part("Type", "", `<h1 style="font-family:var(--display);font-size:26px">Page title</h1><h2 style="font-size:15px;margin-top:8px">Card title</h2><p style="margin-top:8px">Body text, 14 px.</p><p class="help">Help and second lines.</p><p class="num">Numbers line up: 1,204 · 88 · 7.35</p>`)
+    + part("Icons", "Kit.ic(name). No emoji", demo(...Kit.icons.map(i => `<span class="tag">${Kit.ic(i, "s")}${esc(i)}</span>`))) },
+  { id: "state", group: G, label: "Words and states", icon: "check", sub: "How the desks say what is happening", render: () =>
+    part("Workflow state", "A square grey tag. Never coloured", demo(tag("sent"), tag("with doctor"), tag("waiting for a bed"), tag("paid", "check")), 'Kit.tag(request.state)')
+    + part("Patient's state", "From the record", demo(Kit.level(1), Kit.level(3), Kit.level(5), Kit.news(TH.latestObs("p1")), Kit.flag("high"), Kit.flag("critical"), Kit.allergy("p2"), Kit.allergy("p1"), Kit.allergy("p3")), "Kit.level(visit.level)   Kit.news(TH.latestObs(pid))   Kit.flag(item.flag)   Kit.allergy(pid)")
+    + part("Where it came from", "Anything Tether already knows is shown locked, with its source", demo(Kit.from("Reception"), Kit.from("Lab, 07:40"), Kit.draft("NEWS2, Royal College of Physicians 2017")), 'Kit.from("Reception")\nKit.draft("name of the published source")   // on every clinical number, score or rule')
+    + part("Paid", "Shown to the desk doing the work. It never blocks care", demo(tag("owing"), tag("paid")), "Kit.paid(request.id)") },
+  { id: "patient", group: G, label: "Patient", icon: "user", sub: "The same person, the same way, on every desk", render: () =>
+    part("Patient band", "At the top of anything about one patient. Allergies are always on it", Kit.patientBand("p2", btn("Record", () => Kit.record("p2"))), "Kit.patientBand(pid, buttons)")
+    + part("Shared record", "Everything about one patient, on any desk", demo(btn("Open the record", () => Kit.record("p1")), btn("Open the trail", () => Kit.record("p1", "trail")), btn("Find a patient", () => Kit.find())), 'Kit.record(pid)   Kit.record(pid, "trail")   Kit.find(pid => …)')
+    + part("Facts", "", Kit.facts([["Weight", "71 kg"], ["Next of kin", "A sister"], ["Not recorded", ""]]) + "", 'Kit.facts([["Weight", "71 kg"]])   // empty ones are left out') },
+  { id: "lists", group: G, label: "Lists and cards", icon: "list", sub: "Tables become cards on a phone", render: () => {
+    const rows = TH.wardList("w4").filter(s => !Kit.picked("kf", "") || TH.patient(s.patientId).name.toLowerCase().includes(Kit.picked("kf", "").toLowerCase()));
+    return Kit.stats([["In beds", 22], ["Free", 3, "2 being cleaned"], ["Waiting", 4]]) + btns(Kit.filter("kf", "Filter by name"), Kit.seg("ks", [["a", "All"], ["b", "Mine"]], "a"), Kit.select("kw", TH.wards().slice(0, 4).map(w => [w.id, w.name]), "w4", "Ward"))
+      + card({ title: "Ward list", sub: "A table", right: btn("Add", () => Kit.toast("The button in a card's corner")), body: Kit.table({ id: "kit", limit: 4, rows, pid: s => s.patientId, none: "Nobody matches", cols: [{ h: "Patient", v: s => Kit.name(s.patientId) }, { h: "Reason", v: s => esc(s.reason) }, { h: "Allergies", v: s => Kit.allergy(s.patientId) }, { h: "", r: true, v: s => btns(Kit.openBtn(s.patientId)) }] }) })
+      + card({ title: "Lines", body: Kit.lines([{ t: "First line", s: "Second line", r: tag("sent") }, { t: "Another", s: "With a button", r: btn("Do it", () => Kit.toast("Done")) }]) })
+      + card({ title: "Empty", body: Kit.empty("Nothing waiting", "Say what is missing, not that something is wrong") })
+      + part("The code", "", "", 'Kit.table({ id, rows, pid: r => r.patientId, none: "Nobody waiting", limit: 25,\n  cols: [{ h: "Patient", v: r => Kit.name(r.patientId) }, { h: "", r: true, v: r => Kit.btns(…) }] })\nKit.card({ title, sub, right, body, pad: true })   Kit.lines([{ t, s, r }])   Kit.stats([[label, value, small]])\nKit.filter(key, words)   Kit.seg(key, [[value, label]], first)   Kit.select(key, options, first, label)   Kit.picked(key, first)'); } },
+  { id: "forms", group: G, label: "Buttons and forms", icon: "clip", sub: "Pop-ups are centred. Nothing slides in from a side", render: () =>
+    part("Buttons", "One main button in a row", demo(btn("Main", () => Kit.toast("Main"), { pri: true }), btn("Other", () => Kit.toast("Other")), btn("Quiet", () => Kit.toast("Quiet"), { ghost: true }), btn("With an icon", () => Kit.toast("Icon"), { icon: "plus" })), 'Kit.btn("Main", fn, { pri: true })')
+    + part("A button that records", "It opens a form if it needs answers, sends the event, and says so. A refusal is shown in the form", demo(Do.obs("p1"), Do.note("p1"), Do.allergy("p3")), 'Kit.act({ type: "note.written", pid, label: "Write a note", p: { patientId: pid },\n  fields: [{ name: "text", label: "Note", type: "textarea", need: true }] })\nDo.obs(pid)   Do.prescribe(pid)   Do.request(pid, "lab")   … see forms.js')
+    + part("Every kind of field", "Judgement fields start empty. Known facts are locked", demo(btn("Open the example form", () => Kit.form({ title: "Every field", sub: "Nothing here is recorded", pid: "p1", size: "wide", submit: "Save", saved: "Nothing was recorded", fields: [{ label: "Known already", locked: true, value: "71 kg", source: "Triage, 08:12" }, { name: "a", label: "Text", need: true }, { name: "b", label: "Number", type: "number", unit: "kg" }, { name: "c", label: "Choose one", type: "select", options: ["one", "two"], need: true }, { name: "d", label: "Day", type: "date" }, { name: "e", label: "Time", type: "time" }, { name: "f", label: "Several", type: "picks", options: ["first", "second", "third"] }, { name: "g", label: "I have checked this", type: "check", wide: true }, { name: "h", label: "Longer text", type: "textarea", help: "A short hint" }], send: () => true }), { pri: true })), 'Kit.form({ title, pid, fields, submit, send: values => TH.emit(…) })')
+    + part("Dialogs", "", demo(btn("Small", () => Kit.open({ title: "Small", size: "sm", body: "<p>For one short thing.</p>", foot: d => btn("Close", () => d.close()) })), btn("Medium", () => Kit.open({ title: "Medium", body: "<p>The usual size.</p>", foot: d => btn("Close", () => d.close()) })), btn("Wide", () => Kit.open({ title: "Wide", size: "wide", body: "<p>For sections side by side.</p>", foot: d => btn("Close", () => d.close()) })), btn("Are you sure?", () => Kit.ask({ title: "Start the scan", text: "The patient is on the table.", yes: "Start", then: () => Kit.toast("Started") })), btn("Toast", () => Kit.toast("Saved"))), 'Kit.open({ title, sub, size: "sm" or "wide", body, foot: d => Kit.btn("Close", () => d.close()) })\nKit.ask({ title, text, yes, then })   Kit.toast("Saved")') },
+  { id: "frame", group: G, label: "Frame and pages", icon: "home", sub: "One call gives a desk its menu, top bar, switchers and phone layout", render: () =>
+    part("A whole desk", "", "", 'Kit.desk({ id: "nursing", pages: [\n  { id: "triage", group: "Coming in", label: "Triage", icon: "users", count: () => 3,\n    sub: "Checked in and not triaged yet", acts: () => Kit.btn(…), render: () => Kit.card(…) },\n  { id: "patient", hidden: true, under: "triage", title: () => …, render: () => Do.workspace(Kit.arg(), [ … ]) }\n] })')
+    + part("Going elsewhere", "", demo(btn("Other desks", Kit.desks), btn("Sign in as someone else", Kit.people)), "Kit.desks()   Kit.people()   Kit.go(desk, page, staffId)   Kit.openBtn(pid)")
+    + part("Rules the checks hold you to", "", `<ul style="margin:0;padding-left:18px;line-height:1.7"><li>A menu group's title starts at the same left edge as the icons under it.</li><li>An inner corner is the outer corner less the gap between them.</li><li>Text has at least 4.5 to 1 contrast, in light and dark.</li><li>No sideways scroll at 390 px, and nothing to tap is under 40 px there.</li><li>Movement lasts 100, 150, 250 or 400 ms, on one curve.</li><li>One line per page says the data is invented. The frame adds it.</li></ul>`)
+    + part("Print", "The menu, bars and buttons are left out", demo(btn("Print this page", () => window.print()))) }
+] });
+</script>
+</body>
+</html>

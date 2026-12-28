@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joining a desk with its own record</title>
+<link rel="stylesheet" href="../kit.css">
+</head>
+<body>
+<main class="page" style="margin:0 auto">
+<div class="ph"><div class="t"><h1>Desk with its own record, joined</h1><p>Like the imaging desk: its own list, its own saved state, its own pages that read them. A bridge keeps the two in step.</p></div></div>
+<div id="old"></div>
+<p class="foot"><span>Every patient, name and number here is invented. Not for patient care.</span></p>
+</main>
+<script src="../record.js"></script><script src="../cast.js"></script><script src="../desks.js"></script><script src="../kit.js"></script>
+<script>
+/* ───── the old department, much shortened: PT is the list, "ex-scan" the saved state ───── */
+const PT = [], KEY = "ex-scan", load = () => JSON.parse(localStorage.getItem(KEY) || '{"st":{}}');
+const listeners = [], save = (id, v) => { const S = load(); S.st[id] = Object.assign(S.st[id] || {}, v); localStorage.setItem(KEY, JSON.stringify(S)); listeners.forEach(f => f(id, S.st[id])); };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const draw = () => { const S = load(); document.getElementById("old").innerHTML = '<section class="card"><ul class="lines">' + PT.map(p => { const s = (S.st[p.id] || {}).s || "wait"; return '<li><div class="t"><b>' + esc(p.pt) + "</b><span>" + esc(p.ex + " · " + p.pn + " · " + p.pri + " · " + p.q) + '</span></div><div class="r"><span class="tag">' + s + '</span>' + (s === "wait" ? '<button class="btn sm" data-go="' + p.id + '">Start</button>' : s === "scan" ? '<button class="btn sm" data-rep="' + p.id + '">Report</button>' : "") + "</div></li>"; }).join("") + "</ul></section>"; };
+
+/* ───── the bridge ───── */
+TH.open("imaging");
+const OPEN = ["sent", "accepted", "scheduled", "in progress"], WORD = { routine: "Routine", urgent: "Urgent", emergency: "Emergency" };
+const upper = n => { const w = n.split(" "); return w.length > 1 ? w.pop().toUpperCase() + ", " + w.join(" ") : n; };
+/* 1. record → the old list and the old saved state. The request id is the old id, so nothing needs a lookup table. */
+let busy = false;                                       // true while the bridge itself is writing, so it never answers itself
+function pull() {
+  busy = true; const S = load();
+  for (const r of TH.requests(r => r.dept === "imaging" && r.state !== "cancelled")) {
+    let p = PT.find(x => x.id === r.id); const P = TH.patient(r.patientId);
+    if (!p) { if (!OPEN.includes(r.state)) continue; PT.push(p = { id: r.id }); }
+    Object.assign(p, { pt: upper(P.name), pn: P.hno, age: P.age, sex: P.sex === "F" ? "Female" : "Male", place: TH.where(P.id), ex: r.items.map(i => i.name).join(", "), pri: WORD[r.priority], q: r.question || "", by: TH.name(r.by), all: TH.allergyText(P.id) });
+    const s = r.state === "resulted" ? "done" : r.state === "in progress" ? "scan" : "wait"; if ((S.st[r.id] || {}).s !== s) save(r.id, { s });
+  }
+  for (let i = PT.length; i--;) if (TH.one("requests", PT[i].id).state === "cancelled") PT.splice(i, 1);
+  busy = false;
+}
+/* 2. the old saved state → events. The old pages keep calling save(); the bridge listens. */
+listeners.push((id, v) => {
+  if (busy) return; const r = TH.one("requests", id);
+  try {
+    if (v.s === "scan" && ["sent", "accepted", "scheduled"].includes(r.state)) TH.emit("request.started", { requestId: id });
+    if (v.s === "done" && r.state === "in progress") TH.emit("result.released", { requestId: id, report: v.report, critical: !!v.critical, criticalWhy: v.why });
+  } catch (e) { Kit.toast(e.message, "info"); pull(); }     // refused: put the old state back to what the record says
+});
+pull(); draw(); TH.on("change", () => { pull(); draw(); });
+
+document.addEventListener("click", e => { const g = e.target.closest("[data-go]"), r = e.target.closest("[data-rep]"); if (g) save(g.dataset.go, { s: "scan" }); if (r) save(r.dataset.rep, { s: "done", report: "Example report" }); });
+</script>
+</body>
+</html>

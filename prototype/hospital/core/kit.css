@@ -85,7 +85,7 @@ a{color:var(--teal-text)}
 .nav .grp:first-child{padding-top:4px}
 .nav a{display:flex;align-items:center;gap:10px;height:34px;flex:none;padding:0 8px;border-radius:8px;color:var(--fg-2);text-decoration:none;font-weight:500;font-size:13.5px;transition:background-color 150ms var(--ease),color 150ms var(--ease)}
 .nav a:hover{background:var(--ink-100);color:var(--fg)}
-.nav a[aria-current="page"]{background:var(--teal-tint);color:var(--teal-text)}
+.nav a[aria-current="page"]{background:var(--teal-tint);color:var(--teal-hover)}
 .nav a .cnt{margin-left:auto;font-size:11.5px;color:var(--fg-3);font-variant-numeric:tabular-nums}
 .nav a:focus-visible{box-shadow:inset 0 0 0 2px var(--ring)}
 .me{appearance:none;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;width:100%;display:flex;gap:8px;align-items:center;padding:10px 8px 12px;cursor:pointer}
@@ -214,6 +214,7 @@ a{color:var(--teal-text)}
 .help{font-size:12px;color:var(--fg-3)}
 .lockv{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:36px;padding:6px 10px;border-radius:8px;background:var(--sunk);border:1px solid var(--line);font-size:13px;color:var(--fg);font-weight:500;overflow-wrap:anywhere}
 .lockv .ic{color:var(--fg-3)}
+input.in[type="search"]{flex:none}
 .in{appearance:none;font:inherit;font-size:14px;color:var(--fg);background-color:var(--surface);border:1px solid var(--line-strong);border-radius:8px;padding:0 10px;height:36px;width:100%;min-width:0;box-shadow:var(--shadow-control)}
 textarea.in{height:auto;min-height:72px;padding:8px 10px;resize:vertical;line-height:1.45}
 select.in{padding-right:30px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--fg-3) 50%),linear-gradient(135deg,var(--fg-3) 50%,transparent 50%);background-position:calc(100% - 16px) 15px,calc(100% - 11px) 15px;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
@@ -280,6 +281,7 @@ dialog.dlg .desk:hover{background:var(--ink-100)}
   .g2{grid-template-columns:minmax(0,1fr)}
   .dock{display:flex;position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;gap:2px;padding:4px;border-radius:14px;background:var(--ink-900);box-shadow:var(--shadow-popover)}
   .dock button{appearance:none;border:0;background:transparent;color:var(--ink-0);font:inherit;font-size:13.5px;font-weight:500;height:44px;padding:0 14px;border-radius:10px;display:flex;gap:7px;align-items:center;cursor:pointer}
+  .seg{flex-wrap:wrap}
   .btn,.btn.sm,.htable td .btn{height:40px;padding:0 14px;font-size:13.5px}
   .iconbtn{width:40px;height:40px}
   .seg button{height:40px}
