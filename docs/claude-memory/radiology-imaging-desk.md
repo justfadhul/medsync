@@ -20,6 +20,7 @@ Radiology research session (17 Dec 2026), branch `claude/radiology-imaging-desk`
 - Open for the CSO: what each priority means, contrast amount range, how long before a critical call goes to the next person. Open for the owner: moving the desk to the Tide look in `DESIGN-medsync.md`.
 - Twelve rounds of AI radiologist review by 23 Dec 2026. The verdict is ready for a guided session with practising radiologists, on invented patients, with the owner driving. It is not ready for real patients. The owner still has to find a radiologist.
 - AI review stopped after round 12 on the reviewer's advice. What to avoid, what to ask and what must be fixed before real patients are in `docs/radiology/radiologist-session.md`. Pregnancy, implants and contrast reactions each have one list per patient and one check in `dept.js`, and `exof` says what an exam is now; new screens must use them.
+- `size.js` (28 Dec 2026) switches every page between desktop and mobile view on any screen. New pages must load it in `<head>` after their styles, use `SZ.w()` instead of `innerWidth` and `SZ.at(event, element)` for pointer positions, and write `100dvh`/`100vw` as `calc(100*var(--dvh,1dvh))`/`calc(100*var(--vw,1vw))`.
 - An intern's emergency CT goes ahead before the co-sign, which stays owed (R-29).
 - Nothing is wired into the app. The next step is an ADR set, a GATED migration and an `IMAGING_DESK` flag.
 

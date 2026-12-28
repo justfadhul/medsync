@@ -14,6 +14,8 @@ Then open http://localhost:8000/index.html. The same desk is published privately
 
 **Demo → Session for radiologists** is a guided route: eight steps, 20 minutes, then eight questions to ask. Press **Start the day again** first.
 
+**Desktop or mobile view:** the two small buttons in the top bar, or **View** in the menu on a phone. Mobile view on a computer keeps the window's height, so it is a check of the layout, not of a real phone.
+
 ## Files
 
 | File             | What it holds                                                        |
@@ -26,6 +28,7 @@ Then open http://localhost:8000/index.html. The same desk is published privately
 | `forms.html`     | Paper forms to print for power or network cuts                       |
 | `dept.js`        | The shared patient record, who may open what, and the audit trail    |
 | `shell.js`       | The menu and top bar around every working screen                     |
+| `size.js`        | The desktop and mobile view switch, on every page                    |
 | `series.js`      | The compressed images (about 5 MB)                                   |
 | `tests/`         | Browser checks. Run `node tests/<name>.js` with Playwright installed |
 

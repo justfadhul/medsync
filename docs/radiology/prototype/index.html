@@ -72,8 +72,8 @@ a{color:var(--teal-text)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ── Shell: same frame as the lab and pharmacy desks ── */
-.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100dvh}
-.side{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--app);padding:10px 8px 0;min-width:0}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100*var(--dvh,1dvh))}
+.side{position:sticky;top:0;height:calc(100*var(--dvh,1dvh));display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--app);padding:10px 8px 0;min-width:0}
 .org{display:flex;gap:10px;align-items:flex-start;padding:4px 4px 10px}
 .badge{width:32px;height:32px;border-radius:8px;background:var(--ink-900);color:var(--ink-0);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
 .org b{display:block;font-size:13.5px;line-height:1.3}
@@ -263,9 +263,9 @@ li.done .t b{text-decoration:line-through;color:var(--fg-3)}
 .t-f .fine{margin-left:auto;font-size:11.5px;color:var(--fg-3);padding-right:4px}
 
 /* ── Dialogs: centred, landscape ── */
-dialog.dlg{border:0;padding:0;border-radius:14px;background:var(--surface);color:var(--fg);box-shadow:var(--shadow-popover);width:min(940px,calc(100vw - 32px));max-height:calc(100dvh - 48px);display:flex;flex-direction:column;opacity:0;transform:translateY(6px) scale(.985);transition:opacity 250ms var(--ease),transform 250ms var(--ease)}
+dialog.dlg{border:0;padding:0;border-radius:14px;background:var(--surface);color:var(--fg);box-shadow:var(--shadow-popover);width:min(940px,calc(calc(100*var(--vw,1vw)) - 32px));max-height:calc(calc(100*var(--dvh,1dvh)) - 48px);display:flex;flex-direction:column;opacity:0;transform:translateY(6px) scale(.985);transition:opacity 250ms var(--ease),transform 250ms var(--ease)}
 dialog.dlg:not([open]){display:none}
-dialog.dlg.sm{width:min(520px,calc(100vw - 32px))}
+dialog.dlg.sm{width:min(520px,calc(calc(100*var(--vw,1vw)) - 32px))}
 dialog.dlg.in{opacity:1;transform:none}
 dialog.dlg.out{transition-duration:150ms}
 dialog.dlg::backdrop{background:transparent;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;transition:opacity 250ms var(--ease)}
@@ -301,7 +301,7 @@ textarea:focus-visible,input.in:focus-visible{outline:none;box-shadow:var(--shad
 
 
 /* ── Lab request form (from the lab rework) ── */
-dialog.dlg.lrq{width:min(1120px,calc(100vw - 32px))}
+dialog.dlg.lrq{width:min(1120px,calc(calc(100*var(--vw,1vw)) - 32px))}
 .lr-strip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .lr-strip a{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);text-decoration:none;color:var(--fg);min-width:0}
 .lr-strip a:hover{background:var(--ink-100)}
@@ -386,7 +386,7 @@ dialog.dlg.lrq{width:min(1120px,calc(100vw - 32px))}
 .mk.out{color:var(--fg-4)}
 .tx-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--fg-2);border-top:1px solid var(--line-soft)}
 .tx-key b{font-family:var(--mono)}
-dialog.dlg.rvq{width:min(1040px,calc(100vw - 32px))}
+dialog.dlg.rvq{width:min(1040px,calc(calc(100*var(--vw,1vw)) - 32px))}
 .rv-cols{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
 .rv-nav{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .rv-nav button{appearance:none;border:0;background:transparent;font:inherit;width:100%;display:flex;gap:10px;align-items:center;text-align:left;padding:7px 8px;border-radius:8px;cursor:pointer;color:var(--fg)}
@@ -414,7 +414,7 @@ dialog.dlg.rvq{width:min(1040px,calc(100vw - 32px))}
 .og-t summary:focus-visible{outline:none;box-shadow:var(--shadow-focus);border-radius:4px}
 .og-t table{margin-top:6px}
 .og-th{font-size:12px;font-weight:600;color:var(--fg-2)}
-dialog.dlg.ocq{width:min(1120px,calc(100vw - 32px))}
+dialog.dlg.ocq{width:min(1120px,calc(calc(100*var(--vw,1vw)) - 32px))}
 .oc-grid{border-collapse:collapse;font-size:12.5px;width:100%;font-variant-numeric:tabular-nums}
 .oc-grid th,.oc-grid td{padding:6px 10px;border-bottom:1px solid var(--line-soft);text-align:right;white-space:nowrap}
 .oc-grid thead th{font-size:11px;font-weight:600;color:var(--fg-3);background:var(--sunk)}
@@ -534,7 +534,7 @@ dialog.dlg.ocq{width:min(1120px,calc(100vw - 32px))}
 .wd-steps button:focus-visible{outline:none;box-shadow:var(--shadow-focus)}
 .wd-steps .n{font-size:11px;font-weight:600;width:18px;height:18px;border-radius:5px;background:var(--ink-150);display:inline-grid;place-items:center}
 .wd-dcols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
-dialog.dlg.wd-wide{width:min(1060px,calc(100vw - 32px))}
+dialog.dlg.wd-wide{width:min(1060px,calc(calc(100*var(--vw,1vw)) - 32px))}
 .wd-check{display:flex;gap:8px;align-items:center;font-size:13px}
 .wd-check input{width:16px;height:16px;accent-color:var(--fg)}
 .wd-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -743,7 +743,7 @@ a.pb-s:focus-visible{outline:none;box-shadow:var(--shadow-focus)}
 .fb24 td.fo{background:var(--ink-100);font-weight:600}
 .fb24 td.rb{font-weight:600}
 .fb24 tr.fut th,.fb24 tr.fut td{color:var(--fg-4);background:var(--sunk)}
-.fb24-w{max-height:min(56dvh,520px);overflow:auto;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.fb24-w{max-height:min(calc(56*var(--dvh,1dvh)),520px);overflow:auto;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
 
 
 /* fluid tables */
@@ -898,7 +898,7 @@ a.pb-s:focus-visible{outline:none;box-shadow:var(--shadow-focus)}
 
 
 /* prescribing dialog */
-dialog.dlg.rxq{width:min(1180px,calc(100vw - 32px))}
+dialog.dlg.rxq{width:min(1180px,calc(calc(100*var(--vw,1vw)) - 32px))}
 .rx-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.3fr);gap:20px;align-items:start}
 @media (max-width:980px){.rx-grid{grid-template-columns:minmax(0,1fr)}}
 .rx-col{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -968,7 +968,7 @@ button.pb-s:focus-visible{outline:none;box-shadow:var(--shadow-focus)}
 .hy-nr{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--sunk)}
 .hy-nr>div{flex:1;display:flex;flex-direction:column;gap:2px;font-size:13px}.hy-nr b{font-size:14px;font-weight:600}.hy-nr span:not(.vt-l):not(.tag){color:var(--fg-2)}
 
-dialog.dlg.hyw{width:min(1180px,calc(100vw - 32px))}
+dialog.dlg.hyw{width:min(1180px,calc(calc(100*var(--vw,1vw)) - 32px))}
 .hy-trend{display:flex;gap:6px;flex-wrap:wrap}
 .hy-trend span{display:flex;flex-direction:column;align-items:center;padding:6px 9px;border-radius:8px;background:var(--sunk);font-size:11px;color:var(--fg-3);font-variant-numeric:tabular-nums}
 .hy-trend span b{font-size:14px;color:var(--fg);font-weight:600}
@@ -1163,7 +1163,7 @@ dialog.dlg.hyw{width:min(1180px,calc(100vw - 32px))}
 
 /* formulary browser */
 .rx-find{display:flex;gap:6px}.rx-find .in{flex:1;min-width:0}
-#dlg2{width:min(860px,calc(100vw - 32px))}
+#dlg2{width:min(860px,calc(calc(100*var(--vw,1vw)) - 32px))}
 .fm-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.fm-top>.in{flex:1 1 220px}
 .fm-al{flex:0 1 auto;gap:6px}.fm-al span{color:var(--fg-3);font-size:12px}
 .fm{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;min-height:0}
@@ -1172,7 +1172,7 @@ dialog.dlg.hyw{width:min(1180px,calc(100vw - 32px))}
 .fm-nav button span{color:var(--fg-3);font-variant-numeric:tabular-nums}
 .fm-nav button:hover{background:var(--sunk)}
 .fm-nav button[aria-pressed="true"]{background:var(--sunk);color:var(--fg);font-weight:600}
-.fm-list{display:flex;flex-direction:column;gap:14px;max-height:56vh;overflow:auto;padding-right:2px}
+.fm-list{display:flex;flex-direction:column;gap:14px;max-height:calc(56*var(--vh,1vh));overflow:auto;padding-right:2px}
 .fm-list h3{font-size:12px;font-weight:600;color:var(--fg-3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
 .fm-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
 .fm-d{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;text-align:left;padding:9px 11px;border-radius:8px;background:var(--surface);border:0;box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-size:13.5px;color:var(--fg);cursor:pointer;transition:box-shadow 150ms var(--ease),background 150ms var(--ease)}
@@ -1203,7 +1203,7 @@ dialog.dlg.hyw{width:min(1180px,calc(100vw - 32px))}
 @media (max-width:520px){.al-c{flex-basis:62%}.al-ctl .al-pos{display:none}}
 
 /* toast */
-.toast{position:fixed;right:16px;bottom:16px;z-index:50;background:var(--ink-900);color:var(--ink-0);font-size:13px;font-weight:500;padding:10px 14px;border-radius:10px;box-shadow:var(--shadow-popover);display:flex;gap:8px;align-items:center;opacity:0;transform:translateY(4px);transition:opacity 150ms var(--ease),transform 150ms var(--ease);pointer-events:none;max-width:calc(100vw - 32px)}
+.toast{position:fixed;right:16px;bottom:16px;z-index:50;background:var(--ink-900);color:var(--ink-0);font-size:13px;font-weight:500;padding:10px 14px;border-radius:10px;box-shadow:var(--shadow-popover);display:flex;gap:8px;align-items:center;opacity:0;transform:translateY(4px);transition:opacity 150ms var(--ease),transform 150ms var(--ease);pointer-events:none;max-width:calc(calc(100*var(--vw,1vw)) - 32px)}
 .toast.on{opacity:1;transform:none}
 
 /* phone dock */
@@ -1319,7 +1319,7 @@ a.stat{color:inherit;text-decoration:none;display:block}a.stat:hover{background:
 @media(max-width:900px){.dnt td .lnk1{flex-wrap:wrap}.dnt .nt1{white-space:normal;max-width:none}.dnt .btn.sm{min-height:40px;height:40px}input.in.qf{width:100%}}
 .rocell{display:flex;gap:10px;align-items:center;justify-content:space-between}
 </style>
-</head>
+<script src="size.js"></script></head>
 <body>
 <a class="skip" href="#page" data-skip>Skip to content</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1364,7 +1364,7 @@ a.stat{color:inherit;text-decoration:none;display:block}a.stat:hover{background:
     <div class="me" data-me></div>
   </aside>
   <div class="main">
-    <div class="top"><span class="crumb" data-crumb></span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span data-theme-slot></span><button class="btn sec sm" type="button" data-act="demo">Demo</button></span></div>
+    <div class="top"><span class="crumb" data-crumb></span><span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="sz-sg" role="group" aria-label="Screen view" data-sz-slot></span><span data-theme-slot></span><button class="btn sec sm" type="button" data-act="demo">Demo</button></span></div>
     <div class="mtop"><button class="search" type="button" data-act="find"><svg class="ic s"><use href="#i-search"/></svg>Find</button><span data-theme-slot></span><button class="btn sec sm" type="button" data-act="demo">Demo</button></div>
     <main class="page" id="page" tabindex="-1"></main>
   </div>
@@ -1555,7 +1555,7 @@ function act(a,v){switch(a){case"close":return closeDlg();case"undo":{const u=tU
  case"upNow":{R=record();const was=R.D.down[v],dec={};delete R.D.down[v];const d=(R.D.dlog||[]).find(x=>x.room===v&&!x.to);if(d)Object.assign(d,{to:now(),tb:ROLE[role()][1]});for(const p of PT){const r=R.D.st[p.id];if(r&&(r.room||p.room)===v&&r.dec){dec[p.id]=r.dec;delete r.dec}}sv();toast(`${RNAME[v]} is working again.`,()=>{R=record();if(R.D.down[v])return;R.D.down[v]=was;(R.D.dlog??=[]).unshift({room:v,from:now(),to:"",why:was.why,by:ROLE[role()][1]});for(const i in dec)if(R.D.st[i])R.D.st[i].dec=dec[i];sv();route();toast(`${RNAME[v]} is still down.`)});return route()}
  case"export":{const q=s=>`"${String(s??"").replace(/"/g,'""')}"`,l=modF("reg",REG());openDlg(dh("Export the register",`${l.length} exams, exactly as on the page`)+`<div class="dlg-b"><textarea class="in" id="csv" rows="10" readonly style="height:auto">${esc([["Patient","Number","Birth date","Exam","Exam requested","Requested by","Outcome","Time","Reported by"],...l.map(e=>[nm(e),e.pt[5],e.pt[2],exl(e),e.exam,e.req.name,out(e),e.rec?.end||e.can?.at,e.reps.filter(r=>!r.wd).at(-1)?.by||"Not yet"])].map(r=>r.map(q).join(",")).join("\n"))}</textarea></div>`+df(btn("Copy","copy",{cls:"pri"})));return}
  case"copy":{$("#csv").select();let o=0;try{o=document.execCommand("copy")}catch{}return toast(o?"Copied. Paste it into a spreadsheet.":"Press Ctrl C to copy.")}
- case"demo":case"menu":return openDlg(dh("Demo","Change who you are acting as, or start the day again")+`<div class="dlg-b">${a==="menu"?`<div class="field"><span class="flab">Pages</span><ul class="rv-nav" style="flex-direction:column">${NAV.flatMap(g=>g[1]).filter(x=>mayopen(x[0])).map(x=>`<li><button type="button" data-go="${x[0]}">${ic(x[2])}<b>${NAVL(x[0],x[1])}</b>${cnt(dcounts(R),x[0])}</button></li>`).join("")}</ul></div>`:""}<div class="field"><span class="flab">Acting as</span><ul class="rv-nav" style="flex-direction:column">${Object.entries(ROLE).map(([k,[r,n]])=>`<li><button type="button" data-role="${k}"${k==="all"?" data-first":""} aria-current="${role()===k}"><div><b>${r}</b><small>${k==="all"?"Sees every page":esc(n)}</small></div></button></li>`).join("")}</ul></div><div class="field"><label class="flab" for="d-doc">Which requesting doctor</label><select class="in" id="d-doc">${DRS.map(d=>`<option value="${esc(d.n)}"${d.n===ROLE.doctor[1]?" selected":""}>${esc(d.n)}, ${esc(d.r)}</option>`).join("")}</select></div><p class="help">This is a demo switch, not a real sign-in. In the hospital, Tether’s own login decides what each person opens.</p></div><div class="dlg-f">${btn("Session for radiologists","tour")}${btn("Start the day again","reset")}</div>`,"sm");
+ case"demo":case"menu":return openDlg(dh("Demo","Change who you are acting as, or start the day again")+`<div class="dlg-b"><div class="field"><span class="flab">View</span><div>${SZ.html(1)}</div></div>${a==="menu"?`<div class="field"><span class="flab">Pages</span><ul class="rv-nav" style="flex-direction:column">${NAV.flatMap(g=>g[1]).filter(x=>mayopen(x[0])).map(x=>`<li><button type="button" data-go="${x[0]}">${ic(x[2])}<b>${NAVL(x[0],x[1])}</b>${cnt(dcounts(R),x[0])}</button></li>`).join("")}</ul></div>`:""}<div class="field"><span class="flab">Acting as</span><ul class="rv-nav" style="flex-direction:column">${Object.entries(ROLE).map(([k,[r,n]])=>`<li><button type="button" data-role="${k}"${k==="all"?" data-first":""} aria-current="${role()===k}"><div><b>${r}</b><small>${k==="all"?"Sees every page":esc(n)}</small></div></button></li>`).join("")}</ul></div><div class="field"><label class="flab" for="d-doc">Which requesting doctor</label><select class="in" id="d-doc">${DRS.map(d=>`<option value="${esc(d.n)}"${d.n===ROLE.doctor[1]?" selected":""}>${esc(d.n)}, ${esc(d.r)}</option>`).join("")}</select></div><p class="help">This is a demo switch, not a real sign-in. In the hospital, Tether’s own login decides what each person opens.</p></div><div class="dlg-f">${btn("Session for radiologists","tour")}${btn("Start the day again","reset")}</div>`,"sm");
  case"tour":return openDlg(dh("Session for radiologists","20 minutes. Each step signs in the right person and opens the right screen")+`<div class="dlg-b"><div class="field"><span class="flab">Say this first</span><ol style="margin:0;padding-left:20px;font-size:13.5px;line-height:1.7"><li>Every patient here is invented. The pictures are compressed, and sign-in is only a switch.</li><li>No practising radiologist has checked this yet. That is why you are here.</li><li>The critical list, time frames, contrast rules and wording are not signed off.</li><li>No warning does not mean it is correct. Please try to catch it out.</li><li>I drive first, about 20 minutes. Then you take the mouse and I stay quiet.</li><li>Tell me what is unsafe, and what you would click through without reading.</li></ol></div><p class="help">Use one window at normal zoom, and start the day again first. When Namutebi opens at 12 minutes, close the critical call box, then verify. The call is still owed, which is correct.</p><ul class="list">${TOUR.map((s,i)=>`<li><div class="t"><b>${s[0]}. ${s[2]}</b><span>${s[3]}</span></div><span class="inline"><button class="btn sec sm" type="button" data-tour="${i}">${s[5]?"Open Namutebi":"Open"}</button>${s[5]?`<button class="btn sec sm" type="button" data-tour="${i}" data-tour2="1">${s[5][0]}</button>`:""}</span></li>`).join("")}</ul><div class="field"><span class="flab">Then hand over the mouse, stay quiet, and ask</span><ol style="margin:0;padding-left:20px;font-size:13.5px;line-height:1.7"><li>What would stop you using this tomorrow?</li><li>What happens in your department that this doesn’t know about?</li><li>Would the pictures, layout and speed let you work a full list?</li><li>Which stops would you click through without reading by the end of a busy day?</li><li>Do the headings and normal wording match how you report? Is any of it unsafe?</li><li>When would you sign a final report from film, the scanner’s screen or a CD? What about a phone photo?</li><li>Who really answers when you phone a critical finding at night? What do you do when nobody does?</li><li>Would registrars and consultants use private learning notes honestly?</li></ol></div><div class="field"><span class="flab">If they want to see more, after the 20 minutes</span><ul class="list"><li><div class="t"><b>Report a scan from film</b><span>In the reading room, any scan without pictures asks what it was read from</span></div>${link("Open","read.html","sec sm")}</li><li><div class="t"><b>Ultrasound in later pregnancy</b><span>Nakayiza, in the ultrasound room</span></div>${link("Open","scan.html","sec sm")}</li><li><div class="t"><b>Paper forms for a power cut</b><span>Print them, then type them in later</span></div>${link("Open","forms.html","sec sm")}</li></ul></div><p class="help">Write down their exact words. Don’t defend anything.</p></div><div class="dlg-f">${btn("Start the day again first","reset")}${btn("Close","close")}</div>`);
  case"reset":return openDlg(dh("Start the day again?","The clock goes back to 10:40")+`<div class="dlg-b"><p>Everything done in this browser today is cleared: requests, reports, calls and the audit trail. This can’t be undone.</p></div>`+df(btn("Start the day again","resetDo",{cls:"pri"})),"sm");
  case"resetDo":try{for(const k of Object.keys(localStorage))if(/^rr-/.test(k)&&k!=="rr-list")localStorage.removeItem(k);sessionStorage.setItem("rad-fresh","1")}catch{}history.replaceState(null,"","#today");return location.reload()}}
