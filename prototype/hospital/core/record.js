@@ -4,7 +4,7 @@
    Everything here is invented prototype data. Not for patient care. */
 (function (g) {
 "use strict";
-const VERSION = "1.0.0";                 // the contract version this file implements
+const VERSION = "1.1.0";                 // the contract version this file implements
 const KEY = "th.log.v1", ME = "th.me.v1";
 const START = "2026-12-15T10:30:00";     // the demo clock at the start of the day
 const IDLE = 30 * 60000;                 // the clock pauses half an hour after the last thing recorded

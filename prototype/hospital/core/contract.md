@@ -1,12 +1,13 @@
 # The hospital contract
 
-**Version 1.0.0** · implemented by `core/record.js` (`TH.version`)
+**Version 1.1.0** · implemented by `core/record.js` (`TH.version`)
 
 Only the Hospital core session changes this file. Need something new? Ask it, saying which hand-off, which field and why.
 A new optional field or event raises the second number and breaks nobody. A change that breaks a desk raises the first number, and every affected session is told first.
 
 | Version | What changed | Who it touches |
 |---|---|---|
+| 1.1.0 | New events `rx.timesSet` `rx.allergyChecked` `oxygen.scaleSet` `patient.deathUndone` `pregnancy.ended` `surgery.abandoned`. A regular medicine with set times needs its `due` from the round. An allergy recorded after a prescription stops it until the prescriber answers. `TH.waiting` `TH.team` `TH.allergyWaiting` `TH.tooSoon` and `TH.on("refused")` added. `TH.due` returns medicines with no time set. A correction no longer erases the care that followed it. Nothing that worked before is refused now, except entries that were wrong | everyone, when they give medicines or send results |
 | 1.0.0 | First version | everyone |
 
 ## 1. The idea in one minute
@@ -51,7 +52,7 @@ Rules the record keeps for everyone:
 - States only move in a sensible order. A medicine can't be dispensed before a pharmacist has checked it.
 - A desk sending an event that belongs to another desk is **allowed but marked** in the trail. Real life overlaps; the checks report it.
 - **Everything an entry points to must belong to the same patient.** A bed, visit, booking or prescription of someone else is refused.
-- Fields with a fixed list of values (section 9 shows them) take nothing else.
+- Fields with a fixed list of values (section 10 shows them) take nothing else.
 - Nothing new can be prescribed, given, booked or started for someone who has died.
 - A field that isn't in the table is kept, and warned about once in the console.
 - If two tabs clash (both give the last bed), the earlier one stands. The later one stays in the log, marked as not taken, and the tab that sent it hears `TH.on("refused", e => e.why)`. The kit shows that as a toast.
@@ -207,14 +208,26 @@ Others: `charge.waived`, `charge.refunded`, `till.closed`.
 `staff.saved`, `rota.saved`, `unit.saved`, `ward.saved`, `bed.saved`, `clinic.saved`, `item.saved`, `feature.saved`, `hospital.saved`. Each sets the fields you send and leaves the rest. Set `active: false` rather than deleting.
 Desks read names, prices, beds and clinics from the record every time, so a change shows at once.
 
-## 6. Anything else
+## 6. Marks on your buttons, so a walk can follow a patient through your desk
+
+`core/checks/walks.js` presses real buttons, as a person would. The kit does this for you; a desk with its own look adds the marks itself.
+
+| Mark | On what |
+|---|---|
+| `data-do="<event>" data-patient="<patient id>"` | a button that records something. Add `data-key` when a page has several of the same kind |
+| `data-open="<patient id>"` | a button or row that opens that patient here |
+| `data-submit` | the button that sends a form, inside its dialog, `<form>` or `data-form` |
+| `name="<the event's field>"`, with `data-need="1"` if it must be filled | the fields of that form |
+| `role="alert"` | where a refusal is shown |
+
+## 7. Anything else
 
 - **A chart or form of your own** (partograph, fluid plan, anaesthetic record, clerking): `chart.saved` `{ patientId, kind, title, data }`. Send the same `chartId` again to save a new version. Any desk can read it, so tell the core session what your `kind` holds.
 - **Something only your desk needs** (a filter, a draft, a layout): `TH.save(key, value)` and `TH.saved(key)`. It isn't clinical and isn't in the trail.
 - **Notes** `note.written`, **tasks** `task.added` and `task.done`, **handover** `handover.given` and `handover.taken`, **incidents** `incident.reported`.
 - **The patient's phone**: `message.sent`, `reading.sent`, `refill.asked` → `refill.answered`, `booking.made`, `booking.confirmed`, `booking.changed`, `booking.cancelled`. The phone desk signs in as `pt:<patientId>`, who can act for themselves and their babies. Show only results with `sharedAt`.
 
-## 7. Clinical safety
+## 8. Clinical safety
 
 - Nothing here is signed by the Clinical Safety Officer. NEWS2 (Royal College of Physicians, 2017) and the allergy families carry the tag "Draft, not CSO-signed".
 - The record supports a decision and never makes one: it doesn't choose a triage level, a dose, a diagnosis or a ward.
@@ -222,7 +235,7 @@ Desks read names, prices, beds and clinics from the record every time, so a chan
 - "Allergies not recorded" is not "no known allergies". Always show which.
 - A missing measurement stays missing.
 
-## 8. What a record holds
+## 9. What a record holds
 
 Besides the fields it was sent (section 9), every record has `id`, `at`, `by`. Things with a state have `state`, `stateAt`, `stateBy`, `trail`.
 
@@ -246,7 +259,7 @@ Besides the fields it was sent (section 9), every record has `id`, `at`, `by`. T
 | messages | `dir` (to patient, from patient) `kind` `text` `ref` `readAt` `withdrawn` |
 | summaries | `diagnosis` `course` `advice` `takeHome` `followUp` `bookingId` |
 
-## 9. Every event
+## 10. Every event
 
 Made from `record.js` by `node core/checks/contract-table.js`. Don't edit it by hand.
 "any" desk means every desk may send it. The states an event can start from are enforced by the record and explained in the sentence it returns.
